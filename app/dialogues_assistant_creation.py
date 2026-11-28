@@ -1626,8 +1626,15 @@ class DialogueAssistant(QDialog):
     def _gestes(self):
         """1.3.9 (Philippe, 26/11 23h31) : une création marquée « scènes » par une correction peut garder ses anciens plans
         geste par geste (3-4 s) : on propose aussi de la redécouper."""
-        # 1.3.11 : toute création qui n'est pas encore en plans de montage (deux visages au plus, plans de coupe)
-        return not self.seq.get("montage")
+        # 1.3.11 : toute création qui n'est pas encore en plans de montage (deux visages au plus, plans de coupe).
+        # 1.4.3 (Philippe, 29/11) : une correction faite avec une version récente marquait « montage » des scènes anciennes
+        # (10 à 15 s, sans « De face » ni plan de coupe) : on regarde aussi les plans eux-mêmes.
+        if not self.seq.get("montage"):
+            return True
+        plans = self.seq.get("plans") or []
+        if any(float(pl.get("duree") or 0) > 9 for pl in plans):
+            return True
+        return bool(plans) and not any(pl.get("coupe") or pl.get("visages") for pl in plans)
 
     def redecouper(self):
         """1.3.5 : une création découpée geste par geste est redécoupée en scènes ; personnages, fiches et lieux gardés."""

@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.2 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.3 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.3
+- Assistant video : une creation encore decoupee en scenes de 10 a 15 s (sans « De face » ni plan de coupe) propose bien d'etre redecoupee en plans de montage, meme si une correction recente l'avait marquee a tort comme deja redecoupee.
 
 ### 1.4.2
 - Multicamera : jusqu'a 4 videos du meme moment (GoPro du cockpit, telephone, lunettes). Colonne des medias, Ctrl-clic sur 2 a 4 videos, clic droit › « Synchroniser en multicamera » (ou Montage › Montage automatique › Multicamera).
