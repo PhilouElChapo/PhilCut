@@ -9985,5 +9985,11 @@
  "Images de l'angle {n}": "Immagini dell'angolo {n}",
  "Changer d'angle": "Cambiare angolo",
  "Mosaïque multicaméra…": "Mosaico multicamera…",
- "Angle {n} : {r}": "Angolo {n}: {r}"
+ "Angle {n} : {r}": "Angolo {n}: {r}",
+ "des personnes sans fiche (le moteur les inventerait)": "persone senza scheda (il motore le inventerebbe)",
+ "plan de coupe : une seule action, 4 s au moins": "inserto: una sola azione, almeno 4 s",
+ "plus de deux visages de face": "più di due volti di fronte",
+ "Applique les corrections proposées ; tout reste modifiable dans le tableau": "Applica le correzioni proposte; tutto resta modificabile nella tabella",
+ "A corriger : ": "Da correggere: ",
+ "plan {i} : {p}": "inquadratura {i}: {p}"
 }

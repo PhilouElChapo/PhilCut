@@ -818,6 +818,17 @@ class DialogueAssistant(QDialog):
         self.t_plans.horizontalHeaderItem(4).setToolTip(_("Au plus deux personnes vues de face ; les autres sont de dos ou de loin. "
                                                           "« Plan de coupe » : aucun visage (mains, pieds, porte, roue…)"))
         self._table(self.t_plans, (1, 3, 4), 0)
+        # 1.4.4 : ce que la relecture sur ce poste relève dans les plans, avec « Corriger » (un clic, modifiable ensuite)
+        hr = QHBoxLayout()
+        self.l_releve = QLabel("")
+        self.l_releve.setWordWrap(True)
+        self.l_releve.setStyleSheet("color:#ffcc4d")
+        hr.addWidget(self.l_releve, 1)
+        self.b_releve = QPushButton(_("Corriger"))
+        self.b_releve.setToolTip(_("Applique les corrections proposées ; tout reste modifiable dans le tableau"))
+        self.b_releve.clicked.connect(self._corriger_releve)
+        hr.addWidget(self.b_releve)
+        v.addLayout(hr)
         v.addWidget(self.t_plans, 1)
         h = QHBoxLayout()
         for lib, fn in ((_("Ajouter un plan"), self._ajouter_plan), (_("Retirer"), lambda: self._retirer(self.t_plans)),
@@ -898,6 +909,30 @@ class DialogueAssistant(QDialog):
             self._ligne_plan(pl)
         t.blockSignals(False)
         t.resizeRowsToContents()
+        self._maj_releve()
+
+    def _maj_releve(self):
+        """1.4.4 : relecture des plans sur ce poste (gratuite) ; les défauts connus sont dits, avec « Corriger »."""
+        if not hasattr(self, "l_releve"):
+            return
+        self._releve = A.relire_plans(self.seq) if self.seq.get("montage") else []
+        if not self._releve:
+            self.l_releve.setText("")
+            self.l_releve.hide()
+            self.b_releve.hide()
+            return
+        self.l_releve.setText(_("A corriger : ") + " ; ".join(_("plan {i} : {p}", i=r["plan"] + 1, p=r["probleme"])
+                                                                for r in self._releve) + ".")
+        self.l_releve.show()
+        self.b_releve.show()
+
+    def _corriger_releve(self):
+        self._lire()
+        releve = A.relire_plans(self.seq)
+        if releve:
+            A.corriger_plans(self.seq, releve)
+            Q.enregistrer(self.seq)
+            self._remplir_plans()
 
     def _ligne_plan(self, pl):
         t = self.t_plans

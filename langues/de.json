@@ -9985,5 +9985,11 @@
  "Images de l'angle {n}": "Bilder von Winkel {n}",
  "Changer d'angle": "Winkel ändern",
  "Mosaïque multicaméra…": "Multikamera-Mosaik…",
- "Angle {n} : {r}": "Winkel {n}: {r}"
+ "Angle {n} : {r}": "Winkel {n}: {r}",
+ "des personnes sans fiche (le moteur les inventerait)": "Personen ohne Blatt (die Engine würde sie erfinden)",
+ "plan de coupe : une seule action, 4 s au moins": "Zwischenschnitt: eine einzige Aktion, mindestens 4 s",
+ "plus de deux visages de face": "mehr als zwei Gesichter von vorne",
+ "Applique les corrections proposées ; tout reste modifiable dans le tableau": "Wendet die vorgeschlagenen Korrekturen an; alles bleibt in der Tabelle änderbar",
+ "A corriger : ": "Zu korrigieren: ",
+ "plan {i} : {p}": "Einstellung {i}: {p}"
 }

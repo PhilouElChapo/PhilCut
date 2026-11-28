@@ -94,6 +94,25 @@ class TestMontage(unittest.TestCase):
         dl.close()
 
 
+class TestRelecture(unittest.TestCase):
+    """1.4.4 : ce que Philippe avait dû corriger à la main le 29/11 est relevé et corrigé d'un clic."""
+    def test_figurants_et_coupe(self):
+        seq = {"personnages": [{"nom": "Pilote Maxime", "genre": "personne"}, {"nom": "Femme brune", "genre": "personne"}],
+               "plans": [{"action": "Les deux femmes posent en selfie devant le Falcon 10 en riant. Au fond, les agents de piste "
+                                    "finissent de charger les valises.", "duree": 5, "visages": ["Femme brune"]},
+                         {"action": "Les mains du pilote Maxime serrent chacune celles des deux femmes, puis l'hôtesse tend le bras "
+                                    "vers l'escalier.", "duree": 3, "coupe": True, "visages": []},
+                         {"action": "Le pilote Maxime salue les agents de piste.", "duree": 6, "visages": ["Pilote Maxime"]}]}
+        r = A.relire_plans(seq)
+        self.assertEqual([x["plan"] for x in r], [0, 1])               # un personnage nommé avec des agents : gardé
+        A.corriger_plans(seq, r)
+        self.assertEqual(seq["plans"][0]["action"], "Les deux femmes posent en selfie devant le Falcon 10 en riant.")
+        self.assertEqual(seq["plans"][1]["action"], "Les mains du pilote Maxime serrent chacune celles des deux femmes.")
+        self.assertEqual(seq["plans"][1]["duree"], 4)
+        self.assertEqual(A.relire_plans(seq), [])
+        self.assertIn("PERSONNE SANS FICHE", A.CONSIGNE_ANALYSE)
+
+
 class TestClip(unittest.TestCase):
     def test_mes_musiciens_et_export(self):
         from app import bibliotheque_creations as B, clip_groupe as CG

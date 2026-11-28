@@ -55,10 +55,14 @@ Règles impératives :
 - AU PLUS DEUX VISAGES par plan : « visages » liste les personnes dont on voit le visage (0, 1 ou 2). Les autres personnes
   du plan (dans « personnages ») sont vues de dos, de loin ou en amorce floue, jamais de face. Pour un moment à quatre
   personnes, fais deux plans (un champ, un contrechamp) ou cadre deux visages et garde les autres de dos.
-- DES PLANS DE COUPE : entre deux plans à visages, ajoute quand c'est utile un plan de coupe de 3 à 5 s, SANS AUCUN
+- DES PLANS DE COUPE : entre deux plans à visages, ajoute quand c'est utile un plan de coupe de 4 à 5 s, SANS AUCUN
   VISAGE (« coupe »: true, « visages » vide) : deux mains qui se serrent, des pieds sur les marches, une main sur la
   rampe, la porte qui se ferme, une roue, un réacteur, un détail du décor. Il fait avancer l'histoire et cache les
   raccords. Ses « personnages » sont ceux dont on voit une partie (mains, pieds, tenue) ; jamais leur visage.
+- PERSONNE SANS FICHE (1.4.4) : n'ajoute jamais une personne qui n'est pas un des personnages (agents de piste,
+  passagers, passants, foule, personnel) : le moteur vidéo l'invente et elle change d'un plan à l'autre. Le décor réel
+  vient déjà de l'image de départ ; n'écris que ce que font les personnages.
+- UN PLAN DE COUPE = UNE SEULE ACTION, 4 à 5 s (pas « puis » ni deux gestes).
 - 5 à 10 plans pour une histoire courte, dont 2 à 4 plans de coupe.
 - « depart » : l'état exact de la scène à sa PREMIERE image, avant toute action (qui est où, dans quelle posture, ce
   qu'on voit du décor) : « Les deux femmes debout devant l'avion, porte ouverte, escalier sorti ; le pilote et
@@ -566,6 +570,55 @@ def appliquer(seq, analyse, image=None, image_cartes=None):
         seq["mode"] = "scenes"                       # 1.3.5 (choix de Philippe, 25/11 22h50) : des scènes, pas des gestes
         seq["montage"] = True                        # 1.3.11 : plans de montage, deux visages au plus, plans de coupe
     uniformiser(seq, image)
+    return seq
+
+
+# 1.4.4 (Philippe, 29/11 : « pourquoi cette correction n'a pas été faite au départ ? ») : relecture des plans sur ce poste,
+# gratuite, juste après le découpage : ce que l'on avait dû corriger à la main est relevé, avec la correction proposée
+FIGURANTS = (r"\b(agents?|personnels?|employ[ée]s?|passagers?|passants?|foule|gens|badauds?|techniciens?|m[ée]caniciens?|"
+             r"bagagistes?|voyageurs?|touristes?|spectateurs?|inconnus?|silhouettes?)\b")
+
+
+def _phrases(t):
+    import re
+    return [x.strip() for x in re.split(r"(?<=[.!?])\s+", t or "") if x.strip()]
+
+
+def relire_plans(seq):
+    """[{plan, probleme, correction: {champ: valeur}}] pour les défauts connus : une personne sans fiche dans l'action
+    (le moteur l'invente), un plan de coupe à deux actions ou trop court, plus de deux visages de face."""
+    import re
+    noms = [n["nom"].lower() for n in seq.get("personnages") or [] if n.get("genre") == "personne" and n.get("nom")]
+    out = []
+    for i, pl in enumerate(seq.get("plans") or []):
+        action = pl.get("action", "")
+        phrases = _phrases(action)
+        garde = [ph for ph in phrases
+                 if not (re.search(FIGURANTS, ph, re.I) and not any(n.split()[-1] in ph.lower() for n in noms))]
+        if garde and len(garde) < len(phrases):
+            out.append({"plan": i, "probleme": _("des personnes sans fiche (le moteur les inventerait)"),
+                        "correction": {"action": " ".join(garde)}})
+            action = " ".join(garde)
+        if pl.get("coupe"):
+            corr = {}
+            un = re.split(r",?\s+puis\s+|;\s+", action, maxsplit=1)[0].rstrip(" .,") + "."
+            if un.rstrip(".") != action.strip().rstrip(".") and len(un) > 15:
+                corr["action"] = un
+            if float(pl.get("duree") or 0) < 4:
+                corr["duree"] = 4
+            if corr:
+                out.append({"plan": i, "probleme": _("plan de coupe : une seule action, 4 s au moins"), "correction": corr})
+        elif len(pl.get("visages") or []) > 2:
+            out.append({"plan": i, "probleme": _("plus de deux visages de face"), "correction": {"visages": pl["visages"][:2]}})
+    return out
+
+
+def corriger_plans(seq, releves):
+    """Applique les corrections proposées (sur clic) ; les plans restent modifiables."""
+    for r in releves:
+        pl = seq["plans"][r["plan"]]
+        for k, v in r["correction"].items():
+            pl[k] = v
     return seq
 
 

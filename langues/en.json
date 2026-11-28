@@ -9994,5 +9994,11 @@
  "Images de l'angle {n}": "Images of angle {n}",
  "Changer d'angle": "Change angle",
  "Mosaïque multicaméra…": "Multicam mosaic…",
- "Angle {n} : {r}": "Angle {n}: {r}"
+ "Angle {n} : {r}": "Angle {n}: {r}",
+ "des personnes sans fiche (le moteur les inventerait)": "people without a sheet (the engine would invent them)",
+ "plan de coupe : une seule action, 4 s au moins": "cutaway: a single action, at least 4 s",
+ "plus de deux visages de face": "more than two faces from the front",
+ "Applique les corrections proposées ; tout reste modifiable dans le tableau": "Applies the suggested corrections; everything stays editable in the table",
+ "A corriger : ": "To correct: ",
+ "plan {i} : {p}": "shot {i}: {p}"
 }
