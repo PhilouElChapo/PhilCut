@@ -10038,5 +10038,18 @@
  "La Fabrique s'ouvre sur cette fiche (style, paroles, voix, inspiration, durée) ; « ☆ Garder cette fiche comme modèle » la met à jour ici, sans créer la musique": "La Fábrica se abre con esta ficha (estilo, letra, voz, inspiración, duración); «☆ Guardar esta ficha como modelo» la actualiza aquí, sin crear la música",
  "Modèle « {n} » : réglez la fiche, puis « ☆ Garder cette fiche comme modèle » pour le mettre à jour dans votre bibliothèque.": "Modelo «{n}»: ajuste la ficha y luego «☆ Guardar esta ficha como modelo» para actualizarlo en su biblioteca.",
  "La Fabrique musique est ouverte sur ce modèle.": "La Fábrica de música está abierta con este modelo.",
- "✓ Modèle « {n} » mis à jour dans votre bibliothèque.": "✓ Modelo «{n}» actualizado en su biblioteca."
+ "✓ Modèle « {n} » mis à jour dans votre bibliothèque.": "✓ Modelo «{n}» actualizado en su biblioteca.",
+ "Copier ({n} plan(s))": "Copiar ({n} plano(s))",
+ "Couper pour coller ailleurs ({n} plan(s))": "Cortar para pegar en otro sitio ({n} plano(s))",
+ "Coller ici": "Pegar aquí",
+ "Copier les plans sélectionnés": "Copiar los planos seleccionados",
+ "Couper les plans sélectionnés pour les coller ailleurs": "Cortar los planos seleccionados para pegarlos en otro sitio",
+ "Coller à la ligne rouge": "Pegar en la línea roja",
+ "{n} plan(s) de PhilCut": "{n} plano(s) de PhilCut",
+ "Copier, couper, coller ou déplacer plusieurs plans (aussi d'un projet à l'autre)": "Copiar, cortar, pegar o mover varios planos (también de un proyecto a otro)",
+ "Les plans copiés gardent leurs effets, leur transition et leur réglage de son ; leur média vient avec eux quand on les colle dans un autre projet ouvert.": "Los planos copiados conservan efectos, transición y sonido; su medio los acompaña al pegarlos en otro proyecto abierto.",
+ "Sélectionnez les plans : un clic, puis Ctrl + clic sur les autres.": "Seleccione los planos: un clic y luego Ctrl + clic en los demás.",
+ "Pour les déplacer ensemble : glissez l'un d'eux, tous suivent du même écart.": "Para moverlos juntos: arrastre uno, todos siguen con el mismo desplazamiento.",
+ "Ctrl+C pour copier, Ctrl+X pour couper (clic droit sur un plan, ou menu Edition, fait la même chose).": "Ctrl+C para copiar, Ctrl+X para cortar (clic derecho en un plano o el menú Edición hacen lo mismo).",
+ "Placez la ligne rouge, dans ce projet ou dans l'onglet d'un autre projet ouvert, puis Ctrl+V : les plans se posent à la ligne rouge ; si un plan y est déjà, ils viennent juste après lui et la suite est poussée.": "Coloque la línea roja, en este proyecto o en la pestaña de otro proyecto abierto, y luego Ctrl+V: los planos se colocan en la línea roja; si ya hay un plano, van justo después y el resto se desplaza."
 }

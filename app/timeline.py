@@ -16,6 +16,7 @@ from .langue import _
 from .projet import duree_clip, fin_clip
 
 MIME_MEDIA = "application/x-philcut-media"
+MIME_PLANS = "application/x-philcut-plans"     # 1.4.15 : plans copiés (même d'un projet à l'autre)
 MIME_EFFET = "application/x-philcut-effet"     # effet ou transition glissé depuis le catalogue
 H_REGLE = 36                    # règle : temps et repères en haut, boutons [ ] de la tête rouge en bas
 H_VIDEO = 74
@@ -462,11 +463,27 @@ class ItemClip(QGraphicsRectItem):
             self.tl.modifie.emit()
             self.tl.reconstruire()
             return
+        autres = [it for it in self.tl._scene.selectedItems() if isinstance(it, ItemClip) and it is not self and not it.verrou]
         super().mouseReleaseEvent(e)
         self.mode = None
         t = max(0.0, (self.pos().x() - MARGE_G) / self.tl.pps)
         cible = getattr(self, "_piste_cible", None)
         self._piste_cible = None
+        if autres and abs(t - self.clip["debut"]) > 1e-3:
+            # 1.4.15 (Philippe, 29/11) : plusieurs plans sélectionnés bougent ensemble, du même écart
+            dt = max(t - self.clip["debut"], -min([self.clip["debut"]] + [it.clip["debut"] for it in autres]))
+            pistes = {self.clip["piste"]}
+            for it in autres:
+                it.clip["debut"] = max(0.0, it.clip["debut"] + dt)
+                pistes.add(it.clip["piste"])
+            self.clip["debut"] = max(0.0, self.clip["debut"] + dt)
+            if cible:
+                self.tl.changer_piste(self.clip, cible)
+            for p in pistes:
+                self.tl.projet.ranger(p)
+            self.tl.modifie.emit()
+            self.tl.reconstruire()
+            return
         if cible:
             self.clip["debut"] = t
             self.tl.changer_piste(self.clip, cible)
@@ -1437,6 +1454,12 @@ class Timeline(QGraphicsView):
         k = e.key()
         if k == Qt.Key_Delete or k == Qt.Key_Backspace:
             self.supprimer_selection(refermer=not (e.modifiers() & Qt.ShiftModifier))
+        elif k == Qt.Key_C and e.modifiers() & Qt.ControlModifier:
+            self.copier_selection()
+        elif k == Qt.Key_X and e.modifiers() & Qt.ControlModifier:
+            self.copier_selection(couper=True)
+        elif k == Qt.Key_V and e.modifiers() & Qt.ControlModifier:
+            self.coller()
         elif k == Qt.Key_C and not e.modifiers():
             self.couper_au_curseur()
         elif k == Qt.Key_I and not e.modifiers():
@@ -1650,6 +1673,84 @@ class Timeline(QGraphicsView):
         self.modifie.emit()
         self.reconstruire()
 
+    # ---- 1.4.15 : copier, couper, coller des plans (aussi d'un projet ouvert à l'autre)
+    def copier_selection(self, couper=False):
+        """Les plans sélectionnés (avec leurs médias, effets, transitions) vont dans le presse-papiers de PhilCut ; ils se
+        collent dans ce projet ou dans un autre projet ouvert, à la ligne rouge."""
+        import copy as _copy
+        import json
+        if not self.projet:
+            return 0
+        clips = [self.projet.clip(i) for i in self.selection()]
+        clips = [c for c in clips if c]
+        if not clips:
+            return 0
+        t0 = min(c["debut"] for c in clips)
+        medias = {}
+        sortie = []
+        for c in sorted(clips, key=lambda c: (c["piste"], c["debut"])):
+            m = self.projet.media(c["media"])
+            if not m:
+                continue
+            medias[m["id"]] = {k: m.get(k) for k in ("chemin", "nom", "genre", "fiche")}
+            x = _copy.deepcopy(c)
+            for k in ("multicam", "angle", "origine_mc"):
+                x.pop(k, None)
+            x["_decalage"] = c["debut"] - t0
+            sortie.append(x)
+        md = QMimeData()
+        md.setData(MIME_PLANS, json.dumps({"clips": sortie, "medias": medias}).encode("utf-8"))
+        md.setText(_("{n} plan(s) de PhilCut", n=len(sortie)))
+        QApplication.clipboard().setMimeData(md)
+        if couper:
+            self.supprimer_selection(refermer=True)
+        return len(sortie)
+
+    def coller(self, t=None):
+        """Colle à la ligne rouge (ou à `t`) ; si un plan occupe la place, le collé vient juste après lui et la suite est
+        poussée. Rend les identifiants des plans collés."""
+        import json
+        if not self.projet:
+            return []
+        md = QApplication.clipboard().mimeData()
+        if md is None or not md.hasFormat(MIME_PLANS):
+            return []
+        try:
+            d = json.loads(bytes(md.data(MIME_PLANS)).decode("utf-8"))
+        except ValueError:
+            return []
+        t = self.position if t is None else t
+        pistes = set(self.projet.toutes_pistes())
+        self.projet.marquer()
+        ids, touchees = [], set()
+        for x in d.get("clips") or []:
+            mo = (d.get("medias") or {}).get(x.get("media")) or {}
+            if not mo.get("chemin"):
+                continue
+            m = self.projet.ajouter_media(mo["chemin"], mo.get("fiche") or {})
+            piste = x.get("piste") if x.get("piste") in pistes else ("audio" if m["genre"] == "audio" else "video")
+            if self.projet.piste_verrouillee(piste):
+                continue
+            c = self.projet.ajouter_clip(m["id"], piste, t + float(x.get("_decalage") or 0), x.get("src_debut", 0.0),
+                                         x.get("src_fin"), x.get("vitesse", 1.0))
+            for k, v in x.items():
+                if k not in ("id", "media", "piste", "debut", "_decalage"):
+                    c[k] = v
+            ids.append(c["id"])
+            touchees.add(piste)
+        if not ids:
+            self.projet.annuler()
+            return []
+        for p in touchees:
+            self.projet.ranger(p)
+        self.modifie.emit()
+        self.reconstruire()
+        self._scene.clearSelection()
+        for i in ids:
+            if self.items_clips.get(i):
+                self.items_clips[i].setSelected(True)
+        return ids
+
     def supprimer_element(self, ident):
         self.projet.marquer()
         self.projet.retirer_element(ident)
@@ -1659,6 +1760,13 @@ class Timeline(QGraphicsView):
     def menu_clip(self, clip, pos, t=None):
         m = QMenu()
         t = self.position if t is None else t
+        n = len(self.selection()) or 1                  # 1.4.15 : copier, couper, coller (aussi vers un autre projet ouvert)
+        m.addAction(_("Copier ({n} plan(s))", n=n) + "\tCtrl+C", self.copier_selection)
+        m.addAction(_("Couper pour coller ailleurs ({n} plan(s))", n=n) + "\tCtrl+X", lambda: self.copier_selection(couper=True))
+        md = QApplication.clipboard().mimeData()
+        if md is not None and md.hasFormat(MIME_PLANS):
+            m.addAction(_("Coller ici") + "\tCtrl+V", lambda: self.coller(t))
+        m.addSeparator()
         if clip.get("vignette"):
             m.addAction(_("Modifier l'image composée…"), lambda: self.demande_menu.emit(clip["id"], "vignette_composee"))
         med = self.projet.media(clip["media"]) if self.projet else None

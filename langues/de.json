@@ -10038,5 +10038,18 @@
  "La Fabrique s'ouvre sur cette fiche (style, paroles, voix, inspiration, durée) ; « ☆ Garder cette fiche comme modèle » la met à jour ici, sans créer la musique": "Die Fabrik öffnet diese Vorlage (Stil, Text, Stimme, Inspiration, Dauer); „☆ Diese Vorlage behalten“ aktualisiert sie hier, ohne die Musik zu erstellen",
  "Modèle « {n} » : réglez la fiche, puis « ☆ Garder cette fiche comme modèle » pour le mettre à jour dans votre bibliothèque.": "Vorlage „{n}“: Einstellungen vornehmen, dann „☆ Diese Vorlage behalten“, um sie in Ihrer Bibliothek zu aktualisieren.",
  "La Fabrique musique est ouverte sur ce modèle.": "Die Musikfabrik ist mit dieser Vorlage geöffnet.",
- "✓ Modèle « {n} » mis à jour dans votre bibliothèque.": "✓ Vorlage „{n}“ in Ihrer Bibliothek aktualisiert."
+ "✓ Modèle « {n} » mis à jour dans votre bibliothèque.": "✓ Vorlage „{n}“ in Ihrer Bibliothek aktualisiert.",
+ "Copier ({n} plan(s))": "Kopieren ({n} Einstellung(en))",
+ "Couper pour coller ailleurs ({n} plan(s))": "Ausschneiden zum Einfügen ({n} Einstellung(en))",
+ "Coller ici": "Hier einfügen",
+ "Copier les plans sélectionnés": "Ausgewählte Einstellungen kopieren",
+ "Couper les plans sélectionnés pour les coller ailleurs": "Ausgewählte Einstellungen ausschneiden, um sie anderswo einzufügen",
+ "Coller à la ligne rouge": "An der roten Linie einfügen",
+ "{n} plan(s) de PhilCut": "{n} PhilCut-Einstellung(en)",
+ "Copier, couper, coller ou déplacer plusieurs plans (aussi d'un projet à l'autre)": "Mehrere Einstellungen kopieren, ausschneiden, einfügen oder verschieben (auch zwischen Projekten)",
+ "Les plans copiés gardent leurs effets, leur transition et leur réglage de son ; leur média vient avec eux quand on les colle dans un autre projet ouvert.": "Kopierte Einstellungen behalten Effekte, Übergang und Ton; ihr Medium kommt mit, wenn sie in ein anderes offenes Projekt eingefügt werden.",
+ "Sélectionnez les plans : un clic, puis Ctrl + clic sur les autres.": "Einstellungen auswählen: ein Klick, dann Strg + Klick auf die anderen.",
+ "Pour les déplacer ensemble : glissez l'un d'eux, tous suivent du même écart.": "Um sie gemeinsam zu verschieben: eine ziehen, alle folgen mit demselben Abstand.",
+ "Ctrl+C pour copier, Ctrl+X pour couper (clic droit sur un plan, ou menu Edition, fait la même chose).": "Strg+C zum Kopieren, Strg+X zum Ausschneiden (Rechtsklick auf eine Einstellung oder Menü Bearbeiten tut dasselbe).",
+ "Placez la ligne rouge, dans ce projet ou dans l'onglet d'un autre projet ouvert, puis Ctrl+V : les plans se posent à la ligne rouge ; si un plan y est déjà, ils viennent juste après lui et la suite est poussée.": "Rote Linie setzen, in diesem Projekt oder im Tab eines anderen offenen Projekts, dann Strg+V: die Einstellungen landen an der roten Linie; liegt dort schon eine, kommen sie direkt danach und der Rest wird verschoben."
 }

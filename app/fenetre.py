@@ -212,6 +212,11 @@ class Fenetre(QMainWindow):
         e.addSeparator()
         e.addAction(icone("couper"), _("Couper au curseur"), lambda: self._ed(lambda ed: ed.timeline.couper_au_curseur()), "C")
         e.addAction(icone("supprimer"), _("Supprimer et refermer"), lambda: self._ed(lambda ed: ed.timeline.supprimer_selection(True)))
+        e.addSeparator()                                 # 1.4.15 : aussi d'un projet ouvert à l'autre (onglets)
+        e.addAction(_("Copier les plans sélectionnés") + "\tCtrl+C", lambda: self._ed(lambda ed: ed.timeline.copier_selection()))
+        e.addAction(_("Couper les plans sélectionnés pour les coller ailleurs") + "\tCtrl+X",
+                    lambda: self._ed(lambda ed: ed.timeline.copier_selection(couper=True)))
+        e.addAction(_("Coller à la ligne rouge") + "\tCtrl+V", lambda: self._ed(lambda ed: ed.timeline.coller()))
         e.addAction(_("Resserrer la piste vidéo (supprimer les trous)"), lambda: self._ed(lambda ed: (ed.projet.marquer(), ed.projet.resserrer("video"), ed.rafraichir())))
         e.addSeparator()
         e.addAction(icone("parametres"), _("Préférences…"), self.preferences, "Ctrl+,")

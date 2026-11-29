@@ -10047,5 +10047,18 @@
  "La Fabrique s'ouvre sur cette fiche (style, paroles, voix, inspiration, durée) ; « ☆ Garder cette fiche comme modèle » la met à jour ici, sans créer la musique": "The factory opens on this sheet (style, lyrics, voice, inspiration, length); “☆ Keep this sheet as a template” updates it here, without creating the music",
  "Modèle « {n} » : réglez la fiche, puis « ☆ Garder cette fiche comme modèle » pour le mettre à jour dans votre bibliothèque.": "Template “{n}”: set the sheet, then “☆ Keep this sheet as a template” to update it in your library.",
  "La Fabrique musique est ouverte sur ce modèle.": "The Music factory is open on this template.",
- "✓ Modèle « {n} » mis à jour dans votre bibliothèque.": "✓ Template “{n}” updated in your library."
+ "✓ Modèle « {n} » mis à jour dans votre bibliothèque.": "✓ Template “{n}” updated in your library.",
+ "Copier ({n} plan(s))": "Copy ({n} shot(s))",
+ "Couper pour coller ailleurs ({n} plan(s))": "Cut to paste elsewhere ({n} shot(s))",
+ "Coller ici": "Paste here",
+ "Copier les plans sélectionnés": "Copy the selected shots",
+ "Couper les plans sélectionnés pour les coller ailleurs": "Cut the selected shots to paste them elsewhere",
+ "Coller à la ligne rouge": "Paste at the red line",
+ "{n} plan(s) de PhilCut": "{n} PhilCut shot(s)",
+ "Copier, couper, coller ou déplacer plusieurs plans (aussi d'un projet à l'autre)": "Copy, cut, paste or move several shots (also from one project to another)",
+ "Les plans copiés gardent leurs effets, leur transition et leur réglage de son ; leur média vient avec eux quand on les colle dans un autre projet ouvert.": "Copied shots keep their effects, transition and sound setting; their media comes along when pasted into another open project.",
+ "Sélectionnez les plans : un clic, puis Ctrl + clic sur les autres.": "Select the shots: one click, then Ctrl + click on the others.",
+ "Pour les déplacer ensemble : glissez l'un d'eux, tous suivent du même écart.": "To move them together: drag one of them, all follow by the same offset.",
+ "Ctrl+C pour copier, Ctrl+X pour couper (clic droit sur un plan, ou menu Edition, fait la même chose).": "Ctrl+C to copy, Ctrl+X to cut (right-click on a shot, or the Edit menu, does the same).",
+ "Placez la ligne rouge, dans ce projet ou dans l'onglet d'un autre projet ouvert, puis Ctrl+V : les plans se posent à la ligne rouge ; si un plan y est déjà, ils viennent juste après lui et la suite est poussée.": "Place the red line, in this project or in the tab of another open project, then Ctrl+V: the shots land at the red line; if a shot is already there, they come right after it and the rest is pushed."
 }

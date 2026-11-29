@@ -10038,5 +10038,18 @@
  "La Fabrique s'ouvre sur cette fiche (style, paroles, voix, inspiration, durée) ; « ☆ Garder cette fiche comme modèle » la met à jour ici, sans créer la musique": "La Fabbrica si apre su questa scheda (stile, testo, voce, ispirazione, durata); «☆ Tieni questa scheda come modello» la aggiorna qui, senza creare la musica",
  "Modèle « {n} » : réglez la fiche, puis « ☆ Garder cette fiche comme modèle » pour le mettre à jour dans votre bibliothèque.": "Modello «{n}»: regoli la scheda, poi «☆ Tieni questa scheda come modello» per aggiornarlo nella libreria.",
  "La Fabrique musique est ouverte sur ce modèle.": "La Fabbrica musica è aperta su questo modello.",
- "✓ Modèle « {n} » mis à jour dans votre bibliothèque.": "✓ Modello «{n}» aggiornato nella libreria."
+ "✓ Modèle « {n} » mis à jour dans votre bibliothèque.": "✓ Modello «{n}» aggiornato nella libreria.",
+ "Copier ({n} plan(s))": "Copia ({n} inquadratura/e)",
+ "Couper pour coller ailleurs ({n} plan(s))": "Taglia per incollare altrove ({n} inquadratura/e)",
+ "Coller ici": "Incolla qui",
+ "Copier les plans sélectionnés": "Copia le inquadrature selezionate",
+ "Couper les plans sélectionnés pour les coller ailleurs": "Taglia le inquadrature selezionate per incollarle altrove",
+ "Coller à la ligne rouge": "Incolla alla linea rossa",
+ "{n} plan(s) de PhilCut": "{n} inquadratura/e di PhilCut",
+ "Copier, couper, coller ou déplacer plusieurs plans (aussi d'un projet à l'autre)": "Copiare, tagliare, incollare o spostare più inquadrature (anche da un progetto all'altro)",
+ "Les plans copiés gardent leurs effets, leur transition et leur réglage de son ; leur média vient avec eux quand on les colle dans un autre projet ouvert.": "Le inquadrature copiate tengono effetti, transizione e audio; il loro media le segue quando sono incollate in un altro progetto aperto.",
+ "Sélectionnez les plans : un clic, puis Ctrl + clic sur les autres.": "Seleziona le inquadrature: un clic, poi Ctrl + clic sulle altre.",
+ "Pour les déplacer ensemble : glissez l'un d'eux, tous suivent du même écart.": "Per spostarle insieme: trascini una, tutte seguono dello stesso scarto.",
+ "Ctrl+C pour copier, Ctrl+X pour couper (clic droit sur un plan, ou menu Edition, fait la même chose).": "Ctrl+C per copiare, Ctrl+X per tagliare (clic destro su un'inquadratura o il menu Modifica fanno lo stesso).",
+ "Placez la ligne rouge, dans ce projet ou dans l'onglet d'un autre projet ouvert, puis Ctrl+V : les plans se posent à la ligne rouge ; si un plan y est déjà, ils viennent juste après lui et la suite est poussée.": "Posizioni la linea rossa, in questo progetto o nella scheda di un altro progetto aperto, poi Ctrl+V: le inquadrature si posano alla linea rossa; se c'è già un'inquadratura, vengono subito dopo e il resto è spinto."
 }

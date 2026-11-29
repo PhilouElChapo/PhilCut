@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.14 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.15 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.15
+- Timeline : Ctrl+C, Ctrl+X et Ctrl+V sur les plans selectionnes (aussi au clic droit et dans le menu Edition). Les plans colles gardent effets, transition et son ; ils se collent aussi dans un autre projet ouvert, avec leur media. Collage a la ligne rouge ; si un plan y est deja, juste apres lui.
+- Plusieurs plans selectionnes (Ctrl + clic) se deplacent ensemble, du meme ecart, meme sur des pistes differentes.
 
 ### 1.4.14
 - Ma bibliotheque de creations : un modele de musique se cree et se modifie directement depuis la bibliotheque (« Nouveau… › Modele de musique », puis « Preparer dans la Fabrique musique… ») ; « ☆ Garder cette fiche comme modele » met a jour ce modele, sans creer la musique.

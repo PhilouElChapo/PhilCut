@@ -131,6 +131,18 @@ def _guides_integres():
               "montrer": {"menu": [_("Montage"), _("Pistes et passage choisi (partie jaune)"), _("Partie jaune : supprimer ce passage")]}},
              {"texte": _("Un vide est resté entre deux plans ? Clic droit dans le vide › « Refermer ce vide : recoller les plans ».")},
          ]},
+        {"id": "copier_coller", "etat": "ok",
+         "titre": _("Copier, couper, coller ou déplacer plusieurs plans (aussi d'un projet à l'autre)"),
+         "mots": "copier coller couper dupliquer deplacer plusieurs selection plans projet autre onglet ctrl",
+         "intro": _("Les plans copiés gardent leurs effets, leur transition et leur réglage de son ; leur média vient avec eux "
+                    "quand on les colle dans un autre projet ouvert."),
+         "etapes": [
+             {"texte": _("Sélectionnez les plans : un clic, puis Ctrl + clic sur les autres.")},
+             {"texte": _("Pour les déplacer ensemble : glissez l'un d'eux, tous suivent du même écart.")},
+             {"texte": _("Ctrl+C pour copier, Ctrl+X pour couper (clic droit sur un plan, ou menu Edition, fait la même chose).")},
+             {"texte": _("Placez la ligne rouge, dans ce projet ou dans l'onglet d'un autre projet ouvert, puis Ctrl+V : les plans "
+                         "se posent à la ligne rouge ; si un plan y est déjà, ils viennent juste après lui et la suite est poussée.")},
+         ]},
         {"id": "assistant_creation", "etat": "ok",
          "titre": _("Etre guidé pour continuer un rush ou créer une scène par IA (mode assisté)"),
          "mots": "assistant assiste guide aide pas a pas continuer rallonger rush suite scene histoire personnages plans budget "
