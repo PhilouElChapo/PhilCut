@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.16 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.17 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.17
+- Timeline : « Coller ici » aussi au clic droit dans le vide (et « Copier » quand des plans sont selectionnes) ; dans le menu d'un plan, « Coller ici » est toujours visible, grise tant que rien n'est copie.
 
 ### 1.4.16
 - Paroles ecrites par l'IA : une reponse coupee (fin au milieu d'un mot, ou limite de longueur atteinte, IA locale ou cloud) est completee automatiquement, jusqu'a deux fois ; plus de place est laissee a la reponse cloud.

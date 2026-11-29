@@ -1328,6 +1328,11 @@ class Timeline(QGraphicsView):
             m.addAction(_("Mosaïque multicaméra…"), lambda: self.demande_menu.emit(clip["id"], "mosaique"))
             m.addSeparator()
         m.addAction(_("Couper ici"), lambda: (self.aller_a(t), self.couper_au_curseur()))
+        if self.selection():                             # 1.4.17 : copier, couper, coller aussi dans le vide
+            m.addAction(_("Copier ({n} plan(s))", n=len(self.selection())) + "\tCtrl+C", self.copier_selection)
+        md = QApplication.clipboard().mimeData()
+        a = m.addAction(_("Coller ici") + "\tCtrl+V", lambda: (self.aller_a(t), self.coller(t)))
+        a.setEnabled(md is not None and md.hasFormat(MIME_PLANS))
         self._menu_pistes(m, piste)
         m.addAction(_("Enregistrer l'image à cet endroit…"), lambda: (self.aller_a(t), self.demande_menu.emit("", "image")))
         m.addAction(_("Insérer un tampon vidéo ici…"), lambda: (self.aller_a(t), self.demande_menu.emit("", "tampon")))
@@ -1764,8 +1769,8 @@ class Timeline(QGraphicsView):
         m.addAction(_("Copier ({n} plan(s))", n=n) + "\tCtrl+C", self.copier_selection)
         m.addAction(_("Couper pour coller ailleurs ({n} plan(s))", n=n) + "\tCtrl+X", lambda: self.copier_selection(couper=True))
         md = QApplication.clipboard().mimeData()
-        if md is not None and md.hasFormat(MIME_PLANS):
-            m.addAction(_("Coller ici") + "\tCtrl+V", lambda: self.coller(t))
+        a = m.addAction(_("Coller ici") + "\tCtrl+V", lambda: self.coller(t))
+        a.setEnabled(md is not None and md.hasFormat(MIME_PLANS))        # 1.4.17 : toujours visible, grisé si rien
         m.addSeparator()
         if clip.get("vignette"):
             m.addAction(_("Modifier l'image composée…"), lambda: self.demande_menu.emit(clip["id"], "vignette_composee"))
