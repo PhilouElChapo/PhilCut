@@ -168,11 +168,12 @@ class TestModeleMusique(unittest.TestCase):
         d.ed.fabrique_musique = fab
         d.desc.mettre("anniversaire enjoué")
         d.preparer_modele()
+        avant = len(B.lister(d.params, ("modele_musique",)))
         f = ouverts[0]
         self.assertEqual(f.modele_biblio, d.courante["id"])
         f.phrase.setPlainText("anniversaire enjoué, guitares")
         f.garder_modele()
         x = B.lire(d.params, "modele_musique", d.courante["id"])
         self.assertEqual(x["donnees"]["fiche"]["phrase"], "anniversaire enjoué, guitares")
-        self.assertEqual(len(B.lister(d.params, ("modele_musique",))), 1)
+        self.assertEqual(len(B.lister(d.params, ("modele_musique",))), avant)
         f.hide()
