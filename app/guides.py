@@ -417,6 +417,10 @@ def _guides_integres():
              {"texte": _("Fabrique IA › « Ma bibliothèque de créations… » : voir, chercher, renommer, retirer ; « Nouveau… » pour "
                          "créer un personnage, un musicien, un lieu, une voix, un style ; « Faire sa fiche », « Décrire d'après un "
                          "morceau », « Ecouter un morceau ».")},
+             {"texte": _("Style musical, voix, style visuel : « Chercher en ligne… » ouvre la même recherche que pour créer une "
+                         "musique (archives libres, YouTube Music, YouTube) ou les extraits vidéo libres ; ce qui est téléchargé "
+                         "est écouté ou regardé, puis décrit « à la manière de », jamais copié. Un timbre n'est gardé qu'avec "
+                         "l'accord de la personne.")},
          ]},
         {"id": "maj_ia", "etat": "ok",
          "titre": _("Mettre à jour les IA (moteurs et modèles locaux, services cloud)"),

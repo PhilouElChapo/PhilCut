@@ -943,3 +943,27 @@ def texte_verdict(v):
         return _("✓ vérifié par l'IA")
     quoi = [x for x, bon in ((_("visages"), v.get("visages")), (_("action"), v.get("action"))) if not bon]
     return "⚠ " + ", ".join(quoi) + ((" : " + v["probleme"]) if v.get("probleme") else "")
+
+
+# ------------------------------------------------------------------ 1.4.9 : style visuel d'après une image ou une vidéo
+CONSIGNE_STYLE_VISUEL = """Tu décris le STYLE VISUEL de ces images pour qu'un générateur d'images le reproduise « à la manière de » :
+lumière, couleurs et étalonnage, contraste, grain, objectif et profondeur de champ, cadrages, mouvements de caméra
+suggérés, époque et rendu (film, vidéo, animation…). Jamais qui sont les personnes, jamais leur visage, aucun nom de
+personne, de film, de marque ou d'oeuvre : seulement le rendu. Rends un objet JSON : {{"description": "4 à 6 lignes en
+{langue}", "en": "la même chose en anglais, en une consigne pour générateur d'images"}}."""
+
+
+def decrire_style_visuel(params, chemin, niveau="claude"):
+    """Un style visuel décrit d'après une image ou les images d'une vidéo (début, milieu, fin) : rien n'est copié."""
+    import tempfile
+    d = tempfile.mkdtemp(prefix="philcut-style-")
+    if chemin.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".bmp")):
+        images = [chemin]
+    else:
+        images = images_du_film(chemin, d, "style")
+    if not images:
+        raise ErreurAssistant(_("Aucune image lisible dans ce fichier."))
+    r = demander(params, CONSIGNE_STYLE_VISUEL.format(langue=_langue()), "Décris le style visuel.", images, niveau,
+                 max_jetons=700)
+    r = r if isinstance(r, dict) else {}
+    return {"description": _texte(r.get("description"), 900), "en": _texte(r.get("en"), 900), "source": os.path.basename(chemin)}

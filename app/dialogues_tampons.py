@@ -1315,6 +1315,9 @@ class DialogueTampons(QDialog):
             return
 
         def apres(e=None):
+            if e and getattr(self, "utiliser", None):     # 1.4.9 : ouvert depuis la bibliothèque de créations
+                self.utiliser(T.chemin(self.params, e))
+                return
             if inserer and e:
                 self.poser_entree(e)
         self._lancer(lambda t: T.telecharger(self.params, r, progression=lambda f: t.avancer(f), arret=t.arret_demande),

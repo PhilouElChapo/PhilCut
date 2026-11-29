@@ -315,9 +315,31 @@ class DialogueBibliothequeCreations(QDialog):
             b.setToolTip(_("Seulement votre voix ou celle d'une personne d'accord (case ci-dessus)"))
             b.clicked.connect(lambda: self.voix_depuis_morceau(True))
             h.addWidget(b)
+        if e["genre"] == "voix":                    # 1.4.9 : comme pour créer une musique, le morceau peut venir d'Internet
+            b = QPushButton(_("Chercher en ligne…"))
+            m = QMenu(b)
+            m.addAction(_("Décrire la manière de chanter (sur ce poste)…"), lambda: self.chercher_en_ligne("voix"))
+            m.addAction(_("Garder le timbre (vous ou une personne d'accord)…"), lambda: self.chercher_en_ligne("timbre"))
+            b.setMenu(m)
+            h.addWidget(b)
         if e["genre"] == "style_musical":
             b = QPushButton(_("Ecouter un morceau (sur ce poste)…"))
-            b.clicked.connect(self.style_depuis_morceau)
+            b.clicked.connect(lambda: self.style_depuis_morceau())
+            h.addWidget(b)
+            b = QPushButton(_("Chercher en ligne…"))
+            b.setToolTip(_("Archives libres, YouTube Music, YouTube : le morceau trouvé est écouté sur ce poste et son style "
+                           "décrit ; il n'est jamais copié"))
+            b.clicked.connect(lambda: self.chercher_en_ligne("style_musical"))
+            h.addWidget(b)
+        if e["genre"] == "style_visuel":
+            b = QPushButton(_("D'après une image ou une vidéo…"))
+            b.setToolTip(_("Lumière, couleurs, grain, cadrages : le rendu est décrit, jamais un visage copié"))
+            b.clicked.connect(lambda: self.style_visuel_depuis())
+            h.addWidget(b)
+            b = QPushButton(_("Chercher en ligne…"))
+            b.setToolTip(_("Extraits libres (archive.org) ou YouTube, avec les règles rappelées : l'extrait téléchargé sert à "
+                           "décrire le style"))
+            b.clicked.connect(lambda: self.chercher_en_ligne("style_visuel"))
             h.addWidget(b)
         h.addStretch(1)
         self.v_detail.addLayout(h)
@@ -761,7 +783,58 @@ class DialogueBibliothequeCreations(QDialog):
         self.remplir() if hasattr(self, "remplir") else None
         return d
 
-    def voix_depuis_morceau(self, timbre):
+    def chercher_en_ligne(self, quoi):
+        """1.4.9 (Philippe, 29/11) : la même recherche en ligne que pour créer une musique (ou les extraits vidéo libres et
+        YouTube pour un style visuel) ; le fichier téléchargé est ensuite écouté ou regardé sur ce poste."""
+        if quoi == "style_visuel":
+            from .dialogues_tampons import DialogueTampons
+            d = DialogueTampons(self.ed, 2)
+            d.utiliser = self.style_visuel_depuis
+            d.setWindowTitle(_("Chercher en ligne : un extrait dont décrire le style"))
+            d.show()
+            d.raise_()
+            return
+        from .dialogues_musique_ia import DialogueMusiqueEnLigne
+        if quoi == "timbre" and not self.extra["accord"].isChecked():
+            self.etat.setText(_("Cochez d'abord l'accord de la personne (ou c'est vous)."))
+            return
+        if quoi == "style_musical":
+            utiliser, lib = self.style_depuis_morceau, _("Ecouter ce morceau (style)")
+            aide_ = _("<b>Un morceau dont décrire le style</b> : cherchez, écoutez, téléchargez, puis « Ecouter ce morceau ». Un "
+                      "morceau protégé sert seulement de modèle de style : il est décrit, jamais copié.")
+        else:
+            timbre = quoi == "timbre"
+            utiliser = lambda ch: self.voix_depuis_morceau(timbre, ch)
+            lib = _("Garder ce timbre") if timbre else _("Décrire cette voix")
+            aide_ = _("<b>Voix de référence</b> : seulement <b>votre voix, ou celle d'une personne qui vous a donné son accord</b>. "
+                      "Jamais un chanteur ou une personne connue : pour cela, sa manière de chanter est décrite (« à la manière "
+                      "de »), le timbre n'est pas gardé.") if timbre else \
+                _("<b>Une manière de chanter</b> : la voix est isolée et décrite sur ce poste ; le timbre n'est pas gardé.")
+        DialogueMusiqueEnLigne(self, self.params, utiliser=utiliser, libelle_utiliser=lib, aide=aide_).exec()
+
+    def style_visuel_depuis(self, ch=None):
+        from . import assistant_creation as A, ia
+        from .widgets import ouvrir_fichier
+        if not ch:
+            ch = ouvrir_fichier(self, _("Image ou vidéo"), _("Images et vidéos") +
+                                " (*.png *.jpg *.jpeg *.webp *.mp4 *.mov *.mkv *.webm *.avi)", "videos", self.params)
+        if not ch or self.courante is None:
+            return
+        moteurs = ia.moteurs(self.params)
+        niveau = "claude" if "claude" in moteurs else "gemini" if "gemini" in moteurs else "locale"
+        if niveau != "locale" and getattr(self, "_test_oui", None) is None and QMessageBox.question(
+                self, _("Style visuel"), _("Trois images de « {f} » sont envoyées à {m} pour décrire leur style (environ 0,01 $). "
+                                          "Continuer ?", f=os.path.basename(ch), m=niveau.capitalize())) != QMessageBox.Yes:
+            return
+        params = self.params
+
+        def fin(r):
+            if r.get("description"):
+                self.desc.mettre(r["description"])
+            self.enregistrer(None, {"style_decrit": r})
+        self._lancer(lambda t: A.decrire_style_visuel(params, ch, niveau), _("Description du style visuel"), fin)
+
+    def voix_depuis_morceau(self, timbre, ch=None):
         from . import creatif
         from . import musique_ia as MI
         from .dialogues_musique_ia import choisir_passage
@@ -773,7 +846,7 @@ class DialogueBibliothequeCreations(QDialog):
         if manque:
             QMessageBox.information(self, _("Voix"), manque)
             return
-        ch = ouvrir_fichier(self, _("Morceau"), SONS, "musique", self.params)
+        ch = ch or ouvrir_fichier(self, _("Morceau"), SONS, "musique", self.params)
         if not ch:
             return
         passage = choisir_passage(self, ch, _("Passage où la voix chante"), _("15 à 40 secondes où l'on entend bien la voix."))
@@ -793,11 +866,11 @@ class DialogueBibliothequeCreations(QDialog):
         self._lancer(travail, _("La voix est isolée sur ce poste"),
                      lambda r: self.enregistrer(r.get("fichiers"), r.get("donnees")))
 
-    def style_depuis_morceau(self):
+    def style_depuis_morceau(self, ch=None):
         from . import musique_ia as MI
         from .dialogues_musique_ia import choisir_passage
         from .widgets import ouvrir_fichier
-        ch = ouvrir_fichier(self, _("Morceau"), SONS, "musique", self.params)
+        ch = ch or ouvrir_fichier(self, _("Morceau"), SONS, "musique", self.params)
         if not ch:
             return
         passage = choisir_passage(self, ch, _("Passage à écouter"), _("Tout le morceau, ou le passage qui donne le style."))

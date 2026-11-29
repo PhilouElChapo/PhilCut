@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.8 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.9 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.9
+- Ma bibliotheque de creations : « Chercher en ligne… » pour un style musical, une voix et un style visuel, comme pour creer une musique (archives libres, YouTube Music, YouTube ; extraits video libres et YouTube pour un style visuel, avec les regles rappelees). Le fichier telecharge est ecoute ou regarde puis decrit « a la maniere de », jamais copie ; un timbre n'est garde qu'avec l'accord de la personne.
+- Style visuel : « D'apres une image ou une video… » decrit la lumiere, les couleurs, le grain et les cadrages (trois images envoyees a l'IA, environ 0,01 $, apres accord) ; jamais un visage ni un nom.
 
 ### 1.4.8
 - Forme des images : la question « preparer les images comme les rushes ? » est aussi posee quand la creation part d'un seul rush (la 1.4.6 ne regardait que deux rushes relies). L'image reelle du rush n'est jamais retiree.
