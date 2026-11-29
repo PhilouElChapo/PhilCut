@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.13 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.14 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.14
+- Ma bibliotheque de creations : un modele de musique se cree et se modifie directement depuis la bibliotheque (« Nouveau… › Modele de musique », puis « Preparer dans la Fabrique musique… ») ; « ☆ Garder cette fiche comme modele » met a jour ce modele, sans creer la musique.
 
 ### 1.4.13
 - Ma bibliotheque de creations : « Chercher en ligne… » aussi pour une musique (le morceau telecharge est garde dans la fiche, avec ses droits), et « Image d'un extrait en ligne… » pour un lieu ou une image (trois images d'un extrait libre ou YouTube, une seule pour une image).

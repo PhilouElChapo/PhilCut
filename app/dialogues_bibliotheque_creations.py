@@ -331,6 +331,12 @@ class DialogueBibliothequeCreations(QDialog):
                            "décrit ; il n'est jamais copié"))
             b.clicked.connect(lambda: self.chercher_en_ligne("style_musical"))
             h.addWidget(b)
+        if e["genre"] == "modele_musique":          # 1.4.14 (Philippe, 29/11) : le créer ou le changer d'ici
+            b = QPushButton(_("Préparer dans la Fabrique musique…"))
+            b.setToolTip(_("La Fabrique s'ouvre sur cette fiche (style, paroles, voix, inspiration, durée) ; « ☆ Garder cette "
+                           "fiche comme modèle » la met à jour ici, sans créer la musique"))
+            b.clicked.connect(self.preparer_modele)
+            h.addWidget(b)
         if e["genre"] == "musique":                 # 1.4.13 : un morceau trouvé en ligne, gardé tel quel
             b = QPushButton(_("Chercher en ligne…"))
             b.setToolTip(_("Archives libres, YouTube Music, YouTube, avec ce qui est permis rappelé : le morceau téléchargé "
@@ -828,6 +834,19 @@ class DialogueBibliothequeCreations(QDialog):
                       "de »), le timbre n'est pas gardé.") if timbre else \
                 _("<b>Une manière de chanter</b> : la voix est isolée et décrite sur ce poste ; le timbre n'est pas gardé.")
         DialogueMusiqueEnLigne(self, self.params, utiliser=utiliser, libelle_utiliser=lib, aide=aide_).exec()
+
+    def preparer_modele(self):
+        e = self.courante
+        if e is None or not hasattr(self.ed, "fabrique_musique"):
+            return
+        self.enregistrer()
+        fiche = (e.get("donnees") or {}).get("fiche") or {"phrase": self.desc.texte()}
+        d = self.ed.fabrique_musique(fiche=fiche)
+        if d is not None:
+            d.modele_biblio = e["id"]
+            d.info.setText(_("Modèle « {n} » : réglez la fiche, puis « ☆ Garder cette fiche comme modèle » pour le mettre à "
+                             "jour dans votre bibliothèque.", n=e["nom"]))
+        self.etat.setText(_("La Fabrique musique est ouverte sur ce modèle."))
 
     def images_d_un_extrait(self, ch):
         """1.4.13 : trois images (début, milieu, fin) d'un extrait téléchargé, gardées dans la fiche (lieu ou image)."""

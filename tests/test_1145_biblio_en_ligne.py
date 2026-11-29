@@ -151,3 +151,28 @@ class TestMusiqueEtImages(unittest.TestCase):
             app.processEvents()
             time.sleep(0.05)
         self.assertEqual(len(d.courante["fichiers"]), 3)
+
+
+class TestModeleMusique(unittest.TestCase):
+    def test_creer_et_mettre_a_jour(self):
+        from app import bibliotheque_creations as B
+        from app.dialogues_musique_ia import DialogueFabriqueMusique
+        d = _dialogue("modele_musique")
+        self.assertIn("Préparer dans la Fabrique musique…", _boutons(d))
+        ouverts = []
+
+        def fab(fiche=None):
+            f = DialogueFabriqueMusique(None, d.params, None, fiche)
+            ouverts.append(f)
+            return f
+        d.ed.fabrique_musique = fab
+        d.desc.mettre("anniversaire enjoué")
+        d.preparer_modele()
+        f = ouverts[0]
+        self.assertEqual(f.modele_biblio, d.courante["id"])
+        f.phrase.setPlainText("anniversaire enjoué, guitares")
+        f.garder_modele()
+        x = B.lire(d.params, "modele_musique", d.courante["id"])
+        self.assertEqual(x["donnees"]["fiche"]["phrase"], "anniversaire enjoué, guitares")
+        self.assertEqual(len(B.lister(d.params, ("modele_musique",))), 1)
+        f.hide()

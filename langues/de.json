@@ -10033,5 +10033,10 @@
  "Extraits libres (archive.org) ou YouTube, avec les règles rappelées : des images de l'extrait téléchargé sont gardées dans cette fiche": "Freie Ausschnitte (archive.org) oder YouTube, mit den Regeln: Bilder des geladenen Ausschnitts werden in diesem Eintrag behalten",
  "Chercher en ligne : un extrait dont garder des images": "Online suchen: ein Ausschnitt, aus dem Bilder behalten werden",
  "<b>Un morceau à garder dans votre bibliothèque</b> : cherchez, écoutez, téléchargez, puis « Garder ce morceau ». Ne gardez que ce que vous avez le droit d'utiliser (rappel ci-dessous).": "<b>Ein Stück für Ihre Bibliothek</b>: suchen, anhören, herunterladen, dann „Dieses Stück behalten“. Behalten Sie nur, was Sie nutzen dürfen (Hinweis unten).",
- "Images tirées de l'extrait": "Bilder aus dem Ausschnitt"
+ "Images tirées de l'extrait": "Bilder aus dem Ausschnitt",
+ "Préparer dans la Fabrique musique…": "In der Musikfabrik vorbereiten…",
+ "La Fabrique s'ouvre sur cette fiche (style, paroles, voix, inspiration, durée) ; « ☆ Garder cette fiche comme modèle » la met à jour ici, sans créer la musique": "Die Fabrik öffnet diese Vorlage (Stil, Text, Stimme, Inspiration, Dauer); „☆ Diese Vorlage behalten“ aktualisiert sie hier, ohne die Musik zu erstellen",
+ "Modèle « {n} » : réglez la fiche, puis « ☆ Garder cette fiche comme modèle » pour le mettre à jour dans votre bibliothèque.": "Vorlage „{n}“: Einstellungen vornehmen, dann „☆ Diese Vorlage behalten“, um sie in Ihrer Bibliothek zu aktualisieren.",
+ "La Fabrique musique est ouverte sur ce modèle.": "Die Musikfabrik ist mit dieser Vorlage geöffnet.",
+ "✓ Modèle « {n} » mis à jour dans votre bibliothèque.": "✓ Vorlage „{n}“ in Ihrer Bibliothek aktualisiert."
 }

@@ -10042,5 +10042,10 @@
  "Extraits libres (archive.org) ou YouTube, avec les règles rappelées : des images de l'extrait téléchargé sont gardées dans cette fiche": "Free clips (archive.org) or YouTube, with the rules recalled: images of the downloaded clip are kept in this entry",
  "Chercher en ligne : un extrait dont garder des images": "Search online: a clip to keep images from",
  "<b>Un morceau à garder dans votre bibliothèque</b> : cherchez, écoutez, téléchargez, puis « Garder ce morceau ». Ne gardez que ce que vous avez le droit d'utiliser (rappel ci-dessous).": "<b>A track to keep in your library</b>: search, listen, download, then “Keep this track”. Only keep what you have the right to use (reminder below).",
- "Images tirées de l'extrait": "Images taken from the clip"
+ "Images tirées de l'extrait": "Images taken from the clip",
+ "Préparer dans la Fabrique musique…": "Prepare in the Music factory…",
+ "La Fabrique s'ouvre sur cette fiche (style, paroles, voix, inspiration, durée) ; « ☆ Garder cette fiche comme modèle » la met à jour ici, sans créer la musique": "The factory opens on this sheet (style, lyrics, voice, inspiration, length); “☆ Keep this sheet as a template” updates it here, without creating the music",
+ "Modèle « {n} » : réglez la fiche, puis « ☆ Garder cette fiche comme modèle » pour le mettre à jour dans votre bibliothèque.": "Template “{n}”: set the sheet, then “☆ Keep this sheet as a template” to update it in your library.",
+ "La Fabrique musique est ouverte sur ce modèle.": "The Music factory is open on this template.",
+ "✓ Modèle « {n} » mis à jour dans votre bibliothèque.": "✓ Template “{n}” updated in your library."
 }

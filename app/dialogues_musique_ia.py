@@ -1055,6 +1055,15 @@ class DialogueFabriqueMusique(QDialog):
         from .dialogues_bibliotheque_creations import garder_rapide
         f = {k: v for k, v in self.fiche().items() if k not in ("source", "voix_reference")}
         nom = (f.get("phrase") or (MI._STYLE.get(f.get("style")) or ("", _("Ma musique")))[1])[:50]
+        ident = getattr(self, "modele_biblio", None)       # 1.4.14 : ouvert depuis la bibliothèque : cette fiche-là est mise à jour
+        if ident:
+            from . import bibliotheque_creations as B
+            ancien = B.lire(self.params, "modele_musique", ident)
+            if ancien:
+                x = B.garder(self.params, "modele_musique", ancien["nom"], f.get("phrase", "") or ancien.get("description", ""),
+                             None, {"fiche": f}, ident)
+                self.info.setText(_("✓ Modèle « {n} » mis à jour dans votre bibliothèque.", n=x["nom"]))
+                return x
         x = garder_rapide(self, self.params, "modele_musique", nom, f.get("phrase", ""), None, {"fiche": f})
         if x:
             self.info.setText(_("✓ Modèle « {n} » gardé : « Reprendre un modèle… » le remet tel quel.", n=x["nom"]))
