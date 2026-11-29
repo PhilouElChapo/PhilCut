@@ -418,12 +418,100 @@ def _config_image(format_):
     return c
 
 
+_FORMATS = {"16:9": (1280, 720), "9:16": (720, 1280), "1:1": (1024, 1024), "4:3": (1024, 768), "3:4": (768, 1024)}
+
+
+def _toile(format_):
+    """1.4.5 : une image vide au format voulu, envoyée en dernier : Gemini rend une image de la même forme que la dernière
+    image reçue, même quand le modèle ignore le réglage de format (Philippe, 29/11 : images encore en portrait)."""
+    from PIL import Image
+    import io
+    b = io.BytesIO()
+    Image.new("RGB", _FORMATS[format_], (255, 255, 255)).save(b, "PNG")
+    return b.getvalue()
+
+
+def _taille(octets):
+    from PIL import Image
+    import io
+    try:
+        return Image.open(io.BytesIO(octets)).size
+    except Exception:                                    # noqa: BLE001
+        return None
+
+
+def _bon_format(octets, format_):
+    """Vrai si l'image a la forme demandée (à 15 % près)."""
+    t = _taille(octets)
+    if not t or format_ not in _FORMATS:
+        return True
+    L, H = _FORMATS[format_]
+    return abs((t[0] / t[1]) / (L / H) - 1) < 0.15
+
+
+def _au_format(octets, format_):
+    """Dernier recours, gratuit : l'image posée au centre du format voulu, sur un fond flou fait d'elle-même."""
+    from PIL import Image, ImageFilter
+    import io
+    im = Image.open(io.BytesIO(octets)).convert("RGB")
+    L, H = _FORMATS[format_]
+    fond = im.resize((L, H)).filter(ImageFilter.GaussianBlur(40))
+    r = min(L / im.width, H / im.height)
+    pt = im.resize((max(1, int(im.width * r)), max(1, int(im.height * r))))
+    fond.paste(pt, ((L - pt.width) // 2, (H - pt.height) // 2))
+    b = io.BytesIO()
+    fond.save(b, "PNG")
+    return b.getvalue()
+
+
+def _forme(format_):
+    return {"16:9": "a landscape 16:9 frame (wider than tall)", "9:16": "a portrait 9:16 frame (taller than wide)",
+            "1:1": "a square frame", "4:3": "a landscape 4:3 frame", "3:4": "a portrait 3:4 frame"}.get(format_, "")
+
+
+def _verifier_format(params, octets, format_, modele, delai):
+    """1.4.5 : l'image a-t-elle le format du projet ? Sinon une reprise (Gemini prolonge l'image au bon format), puis en
+    dernier recours le fond flou. Chaque cas est écrit au journal."""
+    from .journal import ecrire
+    t = _taille(octets)
+    if not format_ or format_ not in _FORMATS or _bon_format(octets, format_):
+        ecrire("IA gemini", f"image {t}, modèle {modele}, format {format_ or '-'} : ✓")
+        return octets
+    ecrire("IA gemini", f"image {t} au lieu de {format_} (modèle {modele}) : reprise au bon format")
+    try:
+        clef = nettoyer_clef(params.get("clef_gemini", ""))
+        parts = [{"inline_data": {"mime_type": type_image(octets), "data": base64.b64encode(octets).decode()}},
+                 {"inline_data": {"mime_type": "image/png", "data": base64.b64encode(_toile(format_)).decode()}},
+                 {"text": "Recompose the first image as " + _forme(format_) + ", exactly the shape of the second (blank) image: "
+                          "same people, same clothes, same place, same light, same moment; extend the scenery on the sides, "
+                          "do not crop the people. Photorealistic, no text."}]
+        d = _http(f"{GEMINI_API}/models/{modele}:generateContent?key={clef}",
+                  {"contents": [{"role": "user", "parts": parts}], "generationConfig": _config_image(format_)}, delai=delai)
+        for c in d.get("candidates") or []:
+            for p in (c.get("content") or {}).get("parts", []):
+                data = p.get("inline_data") or p.get("inlineData")
+                if data and data.get("data"):
+                    nv = base64.b64decode(data["data"])
+                    if _bon_format(nv, format_):
+                        ecrire("IA gemini", f"reprise au format {format_} : ✓ {_taille(nv)}")
+                        return nv
+    except ErreurIA as e:
+        ecrire("IA gemini", f"reprise au format {format_} : {e}")
+    ecrire("IA gemini", f"image posée au format {format_} sur fond flou (dernier recours)")
+    return _au_format(octets, format_)
+
+
 def generer_image(params, consigne, delai=240, format_=None):
     """Image créée par Gemini à partir d'une consigne seule (octets PNG ou JPEG)."""
     clef = nettoyer_clef(params.get("clef_gemini", ""))
     if not clef:
         raise ErreurIA(_("Il faut une clef Gemini (Assistant › Connecter une IA) : Claude ne dessine pas d'image."))
-    corps = {"contents": [{"role": "user", "parts": [{"text": consigne}]}], "generationConfig": _config_image(format_)}
+    parts = [{"text": consigne}]
+    if format_ in _FORMATS:                          # 1.4.5 : la forme voulue, montrée par une toile vide
+        parts = [{"inline_data": {"mime_type": "image/png", "data": base64.b64encode(_toile(format_)).decode()}},
+                 {"text": consigne + " Output " + _forme(format_) + ", exactly the shape of the blank image; draw nothing of the "
+                                     "blank image itself."}]
+    corps = {"contents": [{"role": "user", "parts": parts}], "generationConfig": _config_image(format_)}
     derniere = None
     for modele in modeles_image_gemini(clef)[:4]:
         try:
@@ -445,7 +533,7 @@ def generer_image(params, consigne, delai=240, format_=None):
                 data = p.get("inline_data") or p.get("inlineData")
                 if data and data.get("data"):
                     dernier.update(moteur="gemini", modele=modele)
-                    return base64.b64decode(data["data"])
+                    return _verifier_format(params, base64.b64decode(data["data"]), format_, modele, delai)
         derniere = ErreurIA(_("Gemini n'a pas renvoyé d'image."))
     raise derniere or ErreurIA(_("Aucun modèle Gemini d'image disponible avec cette clef."))
 
@@ -501,6 +589,10 @@ def generer_image_refs(params, consigne, images, delai=240, format_=None):
             donnees = f.read()
         mime = type_image(donnees)
         parts.append({"inline_data": {"mime_type": mime, "data": base64.b64encode(donnees).decode()}})
+    if format_ in _FORMATS:                          # 1.4.5 : la forme voulue, montrée par une toile vide en dernier
+        parts.append({"inline_data": {"mime_type": "image/png", "data": base64.b64encode(_toile(format_)).decode()}})
+        consigne = consigne + " Output " + _forme(format_) + ", exactly the shape of the LAST image (blank): it only gives " \
+                              "the frame shape, draw nothing of it."
     parts.append({"text": consigne})
     corps = {"contents": [{"role": "user", "parts": parts}], "generationConfig": _config_image(format_)}
     derniere = None
@@ -524,7 +616,7 @@ def generer_image_refs(params, consigne, images, delai=240, format_=None):
                 data = p.get("inline_data") or p.get("inlineData")
                 if data and data.get("data"):
                     dernier.update(moteur="gemini", modele=modele)
-                    return base64.b64decode(data["data"])
+                    return _verifier_format(params, base64.b64decode(data["data"]), format_, modele, delai)
         derniere = ErreurIA(pas_d_image(d))
     raise derniere or ErreurIA(_("Aucun modèle Gemini d'image disponible avec cette clef."))
 

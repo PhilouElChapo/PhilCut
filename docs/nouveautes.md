@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.4 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.5 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.5
+- Images de depart et images clefs : le format du projet est tenu meme quand le modele Gemini ignore le reglage de format. Une toile vide au bon format est montree a Gemini ; une image rendue dans la mauvaise forme est reprise une fois au bon format (le decor est prolonge sur les cotes), et en dernier recours posee au centre sur un fond flou. Chaque cas est ecrit dans le journal (modele, taille).
 
 ### 1.4.4
 - Assistant video : la page des plans se relit toute seule, sur ce poste et gratuitement. Elle signale une personne sans fiche ajoutee dans l'action (agents de piste, passagers, foule : le moteur les inventerait), un plan de coupe a deux actions ou trop court, plus de deux visages de face ; « Corriger » applique la correction proposee, qui reste modifiable.
