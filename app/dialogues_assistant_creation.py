@@ -278,6 +278,18 @@ class DialogueAssistant(QDialog):
         self.niveau.setCurrentIndex(max(0, self.niveau.findData(voulu)) if voulu else 0)
         h2.addWidget(self.niveau, 1)
         v.addLayout(h2)
+        h3 = QHBoxLayout()                               # 1.4.12 : le style visuel gardé dans la bibliothèque sert enfin
+        h3.addWidget(QLabel(_("Style visuel :")))
+        self.b_style_visuel = QPushButton()
+        self.b_style_visuel.setToolTip(_("Un style visuel de votre bibliothèque (lumière, couleurs, grain, cadrages) donné à "
+                                         "toutes les images et à toutes les vidéos de la création"))
+        m = QMenu(self.b_style_visuel)
+        m.addAction(_("Dans ma bibliothèque…"), self.choisir_style_visuel)
+        m.addAction(_("Aucun (rendu réaliste)"), lambda: self.choisir_style_visuel(aucun=True))
+        self.b_style_visuel.setMenu(m)
+        h3.addWidget(self.b_style_visuel, 1)
+        v.addLayout(h3)
+        self._maj_style_visuel()
         self.c_realisateur = QCheckBox(_("Le Réalisateur enchaîne tout : il s'arrête seulement sur le brouillon et avant de payer"))
         self.c_realisateur.setToolTip(_("Il prend dans votre bibliothèque ce qui porte le même nom, prépare les plans et les images "
                                         "clefs, montre le brouillon gratuit, puis fabrique quand vous dites « Tout me va ». "
@@ -3552,11 +3564,35 @@ class DialogueAssistant(QDialog):
         self.etat.setText(_("Création reprise : {n} plan(s) déjà fait(s) gardé(s) ; « Fabriquer les plans qui restent » continue.",
                             n=len(faits)))
 
+    def _maj_style_visuel(self):
+        sv = (getattr(self, "seq", None) or {}).get("style_visuel") or {}
+        if hasattr(self, "b_style_visuel"):
+            self.b_style_visuel.setText(sv.get("nom") or _("Aucun (rendu réaliste)"))
+
+    def choisir_style_visuel(self, aucun=False):
+        if aucun:
+            self.seq.pop("style_visuel", None)
+        else:
+            from .dialogues_bibliotheque_creations import choisir_entree
+            x = choisir_entree(self, self.params, ("style_visuel",),
+                               vide=_("Aucun style visuel gardé : Fabrique IA › « Ma bibliothèque de créations… » › « Nouveau… » "
+                                      "› Style visuel, puis « D'après une image ou une vidéo… » ou « Chercher en ligne… »."))
+            if x is None:
+                return
+            d = x.get("donnees") or {}
+            en = (d.get("style_decrit") or {}).get("en") or x.get("description", "")
+            self.seq["style_visuel"] = {"nom": x["nom"], "en": en, "biblio": x["id"]}
+        self._maj_style_visuel()
+        if self.seq.get("plans"):
+            self.etat.setText(_("Style visuel changé : il s'applique aux images et aux vidéos préparées à partir de maintenant ; "
+                                "« Corriger » sur une image la refait avec ce style."))
+
     def reprendre_sequence(self, seq):
         """Retour du réglage manuel : la séquence réglée à la main reprend sa place dans l'assistant."""
         import copy as _c
         self.genre = "video"
         self.seq = _c.deepcopy(seq)
+        self._maj_style_visuel()
         self._lue_avec = (self._suite(), self._niveau(), self._raccord())
         if self.seq.get("histoire"):
             self.c_histoire.mettre(self.seq["histoire"])

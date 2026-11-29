@@ -109,3 +109,26 @@ class TestTimbre(unittest.TestCase):
         from app.dialogues_bibliotheque_creations import DialogueBibliothequeCreations as D
         src = inspect.getsource(D.voix_depuis_morceau)
         self.assertIn('"reel": True, "accord": True, "voix_decrite"', src)
+
+
+class TestStyleVisuelUtilise(unittest.TestCase):
+    def test_consigne_et_choix(self):
+        from app import sequence_ia as Q, bibliotheque_creations as B
+        from app.fenetre import Fenetre
+        from app.dialogues_assistant_creation import DialogueAssistant
+        f = Fenetre()
+        f.bienvenue = lambda *a, **k: None
+        ed = f.nouveau_projet("16:9")
+        B.garder(ed.params, "style_visuel", "Film des années 70", "lumière chaude", None,
+                 {"style_decrit": {"en": "warm 1970s film look, soft grain"}})
+        dl = DialogueAssistant(ed, None)
+        self.assertEqual(dl.b_style_visuel.text(), "Aucun (rendu réaliste)")
+        dl._test_biblio = "Film des années 70"
+        dl.choisir_style_visuel()
+        self.assertEqual(dl.b_style_visuel.text(), "Film des années 70")
+        s = dl.seq
+        s["plans"] = [{"action": "Il marche.", "personnages": [], "duree": 5}]
+        self.assertIn("warm 1970s film look", Q.consigne(s, s["plans"][0], {}, traduire=False))
+        dl.choisir_style_visuel(aucun=True)
+        self.assertNotIn("Visual style", Q.consigne(dl.seq, s["plans"][0], {}, traduire=False))
+        dl.hide()

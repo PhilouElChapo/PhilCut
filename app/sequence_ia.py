@@ -296,6 +296,9 @@ def consigne(seq, pl, params=None, traduire=True):
                     "pass through objects or tables; steady camera unless stated.")
     if images_du_plan(seq, pl):
         morceaux.append("The people and the place look exactly like in the starting image.")
+    sv = (seq.get("style_visuel") or {}).get("en")
+    if sv:                                           # 1.4.12 : le style visuel de la bibliothèque (décrit, jamais copié)
+        morceaux.append("Visual style of the whole sequence: " + sv.rstrip(".") + ".")
     morceaux.append("Same characters, same clothes and same light as the other shots of this sequence. Realistic, high detail, "
                     "natural motion, no text, no watermark, no logo, no famous person.")
     return " ".join(morceaux)

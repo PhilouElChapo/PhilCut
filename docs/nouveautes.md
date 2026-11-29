@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.11 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.12 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.12
+- Assistant de creation : « Style visuel : » prend un style visuel de la bibliotheque (lumiere, couleurs, grain, cadrages) et le donne a toutes les images et videos de la creation. Jusqu'ici, un style visuel garde dans la bibliotheque ne servait nulle part.
 
 ### 1.4.11
 - Voix : « Garder son timbre » sert vraiment de reference. Avant, le timbre garde depuis la bibliotheque n'etait pas transmis et la pre-ecoute partait d'une description vague (une voix d'homme pouvait sortir en voix de femme). La voix est aussi decrite (homme ou femme, registre), y compris pour un timbre garde avec une version precedente. Par le cloud, seule la description est envoyee : PhilCut le dit avant.

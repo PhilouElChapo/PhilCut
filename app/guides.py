@@ -421,6 +421,8 @@ def _guides_integres():
                          "musique (archives libres, YouTube Music, YouTube) ou les extraits vidéo libres ; ce qui est téléchargé "
                          "est écouté ou regardé, puis décrit « à la manière de », jamais copié. Un timbre n'est gardé qu'avec "
                          "l'accord de la personne.")},
+             {"texte": _("Un style visuel gardé sert dans l'assistant de création : « Style visuel : » › « Dans ma "
+                         "bibliothèque… » ; il est donné à toutes les images et vidéos de la création.")},
          ]},
         {"id": "maj_ia", "etat": "ok",
          "titre": _("Mettre à jour les IA (moteurs et modèles locaux, services cloud)"),
