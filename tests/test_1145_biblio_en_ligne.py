@@ -63,3 +63,34 @@ class TestEnLigne(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestVoixOrigine(unittest.TestCase):
+    def test_clic_joue_la_voix_d_origine(self):
+        from app import bibliotheque_creations as B
+        from app.dialogues_mes_voix import DialogueMesVoix
+        import wave
+        d0 = tempfile.mkdtemp()
+        f = os.path.join(d0, "voix.wav")
+        with wave.open(f, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(b"\0\0" * 1600)
+        ed = QWidget()
+        ed.params = {}
+        B.garder(ed.params, "voix", "Ma chanteuse", "voix claire", {"ecoute_origine": f},
+                 {"voix_decrite": {"fr": "voix claire", "en": "clear voice"}})
+        dl = DialogueMesVoix(ed, ed.params)
+        joue = []
+        dl._jouer = joue.append
+        it = None
+        for i in range(dl.arbre.topLevelItemCount()):
+            t = dl.arbre.topLevelItem(i)
+            for k in range(t.childCount()):
+                x = t.child(k).data(0, 0x0100) or (None, None, None)
+                if x[0] == "mienne" and x[2] is None and it is None:
+                    it = t.child(k)
+        self.assertIsNotNone(it)
+        dl.arbre.setCurrentItem(it)
+        dl._ecouter(automatique=True)
+        self.assertEqual(len(joue), 1)
+        self.assertTrue(joue[0].endswith(".wav"))
+        self.assertFalse(dl._taches)

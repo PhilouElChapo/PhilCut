@@ -862,7 +862,9 @@ class DialogueBibliothequeCreations(QDialog):
                 MI.declarer(voix, voix_accord=True)
                 return {"fichiers": {"voix_seule": voix}}
             r = MI.decrire_voix(voix, lambda f, x="": t.avancer(0.8 + 0.2 * f, x), t.arret_demande)
-            return {"donnees": {"voix_decrite": {k: r[k] for k in ("en", "fr") if k in r}}}
+            # 1.4.9 (Philippe, 29/11 : « on n'a pas la voix ») : le passage isolé reste pour l'écouter ici ; il ne sert jamais
+            # de timbre (seule « voix_seule », avec accord, est une référence)
+            return {"fichiers": {"ecoute_origine": voix}, "donnees": {"voix_decrite": {k: r[k] for k in ("en", "fr") if k in r}}}
         self._lancer(travail, _("La voix est isolée sur ce poste"),
                      lambda r: self.enregistrer(r.get("fichiers"), r.get("donnees")))
 

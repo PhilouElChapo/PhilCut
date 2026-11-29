@@ -246,6 +246,12 @@ class DialogueMesVoix(QDialog):
         if ch and os.path.exists(ch):
             return self._jouer(ch)
         if automatique:                                     # un simple clic ne lance jamais de calcul
+            f = (e.get("fichiers") or {}) if quoi == "mienne" else {}
+            origine = f.get("voix_seule") or f.get("ecoute_origine")
+            if origine and os.path.exists(origine) and not va:       # 1.4.9 : la voix d'origine s'entend tout de suite
+                self.info.setText(_("Vous entendez la voix d'origine (le passage du morceau). « ▶ Pré-écouter » fait chanter "
+                                    "cette voix avec ses réglages (sur ce poste ou par le cloud) ; l'extrait est ensuite gardé."))
+                return self._jouer(origine)
             self.info.setText(_("Pas encore d'extrait pour cette voix : « ▶ Pré-écouter » le fabrique (sur ce poste ou par le cloud)."))
             return
         ou = self._ou_calculer()
