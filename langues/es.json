@@ -9991,5 +9991,12 @@
  "plus de deux visages de face": "más de dos caras de frente",
  "Applique les corrections proposées ; tout reste modifiable dans le tableau": "Aplica las correcciones propuestas; todo sigue siendo modificable en la tabla",
  "A corriger : ": "Por corregir: ",
- "plan {i} : {p}": "plano {i}: {p}"
+ "plan {i} : {p}": "plano {i}: {p}",
+ "{p} présent(s) avant et après, absent(s) ici : ils disparaîtraient": "{p} presente(s) antes y después, ausente(s) aquí: desaparecerían",
+ "{p} entré(s) au plan {k}, de nouveau dehors ici : ce plan passe avant": "{p} entró/entraron en el plano {k}, de nuevo fuera aquí: este plano pasa antes",
+ "paysage 16:9": "horizontal 16:9",
+ "portrait 9:16": "vertical 9:16",
+ "carré 1:1": "cuadrado 1:1",
+ "Vos rushes sont en {r}, mais les images de cette création sont réglées en {f} (le format du projet). Préparer les images en {r}, comme les rushes ?": "Sus tomas están en {r}, pero las imágenes de esta creación están en {f} (el formato del proyecto). ¿Preparar las imágenes en {r}, como las tomas?",
+ "{n} image(s) dans l'autre forme : elles seront refaites en {f} (les anciennes restent dans le dossier).": "{n} imagen(es) en la otra forma: se rehacen en {f} (las antiguas quedan en la carpeta)."
 }

@@ -1,0 +1,78 @@
+"""1.4.6 (Philippe, 29/11) : personne qui disparaît entre deux plans, ordre du temps (entrées dans l'avion), format des
+images d'après les rushes, une personne jamais dessinée deux fois."""
+import os, sys, tempfile, unittest
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import commun
+app = commun.application()
+from app import assistant_creation as A, sequence_ia as Q
+
+F, C, M, H = "Femme brune", "Femme cheveux longs", "Pilote Maxime", "Hôtesse"
+
+
+def _seq():
+    s = Q.nouvelle("9:16")
+    s["mode"], s["montage"] = "scenes", True
+    s["plans"] = [
+        {"action": "Maxime et l'hôtesse arrivent devant les deux femmes.", "personnages": [F, C, M, H], "duree": 6},
+        {"action": "Maxime serre la main des deux femmes.", "personnages": [F, C, M], "duree": 6},
+        {"action": "L'hôtesse invite les femmes. Les deux femmes montent les marches et entrent dans l'avion.",
+         "personnages": [F, C, M, H], "duree": 7},
+        {"action": "Par-dessus l'épaule des deux femmes, Maxime serre la main de la femme brune.",
+         "personnages": [F, C, M, H], "duree": 5},
+        {"action": "La porte se ferme.", "personnages": [], "coupe": True, "duree": 4}]
+    return s
+
+
+def _image(d, nom, L, H_):
+    from PIL import Image
+    ch = os.path.join(d, nom)
+    Image.new("RGB", (L, H_), (90, 90, 90)).save(ch)
+    return ch
+
+
+class TestPresences(unittest.TestCase):
+    def test_disparition(self):
+        r = [x for x in A.relire_plans(_seq()) if x["plan"] == 1 and "personnages" in x["correction"]]
+        self.assertEqual(len(r), 1)
+        self.assertIn(H, r[0]["correction"]["personnages"])
+
+    def test_ordre(self):
+        s = _seq()
+        r = [x for x in A.relire_plans(s) if x["correction"].get("_avant")]
+        self.assertEqual([x["plan"] for x in r], [3])
+        A.corriger_plans(s, A.relire_plans(s))
+        self.assertIn("Par-dessus", s["plans"][2]["action"])
+        self.assertIn("entrent dans l'avion", s["plans"][3]["action"])
+        self.assertFalse(s["plans"][2]["enchainer"])
+        self.assertIn(H, s["plans"][1]["personnages"])
+
+    def test_consigne(self):
+        self.assertIn("PRESENCE CONTINUE", A.CONSIGNE_ANALYSE)
+        self.assertIn("ORDRE DU TEMPS", A.CONSIGNE_ANALYSE)
+        self.assertIn("reste dans celui du milieu", A.CONSIGNE_MODIFIER)
+
+
+class TestFormat(unittest.TestCase):
+    def test_rushes_et_images(self):
+        d = tempfile.mkdtemp()
+        s = _seq()
+        s["raccord"] = {"image_debut": _image(d, "rush.png", 1920, 1080), "image_fin": ""}
+        s["plans"][0]["image"] = s["raccord"]["image_debut"]
+        s["plans"][1]["image"] = _image(d, "p2.png", 720, 1280)
+        s["plans"][2]["image_fin"] = _image(d, "p3f.png", 720, 1280)
+        self.assertEqual(Q.format_des_rushes(s), "16:9")
+        self.assertEqual(Q.retirer_hors_format(s), 0)          # tout est au format 9:16 réglé
+        s["format"] = "16:9"
+        self.assertEqual(Q.retirer_hors_format(s), 2)
+        self.assertEqual(s["plans"][0]["image"], s["raccord"]["image_debut"])   # l'image réelle reste
+        self.assertEqual(s["plans"][1]["image"], "")
+        self.assertTrue(os.path.exists(os.path.join(d, "p2.png")))             # le fichier est gardé
+
+    def test_une_seule_fois(self):
+        import inspect
+        self.assertIn("EXACTLY ONCE", inspect.getsource(Q.image_arrivee))
+        self.assertIn("EXACTLY ONCE", inspect.getsource(Q.image_depart))
+
+
+if __name__ == "__main__":
+    unittest.main()

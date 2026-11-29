@@ -443,7 +443,8 @@ def image_depart(seq, i, params, moteur_image="gemini", precision=""):
             png = ia.generer_image_refs(params, "Compose the first frame of this video shot as one photorealistic still image. "
                                                 "Use the reference images for the people's appearance (a cast sheet shows several "
                                                 "of them, each labelled with its Character letter: every one of them appears as "
-                                                "drawn) and the place; other people in the place photos are not characters. " + texte, refs,
+                                                "drawn, EXACTLY ONCE, never twice) and the place; other people in the place photos "
+                                                "are not characters. " + texte, refs,
                                     format_=seq.get("format", "16:9"))
         with open(sortie, "wb") as f:
             f.write(png)
@@ -665,6 +666,45 @@ def depart_enchaine(seq, i):
     return derniere_image(f, os.path.join(dossier(seq), f"plan{i + 1:02d}_depart_enchaine.png"))
 
 
+def forme_image(chemin):
+    """1.4.6 : "16:9", "9:16" ou "1:1" d'après la taille de l'image ; "" si elle ne se lit pas."""
+    try:
+        from PIL import Image
+        with Image.open(chemin) as im:
+            L, H = im.size
+    except Exception:                                # noqa: BLE001
+        return ""
+    return "16:9" if L > H * 1.15 else "9:16" if H > L * 1.15 else "1:1"
+
+
+def format_des_rushes(seq):
+    """1.4.6 (Philippe, 29/11 : les rushes en paysage, les images préparées en portrait car le projet était en 9:16) :
+    la forme des images réelles de la séquence, "" s'il n'y en a pas."""
+    r = seq.get("raccord") or {}
+    for c in (r.get("image_debut"), r.get("image_fin")):
+        if c and os.path.exists(c):
+            f = forme_image(c)
+            if f in ("16:9", "9:16"):
+                return f
+    return ""
+
+
+def retirer_hors_format(seq):
+    """Les images préparées qui n'ont pas la forme de la séquence sont mises de côté (fichiers gardés) : « Préparer les
+    images » les refait. Les images réelles des rushes ne sont jamais touchées. Rend le nombre d'images retirées."""
+    fmt = seq.get("format", "16:9")
+    reelles = {v for v in (seq.get("raccord") or {}).values() if isinstance(v, str)}
+    n = 0
+    for pl in seq.get("plans") or []:
+        for k in ("image", "image_fin"):
+            c = pl.get(k)
+            if c and c not in reelles and not (k == "image_fin" and pl.get("fin_reelle")) and os.path.exists(c) \
+                    and forme_image(c) not in ("", fmt):
+                pl[k] = ""
+                n += 1
+    return n
+
+
 def image_connue_avant(seq, i):
     """La dernière image réelle ou validée avant la fin du plan i : son départ, sinon l'image clef précédente, sinon la
     première image du plan 1 (0.9.87 : base d'une image clef quand le plan part de la vidéo d'avant, pas encore faite)."""
@@ -740,7 +780,9 @@ def image_arrivee(seq, i, params, depart=None, precision=""):
                 "them. The next reference images are REAL photos of the place: keep "
                 "their decor, materials, light and lens exactly; the camera framing follows the Camera line (it may move, widen or "
                 "come closer). People are where the story says at that moment: whoever got into a vehicle, left or is listed as not "
-                "visible must NOT appear. One photorealistic still image, no text. " + action +
+                "visible must NOT appear. EACH CHARACTER APPEARS EXACTLY ONCE in the image: the start image shows the beginning of the "
+                "shot, so whoever has moved is drawn ONLY at the new place, never also at the old one (never twins, never the "
+                "same person twice). One photorealistic still image, no text. " + action +
         ((" Precisely, at the end: " + _anglais(precision, True)) if precision else ""), refs[:5], format_=fmt)
     sortie = os.path.join(dossier(seq), f"plan{i + 1:02d}_arrivee_{int(time.time() * 1000) % 10 ** 9}.png")
     with open(sortie, "wb") as f:

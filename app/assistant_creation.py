@@ -63,6 +63,10 @@ Règles impératives :
   passagers, passants, foule, personnel) : le moteur vidéo l'invente et elle change d'un plan à l'autre. Le décor réel
   vient déjà de l'image de départ ; n'écris que ce que font les personnages.
 - UN PLAN DE COUPE = UNE SEULE ACTION, 4 à 5 s (pas « puis » ni deux gestes).
+- PRESENCE CONTINUE (1.4.6) : une personne présente dans le plan d'avant et dans le plan d'après est aussi dans
+  « personnages » du plan entre les deux (de dos ou en amorce si elle n'a pas de visage), sinon elle disparaît.
+- ORDRE DU TEMPS (1.4.6) : une personne qui monte ou entre quelque part (avion, voiture, maison) n'est plus dehors dans
+  le plan suivant ; ce qui se passe avant (saluer, serrer la main) vient AVANT ce plan.
 - 5 à 10 plans pour une histoire courte, dont 2 à 4 plans de coupe.
 - « depart » : l'état exact de la scène à sa PREMIERE image, avant toute action (qui est où, dans quelle posture, ce
   qu'on voit du décor) : « Les deux femmes debout devant l'avion, porte ouverte, escalier sorti ; le pilote et
@@ -98,8 +102,9 @@ phrase"}}. Ne change que ce qui est demandé ; garde mot pour mot les noms, desc
 Mêmes règles : un personnage = une personne ; chaque plan dure de 5 à 8 s (3 à 5 s pour un plan de coupe), filmé d'une
 traite (les actions simultanées ensemble, jamais une phrase coupée en deux plans), avec « depart » (l'état de sa première
 image), « visages » (au plus deux personnes vues de face, les autres de dos ou de loin) et « coupe » (true : plan de coupe
-sans aucun visage : mains, pieds, porte, roue, détail) ; un véhicule qui s'en va a sa scène sans personnage ; chaque plan liste ses personnages ; aucun nom de personne
-réelle. Ecris en {langue}."""
+sans aucun visage : mains, pieds, porte, roue, détail) ; un véhicule qui s'en va a sa scène sans personnage ; chaque plan liste ses personnages ; une personne présente
+au plan d'avant et au plan d'après reste dans celui du milieu ; une personne entrée dans un véhicule ou un bâtiment n'est
+plus dehors au plan suivant (ce qui précède son entrée se place avant) ; aucun nom de personne réelle. Ecris en {langue}."""
 
 CONSIGNE_VERIFIER = """Tu contrôles un plan vidéo fabriqué par une IA. Les {n} premières images sont les fiches de référence
 des personnages ({noms}). Les trois dernières sont le début, le milieu et la fin du plan fabriqué. Action demandée : « {action} ».
@@ -610,6 +615,45 @@ def relire_plans(seq):
                 out.append({"plan": i, "probleme": _("plan de coupe : une seule action, 4 s au moins"), "correction": corr})
         elif len(pl.get("visages") or []) > 2:
             out.append({"plan": i, "probleme": _("plus de deux visages de face"), "correction": {"visages": pl["visages"][:2]}})
+    out += _relire_presences(seq)
+    return out
+
+
+ENTREE = r"\b(mont(e|ent)|entr(e|ent)|embarqu(e|ent)|s'install(e|ent))\b[^.]*\b(dans|à bord)\b"
+
+
+def _relire_presences(seq):
+    """1.4.6 (Philippe, 29/11 : l'hôtesse disparaissait au plan de la poignée de main ; les femmes, entrées dans l'avion,
+    serraient la main au pied de l'escalier au plan suivant)."""
+    import re
+    plans = seq.get("plans") or []
+    out = []
+    for i in range(1, len(plans) - 1):
+        av, pl, ap = plans[i - 1], plans[i], plans[i + 1]
+        if pl.get("coupe") or av.get("coupe") or ap.get("coupe"):
+            continue
+        manque = [n for n in (av.get("personnages") or []) if n in (ap.get("personnages") or [])
+                  and n not in (pl.get("personnages") or []) and n.lower() not in (pl.get("hors_champ") or "").lower()]
+        if manque:
+            out.append({"plan": i, "probleme": _("{p} présent(s) avant et après, absent(s) ici : ils disparaîtraient",
+                                                 p=", ".join(manque)),
+                        "correction": {"personnages": list(pl.get("personnages") or []) + manque}})
+    for i in range(len(plans) - 1):
+        pl, ap = plans[i], plans[i + 1]
+        if ap.get("coupe"):
+            continue
+        for ph in _phrases(pl.get("action", "")):
+            if not re.search(ENTREE, ph, re.I):
+                continue
+            entres = [n for n in (pl.get("personnages") or [])
+                      if any(len(m) >= 4 and m in ph.lower() for m in n.lower().split())]
+            revus = [n for n in entres if n in (ap.get("personnages") or [])
+                     and n.lower() not in (ap.get("hors_champ") or "").lower()]
+            if revus:
+                out.append({"plan": i + 1, "probleme": _("{p} entré(s) au plan {k}, de nouveau dehors ici : ce plan passe avant",
+                                                         p=", ".join(revus), k=i + 1),
+                            "correction": {"_avant": True}})
+                break
     return out
 
 
@@ -618,7 +662,14 @@ def corriger_plans(seq, releves):
     for r in releves:
         pl = seq["plans"][r["plan"]]
         for k, v in r["correction"].items():
-            pl[k] = v
+            if not k.startswith("_"):
+                pl[k] = v
+    for r in sorted((r for r in releves if r["correction"].get("_avant") and r["plan"] > 0), key=lambda r: -r["plan"]):
+        pl = seq["plans"].pop(r["plan"])            # 1.4.6 : le plan passe avant celui où les personnes sont entrées
+        pl["enchainer"] = pl["enchainer_ia"] = False
+        seq["plans"].insert(r["plan"] - 1, pl)
+        suivant = seq["plans"][r["plan"]]
+        suivant["enchainer"] = suivant["enchainer_ia"] = False
     return seq
 
 

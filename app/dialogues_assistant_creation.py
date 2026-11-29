@@ -1734,6 +1734,7 @@ class DialogueAssistant(QDialog):
             self.etat.setText(_("Il faut au moins un plan."))
             return
         self._remplir_plans()
+        self._verifier_format()
         moteur_video = self.moteur.currentData()
         self.seq["moteur"] = moteur_video
         correction = getattr(self, "_apres_preparation", None) is not None    # 0.9.98 : prix déjà accepté
@@ -1795,6 +1796,27 @@ class DialogueAssistant(QDialog):
             else:
                 self.etat.setText(_("Regardez chaque image ; corrigez celles qui ne vont pas, puis lancez la vidéo."))
         self._lancer(travail, _("L'assistant prépare les fiches et les images"), fin)
+
+    def _verifier_format(self):
+        """1.4.6 (Philippe, 29/11 : rushes en paysage, images préparées en portrait car le projet était réglé en 9:16) : la
+        forme des images suit les rushes, sur accord ; les images déjà faites dans l'autre forme sont refaites."""
+        noms = {"16:9": _("paysage 16:9"), "9:16": _("portrait 9:16"), "1:1": _("carré 1:1")}
+        rush, fmt = Q.format_des_rushes(self.seq), self.seq.get("format", "16:9")
+        if rush and rush != fmt:
+            oui = getattr(self, "_test_oui", None)
+            if oui is None:
+                oui = QMessageBox.question(
+                    self, _("Assistant de création"),
+                    _("Vos rushes sont en {r}, mais les images de cette création sont réglées en {f} (le format du projet). "
+                      "Préparer les images en {r}, comme les rushes ?", r=noms.get(rush, rush), f=noms.get(fmt, fmt))) \
+                    == QMessageBox.Yes
+            if oui:
+                self.seq["format"] = rush
+        n = Q.retirer_hors_format(self.seq)
+        if n:
+            Q.enregistrer(self.seq)
+            self.etat.setText(_("{n} image(s) dans l'autre forme : elles seront refaites en {f} (les anciennes restent dans le "
+                                "dossier).", n=n, f=noms.get(self.seq["format"], self.seq["format"])))
 
     def _reprendre_images(self, autre):
         for a, b in zip(self.seq["personnages"], autre["personnages"]):

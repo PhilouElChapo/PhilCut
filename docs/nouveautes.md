@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.5 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.6 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.6
+- Assistant de creation : la forme des images suit les rushes. Si les rushes sont en paysage et le projet regle en portrait (ou l'inverse), « Preparer les images » le dit et propose de preparer les images comme les rushes ; les images deja faites dans l'autre forme sont refaites (les anciennes restent dans le dossier).
+- Images clefs et images de depart : chaque personne n'apparait qu'une seule fois ; celle qui a bouge (entree dans l'avion) n'est dessinee qu'a sa nouvelle place, jamais aussi a l'ancienne.
+- Relecture automatique des plans : une personne presente au plan d'avant et au plan d'apres ne disparait plus entre les deux ; un plan ou des personnes sont de nouveau dehors juste apres etre entrees (avion, voiture) est signale et « Corriger » le place avant. Les memes regles sont donnees a l'IA qui decoupe et qui modifie les plans.
 
 ### 1.4.5
 - Images de depart et images clefs : le format du projet est tenu meme quand le modele Gemini ignore le reglage de format. Une toile vide au bon format est montree a Gemini ; une image rendue dans la mauvaise forme est reprise une fois au bon format (le decor est prolonge sur les cotes), et en dernier recours posee au centre sur un fond flou. Chaque cas est ecrit dans le journal (modele, taille).

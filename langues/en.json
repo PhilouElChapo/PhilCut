@@ -10000,5 +10000,12 @@
  "plus de deux visages de face": "more than two faces from the front",
  "Applique les corrections proposées ; tout reste modifiable dans le tableau": "Applies the suggested corrections; everything stays editable in the table",
  "A corriger : ": "To correct: ",
- "plan {i} : {p}": "shot {i}: {p}"
+ "plan {i} : {p}": "shot {i}: {p}",
+ "{p} présent(s) avant et après, absent(s) ici : ils disparaîtraient": "{p} present before and after, missing here: they would vanish",
+ "{p} entré(s) au plan {k}, de nouveau dehors ici : ce plan passe avant": "{p} went in during shot {k}, outside again here: this shot moves before it",
+ "paysage 16:9": "landscape 16:9",
+ "portrait 9:16": "portrait 9:16",
+ "carré 1:1": "square 1:1",
+ "Vos rushes sont en {r}, mais les images de cette création sont réglées en {f} (le format du projet). Préparer les images en {r}, comme les rushes ?": "Your clips are {r}, but the images of this creation are set to {f} (the project format). Prepare the images in {r}, like the clips?",
+ "{n} image(s) dans l'autre forme : elles seront refaites en {f} (les anciennes restent dans le dossier).": "{n} image(s) in the other shape: they will be redone in {f} (the old ones stay in the folder)."
 }
