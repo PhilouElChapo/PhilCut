@@ -9998,5 +9998,7 @@
  "portrait 9:16": "verticale 9:16",
  "carré 1:1": "quadrato 1:1",
  "Vos rushes sont en {r}, mais les images de cette création sont réglées en {f} (le format du projet). Préparer les images en {r}, comme les rushes ?": "Le riprese sono in {r}, ma le immagini di questa creazione sono in {f} (il formato del progetto). Preparare le immagini in {r}, come le riprese?",
- "{n} image(s) dans l'autre forme : elles seront refaites en {f} (les anciennes restent dans le dossier).": "{n} immagine/i nell'altra forma: saranno rifatte in {f} (le vecchie restano nella cartella)."
+ "{n} image(s) dans l'autre forme : elles seront refaites en {f} (les anciennes restent dans le dossier).": "{n} immagine/i nell'altra forma: saranno rifatte in {f} (le vecchie restano nella cartella).",
+ "modifiée le {m} (créée le {t}) · {h} · {n} plans, {f} faits": "modificata il {m} (creata il {t}) · {h} · {n} inquadrature, {f} fatte",
+ "modifiée le {m}": "modificata il {m}"
 }

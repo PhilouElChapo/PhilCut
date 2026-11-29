@@ -72,7 +72,9 @@ def lister():
 
 
 def resume(x):
-    return f"{GENRES.get(x['genre'], x['genre'])} · {x.get('titre') or _('sans titre')} · {x.get('modifie', '')[:16]}"
+    m = x.get("modifie", "")
+    m = f"{m[8:10]}/{m[5:7]} {m[11:16]}" if len(m) >= 16 else m
+    return f"{GENRES.get(x['genre'], x['genre'])} · " + _("modifiée le {m}", m=m) + f" · {x.get('titre') or _('sans titre')}"
 
 
 class Suivi(QObject):

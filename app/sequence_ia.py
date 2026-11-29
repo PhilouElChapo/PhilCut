@@ -359,14 +359,21 @@ def en_cours(limite=12):
     out = []
     if not os.path.isdir(racine):
         return out
-    for nom in sorted(os.listdir(racine), reverse=True):
+    fichiers = []
+    for nom in os.listdir(racine):                   # 1.4.7 (Philippe, 29/11) : la dernière modifiée d'abord, pas la dernière créée
         ch = os.path.join(racine, nom, "sequence.json")
+        try:
+            fichiers.append((os.path.getmtime(ch), ch))
+        except OSError:
+            continue
+    for modif, ch in sorted(fichiers, reverse=True):
         try:
             with open(ch, encoding="utf-8") as f:
                 seq = json.load(f)
         except (OSError, ValueError):
             continue
         if isinstance(seq, dict) and seq.get("assistant") and seq.get("plans"):
+            seq["_modifiee"] = modif
             out.append((ch, seq))
         if len(out) >= limite:
             break
@@ -376,11 +383,14 @@ def en_cours(limite=12):
 def resume_en_cours(seq):
     faits = sum(1 for p in seq.get("plans", []) if p.get("fichier") and os.path.exists(p["fichier"]))
     t = time.strftime("%d/%m %H:%M", time.localtime(seq.get("cree") or 0))
+    m = time.strftime("%d/%m %H:%M", time.localtime(seq.get("_modifiee") or seq.get("cree") or 0))
     h = " ".join((seq.get("histoire") or "").split())
-    return _("{t} · {h} · {n} plans, {f} faits", t=t, h=(h[:70] + "…") if len(h) > 70 else h, n=len(seq["plans"]), f=faits)
+    return _("modifiée le {m} (créée le {t}) · {h} · {n} plans, {f} faits", m=m, t=t,
+             h=(h[:60] + "…") if len(h) > 60 else h, n=len(seq["plans"]), f=faits)
 
 
 def enregistrer(seq):
+    seq.pop("_modifiee", None)
     chemin = os.path.join(dossier(seq), "sequence.json")
     with open(chemin, "w", encoding="utf-8") as f:
         json.dump(seq, f, ensure_ascii=False, indent=1)

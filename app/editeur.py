@@ -3157,8 +3157,11 @@ class Editeur(QWidget):
         """1.2.1 : « Fabrique IA › Reprendre une création en cours… » : les créations gardées à chaque changement (Fabrique
         musique, assistant musique, clip de groupe, motion design IA) et les séquences de l'assistant vidéo."""
         from . import en_cours as EC, sequence_ia as Q
-        liste = [("ec", x, EC.resume(x)) for x in EC.lister()]
-        liste += [("seq", s, _("Assistant vidéo") + " · " + Q.resume_en_cours(s)) for _c, s in Q.en_cours()]
+        import time as _t
+        liste = [("ec", x, EC.resume(x), x.get("modifie", "")) for x in EC.lister()]
+        liste += [("seq", s, _("Assistant vidéo") + " · " + Q.resume_en_cours(s),
+                   _t.strftime("%Y-%m-%d %H:%M:%S", _t.localtime(s.get("_modifiee") or s.get("cree") or 0))) for _c, s in Q.en_cours()]
+        liste = [x[:3] for x in sorted(liste, key=lambda x: x[3], reverse=True)]     # 1.4.7 : la dernière modifiée en tête
         if not liste:
             self.encart.message(_("Aucune création en cours sur ce poste."), 6000)
             return None

@@ -74,5 +74,25 @@ class TestFormat(unittest.TestCase):
         self.assertIn("EXACTLY ONCE", inspect.getsource(Q.image_depart))
 
 
+class TestReprendre(unittest.TestCase):
+    def test_derniere_modifiee_en_tete(self):
+        import time
+        ancienne, recente = Q.nouvelle(), Q.nouvelle()
+        ancienne["cree"], recente["cree"] = time.time() - 7 * 86400, time.time() - 3600
+        for s, h in ((ancienne, "Tarmac repris ce soir"), (recente, "Autre essai")):
+            s.update(assistant=True, histoire=h, plans=[{"action": "x", "duree": 5, "personnages": []}])
+        Q.enregistrer(recente)
+        time.sleep(0.05)
+        ch = Q.enregistrer(ancienne)
+        os.utime(ch, None)
+        liste = Q.en_cours()
+        self.assertEqual(liste[0][1]["histoire"], "Tarmac repris ce soir")
+        r = Q.resume_en_cours(liste[0][1])
+        self.assertTrue(r.startswith("modifiée le "))
+        self.assertIn("créée le ", r)
+        Q.enregistrer(liste[0][1])
+        self.assertNotIn("_modifiee", liste[0][1])
+
+
 if __name__ == "__main__":
     unittest.main()

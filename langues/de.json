@@ -9998,5 +9998,7 @@
  "portrait 9:16": "Hochformat 9:16",
  "carré 1:1": "quadratisch 1:1",
  "Vos rushes sont en {r}, mais les images de cette création sont réglées en {f} (le format du projet). Préparer les images en {r}, comme les rushes ?": "Ihre Aufnahmen sind im {r}, die Bilder dieser Kreation aber im {f} (Projektformat). Die Bilder im {r} vorbereiten, wie die Aufnahmen?",
- "{n} image(s) dans l'autre forme : elles seront refaites en {f} (les anciennes restent dans le dossier).": "{n} Bild(er) im anderen Format: sie werden im {f} neu erstellt (die alten bleiben im Ordner)."
+ "{n} image(s) dans l'autre forme : elles seront refaites en {f} (les anciennes restent dans le dossier).": "{n} Bild(er) im anderen Format: sie werden im {f} neu erstellt (die alten bleiben im Ordner).",
+ "modifiée le {m} (créée le {t}) · {h} · {n} plans, {f} faits": "geändert am {m} (erstellt am {t}) · {h} · {n} Einstellungen, {f} fertig",
+ "modifiée le {m}": "geändert am {m}"
 }

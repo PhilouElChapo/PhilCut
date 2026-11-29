@@ -10007,5 +10007,7 @@
  "portrait 9:16": "portrait 9:16",
  "carré 1:1": "square 1:1",
  "Vos rushes sont en {r}, mais les images de cette création sont réglées en {f} (le format du projet). Préparer les images en {r}, comme les rushes ?": "Your clips are {r}, but the images of this creation are set to {f} (the project format). Prepare the images in {r}, like the clips?",
- "{n} image(s) dans l'autre forme : elles seront refaites en {f} (les anciennes restent dans le dossier).": "{n} image(s) in the other shape: they will be redone in {f} (the old ones stay in the folder)."
+ "{n} image(s) dans l'autre forme : elles seront refaites en {f} (les anciennes restent dans le dossier).": "{n} image(s) in the other shape: they will be redone in {f} (the old ones stay in the folder).",
+ "modifiée le {m} (créée le {t}) · {h} · {n} plans, {f} faits": "modified {m} (created {t}) · {h} · {n} shots, {f} done",
+ "modifiée le {m}": "modified {m}"
 }
