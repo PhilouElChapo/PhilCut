@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.15 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.16 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.16
+- Paroles ecrites par l'IA : une reponse coupee (fin au milieu d'un mot, ou limite de longueur atteinte, IA locale ou cloud) est completee automatiquement, jusqu'a deux fois ; plus de place est laissee a la reponse cloud.
 
 ### 1.4.15
 - Timeline : Ctrl+C, Ctrl+X et Ctrl+V sur les plans selectionnes (aussi au clic droit et dans le menu Edition). Les plans colles gardent effets, transition et son ; ils se collent aussi dans un autre projet ouvert, avec leur media. Collage a la ligne rouge ; si un plan y est deja, juste apres lui.

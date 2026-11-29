@@ -806,6 +806,8 @@ class ServeurVision:
                 d = json.loads(r.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
             raise ErreurIA(_("Le moteur de vision a refusé : {e}", e=e.read().decode("utf-8", "replace")[:300])) from e
+        global DERNIERE_FIN
+        DERNIERE_FIN = d["choices"][0].get("finish_reason") or ""          # 1.4.16 : "length" = réponse coupée
         return d["choices"][0]["message"]["content"] or ""
 
     def arreter(self):
@@ -821,6 +823,9 @@ class ServeurVision:
             self._log.close()
         except Exception:       # noqa: BLE001
             pass
+
+
+DERNIERE_FIN = ""
 
 
 def generer_vision(consigne, images=(), systeme="", json_attendu=False, params=None, cle=None, delai=900):

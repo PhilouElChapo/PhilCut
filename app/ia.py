@@ -333,6 +333,7 @@ def _claude(clef, params, consignes, texte, images, max_jetons):
             d = _http(f"{CLAUDE_API}/messages", corps(modele), _entetes_claude(clef, autre_entete))
             if autre_entete:                           # cette clef veut l'autre en-tete : on s'en souvient
                 _entete_claude[clef] = "bearer" if _entete_claude.get(clef) != "bearer" else "x-api-key"
+            dernier["coupe"] = d.get("stop_reason") == "max_tokens"       # 1.4.16 : réponse coupée, à continuer
             return "".join(b.get("text", "") for b in d.get("content", []) if b.get("type") == "text")
         except ErreurIA as e:
             code = getattr(e, "code", 0)
@@ -371,7 +372,8 @@ def _gemini(clef, params, consignes, texte, images, max_jetons, json_attendu):
             if not cands:
                 raise ErreurIA(_("Gemini n'a pas répondu ({raison}).", raison=(d.get("promptFeedback") or {}).get("blockReason", "?")))
             _modeles_trouves["gemini"] = modele
-            if cands[0].get("finishReason") == "MAX_TOKENS":
+            dernier["coupe"] = cands[0].get("finishReason") == "MAX_TOKENS"
+            if dernier["coupe"]:
                 ecrire("IA gemini", f"modèle {modele} : réponse coupée (MAX_TOKENS)")
             return "".join(p.get("text", "") for p in (cands[0].get("content") or {}).get("parts", [])
                            if not p.get("thought"))

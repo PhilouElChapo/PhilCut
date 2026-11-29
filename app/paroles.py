@@ -72,6 +72,18 @@ def nettoyer(texte, debut=""):
 def ecrire(theme, debut="", langue="fr", voix="auto", duree=60, params=None, niveau="locale"):
     """Paroles (texte) ; niveau « locale » (modèle de ce poste) ou « cloud » (Claude / Gemini, votre clef)."""
     texte = demande(theme, debut, langue, voix, duree)
+    r = _demander(texte, params, niveau)
+    for _i in range(2):                              # 1.4.16 (Philippe, 29/11 : « Le ciel s' ») : réponse coupée → la suite
+        if not (_coupee(niveau) or semble_coupe(r)):
+            break
+        suite = _demander("Voici le début de paroles de chanson, coupé au milieu :\n" + r[-1500:] + "\n\nEcris UNIQUEMENT la "
+                          "suite, à partir du mot coupé exactement (sans répéter ce qui est déjà écrit), jusqu'à la fin de la "
+                          "chanson.", params, niveau)
+        r = recoller(r, suite)
+    return nettoyer(r if isinstance(r, str) else str(r), debut)
+
+
+def _demander(texte, params, niveau):
     if niveau == "locale":
         from . import ia_locale
         modele = ia_locale.modele_actif(params)
@@ -81,5 +93,29 @@ def ecrire(theme, debut="", langue="fr", voix="auto", duree=60, params=None, niv
         r = ia_locale.generer(modele, texte, [], systeme="Tu écris des paroles de chansons.", params=params)
     else:
         from . import ia
-        r = ia.demander(params or {}, "Tu écris des paroles de chansons.", texte, max_jetons=1200)
-    return nettoyer(r if isinstance(r, str) else str(r), debut)
+        ia.dernier["coupe"] = False
+        r = ia.demander(params or {}, "Tu écris des paroles de chansons.", texte, max_jetons=3000)
+    return r if isinstance(r, str) else str(r)
+
+
+def _coupee(niveau):
+    if niveau == "locale":
+        from . import packs_ia
+        return packs_ia.DERNIERE_FIN == "length"
+    from . import ia
+    return bool(ia.dernier.get("coupe"))
+
+
+def semble_coupe(texte):
+    """Fin visiblement coupée : apostrophe, trait d'union ou balise ouverte en dernier (« Le ciel s' »)."""
+    t = (texte or "").rstrip()
+    return bool(t) and t[-1] in "'’-[("
+
+
+def recoller(debut, suite):
+    suite = (suite or "").strip()
+    for b in ("```",):
+        suite = suite.replace(b, "")
+    if debut.rstrip()[-1:] in "'’-":
+        return debut.rstrip() + suite
+    return debut.rstrip() + ("" if not suite or debut.endswith((" ", "\n")) else " ") + suite

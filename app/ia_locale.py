@@ -192,4 +192,7 @@ def generer(modele, consigne, images=(), systeme="", json_attendu=False, delai=9
         corps["format"] = "json"
     req = urllib.request.Request(OLLAMA + "/api/generate", data=json.dumps(corps).encode("utf-8"), headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=delai) as r:
-        return json.loads(r.read().decode("utf-8")).get("response", "")
+        d = json.loads(r.read().decode("utf-8"))
+    from . import packs_ia
+    packs_ia.DERNIERE_FIN = d.get("done_reason") or ""             # 1.4.16 : "length" = réponse coupée
+    return d.get("response", "")
