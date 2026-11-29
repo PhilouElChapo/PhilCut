@@ -10036,5 +10036,11 @@
  "Aucun (rendu réaliste)": "None (realistic look)",
  "Aucun style visuel gardé : Fabrique IA › « Ma bibliothèque de créations… » › « Nouveau… » › Style visuel, puis « D'après une image ou une vidéo… » ou « Chercher en ligne… ».": "No visual style kept: AI Factory › “My creations library…” › “New…” › Visual style, then “From an image or a video…” or “Search online…”.",
  "Style visuel changé : il s'applique aux images et aux vidéos préparées à partir de maintenant ; « Corriger » sur une image la refait avec ce style.": "Visual style changed: it applies to images and videos prepared from now on; “Fix” on an image redoes it with this style.",
- "Un style visuel gardé sert dans l'assistant de création : « Style visuel : » › « Dans ma bibliothèque… » ; il est donné à toutes les images et vidéos de la création.": "A kept visual style is used in the creation assistant: “Visual style:” › “In my library…”; it is given to every image and video of the creation."
+ "Un style visuel gardé sert dans l'assistant de création : « Style visuel : » › « Dans ma bibliothèque… » ; il est donné à toutes les images et vidéos de la création.": "A kept visual style is used in the creation assistant: “Visual style:” › “In my library…”; it is given to every image and video of the creation.",
+ "Archives libres, YouTube Music, YouTube, avec ce qui est permis rappelé : le morceau téléchargé est gardé dans cette fiche": "Free archives, YouTube Music, YouTube, with what is allowed recalled: the downloaded track is kept in this entry",
+ "Image d'un extrait en ligne…": "Image from an online clip…",
+ "Extraits libres (archive.org) ou YouTube, avec les règles rappelées : des images de l'extrait téléchargé sont gardées dans cette fiche": "Free clips (archive.org) or YouTube, with the rules recalled: images of the downloaded clip are kept in this entry",
+ "Chercher en ligne : un extrait dont garder des images": "Search online: a clip to keep images from",
+ "<b>Un morceau à garder dans votre bibliothèque</b> : cherchez, écoutez, téléchargez, puis « Garder ce morceau ». Ne gardez que ce que vous avez le droit d'utiliser (rappel ci-dessous).": "<b>A track to keep in your library</b>: search, listen, download, then “Keep this track”. Only keep what you have the right to use (reminder below).",
+ "Images tirées de l'extrait": "Images taken from the clip"
 }

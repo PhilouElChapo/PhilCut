@@ -331,6 +331,18 @@ class DialogueBibliothequeCreations(QDialog):
                            "décrit ; il n'est jamais copié"))
             b.clicked.connect(lambda: self.chercher_en_ligne("style_musical"))
             h.addWidget(b)
+        if e["genre"] == "musique":                 # 1.4.13 : un morceau trouvé en ligne, gardé tel quel
+            b = QPushButton(_("Chercher en ligne…"))
+            b.setToolTip(_("Archives libres, YouTube Music, YouTube, avec ce qui est permis rappelé : le morceau téléchargé "
+                           "est gardé dans cette fiche"))
+            b.clicked.connect(lambda: self.chercher_en_ligne("musique"))
+            h.addWidget(b)
+        if e["genre"] in ("lieu", "image"):
+            b = QPushButton(_("Image d'un extrait en ligne…"))
+            b.setToolTip(_("Extraits libres (archive.org) ou YouTube, avec les règles rappelées : des images de l'extrait "
+                           "téléchargé sont gardées dans cette fiche"))
+            b.clicked.connect(lambda: self.chercher_en_ligne("images"))
+            h.addWidget(b)
         if e["genre"] == "style_visuel":
             b = QPushButton(_("D'après une image ou une vidéo…"))
             b.setToolTip(_("Lumière, couleurs, grain, cadrages : le rendu est décrit, jamais un visage copié"))
@@ -786,11 +798,12 @@ class DialogueBibliothequeCreations(QDialog):
     def chercher_en_ligne(self, quoi):
         """1.4.9 (Philippe, 29/11) : la même recherche en ligne que pour créer une musique (ou les extraits vidéo libres et
         YouTube pour un style visuel) ; le fichier téléchargé est ensuite écouté ou regardé sur ce poste."""
-        if quoi == "style_visuel":
+        if quoi in ("style_visuel", "images"):
             from .dialogues_tampons import DialogueTampons
             d = DialogueTampons(self.ed, 2)
-            d.utiliser = self.style_visuel_depuis
-            d.setWindowTitle(_("Chercher en ligne : un extrait dont décrire le style"))
+            d.utiliser = self.style_visuel_depuis if quoi == "style_visuel" else self.images_d_un_extrait
+            d.setWindowTitle(_("Chercher en ligne : un extrait dont décrire le style") if quoi == "style_visuel" else
+                             _("Chercher en ligne : un extrait dont garder des images"))
             d.show()
             d.raise_()
             return
@@ -798,7 +811,11 @@ class DialogueBibliothequeCreations(QDialog):
         if quoi == "timbre" and not self.extra["accord"].isChecked():
             self.etat.setText(_("Cochez d'abord l'accord de la personne (ou c'est vous)."))
             return
-        if quoi == "style_musical":
+        if quoi == "musique":
+            utiliser, lib = lambda ch: self.enregistrer({"morceau": ch}), _("Garder ce morceau")
+            aide_ = _("<b>Un morceau à garder dans votre bibliothèque</b> : cherchez, écoutez, téléchargez, puis « Garder ce "
+                      "morceau ». Ne gardez que ce que vous avez le droit d'utiliser (rappel ci-dessous).")
+        elif quoi == "style_musical":
             utiliser, lib = self.style_depuis_morceau, _("Ecouter ce morceau (style)")
             aide_ = _("<b>Un morceau dont décrire le style</b> : cherchez, écoutez, téléchargez, puis « Ecouter ce morceau ». Un "
                       "morceau protégé sert seulement de modèle de style : il est décrit, jamais copié.")
@@ -811,6 +828,24 @@ class DialogueBibliothequeCreations(QDialog):
                       "de »), le timbre n'est pas gardé.") if timbre else \
                 _("<b>Une manière de chanter</b> : la voix est isolée et décrite sur ce poste ; le timbre n'est pas gardé.")
         DialogueMusiqueEnLigne(self, self.params, utiliser=utiliser, libelle_utiliser=lib, aide=aide_).exec()
+
+    def images_d_un_extrait(self, ch):
+        """1.4.13 : trois images (début, milieu, fin) d'un extrait téléchargé, gardées dans la fiche (lieu ou image)."""
+        from . import assistant_creation as A
+        from .creations import dossier
+        e = self.courante
+        if e is None or not ch:
+            return
+        un = e["genre"] == "image"
+
+        def travail(_t):
+            ims = A.images_du_film(ch, dossier(), "extrait_" + str(abs(hash(ch)) % 10 ** 8))
+            return ims[1:2] if un and len(ims) > 1 else ims
+
+        def fin(ims):
+            n = len(e.get("fichiers") or {})
+            self.enregistrer({f"image{n + k + 1}": x for k, x in enumerate(ims)})
+        self._lancer(travail, _("Images tirées de l'extrait"), fin)
 
     def style_visuel_depuis(self, ch=None):
         from . import assistant_creation as A, ia

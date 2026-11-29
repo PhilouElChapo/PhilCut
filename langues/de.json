@@ -10027,5 +10027,11 @@
  "Aucun (rendu réaliste)": "Keiner (realistischer Look)",
  "Aucun style visuel gardé : Fabrique IA › « Ma bibliothèque de créations… » › « Nouveau… » › Style visuel, puis « D'après une image ou une vidéo… » ou « Chercher en ligne… ».": "Kein visueller Stil gespeichert: KI-Fabrik › „Meine Kreationsbibliothek…“ › „Neu…“ › Visueller Stil, dann „Nach einem Bild oder Video…“ oder „Online suchen…“.",
  "Style visuel changé : il s'applique aux images et aux vidéos préparées à partir de maintenant ; « Corriger » sur une image la refait avec ce style.": "Visueller Stil geändert: er gilt für ab jetzt vorbereitete Bilder und Videos; „Korrigieren“ auf einem Bild erstellt es mit diesem Stil neu.",
- "Un style visuel gardé sert dans l'assistant de création : « Style visuel : » › « Dans ma bibliothèque… » ; il est donné à toutes les images et vidéos de la création.": "Ein gespeicherter visueller Stil dient im Kreationsassistenten: „Visueller Stil:“ › „In meiner Bibliothek…“; er gilt für alle Bilder und Videos der Kreation."
+ "Un style visuel gardé sert dans l'assistant de création : « Style visuel : » › « Dans ma bibliothèque… » ; il est donné à toutes les images et vidéos de la création.": "Ein gespeicherter visueller Stil dient im Kreationsassistenten: „Visueller Stil:“ › „In meiner Bibliothek…“; er gilt für alle Bilder und Videos der Kreation.",
+ "Archives libres, YouTube Music, YouTube, avec ce qui est permis rappelé : le morceau téléchargé est gardé dans cette fiche": "Freie Archive, YouTube Music, YouTube, mit dem Erlaubten: das geladene Stück wird in diesem Eintrag behalten",
+ "Image d'un extrait en ligne…": "Bild aus einem Online-Ausschnitt…",
+ "Extraits libres (archive.org) ou YouTube, avec les règles rappelées : des images de l'extrait téléchargé sont gardées dans cette fiche": "Freie Ausschnitte (archive.org) oder YouTube, mit den Regeln: Bilder des geladenen Ausschnitts werden in diesem Eintrag behalten",
+ "Chercher en ligne : un extrait dont garder des images": "Online suchen: ein Ausschnitt, aus dem Bilder behalten werden",
+ "<b>Un morceau à garder dans votre bibliothèque</b> : cherchez, écoutez, téléchargez, puis « Garder ce morceau ». Ne gardez que ce que vous avez le droit d'utiliser (rappel ci-dessous).": "<b>Ein Stück für Ihre Bibliothek</b>: suchen, anhören, herunterladen, dann „Dieses Stück behalten“. Behalten Sie nur, was Sie nutzen dürfen (Hinweis unten).",
+ "Images tirées de l'extrait": "Bilder aus dem Ausschnitt"
 }

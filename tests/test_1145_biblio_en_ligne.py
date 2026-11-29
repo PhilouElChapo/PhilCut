@@ -132,3 +132,22 @@ class TestStyleVisuelUtilise(unittest.TestCase):
         dl.choisir_style_visuel(aucun=True)
         self.assertNotIn("Visual style", Q.consigne(dl.seq, s["plans"][0], {}, traduire=False))
         dl.hide()
+
+
+class TestMusiqueEtImages(unittest.TestCase):
+    def test_boutons(self):
+        self.assertIn("Chercher en ligne…", _boutons(_dialogue("musique")))
+        self.assertIn("Image d'un extrait en ligne…", _boutons(_dialogue("lieu")))
+        self.assertIn("Image d'un extrait en ligne…", _boutons(_dialogue("image")))
+
+    def test_images_gardees(self):
+        import time
+        d0 = tempfile.mkdtemp()
+        v = commun.video_test(d0, "extrait.mp4", duree=2)
+        d = _dialogue("lieu")
+        d.images_d_un_extrait(v)
+        fin = time.time() + 20
+        while time.time() < fin and len((d.courante or {}).get("fichiers") or {}) < 3:
+            app.processEvents()
+            time.sleep(0.05)
+        self.assertEqual(len(d.courante["fichiers"]), 3)
