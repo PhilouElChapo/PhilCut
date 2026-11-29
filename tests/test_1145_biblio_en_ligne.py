@@ -94,3 +94,18 @@ class TestVoixOrigine(unittest.TestCase):
         self.assertEqual(len(joue), 1)
         self.assertTrue(joue[0].endswith(".wav"))
         self.assertFalse(dl._taches)
+
+
+class TestTimbre(unittest.TestCase):
+    def test_timbre_reference_sans_reel(self):
+        from app import voix_familles as VF
+        e = {"id": "x", "nom": "Moi", "fichiers": {"voix_seule": "/tmp/v.wav"}, "donnees": {"accord": True}}
+        self.assertEqual(VF.choix(e)["reference"], "/tmp/v.wav")
+        e["donnees"]["accord"] = False
+        self.assertNotIn("reference", VF.choix(e))
+
+    def test_garder_timbre_decrit_la_voix(self):
+        import inspect
+        from app.dialogues_bibliotheque_creations import DialogueBibliothequeCreations as D
+        src = inspect.getsource(D.voix_depuis_morceau)
+        self.assertIn('"reel": True, "accord": True, "voix_decrite"', src)

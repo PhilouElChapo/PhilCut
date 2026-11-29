@@ -858,10 +858,11 @@ class DialogueBibliothequeCreations(QDialog):
         def travail(t):
             p = MI.extraire_passage(ch, *passage)
             voix = creatif.extraire_voix(p, os.path.join(dossier(), nom + "_voix.wav"), params, lambda f, x="": t.avancer(0.8 * f, x), t.arret_demande)
-            if timbre:
-                MI.declarer(voix, voix_accord=True)
-                return {"fichiers": {"voix_seule": voix}}
             r = MI.decrire_voix(voix, lambda f, x="": t.avancer(0.8 + 0.2 * f, x), t.arret_demande)
+            if timbre:                           # 1.4.11 (Philippe, 29/11 : sa voix d'homme rendue en voix de femme) : le
+                MI.declarer(voix, voix_accord=True)          # timbre gardé sert vraiment de référence, et la voix est décrite
+                return {"fichiers": {"voix_seule": voix},     # (homme, grave…) pour que le modèle parte du bon côté
+                        "donnees": {"reel": True, "accord": True, "voix_decrite": {k: r[k] for k in ("en", "fr") if k in r}}}
             # 1.4.9 (Philippe, 29/11 : « on n'a pas la voix ») : le passage isolé reste pour l'écouter ici ; il ne sert jamais
             # de timbre (seule « voix_seule », avec accord, est une référence)
             return {"fichiers": {"ecoute_origine": voix}, "donnees": {"voix_decrite": {k: r[k] for k in ("en", "fr") if k in r}}}

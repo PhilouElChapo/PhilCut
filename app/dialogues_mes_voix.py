@@ -254,7 +254,7 @@ class DialogueMesVoix(QDialog):
                 return self._jouer(origine)
             self.info.setText(_("Pas encore d'extrait pour cette voix : « ▶ Pré-écouter » le fabrique (sur ce poste ou par le cloud)."))
             return
-        ou = self._ou_calculer()
+        ou = self._ou_calculer(quoi == "mienne" and bool(VF.choix(e, va).get("reference")))
         if not ou:
             return
         if quoi == "mienne":
@@ -267,7 +267,13 @@ class DialogueMesVoix(QDialog):
             if not (quoi == "catalogue") else self._extrait_catalogue(e, va)
         params, paroles, langue, modifie = self.params, self.paroles, self.langue, self._modifie
 
+        connue = quoi == "mienne" and bool(((e.get("donnees") or {}).get("voix_decrite") or {}).get("en"))
+
         def travail(t):
+            nonlocal en
+            if ref and os.path.exists(ref) and not connue:   # 1.4.11 : timbre gardé avant la 1.4.11 : homme ou femme, grave…
+                from . import musique_ia as MI
+                en = MI.decrire_voix(ref)["en"] + ", " + en
             return VF.preecoute(en, paroles, sortie, params, langue, ou, ref, 10, lambda f, x="": t.avancer(f, x), lambda: t.arret)
 
         def fin(r, err):
@@ -290,12 +296,14 @@ class DialogueMesVoix(QDialog):
         self._taches.append(t)
         t.start()
 
-    def _ou_calculer(self):
+    def _ou_calculer(self, timbre=False):
         if getattr(self, "_test_ou", None):
             return self._test_ou
         m = QMessageBox(self)
         m.setWindowTitle(_("Pré-écoute"))
-        m.setText(_("Cette voix n'a pas encore d'extrait. Le fabriquer (environ 10 s chantées) :"))
+        m.setText(_("Cette voix n'a pas encore d'extrait. Le fabriquer (environ 10 s chantées) :") + (
+            "\n\n" + _("Le timbre gardé n'est pris que sur ce poste : par le cloud, seule la description de la voix est "
+                         "envoyée.") if timbre else ""))
         b_local = m.addButton(_("Sur ce poste (gratuit, environ 1 min)"), QMessageBox.AcceptRole)
         b_cloud = m.addButton(_("Par le cloud (fal.ai, environ {p} $)", p=f"{VF.prix_cloud(10):.3f}".replace(".", ",")), QMessageBox.AcceptRole)
         m.addButton(_("Annuler"), QMessageBox.RejectRole)

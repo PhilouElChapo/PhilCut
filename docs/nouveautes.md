@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.10 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.11 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.11
+- Voix : « Garder son timbre » sert vraiment de reference. Avant, le timbre garde depuis la bibliotheque n'etait pas transmis et la pre-ecoute partait d'une description vague (une voix d'homme pouvait sortir en voix de femme). La voix est aussi decrite (homme ou femme, registre), y compris pour un timbre garde avec une version precedente. Par le cloud, seule la description est envoyee : PhilCut le dit avant.
 
 ### 1.4.10
 - Mes voix : un clic sur une voix gardee d'apres un morceau fait entendre tout de suite la voix d'origine (le passage isole), sans rien fabriquer. « Pre-ecouter » fait ensuite chanter cette voix avec ses reglages ; l'extrait est garde et n'est plus refait. Le passage d'une voix seulement decrite sert a l'ecoute, jamais de timbre.

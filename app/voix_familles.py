@@ -412,7 +412,7 @@ def choix(e, variante=None):
     r = {"nom": nom, "entree": e["id"], "variante": (variante or {}).get("id", ""), "reglages": reg,
          "voix_decrite": {"en": vd.get("en", ""), "fr": vd.get("fr", ""), "fichier": nom}}
     f = e.get("fichiers") or {}
-    if d.get("reel") and d.get("accord") and f.get("voix_seule"):
+    if d.get("accord") and f.get("voix_seule"):           # 1.4.11 : un timbre gardé (avec accord) est toujours la référence
         r["reference"] = f["voix_seule"]
     return r
 
