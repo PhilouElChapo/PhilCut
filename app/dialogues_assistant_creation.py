@@ -1801,6 +1801,14 @@ class DialogueAssistant(QDialog):
         """1.4.6 (Philippe, 29/11 : rushes en paysage, images préparées en portrait car le projet était réglé en 9:16) : la
         forme des images suit les rushes, sur accord ; les images déjà faites dans l'autre forme sont refaites."""
         noms = {"16:9": _("paysage 16:9"), "9:16": _("portrait 9:16"), "1:1": _("carré 1:1")}
+        if not self.seq.get("image_rush"):                              # 1.4.8 : un seul rush, sans raccord
+            p0 = (self.seq.get("plans") or [{}])[0].get("image") or ""
+            dossier = os.path.normcase(os.path.abspath(Q.dossier(self.seq)))
+            if self._suite() and self.image and os.path.exists(self.image):
+                self.seq["image_rush"] = self.image
+            elif p0 and os.path.exists(p0) and (os.path.basename(p0) == "depart.png"
+                                                 or not os.path.normcase(os.path.abspath(p0)).startswith(dossier)):
+                self.seq["image_rush"] = p0                # reprise : le départ du plan 1, pris hors des images préparées
         rush, fmt = Q.format_des_rushes(self.seq), self.seq.get("format", "16:9")
         if rush and rush != fmt:
             oui = getattr(self, "_test_oui", None)

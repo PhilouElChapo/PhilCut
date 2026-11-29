@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.7 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.8 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.8
+- Forme des images : la question « preparer les images comme les rushes ? » est aussi posee quand la creation part d'un seul rush (la 1.4.6 ne regardait que deux rushes relies). L'image reelle du rush n'est jamais retiree.
 
 ### 1.4.7
 - « Reprendre une creation en cours » : chaque ligne donne la date de derniere modification et la date de creation, et la creation modifiee en dernier est en tete (une creation commencee il y a une semaine et reprise ce soir n'est plus perdue en bas de la liste).

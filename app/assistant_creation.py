@@ -696,6 +696,8 @@ def uniformiser(seq, image=None):
         if pl.get("fin_reelle") and k < len(seq["plans"]) - 1:
             pl.pop("fin_reelle")
             pl["image_fin"], pl["clef"], pl["sans_fin"] = "", False, True
+    if image:
+        seq["image_rush"] = image                    # 1.4.7 : l'image réelle du rush (sa forme décide celle des images)
     if image and seq["plans"] and not seq["plans"][0].get("image"):
         seq["plans"][0]["image"] = image
     fin = (seq.get("raccord") or {}).get("image_fin")

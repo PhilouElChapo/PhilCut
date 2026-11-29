@@ -691,7 +691,7 @@ def format_des_rushes(seq):
     """1.4.6 (Philippe, 29/11 : les rushes en paysage, les images préparées en portrait car le projet était en 9:16) :
     la forme des images réelles de la séquence, "" s'il n'y en a pas."""
     r = seq.get("raccord") or {}
-    for c in (r.get("image_debut"), r.get("image_fin")):
+    for c in (seq.get("image_rush"), r.get("image_debut"), r.get("image_fin")):
         if c and os.path.exists(c):
             f = forme_image(c)
             if f in ("16:9", "9:16"):
@@ -703,7 +703,7 @@ def retirer_hors_format(seq):
     """Les images préparées qui n'ont pas la forme de la séquence sont mises de côté (fichiers gardés) : « Préparer les
     images » les refait. Les images réelles des rushes ne sont jamais touchées. Rend le nombre d'images retirées."""
     fmt = seq.get("format", "16:9")
-    reelles = {v for v in (seq.get("raccord") or {}).values() if isinstance(v, str)}
+    reelles = {v for v in (seq.get("raccord") or {}).values() if isinstance(v, str)} | {seq.get("image_rush")}
     n = 0
     for pl in seq.get("plans") or []:
         for k in ("image", "image_fin"):

@@ -68,6 +68,18 @@ class TestFormat(unittest.TestCase):
         self.assertEqual(s["plans"][1]["image"], "")
         self.assertTrue(os.path.exists(os.path.join(d, "p2.png")))             # le fichier est gardé
 
+    def test_un_seul_rush(self):
+        d = tempfile.mkdtemp()
+        s = _seq()
+        s["image_rush"] = s["plans"][0]["image"] = _image(d, "rush.png", 1920, 1080)
+        s["plans"][1]["image"] = _image(d, "p2.png", 720, 1280)
+        self.assertEqual(Q.format_des_rushes(s), "16:9")
+        self.assertEqual(Q.retirer_hors_format(s), 0)
+        self.assertEqual(s["plans"][0]["image"], s["image_rush"])            # refusé : le rush reste
+        s["format"] = "16:9"
+        self.assertEqual(Q.retirer_hors_format(s), 1)
+        self.assertEqual(s["plans"][0]["image"], s["image_rush"])
+
     def test_une_seule_fois(self):
         import inspect
         self.assertIn("EXACTLY ONCE", inspect.getsource(Q.image_arrivee))
@@ -96,3 +108,23 @@ class TestReprendre(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestDialogueFormat(unittest.TestCase):
+    def test_question_en_reprise(self):
+        from app.fenetre import Fenetre
+        from app.dialogues_assistant_creation import DialogueAssistant
+        f = Fenetre()
+        f.bienvenue = lambda *a, **k: None
+        ed = f.nouveau_projet("9:16")
+        dl = DialogueAssistant(ed, None)
+        s = _seq()
+        s.update(assistant=True)
+        s["plans"][0]["image"] = _image(Q.dossier(s), "depart.png", 1920, 1080)
+        s["plans"][1]["image"] = _image(Q.dossier(s), "plan02_depart_1.png", 720, 1280)
+        dl.seq, dl.image, dl._test_oui = s, None, True
+        dl._verifier_format()
+        self.assertEqual(dl.seq["format"], "16:9")
+        self.assertEqual(dl.seq["plans"][1]["image"], "")
+        self.assertTrue(dl.seq["plans"][0]["image"].endswith("depart.png"))
+        dl.hide()
