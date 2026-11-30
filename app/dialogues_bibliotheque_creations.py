@@ -5,7 +5,7 @@ import os
 
 from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import QIcon, QPixmap
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu,
+from PySide6.QtWidgets import (QGridLayout, QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu,
                                QMessageBox, QPushButton, QScrollArea, QSplitter, QToolButton, QVBoxLayout, QWidget)
 
 from . import bibliotheque_creations as B
@@ -268,8 +268,13 @@ class DialogueBibliothequeCreations(QDialog):
             hv.addStretch(1)
             self.v_detail.addLayout(hv)
         if e["genre"] in ("personnage", "musicien", "voix"):
-            self.extra["accord"] = QCheckBox(_("Accord de la personne des photos (ou c'est moi)"))
-            self.extra["accord"].setToolTip(_("Obligatoire pour « Réel » et « Inspiré de photos » : la ressemblance est gardée."))
+            if e["genre"] == "voix":                    # 1.4.18 : une voix n'a pas de photos
+                self.extra["accord"] = QCheckBox(_("Accord de la personne dont c'est la voix (ou c'est ma voix)"))
+                self.extra["accord"].setToolTip(_("Obligatoire pour « Garder son timbre » : le timbre de l'enregistrement est "
+                                                  "repris. Sans accord, seule une description de la voix est gardée."))
+            else:
+                self.extra["accord"] = QCheckBox(_("Accord de la personne des photos (ou c'est moi)"))
+                self.extra["accord"].setToolTip(_("Obligatoire pour « Réel » et « Inspiré de photos » : la ressemblance est gardée."))
             self.extra["accord"].setChecked(bool(d.get("accord")))
             self.v_detail.addWidget(self.extra["accord"])
         if e["genre"] == "style_musical" and (d.get("inspiration") or {}).get("resume"):
@@ -282,6 +287,18 @@ class DialogueBibliothequeCreations(QDialog):
         b.setStyleSheet("font-weight:600")
         b.clicked.connect(self.enregistrer)
         h.addWidget(b)
+        sons = self._sons(e)
+        if sons:                                         # 1.4.18 (Philippe, 01/12 : « on ne peut pas tester »)
+            b = QPushButton("▶ " + _("Ecouter"))
+            if len(sons) > 1:
+                m = QMenu(b)
+                for lib, ch in sons:
+                    m.addAction(lib, lambda ch=ch: self.ecouter(ch))
+                b.setMenu(m)
+            else:
+                b.clicked.connect(lambda: self.ecouter(sons[0][1]))
+            b.setToolTip(_("Ecoute ici, sans rien fabriquer"))
+            h.addWidget(b)
         b = QPushButton(_("Ajouter un fichier…"))
         b.clicked.connect(self.ajouter_fichier)
         h.addWidget(b)
@@ -359,8 +376,14 @@ class DialogueBibliothequeCreations(QDialog):
                            "décrire le style"))
             b.clicked.connect(lambda: self.chercher_en_ligne("style_visuel"))
             h.addWidget(b)
-        h.addStretch(1)
-        self.v_detail.addLayout(h)
+        # 1.4.18 (Philippe, 01/12 : « Chercher en… », « Garder son timbre… » rognés) : les boutons vont à la ligne,
+        # trois par ligne, au lieu de déborder de la fenêtre
+        boutons = [h.itemAt(k).widget() for k in range(h.count()) if h.itemAt(k).widget() is not None]
+        g = QGridLayout()
+        for k, b in enumerate(boutons):
+            h.removeWidget(b)
+            g.addWidget(b, k // 3, k % 3)
+        self.v_detail.addLayout(g)
         self.v_detail.addStretch(1)
 
     @staticmethod
@@ -800,6 +823,30 @@ class DialogueBibliothequeCreations(QDialog):
         d.exec()
         self.remplir() if hasattr(self, "remplir") else None
         return d
+
+    SONS_EXT = (".mp3", ".wav", ".flac", ".ogg", ".m4a", ".aac", ".opus")
+    NOMS_SONS = {"voix_seule": "La voix isolée (le timbre gardé)", "ecoute_origine": "La voix d'origine (le passage)",
+                 "morceau": "Le morceau", "extrait": "L'extrait chanté (pré-écoute)"}
+
+    def _sons(self, e):
+        out = []
+        for role, ch in sorted((e.get("fichiers") or {}).items()):
+            if isinstance(ch, str) and ch.lower().endswith(self.SONS_EXT) and os.path.exists(ch):
+                lib = self.NOMS_SONS.get(role.split("_")[0] if role.startswith("extrait") else role) or os.path.basename(ch)
+                out.append((_(lib) + (f" ({os.path.basename(ch)})" if role.startswith("extrait_") else ""), ch))
+        return out
+
+    def ecouter(self, ch):
+        from PySide6.QtCore import QUrl
+        from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
+        if getattr(self, "_lecteur", None) is None:
+            self._lecteur = QMediaPlayer(self)
+            self._sortie_son = QAudioOutput(self)
+            self._lecteur.setAudioOutput(self._sortie_son)
+        self._lecteur.stop()
+        self._lecteur.setSource(QUrl.fromLocalFile(ch))
+        self._lecteur.play()
+        self.etat.setText(_("▶ Lecture de « {f} ».", f=os.path.basename(ch)))
 
     def chercher_en_ligne(self, quoi):
         """1.4.9 (Philippe, 29/11) : la même recherche en ligne que pour créer une musique (ou les extraits vidéo libres et

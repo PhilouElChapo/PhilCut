@@ -268,9 +268,13 @@ class DialogueMesVoix(QDialog):
         params, paroles, langue, modifie = self.params, self.paroles, self.langue, self._modifie
 
         connue = quoi == "mienne" and bool(((e.get("donnees") or {}).get("voix_decrite") or {}).get("en"))
+        # 1.4.18 (Philippe, 01/12 : une voix de narration pré-écoutée… en chanteuse) : narration ou autre → parlée
+        parlee = quoi == "mienne" and (e.get("donnees") or {}).get("role") in ("narration", "autre")
 
         def travail(t):
             nonlocal en
+            if parlee:
+                return dire_essai(en, sortie, params, langue, ou, ref, lambda f, x="": t.avancer(f, x))
             if ref and os.path.exists(ref) and not connue:   # 1.4.11 : timbre gardé avant la 1.4.11 : homme ou femme, grave…
                 from . import musique_ia as MI
                 en = MI.decrire_voix(ref)["en"] + ", " + en
@@ -301,11 +305,20 @@ class DialogueMesVoix(QDialog):
             return self._test_ou
         m = QMessageBox(self)
         m.setWindowTitle(_("Pré-écoute"))
-        m.setText(_("Cette voix n'a pas encore d'extrait. Le fabriquer (environ 10 s chantées) :") + (
+        quoi, e, _va = self._courant()
+        parlee = quoi == "mienne" and (e.get("donnees") or {}).get("role") in ("narration", "autre")
+        m.setText((_("Cette voix n'a pas encore d'extrait. Le fabriquer (une phrase dite) :") if parlee else
+                   _("Cette voix n'a pas encore d'extrait. Le fabriquer (environ 10 s chantées) :")) + (
             "\n\n" + _("Le timbre gardé n'est pris que sur ce poste : par le cloud, seule la description de la voix est "
                          "envoyée.") if timbre else ""))
         b_local = m.addButton(_("Sur ce poste (gratuit, environ 1 min)"), QMessageBox.AcceptRole)
-        b_cloud = m.addButton(_("Par le cloud (fal.ai, environ {p} $)", p=f"{VF.prix_cloud(10):.3f}".replace(".", ",")), QMessageBox.AcceptRole)
+        if parlee:
+            from . import voix as V
+            prix = V.prix_gemini(PHRASE_ESSAI.get(self.langue) or PHRASE_ESSAI["fr"])
+            b_cloud = m.addButton(_("Par le cloud (Gemini, environ {p} $)", p=f"{prix:.3f}".replace(".", ",")), QMessageBox.AcceptRole)
+        else:
+            b_cloud = m.addButton(_("Par le cloud (fal.ai, environ {p} $)", p=f"{VF.prix_cloud(10):.3f}".replace(".", ",")),
+                                  QMessageBox.AcceptRole)
         m.addButton(_("Annuler"), QMessageBox.RejectRole)
         m.exec()
         return "local" if m.clickedButton() is b_local else "cloud" if m.clickedButton() is b_cloud else None
@@ -529,6 +542,25 @@ class DialogueMesVoix(QDialog):
         t.progression.connect(lambda f, x: self.info.setText(f"{int(f * 100)} % — {x}"), Qt.QueuedConnection)
         self._taches.append(t)
         t.start()
+
+
+PHRASE_ESSAI = {"fr": "Bienvenue. Voici comment sonne cette voix, posée et claire, pour une narration.",
+                "en": "Welcome. This is how this voice sounds, calm and clear, for a narration."}
+
+
+def dire_essai(en, sortie, params, langue, ou, ref, avancer=lambda f, x="": None):
+    """Une phrase DITE (pas chantée) : timbre gardé → « Ma voix » sur ce poste ; sinon voix de synthèse du poste, ou Gemini
+    (femme ou homme selon la description) par le cloud."""
+    from . import voix as V
+    phrase = PHRASE_ESSAI.get(langue) or PHRASE_ESSAI["fr"]
+    avancer(0.2, _("La voix dit une phrase…"))
+    if ref and os.path.exists(ref) and ou == "local":
+        return V.lire_ma_voix(phrase, sortie, params, ref, langue=langue)
+    if ou == "cloud":
+        homme = any(m in (en or "").lower() for m in ("male voice", "man's voice", "voix d'homme", "baritone", "bass voice")) \
+            and "female" not in (en or "").lower()
+        return V.lire(phrase, sortie, params, "gemini", "Charon" if homme else "Kore")
+    return V.lire(phrase, sortie, params, "local", V.voix_locale_langue(langue))
 
 
 def choisir_voix(parent, params, paroles="", langue="fr", son_timeline=None):

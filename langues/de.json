@@ -10051,5 +10051,18 @@
  "Sélectionnez les plans : un clic, puis Ctrl + clic sur les autres.": "Einstellungen auswählen: ein Klick, dann Strg + Klick auf die anderen.",
  "Pour les déplacer ensemble : glissez l'un d'eux, tous suivent du même écart.": "Um sie gemeinsam zu verschieben: eine ziehen, alle folgen mit demselben Abstand.",
  "Ctrl+C pour copier, Ctrl+X pour couper (clic droit sur un plan, ou menu Edition, fait la même chose).": "Strg+C zum Kopieren, Strg+X zum Ausschneiden (Rechtsklick auf eine Einstellung oder Menü Bearbeiten tut dasselbe).",
- "Placez la ligne rouge, dans ce projet ou dans l'onglet d'un autre projet ouvert, puis Ctrl+V : les plans se posent à la ligne rouge ; si un plan y est déjà, ils viennent juste après lui et la suite est poussée.": "Rote Linie setzen, in diesem Projekt oder im Tab eines anderen offenen Projekts, dann Strg+V: die Einstellungen landen an der roten Linie; liegt dort schon eine, kommen sie direkt danach und der Rest wird verschoben."
+ "Placez la ligne rouge, dans ce projet ou dans l'onglet d'un autre projet ouvert, puis Ctrl+V : les plans se posent à la ligne rouge ; si un plan y est déjà, ils viennent juste après lui et la suite est poussée.": "Rote Linie setzen, in diesem Projekt oder im Tab eines anderen offenen Projekts, dann Strg+V: die Einstellungen landen an der roten Linie; liegt dort schon eine, kommen sie direkt danach und der Rest wird verschoben.",
+ "Accord de la personne dont c'est la voix (ou c'est ma voix)": "Zustimmung der Person, deren Stimme es ist (oder es ist meine Stimme)",
+ "Obligatoire pour « Garder son timbre » : le timbre de l'enregistrement est repris. Sans accord, seule une description de la voix est gardée.": "Erforderlich für „Klangfarbe behalten“: die Klangfarbe der Aufnahme wird übernommen. Ohne Zustimmung wird nur eine Beschreibung behalten.",
+ "Ecouter": "Anhören",
+ "Ecoute ici, sans rien fabriquer": "Hier anhören, ohne etwas zu erstellen",
+ "La voix isolée (le timbre gardé)": "Die isolierte Stimme (behaltene Klangfarbe)",
+ "La voix d'origine (le passage)": "Die Originalstimme (die Passage)",
+ "Le morceau": "Das Stück",
+ "L'extrait chanté (pré-écoute)": "Der gesungene Ausschnitt (Vorhören)",
+ "▶ Lecture de « {f} ».": "▶ Wiedergabe von „{f}“.",
+ "La voix dit une phrase…": "Die Stimme sagt einen Satz…",
+ "Cette voix n'a pas encore d'extrait. Le fabriquer (une phrase dite) :": "Diese Stimme hat noch keinen Ausschnitt. Erstellen (ein gesprochener Satz):",
+ "Par le cloud (Gemini, environ {p} $)": "Über die Cloud (Gemini, etwa {p} $)",
+ "Le Drive n'a pas ouvert d'envoi par morceaux.": "Das Drive hat keinen stückweisen Upload geöffnet."
 }

@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.17 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.18 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.18
+- Synchronisation : un gros fichier (au-dela de 5 Mo) part au Drive par morceaux de 2 Mo, avec un delai adapte a sa taille ; un envoi qui echoue attend 1, 2, 4... minutes (au plus une heure) sans bloquer les autres fichiers ; sans changement sur ce poste, le Drive n'est plus interroge chaque minute.
+- Ma bibliotheque de creations : les boutons d'une fiche vont a la ligne (trois par ligne) au lieu d'etre rognes ; « ▶ Ecouter » fait entendre le morceau, la voix isolee ou l'extrait deja fait ; pour une voix, la case dit « Accord de la personne dont c'est la voix (ou c'est ma voix) ».
+- Mes voix : une voix de narration se pre-ecoute en phrase dite (sa propre voix gardee sur ce poste, sinon voix de synthese, ou Gemini par le cloud), plus en chanson.
 
 ### 1.4.17
 - Timeline : « Coller ici » aussi au clic droit dans le vide (et « Copier » quand des plans sont selectionnes) ; dans le menu d'un plan, « Coller ici » est toujours visible, grise tant que rien n'est copie.

@@ -10051,5 +10051,18 @@
  "Sélectionnez les plans : un clic, puis Ctrl + clic sur les autres.": "Seleccione los planos: un clic y luego Ctrl + clic en los demás.",
  "Pour les déplacer ensemble : glissez l'un d'eux, tous suivent du même écart.": "Para moverlos juntos: arrastre uno, todos siguen con el mismo desplazamiento.",
  "Ctrl+C pour copier, Ctrl+X pour couper (clic droit sur un plan, ou menu Edition, fait la même chose).": "Ctrl+C para copiar, Ctrl+X para cortar (clic derecho en un plano o el menú Edición hacen lo mismo).",
- "Placez la ligne rouge, dans ce projet ou dans l'onglet d'un autre projet ouvert, puis Ctrl+V : les plans se posent à la ligne rouge ; si un plan y est déjà, ils viennent juste après lui et la suite est poussée.": "Coloque la línea roja, en este proyecto o en la pestaña de otro proyecto abierto, y luego Ctrl+V: los planos se colocan en la línea roja; si ya hay un plano, van justo después y el resto se desplaza."
+ "Placez la ligne rouge, dans ce projet ou dans l'onglet d'un autre projet ouvert, puis Ctrl+V : les plans se posent à la ligne rouge ; si un plan y est déjà, ils viennent juste après lui et la suite est poussée.": "Coloque la línea roja, en este proyecto o en la pestaña de otro proyecto abierto, y luego Ctrl+V: los planos se colocan en la línea roja; si ya hay un plano, van justo después y el resto se desplaza.",
+ "Accord de la personne dont c'est la voix (ou c'est ma voix)": "Consentimiento de la persona cuya voz es (o es mi voz)",
+ "Obligatoire pour « Garder son timbre » : le timbre de l'enregistrement est repris. Sans accord, seule une description de la voix est gardée.": "Obligatorio para «Guardar el timbre»: se reutiliza el timbre de la grabación. Sin consentimiento sólo se guarda una descripción.",
+ "Ecouter": "Escuchar",
+ "Ecoute ici, sans rien fabriquer": "Escuchar aquí, sin fabricar nada",
+ "La voix isolée (le timbre gardé)": "La voz aislada (el timbre guardado)",
+ "La voix d'origine (le passage)": "La voz original (el pasaje)",
+ "Le morceau": "La pieza",
+ "L'extrait chanté (pré-écoute)": "El extracto cantado (preescucha)",
+ "▶ Lecture de « {f} ».": "▶ Reproduciendo «{f}».",
+ "La voix dit une phrase…": "La voz dice una frase…",
+ "Cette voix n'a pas encore d'extrait. Le fabriquer (une phrase dite) :": "Esta voz aún no tiene extracto. Fabricarlo (una frase dicha):",
+ "Par le cloud (Gemini, environ {p} $)": "Por la nube (Gemini, unos {p} $)",
+ "Le Drive n'a pas ouvert d'envoi par morceaux.": "El Drive no abrió un envío por partes."
 }

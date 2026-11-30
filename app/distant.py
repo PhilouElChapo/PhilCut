@@ -283,7 +283,13 @@ class _Http(Emplacement):
             except TypeError:
                 pass
         try:
-            r = urllib.request.urlopen(req, timeout=DELAI, context=self._contexte())
+            delai = DELAI
+            try:                                      # 1.4.18 (Philippe, 01/12 : 9 Mo coupés à 20 s, renvoyés chaque minute)
+                if req.data is not None:              # un envoi a le temps de passer à ~40 Ko/s
+                    delai = min(1800, max(DELAI, len(req.data) / 40_000))
+            except TypeError:
+                delai = 600
+            r = urllib.request.urlopen(req, timeout=delai, context=self._contexte())
             self.log(f"← {r.status} {r.reason}  {r.headers.get('Content-Type', '')}  {r.headers.get('Server', '')}")
             return r
         except urllib.error.HTTPError as e:
@@ -675,6 +681,8 @@ class EnAttente(Emplacement):
 # ---------------------------------------------------------------------------------- Google Drive (API)
 DRIVE_API = "https://www.googleapis.com/drive/v3"
 DRIVE_ENVOI = "https://www.googleapis.com/upload/drive/v3"
+PAR_MORCEAUX = 5_000_000                 # 1.4.18 : au-delà, envoi par morceaux
+MORCEAU = 8 * 262_144                    # 2 Mo (multiple de 256 Ko, exigé par le Drive)
 DOSSIER_MIME = "application/vnd.google-apps.folder"
 
 
@@ -824,6 +832,8 @@ class GoogleDrive(_DriveOAuth):
             contenu = f.read()
         type_mime = type_mime_de(nom)
         i = self._id(chemin)
+        if len(contenu) > PAR_MORCEAUX:               # 1.4.18 : gros fichier : envoi par morceaux, reprenable
+            return self._envoyer_morceaux(contenu, chemin, nom, parent, i, type_mime)
         if i:
             self._appel("PATCH", f"{DRIVE_ENVOI}/files/{i}?uploadType=media", contenu, {"Content-Type": type_mime})
             return
@@ -834,6 +844,35 @@ class GoogleDrive(_DriveOAuth):
         d = self._appel("POST", f"{DRIVE_ENVOI}/files?uploadType=multipart&fields=id", corps,
                         {"Content-Type": f"multipart/related; boundary={bord}"})
         self._ids["/" + "/".join(p for p in chemin.split("/") if p)] = d["id"]
+
+    def _envoyer_morceaux(self, contenu, chemin, nom, parent, i, type_mime):
+        """Envoi « resumable » du Drive : une session, puis des morceaux de 2 Mo ; chacun a son propre délai."""
+        meta = json.dumps({"name": nom} if i else {"name": nom, "parents": [parent]}).encode()
+        url = f"{DRIVE_ENVOI}/files/{i}?uploadType=resumable&fields=id" if i else \
+            f"{DRIVE_ENVOI}/files?uploadType=resumable&fields=id"
+        r = urllib.request.Request(url, data=meta, method="PATCH" if i else "POST")
+        r.add_header("Authorization", "Bearer " + self._acces())
+        r.add_header("Content-Type", "application/json; charset=UTF-8")
+        r.add_header("X-Upload-Content-Type", type_mime)
+        r.add_header("X-Upload-Content-Length", str(len(contenu)))
+        with self._ouvrir(r) as f:
+            session = f.headers.get("Location")
+        if not session:
+            raise ErreurDistant(_("Le Drive n'a pas ouvert d'envoi par morceaux."))
+        total, d = len(contenu), {}
+        for debut in range(0, total, MORCEAU):
+            bout = contenu[debut:debut + MORCEAU]
+            r = urllib.request.Request(session, data=bout, method="PUT")
+            r.add_header("Content-Range", f"bytes {debut}-{debut + len(bout) - 1}/{total}")
+            self.dernier_code = None
+            try:
+                with self._ouvrir(r) as f:
+                    d = json.loads(f.read() or b"{}")
+            except ErreurDistant:
+                if self.dernier_code != 308:          # 308 = morceau reçu, la suite est attendue
+                    raise
+        if d.get("id"):
+            self._ids["/" + "/".join(p for p in chemin.split("/") if p)] = d["id"]
 
     def supprimer(self, chemin):
         i = self._id(chemin)

@@ -199,6 +199,23 @@ def synchroniser(params, compte=None, emplacement=None, choix=None, sens=None, p
         return _synchroniser(params, compte, emplacement, choix, sens, plan)
 
 
+ECHECS = {}                # 1.4.18 : {rel: (nombre d'échecs, prochain essai)} : un envoi qui échoue n'est plus retenté
+                           # chaque minute, ni ne bloque les autres fichiers ; 1, 2, 4… minutes, au plus une heure
+
+
+def _differe(rel):
+    n, quand = ECHECS.get(rel, (0, 0))
+    import time
+    return n and time.time() < quand
+
+
+def _echec(rel, err):
+    import time
+    n = ECHECS.get(rel, (0, 0))[0] + 1
+    ECHECS[rel] = (n, time.time() + min(3600, 60 * 2 ** (n - 1)))
+    journal(f"envoi de {rel} impossible ({err}) ; essai n° {n}, le prochain dans {min(60, 2 ** (n - 1))} min")
+
+
 _JOURNAL = []              # ce qu'a fait la dernière synchronisation : [(« envoye » | « recu », chemin relatif)]
 HISTORIQUE = []            # les dernières synchronisations : [{quand, lieu, fichiers}] (0.9.31)
 
@@ -228,6 +245,23 @@ def expliquer(rel):
     return _(EXPLICATIONS.get(rel) or EXPLICATIONS.get(tete) or EXPLICATIONS.get(rel.split("/")[-1]) or "Fichier de PhilCut.")
 
 
+def _change_ici(local_racine, etat):
+    """Un fichier local nouveau ou modifié (heure différente de celle notée), ou un envoi en attente dont l'heure est venue."""
+    import time
+    if any(time.time() >= q for _n, q in ECHECS.values()):
+        return True
+    for d, _sd, fichiers in os.walk(local_racine):
+        for nom in fichiers:
+            if nom.endswith(TEMPORAIRES):
+                continue
+            ch = os.path.join(d, nom)
+            rel = os.path.relpath(ch, local_racine).replace(os.sep, "/")
+            avant = etat.get(rel)
+            if not avant or abs(os.path.getmtime(ch) - float(avant.get("local") or 0)) > 1e-3:
+                return True
+    return False
+
+
 def _synchroniser_vrai(params, compte, emplacement, choix, sens, plan):
     e = emplacement or distant.emplacement(compte)
     base = dossier_miroir(compte)
@@ -243,6 +277,8 @@ def _synchroniser_vrai(params, compte, emplacement, choix, sens, plan):
         etat = {}
     nouvel_etat, recus, envoyes = {}, 0, 0
     RACINE_DISTANTE = racine_distante(compte)
+    if plan is None and sens is not None and sens <= ENVOIS and not _change_ici(local_racine, etat):
+        return 0, 0                                    # 1.4.18 : rien de neuf ici : le Drive n'est même pas interrogé
 
     def local_de(rel):
         return os.path.join(local_racine, *rel.split("/"))
@@ -303,11 +339,22 @@ def _synchroniser_vrai(params, compte, emplacement, choix, sens, plan):
                     nouvel_etat[rel] = avant                # en attente : propose a nouveau la prochaine fois
                 continue
             envoye = False
+            if action == "envoyer" and _differe(rel):       # 1.4.18 : en attente après un échec
+                if avant:
+                    nouvel_etat[rel] = avant
+                continue
             if d is None:                                   # absent du Drive
                 if avant.get("distant") and not local_modifie:
                     os.remove(lp)                           # supprime ailleurs
                     continue
-                e.envoyer(lp, dp)
+                try:
+                    e.envoyer(lp, dp)
+                except Exception as err:                    # noqa: BLE001 : les autres fichiers passent quand même
+                    _echec(rel, err)
+                    if avant:
+                        nouvel_etat[rel] = avant
+                    continue
+                ECHECS.pop(rel, None)
                 envoyes += 1
                 _JOURNAL.append(("envoye", rel))
                 envoye = True
@@ -371,7 +418,14 @@ def _synchroniser_vrai(params, compte, emplacement, choix, sens, plan):
                 recus += 1
                 _JOURNAL.append(("recu", rel))
             elif local_modifie:
-                e.envoyer(lp, dp)
+                try:
+                    e.envoyer(lp, dp)
+                except Exception as err:                    # noqa: BLE001
+                    _echec(rel, err)
+                    if avant:
+                        nouvel_etat[rel] = avant
+                    continue
+                ECHECS.pop(rel, None)
                 envoyes += 1
                 _JOURNAL.append(("envoye", rel))
                 envoye = True

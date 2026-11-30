@@ -10051,5 +10051,18 @@
  "Sélectionnez les plans : un clic, puis Ctrl + clic sur les autres.": "Seleziona le inquadrature: un clic, poi Ctrl + clic sulle altre.",
  "Pour les déplacer ensemble : glissez l'un d'eux, tous suivent du même écart.": "Per spostarle insieme: trascini una, tutte seguono dello stesso scarto.",
  "Ctrl+C pour copier, Ctrl+X pour couper (clic droit sur un plan, ou menu Edition, fait la même chose).": "Ctrl+C per copiare, Ctrl+X per tagliare (clic destro su un'inquadratura o il menu Modifica fanno lo stesso).",
- "Placez la ligne rouge, dans ce projet ou dans l'onglet d'un autre projet ouvert, puis Ctrl+V : les plans se posent à la ligne rouge ; si un plan y est déjà, ils viennent juste après lui et la suite est poussée.": "Posizioni la linea rossa, in questo progetto o nella scheda di un altro progetto aperto, poi Ctrl+V: le inquadrature si posano alla linea rossa; se c'è già un'inquadratura, vengono subito dopo e il resto è spinto."
+ "Placez la ligne rouge, dans ce projet ou dans l'onglet d'un autre projet ouvert, puis Ctrl+V : les plans se posent à la ligne rouge ; si un plan y est déjà, ils viennent juste après lui et la suite est poussée.": "Posizioni la linea rossa, in questo progetto o nella scheda di un altro progetto aperto, poi Ctrl+V: le inquadrature si posano alla linea rossa; se c'è già un'inquadratura, vengono subito dopo e il resto è spinto.",
+ "Accord de la personne dont c'est la voix (ou c'est ma voix)": "Consenso della persona di cui è la voce (o è la mia voce)",
+ "Obligatoire pour « Garder son timbre » : le timbre de l'enregistrement est repris. Sans accord, seule une description de la voix est gardée.": "Obbligatorio per «Tieni il timbro»: il timbro della registrazione viene ripreso. Senza consenso si tiene solo una descrizione.",
+ "Ecouter": "Ascolta",
+ "Ecoute ici, sans rien fabriquer": "Ascolta qui, senza fabbricare nulla",
+ "La voix isolée (le timbre gardé)": "La voce isolata (il timbro tenuto)",
+ "La voix d'origine (le passage)": "La voce originale (il passaggio)",
+ "Le morceau": "Il brano",
+ "L'extrait chanté (pré-écoute)": "L'estratto cantato (preascolto)",
+ "▶ Lecture de « {f} ».": "▶ Riproduzione di «{f}».",
+ "La voix dit une phrase…": "La voce dice una frase…",
+ "Cette voix n'a pas encore d'extrait. Le fabriquer (une phrase dite) :": "Questa voce non ha ancora un estratto. Crearlo (una frase detta):",
+ "Par le cloud (Gemini, environ {p} $)": "Tramite cloud (Gemini, circa {p} $)",
+ "Le Drive n'a pas ouvert d'envoi par morceaux.": "Il Drive non ha aperto un invio a blocchi."
 }
