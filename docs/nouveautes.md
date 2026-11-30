@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.18 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.19 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.19
+- Fenetres : une fenetre qui s'ouvrait avec sa barre de titre au-dessus de l'ecran (assistant de creation) ou qui depassait sur un cote est ramenee dans l'ecran.
 
 ### 1.4.18
 - Synchronisation : un gros fichier (au-dela de 5 Mo) part au Drive par morceaux de 2 Mo, avec un delai adapte a sa taille ; un envoi qui echoue attend 1, 2, 4... minutes (au plus une heure) sans bloquer les autres fichiers ; sans changement sur ce poste, le Drive n'est plus interroge chaque minute.

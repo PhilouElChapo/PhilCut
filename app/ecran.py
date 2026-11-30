@@ -59,6 +59,22 @@ def ajuster(w):
             g = w.frameGeometry()
             g.moveCenter(dispo.center())
             w.move(max(dispo.left(), g.left()), max(dispo.top(), g.top()))
+    rentrer(w, dispo)
+
+
+def rentrer(w, dispo=None):
+    """1.4.19 (Philippe, 01/12 : l'assistant ouvert avec sa barre de titre au-dessus de l'écran) : une fenêtre qui dépasse
+    en haut, en bas ou sur un côté est ramenée dans l'écran, barre de titre comprise."""
+    if isinstance(w, QMainWindow) and (w.isMaximized() or w.isFullScreen()):
+        return
+    dispo = dispo or place(w)
+    if dispo is None:
+        return
+    g = w.frameGeometry()
+    x = min(max(g.left(), dispo.left()), max(dispo.left(), dispo.right() - g.width() + 1))
+    y = min(max(g.top(), dispo.top()), max(dispo.top(), dispo.bottom() - g.height() + 1))
+    if (x, y) != (g.left(), g.top()):
+        w.move(x, y)
 
 
 class _Filtre(QObject):

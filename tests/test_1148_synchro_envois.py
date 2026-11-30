@@ -141,3 +141,18 @@ class TestBibliothequeVoix(unittest.TestCase):
         self.assertIn("▶ Ecouter", textes)
         self.assertTrue(any("ma voix" in c.text() for c in dl.findChildren(QCheckBox)))
         self.assertEqual(dl._sons(x)[0][0], "La voix isolée (le timbre gardé)")
+
+
+class TestFenetreDansEcran(unittest.TestCase):
+    def test_ramenee(self):
+        from PySide6.QtWidgets import QDialog
+        from app import ecran
+        d = QDialog()
+        d.resize(400, 300)
+        d.show()
+        app.processEvents()
+        dispo = ecran.place(d)
+        d.move(dispo.left() + 10, dispo.top() - 200)
+        ecran.rentrer(d)
+        self.assertGreaterEqual(d.frameGeometry().top(), dispo.top())
+        d.hide()
