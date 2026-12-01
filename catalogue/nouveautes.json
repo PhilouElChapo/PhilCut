@@ -1,6 +1,6 @@
 {
  "format": 1,
- "maj": "2026-11-08",
+ "maj": "2026-12-01",
  "_commentaire": "Nouveautes de PhilCut ajoutees sans reinstaller (veille mensuelle) : uniquement des donnees. Goodies en SVG (viewBox 0 0 100 100, dessins originaux, aucun personnage ni logo de marque), modeles de montage (type = un type de app/recettes.py), styles a la maniere de (descriptions en anglais, jamais un visage ni une voix exacte), modeles de tampons IA. Textes par langue. Depuis 0.9.27 : mises_a_jour_modeles {id d'un modele integre: reglages (listes ajoutees), presentation, fond, titre, explication} et presentations [{id, style (cartes, explosion, puzzle, pile, mur, carrousel, eventail, corde), fond (flou, sombre, table, clair), fragments, nom, desc}].",
  "packs_goodies": {
   "reactions": {
@@ -33,6 +33,22 @@
     "de": "Drehende Sonne, schwebende Wolke, Regen, Schneeflocke: für einen Flug, eine Wanderung, eine Reise.",
     "es": "Sol que gira, nube que flota, lluvia, copo: para un vuelo, un paseo, un viaje.",
     "it": "Sole che gira, nuvola che fluttua, pioggia, fiocco: per un volo, una passeggiata, un viaggio."
+   }
+  },
+  "noel_hiver": {
+   "nom": {
+    "fr": "Noël et hiver",
+    "en": "Christmas and winter",
+    "de": "Weihnachten und Winter",
+    "es": "Navidad e invierno",
+    "it": "Natale e inverno"
+   },
+   "description": {
+    "fr": "Sapin, boule, sucre d'orge, bougie, bonnet, chaussette : pour les vidéos des fêtes de fin d'année.",
+    "en": "Tree, bauble, candy cane, candle, beanie, stocking: for holiday season videos.",
+    "de": "Tannenbaum, Kugel, Zuckerstange, Kerze, Mütze, Strumpf: für Videos zu den Feiertagen.",
+    "es": "Árbol, bola, bastón de caramelo, vela, gorro, calcetín: para los vídeos de las fiestas.",
+    "it": "Albero, pallina, bastoncino di zucchero, candela, berretto, calza: per i video delle feste."
    }
   }
  },
@@ -166,6 +182,84 @@
    },
    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><g stroke=\"#8fd3ff\" stroke-width=\"7\" stroke-linecap=\"round\"><line x1=\"50\" y1=\"6\" x2=\"50\" y2=\"94\"/><line x1=\"12\" y1=\"28\" x2=\"88\" y2=\"72\"/><line x1=\"12\" y1=\"72\" x2=\"88\" y2=\"28\"/></g><g stroke=\"#ffffff\" stroke-width=\"4\" stroke-linecap=\"round\" fill=\"none\"><path d=\"M40 14 L50 24 L60 14\"/><path d=\"M40 86 L50 76 L60 86\"/></g><circle cx=\"50\" cy=\"50\" r=\"8\" fill=\"#ffffff\"/></svg>",
    "ajoute": "2026-11-08"
+  },
+  "sapin": {
+   "pack": "noel_hiver",
+   "animation": "balance",
+   "nom": {
+    "fr": "Sapin décoré",
+    "en": "Decorated tree",
+    "de": "Geschmückter Baum",
+    "es": "Árbol decorado",
+    "it": "Albero decorato"
+   },
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect x=\"43\" y=\"78\" width=\"14\" height=\"16\" rx=\"2\" fill=\"#8b5a2b\" stroke=\"#ffffff\" stroke-width=\"5\" stroke-linejoin=\"round\"/><path d=\"M50 12 L82 80 L18 80 Z\" fill=\"#1fae5b\" stroke=\"#ffffff\" stroke-width=\"5\" stroke-linejoin=\"round\"/><path d=\"M50 30 L72 62 L28 62 Z\" fill=\"#2ecc71\" opacity=\"0.6\"/><circle cx=\"40\" cy=\"66\" r=\"4.5\" fill=\"#ff3b5c\"/><circle cx=\"60\" cy=\"56\" r=\"4.5\" fill=\"#ffd21f\"/><circle cx=\"52\" cy=\"72\" r=\"4.5\" fill=\"#1e90ff\"/><circle cx=\"46\" cy=\"46\" r=\"4\" fill=\"#ff8c1a\"/><path d=\"M50 2 L53.5 10 L62 10.5 L55.5 16 L57.5 24 L50 19.5 L42.5 24 L44.5 16 L38 10.5 L46.5 10 Z\" fill=\"#ffd21f\" stroke=\"#ffffff\" stroke-width=\"3\" stroke-linejoin=\"round\"/></svg>",
+   "ajoute": "2026-12-01"
+  },
+  "boule_noel": {
+   "pack": "noel_hiver",
+   "animation": "balance",
+   "nom": {
+    "fr": "Boule de Noël",
+    "en": "Christmas bauble",
+    "de": "Weihnachtskugel",
+    "es": "Bola de Navidad",
+    "it": "Pallina di Natale"
+   },
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path d=\"M50 4 C44 4 44 14 50 14\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"3\"/><rect x=\"40\" y=\"12\" width=\"20\" height=\"12\" rx=\"2\" fill=\"#ffc93c\" stroke=\"#ffffff\" stroke-width=\"5\" stroke-linejoin=\"round\"/><circle cx=\"50\" cy=\"60\" r=\"34\" fill=\"#e8213f\" stroke=\"#ffffff\" stroke-width=\"5\" stroke-linejoin=\"round\"/><path d=\"M18 56 Q50 70 82 56\" fill=\"none\" stroke=\"#ffd21f\" stroke-width=\"5\"/><ellipse cx=\"37\" cy=\"46\" rx=\"8\" ry=\"5\" fill=\"#ffffff\" opacity=\"0.55\" transform=\"rotate(-30 37 46)\"/></svg>",
+   "ajoute": "2026-12-01"
+  },
+  "sucre_orge": {
+   "pack": "noel_hiver",
+   "animation": "rebond",
+   "nom": {
+    "fr": "Sucre d'orge",
+    "en": "Candy cane",
+    "de": "Zuckerstange",
+    "es": "Bastón de caramelo",
+    "it": "Bastoncino di zucchero"
+   },
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path d=\"M38 94 L38 34 C38 12 72 12 72 34 L72 40\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"22\" stroke-linecap=\"round\"/><path d=\"M38 94 L38 34 C38 12 72 12 72 34 L72 40\" fill=\"none\" stroke=\"#ff2d4a\" stroke-width=\"13\" stroke-linecap=\"round\"/><path d=\"M38 94 L38 34 C38 12 72 12 72 34 L72 40\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"13\" stroke-dasharray=\"7 9\"/></svg>",
+   "ajoute": "2026-12-01"
+  },
+  "bougie": {
+   "pack": "noel_hiver",
+   "animation": "battement",
+   "nom": {
+    "fr": "Bougie",
+    "en": "Candle",
+    "de": "Kerze",
+    "es": "Vela",
+    "it": "Candela"
+   },
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect x=\"34\" y=\"44\" width=\"32\" height=\"50\" rx=\"4\" fill=\"#e8213f\" stroke=\"#ffffff\" stroke-width=\"5\" stroke-linejoin=\"round\"/><rect x=\"38\" y=\"48\" width=\"6\" height=\"40\" rx=\"3\" fill=\"#ffffff\" opacity=\"0.35\"/><line x1=\"50\" y1=\"44\" x2=\"50\" y2=\"36\" stroke=\"#333333\" stroke-width=\"3\"/><path d=\"M50 6 C62 20 62 32 50 38 C38 32 38 20 50 6 Z\" fill=\"#ff8c1a\" stroke=\"#ffffff\" stroke-width=\"4\" stroke-linejoin=\"round\"/><path d=\"M50 18 C55 25 55 31 50 34 C45 31 45 25 50 18 Z\" fill=\"#ffe14d\"/></svg>",
+   "ajoute": "2026-12-01"
+  },
+  "bonnet": {
+   "pack": "noel_hiver",
+   "animation": "pop",
+   "nom": {
+    "fr": "Bonnet de laine",
+    "en": "Wool beanie",
+    "de": "Wollmütze",
+    "es": "Gorro de lana",
+    "it": "Berretto di lana"
+   },
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path d=\"M16 72 C16 36 30 22 50 22 C70 22 84 36 84 72 Z\" fill=\"#1e90ff\" stroke=\"#ffffff\" stroke-width=\"5\" stroke-linejoin=\"round\"/><g stroke=\"#5ec8ff\" stroke-width=\"3\"><line x1=\"32\" y1=\"36\" x2=\"30\" y2=\"70\"/><line x1=\"50\" y1=\"26\" x2=\"50\" y2=\"70\"/><line x1=\"68\" y1=\"36\" x2=\"70\" y2=\"70\"/></g><rect x=\"10\" y=\"66\" width=\"80\" height=\"18\" rx=\"8\" fill=\"#f2f6fb\" stroke=\"#ffffff\" stroke-width=\"5\" stroke-linejoin=\"round\"/><circle cx=\"50\" cy=\"16\" r=\"11\" fill=\"#f2f6fb\" stroke=\"#ffffff\" stroke-width=\"5\" stroke-linejoin=\"round\"/></svg>",
+   "ajoute": "2026-12-01"
+  },
+  "chaussette": {
+   "pack": "noel_hiver",
+   "animation": "balance",
+   "nom": {
+    "fr": "Chaussette des fêtes",
+    "en": "Holiday stocking",
+    "de": "Festtagsstrumpf",
+    "es": "Calcetín navideño",
+    "it": "Calza delle feste"
+   },
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path d=\"M30 22 L66 22 L66 62 C66 72 70 76 78 80 C88 85 84 98 72 96 L40 92 C28 90 26 80 30 70 Z\" fill=\"#e8213f\" stroke=\"#ffffff\" stroke-width=\"5\" stroke-linejoin=\"round\"/><circle cx=\"52\" cy=\"70\" r=\"5\" fill=\"#ffd21f\"/><circle cx=\"42\" cy=\"50\" r=\"4\" fill=\"#ffffff\" opacity=\"0.8\"/><circle cx=\"56\" cy=\"40\" r=\"4\" fill=\"#2ecc71\"/><rect x=\"24\" y=\"8\" width=\"48\" height=\"18\" rx=\"6\" fill=\"#f2f6fb\" stroke=\"#ffffff\" stroke-width=\"5\" stroke-linejoin=\"round\"/></svg>",
+   "ajoute": "2026-12-01"
   }
  },
  "modeles_montage": [
@@ -286,6 +380,71 @@
     },
     "logo": "slam"
    }
+  },
+  {
+   "id": "noel_famille",
+   "type": "portrait",
+   "format": "16:9",
+   "duree": 75,
+   "titre": "machine",
+   "ajoute": "2026-12-01",
+   "nom": {
+    "fr": "Noël en famille",
+    "en": "Family Christmas",
+    "de": "Weihnachten mit der Familie",
+    "es": "Navidad en familia",
+    "it": "Natale in famiglia"
+   },
+   "desc": {
+    "fr": "Plans de 3 à 6 s, fondus doux et flou lumineux, look cosy, titre machine à écrire : le réveillon, les cadeaux, la table.",
+    "en": "Shots of 3 to 6 s, soft fades and glowing blur, cosy look, typewriter title: the dinner, the presents, the table.",
+    "de": "Einstellungen von 3 bis 6 s, sanfte Blenden und leuchtende Unschärfe, gemütlicher Look, Schreibmaschinentitel: das Festessen, die Geschenke.",
+    "es": "Planos de 3 a 6 s, fundidos suaves y desenfoque luminoso, look acogedor, título máquina de escribir: la cena, los regalos, la mesa.",
+    "it": "Inquadrature da 3 a 6 s, dissolvenze morbide e sfocatura luminosa, look accogliente, titolo macchina da scrivere: il cenone, i regali."
+   },
+   "reglages": {
+    "plan_s": [
+     3.0,
+     6.0
+    ],
+    "transitions": [
+     "t_fondu_enchaine",
+     "t_flou_fondu",
+     "t_fondu_blanc",
+     "t_dissolution"
+    ],
+    "look": "cosy",
+    "goodies": [],
+    "musique": {
+     "ambiance": "douce",
+     "bpm": 88,
+     "energie": 0.45
+    }
+   }
+  },
+  {
+   "id": "photos_neige",
+   "type": "clip_ia",
+   "format": "9:16",
+   "duree": 30,
+   "titre": "glisse",
+   "presentation": "feuilles",
+   "fond": "clair",
+   "ajoute": "2026-12-01",
+   "nom": {
+    "fr": "Photos : souvenirs d'hiver",
+    "en": "Photos: winter memories",
+    "de": "Fotos: Wintererinnerungen",
+    "es": "Fotos: recuerdos de invierno",
+    "it": "Foto: ricordi d'inverno"
+   },
+   "desc": {
+    "fr": "Vos photos tombent doucement comme des flocons et se posent les unes sur les autres, sur fond clair : vertical, pour les fêtes.",
+    "en": "Your photos drift down like snowflakes and settle on each other, on a light background: vertical, for the holidays.",
+    "de": "Ihre Fotos fallen sanft wie Schneeflocken und legen sich übereinander, auf hellem Grund: hochkant, für die Feiertage.",
+    "es": "Sus fotos caen suavemente como copos y se posan unas sobre otras, sobre fondo claro: vertical, para las fiestas.",
+    "it": "Le vostre foto scendono piano come fiocchi e si posano l'una sull'altra, su fondo chiaro: verticale, per le feste."
+   }
   }
  ],
  "styles": {
@@ -352,6 +511,47 @@
    ],
    "musique": "lush 1960s French jazz film score, swirling strings, piano, bittersweet melody",
    "ajoute": "2026-11-08"
+  },
+  "sinners": {
+   "image": "1930s Mississippi Delta period look, juke joint lit by oil lamps, humid golden dusk, cotton fields, sweat and smoke, rich warm skin tones, southern gothic mood",
+   "jeu": "1930s Delta blues musicians and sharecroppers, suspenders, fedoras, slide guitar on the porch, wary and soulful",
+   "musique": "raw 1930s Delta blues, bottleneck slide guitar, stomping foot, harmonica, blending into hypnotic modern bass drones and gospel choir",
+   "voix": "gritty soulful male blues vocals, moaning field holler phrasing, raw and intimate",
+   "ajoute": "2026-12-01"
+  },
+  "dune messiah": {
+   "autres_noms": [
+    "dune*"
+   ],
+   "image": "monumental desert sci-fi epic, endless ochre sand under a pale double sun, brutalist stone architecture, tiny figures in vast landscapes, hazy orange light, dark hooded robes",
+   "jeu": "solemn desert warriors in hooded stillsuits and dark robes, slow deliberate gestures, piercing blue eyes, quiet intensity",
+   "musique": "massive throat-sung drones, deep sub-bass pulses, distorted war horns, haunting female wail, tribal metallic percussion",
+   "ajoute": "2026-12-01"
+  },
+  "wicked": {
+   "image": "lush Broadway fantasy musical look, emerald green city, soft pink and gold palette, sweeping crane shots, sparkling magic, storybook skies",
+   "jeu": "musical theatre fantasy, a witch in a pointed black hat and a bubbly girl in pink, grand theatrical gestures, bursting into song",
+   "musique": "big Broadway show tune, soaring orchestra, belting climax, playful pizzicato verses",
+   "voix": "powerful belting musical theatre female vocals, crystal-clear and dramatic",
+   "ajoute": "2026-12-01"
+  },
+  "black doves": {
+   "autres_noms": [
+    "doves*"
+   ],
+   "image": "moody London spy thriller at Christmas, rain on dark streets, fairy lights and fog, cold blue night with warm window glow",
+   "jeu": "elegant undercover spy in a long dark coat, calm and lethal, whispered conversations in empty pubs",
+   "musique": "tense minimal electronic spy score, ticking pulses, melancholic piano, low cello",
+   "ajoute": "2026-12-01"
+  },
+  "kpop demon hunters": {
+   "autres_noms": [
+    "demon hunters"
+   ],
+   "image": "vibrant 2D/3D anime action musical look, neon concert stage, Seoul night skyline, glowing magical weapons, bold pink and cyan palette, dynamic camera",
+   "jeu": "three-member girl group by day, fighters by night, synchronized choreography, confident poses, sparkling stage outfits",
+   "musique": "polished Korean idol pop anthem, punchy trap drums, bright synths, explosive chorus, rap verse",
+   "ajoute": "2026-12-01"
   }
  },
  "tampons_ia": [
@@ -483,6 +683,104 @@
    },
    "voix": "radio",
    "duree": 3.0
+  },
+  {
+   "id": "cadeau_surprise",
+   "ajoute": "2026-12-01",
+   "nom": {
+    "fr": "Cadeau surprise",
+    "en": "Surprise gift",
+    "de": "Überraschungsgeschenk",
+    "es": "Regalo sorpresa",
+    "it": "Regalo a sorpresa"
+   },
+   "consigne": "cartoon red gift box with golden ribbon bursting open with sparkles and confetti, bright flat colors, festive",
+   "mouvement": "choc",
+   "bruitages": [
+    "pop",
+    "ding"
+   ],
+   "phrase": {
+    "fr": "Et voilà la surprise !",
+    "en": "Here comes the surprise!",
+    "de": "Und hier ist die Überraschung!",
+    "es": "¡Y aquí está la sorpresa!",
+    "it": "Ed ecco la sorpresa!"
+   },
+   "texte": {
+    "fr": "SURPRISE !",
+    "en": "SURPRISE!",
+    "de": "ÜBERRASCHUNG!",
+    "es": "¡SORPRESA!",
+    "it": "SORPRESA!"
+   },
+   "voix": "aigue",
+   "duree": 3.0
+  },
+  {
+   "id": "bonne_annee",
+   "ajoute": "2026-12-01",
+   "nom": {
+    "fr": "Bonne année !",
+    "en": "Happy New Year!",
+    "de": "Frohes neues Jahr!",
+    "es": "¡Feliz año nuevo!",
+    "it": "Buon anno!"
+   },
+   "consigne": "night sky full of colorful fireworks over a city, golden sparkles, festive celebration, flat illustration",
+   "mouvement": "monte",
+   "bruitages": [
+    "montee",
+    "boom"
+   ],
+   "phrase": {
+    "fr": "Trois, deux, un… bonne année !",
+    "en": "Three, two, one… happy New Year!",
+    "de": "Drei, zwei, eins… frohes neues Jahr!",
+    "es": "Tres, dos, uno… ¡feliz año nuevo!",
+    "it": "Tre, due, uno… buon anno!"
+   },
+   "texte": {
+    "fr": "BONNE ANNÉE !",
+    "en": "HAPPY NEW YEAR!",
+    "de": "FROHES NEUES JAHR!",
+    "es": "¡FELIZ AÑO NUEVO!",
+    "it": "BUON ANNO!"
+   },
+   "voix": "echo",
+   "duree": 4.0
+  },
+  {
+   "id": "chocolat_chaud",
+   "ajoute": "2026-12-01",
+   "nom": {
+    "fr": "Chocolat chaud",
+    "en": "Hot chocolate",
+    "de": "Heiße Schokolade",
+    "es": "Chocolate caliente",
+    "it": "Cioccolata calda"
+   },
+   "consigne": "steaming mug of hot chocolate with marshmallows by a snowy window, warm cozy light, flat illustration",
+   "mouvement": "flotte",
+   "bruitages": [
+    "vent"
+   ],
+   "phrase": {
+    "fr": "Dehors il neige… on reste au chaud.",
+    "en": "It's snowing outside… let's stay warm.",
+    "de": "Draußen schneit es… wir bleiben im Warmen.",
+    "es": "Fuera nieva… nos quedamos calentitos.",
+    "it": "Fuori nevica… restiamo al caldo."
+   },
+   "texte": {
+    "fr": "AU CHAUD",
+    "en": "COSY",
+    "de": "GEMÜTLICH",
+    "es": "CALENTITO",
+    "it": "AL CALDO"
+   },
+   "voix": "normale",
+   "duree": 3.5
   }
  ],
  "mises_a_jour_modeles": {
@@ -511,6 +809,33 @@
     "de": "Diashow: Fotos kommen jetzt als wegfliegender Stapel.",
     "es": "Diaporama: las fotos llegan ahora en una pila que sale volando.",
     "it": "Diaporama: le foto ora arrivano in una pila che vola via."
+   }
+  },
+  "famille": {
+   "ajoute": "2026-12-01",
+   "reglages": {
+    "transitions": [
+     "t_dissolution"
+    ]
+   },
+   "explication": {
+    "fr": "Souvenirs de famille : une transition « dissolution » en plus, plus douce pour les fêtes.",
+    "en": "Family memories: one more « dissolve » transition, softer for the holidays.",
+    "de": "Familienerinnerungen: ein zusätzlicher « Auflösen »-Übergang, sanfter für die Feiertage.",
+    "es": "Recuerdos de familia: una transición « disolución » más, más suave para las fiestas.",
+    "it": "Ricordi di famiglia: una transizione « dissolvenza » in più, più morbida per le feste."
+   }
+  },
+  "photos_mur": {
+   "ajoute": "2026-12-01",
+   "presentation": "carrousel",
+   "fond": "sombre",
+   "explication": {
+    "fr": "Photos : mur de souvenirs : les photos tournent maintenant sur un carrousel 3D, comme les récaps de fin d'année.",
+    "en": "Photos: memory wall: photos now spin on a 3D carousel, like year-end recaps.",
+    "de": "Fotos: Erinnerungswand: die Fotos drehen sich jetzt auf einem 3D-Karussell, wie Jahresrückblicke.",
+    "es": "Fotos: muro de recuerdos: las fotos giran ahora en un carrusel 3D, como los resúmenes de fin de año.",
+    "it": "Foto: muro dei ricordi: le foto ora girano su una giostra 3D, come i riassunti di fine anno."
    }
   }
  },
@@ -555,6 +880,48 @@
     "de": "Das Puzzle mit doppelt so vielen Teilen, die wie Regen fallen.",
     "es": "El puzle con el doble de piezas, que caen como lluvia.",
     "it": "Il puzzle con il doppio dei pezzi, che cadono come pioggia."
+   }
+  },
+  {
+   "id": "tourbillon_neige",
+   "style": "tourbillon",
+   "fond": "clair",
+   "fragments": 8,
+   "ajoute": "2026-12-01",
+   "nom": {
+    "fr": "Tourbillon de neige",
+    "en": "Snow swirl",
+    "de": "Schneewirbel",
+    "es": "Remolino de nieve",
+    "it": "Vortice di neve"
+   },
+   "desc": {
+    "fr": "Le tourbillon sur fond clair et lumineux : chaque photo s'enroule comme un flocon.",
+    "en": "The swirl on a bright light background: each photo curls like a snowflake.",
+    "de": "Der Wirbel auf hellem Grund: jedes Foto dreht sich wie eine Schneeflocke.",
+    "es": "El remolino sobre fondo claro: cada foto se enrolla como un copo.",
+    "it": "Il vortice su fondo chiaro: ogni foto si avvolge come un fiocco."
+   }
+  },
+  {
+   "id": "eventail_table",
+   "style": "eventail",
+   "fond": "table",
+   "fragments": 6,
+   "ajoute": "2026-12-01",
+   "nom": {
+    "fr": "Éventail sur la table",
+    "en": "Fan on the table",
+    "de": "Fächer auf dem Tisch",
+    "es": "Abanico sobre la mesa",
+    "it": "Ventaglio sul tavolo"
+   },
+   "desc": {
+    "fr": "Les photos s'ouvrent en éventail sur une table en bois, comme des tirages qu'on montre après le repas.",
+    "en": "Photos fan out on a wooden table, like prints shown after dinner.",
+    "de": "Die Fotos fächern sich auf einem Holztisch auf, wie Abzüge nach dem Essen.",
+    "es": "Las fotos se abren en abanico sobre una mesa de madera, como copias que se enseñan después de comer.",
+    "it": "Le foto si aprono a ventaglio su un tavolo di legno, come stampe mostrate dopo cena."
    }
   }
  ]

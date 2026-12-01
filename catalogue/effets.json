@@ -451,6 +451,42 @@
     "it": "Corregge un'immagine troppo gialla (luce interna)."
    },
    "ffmpeg": "colortemperature=temperature=8500"
+  },
+  "web_givre": {
+   "famille": "look",
+   "nom": {
+    "fr": "Matin de givre",
+    "en": "Frosty morning",
+    "de": "Frostiger Morgen",
+    "es": "Mañana helada",
+    "it": "Mattina di brina"
+   },
+   "description": {
+    "fr": "Bleus froids, blancs lumineux, couleurs un peu éteintes : un paysage d'hiver.",
+    "en": "Cold blues, bright whites, slightly muted colours: a winter landscape.",
+    "de": "Kalte Blautöne, helles Weiß, leicht gedämpfte Farben: eine Winterlandschaft.",
+    "es": "Azules fríos, blancos luminosos, colores algo apagados: un paisaje de invierno.",
+    "it": "Blu freddi, bianchi luminosi, colori un po' spenti: un paesaggio d'inverno."
+   },
+   "ffmpeg": "colorbalance=rs=-0.08:bs=0.14:rm=-0.05:bm=0.08:rh=-0.02:bh=0.05,eq=saturation=0.75:brightness=0.03:contrast=1.04"
+  },
+  "web_veillee": {
+   "famille": "look",
+   "nom": {
+    "fr": "Veillée aux bougies",
+    "en": "Candlelit evening",
+    "de": "Kerzenschein-Abend",
+    "es": "Velada a la luz de las velas",
+    "it": "Serata a lume di candela"
+   },
+   "description": {
+    "fr": "Lumière orangée et douce, ombres chaudes, bords assombris : un repas de fête le soir.",
+    "en": "Soft orange light, warm shadows, darkened edges: a festive evening meal.",
+    "de": "Weiches orangefarbenes Licht, warme Schatten, dunkle Ränder: ein festliches Abendessen.",
+    "es": "Luz anaranjada y suave, sombras cálidas, bordes oscurecidos: una cena de fiesta.",
+    "it": "Luce arancione e morbida, ombre calde, bordi scuriti: una cena di festa."
+   },
+   "ffmpeg": "colorbalance=rs=0.08:bs=-0.08:rm=0.07:bm=-0.06:rh=0.04:bh=-0.04,eq=saturation=1.08:gamma=0.95,vignette=PI/4.5"
   }
  },
  "packs": {}

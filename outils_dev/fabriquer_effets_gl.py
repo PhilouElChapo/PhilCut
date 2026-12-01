@@ -401,6 +401,54 @@ void main() {
     float l = smoothstep(0.9, 0.0, length((uv - cen) * vec2(0.7, 1.2))) * (0.6 + 0.4 * bruit(uv * 3.0 + t * 0.2));
     couleur = vec4(clamp(1.0 - (1.0 - c) * (1.0 - col * l * p_force), 0.0, 1.0), 1.0);
 }"""},
+    # ------------------------------------------------------------------ bokeh (lumières floues des fêtes) — veille de décembre 2026
+    "bokeh": {
+        "description": T("Grosses lumières floues qui dérivent et scintillent devant l'image, comme une guirlande hors de mise au point.", 'Big soft out-of-focus lights drifting and twinkling over the image, like fairy lights out of focus.', 'Große unscharfe Lichter, die über das Bild treiben und funkeln, wie eine unscharfe Lichterkette.', 'Grandes luces desenfocadas que flotan y centellean sobre la imagen, como una guirnalda fuera de foco.', "Grandi luci sfocate che fluttuano e scintillano sull'immagine, come una ghirlanda fuori fuoco."),
+        "parametres": [
+            {"cle": "couleur", "nom": T("Couleur", "Colour", "Farbe", "Color", "Colore"), "type": "choix", "defaut": 0,
+             "choix": [T("Guirlande multicolore", "Multicolour fairy lights", "Bunte Lichterkette", "Guirnalda multicolor", "Ghirlanda multicolore"),
+                       T("Or", "Gold", "Gold", "Oro", "Oro"), T("Bleu froid", "Cold blue", "Kaltes Blau", "Azul frío", "Blu freddo")]},
+            {"cle": "quantite", "nom": T("Quantité", "Amount", "Menge", "Cantidad", "Quantità"), "defaut": 0.5, "min": 0.0, "max": 1.0},
+            {"cle": "taille", "nom": T("Taille", "Size", "Größe", "Tamaño", "Dimensione"), "defaut": 1.0, "min": 0.4, "max": 1.2},
+            {"cle": "force", "nom": P_FORCE["nom"], "defaut": 0.8, "min": 0.0, "max": 1.5},
+            {"cle": "fond", "nom": T("Fond flou et assombri", "Blurred, darker background", "Unscharfer, dunklerer Hintergrund", "Fondo desenfocado y oscurecido", "Sfondo sfocato e scurito"), "defaut": 0.4, "min": 0.0, "max": 1.0},
+        ],
+        "ffmpeg": "gblur=sigma=2,eq=brightness=0.05:saturation=1.1",
+        "glsl": """
+vec3 teinte(float h, int k) {
+    if (k == 1) return mix(vec3(1.0, 0.72, 0.28), vec3(1.0, 0.92, 0.6), h);
+    if (k == 2) return mix(vec3(0.3, 0.55, 1.0), vec3(0.75, 0.9, 1.0), h);
+    float a = h * 6.2832;
+    return 0.55 + 0.45 * vec3(cos(a), cos(a + 2.094), cos(a + 4.189));
+}
+vec3 flou_fond(vec2 p, float r) {
+    vec3 s = vec3(0.0);
+    for (int i = -2; i <= 2; i++) { for (int j = -2; j <= 2; j++) { s += lire(p + vec2(float(i), float(j)) * r / taille).rgb; } }
+    return s / 25.0;
+}
+void main() {
+    int k = int(p_couleur + 0.5);
+    vec3 c = mix(lire(uv).rgb, flou_fond(uv, 4.0), p_fond);
+    c *= 1.0 - 0.35 * p_fond;
+    float ar = taille.x / taille.y;
+    vec3 a = vec3(0.0);
+    for (int l = 0; l < 3; l++) {
+        float fl = float(l);
+        float n = mix(1.6, 3.5, p_quantite) + fl * 0.8;
+        vec2 q = uv * vec2(ar, 1.0) * n + vec2(temps * 0.05 * (1.0 + fl), -temps * 0.03 * (1.0 + fl));
+        vec2 id = floor(q);
+        vec2 f = fract(q) - 0.5;
+        float h = hash(id + fl * 31.0);
+        vec2 o = (vec2(hash(id + 5.3 + fl), hash(id + 9.1 + fl)) - 0.5) * 0.2;
+        float r = 0.3 * p_taille * (0.6 + 0.5 * h);
+        float d = length(f - o);
+        float disque = smoothstep(r, r * 0.82, d) * (0.6 + 0.4 * smoothstep(r * 0.4, r, d));
+        float scint = 0.65 + 0.35 * sin(temps * (1.0 + h * 2.0) + h * 40.0);
+        a += teinte(hash(id + 2.7 + fl), k) * disque * scint * step(0.4, h) * (0.55 + 0.2 * fl);
+    }
+    c = 1.0 - (1.0 - c) * (1.0 - clamp(a * p_force, 0.0, 1.0));
+    couleur = vec4(clamp(c, 0.0, 1.0), 1.0);
+}"""},
 }
 
 FAMILLES = [
@@ -466,6 +514,12 @@ VARIANTES = [
     ("gl_confettis", "lumieres", "particules", T("Confettis", "Confetti", "Konfetti", "Confeti", "Coriandoli"), {"genre": 4, "quantite": 0.6}),
     ("gl_fuite_chaude", "lumieres", "fuite", T("Fuite de lumière chaude", "Warm light leak", "Warmes Lichtleck", "Fuga de luz cálida", "Fuga di luce calda"), {"couleur": 0}),
     ("gl_fuite_rose", "lumieres", "fuite", T("Fuite de lumière rose", "Pink light leak", "Rosa Lichtleck", "Fuga de luz rosa", "Fuga di luce rosa"), {"couleur": 1}),
+    # --- veille de décembre 2026 : fêtes et hiver
+    ("gl_neige_douce", "lumieres", "particules", T("Neige douce", "Gentle snow", "Sanfter Schnee", "Nieve suave", "Neve leggera"), {"genre": 3, "quantite": 0.3, "taille": 0.6}),
+    ("gl_tempete_neige", "lumieres", "particules", T("Tempête de neige", "Snowstorm", "Schneesturm", "Tormenta de nieve", "Tempesta di neve"), {"genre": 3, "quantite": 1.0, "taille": 1.6}),
+    ("gl_contours_or", "glitch", "neon", T("Contours dorés", "Golden edges", "Goldene Kanten", "Contornos dorados", "Contorni dorati"), {"couleur": 3, "garder": 0.45}),
+    ("gl_bokeh_guirlande", "lumieres", "bokeh", T("Lumières de guirlande (bokeh)", "Fairy-light bokeh", "Lichterketten-Bokeh", "Bokeh de guirnalda", "Bokeh di ghirlanda"), {"couleur": 0}),
+    ("gl_bokeh_dore", "lumieres", "bokeh", T("Bokeh doré", "Golden bokeh", "Goldenes Bokeh", "Bokeh dorado", "Bokeh dorato"), {"couleur": 1, "fond": 0.6, "quantite": 0.65}),
 ]
 
 

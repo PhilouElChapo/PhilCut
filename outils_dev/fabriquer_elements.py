@@ -151,10 +151,10 @@ def visage(couleur_peau="#ffcc33"):
 E = {}
 
 
-def element(ident, pack, noms, n, fin, calques, couleurs, desc=None):
+def element(ident, pack, noms, n, fin, calques, couleurs, desc=None, ajoute="2026-11-09"):
     E[ident] = {"pack": pack, "nom": dict(zip(("fr", "en", "de", "es", "it"), noms)), "fin": fin, "couleurs": couleurs,
                 "description": dict(zip(("fr", "en", "de", "es", "it"), desc)) if desc else None,
-                "lottie": anim(ident, n, calques), "ajoute": "2026-11-09"}
+                "lottie": anim(ident, n, calques), "ajoute": ajoute}
 
 
 def centre(formes, n, ks=None):
@@ -435,6 +435,71 @@ element("pastille_pulse", "formes", ["Pastille qui pulse", "Pulsing badge", "Pul
         [calque([gr([trait([el(0, 0, 300)], ROSE, 12, tr(s=A([(0, [100, 100]), (n, [135, 135])]), o=A([(0, 100), (n, 0)])), contour=0),
                      plein([el(0, 0, 300)], ROSE, 10, tr(s=A(cycle(n, [[100, 100], [106, 106]]))))], tr(p=(C, C)))], n)], [ROSE])
 
+# --- Noël et hiver (veille de décembre 2026)
+DEC = "2026-12-01"
+SAPIN, SAPIN_CLAIR, BOIS, OR = "#1fae5b", "#2ecc71", "#8b5a2b", "#ffc93c"
+n = 40
+etages = [sh([[0, -190], [95, -60], [-95, -60]]), sh([[0, -120], [130, 30], [-130, 30]]), sh([[0, -40], [165, 130], [-165, 130]])]
+lumieres = []
+for j, (x, y, h) in enumerate([(-30, -90, ROUGE), (35, -70, CIEL), (-60, 0, JAUNE), (55, 10, ROSE), (0, -20, ORANGE),
+                               (-95, 100, CIEL), (-20, 85, ROUGE), (60, 105, JAUNE), (110, 95, VIOLET)]):
+    lumieres.append(plein([el(x, y, 34)], h, 0, tr(o=A(cycle(n, [100, 35] if j % 2 else [35, 100])))))
+element("sapin_scintille", "hiver", ["Sapin qui scintille", "Twinkling tree", "Funkelnder Tannenbaum", "Árbol que centellea", "Albero che scintilla"],
+        n, "boucle", [calque([gr([plein([sr(0, 0, 5, 62, 26)], JAUNE, 7, tr(p=(0, -205), r=A([(0, 0), (n, 72)], (0, 1)), s=A(cycle(n, [[100, 100], [115, 115]])))),
+                                 *lumieres, plein(etages, SAPIN, 10), plein([rc(0, 165, 70, 70, 8)], BOIS, 9)], tr(p=(C, C + 22), s=(86, 86)))], n)],
+        [SAPIN, JAUNE], ajoute=DEC)
+n = 60
+element("boule_balance", "hiver", ["Boule de Noël qui se balance", "Swinging bauble", "Schwingende Weihnachtskugel", "Bola de Navidad que se balancea",
+                                   "Pallina di Natale che dondola"], n, "boucle",
+        [calque([gr([trait([sh([[0, -230], [0, -120]], False)], "#c8c8c8", 6, contour=4),
+                     plein([rc(0, -105, 70, 44, 8)], OR, 8),
+                     plein([el(-45, -15, 50, 34)], BLANC, 0, tr(r=-30), o=55),
+                     trait([arc(330, 70, 110, 0, -300)], JAUNE, 18, contour=0), trait([arc(330, 72, 108, 0, -255)], JAUNE, 8, contour=0),
+                     plein([el(0, 30, 250)], ROUGE, 10)],
+                    tr(p=(C, C - 230 + 20), a=(0, -230), r=A(cycle(n, [-14, 14]), (0.45, 0.55))))], n)],
+        [ROUGE, OR], ajoute=DEC)
+n = 24
+flamme_b = sh([[0, -110], [55, 10], [0, 70], [-55, 10]], True, [[0, 0], [5, -70], [40, 0], [0, 40]], [[30, 50], [0, 40], [-40, 0], [-5, -70]])
+coeur_b = sh([[0, -40], [28, 25], [0, 60], [-28, 25]], True, [[0, 0], [3, -30], [20, 0], [0, 20]], [[15, 25], [0, 20], [-20, 0], [-3, -30]])
+element("bougie", "hiver", ["Bougie qui vacille", "Flickering candle", "Flackernde Kerze", "Vela que titila", "Candela tremolante"], n, "boucle",
+        [calque([gr([gr([gr([coeur_b, fl(JAUNE)]), plein([flamme_b], ORANGE, 8)], tr(p=(0, -30), a=(0, 70), s=A(cycle(n, [[100, 100], [92, 110], [104, 95]])),
+                                                                                         r=A(cycle(n, [-3, 4, -2])))),
+                     trait([sh([[0, -48], [0, -8]], False)], NOIR, 8, contour=0),
+                     plein([rc(-35, 100, 22, 180, 11)], BLANC, 0, o=35),
+                     plein([rc(0, 100, 120, 220, 14)], ROUGE, 10)], tr(p=(C, C)))], n)],
+        [ROUGE, ORANGE], ajoute=DEC)
+n = 30
+fil = sh([[-230, -60], [230, -60]], False, [[0, 0], [-150, 110]], [[150, 110], [0, 0]])
+
+
+def sur_fil(u):
+    """Point du fil (courbe de Bézier) au paramètre u."""
+    p0, p1, p2, p3 = (-230, -60), (-80, 50), (80, 50), (230, -60)
+    return [round((1 - u) ** 3 * a + 3 * (1 - u) ** 2 * u * b + 3 * (1 - u) * u * u * c + u ** 3 * d, 1) for a, b, c, d in zip(p0, p1, p2, p3)]
+
+
+ampoules = []
+for j, h in enumerate([ROUGE, JAUNE, BLEU, VERT, ROSE, ORANGE, CIEL]):
+    x, y = sur_fil((j + 0.5) / 7)
+    ampoules.append(gr([plein([rc(0, -6, 26, 22, 4)], "#555555", 0), plein([el(0, 28, 44, 62)], h, 7, tr(o=A(cycle(n, [100, 25] if j % 2 else [25, 100]))))],
+                       tr(p=(x, y))))
+element("guirlande", "hiver", ["Guirlande qui clignote", "Blinking string lights", "Blinkende Lichterkette", "Guirnalda que parpadea", "Ghirlanda lampeggiante"],
+        n, "boucle", [calque([gr([*ampoules, trait([fil], "#3a7d44", 8, contour=6)], tr(p=(C, C - 20)))], n)],
+        [ROUGE, JAUNE, BLEU, VERT], ajoute=DEC)
+n = 60
+branche6 = [sh([[0, 0], [0, -60]], False), sh([[0, -38], [-16, -54]], False), sh([[0, -38], [16, -54]], False)]
+flocons_ = []
+for j, (x, k, dx, d) in enumerate([(-150, 1.0, 30, 0), (-40, 0.7, -20, 36), (70, 1.2, 25, 12), (160, 0.8, -30, 48), (10, 0.9, 20, 24)]):
+    pos, opa = [], []
+    for t in range(0, n + 1, 2):
+        u = ((t + d) % n) / n                    # chute régulière, chaque flocon décalé : la boucle ne se voit pas
+        pos.append((t, [round(x + dx * u, 1), round(-230 + 460 * u, 1)]))
+        opa.append((t, round(100 * min(1.0, u / 0.18, (1 - u) / 0.18), 1)))
+    flocons_.append(trait([gr(branche6, tr(r=60 * i)) for i in range(6)], CIEL, 9,
+                          tr(p=A(pos, (0, 1)), s=(100 * k, 100 * k), r=A([(0, 0), (n, 60 if j % 2 else -60)], (0, 1)), o=A(opa, (0, 1))), contour=5))
+element("flocons_chute", "hiver", ["Flocons qui tombent", "Falling snowflakes", "Fallende Schneeflocken", "Copos que caen", "Fiocchi che cadono"], n, "boucle",
+        [calque([gr(flocons_, tr(p=(C, C)))], n)], [CIEL], ajoute=DEC)
+
 PACKS = {
     "reactions": ["Réactions et emoji", "Reactions and emoji", "Reaktionen und Emoji", "Reacciones y emoji", "Reazioni ed emoji"],
     "reperes": ["Flèches et repères animés", "Animated arrows and markers", "Animierte Pfeile und Markierungen", "Flechas y marcas animadas",
@@ -443,6 +508,7 @@ PACKS = {
     "meteo": ["Météo et nature", "Weather and nature", "Wetter und Natur", "Tiempo y naturaleza", "Meteo e natura"],
     "fete": ["Fête animée", "Party", "Party", "Fiesta", "Festa"],
     "formes": ["Formes animées", "Animated shapes", "Animierte Formen", "Formas animadas", "Forme animate"],
+    "hiver": ["Noël et hiver", "Christmas and winter", "Weihnachten und Winter", "Navidad e invierno", "Natale e inverno"],
 }
 DESC_PACK = ["Eléments animés vectoriels : nets à toute taille, couleurs modifiables, identiques sur PC et téléphone.",
              "Animated vector elements: sharp at any size, colours you can change, identical on PC and phone.",
