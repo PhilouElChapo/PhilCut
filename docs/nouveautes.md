@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.22 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.23 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.23
+- Assistant de creation : « Tenue dans cette scene » aussi pour un personnage pris dans la bibliotheque. Une autre tenue que celle de sa fiche : la fiche est refaite pour cette creation seulement (environ 0,04 $) ; avec sa tenue habituelle, sa fiche est reprise telle quelle, sans rien payer.
 
 ### 1.4.22
 - Relecture des plans : « entre dans le bureau » n'est plus pris pour une sortie ; seul monter dans un vehicule (avion, voiture, taxi...) ou a bord fait passer un plan avant.

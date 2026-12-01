@@ -10066,5 +10066,7 @@
  "Par le cloud (Gemini, environ {p} $)": "Tramite cloud (Gemini, circa {p} $)",
  "Le Drive n'a pas ouvert d'envoi par morceaux.": "Il Drive non ha aperto un invio a blocchi.",
  "plan de coupe que votre idée ne demandait pas": "inquadratura di stacco che la sua idea non chiedeva",
- "Un calcul est en cours dans cette fenêtre. L'arrêter pour « {q} » ? Ce qui est déjà fait reste gardé.": "Un calcolo è in corso in questa finestra. Fermarlo per «{q}»? Ciò che è già fatto resta."
+ "Un calcul est en cours dans cette fenêtre. L'arrêter pour « {q} » ? Ce qui est déjà fait reste gardé.": "Un calcolo è in corso in questa finestra. Fermarlo per «{q}»? Ciò che è già fatto resta.",
+ "Celle de sa fiche": "Quella della sua scheda",
+ "Une autre tenue que celle de sa fiche : la fiche est refaite pour cette création (environ 0,04 $) ; sa fiche de bibliothèque ne change pas.": "Un abito diverso da quello della scheda: la scheda è rifatta per questa creazione (circa 0,04 $); la scheda della libreria non cambia."
 }

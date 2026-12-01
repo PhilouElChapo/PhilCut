@@ -481,7 +481,7 @@ def appliquer(seq, analyse, image=None, image_cartes=None):
                 a[cle] = vieux[cle]
         source = a.get("source") or ("image" if a["sur_image"] and image else "inventer")
         for cle in ("tenue", "mode", "planche_tenue"):        # 0.9.88 : tenue de la scène, façon de créer
-            val = a[cle] if cle in a and cle != "planche_tenue" else (vieux or {}).get(cle)
+            val = a.get(cle) or (vieux or {}).get(cle)
             if val:
                 p[cle] = val
         p.update(genre=a["genre"], sur_image=source == "image", position=a.get("position", ""), brut=a.get("description", ""),

@@ -10066,5 +10066,7 @@
  "Par le cloud (Gemini, environ {p} $)": "Por la nube (Gemini, unos {p} $)",
  "Le Drive n'a pas ouvert d'envoi par morceaux.": "El Drive no abrió un envío por partes.",
  "plan de coupe que votre idée ne demandait pas": "plano de corte que su idea no pedía",
- "Un calcul est en cours dans cette fenêtre. L'arrêter pour « {q} » ? Ce qui est déjà fait reste gardé.": "Hay un cálculo en curso en esta ventana. ¿Detenerlo para «{q}»? Lo ya hecho se conserva."
+ "Un calcul est en cours dans cette fenêtre. L'arrêter pour « {q} » ? Ce qui est déjà fait reste gardé.": "Hay un cálculo en curso en esta ventana. ¿Detenerlo para «{q}»? Lo ya hecho se conserva.",
+ "Celle de sa fiche": "La de su ficha",
+ "Une autre tenue que celle de sa fiche : la fiche est refaite pour cette création (environ 0,04 $) ; sa fiche de bibliothèque ne change pas.": "Otro atuendo que el de su ficha: la ficha se rehace para esta creación (unos 0,04 $); la ficha de la biblioteca no cambia."
 }

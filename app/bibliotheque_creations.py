@@ -312,6 +312,8 @@ def vers_carte(entree, e):
         e["mode"] = d.get("mode", "")
         if d.get("tenue"):
             e["tenue"] = d["tenue"]
+        # 1.4.23 : la fiche de la bibliothèque a été faite avec sa tenue : elle reste bonne tant qu'on ne change pas de tenue
+        e["planche_tenue"] = (d.get("tenue") or {}).get("id", "") if e["planche"] else ""
     elif e.get("type") == "voix":
         e["voix_decrite"] = d.get("voix_decrite") or None
         e["retouche"] = d.get("retouche", e.get("retouche", ""))

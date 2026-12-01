@@ -10066,5 +10066,7 @@
  "Par le cloud (Gemini, environ {p} $)": "Über die Cloud (Gemini, etwa {p} $)",
  "Le Drive n'a pas ouvert d'envoi par morceaux.": "Das Drive hat keinen stückweisen Upload geöffnet.",
  "plan de coupe que votre idée ne demandait pas": "Zwischenschnitt, den Ihre Idee nicht verlangte",
- "Un calcul est en cours dans cette fenêtre. L'arrêter pour « {q} » ? Ce qui est déjà fait reste gardé.": "In diesem Fenster läuft eine Berechnung. Für „{q}“ anhalten? Bereits Erledigtes bleibt erhalten."
+ "Un calcul est en cours dans cette fenêtre. L'arrêter pour « {q} » ? Ce qui est déjà fait reste gardé.": "In diesem Fenster läuft eine Berechnung. Für „{q}“ anhalten? Bereits Erledigtes bleibt erhalten.",
+ "Celle de sa fiche": "Die aus dem Steckbrief",
+ "Une autre tenue que celle de sa fiche : la fiche est refaite pour cette création (environ 0,04 $) ; sa fiche de bibliothèque ne change pas.": "Ein anderes Outfit als im Steckbrief: der Steckbrief wird für diese Kreation neu erstellt (etwa 0,04 $); der Bibliothekssteckbrief bleibt."
 }

@@ -594,24 +594,33 @@ class DialogueAssistant(QDialog):
         h.addStretch(1)
         v.addLayout(h)
         if e.get("type") == "personne":
-            from . import tenues as T
-            ht = QHBoxLayout()
-            ht.addWidget(QLabel(_("Tenue dans cette scène")))
-            ct = QComboBox()
-            ct.addItem(_("Celle de l'image ou de la description"), "")
-            for x in T.toutes(self.params):
-                ct.addItem(("★ " if x["source"] == "biblio" else "") + x["nom"], x["id"])
-            ct.setCurrentIndex(max(0, ct.findData((e.get("tenue") or {}).get("id", ""))))
-            ct.setToolTip(_("★ = votre bibliothèque. Sa fiche est dessinée avec cette tenue, et chaque plan la rappelle."))
-
-            def tenue(_i, ct=ct, carte=carte):
-                t = T.trouver(self.params, ct.currentData())
-                carte.e["tenue"] = {"id": t["id"], "nom": t["nom"], "description": t["description"], "en": t.get("en", ""),
-                                    "image": t.get("image", "")} if t else None
-            ct.currentIndexChanged.connect(tenue)
-            ht.addWidget(ct, 1)
-            v.addLayout(ht)
+            self._ligne_tenue(carte, v)
         return w
+
+    def _ligne_tenue(self, carte, v, biblio=False):
+        """« Tenue dans cette scène » ; 1.4.23 (Philippe, 01/12 : absente pour un personnage pris dans la bibliothèque) :
+        aussi pour lui — sa fiche est alors refaite avec cette tenue pour cette création (environ 0,04 $), sa fiche de
+        bibliothèque ne change pas."""
+        from . import tenues as T
+        e = carte.e
+        ht = QHBoxLayout()
+        ht.addWidget(QLabel(_("Tenue dans cette scène")))
+        ct = QComboBox()
+        ct.addItem(_("Celle de sa fiche") if biblio else _("Celle de l'image ou de la description"), "")
+        for x in T.toutes(self.params):
+            ct.addItem(("★ " if x["source"] == "biblio" else "") + x["nom"], x["id"])
+        ct.setCurrentIndex(max(0, ct.findData((e.get("tenue") or {}).get("id", ""))))
+        ct.setToolTip(_("★ = votre bibliothèque. Sa fiche est dessinée avec cette tenue, et chaque plan la rappelle.") +
+                      ("\n" + _("Une autre tenue que celle de sa fiche : la fiche est refaite pour cette création (environ 0,04 $) ; "
+                                "sa fiche de bibliothèque ne change pas.") if biblio else ""))
+
+        def tenue(_i, ct=ct, carte=carte):
+            t = T.trouver(self.params, ct.currentData())
+            carte.e["tenue"] = {"id": t["id"], "nom": t["nom"], "description": t["description"], "en": t.get("en", ""),
+                                "image": t.get("image", "")} if t else None
+        ct.currentIndexChanged.connect(tenue)
+        ht.addWidget(ct, 1)
+        v.addLayout(ht)
 
     def _choisir_photo(self, carte):
         from .widgets import ouvrir_fichier
@@ -775,6 +784,8 @@ class DialogueAssistant(QDialog):
                 hh.addWidget(Vignette(B.apercu(choisie), 110))
             hh.addWidget(self._aide(B.resume(choisie)), 1)
             v.addLayout(hh)
+            if e.get("type") == "personne":
+                self._ligne_tenue(carte, v, biblio=True)
 
         def choisir(_i):
             x = next((y for y in entrees if y["id"] == cb.currentData()), None)

@@ -171,3 +171,20 @@ class TestEntreeDansUnePiece(unittest.TestCase):
         s["plans"] = [{"action": "Directrice entre dans le bureau Phimax et va jusqu'à son bureau.", "personnages": ["Directrice"], "duree": 5},
                       {"action": "Directrice ouvre son ordinateur.", "personnages": ["Directrice"], "duree": 5}]
         self.assertFalse([x for x in A.relire_plans(s) if x["correction"].get("_avant")])
+
+
+class TestTenueBibliotheque(unittest.TestCase):
+    def test_fiche_gardee_ou_refaite(self):
+        from app import bibliotheque_creations as B
+        from PIL import Image
+        d = tempfile.mkdtemp()
+        pl = os.path.join(d, "planche.png")
+        Image.new("RGB", (40, 20)).save(pl)
+        entree = {"id": "x", "genre": "personnage", "nom": "Directrice", "fichiers": {"planche": pl},
+                  "donnees": {"tenue": {"id": "t1", "nom": "Tenue Directrice", "description": "jupe"}}}
+        e = {"type": "personne"}
+        B.vers_carte(entree, e)
+        p = dict(e, images=[pl])
+        self.assertTrue(Q._tenue_de_la_fiche(p))                # même tenue : fiche gardée, rien à payer
+        p["tenue"] = {"id": "t2"}
+        self.assertFalse(Q._tenue_de_la_fiche(p))               # autre tenue : fiche refaite pour cette création
