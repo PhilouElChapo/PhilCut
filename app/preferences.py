@@ -659,6 +659,12 @@ class DialoguePreferences(QDialog):
                                             "ensemble, les gestes s'enchaînent sans arrêt ; décoché : plan par plan."))
         self.sequence_continue.setChecked(bool(self.params.get("sequence_continue", True)))
         f.addRow("", self.sequence_continue)
+        self.assistant_pas_a_pas = QCheckBox(_("Assistant vidéo : construire pas à pas (un plan à la fois)"))   # 1.4.26
+        self.assistant_pas_a_pas.setToolTip(_("Chaque plan part de la dernière image du plan d'avant, que vous choisissez "
+                                              "après l'avoir regardé ; décoché : toutes les images puis toutes les vidéos "
+                                              "d'un coup. Se change aussi à l'étape « 3. Les plans » de chaque création."))
+        self.assistant_pas_a_pas.setChecked(bool(self.params.get("assistant_pas_a_pas", True)))
+        f.addRow("", self.assistant_pas_a_pas)
         self.assistant_realisateur = QCheckBox(_("Le Réalisateur enchaîne tout (arrêts : brouillon, prix)"))   # 0.9.98
         self.assistant_realisateur.setToolTip(_("Dans l'assistant de création : bibliothèque prise par les noms, plans, images "
                                                 "clefs et brouillon enchaînés ; décoché : étape par étape."))
@@ -1320,6 +1326,8 @@ class DialoguePreferences(QDialog):
             p["assistant_images_par"] = self.assistant_images_par.currentData()
         if hasattr(self, "sequence_continue"):
             p["sequence_continue"] = self.sequence_continue.isChecked()
+        if hasattr(self, "assistant_pas_a_pas"):
+            p["assistant_pas_a_pas"] = self.assistant_pas_a_pas.isChecked()
         if hasattr(self, "assistant_realisateur"):
             p["assistant_realisateur"] = self.assistant_realisateur.isChecked()
         if hasattr(self, "aide_ia_niveau"):

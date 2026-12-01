@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QComb
 from . import assistant_creation as A
 from . import assistant_idee as I
 from . import sequence_ia as Q
+from . import pas_a_pas as PAP
 from .cartes_assistant import COULEURS, CarteElement, ChampAmeliorable, ImageCadres, aide, choisir_proposition, vider
 from .langue import _
 from .taches import Tache, texte_erreur
@@ -63,6 +64,22 @@ class Vignette(QLabel):
         else:
             self.setText(vide)
 
+    def montrer(self, chemin, largeur=150, vide=""):
+        """1.4.26 : change l'image montrée (ou le texte s'il n'y en a pas)."""
+        if chemin == self.chemin and (self.pixmap() is not None or not chemin):
+            if not chemin:
+                self.setText(vide)
+            return
+        self.chemin = chemin
+        if chemin and os.path.exists(chemin):
+            self.setPixmap(QPixmap(chemin).scaled(largeur, int(largeur * 0.8), Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            self.setCursor(Qt.PointingHandCursor)
+            self.setToolTip(_("Cliquez pour agrandir"))
+        else:
+            self.setPixmap(QPixmap())
+            self.setText(vide)
+            self.unsetCursor()
+
     def mouseReleaseEvent(self, e):
         if self.chemin and os.path.exists(self.chemin):
             self.clic.emit(self.chemin)
@@ -79,6 +96,68 @@ def agrandir(parent, chemin):
     b.clicked.connect(d.accept)
     v.addWidget(b, 0, Qt.AlignRight)
     d.exec()
+
+
+class DialogueFinDePlan(QDialog):
+    """1.4.26 (Philippe, 01/12 : « proposer 3 ou 4 images, mais dire ce que l'on cherche pour que ce soit juste ») : les
+    dernières images d'un plan ; celle qu'on choisit le termine et commence le plan suivant."""
+
+    def __init__(self, parent, seq, i, candidates, gemini=True):
+        super().__init__(parent)
+        self.setWindowTitle(_("Garder le plan {n} : sur quelle image finit-il ?", n=i + 1))
+        v = QVBoxLayout(self)
+        lb = QLabel(PAP.ce_qu_on_cherche(seq, i))
+        lb.setWordWrap(True)
+        v.addWidget(lb)
+        g = QGridLayout()
+        self.groupe = QButtonGroup(self)
+        conseil = PAP.conseillee(candidates)
+        for k, c in enumerate(candidates):
+            vg = Vignette(c["image"], 225)
+            vg.clic.connect(lambda ch: agrandir(self, ch))
+            g.addWidget(vg, 0, k)
+            nom = _("Image {k}", k=k + 1) + (" : " + _("la toute dernière") if c.get("derniere") else "") \
+                + ("  ★ " + _("la plus nette") if k == conseil else "")
+            r = QRadioButton(nom)
+            r.setChecked(k == conseil)
+            self.groupe.addButton(r, k)
+            g.addWidget(r, 1, k)
+        v.addLayout(g)
+        v.addWidget(aide(_("Cliquez une image pour l'agrandir. La vidéo du plan {n} s'arrêtera exactement sur l'image choisie.",
+                           n=i + 1)))
+        prevu = (seq["plans"][i + 1].get("camera") or "").strip()
+        t = _("Le plan {s} est filmé autrement (de face, de plus près, d'un autre angle) ? Ecrivez son cadrage : son image de "
+              "départ sera recomposée à partir de l'image choisie, même décor et même tenue (Gemini, environ 0,04 $). "
+              "Vide : il repart de l'image telle quelle (gratuit, le plus sûr).", s=i + 2)
+        if prevu:
+            t += " " + _("Cadrage prévu du plan {s} : « {c} ».", s=i + 2, c=prevu)
+        lc = QLabel(t)
+        lc.setWordWrap(True)
+        v.addWidget(lc)
+        self.cadrage = QLineEdit()
+        self.cadrage.setPlaceholderText(_("Vide = même image ; sinon par exemple : plan rapproché de face"))
+        self.cadrage.setEnabled(bool(gemini))
+        if not gemini:
+            self.cadrage.setPlaceholderText(_("Il faut une clef Gemini (Préférences › IA › Connecter une IA)"))
+        v.addWidget(self.cadrage)
+        h = QHBoxLayout()
+        h.addStretch(1)
+        ba = QPushButton(_("Annuler"))
+        ba.clicked.connect(self.reject)
+        h.addWidget(ba)
+        bo = QPushButton(_("Garder le plan {n} et préparer le plan {s}", n=i + 1, s=i + 2))
+        bo.setDefault(True)
+        bo.clicked.connect(self.accept)
+        h.addWidget(bo)
+        v.addLayout(h)
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        from .ecran import rentrer
+        QTimer.singleShot(0, lambda: rentrer(self))
+
+    def choix(self):
+        return max(0, self.groupe.checkedId()), self.cadrage.text().strip()
 
 
 def _defile(widget):
@@ -115,7 +194,12 @@ class DialogueAssistant(QDialog):
         for fabrique in (self._page_idee, self._page_qui, self._page_plans, self._page_images, self._page_video,
                          self._page_m_elements, self._page_m_deroule, self._page_m_paroles, self._page_m_creer,
                          self._page_i_elements, self._page_i_texte, self._page_i_creer):
-            self.pages.addWidget(fabrique())
+            page = fabrique()
+            if fabrique == self._page_video:             # 1.4.26 : avec l'aperçu, cette page dépassait 768 de haut : elle défile
+                from PySide6.QtWidgets import QFrame
+                page = _defile(page)
+                page.setFrameShape(QFrame.NoFrame)
+            self.pages.addWidget(page)
         v.addWidget(self.pages, 1)
         # --- toujours là : écrire librement, budget, état, navigation
         hl = QHBoxLayout()
@@ -888,10 +972,38 @@ class DialogueAssistant(QDialog):
         self.images_par.currentIndexChanged.connect(self._images_par_change)
         hi.addWidget(self.images_par, 1)
         v.addLayout(hi)
+        # 1.4.26 (idée de Philippe, 01/12) : la construction pas à pas
+        self.c_pas = QCheckBox(_("Construire pas à pas (conseillé) : un plan à la fois, chacun part de la dernière image du "
+                                 "précédent"))
+        self.c_pas.setToolTip(_("Cochée : une seule image est préparée (le départ du plan 1). Vous fabriquez un plan, vous le "
+                                "regardez, vous choisissez sa dernière image : elle devient la première du plan suivant. Aucune "
+                                "image inventée à l'avance, donc ni faux lieu ni objet disparu. Décochée : l'ancienne méthode, "
+                                "toutes les images puis toutes les vidéos d'un coup."))
+        self.c_pas.setChecked(self._pas_voulu())
+        self.c_pas.clicked.connect(self._pas_change)
+        v.addWidget(self.c_pas)
         self.l_prix = QLabel("")
         self.l_prix.setWordWrap(True)
         v.addWidget(self.l_prix)
         return w
+
+    def _pas_voulu(self):
+        """La construction pas à pas pour cette création : son choix, sinon le réglage (Préférences), sauf si des plans ont
+        déjà été fabriqués avec l'ancienne méthode."""
+        if "pas_a_pas" in self.seq:
+            return bool(self.seq["pas_a_pas"])
+        if any(pl.get("fichier") and os.path.exists(pl["fichier"]) for pl in self.seq.get("plans") or []):
+            return False
+        return bool(self.params.get("assistant_pas_a_pas", not os.environ.get("PHILCUT_TESTS")))
+
+    def _pas_change(self, on):
+        self._lire()
+        PAP.activer(self.seq, bool(on))
+        Q.enregistrer(self.seq)
+        self._maj_prix()
+        self.etat.setText(_("Construction pas à pas : seule l'image de départ du plan 1 est préparée ; chaque plan suivant "
+                            "partira de la dernière image du plan d'avant.") if on else
+                          _("Ancienne méthode : toutes les images sont préparées, puis toutes les vidéos partent."))
 
     def _images_par_change(self, _i=None):
         voulu = self.images_par.currentData()
@@ -932,6 +1044,8 @@ class DialogueAssistant(QDialog):
             self._ligne_plan(pl)
         t.blockSignals(False)
         t.resizeRowsToContents()
+        if hasattr(self, "c_pas"):
+            self.c_pas.setChecked(self._pas_voulu())
         self._maj_releve()
 
     def _maj_releve(self):
@@ -1047,6 +1161,8 @@ class DialogueAssistant(QDialog):
         if self.cartes:
             analyse["lieux"] = self._lire_lieux()
         A.appliquer(self.seq, analyse, self.image if self._suite() else None, self._image_cartes() if self._suite() else None)
+        if "pas_a_pas" not in self.seq and self.seq.get("plans"):       # 1.4.26 : une nouvelle création suit le réglage
+            PAP.activer(self.seq, self._pas_voulu())
 
     def _maj_prix(self):
         if self.pages.currentIndex() != P_PLANS:
@@ -1270,6 +1386,54 @@ class DialogueAssistant(QDialog):
         w = QWidget()
         v = QVBoxLayout(w)
         v.addWidget(self._titre(_("Fabrication : chaque plan est relu par l'assistant")))
+        # 1.4.26 : construction pas à pas : où on en est, l'image de départ du plan à venir, et les gestes possibles
+        self.cadre_pas = QWidget()
+        hp = QHBoxLayout(self.cadre_pas)
+        hp.setContentsMargins(0, 0, 0, 0)
+        vp = QVBoxLayout()
+        self.l_etape = QLabel("")
+        self.l_etape.setWordWrap(True)
+        self.l_etape.setStyleSheet("color:#ffcc4d")
+        vp.addWidget(self.l_etape)
+        hb = QHBoxLayout()
+        self.b_fab_pas = QPushButton("")
+        self.b_fab_pas.setStyleSheet("font-weight:bold")
+        self.b_fab_pas.setToolTip(_("Fabrique ce seul plan ; rien d'autre ne part"))
+        self.b_fab_pas.clicked.connect(self.fabriquer)
+        hb.addWidget(self.b_fab_pas)
+        self.b_garder = QPushButton(_("✓ Garder ce plan…"))
+        self.b_garder.setToolTip(_("Vous choisissez parmi ses dernières images celle sur laquelle il finit : elle devient la "
+                                   "première image du plan suivant"))
+        self.b_garder.clicked.connect(self.garder_plan)
+        hb.addWidget(self.b_garder)
+        self.b_prise_pas = QPushButton(_("Une autre prise…"))
+        self.b_prise_pas.setToolTip(_("Refait le plan choisi dans la liste ; la prise actuelle est gardée"))
+        self.b_prise_pas.clicked.connect(self.refaire_plan)
+        hb.addWidget(self.b_prise_pas)
+        hb.addStretch(1)
+        vp.addLayout(hb)
+        hb = QHBoxLayout()
+        self.b_cadrage = QPushButton(_("Cadrage du départ…"))
+        self.b_cadrage.setToolTip(_("Le plan à venir est filmé autrement (de face, de plus près) : son image de départ est "
+                                    "recomposée à partir de la dernière image du plan d'avant (Gemini, environ 0,04 $)"))
+        self.b_cadrage.clicked.connect(self.cadrage_depart)
+        hb.addWidget(self.b_cadrage)
+        self.b_texte = QPushButton(_("Modifier le texte du plan…"))
+        self.b_texte.setToolTip(_("Ce que fait le plan choisi dans la liste (ou le plan à venir) ; gratuit"))
+        self.b_texte.clicked.connect(self.modifier_texte)
+        hb.addWidget(self.b_texte)
+        self.b_qualite = QPushButton(_("Tout refaire avec un autre moteur…"))
+        self.b_qualite.setToolTip(_("Du brouillon à la vraie qualité : toute la séquence est refaite plan par plan avec le moteur "
+                                    "choisi ; les vidéos actuelles restent dans les prises"))
+        self.b_qualite.clicked.connect(self.tout_refaire_moteur)
+        hb.addWidget(self.b_qualite)
+        hb.addStretch(1)
+        vp.addLayout(hb)
+        hp.addLayout(vp, 1)
+        self.vg_depart_pas = Vignette("", 150, "")
+        self.vg_depart_pas.clic.connect(lambda ch: agrandir(self, ch))
+        hp.addWidget(self.vg_depart_pas)
+        v.addWidget(self.cadre_pas)
         self.l_plans = QListWidget()
         self.l_plans.setWordWrap(True)
         self.l_plans.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
@@ -1336,7 +1500,8 @@ class DialogueAssistant(QDialog):
         self._vues = getattr(self, "_vues", set()) | {k}
         self.fil.setText("   ›   ".join(f"<b>{e}</b>" if p == k else (f"<a href='{p}'>{e}</a>" if p in self._vues else e)
                                         for p, e in etapes))
-        self.b_suiv.setText(BOUTONS[k])
+        self.b_suiv.setText(_("Tout me convient : fabriquer le plan 1 ›") if k == P_IMAGES and PAP.actif(self.seq)
+                            else BOUTONS[k])
         self._maj()
         self._maj_credits()
         if self._realisateur_actif() and self.genre == "video":
@@ -1381,7 +1546,7 @@ class DialogueAssistant(QDialog):
         elif k == P_PLANS:
             self.suivant()                              # la préparation demande le prix : premier arrêt
         elif k == P_IMAGES:
-            if any(not pl.get("fichier") for pl in self.seq["plans"]):
+            if any(not pl.get("fichier") for pl in self.seq["plans"]) and not PAP.actif(self.seq):
                 self.faire_brouillon("animatique", realisateur=True)
 
     def _bibliotheque_auto(self):
@@ -1442,6 +1607,7 @@ class DialogueAssistant(QDialog):
         if k == P_VIDEO:
             self.b_refaire.setEnabled(not calc and self.l_plans.currentRow() >= 0)
             self.b_reprendre.setVisible(not calc and any(not pl.get("fichier") for pl in self.seq["plans"]))
+            self._maj_pas(calc)
         if k == P_M_CREER:
             self._maj_creer()
         if k == P_I_CREER:
@@ -1458,6 +1624,56 @@ class DialogueAssistant(QDialog):
                                     d=f"<b style='color:#e5484d'>{dep}</b> ⚠ " + _("dépassé") if rouge else f"<b>{dep}</b>"))
         else:
             self.l_budget.setText("")
+
+    def _maj_pas(self, calc=False):
+        """1.4.26 : la ligne d'étape de la construction pas à pas (page vidéo)."""
+        pas = PAP.actif(self.seq) and bool(self.seq.get("plans"))
+        self.cadre_pas.setVisible(pas)
+        if not pas:
+            self.b_refaire.show()
+            return
+        plans = self.seq["plans"]
+        e = PAP.etape(self.seq)
+        i, n = e["plan"], len(plans)
+        moteur_video = self.seq.get("moteur") or self.moteur.currentData()
+        ok, pourquoi = PAP.peut_fabriquer(self.seq, i) if e["quoi"] == "fabriquer" else (False, "")
+        depart = plans[i].get("image") if e["quoi"] == "fabriquer" else ""
+        if calc:
+            t = _("Calcul en cours…")
+        elif e["quoi"] == "fabriquer" and ok:
+            t = _("Plan {i} sur {n} à fabriquer : « {a} »", i=i + 1, n=n, a=plans[i].get("action", ""))
+            if depart and os.path.exists(depart):
+                t += " " + (_("Il partira de l'image ci-contre, la dernière du plan {p}.", p=i) if i > 0 else
+                            _("Il partira de l'image ci-contre."))
+        elif e["quoi"] == "fabriquer":
+            t = pourquoi
+        elif e["quoi"] == "regarder":
+            t = _("Plan {i} fabriqué : regardez-le. S'il vous convient, « ✓ Garder ce plan… » ; sinon « Une autre prise… » ou "
+                  "« Modifier le texte du plan… ».", i=i + 1)
+        else:
+            t = _("Les {n} plans sont gardés : « Poser dans le film ». Pour passer d'un brouillon à la vraie qualité : « Tout "
+                  "refaire avec un autre moteur… ».", n=n)
+        self.l_etape.setText(t)
+        self.vg_depart_pas.montrer(depart if depart and os.path.exists(depart) else "", 150, "")
+        self.vg_depart_pas.setVisible(bool(depart and os.path.exists(depart)))
+        r = self.l_plans.currentRow()
+        regarde = e["quoi"] == "regarder" or bool(0 <= r < n - 1 and plans[r].get("garde") and not plans[r + 1].get("fichier"))
+        fait = bool(0 <= r < n and plans[r].get("fichier") and os.path.exists(plans[r]["fichier"]))
+        self.b_garder.setVisible(regarde)
+        self.b_garder.setEnabled(not calc)
+        self.b_prise_pas.setVisible(fait)
+        self.b_prise_pas.setEnabled(not calc)
+        self.b_cadrage.setVisible(bool(e["quoi"] == "fabriquer" and i > 0 and ok))
+        self.b_cadrage.setEnabled(not calc)
+        self.b_texte.setEnabled(not calc)
+        self.b_qualite.setVisible(any(bool(pl.get("fichier")) for pl in plans))
+        self.b_qualite.setEnabled(not calc)
+        self.b_reprendre.hide()                          # le bouton du plan à fabriquer est en haut, avec son prix
+        self.b_refaire.hide()
+        self.b_fab_pas.setVisible(bool(e["quoi"] == "fabriquer" and ok))
+        self.b_fab_pas.setEnabled(not calc)
+        self.b_fab_pas.setText(_("Fabriquer le plan {i} (environ {p})", i=i + 1,
+                                 p=A.argent(A.prix_plan(self.seq, i, moteur_video, self.params))))
 
     def revenir_a(self, cible):
         """Clic sur une étape du fil (0.9.86) : on y revient, ce qui est fait est gardé ; en avançant, seul ce qui a changé est
@@ -1576,7 +1792,7 @@ class DialogueAssistant(QDialog):
                     self.aller(P_PLANS)
                     self.preparer()
                 return
-            if self._brouillon_d_abord():            # 1.3.5 : un brouillon relu par l'IA avant le rendu cher
+            if not PAP.actif(self.seq) and self._brouillon_d_abord():            # 1.3.5 : un brouillon relu par l'IA avant le rendu cher
                 return
             for pl in self.seq["plans"]:
                 pl["images_ok"] = True
@@ -1900,6 +2116,42 @@ class DialogueAssistant(QDialog):
             bl.addStretch(1)
             g.addLayout(bl, ligne, 2)
             ligne += 1
+        pas = PAP.actif(self.seq)
+        self.b_brouillon.setVisible(not pas)             # le brouillon se fait plan par plan, avec un moteur économique
+        if pas:                                          # 1.4.26 : une seule image avant la vidéo
+            self.b_voir_brouillon.hide()
+            self.b_dossier_brouillon.hide()
+            g.addWidget(self._titre(_("Le départ du plan 1")), ligne, 0, 1, 3)
+            ligne += 1
+            g.addWidget(self._aide(_("Construction pas à pas : seule cette image est préparée avant la vidéo. Chaque plan "
+                                     "suivant partira de la dernière image du plan d'avant, que vous choisirez après l'avoir "
+                                     "regardé : rien n'est inventé à l'avance.")), ligne, 0, 1, 3)
+            ligne += 1
+            for i, pl in enumerate(self.seq["plans"]):
+                lb = QLabel(_("<b>Plan {i}</b> ({d} s) : {a}", i=i + 1, d=pl.get("duree"), a=pl.get("action", "")))
+                lb.setWordWrap(True)
+                if i > 0:
+                    g.addWidget(lb, ligne, 0, 1, 3)
+                    ligne += 1
+                    continue
+                vg = Vignette(Q.depart_prevu(self.seq, 0), 260, _("Pas d'image de départ"))
+                vg.clic.connect(lambda ch: agrandir(self, ch))
+                self._vignettes_plans[(0, "depart")] = vg
+                if cible == (0, "depart"):
+                    vg.setStyleSheet("border: 3px solid #f5a524; border-radius: 6px;")
+                g.addWidget(vg, ligne, 0)
+                g.addWidget(lb, ligne, 1)
+                if self._suite():
+                    g.addWidget(self._aide(_("Image réelle : la fin du rush.")), ligne, 2)
+                else:
+                    b = QPushButton(_("Corriger le départ…"))
+                    b.clicked.connect(lambda _c=False: self.corriger_image(0, "depart"))
+                    g.addWidget(b, ligne, 2, Qt.AlignTop)
+                ligne += 1
+            g.setColumnStretch(1, 1)
+            g.setRowStretch(ligne, 1)
+            self.zone_images.setWidget(w)
+            return
         g.addWidget(self._titre(_("Les images clefs")), ligne, 0, 1, 3)
         ligne += 1
         g.addWidget(self._aide(_("Chaque plan part de la vraie fin de la vidéo du plan d'avant : les gestes s'enchaînent sans image "
@@ -2125,6 +2377,8 @@ class DialogueAssistant(QDialog):
         pl = self.seq["plans"][i]
         if pl.get("fichier") and os.path.exists(pl["fichier"]):
             etat = A.texte_verdict(pl.get("verdict"))
+            if PAP.actif(self.seq):
+                etat = (_("✓ gardé") if pl.get("garde") else _("à regarder, puis à garder ou refaire")) + ("   " + etat if etat else "")
         elif pl.get("erreur"):
             etat = "✕ " + pl["erreur"]
         elif i in self.file or self._plan_en_cours == i or i in self._groupe_en_cours:
@@ -2316,12 +2570,221 @@ class DialogueAssistant(QDialog):
         if not (0 <= r < len(self.seq["plans"])) or not f or not os.path.exists(f):
             return
         pl = self.seq["plans"][r]
+        if PAP.actif(self.seq) and f != pl.get("fichier"):          # 1.4.26 : une autre prise change la fin du plan
+            if not self._defaire_d_accord(r, _("Choisir une autre prise du plan {i}", i=r + 1)):
+                self._voir_plan(r)
+                return
+            ent, pr = pl.get("entier"), self._prises(pl)
+            if ent and os.path.exists(ent):              # la prise coupée laisse la place à la vidéo entière
+                pr = [x for x in pr if x != pl.get("fichier")] + ([ent] if ent not in pr else [])
+            pl["prises"] = pr
+            pl.pop("entier", None)
+            PAP.defaire_apres(self.seq, r)
         pl["prises"] = self._prises(pl)
         pl["fichier"], pl["verdict"] = f, None
         Q.enregistrer(self.seq)
+        if PAP.actif(self.seq):
+            self._remplir_video()
         self.apercu.charger(f, video=True)
         self.apercu.show()
         self.etat.setText(_("Plan {i} : prise {n} choisie ; c'est elle qui sera posée dans le film.", i=r + 1, n=k + 1))
+
+    # ------------------------------------------------------------------ 1.4.26 : construction pas à pas
+    def _defaire_d_accord(self, i, titre, prix=None):
+        """Changer le plan i défait les plans d'après (ils partaient de sa fin) : on le dit et on demande."""
+        apres = [j + 1 for j in range(i + 1, len(self.seq["plans"]))
+                 if self.seq["plans"][j].get("fichier") or self.seq["plans"][j].get("garde")]
+        if prix is None and not apres:
+            return True
+        t = (_("Environ {p} ; la prise actuelle est gardée, vous choisirez ensuite la meilleure.", p=A.argent(prix)) + " ") \
+            if prix is not None else ""
+        if apres:
+            t += _("Les plans {l} partaient de la fin de celui-ci : ils seront à refaire ensuite, dans l'ordre (leurs vidéos "
+                   "restent dans leurs prises).", l=", ".join(map(str, apres))) + " "
+        if getattr(self, "_test_oui", None) is not None:
+            return bool(self._test_oui)
+        return QMessageBox.question(self, titre, t + _("Continuer ?")) == QMessageBox.Yes
+
+    def _refaire_pas(self, i):
+        pl = self.seq["plans"][i]
+        if not (pl.get("fichier") and os.path.exists(pl["fichier"])):
+            self.etat.setText(_("Ce plan n'est pas encore fabriqué."))
+            return
+        moteur_video = self.seq.get("moteur") or self.moteur.currentData()
+        if not self._defaire_d_accord(i, _("Une autre prise du plan {i}", i=i + 1),
+                                      A.prix_plan(self.seq, i, moteur_video, self.params)):
+            return
+        self.apercu.arreter()
+        PAP.ranger(pl)
+        PAP.defaire_apres(self.seq, i)
+        Q.enregistrer(self.seq)
+        self.fabriquer()
+
+    def garder_plan(self):
+        if self._en_calcul() or not PAP.actif(self.seq):
+            return
+        plans = self.seq["plans"]
+        e, r, n = PAP.etape(self.seq), self.l_plans.currentRow(), len(plans)
+        if e["quoi"] == "regarder":
+            i = e["plan"]
+        elif 0 <= r < n - 1 and plans[r].get("garde") and not plans[r + 1].get("fichier"):
+            i = r                                        # déjà gardé, plan suivant pas encore fait : on peut rechoisir sa fin
+        else:
+            self.etat.setText(_("Il n'y a pas de plan à garder pour l'instant."))
+            return
+        self.apercu.arreter()
+        pl = plans[i]
+        if i + 1 >= n:
+            PAP.garder(self.seq, i)
+            Q.enregistrer(self.seq)
+            self._remplir_video()
+            self._maj()
+            self.etat.setText(self.l_etape.text())
+            return
+        source = pl.get("entier") if pl.get("entier") and os.path.exists(pl["entier"]) else pl.get("fichier")
+        try:
+            cands = PAP.dernieres_images(source, Q.dossier(self.seq), f"plan{i + 1:02d}")
+        except Exception as ex:                          # noqa: BLE001
+            cands = []
+            self.etat.setText("✕ " + texte_erreur(ex)[:300])
+        if not cands:
+            return
+        essai = getattr(self, "_test_fin", None)
+        if essai is not None:
+            k, cadrage = essai
+        else:
+            d = DialogueFinDePlan(self, self.seq, i, cands, bool(self.params.get("clef_gemini")))
+            if d.exec() != QDialog.Accepted:
+                return
+            k, cadrage = d.choix()
+        seq = copy.deepcopy(self.seq)
+
+        def travail(_t):
+            PAP.garder(seq, i, cands[k])
+            err = ""
+            if cadrage:
+                try:
+                    PAP.recadrer(seq, i + 1, self.params, cadrage)
+                except Exception as ex:                  # noqa: BLE001 : le plan reste gardé, il repart de l'image telle quelle
+                    err = texte_erreur(ex)[:300]
+            return seq, err
+
+        def fin(res, _e):
+            if not res:
+                return
+            autre, err = res
+            self.seq["plans"][i], self.seq["plans"][i + 1] = autre["plans"][i], autre["plans"][i + 1]
+            if cadrage and not err:
+                A.depenser(self.seq, _("Image de départ recadrée"), A.PRIX_IMAGE)
+            Q.enregistrer(self.seq)
+            self._remplir_video()
+            self.l_plans.setCurrentRow(i + 1)
+            self._maj()
+            self.etat.setText(("✕ " + _("Cadrage non refait ({e}) : le plan {s} repart de l'image telle quelle.", e=err, s=i + 2))
+                              if err else
+                              _("Plan {i} gardé. Regardez l'image de départ du plan {s} (cliquez-la pour l'agrandir), puis "
+                                "« Fabriquer le plan {s} ».", i=i + 1, s=i + 2))
+        self._lancer(travail, _("Plan {i} gardé : préparation du plan {s}", i=i + 1, s=i + 2), fin)
+
+    def cadrage_depart(self):
+        if self._en_calcul() or not PAP.actif(self.seq):
+            return
+        e = PAP.etape(self.seq)
+        i = e["plan"]
+        if e["quoi"] != "fabriquer" or i <= 0:
+            return
+        pl = self.seq["plans"][i]
+        texte, ok = self._precision(_("Cadrage du départ du plan {i}", i=i + 1), _(
+            "Comment ce plan est filmé au départ (de face, plan rapproché, vu de la porte…). Son image de départ est recomposée à "
+            "partir de la dernière image du plan {p} : même décor, même tenue, même instant (Gemini, environ 0,04 $). Vide : il "
+            "repart de cette image telle quelle (gratuit).", p=i), pl.get("cadrage_depart") or pl.get("camera") or "")
+        if not ok:
+            return
+        texte = texte.strip()
+        if not texte:
+            PAP.meme_image(self.seq, i)
+            Q.enregistrer(self.seq)
+            self._maj()
+            self.etat.setText(_("Le plan {i} repart de la dernière image du plan {p}, telle quelle.", i=i + 1, p=i))
+            return
+        if not self.params.get("clef_gemini"):
+            self.etat.setText(_("Il faut une clef Gemini (Préférences › IA › Connecter une IA)."))
+            return
+        seq = copy.deepcopy(self.seq)
+
+        def fin(res, _e):
+            if not res:
+                return
+            self.seq["plans"][i] = res["plans"][i]
+            A.depenser(self.seq, _("Image de départ recadrée"), A.PRIX_IMAGE)
+            Q.enregistrer(self.seq)
+            self._maj()
+            self.etat.setText(_("Nouveau départ du plan {i} : regardez-le (cliquez-le pour l'agrandir). S'il ne va pas, "
+                                "« Cadrage du départ… » le refait, ou videz le texte pour revenir à l'image telle quelle.", i=i + 1))
+        self._lancer(lambda _t: (PAP.recadrer(seq, i, self.params, texte), seq)[1],
+                     _("Nouveau cadrage du départ du plan {i}", i=i + 1), fin)
+
+    def modifier_texte(self):
+        if self._en_calcul():
+            return
+        plans = self.seq["plans"]
+        r = self.l_plans.currentRow()
+        i = r if 0 <= r < len(plans) else PAP.etape(self.seq)["plan"]
+        pl = plans[i]
+        essai = getattr(self, "_test_texte", None)
+        if essai is not None:
+            texte, ok = essai, True
+        else:
+            texte, ok = QInputDialog.getMultiLineText(self, _("Texte du plan {i}", i=i + 1),
+                                                      _("Ce qu'on voit dans ce plan, d'une traite :"), pl.get("action", ""))
+        texte = (texte or "").strip()
+        if not ok or not texte or texte == pl.get("action"):
+            return
+        pl["action"] = texte
+        pl.pop("consigne", None)
+        Q.enregistrer(self.seq)
+        self._remplir_plans()
+        self._remplir_video()
+        self.l_plans.setCurrentRow(i)
+        fait = pl.get("fichier") and os.path.exists(pl["fichier"])
+        self.etat.setText(_("Texte du plan {i} changé. « Une autre prise… » le refait avec ce texte.", i=i + 1) if fait else
+                          _("Texte du plan {i} changé.", i=i + 1))
+
+    def tout_refaire_moteur(self):
+        if self._en_calcul() or not PAP.actif(self.seq):
+            return
+        from . import generateurs_video as GV
+        n = len(self.seq["plans"])
+        choix = getattr(self, "_test_moteur", None)
+        if choix is None:
+            m = QMenu(self)
+            for x in sorted(GV.disponibles(self.params), key=lambda x: x["nom"].lower()):
+                total = sum(A.prix_plan(self.seq, j, x["id"], self.params) for j in range(n))
+                a = m.addAction(_("{m} : environ {p} pour les {n} plans", m=x["nom"], p=A.argent(total), n=n))
+                a.setData(x["id"])
+            a = m.exec(self.b_qualite.mapToGlobal(self.b_qualite.rect().bottomLeft()))
+            if a is None:
+                return
+            choix = a.data()
+        mod = GV.modele(choix, self.params) or {}
+        total = sum(A.prix_plan(self.seq, j, choix, self.params) for j in range(n))
+        if getattr(self, "_test_oui", None) is None and QMessageBox.question(self, _("Tout refaire avec un autre moteur"), _(
+                "Refaire les {n} plans avec « {m} » : environ {p} en tout, payé plan par plan, dans l'ordre et à votre rythme. Un "
+                "plan refait n'a pas exactement la même dernière image : c'est pourquoi tout repart du plan 1, dont l'image de "
+                "départ est gardée. Les vidéos actuelles restent dans les prises. Continuer ?",
+                n=n, m=mod.get("nom", choix), p=A.argent(total))) != QMessageBox.Yes:
+            return
+        self.apercu.arreter()
+        PAP.tout_refaire(self.seq, choix)
+        k = self.moteur.findData(choix)
+        if k >= 0:
+            self.moteur.setCurrentIndex(k)
+        self.seq["moteur"] = choix
+        Q.enregistrer(self.seq)
+        self._remplir_video()
+        self.l_plans.setCurrentRow(0)
+        self._maj()
+        self.etat.setText(_("Tout repart du plan 1 avec « {m} » : « Fabriquer le plan 1 ».", m=mod.get("nom", choix)))
 
     def controle_avant_paiement(self):
         """1.4.25 : les règles du banc d'essai vérifiées sur cette création avant de payer ; True = on peut fabriquer."""
@@ -2350,9 +2813,22 @@ class DialogueAssistant(QDialog):
         if not self.controle_avant_paiement():
             return
         self.file = [i for i, pl in enumerate(self.seq["plans"]) if not (pl.get("fichier") and os.path.exists(pl["fichier"]))]
+        restent = len(self.file)
+        if PAP.actif(self.seq):                          # 1.4.26 : un plan à la fois, après avoir gardé celui d'avant
+            e = PAP.etape(self.seq)
+            ok, pourquoi = PAP.peut_fabriquer(self.seq, e["plan"]) if e["quoi"] == "fabriquer" else (False, "")
+            if not ok:
+                self.file = []
+                self._remplir_video()
+                if 0 <= e["plan"] < self.l_plans.count():
+                    self.l_plans.setCurrentRow(e["plan"])
+                self._maj()
+                self.etat.setText(pourquoi or self.l_etape.text())
+                return
+            self.file = [e["plan"]]
         if self.file and "relire" not in self.seq:
             # 0.9.98 : la relecture de chaque plan par l'IA est proposée (pas d'office), une fois par création
-            n = len(self.file)
+            n = restent
             self.seq["relire"] = getattr(self, "_test_relire", None) if getattr(self, "_test_relire", None) is not None else \
                 False if not A.REALISATEUR_DEFAUT else QMessageBox.question(self, _("Relecture des plans"), _(
                     "Faire relire chaque plan fabriqué par l'IA ? Elle compare visages, objets, gestes et raccords aux fiches et "
@@ -2366,6 +2842,13 @@ class DialogueAssistant(QDialog):
         if not self.file:
             self._plan_en_cours = -1
             self._remplir_video()
+            if PAP.actif(self.seq):                      # 1.4.26 : on s'arrête après chaque plan : à vous de regarder
+                e = PAP.etape(self.seq)
+                if 0 <= e["plan"] < self.l_plans.count():
+                    self.l_plans.setCurrentRow(e["plan"])
+                self._maj()
+                self.etat.setText(self.l_etape.text())
+                return
             rates = [i + 1 for i, pl in enumerate(self.seq["plans"]) if pl.get("verdict") and not pl["verdict"].get("ok")]
             self.etat.setText(_("Terminé. L'assistant conseille de revoir le(s) plan(s) {l} : cliquez-le, regardez, puis « Une autre "
                                 "prise… » ou gardez-le.", l=", ".join(map(str, rates))) if rates else
@@ -2438,6 +2921,8 @@ class DialogueAssistant(QDialog):
         i = self.l_plans.currentRow()
         if i < 0 or self._en_calcul():
             return
+        if PAP.actif(self.seq):
+            return self._refaire_pas(i)
         a_refaire = Q.plans_du_groupe_apres(self.seq, i)      # 0.9.90 : ceux du même calcul partent de sa fin
         prix = sum(A.prix_plan(self.seq, j, self.seq.get("moteur") or self.moteur.currentData(), self.params) for j in a_refaire)
         aussi = (" " + _("Les plans {l}, faits d'un seul tenant avec lui, sont refaits aussi (ils partent de sa fin).",
@@ -3599,7 +4084,8 @@ class DialogueAssistant(QDialog):
         self._realisateur_pause = True                  # on reprend : rien ne repart tout seul
         self.reprendre_sequence(seq)
         faits = [p for p in self.seq["plans"] if p.get("fichier") and os.path.exists(p["fichier"])]
-        images = any(p.get("image_fin") and os.path.exists(p["image_fin"]) for p in self.seq["plans"])
+        images = any(p.get("image_fin") and os.path.exists(p["image_fin"]) for p in self.seq["plans"]) or (
+            PAP.actif(self.seq) and bool(Q.depart_prevu(self.seq, 0)))
         if faits:
             self._remplir_video()
             self.aller(P_VIDEO)
@@ -3643,6 +4129,8 @@ class DialogueAssistant(QDialog):
             self.c_histoire.mettre(self.seq["histoire"])
         self._remplir_cartes()
         self._remplir_plans()
+        if "pas_a_pas" not in self.seq and self.seq.get("plans"):     # 1.4.26 : une création sans vidéo passe au pas à pas
+            PAP.activer(self.seq, self._pas_voulu())
         self.aller(P_PLANS)
         self._maj_prix()
         self.show()

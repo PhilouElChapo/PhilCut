@@ -31,6 +31,24 @@ Avant de commencer : copier ces fichiers dans un dossier `PhilCut-tests` sur le 
   lieu repris a chaque plan (planche du lieu dans les references de chaque image), une carte par nom cite, tenue de la
   fiche, au plus deux visages, aucune personne sans fiche, aucun plan non demande, presence continue, ordre du temps,
   boutons actifs pendant un calcul.
+- Construction pas a pas (1.4.26) : une seule image composee avant la video (depart du plan 1) ; un plan ne part que si
+  celui d'avant est garde ; son depart est l'image choisie a la fin du plan d'avant ; la planche du lieu et la fiche de
+  chaque personne restent dans les references d'un depart recadre ; refaire un plan defait les suivants sans rien perdre.
+
+## T138 — 1.4.26 : construction pas a pas (une animation IA de plus de 5 s)
+
+1. Assistant video, etape « 3. Les plans » : « Construire pas a pas (conseille) » est cochee. « Preparer les images » : une
+   seule image est faite, le depart du plan 1. Est-elle juste (lieu, personne, tenue) ? Sinon « Corriger le depart… ».
+2. « Tout me convient : fabriquer le plan 1 » : un seul plan part. Regardez-le.
+3. « ✓ Garder ce plan… » : quatre images de fin sont proposees, avec ce qu'on cherche. Le conseil (★ la plus nette) est-il
+   bon ? Choisissez ; laissez le cadrage vide.
+4. L'image de depart du plan 2 s'affiche en haut a droite : c'est bien l'image choisie ? « Fabriquer le plan 2 (prix) ».
+5. Le raccord entre le plan 1 et le plan 2 est-il invisible ? Le lieu, la tenue et le visage sont-ils restes les memes ?
+6. Pour un plan filme autrement (de face) : « Cadrage du depart… », ecrire le cadrage ; le nouveau depart garde-t-il le
+   decor et la tenue ?
+7. « Une autre prise… » sur le plan 1 quand le plan 2 est fait : PhilCut previent que le plan 2 sera a refaire.
+8. A la fin : « Poser dans le film ». La sequence fait-elle bien plus de 5 s, sans saut ?
+9. Regle du banc : seule l'image de depart du plan 1 est composee a l'avance ; un plan ne part que si celui d'avant est garde.
 
 ## T137 — 1.4.25 : controle avant de payer
 

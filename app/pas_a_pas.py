@@ -1,0 +1,313 @@
+"""1.4.26 : CONSTRUCTION PAS A PAS d'une séquence de l'assistant (idée de Philippe, 01/12 : « on lance d'abord la vidéo du
+plan 1 ; on reprend son image de fin, qui devient l'image de départ du plan 2, etc. »).
+
+Avant, toutes les images de départ et de fin étaient inventées à l'avance, puis toutes les vidéos partaient d'un coup : la
+vidéo n'avait jamais « vu » ces images (faux lieux, objets disparus, personnes en double). Ici :
+  - une seule image est composée avant la vidéo : le départ du plan 1 ;
+  - un plan est fabriqué, regardé, puis gardé ; l'utilisateur choisit parmi ses dernières images celle sur laquelle le plan
+    suivant démarre (la vidéo du plan est coupée exactement là) ;
+  - si le plan suivant change de cadrage, son départ est recomposé A PARTIR de cette image (même décor, même tenue) ;
+  - les fiches des personnes et du lieu restent jointes à chaque plan : elles freinent la dérive d'image en image ;
+  - refaire un plan défait ceux d'après (leurs vidéos restent dans les prises) : ils repartiront de sa nouvelle fin.
+Rien n'est payé sans clic : chaque plan a son bouton, avec son prix."""
+import os
+import shutil
+import time
+
+from .langue import _
+
+N_IMAGES = 4          # images proposées à la fin d'un plan
+FENETRE = 0.6         # secondes de la fin du plan où on les prend
+
+
+def actif(seq):
+    return bool(seq.get("pas_a_pas"))
+
+
+def activer(seq, on=True):
+    """Passe la séquence en construction pas à pas (ou en revient). Ce qui était réglé avant est gardé et rendu au retour."""
+    plans = seq.get("plans") or []
+    if on:
+        seq["pas_a_pas"] = True
+        if "continu" in seq and "_continu_avant" not in seq:
+            seq["_continu_avant"] = seq["continu"]
+        seq["continu"] = False                              # un plan par calcul
+        for i, pl in enumerate(plans):
+            _regler(seq, i, pl)
+    elif not seq.get("pas_a_pas"):
+        seq["pas_a_pas"] = False
+    else:
+        seq["pas_a_pas"] = False
+        if "_continu_avant" in seq:
+            seq["continu"] = seq.pop("_continu_avant")
+        else:
+            seq.pop("continu", None)
+        for pl in plans:
+            av = pl.pop("_avant_pas", None)
+            if av and not (pl.get("fichier") and os.path.exists(pl["fichier"])):
+                pl.update(av)
+    return seq
+
+
+def _regler(seq, i, pl):
+    """Un plan de la construction pas à pas : pas d'image clef inventée ; à partir du plan 2, départ = fin du plan d'avant."""
+    if pl.get("fin_reelle"):                                # la fin réelle d'un raccord entre deux rushes reste imposée
+        return
+    if "_avant_pas" not in pl:
+        pl["_avant_pas"] = {k: pl.get(k) for k in ("image", "image_fin", "enchainer", "clef", "sans_fin")}
+    pl["clef"], pl["sans_fin"], pl["image_fin"] = False, True, ""
+    if i > 0:
+        pl["enchainer"] = True
+        if not pl.get("depart_suite") and not (pl.get("fichier") and os.path.exists(pl["fichier"])):
+            pl["image"] = ""                                # une image de départ inventée à l'avance ne sert plus
+
+
+def regler(seq):
+    """A appeler quand les plans ont changé (ajout, analyse refaite) : les nouveaux plans suivent la même règle."""
+    if not actif(seq):
+        return seq
+    plans = seq.get("plans") or []
+    for i, pl in enumerate(plans):
+        _regler(seq, i, pl)
+    # la chaîne reste entière : après le premier plan à faire ou à regarder, rien n'est fait ni préparé
+    k = next((i for i, pl in enumerate(plans) if not (_fait(pl) and pl.get("garde"))), len(plans))
+    if k < len(plans) and any(_fait(pl) or pl.get("image") or pl.get("garde") for pl in plans[k + 1:]):
+        defaire_apres(seq, k)
+    elif k < len(plans) and not _fait(plans[k]):
+        plans[k]["garde"] = False
+    return seq
+
+
+def _fait(pl):
+    return bool(pl.get("fichier") and os.path.exists(pl["fichier"]))
+
+
+def etape(seq):
+    """Où en est la construction : {"plan": i, "quoi": "fabriquer" | "regarder" | "fini"}.
+    « regarder » : la vidéo du plan i est faite, il reste à la garder (et choisir sa dernière image) ou à la refaire."""
+    plans = seq.get("plans") or []
+    for i, pl in enumerate(plans):
+        if not _fait(pl):
+            return {"plan": i, "quoi": "fabriquer"}
+        if not pl.get("garde"):
+            return {"plan": i, "quoi": "regarder"}
+    return {"plan": len(plans) - 1, "quoi": "fini"}
+
+
+def peut_fabriquer(seq, i):
+    """(oui, pourquoi pas) : un plan ne part que si celui d'avant est gardé et que son image de départ existe."""
+    plans = seq.get("plans") or []
+    if not 0 <= i < len(plans):
+        return False, _("Ce plan n'existe pas.")
+    if i == 0:
+        return True, ""
+    av = plans[i - 1]
+    if not _fait(av):
+        return False, _("Le plan {n} n'est pas encore fabriqué.", n=i)
+    if not av.get("garde"):
+        return False, _("Regardez d'abord le plan {n}, puis « Garder ce plan… » : sa dernière image sera le départ du plan {s}.",
+                        n=i, s=i + 1)
+    im = plans[i].get("image")
+    if not (im and os.path.exists(im)):
+        return False, _("Le plan {s} n'a pas son image de départ : « Garder ce plan… » sur le plan {n} la choisit.", n=i, s=i + 1)
+    return True, ""
+
+
+# ------------------------------------------------------------------ les dernières images d'un plan
+def nettete(chemin):
+    """Mesure simple de netteté (plus grand = plus net) : sert à conseiller une image, jamais à choisir à votre place."""
+    try:
+        from PIL import Image, ImageFilter, ImageStat
+        with Image.open(chemin) as im:
+            g = im.convert("L")
+            g.thumbnail((480, 480))
+            return float(ImageStat.Stat(g.filter(ImageFilter.FIND_EDGES)).var[0])
+    except Exception:                                # noqa: BLE001
+        return 0.0
+
+
+def dernieres_images(video, dossier, prefixe, n=N_IMAGES, fenetre=FENETRE):
+    """Les n images candidates de la fin d'une vidéo, de la plus ancienne à la toute dernière :
+    [{"image", "t" (instant de fin de la vidéo si on s'arrête sur elle), "derniere", "nettete"}]."""
+    from . import moteur
+    fiche = moteur.sonder(video) or {}
+    duree = float(fiche.get("duree") or 0)
+    if duree <= 0.05:
+        return []
+    cad = float((fiche.get("video") or {}).get("cadence") or 0) or 24.0
+    tmp = os.path.join(dossier, f"{prefixe}_fin_tmp")
+    shutil.rmtree(tmp, ignore_errors=True)
+    os.makedirs(tmp, exist_ok=True)
+    f = min(fenetre, duree)
+    try:
+        moteur.lancer(["-sseof", f"-{f:.3f}", "-i", video, "-vsync", "0", "-q:v", "2", os.path.join(tmp, "i_%04d.png")])
+    except Exception:                                # noqa: BLE001
+        pass
+    images = sorted(x for x in os.listdir(tmp) if x.endswith(".png"))
+    if not images:
+        shutil.rmtree(tmp, ignore_errors=True)
+        from . import sequence_ia as Q
+        seule = Q.derniere_image(video, os.path.join(dossier, f"{prefixe}_fin_1.png"))
+        return [{"image": seule, "t": duree, "derniere": True, "nettete": nettete(seule)}] if seule else []
+    m = len(images)
+    n = max(1, min(n, m))
+    choix = sorted({round((m - 1) * k / (n - 1)) for k in range(n)}) if n > 1 else [m - 1]
+    out, marque = [], int(time.time() * 1000) % 10 ** 9
+    for rang, j in enumerate(choix):
+        dest = os.path.join(dossier, f"{prefixe}_fin_{marque}_{rang + 1}.png")
+        shutil.move(os.path.join(tmp, images[j]), dest)
+        out.append({"image": dest, "t": max(0.2, duree - (m - 1 - j) / cad), "derniere": j == m - 1, "nettete": nettete(dest)})
+    shutil.rmtree(tmp, ignore_errors=True)
+    return out
+
+
+def conseillee(candidates):
+    """L'indice de l'image conseillée : la plus nette ; à netteté voisine, la plus proche de la fin."""
+    if not candidates:
+        return -1
+    mx = max(c["nettete"] for c in candidates)
+    return max(k for k, c in enumerate(candidates) if c["nettete"] >= 0.92 * mx)
+
+
+def ce_qu_on_cherche(seq, i):
+    """Le texte montré avec les images proposées à la fin du plan i : ce que doit montrer l'image choisie."""
+    plans = seq.get("plans") or []
+    lignes = []
+    if i + 1 < len(plans):
+        s = plans[i + 1]
+        lignes.append(_("Cette image sera la toute première du plan {n} : « {a} »", n=i + 2,
+                        a=(s.get("etat_depart") or s.get("action") or "").strip()))
+    else:
+        lignes.append(_("Cette image sera la dernière de la séquence."))
+    lignes += [_("Choisissez celle où :"),
+               "  • " + _("les visages sont nets, les yeux ouverts ;"),
+               "  • " + _("le geste du plan {n} est fini : personne n'est en plein mouvement ;", n=i + 1),
+               "  • " + _("le lieu, les tenues et les objets sont justes, sans rien en double ni disparu.")]
+    return "\n".join(lignes)
+
+
+# ------------------------------------------------------------------ garder un plan, refaire un plan
+def _couper(video, t, sortie):
+    """La vidéo arrêtée à l'instant t (image choisie) ; l'originale n'est pas touchée."""
+    from . import moteur
+    moteur.lancer(["-i", video, "-t", f"{t:.3f}", "-c:v", "libx264", "-crf", "14", "-preset", "medium", "-pix_fmt", "yuv420p",
+                   "-c:a", "aac", "-movflags", "+faststart", sortie])
+    return sortie if os.path.exists(sortie) else ""
+
+
+def garder(seq, i, candidate=None):
+    """Le plan i est gardé. `candidate` (une des dernières_images) : l'image sur laquelle il finit et sur laquelle le plan
+    suivant démarre ; la vidéo est coupée là si ce n'est pas sa toute dernière image. Rend le plan suivant, ou None."""
+    from . import sequence_ia as Q
+    plans = seq["plans"]
+    pl = plans[i]
+    d = Q.dossier(seq)
+    source = pl.get("entier") if pl.get("entier") and os.path.exists(pl["entier"]) else pl.get("fichier")
+    if not (source and os.path.exists(source)):
+        raise ValueError(_("Le plan {n} n'est pas fabriqué.", n=i + 1))
+    if candidate is None:
+        img = Q.derniere_image(source, os.path.join(d, f"plan{i + 1:02d}_fin_{int(time.time() * 1000) % 10 ** 9}.png"))
+        candidate = {"image": img, "t": 0.0, "derniere": True}
+    if candidate.get("derniere"):
+        pl["fichier"] = source
+        pl.pop("entier", None)
+    else:
+        coupe = _couper(source, float(candidate["t"]), os.path.join(d, f"plan{i + 1:02d}_{int(time.time())}_coupe.mp4"))
+        if coupe:
+            pl["entier"], pl["fichier"] = source, coupe
+    pl["garde"] = True
+    pl["fin_choisie"] = candidate.get("image") or ""
+    if i + 1 >= len(plans):
+        return None
+    s = plans[i + 1]
+    dest = os.path.join(d, f"plan{i + 2:02d}_depart_suite_{int(time.time() * 1000) % 10 ** 9}.png")
+    if pl["fin_choisie"] and os.path.exists(pl["fin_choisie"]):
+        shutil.copyfile(pl["fin_choisie"], dest)
+        s["image"], s["depart_suite"], s["image_enchainee"] = dest, True, True
+    s["enchainer"], s["cadrage_depart"], s["images_ok"] = True, "", True
+    return s
+
+
+def ranger(pl):
+    """La vidéo du plan passe dans ses prises (l'entière si elle a été coupée) et le plan redevient à fabriquer."""
+    f = pl.get("entier") if pl.get("entier") and os.path.exists(pl["entier"]) else pl.get("fichier")
+    if f and os.path.exists(f) and f not in (pl.get("prises") or []):
+        pl["prises"] = [x for x in pl.get("prises") or [] if x != pl.get("fichier")] + [f]
+    pl["fichier"], pl["verdict"] = "", None
+    pl.pop("entier", None)
+    return pl
+
+
+def defaire_apres(seq, i):
+    """Le plan i change (autre prise, texte modifié) : il n'est plus gardé et les plans d'après, qui partaient de sa fin, sont
+    à refaire. Leurs vidéos ne sont pas perdues : elles restent dans leurs prises. Rend les numéros des plans défaits."""
+    plans = seq.get("plans") or []
+    defaits = []
+    for j in range(max(0, i), len(plans)):
+        pl = plans[j]
+        if j > i:
+            if _fait(pl) or pl.get("garde"):
+                defaits.append(j)
+            ranger(pl)
+            pl["image"], pl["depart_suite"], pl["cadrage_depart"] = "", False, ""
+        pl["garde"], pl["fin_choisie"] = False, ""
+    return defaits
+
+
+def tout_refaire(seq, moteur_video=None):
+    """Brouillon puis vraie qualité : toute la séquence repart du plan 1 (son image de départ est gardée), avec un autre
+    moteur si demandé. Les vidéos déjà faites restent dans les prises."""
+    plans = seq.get("plans") or []
+    if plans:
+        ranger(plans[0])
+    defaire_apres(seq, 0)
+    if moteur_video:
+        seq["moteur"] = moteur_video
+    return seq
+
+
+# ------------------------------------------------------------------ changement de cadrage
+CONSIGNE_CADRAGE = ("Compose the first frame of the next video shot as one photorealistic still image. The FIRST reference image "
+                    "is the last frame of the previous shot: it is the SAME moment. Keep EXACTLY the same place, the same light, "
+                    "the same people with the same faces, hair and outfits, the same objects at the same places, and the same "
+                    "pose of everyone. ONLY THE CAMERA CHANGES: {c}. The other reference images are the model sheets of the "
+                    "people and of the place: use them to keep the faces, the outfits and the decor identical, never to add "
+                    "anyone or anything. Each character appears EXACTLY ONCE. ")
+
+
+def recadrer(seq, i, params, cadrage):
+    """Le plan i change de cadrage : son image de départ est recomposée à partir de la dernière image choisie du plan d'avant
+    (même décor, même tenue, même instant), avec les fiches et le lieu comme repères. Rend le chemin de l'image."""
+    from . import sequence_ia as Q, ia
+    plans = seq["plans"]
+    if i <= 0:
+        raise ValueError(_("Le plan 1 n'a pas de plan avant lui."))
+    base = plans[i - 1].get("fin_choisie")
+    if not (base and os.path.exists(base)):
+        raise ValueError(_("Gardez d'abord le plan {n} : sa dernière image sert de base.", n=i))
+    pl = plans[i]
+    planches = [im[0] for _n, im in Q.references_du_plan(seq, pl) if im and os.path.exists(im[0])]
+    li = Q.lieu_du_plan(seq, pl)
+    lieux = [x for x in ([li.get("planche")] if li else []) + list((li or {}).get("images") or [])
+             if x and os.path.exists(x) and x not in planches]
+    refs = ([base] + planches[:2] + lieux[:1] + planches[2:])[:4]            # la base d'abord, le lieu toujours
+    texte = CONSIGNE_CADRAGE.format(c=Q._anglais(cadrage, True).rstrip(".")) + Q.consigne(seq, pl, params)
+    png = ia.generer_image_refs(params, texte, refs, format_=seq.get("format", "16:9"))
+    sortie = os.path.join(Q.dossier(seq), f"plan{i + 1:02d}_depart_cadrage_{int(time.time() * 1000) % 10 ** 9}.png")
+    with open(sortie, "wb") as f:
+        f.write(png)
+    pl["image"], pl["depart_suite"], pl["image_enchainee"], pl["cadrage_depart"] = sortie, True, False, cadrage
+    return sortie
+
+
+def meme_image(seq, i):
+    """Annule le changement de cadrage du plan i : il repart de la dernière image choisie du plan d'avant, telle quelle."""
+    from . import sequence_ia as Q
+    base = seq["plans"][i - 1].get("fin_choisie") if i > 0 else ""
+    if not (base and os.path.exists(base)):
+        return ""
+    dest = os.path.join(Q.dossier(seq), f"plan{i + 1:02d}_depart_suite_{int(time.time() * 1000) % 10 ** 9}.png")
+    shutil.copyfile(base, dest)
+    pl = seq["plans"][i]
+    pl["image"], pl["depart_suite"], pl["image_enchainee"], pl["cadrage_depart"] = dest, True, True, ""
+    return dest

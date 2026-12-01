@@ -330,6 +330,31 @@ def _guides_integres():
                          "petite qualité.")},
              {"texte": _("« Revoir le brouillon » le rouvre ; si tout va bien, « Tout me convient : fabriquer la vidéo ».")},
          ]},
+        {"id": "pas_a_pas", "etat": "ok",
+         "titre": _("Construire une séquence IA pas à pas (un plan à la fois)"),
+         "mots": "pas a pas plan par plan derniere image depart suivant enchainer longue video animation plus de 5 secondes "
+                 "cadrage brouillon qualite garder prise derive",
+         "intro": _("Une vidéo IA longue se construit plan par plan : on fabrique le plan 1, on le regarde, on choisit sa "
+                    "dernière image, et elle devient la première image du plan 2. Aucune image n'est inventée à l'avance : ni "
+                    "faux lieu, ni objet disparu, ni personne en double. Les fiches des personnes et du lieu restent jointes "
+                    "à chaque plan pour que les visages et le décor ne glissent pas."),
+         "etapes": [
+             {"texte": _("Dans l'assistant, à l'étape « 3. Les plans », laissez cochée « Construire pas à pas (conseillé) », "
+                         "puis « Préparer les images » : seule l'image de départ du plan 1 est préparée.")},
+             {"texte": _("Regardez cette image (« Corriger le départ… » si besoin), puis « Tout me convient : fabriquer le "
+                         "plan 1 ». Un seul plan part ; son prix est sur le bouton.")},
+             {"texte": _("Regardez le plan. Il vous convient : « ✓ Garder ce plan… ». Sinon « Une autre prise… » ou « Modifier "
+                         "le texte du plan… ».")},
+             {"texte": _("PhilCut montre ses quatre dernières images et dit ce qu'on cherche : visages nets, geste fini, lieu "
+                         "et tenues justes. Choisissez-en une : la vidéo s'arrête exactement dessus et le plan suivant en "
+                         "part.")},
+             {"texte": _("Le plan suivant est filmé autrement (de face, de plus près) ? Ecrivez son cadrage : son départ est "
+                         "recomposé à partir de l'image choisie, même décor et même tenue (Gemini, environ 0,04 $).")},
+             {"texte": _("« Fabriquer le plan 2 », et ainsi de suite. Refaire un plan du milieu défait ceux d'après : leurs "
+                         "vidéos restent dans leurs prises.")},
+             {"texte": _("Pour un brouillon : choisissez un moteur économique à « 3. Les plans », construisez tout, puis « Tout "
+                         "refaire avec un autre moteur… » refait la séquence en vraie qualité, plan par plan.")},
+         ]},
         {"id": "sequence_continue", "etat": "ok",
          "titre": _("Fabriquer d'un seul tenant les plans d'un même moment (gestes enchaînés)"),
          "mots": "continu seul tenant enchaine gestes moment plusieurs plans un calcul kling multi sequence continue",

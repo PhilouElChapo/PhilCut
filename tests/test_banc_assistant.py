@@ -237,6 +237,308 @@ class TestControle(unittest.TestCase):
         self.assertIn("format 16:9", t)
 
 
+# ====================================================================== 1.4.26 : construction pas à pas
+class FausseVideo:
+    """Remplace le moteur vidéo : rend une vraie petite vidéo (mire animée) et note chaque demande."""
+    def __init__(self):
+        self.appels = []
+
+    def generer(self, params, ident, consigne, sortie, duree=5, format_="16:9", image=None, progression=None,
+                arret=lambda: False, son=False, references=None, image_fin=None, multi=None):
+        from app import moteur
+        taille = "320x180" if format_ == "16:9" else "180x320"
+        moteur.lancer(["-f", "lavfi", "-i", f"testsrc=size={taille}:rate=24:duration=1.5", "-pix_fmt", "yuv420p", sortie])
+        self.appels.append({"consigne": consigne, "image": image, "image_fin": image_fin, "references": references or [],
+                            "multi": multi, "moteur": ident, "duree": duree})
+        return sortie
+
+    @contextlib.contextmanager
+    def actif(self):
+        from app import generateurs_video as GV
+        anc = GV.generer
+        GV.generer = self.generer
+        try:
+            yield self
+        finally:
+            GV.generer = anc
+
+
+def _secretaire_pas_a_pas():
+    d = tempfile.mkdtemp()
+    planche_lieu = _png(os.path.join(d, "planche_bureau.png"), 1536, 768)
+    planche_dir = _png(os.path.join(d, "planche_directrice.png"), 1536, 768)
+    analyse = {
+        "personnages": [{"nom": "Directrice", "genre": "personne", "sur_image": False, "description": "femme élégante",
+                         "source": "bibliotheque", "biblio": "b1", "planche": planche_dir, "images": [planche_dir]}],
+        "lieux": [{"nom": "Bureau Phimax", "description": "bureau moderne", "source": "bibliotheque",
+                   "planche": planche_lieu, "images": [planche_lieu]}],
+        "plans": [
+            {"action": "Directrice entre dans le bureau et va jusqu'à son bureau.", "personnages": ["Directrice"], "duree": 5,
+             "lieu": "Bureau Phimax", "visages": ["Directrice"], "image_clef": True},
+            {"action": "Directrice s'assoit et ouvre son ordinateur portable.", "personnages": ["Directrice"], "duree": 4,
+             "lieu": "Bureau Phimax", "visages": ["Directrice"], "image_clef": True},
+            {"action": "Directrice lève les yeux vers la caméra et sourit.", "personnages": ["Directrice"], "duree": 5,
+             "lieu": "Bureau Phimax", "visages": ["Directrice"], "image_clef": True}]}
+    params = {"clef_gemini": "essai", "clef_fal": "essai"}
+    seq = Q.nouvelle("16:9")
+    seq.update(mode="scenes", histoire="La directrice entre, s'assoit, regarde la caméra.", assistant=True)
+    lu = A.lire_analyse(analyse)
+    for cle in ("personnages", "lieux"):
+        for x in lu.get(cle) or []:
+            src = next((y for y in analyse.get(cle) or [] if y.get("nom") == x["nom"]), {})
+            for k in ("source", "biblio", "planche", "images"):
+                if k in src:
+                    x[k] = src[k]
+    seq = A.appliquer(seq, lu)
+    for pl in seq["plans"][1:]:
+        pl["enchainer"] = False                    # l'ancienne méthode : chaque scène avec son image de départ inventée
+    return seq, params, planche_lieu, planche_dir
+
+
+class TestPasAPas(unittest.TestCase):
+    """01/12 (idée de Philippe) : un plan à la fois ; la dernière image du plan devient la première du suivant."""
+
+    def setUp(self):
+        from app import pas_a_pas as P
+        self.P = P
+        self.seq, self.params, self.planche_lieu, self.planche_dir = _secretaire_pas_a_pas()
+        P.activer(self.seq)
+
+    def _fabriquer(self, v, i):
+        ok, pourquoi = self.P.peut_fabriquer(self.seq, i)
+        self.assertTrue(ok, pourquoi)
+        f = Q.fabriquer_plan(self.seq, i, self.params, "kling-o3-ref")
+        self.seq["plans"][i]["fichier"] = f
+        return f
+
+    def test_une_seule_image_avant_la_video(self):
+        self.assertEqual(A.a_preparer(self.seq, self.params)[1:], (1, 0), "un départ (plan 1), aucune image clef")
+        g = FauxGemini()
+        with g.actif():
+            A.preparer(self.seq, self.params)
+        self.assertEqual(len(g.departs()), 1, "seul le départ du plan 1 est composé avant la vidéo")
+        self.assertEqual(len(g.clefs()), 0, "aucune image de fin inventée")
+        self.assertIn(self.planche_lieu, g.departs()[0]["refs"])
+        self.assertTrue(all(not pl.get("image") for pl in self.seq["plans"][1:]))
+        self.assertEqual(_defauts(self.seq), "")
+
+    def test_la_fin_d_un_plan_est_le_depart_du_suivant(self):
+        P, seq = self.P, self.seq
+        g, v = FauxGemini(), FausseVideo()
+        with g.actif(), v.actif():
+            A.preparer(seq, self.params)
+            self.assertEqual(P.etape(seq), {"plan": 0, "quoi": "fabriquer"})
+            self.assertFalse(P.peut_fabriquer(seq, 1)[0], "le plan 2 ne part pas avant le plan 1")
+            f1 = self._fabriquer(v, 0)
+            self.assertEqual(P.etape(seq), {"plan": 0, "quoi": "regarder"})
+            self.assertFalse(P.peut_fabriquer(seq, 1)[0], "le plan 2 attend que le plan 1 soit gardé")
+            cands = P.dernieres_images(f1, Q.dossier(seq), "plan01")
+            self.assertEqual(len(cands), P.N_IMAGES)
+            self.assertTrue(cands[-1]["derniere"])
+            self.assertTrue(all(Q.forme_image(c["image"]) == "16:9" for c in cands))
+            self.assertIn("plan 2", P.ce_qu_on_cherche(seq, 0))
+            self.assertIn("s'assoit", P.ce_qu_on_cherche(seq, 0), "on dit ce que l'image doit préparer")
+            P.garder(seq, 0, cands[1])                       # pas la toute dernière : la vidéo est coupée là
+            pl1, pl2 = seq["plans"][0], seq["plans"][1]
+            self.assertTrue(pl1["garde"])
+            self.assertEqual(pl1["entier"], f1, "la vidéo entière est gardée")
+            from app import moteur
+            self.assertAlmostEqual(moteur.sonder(pl1["fichier"])["duree"], cands[1]["t"], delta=0.09)
+            self.assertTrue(os.path.exists(pl2["image"]))
+            self.assertEqual(open(pl2["image"], "rb").read(), open(cands[1]["image"], "rb").read())
+            self.assertEqual(P.etape(seq), {"plan": 1, "quoi": "fabriquer"})
+            self._fabriquer(v, 1)
+            self.assertEqual(v.appels[1]["image"], pl2["image"], "le plan 2 démarre sur l'image choisie")
+            self.assertIsNone(v.appels[1]["image_fin"], "aucune fin imposée")
+            self.assertTrue(v.appels[1]["references"], "les fiches restent jointes : elles freinent la dérive")
+            self.assertIsNone(v.appels[1]["multi"], "un plan par calcul")
+            P.garder(seq, 1)                                  # la toute dernière image
+            self.assertNotIn("entier", seq["plans"][1])
+            self._fabriquer(v, 2)
+            P.garder(seq, 2)
+            self.assertEqual(P.etape(seq)["quoi"], "fini")
+        self.assertEqual(len(g.departs()), 1, "toujours une seule image composée")
+        self.assertEqual(len(v.appels), 3)
+        self.assertEqual(_defauts(seq), "")
+
+    def test_refaire_un_plan_au_milieu(self):
+        P, seq = self.P, self.seq
+        g, v = FauxGemini(), FausseVideo()
+        with g.actif(), v.actif():
+            A.preparer(seq, self.params)
+            for i in range(3):
+                self._fabriquer(v, i)
+                P.garder(seq, i)
+            f2, f3 = seq["plans"][1]["fichier"], seq["plans"][2]["fichier"]
+            depart2 = seq["plans"][1]["image"]
+            self.assertEqual(P.defaire_apres(seq, 1), [2], "refaire le plan 2 défait le plan 3")
+            seq["plans"][1]["prises"] = [f2]
+            seq["plans"][1]["fichier"] = ""
+            self.assertEqual(P.etape(seq), {"plan": 1, "quoi": "fabriquer"})
+            self.assertEqual(seq["plans"][1]["image"], depart2, "le plan 2 repart de la même image")
+            self.assertTrue(seq["plans"][0]["garde"], "le plan 1 n'est pas touché")
+            self.assertIn(f3, seq["plans"][2]["prises"], "la vidéo du plan 3 n'est pas perdue")
+            self.assertFalse(seq["plans"][2].get("image"), "le plan 3 attend la nouvelle fin du plan 2")
+            self.assertFalse(P.peut_fabriquer(seq, 2)[0])
+            self._fabriquer(v, 1)
+            P.garder(seq, 1)
+            self.assertTrue(P.peut_fabriquer(seq, 2)[0])
+
+    def test_changement_de_cadrage(self):
+        P, seq = self.P, self.seq
+        g, v = FauxGemini(), FausseVideo()
+        with g.actif(), v.actif():
+            A.preparer(seq, self.params)
+            self._fabriquer(v, 0)
+            P.garder(seq, 0)
+            suite = seq["plans"][1]["image"]
+            img = P.recadrer(seq, 1, self.params, "plan rapproché de face")
+            a = g.appels[-1]
+            self.assertEqual(a["refs"][0], seq["plans"][0]["fin_choisie"], "la base est la dernière image du plan d'avant")
+            self.assertIn(self.planche_lieu, a["refs"], "le lieu reste dans les références")
+            self.assertIn(self.planche_dir, a["refs"], "la fiche de la personne aussi")
+            self.assertLessEqual(len(a["refs"]), 4)
+            self.assertIn("ONLY THE CAMERA CHANGES", a["texte"])
+            self.assertIn("plan rapproché de face", a["texte"])
+            self.assertEqual(a["format"], "16:9")
+            self.assertEqual(seq["plans"][1]["image"], img)
+            self.assertNotEqual(img, suite)
+            self._fabriquer(v, 1)
+            self.assertEqual(v.appels[-1]["image"], img)
+            self.assertTrue(os.path.exists(P.meme_image(seq, 1)), "on peut revenir à l'image telle quelle")
+            self.assertEqual(seq["plans"][1]["cadrage_depart"], "")
+
+    def test_brouillon_puis_vraie_qualite(self):
+        P, seq = self.P, self.seq
+        g, v = FauxGemini(), FausseVideo()
+        with g.actif(), v.actif():
+            A.preparer(seq, self.params)
+            depart1 = seq["plans"][0]["image"]
+            for i in range(3):
+                seq["plans"][i]["fichier"] = Q.fabriquer_plan(seq, i, self.params, "omni-360p")
+                P.garder(seq, i)
+            brouillons = [pl["fichier"] for pl in seq["plans"]]
+            P.tout_refaire(seq, "kling-o3-ref")
+            self.assertEqual(P.etape(seq), {"plan": 0, "quoi": "fabriquer"})
+            self.assertEqual(seq["plans"][0]["image"], depart1, "le départ du plan 1 est gardé")
+            self.assertEqual(seq["moteur"], "kling-o3-ref")
+            for pl, b in zip(seq["plans"], brouillons):
+                self.assertIn(b, pl["prises"], "le brouillon reste dans les prises")
+            self.assertFalse(P.peut_fabriquer(seq, 1)[0], "la vraie qualité se refait aussi dans l'ordre")
+        self.assertEqual(len(g.departs()), 1)
+
+    def test_retour_a_l_ancienne_methode(self):
+        seq2, *_ = _secretaire_pas_a_pas()
+        avant = [(pl.get("enchainer"), pl.get("clef"), pl.get("sans_fin")) for pl in seq2["plans"]]
+        self.P.activer(seq2)
+        self.assertTrue(all(pl["sans_fin"] and not pl["clef"] for pl in seq2["plans"]))
+        self.assertTrue(all(pl["enchainer"] for pl in seq2["plans"][1:]))
+        self.P.activer(seq2, False)
+        self.assertEqual([(pl.get("enchainer"), pl.get("clef"), pl.get("sans_fin")) for pl in seq2["plans"]], avant,
+                         "rien n'est perdu en revenant à « tout d'un coup »")
+
+
+class TestPasAPasDansLAssistant(unittest.TestCase):
+    """La fenêtre de l'assistant, de « Préparer les images » à « Poser dans le film », un plan à la fois."""
+
+    def test_fenetre(self):
+        import time
+        from app.fenetre import Fenetre
+        from app import dialogues_assistant_creation as D, pas_a_pas as P
+        from app.dialogues_creatif import ApercuCreation
+
+        def attendre(cond, delai=30):
+            fin = time.time() + delai
+            while time.time() < fin:
+                app.processEvents()
+                if cond():
+                    return True
+                time.sleep(0.02)
+            return False
+        f = Fenetre()
+        f.bienvenue = lambda *a, **k: None
+        ed = f.nouveau_projet("16:9")
+        seq, params, planche_lieu, planche_dir = _secretaire_pas_a_pas()
+        g, v = FauxGemini(), FausseVideo()
+        anc = ApercuCreation.charger
+        ApercuCreation.charger = lambda *a, **k: None
+        try:
+            with g.actif(), v.actif():
+                dl = ed.assistant_creation(None)
+                dl.params.update(params, assistant_pas_a_pas=True, assistant_realisateur=False)
+                dl._test_oui, dl._test_precision, dl._test_relire, dl._test_sans_fiche = True, "", False, True
+                dl.genre = "video"
+                dl.seq = seq
+                dl._remplir_cartes()
+                dl._remplir_plans()
+                k = dl.moteur.findData("kling-o3-ref")
+                if k < 0:
+                    dl.moteur.addItem("Kling O3", "kling-o3-ref")
+                    k = dl.moteur.findData("kling-o3-ref")
+                dl.moteur.setCurrentIndex(k)
+                dl.aller(D.P_PLANS)
+                self.assertTrue(dl.c_pas.isChecked(), "pas à pas par défaut")
+                dl.suivant()                                              # « Préparer les images »
+                self.assertTrue(attendre(lambda: dl.pages.currentIndex() == D.P_IMAGES and not dl._en_calcul()))
+                self.assertTrue(P.actif(dl.seq))
+                self.assertEqual(len(g.departs()), 1)
+                self.assertEqual(len(g.clefs()), 0)
+                self.assertIn("plan 1", dl.b_suiv.text())
+                dl.suivant()                                              # « fabriquer le plan 1 »
+                self.assertTrue(attendre(lambda: dl.pages.currentIndex() == D.P_VIDEO and not dl._en_calcul()
+                                         and dl.seq["plans"][0].get("fichier")))
+                self.assertEqual(len(v.appels), 1, "un seul plan part, pas toute la séquence")
+                self.assertTrue(dl.b_garder.isEnabled())
+                self.assertFalse(dl.b_fab_pas.isVisibleTo(dl), "le plan 2 attend que le plan 1 soit gardé")
+                dl.fabriquer()                                            # rien ne part tant que le plan 1 n'est pas gardé
+                self.assertEqual(len(v.appels), 1)
+                dl._test_fin = (1, "")                                    # la 2e image proposée, sans changer de cadrage
+                dl.garder_plan()
+                self.assertTrue(attendre(lambda: not dl._en_calcul() and dl.seq["plans"][0].get("garde")))
+                self.assertTrue(os.path.exists(dl.seq["plans"][1]["image"]))
+                self.assertIn("Fabriquer le plan 2", dl.b_fab_pas.text())
+                self.assertIn("$", dl.b_fab_pas.text(), "le prix est sur le bouton")
+                self.assertEqual(dl.vg_depart_pas.chemin, dl.seq["plans"][1]["image"], "on voit le départ avant de lancer")
+                dl._test_precision = "plan rapproché de face"
+                dl.cadrage_depart()
+                self.assertTrue(attendre(lambda: not dl._en_calcul() and dl.seq["plans"][1].get("cadrage_depart")))
+                self.assertIn(planche_lieu, g.appels[-1]["refs"])
+                dl._test_precision = ""
+                dl.fabriquer()
+                self.assertTrue(attendre(lambda: not dl._en_calcul() and dl.seq["plans"][1].get("fichier")))
+                self.assertEqual(v.appels[-1]["image"], dl.seq["plans"][1]["image"])
+                dl._test_texte = "Directrice regarde la caméra et sourit largement."
+                dl.l_plans.setCurrentRow(2)
+                dl.modifier_texte()
+                self.assertIn("largement", dl.seq["plans"][2]["action"])
+                dl._test_fin = (3, "")
+                dl.garder_plan()
+                self.assertTrue(attendre(lambda: not dl._en_calcul() and dl.seq["plans"][1].get("garde")))
+                dl.fabriquer()
+                self.assertTrue(attendre(lambda: not dl._en_calcul() and dl.seq["plans"][2].get("fichier")))
+                self.assertIn("largement", v.appels[-1]["consigne"] + str(v.appels[-1]))
+                dl.garder_plan()                                          # dernier plan : rien à choisir
+                self.assertEqual(P.etape(dl.seq)["quoi"], "fini")
+                # refaire le plan 2 : le plan 3 est défait, sa vidéo reste dans ses prises
+                f3 = dl.seq["plans"][2]["fichier"]
+                dl.l_plans.setCurrentRow(1)
+                dl.refaire_plan()
+                self.assertTrue(attendre(lambda: not dl._en_calcul() and dl.seq["plans"][1].get("fichier")))
+                self.assertIn(f3, dl.seq["plans"][2]["prises"])
+                self.assertFalse(dl.seq["plans"][2].get("fichier"))
+                self.assertEqual(P.etape(dl.seq), {"plan": 1, "quoi": "regarder"})
+                # du brouillon à la vraie qualité
+                dl._test_moteur = "kling-o3-ref"
+                dl.tout_refaire_moteur()
+                self.assertEqual(P.etape(dl.seq), {"plan": 0, "quoi": "fabriquer"})
+                self.assertIn("Fabriquer le plan 1", dl.b_fab_pas.text())
+                self.assertLessEqual(dl.minimumSizeHint().height(), 768, "la fenêtre tient dans 1024 × 768")
+                self.assertLessEqual(dl.minimumSizeHint().width(), 1024)
+                dl.close()
+        finally:
+            ApercuCreation.charger = anc
+
+
 if __name__ == "__main__":
     unittest.main()
 

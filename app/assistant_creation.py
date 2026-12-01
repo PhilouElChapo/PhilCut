@@ -596,7 +596,10 @@ def appliquer(seq, analyse, image=None, image_cartes=None):
         precedent_change = not vieux                # 0.9.86 : seul ce qui a changé (et le plan qui en part) est refait
         if vieux:
             for cle in ("image", "image_fin", "images_ok", "sans_fin", "clef", "clef_pourquoi", "fin_reelle", "fichier", "verdict", "precision", "precision_fin",
-                        "consigne", "clef_main", "enchaine_main"):
+                        "consigne", "clef_main", "enchaine_main",
+                        # 1.4.26 : la construction pas à pas et les prises suivent le plan
+                        "garde", "fin_choisie", "depart_suite", "image_enchainee", "cadrage_depart", "entier", "prises",
+                        "_avant_pas"):
                 if cle in vieux:
                     pl[cle] = vieux[cle]
             if vieux.get("enchaine_main"):
@@ -773,6 +776,8 @@ def uniformiser(seq, image=None):
     seq["image_auto"] = seq["image_fin_auto"] = True
     seq["voix"] = "aucune"
     seq["assistant"] = True
+    from . import pas_a_pas
+    pas_a_pas.regler(seq)                            # 1.4.26 : en construction pas à pas, ni image clef ni départ inventé
     return seq
 
 

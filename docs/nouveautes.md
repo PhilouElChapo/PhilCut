@@ -4,7 +4,17 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.25 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.26 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.26
+- Assistant video : CONSTRUCTION PAS A PAS (idee de Philippe, 01/12). Une seule image est preparee avant la video : le depart du plan 1. On fabrique un plan, on le regarde, on le garde : PhilCut montre ses quatre dernieres images et dit ce qu'on cherche (visages nets, geste fini, lieu et tenues justes) ; l'image choisie termine le plan (la video est coupee exactement dessus) et devient la premiere image du plan suivant. Plus aucune image de depart ou de fin inventee a l'avance : ni faux lieu, ni objet disparu, ni personne en double.
+- Chaque plan a son bouton « Fabriquer le plan N » avec son prix ; rien d'autre ne part. Les fiches des personnes et du lieu restent jointes a chaque plan (contre la derive d'image en image).
+- Changement de cadrage : « Cadrage du depart… » recompose le depart du plan a partir de la derniere image du plan d'avant, meme decor et meme tenue (Gemini, environ 0,04 $) ; vide = l'image telle quelle.
+- « Une autre prise… », « Modifier le texte du plan… » ; refaire un plan du milieu defait ceux d'apres (leurs videos restent dans leurs prises).
+- Brouillon puis vraie qualite : « Tout refaire avec un autre moteur… » refait la sequence plan par plan avec le moteur choisi.
+- La case « Construire pas a pas (conseille) » est a l'etape « 3. Les plans » et dans Preferences ; decochee, l'ancienne methode (tout d'un coup) reste disponible. Guide : « Construire une sequence IA pas a pas ».
+- La page « 5. La video » de l'assistant defile si l'ecran est petit (elle depassait 768 de haut avec l'apercu).
+- Banc d'essai : 7 nouveaux scenarios (une seule image avant la video, fin d'un plan = depart du suivant, refaire au milieu, changement de cadrage, brouillon puis qualite, retour a l'ancienne methode, la fenetre de bout en bout).
 
 ### 1.4.25
 - Fiabilite (nouveautes gelees) : banc d'essai de l'assistant video (scenarios complets joues a chaque version, IA simulee) et controle avant de payer : juste avant « Fabriquer la video », PhilCut verifie format, lieu de chaque plan, cartes et tenues, visages, ordre et presences ; un defaut grave est dit en clair avec quoi faire (« Corriger d'abord » ou « Fabriquer quand meme »).
