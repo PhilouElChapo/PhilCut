@@ -529,17 +529,13 @@ class Apercu(QGraphicsView):
         if not self.projet:
             return
         if self.clip and self.lecteur and not self.sans_video and self.lecteur.playbackState() == QMediaPlayer.PlayingState and (self._media_de(self.clip) or {}).get("genre") != "image":
-            pos = self.lecteur.position() / 1000.0
-            t = self.clip["debut"] + (pos - self.clip["src_debut"]) / self.clip.get("vitesse", 1.0)
-            # le lecteur peut trainer au demarrage : on garde l'horloge comme garde-fou
             t_h = self._t_depart[1] + (time.monotonic() - self._t_depart[0])
-            if abs(t - t_h) > 0.6:
-                t = t_h
+            t = instant_lu(self.clip, self.lecteur.position() / 1000.0, t_h)
         else:
             t = self._t_depart[1] + (time.monotonic() - self._t_depart[0])
         if self.clip and t >= fin_clip(self.clip) - 0.02:
             t = fin_clip(self.clip)
-        self.t = t
+        self.t = max(0.0, t)
         if self.t >= self.projet.duree() - 0.01:
             if self.boucle:
                 self.t = 0.0
@@ -862,6 +858,17 @@ class Apercu(QGraphicsView):
             with open(m["chemin"], "rb") as f:
                 return f.read()
         return moteur.image(m.get("proxy") or m["chemin"], c["src_debut"] + (self.t - c["debut"]) * c.get("vitesse", 1.0), largeur)
+
+
+def instant_lu(clip, pos_s, t_horloge):
+    """L'instant de la timeline d'après la position du lecteur dans le plan en cours ; l'horloge reprend la main si le
+    lecteur traîne ou s'égare. 1.4.32 : jamais avant le début du plan. Un plan au début coupé (src_debut > 0) fait sauter le
+    lecteur à ce début ; tant que le saut n'est pas fait, sa position est plus petite et donnait un instant AVANT le plan :
+    l'aperçu repassait au plan d'avant ou au vide, puis revenait, en boucle (scintillement, compteur négatif)."""
+    t = clip["debut"] + (pos_s - clip["src_debut"]) / (clip.get("vitesse", 1.0) or 1.0)
+    if abs(t - t_horloge) > 0.6:
+        t = t_horloge
+    return max(float(clip["debut"]), t)
 
 
 def media_tranche(tr):
