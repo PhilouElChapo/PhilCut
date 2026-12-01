@@ -248,7 +248,7 @@ def consigne(seq, pl, params=None, traduire=True):
         p = next((x for x in seq["personnages"] if x["nom"].lower() == n.lower()), None)
         if p:
             persos.append(fiche_personnage(dict(p, _rang=rangs[p["nom"].lower()]), params, traduire))
-    li = next((x for x in seq["lieux"] if x["nom"].lower() == (pl.get("lieu") or "").lower()), None)
+    li = lieu_du_plan(seq, pl)
     action = pl.get("action", "")
     for n, i in rangs.items():                       # les prénoms deviennent « Character A » : le moteur ne voit pas de nom
         action = re.sub(r"(?i)\b" + re.escape(n) + r"\b", f"Character {chr(65 + i)}", action)
@@ -409,6 +409,22 @@ def visibles(seq, pl):
     return [x["nom"] for x in seq["personnages"]]
 
 
+def lieu_du_plan(seq, pl):
+    """1.4.24 (Philippe, 01/12 : le « Bureau Phimax » choisi n'était pas repris aux plans 2 et 3) : le lieu du plan, même
+    écrit autrement (« bureau », « le bureau Phimax ») ; un plan sans lieu reconnu prend le seul lieu de la création."""
+    lieux = seq.get("lieux") or []
+    if not lieux:
+        return None
+    nom = (pl.get("lieu") or "").strip()
+    if nom:
+        from .assistant_creation import relier_noms
+        n = (relier_noms([nom], [x["nom"] for x in lieux]) or [""])[0]
+        li = next((x for x in lieux if x["nom"].lower() == n.lower()), None)
+        if li:
+            return li
+    return lieux[0] if len(lieux) == 1 else None
+
+
 def images_du_plan(seq, pl):
     """Images de référence utiles au plan : celles des personnages présents, puis celles du lieu (au plus 4)."""
     out = []
@@ -416,7 +432,7 @@ def images_du_plan(seq, pl):
     for n in noms:
         p = next((x for x in seq["personnages"] if x["nom"].lower() == n.lower()), None)
         out += [i for i in (p or {}).get("images") or [] if os.path.exists(i)]
-    li = next((x for x in seq["lieux"] if x["nom"].lower() == (pl.get("lieu") or "").lower()), None)
+    li = lieu_du_plan(seq, pl)
     if li and li.get("planche") and os.path.exists(li["planche"]):
         out.append(li["planche"])                 # 0.9.88 : la planche du lieu (quatre vues) en premier
     out += [i for i in (li or {}).get("images") or [] if os.path.exists(i)]

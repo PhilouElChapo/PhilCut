@@ -188,3 +188,14 @@ class TestTenueBibliotheque(unittest.TestCase):
         self.assertTrue(Q._tenue_de_la_fiche(p))                # même tenue : fiche gardée, rien à payer
         p["tenue"] = {"id": "t2"}
         self.assertFalse(Q._tenue_de_la_fiche(p))               # autre tenue : fiche refaite pour cette création
+
+
+class TestLieuDuPlan(unittest.TestCase):
+    def test_lieu_repris(self):
+        s = Q.nouvelle("16:9")
+        s["lieux"] = [{"nom": "Bureau Phimax"}]
+        self.assertEqual(Q.lieu_du_plan(s, {"lieu": "bureau"})["nom"], "Bureau Phimax")
+        self.assertEqual(Q.lieu_du_plan(s, {"lieu": ""})["nom"], "Bureau Phimax")
+        s["lieux"].append({"nom": "Tarmac"})
+        self.assertIsNone(Q.lieu_du_plan(s, {"lieu": ""}))
+        self.assertEqual(Q.lieu_du_plan(s, {"lieu": "le tarmac"})["nom"], "Tarmac")
