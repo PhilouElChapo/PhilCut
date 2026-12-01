@@ -537,6 +537,19 @@ def appliquer(seq, analyse, image=None, image_cartes=None):
     plans = []
     precedent_change = False
     connus = [x["nom"] for x in persos]
+    # 1.4.22 (Philippe, 01/12 : avec l'IA locale, l'ordinateur portable était dans les plans mais sans carte) : un objet nommé
+    # dans « Qui » d'un plan et sans carte en reçoit une (décrite), pour rester le même d'un plan à l'autre
+    lieux_noms = {x["nom"].lower() for x in seq.get("lieux") or []}
+    for a in analyse["plans"]:
+        for n in relier_noms(a.get("personnages"), connus):
+            if n and n not in connus and n.lower() not in lieux_noms and not re.search(FIGURANTS, n, re.I) \
+                    and not re.search(r"\b(homme|femme|fille|garçon|enfant|monsieur|madame|pilote|hôtesse|secrétaire|"
+                                      r"directeur|directrice|chanteu[rs]e?)\b", n, re.I):
+                p = Q.personnage(n, n, "")
+                p.update(genre="objet", sur_image=False, position="", brut=n, source="inventer", boite=None)
+                persos.append(p)
+                connus.append(n)
+    seq["personnages"] = persos
     for a in analyse["plans"]:
         a["personnages"] = relier_noms(a.get("personnages"), connus)
         for cle in ("hors_champ", "visibles_fixes"):
@@ -638,7 +651,9 @@ def _relire_coupes_inventees(seq):
             for i, pl in enumerate(plans) if pl.get("coupe")]
 
 
-ENTREE = r"\b(mont(e|ent)|entr(e|ent)|embarqu(e|ent)|s'install(e|ent))\b[^.]*\b(dans|à bord)\b"
+# 1.4.22 (Philippe, 01/12 : « entre dans le bureau » pris pour une sortie) : seulement monter dans un véhicule ou à bord
+ENTREE = (r"\b(mont(e|ent)|entr(e|ent)|embarqu(e|ent)|s'install(e|ent))\b[^.]*\b(à bord|dans (l'|le |la |un |une )?"
+          r"(avion|jet|falcon|voiture|limousine|taxi|bus|car|train|bateau|hélicoptère|véhicule|cabine|ascenseur))")
 
 
 def _relire_presences(seq):

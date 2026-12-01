@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.21 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.22 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.22
+- Relecture des plans : « entre dans le bureau » n'est plus pris pour une sortie ; seul monter dans un vehicule (avion, voiture, taxi...) ou a bord fait passer un plan avant.
+- Assistant (IA locale surtout) : un objet nomme dans « Qui » d'un plan sans avoir de carte (l'ordinateur portable) en recoit une, decrite, pour rester le meme d'un plan a l'autre.
 
 ### 1.4.21
 - Pendant un calcul, « Repartir de zero », « ‹ Precedent » et le retour a une etape ne sont plus muets : PhilCut propose d'arreter le calcul (ce qui est deja fait reste garde), puis fait ce qui est demande.

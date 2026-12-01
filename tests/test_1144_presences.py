@@ -151,3 +151,23 @@ class TestCoupesInventees(unittest.TestCase):
         s["histoire"] = "Il serre la main. Un gros plan sur les mains."
         s["plans"] = [{"action": "x", "personnages": [], "coupe": True, "duree": 4}]
         self.assertFalse([x for x in A.relire_plans(s) if x["correction"].get("_retirer")])
+
+
+class TestObjetSansCarte(unittest.TestCase):
+    def test_carte_ajoutee(self):
+        s = Q.nouvelle("16:9")
+        analyse = {"personnages": [{"nom": "Directrice", "description": "femme", "genre": "personne", "sur_image": False}],
+                   "plans": [{"action": "Elle ouvre l'ordinateur.", "personnages": ["Directrice", "Ordinateur portable"], "duree": 6},
+                             {"action": "Les passagers.", "personnages": ["Passagers"], "duree": 5}]}
+        A.appliquer(s, analyse)
+        noms = {p["nom"]: p.get("genre") for p in s["personnages"]}
+        self.assertEqual(noms.get("Ordinateur portable"), "objet")
+        self.assertNotIn("Passagers", noms)
+
+
+class TestEntreeDansUnePiece(unittest.TestCase):
+    def test_bureau_n_est_pas_une_sortie(self):
+        s = Q.nouvelle("16:9")
+        s["plans"] = [{"action": "Directrice entre dans le bureau Phimax et va jusqu'à son bureau.", "personnages": ["Directrice"], "duree": 5},
+                      {"action": "Directrice ouvre son ordinateur.", "personnages": ["Directrice"], "duree": 5}]
+        self.assertFalse([x for x in A.relire_plans(s) if x["correction"].get("_avant")])
