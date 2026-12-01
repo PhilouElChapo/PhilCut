@@ -187,17 +187,33 @@ def ce_qu_on_cherche(seq, i):
 
 
 # ------------------------------------------------------------------ garder un plan, refaire un plan
-def _couper(video, t, sortie):
-    """La vidéo arrêtée à l'instant t (image choisie) ; l'originale n'est pas touchée."""
+def saut_au_debut(video, fenetre=1.0, seuil=0.25):
+    """1.4.30 (Philippe, 01/12 : « il aurait été mieux de couper en automatique ou de le signaler ») : l'instant où la
+    vidéo saute dans sa première seconde, quand le moteur n'est pas parti de l'image de départ ; 0 s'il n'y a pas de saut."""
+    import re
     from . import moteur
-    moteur.lancer(["-i", video, "-t", f"{t:.3f}", "-c:v", "libx264", "-crf", "14", "-preset", "medium", "-pix_fmt", "yuv420p",
+    try:
+        txt = moteur.lancer(["-t", f"{fenetre + 0.3:.2f}", "-i", video, "-an", "-vf", f"select='gt(scene,{seuil})',showinfo",
+                             "-f", "null", "-"], delai=120)
+    except Exception as e:                           # noqa: BLE001
+        txt = str(e)
+    ts = [float(x) for x in re.findall(r"pts_time:\s*([\d.]+)", txt or "")]
+    ts = [t for t in ts if 0.02 < t <= fenetre]
+    return round(max(ts), 2) if ts else 0.0
+
+
+def _couper(video, t, sortie, debut=0.0):
+    """La vidéo arrêtée à l'instant t (image choisie), et commencée à `debut` ; l'originale n'est pas touchée."""
+    from . import moteur
+    moteur.lancer((["-ss", f"{debut:.3f}"] if debut > 0 else []) + ["-i", video, "-t", f"{max(0.2, t - debut):.3f}", "-c:v", "libx264", "-crf", "14", "-preset", "medium", "-pix_fmt", "yuv420p",
                    "-c:a", "aac", "-movflags", "+faststart", sortie])
     return sortie if os.path.exists(sortie) else ""
 
 
-def garder(seq, i, candidate=None):
+def garder(seq, i, candidate=None, debut=0.0):
     """Le plan i est gardé. `candidate` (une des dernières_images) : l'image sur laquelle il finit et sur laquelle le plan
-    suivant démarre ; la vidéo est coupée là si ce n'est pas sa toute dernière image. Rend le plan suivant, ou None."""
+    suivant démarre ; la vidéo est coupée là si ce n'est pas sa toute dernière image. `debut` (1.4.30) : le début réglé
+    sous l'aperçu (un début qui saute) est coupé aussi. Rend le plan suivant, ou None."""
     from . import sequence_ia as Q
     plans = seq["plans"]
     pl = plans[i]
@@ -208,7 +224,18 @@ def garder(seq, i, candidate=None):
     if candidate is None:
         img = Q.derniere_image(source, os.path.join(d, f"plan{i + 1:02d}_fin_{int(time.time() * 1000) % 10 ** 9}.png"))
         candidate = {"image": img, "t": 0.0, "derniere": True}
-    if candidate.get("derniere"):
+    debut = max(0.0, float(debut or 0))
+    if debut > 0.04:
+        from . import moteur
+        fin = float(candidate.get("t") or 0) if not candidate.get("derniere") else float(
+            (moteur.sonder(source) or {}).get("duree") or 0)
+        coupe = _couper(source, fin, os.path.join(d, f"plan{i + 1:02d}_{int(time.time())}_coupe.mp4"), debut) \
+            if fin - debut >= 0.5 else ""
+        if coupe:
+            pl["entier"], pl["fichier"], pl["debut_coupe"] = source, coupe, debut
+        else:
+            pl["fichier"] = source
+    elif candidate.get("derniere"):
         pl["fichier"] = source
         pl.pop("entier", None)
     else:

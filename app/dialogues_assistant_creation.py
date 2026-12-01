@@ -199,6 +199,13 @@ class DialogueAssistant(QDialog):
                 from PySide6.QtWidgets import QFrame
                 page = _defile(page)
                 page.setFrameShape(QFrame.NoFrame)
+                # 1.4.30 (Philippe, 01/12 : « on génère la suite comment ») : les boutons d'étape restent toujours visibles
+                boite = QWidget()
+                vb = QVBoxLayout(boite)
+                vb.setContentsMargins(0, 0, 0, 0)
+                vb.addWidget(self.cadre_pas)
+                vb.addWidget(page, 1)
+                page = boite
             self.pages.addWidget(page)
         v.addWidget(self.pages, 1)
         # --- toujours là : écrire librement, budget, état, navigation
@@ -1092,8 +1099,10 @@ class DialogueAssistant(QDialog):
         it = QTableWidgetItem(pl.get("action", ""))
         # 1.3.11 : tout ce que l'IA a proposé suit la ligne (avant, le départ, le lien et l'image clef proposés se perdaient
         # dès qu'on passait par cette page)
-        meta = {k: pl.get(k) for k in ("hors_champ", "visibles_fixes", "enchainer_ia", "lien_pourquoi", "clef", "clef_pourquoi")
-                if pl.get(k)}
+        # 1.4.30 (Philippe, 02/12 : « j'ai remis le lieu qui avait disparu ») : le lieu du plan suit aussi ; il n'a pas de colonne
+        # dans ce tableau et se perdait à chaque passage par cette page
+        meta = {k: pl.get(k) for k in ("hors_champ", "visibles_fixes", "enchainer_ia", "lien_pourquoi", "clef", "clef_pourquoi",
+                                       "lieu") if pl.get(k)}
         if pl.get("etat_depart") or pl.get("depart"):
             meta["depart"] = pl.get("etat_depart") or pl.get("depart")
         it.setData(Qt.UserRole, meta)
@@ -1446,8 +1455,7 @@ class DialogueAssistant(QDialog):
         hp.addLayout(vp, 1)
         self.vg_depart_pas = Vignette("", 150, "")
         self.vg_depart_pas.clic.connect(lambda ch: agrandir(self, ch))
-        hp.addWidget(self.vg_depart_pas)
-        v.addWidget(self.cadre_pas)
+        hp.addWidget(self.vg_depart_pas)                 # 1.4.30 : cette ligne reste au-dessus de la page, qui défile sans elle
         self.l_plans = QListWidget()
         self.l_plans.setWordWrap(True)
         self.l_plans.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
@@ -1664,6 +1672,12 @@ class DialogueAssistant(QDialog):
         elif e["quoi"] == "regarder":
             t = _("Plan {i} fabriqué : regardez-le. S'il vous convient, « ✓ Garder ce plan… » ; sinon « Une autre prise… » ou "
                   "« Modifier le texte du plan… ».", i=i + 1)
+            saut = float(plans[i].get("saut_debut") or 0)
+            if saut:
+                t += " " + _("Attention : son début saute à {s} s (le moteur n'est pas parti de l'image de départ). Le début est "
+                             "déjà réglé juste après, sous l'aperçu (« Garder de ») : changez-le si besoin.", s=f"{saut:.1f}".replace(".", ","))
+            if i > 0 and saut:
+                t += " " + _("Le raccord avec le plan {p} ne sera donc pas parfait : « Une autre prise… » est préférable.", p=i)
         else:
             t = _("Les {n} plans sont gardés : « Poser dans le film ». Pour passer d'un brouillon à la vraie qualité : « Tout "
                   "refaire avec un autre moteur… ».", n=n)
@@ -2584,6 +2598,10 @@ class DialogueAssistant(QDialog):
             if f and os.path.exists(f):
                 self.apercu.charger(f, video=True)
                 self.apercu.show()
+                saut = float(pl.get("saut_debut") or 0)
+                if PAP.actif(self.seq) and saut and not pl.get("garde"):      # 1.4.30 : le début qui saute est déjà écarté
+                    import math
+                    self.apercu.debut.setValue(min(math.ceil(saut * 10) / 10.0, max(0.0, self.apercu.duree - 0.6)))
             if hasattr(self, "c_prise"):
                 prises = self._prises(pl)
                 self.c_prise.blockSignals(True)
@@ -2667,7 +2685,9 @@ class DialogueAssistant(QDialog):
         self.apercu.arreter()
         pl = plans[i]
         if i + 1 >= n:
-            PAP.garder(self.seq, i)
+            source = pl.get("entier") if pl.get("entier") and os.path.exists(pl["entier"]) else pl.get("fichier")
+            debut = float(self.apercu.debut.value()) if getattr(self.apercu, "chemin", "") == source and not pl.get("garde") else 0.0
+            PAP.garder(self.seq, i, None, getattr(self, "_test_debut", debut))
             Q.enregistrer(self.seq)
             self._remplir_video()
             self._maj()
@@ -2690,9 +2710,14 @@ class DialogueAssistant(QDialog):
                 return
             k, cadrage = d.choix()
         seq = copy.deepcopy(self.seq)
+        # 1.4.30 : le début réglé sous l'aperçu (« Garder de ») est dans le plan gardé ; avant, il n'était repris nulle part
+        debut = 0.0
+        if getattr(self.apercu, "chemin", "") == source and not pl.get("garde"):
+            debut = float(self.apercu.debut.value())
+        debut = getattr(self, "_test_debut", debut)
 
         def travail(_t):
-            PAP.garder(seq, i, cands[k])
+            PAP.garder(seq, i, cands[k], debut)
             err = ""
             if cadrage:
                 try:
@@ -2897,6 +2922,8 @@ class DialogueAssistant(QDialog):
         self._remplir_video()
         seq = copy.deepcopy(self.seq)
 
+        sauts = {}                                       # 1.4.30 : plan → instant où son début saute
+
         def travail(t):
             pl = seq["plans"][i]
             if not pl.get("image"):
@@ -2910,6 +2937,8 @@ class DialogueAssistant(QDialog):
                 seq["plans"][j]["fichier"] = f
                 t.avancer(0.86 + 0.13 * k / len(groupe), _("relecture du plan {i}", i=j + 1))
                 verdict = None
+                if PAP.actif(seq):                       # 1.4.30 : le moteur est-il bien parti de l'image de départ ?
+                    sauts[j] = PAP.saut_au_debut(f)
                 if seq.get("relire"):
                     try:
                         from . import correcteur as C
@@ -2932,6 +2961,7 @@ class DialogueAssistant(QDialog):
             for j, f, verdict, g, defauts in r:
                 pl = self.seq["plans"][j]
                 pl["fichier"], pl["verdict"] = f, verdict
+                pl["saut_debut"] = sauts.get(j, 0.0)
                 self.seq["defauts"] = [d for d in self.seq.get("defauts") or [] if not (d["plan"] == j and d["source"] == "ia")] \
                     + defauts
                 if g:

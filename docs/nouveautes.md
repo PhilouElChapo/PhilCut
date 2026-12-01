@@ -4,7 +4,14 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.29 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.30 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.30
+- Le lieu de chaque plan ne se perd plus : il n'avait pas de colonne dans le tableau des plans et disparaissait a chaque passage par l'etape « 3. Les plans » (Philippe, 02/12 : « j'ai remis le lieu qui avait disparu »). Defaut ancien.
+- Construction pas a pas : quand le debut d'une video saute (le moteur n'est pas parti de l'image de depart), PhilCut le signale et regle deja le debut juste apres le saut, sous l'apercu ; on peut le changer.
+- Le debut regle sous l'apercu (« Garder de ») est maintenant dans le plan garde : avant, il n'etait repris nulle part quand la sequence etait posee dans le film.
+- Les boutons d'etape (« Fabriquer le plan N », « Garder ce plan… ») restent toujours visibles au-dessus de la page, qui defile sans eux.
+- Banc d'essai : le lieu des plans apres un passage par le tableau ; le debut qui saute, signale et coupe.
 
 ### 1.4.29
 - Un lieu choisi par l'utilisateur (bibliotheque, photo, image) n'est plus jamais retire ni remplace par une reponse de l'IA (demande en clair, redecoupage, IA locale). Nomme autrement (« bureau » pour « Bureau Phimax »), il est relie ; oublie, il est remis ; une creation a un seul lieu choisi y reste. Defaut vu par Philippe le 01/12 : le Bureau Phimax avait disparu de « 2. Qui et quoi » et Gemini inventait une autre piece a chaque image.

@@ -474,6 +474,35 @@ class TestPasAPas(unittest.TestCase):
         self.assertEqual(len(v.appels), 3)
         self.assertEqual(_defauts(seq), "")
 
+    def test_le_debut_qui_saute_est_signale_et_coupe(self):
+        """01/12 23h59 (Philippe) : la vidéo du plan 1 ne partait pas de l'image de départ ; en coupant le début à 0,3 s
+        elle était juste. « Il aurait été mieux de couper en automatique ou de le signaler. » Et la coupe du début, réglée
+        sous l'aperçu, doit être dans le plan gardé."""
+        from app import moteur
+        P, seq = self.P, self.seq
+        d = Q.dossier(seq)
+        saute = os.path.join(d, "saute.mp4")
+        moteur.lancer(["-f", "lavfi", "-i", "color=c=red:size=320x180:rate=24:duration=0.25", "-f", "lavfi", "-i",
+                       "testsrc2=size=320x180:rate=24:duration=1.5", "-filter_complex", "[0:v][1:v]concat=n=2:v=1[v]",
+                       "-map", "[v]", "-pix_fmt", "yuv420p", saute])
+        t = P.saut_au_debut(saute)
+        self.assertAlmostEqual(t, 0.25, delta=0.08, msg="le saut du début est trouvé")
+        lisse = os.path.join(d, "lisse.mp4")
+        moteur.lancer(["-f", "lavfi", "-i", "testsrc2=size=320x180:rate=24:duration=1.5", "-pix_fmt", "yuv420p", lisse])
+        self.assertEqual(P.saut_au_debut(lisse), 0.0, "une vidéo sans saut n'est pas coupée")
+        seq["plans"][0]["image"] = _png(os.path.join(d, "depart.png"), 320, 180)
+        seq["plans"][0]["fichier"] = saute
+        cands = P.dernieres_images(saute, d, "plan01")
+        P.garder(seq, 0, cands[-1], debut=0.3)
+        pl = seq["plans"][0]
+        self.assertEqual(pl["entier"], saute, "la vidéo entière reste")
+        self.assertAlmostEqual(moteur.sonder(pl["fichier"])["duree"], 1.75 - 0.3, delta=0.1)
+        premiere = moteur.image(pl["fichier"], 0.0, 160)
+        from PIL import Image
+        import io
+        r, v, b = Image.open(io.BytesIO(premiere) if isinstance(premiere, bytes) else premiere).convert("RGB").resize((1, 1)).getpixel((0, 0))
+        self.assertFalse(r > 180 and v < 80 and b < 80, "le morceau rouge du début est parti")
+
     def test_refaire_un_plan_au_milieu(self):
         P, seq = self.P, self.seq
         g, v = FauxGemini(), FausseVideo()
@@ -593,6 +622,12 @@ class TestPasAPasDansLAssistant(unittest.TestCase):
                 dl.moteur.setCurrentIndex(k)
                 dl.aller(D.P_PLANS)
                 self.assertTrue(dl.c_pas.isChecked(), "pas à pas par défaut")
+                # 02/12 00h07 (Philippe : « j'ai remis le lieu qui avait disparu ») : le lieu de chaque plan se perdait à
+                # chaque passage par le tableau des plans
+                dl._lire()
+                dl._remplir_plans()
+                dl._lire()
+                self.assertEqual([pl.get("lieu") for pl in dl.seq["plans"]], ["Bureau Phimax"] * 3)
                 dl.suivant()                                              # « Préparer les images »
                 self.assertTrue(attendre(lambda: dl.pages.currentIndex() == D.P_IMAGES and not dl._en_calcul()))
                 self.assertTrue(P.actif(dl.seq))
