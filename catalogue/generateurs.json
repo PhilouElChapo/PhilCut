@@ -1,5 +1,47 @@
 {
  "format": 1,
  "note": "Modeles de generation video ajoutes ou corriges sans reinstaller PhilCut (fournisseur google ou fal ; prix en $ par seconde, indicatif). Mis a jour avec la veille mensuelle.",
- "modeles": []
+ "modeles": [
+  {
+   "id": "seedance-25-flash",
+   "fournisseur": "fal",
+   "nom": "Seedance 2.5 Flash (fal)",
+   "modele": "bytedance/seedance-2.5/flash/text-to-video",
+   "modele_image": "bytedance/seedance-2.5/flash/image-to-video",
+   "prix_s": 0.3024,
+   "durees": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30
+   ],
+   "son_param": "generate_audio",
+   "note": "4-30 s · 720p",
+   "ajoute": "2026-12-01"
+  }
+ ],
+ "maj": "2026-12-01"
 }
