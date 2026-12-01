@@ -531,6 +531,35 @@ def appliquer(seq, analyse, image=None, image_cartes=None):
         persos.append(p)
     if "lieux" in analyse:                                  # 0.9.81 : les lieux (décor de l'image, photo, décrit, bibliothèque)
         anciens_l = {x["nom"].lower(): x for x in seq.get("lieux") or []}
+        if not analyse.get("_cartes"):
+            # 1.4.29 (Philippe, 01/12 : le Bureau Phimax de la bibliothèque avait disparu) : une réponse de l'IA ne retire ni
+            # ne remplace un lieu que l'utilisateur a choisi (bibliothèque, photo, image). Nommé autrement (« bureau »), il
+            # est relié ; oublié, il est remis. Seul l'utilisateur le retire, en retirant sa carte.
+            tenus = [x for x in seq.get("lieux") or [] if x.get("source") in ("bibliotheque", "photo", "image")
+                     or x.get("planche") or x.get("images")]
+            noms_tenus = [x["nom"] for x in tenus]
+            renommes, garde = {}, []
+            for a in analyse["lieux"]:
+                if a["nom"].lower() not in anciens_l and noms_tenus:
+                    proche = relier_noms([a["nom"]], noms_tenus)[0]
+                    if proche in noms_tenus:
+                        renommes[a["nom"].lower()] = proche
+                        a = dict(a, nom=proche, description=anciens_l[proche.lower()].get("description") or a.get("description", ""))
+                if a["nom"].lower() not in {x["nom"].lower() for x in garde}:
+                    garde.append(a)
+            for x in tenus:
+                if x["nom"].lower() not in {y["nom"].lower() for y in garde}:
+                    garde.append({"nom": x["nom"], "description": x.get("description", "")})
+            if len(tenus) == 1 and len(garde) > 1 and len(seq.get("lieux") or []) == 1:
+                # la création n'avait qu'un lieu, choisi par l'utilisateur : les plans y restent, l'IA n'en invente pas d'autre
+                for a in garde:
+                    if a["nom"] != tenus[0]["nom"]:
+                        renommes[a["nom"].lower()] = tenus[0]["nom"]
+                garde = [a for a in garde if a["nom"] == tenus[0]["nom"]]
+            analyse["lieux"] = garde
+            for pl in analyse.get("plans") or []:
+                if (pl.get("lieu") or "").lower() in renommes:
+                    pl["lieu"] = renommes[pl["lieu"].lower()]
         lieux = []
         for a in analyse["lieux"]:
             li = Q.lieu(a["nom"], a.get("description", ""))

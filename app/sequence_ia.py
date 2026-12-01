@@ -415,14 +415,23 @@ def lieu_du_plan(seq, pl):
     lieux = seq.get("lieux") or []
     if not lieux:
         return None
+
+    def photo(x):
+        return bool((x.get("planche") and os.path.exists(x["planche"])) or any(os.path.exists(i) for i in x.get("images") or []))
+    # 1.4.29 (Philippe, 01/12 : lieu ajouté mais « pas repris ») : un lieu inventé sans photo, laissé par l'IA à côté du lieu
+    # choisi, ne lui passe plus devant : le seul lieu qui a une photo gagne
+    seul = [x for x in lieux if photo(x)]
+    seul = seul[0] if len(seul) == 1 else None
     nom = (pl.get("lieu") or "").strip()
     if nom:
         from .assistant_creation import relier_noms
         n = (relier_noms([nom], [x["nom"] for x in lieux]) or [""])[0]
         li = next((x for x in lieux if x["nom"].lower() == n.lower()), None)
+        if li and not photo(li) and seul is not None and relier_noms([li["nom"]], [seul["nom"]])[0] == seul["nom"]:
+            return seul                              # « bureau » inventé et « Bureau Phimax » choisi : le même endroit
         if li:
             return li
-    return lieux[0] if len(lieux) == 1 else None
+    return lieux[0] if len(lieux) == 1 else seul
 
 
 def images_du_plan(seq, pl):
@@ -506,6 +515,11 @@ def image_depart(seq, i, params, moteur_image="gemini", precision=""):
         texte += (" The place reference image shows THE room or place of this shot: keep exactly its walls, materials, colours, "
                   "furniture, windows and layout; never design another room. If the framing must show a part that the "
                   "reference does not show (a door, a corner), extend the SAME room in the same style.")
+    if lieux and (rp or planches):                   # 1.4.29 (Philippe : « on réunit les choses, pas de notion de profondeur »)
+        texte += (" Stage the people INSIDE the place like a film still, not pasted on it: correct scale against the furniture "
+                  "and the doors at their distance from the camera, feet on the floor, coherent perspective, contact shadows, "
+                  "the light of the place on them. The camera stands where Camera says; nobody poses facing the camera unless "
+                  "Action says so.")
     if rp:
         texte += (" Outfits exactly as on the model sheets, full-body view: same garments (skirt stays a skirt, trousers stay "
                   "trousers), same colours, same shoes, same jewellery.")

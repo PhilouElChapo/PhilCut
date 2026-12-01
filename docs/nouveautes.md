@@ -4,7 +4,16 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.28 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.29 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.29
+- Un lieu choisi par l'utilisateur (bibliotheque, photo, image) n'est plus jamais retire ni remplace par une reponse de l'IA (demande en clair, redecoupage, IA locale). Nomme autrement (« bureau » pour « Bureau Phimax »), il est relie ; oublie, il est remis ; une creation a un seul lieu choisi y reste. Defaut vu par Philippe le 01/12 : le Bureau Phimax avait disparu de « 2. Qui et quoi » et Gemini inventait une autre piece a chaque image.
+- Sous l'image de depart, un avertissement orange quand aucune photo du lieu n'a ete envoyee.
+- Image de depart : la personne est mise en place DANS le lieu (echelle par rapport aux meubles, pieds au sol, perspective, ombres), au lieu d'etre posee devant, face camera.
+- Un lieu invente sans photo, laisse par l'IA a cote du lieu choisi (« bureau » et « Bureau Phimax »), ne lui passe plus devant : le lieu qui a une photo est pris, meme si le plan n'a pas de lieu ecrit.
+- « Ce qui ne va pas » ne montre plus les remarques de l'IA sur un plan qui n'a pas (ou plus) de video : elles venaient d'anciennes videos.
+- Fenetre « Sequence IA » (reglage a la main) : elle reste entiere dans l'ecran, boutons du bas compris.
+- Banc d'essai : 5 scenarios « lieu choisi jamais perdu », et les remarques perimees.
 
 ### 1.4.28
 - Image de depart : la fiche d'un personnage de la bibliotheque est enfin envoyee a Gemini. Elle etait ecartee a cause du nom de son fichier (« planche.png »), seules ses photos partaient, sans la tenue (defaut vu par Philippe le 01/12 : la jupe de la fiche devenue un pantalon). Ce defaut existait aussi avec l'ancienne methode.

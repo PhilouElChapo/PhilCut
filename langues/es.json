@@ -10190,5 +10190,8 @@
  "« Corriger le départ… » la refait avec elle.": "«Corregir el inicio…» la rehace con ella.",
  "L'image de départ du plan {n} a été faite sans la photo du lieu « {l} ».": "La imagen de inicio del plano {n} se hizo sin la foto del lugar «{l}».",
  "Envoyé à Gemini pour cette image : {l}.": "Enviado a Gemini para esta imagen: {l}.",
- "Rien n'a été envoyé à Gemini pour cette image : ni fiche ni photo du lieu.": "No se envió nada a Gemini para esta imagen: ni ficha ni foto del lugar."
+ "Rien n'a été envoyé à Gemini pour cette image : ni fiche ni photo du lieu.": "No se envió nada a Gemini para esta imagen: ni ficha ni foto del lugar.",
+ "Aucune photo du lieu n'a été envoyée : le décor de cette image est inventé. A « 2. Qui et quoi », ajoutez le lieu depuis la bibliothèque ou avec une photo, puis « Corriger le départ… ».": "No se envió ninguna foto del lugar: el decorado de esta imagen es inventado. En «2. Quién y qué», añada el lugar desde la biblioteca o con una foto, y luego «Corregir el inicio…».",
+ "Le lieu « {l} » n'a pas de photo : son décor sera inventé.": "El lugar «{l}» no tiene foto: su decorado será inventado.",
+ "A « 2. Qui et quoi », choisissez-le dans la bibliothèque ou donnez une photo.": "En «2. Quién y qué», elíjalo en la biblioteca o dé una foto."
 }

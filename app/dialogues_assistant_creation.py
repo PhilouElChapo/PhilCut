@@ -1171,7 +1171,7 @@ class DialogueAssistant(QDialog):
             plans = A.etat(self.seq)["plans"]
             for pl in plans:
                 pl["personnages"] = [noms[n.lower()] for n in pl["personnages"] if n.lower() in noms]
-        analyse = {"personnages": persos, "plans": plans}
+        analyse = {"personnages": persos, "plans": plans, "_cartes": True}      # 1.4.29 : ce sont les cartes de l'utilisateur
         if self.cartes:
             analyse["lieux"] = self._lire_lieux()
         A.appliquer(self.seq, analyse, self.image if self._suite() else None, self._image_cartes() if self._suite() else None)
@@ -2162,6 +2162,11 @@ class DialogueAssistant(QDialog):
                     lb.setText(lb.text() + "<br><span style='color:#9aa'>" + (
                         _("Envoyé à Gemini pour cette image : {l}.", l=", ".join(env)) if env else
                         _("Rien n'a été envoyé à Gemini pour cette image : ni fiche ni photo du lieu.")) + "</span>")
+                    noms_lieux = {x["nom"] for x in self.seq.get("lieux") or []}
+                    if not noms_lieux & set(env):            # 1.4.29 : sans photo du lieu, Gemini invente une autre pièce
+                        lb.setText(lb.text() + "<br><span style='color:#f5a524'>" + _(
+                            "Aucune photo du lieu n'a été envoyée : le décor de cette image est inventé. A « 2. Qui et quoi », "
+                            "ajoutez le lieu depuis la bibliothèque ou avec une photo, puis « Corriger le départ… ».") + "</span>")
                 g.addWidget(lb, ligne, 1)
                 if self._suite():
                     g.addWidget(self._aide(_("Image réelle : la fin du rush.")), ligne, 2)
@@ -2431,6 +2436,11 @@ class DialogueAssistant(QDialog):
         if not hasattr(self, "l_defauts"):
             return
         self.l_defauts.clear()
+        # 1.4.29 (Philippe, 01/12 : remarques sur le plan 1 et le plan 2 pendant la fabrication du plan 1) : une remarque de
+        # l'IA porte sur une vidéo ; quand le plan n'a plus de vidéo (à fabriquer, à refaire), elle n'a plus lieu d'être
+        plans = self.seq.get("plans") or []
+        self.seq["defauts"] = [d for d in self.seq.get("defauts") or [] if d.get("source") != "ia" or (
+            0 <= d.get("plan", -1) < len(plans) and plans[d["plan"]].get("fichier") and os.path.exists(plans[d["plan"]]["fichier"]))]
         for d in self.seq.get("defauts") or []:
             m, sec = divmod(d.get("t_seq", 0), 60)
             qui = _("IA") if d["source"] == "ia" else _("vous")

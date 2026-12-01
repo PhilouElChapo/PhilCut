@@ -75,6 +75,11 @@ def controler(seq):
         if pl.get("clef") and not pl.get("sans_fin") and pl.get("image_fin") is None and pl.get("images_ok"):
             out.append(_r(i, _("Le plan {n} demande une image clef qui n'est pas faite.", n=n),
                           _("« Préparer les images »."), grave=False))
+    for li in seq.get("lieux") or []:                # 1.4.29 : un lieu sans photo est inventé à chaque image
+        if not (li.get("planche") and os.path.exists(li["planche"])) and not any(
+                os.path.exists(x) for x in li.get("images") or []):
+            out.append(_r(None, _("Le lieu « {l} » n'a pas de photo : son décor sera inventé.", l=li["nom"]),
+                          _("A « 2. Qui et quoi », choisissez-le dans la bibliothèque ou donnez une photo."), grave=False))
     for r in A.relire_plans(seq):
         out.append(_r(r["plan"], _("Plan {n} : {p}.", n=r["plan"] + 1, p=r["probleme"]), _("« Corriger » sur la relecture.")))
     return out

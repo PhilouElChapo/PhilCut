@@ -32,6 +32,12 @@ AIDE_FLOW = _(
 
 
 class DialogueSequence(QDialog):
+    def showEvent(self, e):                          # 1.4.29 : la fenêtre reste entière dans l'écran (boutons du bas compris)
+        super().showEvent(e)
+        from PySide6.QtCore import QTimer
+        from .ecran import rentrer
+        QTimer.singleShot(0, lambda: rentrer(self))
+
     def __init__(self, ed, seq=None):
         super().__init__(ed)
         self.ed, self.params = ed, ed.params

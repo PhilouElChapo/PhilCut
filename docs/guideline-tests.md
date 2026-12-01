@@ -37,6 +37,7 @@ Avant de commencer : copier ces fichiers dans un dossier `PhilCut-tests` sur le 
   L'image de depart du plan 1 montre l'instant d'avant son action, et rien de ce que font les plans suivants (1.4.27).
   La fiche de chaque personne visible et la planche du lieu sont dans les references de toute image de depart composee,
   quel que soit le nom du fichier de la fiche ; une correction ne change que positions et poses (1.4.28).
+  Un lieu choisi par l'utilisateur ne peut etre retire ou remplace que par lui, jamais par une reponse de l'IA (1.4.29).
 
 ## T138 — 1.4.26 : construction pas a pas (une animation IA de plus de 5 s)
 

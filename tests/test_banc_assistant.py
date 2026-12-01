@@ -238,6 +238,66 @@ class TestControle(unittest.TestCase):
         self.assertIn("format 16:9", t)
 
 
+class TestLieuChoisiJamaisPerdu(unittest.TestCase):
+    """01/12 23h47 (Philippe) : le Bureau Phimax pris dans la bibliothèque n'était plus dans « 2. Qui et quoi » : une
+    réponse de l'IA (demande en clair, redécoupage, IA locale) qui le nommait autrement ou l'oubliait le remplaçait par un
+    lieu inventé, sans photo. Gemini dessinait alors une autre pièce à chaque image, quoi qu'on écrive."""
+
+    def setUp(self):
+        self.seq, self.params, self.planche_lieu, _p = _secretaire_pas_a_pas()
+
+    def _reponse(self, lieux, lieu_plan):
+        e = A.etat(self.seq)
+        e["lieux"] = lieux
+        for pl in e["plans"]:
+            pl["lieu"] = lieu_plan
+        A.appliquer(self.seq, A.lire_analyse(e))
+        return self.seq
+
+    def _phimax(self):
+        return next((x for x in self.seq["lieux"] if x["nom"] == "Bureau Phimax"), None)
+
+    def test_l_ia_le_nomme_autrement(self):
+        self._reponse([{"nom": "bureau", "description": "un bureau moderne et lumineux"}], "bureau")
+        li = self._phimax()
+        self.assertIsNotNone(li, "le lieu garde son nom")
+        self.assertEqual(li.get("planche"), self.planche_lieu, "et sa photo de la bibliothèque")
+        self.assertEqual(len(self.seq["lieux"]), 1, "pas de lieu inventé à côté")
+        for pl in self.seq["plans"]:
+            self.assertIs(Q.lieu_du_plan(self.seq, pl), li)
+
+    def test_l_ia_l_oublie(self):
+        self._reponse([{"nom": "Couloir", "description": "couloir d'entreprise"}], "Couloir")
+        self.assertIsNotNone(self._phimax(), "un lieu choisi par l'utilisateur n'est jamais retiré par l'IA")
+        self.assertEqual(self._phimax().get("planche"), self.planche_lieu)
+
+    def test_l_utilisateur_peut_le_retirer(self):
+        A.appliquer(self.seq, {"personnages": A.etat(self.seq)["personnages"], "plans": A.etat(self.seq)["plans"],
+                               "lieux": [], "_cartes": True})
+        self.assertEqual(self.seq["lieux"], [], "retirer la carte du lieu reste possible")
+
+    def test_un_doublon_invente_ne_cache_pas_le_lieu_choisi(self):
+        """01/12 23h52 : après l'ajout du Bureau Phimax, le lieu n'était « pas repris » : un « bureau » inventé par l'IA, sans
+        photo, restait à côté ; le plan (sans lieu, ou au lieu « bureau ») ne savait plus lequel prendre."""
+        vrai = self.seq["lieux"][0]
+        faux = Q.lieu("bureau", "un bureau moderne")
+        faux["source"] = "inventer"
+        self.seq["lieux"] = [faux, vrai]
+        for nom in ("", "bureau", "le bureau"):
+            self.seq["plans"][0]["lieu"] = nom
+            self.assertIs(Q.lieu_du_plan(self.seq, self.seq["plans"][0]), vrai, repr(nom))
+        g = FauxGemini()
+        with g.actif():
+            Q.preparer_images(self.seq, 0, self.params, ("depart",), "", force=True)
+        self.assertIn(self.planche_lieu, g.departs()[0]["refs"])
+
+    def test_un_lieu_sans_photo_est_signale(self):
+        self.seq["lieux"] = [Q.lieu("Bureau", "un bureau")]
+        self.seq["lieux"][0]["source"] = "inventer"
+        t = C.texte(C.controler(self.seq))
+        self.assertIn("n'a pas de photo", t)
+
+
 # ====================================================================== 1.4.26 : construction pas à pas
 class FausseVideo:
     """Remplace le moteur vidéo : rend une vraie petite vidéo (mire animée) et note chaque demande."""
@@ -364,6 +424,7 @@ class TestPasAPas(unittest.TestCase):
             self.assertIn("THE PLACE", a["legendes"][a["refs"].index(self.planche_lieu)])
             self.assertIn("OUTFIT", a["legendes"][a["refs"].index(self.planche_dir)])
             self.assertIn("same garments", a["texte"])
+            self.assertIn("not pasted on it", a["texte"], "la personne est mise en place dans le lieu, avec échelle et profondeur")
         t = g.departs()[-1]["texte"]
         self.assertIn("positions and poses only", t, "une correction ne change ni le lieu ni la tenue")
         self.assertEqual(self.seq["plans"][0]["depart_envoye"], ["Directrice", "Bureau Phimax"],
@@ -538,6 +599,13 @@ class TestPasAPasDansLAssistant(unittest.TestCase):
                 self.assertEqual(len(g.departs()), 1)
                 self.assertEqual(len(g.clefs()), 0)
                 self.assertIn("plan 1", dl.b_suiv.text())
+                # 01/12 23h52 : « Ce qui ne va pas » montrait des remarques d'anciennes vidéos (plan 1, plan 2) pendant la
+                # fabrication du plan 1 : une remarque de l'IA sur un plan sans vidéo n'a plus lieu d'être
+                dl.seq["defauts"] = [{"id": "a", "plan": 0, "source": "ia", "texte": "visage différent", "t_seq": 0},
+                                     {"id": "b", "plan": 1, "source": "ia", "texte": "visage différent", "t_seq": 5},
+                                     {"id": "c", "plan": 2, "source": "vous", "texte": "à moi", "t_seq": 9}]
+                dl._remplir_defauts()
+                self.assertEqual(dl.l_defauts.count(), 1, "seule la remarque de l'utilisateur reste")
                 dl.suivant()                                              # « fabriquer le plan 1 »
                 self.assertTrue(attendre(lambda: dl.pages.currentIndex() == D.P_VIDEO and not dl._en_calcul()
                                          and dl.seq["plans"][0].get("fichier")))
