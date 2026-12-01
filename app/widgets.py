@@ -808,9 +808,10 @@ def fenetre_de_travail(d, rouvrir=None):
         r.setToolTip(_("Ferme cette fenêtre en oubliant ce qui y est, et en ouvre une neuve"))
 
         def repartir():
-            if calcul_en_cours(d):
-                return
-            if travail_garde(d) and not getattr(d, "_test_oui", False):
+            if calcul_en_cours(d):                     # 1.4.21 (Philippe, 01/12 : « Repartir de zéro ne fonctionne pas »)
+                if not arreter_calcul(d, _("Repartir de zéro")):
+                    return
+            elif travail_garde(d) and not getattr(d, "_test_oui", False):
                 from PySide6.QtWidgets import QMessageBox
                 if QMessageBox.question(d, d.windowTitle(), _("Oublier ce qui est dans cette fenêtre et repartir de zéro ?")) \
                         != QMessageBox.Yes:
@@ -861,6 +862,27 @@ def _bouton_reduire(d):
         if calcul_en_cours(d):
             garder_calcul(d, True)
     d.finished.connect(fini)
+
+
+def arreter_calcul(dlg, quoi):
+    """Demande s'il faut arrêter le calcul en cours de la fenêtre ; s'il le faut, chaque tâche reçoit l'ordre d'arrêt (elle
+    s'arrête à la prochaine étape ; ce qui est déjà payé et fait reste gardé). Rend True si on continue."""
+    if not getattr(dlg, "_test_oui", False):
+        from PySide6.QtWidgets import QMessageBox
+        if QMessageBox.question(dlg, dlg.windowTitle(), _("Un calcul est en cours dans cette fenêtre. L'arrêter pour « {q} » ? "
+                                                          "Ce qui est déjà fait reste gardé.", q=quoi)) != QMessageBox.Yes:
+            return False
+    ts = list(getattr(dlg, "taches", None) or []) + list(getattr(dlg, "_taches", None) or [])
+    if getattr(dlg, "tache", None) is not None:
+        ts.append(dlg.tache)
+    for t in ts:
+        try:
+            t.arret = True
+        except (RuntimeError, AttributeError):
+            pass
+    if hasattr(dlg, "_realisateur_pause"):
+        dlg._realisateur_pause = True
+    return True
 
 
 def calcul_en_cours(dlg):

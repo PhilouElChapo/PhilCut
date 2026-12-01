@@ -10065,5 +10065,6 @@
  "Cette voix n'a pas encore d'extrait. Le fabriquer (une phrase dite) :": "Questa voce non ha ancora un estratto. Crearlo (una frase detta):",
  "Par le cloud (Gemini, environ {p} $)": "Tramite cloud (Gemini, circa {p} $)",
  "Le Drive n'a pas ouvert d'envoi par morceaux.": "Il Drive non ha aperto un invio a blocchi.",
- "plan de coupe que votre idée ne demandait pas": "inquadratura di stacco che la sua idea non chiedeva"
+ "plan de coupe que votre idée ne demandait pas": "inquadratura di stacco che la sua idea non chiedeva",
+ "Un calcul est en cours dans cette fenêtre. L'arrêter pour « {q} » ? Ce qui est déjà fait reste gardé.": "Un calcolo è in corso in questa finestra. Fermarlo per «{q}»? Ciò che è già fatto resta."
 }

@@ -1414,7 +1414,7 @@ class DialogueAssistant(QDialog):
     def _maj(self):
         calc = self._en_calcul()
         k = self.pages.currentIndex()
-        self.b_prec.setEnabled(k > P_IDEE and (not calc or k in (P_IMAGES, P_VIDEO)))
+        self.b_prec.setEnabled(k > P_IDEE)                # 1.4.21 : pendant un calcul, il propose de l'arrêter
         pret = True
         if k == P_VIDEO:
             pret = any(pl.get("fichier") and os.path.exists(pl["fichier"]) for pl in self.seq["plans"])
@@ -1455,8 +1455,12 @@ class DialogueAssistant(QDialog):
         if cible == k:
             return
         if self._en_calcul() and k in (P_QUI, P_PLANS):
-            self.etat.setText(_("L'assistant calcule : attendez la fin, ou « Réduire »."))
-            return
+            from .widgets import arreter_calcul           # 1.4.21 : revenir en arrière arrête le calcul, sur accord
+            if not arreter_calcul(self, _("Revenir en arrière")):
+                self.etat.setText(_("L'assistant calcule : attendez la fin, ou « Réduire »."))
+                return
+            self._realisateur_pause = True
+            self.tache = None
         if k in (P_QUI, P_PLANS) and not self._en_calcul():
             self._lire()
         if k in (P_M_DEROULE, P_M_PAROLES):
@@ -1473,8 +1477,13 @@ class DialogueAssistant(QDialog):
         self.aller(cible)
 
     def precedent(self):
-        self._realisateur_pause = True            # 0.9.98 : on revient en arrière : le Réalisateur attend
         k = self.pages.currentIndex()
+        if self._en_calcul() and k in (P_QUI, P_PLANS):
+            from .widgets import arreter_calcul
+            if not arreter_calcul(self, _("‹ Précédent")):
+                return
+            self.tache = None
+        self._realisateur_pause = True            # 0.9.98 : on revient en arrière : le Réalisateur attend
         if k in (P_QUI, P_PLANS):
             self._lire()
         if k in (P_M_DEROULE, P_M_PAROLES):

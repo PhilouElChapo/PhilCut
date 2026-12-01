@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.20 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.21 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.21
+- Pendant un calcul, « Repartir de zero », « ‹ Precedent » et le retour a une etape ne sont plus muets : PhilCut propose d'arreter le calcul (ce qui est deja fait reste garde), puis fait ce qui est demande.
 
 ### 1.4.20
 - Assistant de creation : fidele a l'idee. Autant de plans que de moments decrits, sans geste, vetement ni objet invente ; un plan de coupe n'est ajoute que si vous le demandez ou si la scene compte au moins quatre moments. La relecture automatique propose de retirer un plan de coupe que l'idee ne demandait pas (« Corriger »).

@@ -10065,5 +10065,6 @@
  "Cette voix n'a pas encore d'extrait. Le fabriquer (une phrase dite) :": "Diese Stimme hat noch keinen Ausschnitt. Erstellen (ein gesprochener Satz):",
  "Par le cloud (Gemini, environ {p} $)": "Über die Cloud (Gemini, etwa {p} $)",
  "Le Drive n'a pas ouvert d'envoi par morceaux.": "Das Drive hat keinen stückweisen Upload geöffnet.",
- "plan de coupe que votre idée ne demandait pas": "Zwischenschnitt, den Ihre Idee nicht verlangte"
+ "plan de coupe que votre idée ne demandait pas": "Zwischenschnitt, den Ihre Idee nicht verlangte",
+ "Un calcul est en cours dans cette fenêtre. L'arrêter pour « {q} » ? Ce qui est déjà fait reste gardé.": "In diesem Fenster läuft eine Berechnung. Für „{q}“ anhalten? Bereits Erledigtes bleibt erhalten."
 }

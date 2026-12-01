@@ -156,3 +156,23 @@ class TestFenetreDansEcran(unittest.TestCase):
         ecran.rentrer(d)
         self.assertGreaterEqual(d.frameGeometry().top(), dispo.top())
         d.hide()
+
+
+class TestArreterCalcul(unittest.TestCase):
+    def test_repartir_et_precedent_pendant_un_calcul(self):
+        from PySide6.QtWidgets import QDialog, QPushButton, QVBoxLayout
+        from app import widgets as W
+
+        class FausseTache:
+            arret = False
+
+            def isRunning(self):
+                return not self.arret
+        d = QDialog()
+        QVBoxLayout(d).addWidget(QPushButton("Fermer"))
+        rouverts = []
+        W.fenetre_de_travail(d, rouvrir=lambda: rouverts.append(1))
+        d.tache, d._test_oui = FausseTache(), True
+        d.b_repartir.click()
+        self.assertTrue(d.tache.arret)
+        self.assertEqual(rouverts, [1])
