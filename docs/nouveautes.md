@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.26 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.27 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.27
+- Construction pas a pas : l'image de depart du plan 1 montre l'instant d'AVANT l'action (defaut vu par Philippe le 01/12 : le plan disait « entre dans le bureau » et l'image la montrait deja assise, ordinateur ouvert). Sans etat de depart ecrit, la consigne dit que rien de l'action n'a commence, et que rien de ce que font les plans suivants n'est deja visible (objet encore ferme, personne pas encore arrivee).
+- La page de l'image de depart dit ce qu'on cherche ; l'aide de « 3. Les plans » ne parle plus d'une image de depart par scene quand la construction pas a pas est cochee.
+- Banc d'essai : scenario « le depart du plan 1 montre l'instant d'avant ».
 
 ### 1.4.26
 - Assistant video : CONSTRUCTION PAS A PAS (idee de Philippe, 01/12). Une seule image est preparee avant la video : le depart du plan 1. On fabrique un plan, on le regarde, on le garde : PhilCut montre ses quatre dernieres images et dit ce qu'on cherche (visages nets, geste fini, lieu et tenues justes) ; l'image choisie termine le plan (la video est coupee exactement dessus) et devient la premiere image du plan suivant. Plus aucune image de depart ou de fin inventee a l'avance : ni faux lieu, ni objet disparu, ni personne en double.

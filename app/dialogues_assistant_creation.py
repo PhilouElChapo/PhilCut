@@ -914,12 +914,14 @@ class DialogueAssistant(QDialog):
         w = QWidget()
         v = QVBoxLayout(w)
         v.addWidget(self._titre(_("Voici les plans, montés comme au cinéma")))
-        v.addWidget(self._aide(_("Chaque ligne est un plan de 5 à 8 s, joué d'une traite ; au plus deux visages de face, et des plans "
+        self.l_aide_plans = self._aide(_("Chaque ligne est un plan de 5 à 8 s, joué d'une traite ; au plus deux visages de face, et des plans "
                                  "de coupe sans visage (mains, pieds, porte, roue) qui cachent les raccords. Corrigez le texte, "
                                  "qui on voit (noms séparés par une virgule ; vide = personne, seulement le décor ou un objet), le "
                                  "cadrage, la durée ou qui est de face. Les personnes qui ne sont plus visibles (dans la voiture, sorties) ne "
                                  "reviennent pas : survolez « Qui » pour voir où elles sont. Chaque scène part de sa propre image "
-                                 "de départ, que vous validez à l'étape suivante.")))
+                                 "de départ, que vous validez à l'étape suivante."))
+        self._aide_plans_avant = self.l_aide_plans.text()
+        v.addWidget(self.l_aide_plans)
         self.t_plans = QTableWidget(0, 5)
         self.t_plans.setHorizontalHeaderLabels([_("Ce qu'on voit"), _("Qui"), _("Cadrage"), _("Durée (s)"), _("De face")])
         self.t_plans.horizontalHeaderItem(4).setToolTip(_("Au plus deux personnes vues de face ; les autres sont de dos ou de loin. "
@@ -996,7 +998,18 @@ class DialogueAssistant(QDialog):
             return False
         return bool(self.params.get("assistant_pas_a_pas", not os.environ.get("PHILCUT_TESTS")))
 
+    def _maj_aide_plans(self):
+        """1.4.27 : en construction pas à pas, l'aide de cette page ne parle plus d'images de départ par scène."""
+        if not hasattr(self, "l_aide_plans") or not hasattr(self, "c_pas"):
+            return
+        self.l_aide_plans.setText(_(
+            "Chaque ligne est un plan de 5 à 8 s, joué d'une traite, dans l'ordre du temps. Corrigez le texte, qui on voit (noms "
+            "séparés par une virgule ; vide = personne, seulement le décor ou un objet), le cadrage, la durée ou qui est de face. "
+            "Seule l'image de départ du plan 1 est préparée : chaque plan suivant partira de la dernière image du plan d'avant, "
+            "que vous choisirez après l'avoir regardé.") if self.c_pas.isChecked() else self._aide_plans_avant)
+
     def _pas_change(self, on):
+        self._maj_aide_plans()
         self._lire()
         PAP.activer(self.seq, bool(on))
         Q.enregistrer(self.seq)
@@ -1046,6 +1059,7 @@ class DialogueAssistant(QDialog):
         t.resizeRowsToContents()
         if hasattr(self, "c_pas"):
             self.c_pas.setChecked(self._pas_voulu())
+            self._maj_aide_plans()
         self._maj_releve()
 
     def _maj_releve(self):
@@ -2125,7 +2139,10 @@ class DialogueAssistant(QDialog):
             ligne += 1
             g.addWidget(self._aide(_("Construction pas à pas : seule cette image est préparée avant la vidéo. Chaque plan "
                                      "suivant partira de la dernière image du plan d'avant, que vous choisirez après l'avoir "
-                                     "regardé : rien n'est inventé à l'avance.")), ligne, 0, 1, 3)
+                                     "regardé : rien n'est inventé à l'avance.") + " " + _(
+                "Ce qu'on cherche : l'instant d'AVANT l'action du plan 1 (la personne pas encore arrivée, l'objet pas encore "
+                "ouvert), dans le bon lieu, avec la bonne tenue. Sinon « Corriger le départ… » et décrivez ce début.")),
+                        ligne, 0, 1, 3)
             ligne += 1
             for i, pl in enumerate(self.seq["plans"]):
                 lb = QLabel(_("<b>Plan {i}</b> ({d} s) : {a}", i=i + 1, d=pl.get("duree"), a=pl.get("action", "")))

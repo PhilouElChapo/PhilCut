@@ -322,6 +322,28 @@ class TestPasAPas(unittest.TestCase):
         self.assertTrue(all(not pl.get("image") for pl in self.seq["plans"][1:]))
         self.assertEqual(_defauts(self.seq), "")
 
+    def test_le_depart_du_plan_1_montre_l_instant_d_avant(self):
+        """01/12 23h23 (Philippe) : le plan 1 dit « entre dans le bureau et va jusqu'à son bureau » et l'image de départ la
+        montrait déjà au bureau, ordinateur ouvert. Sans état de départ écrit, l'image doit montrer l'instant d'AVANT
+        l'action, et rien de ce que font les plans suivants."""
+        self.assertFalse(self.seq["plans"][0].get("etat_depart"), "le cas de l'IA locale : pas d'état de départ")
+        g = FauxGemini()
+        with g.actif():
+            A.preparer(self.seq, self.params)
+        t = g.departs()[0]["texte"]
+        self.assertIn("BEFORE THE ACTION BEGINS", t)
+        self.assertIn("still at the entrance", t)
+        self.assertIn("LATER in the sequence", t, "ce que font les plans suivants n'est pas encore arrivé")
+        self.assertIn("ouvre son ordinateur", t)
+        # avec un état de départ écrit, c'est lui qui décide
+        seq2, params, *_r = _secretaire_pas_a_pas()
+        self.P.activer(seq2)
+        seq2["plans"][0]["etat_depart"] = "Directrice est à la porte du bureau."
+        g2 = FauxGemini()
+        with g2.actif():
+            A.preparer(seq2, params)
+        self.assertIn("à la porte", g2.departs()[0]["texte"])
+
     def test_la_fin_d_un_plan_est_le_depart_du_suivant(self):
         P, seq = self.P, self.seq
         g, v = FauxGemini(), FausseVideo()

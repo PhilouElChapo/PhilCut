@@ -439,6 +439,15 @@ def images_du_plan(seq, pl):
     return out[:4]
 
 
+# 1.4.27 (Philippe, 01/12 : « la directrice est déjà derrière l'écran ») : sans état de départ écrit, l'image de départ était
+# composée d'après l'action du plan et montrait donc l'action en cours, voire finie.
+AVANT_L_ACTION = (" THE IMAGE SHOWS THE VERY FIRST INSTANT of the shot, BEFORE THE ACTION BEGINS: nothing described in Action has "
+                  "happened yet. If the Action says that someone enters, arrives or walks to a place, that person is still at the "
+                  "entrance, in the doorway, far from the destination. If it says that someone sits down, stands up, opens, "
+                  "takes, picks up or switches on something, that person has not done it yet and the object is still closed, "
+                  "untouched, at its place.")
+
+
 def image_depart(seq, i, params, moteur_image="gemini", precision=""):
     """Image de départ du plan i, composée à partir des images de référence (Gemini : personnages et lieu réunis ;
     IA de ce poste : image du lieu retravaillée). Renvoie le chemin, ou "" s'il n'y a rien pour la composer."""
@@ -459,8 +468,13 @@ def image_depart(seq, i, params, moteur_image="gemini", precision=""):
     etat = pl.get("etat_depart") or ""
     texte = consigne(seq, pl, params) + (
         (" THE IMAGE SHOWS THE VERY FIRST INSTANT of the shot, before anything described in Action has happened: "
-         + _anglais(etat, True).rstrip(".") + ".") if etat else "") + (
+         + _anglais(etat, True).rstrip(".") + ".") if etat else AVANT_L_ACTION) + (
         (" Precisely, at the start: " + _anglais(precision, True)) if precision else "")
+    if seq.get("pas_a_pas"):                         # 1.4.27 : rien de ce que font les plans suivants n'est déjà arrivé
+        suite = [(x.get("action") or "").strip() for x in seq["plans"][i + 1:i + 4] if (x.get("action") or "").strip()]
+        if suite:
+            texte += (" This happens only LATER in the sequence and must NOT be visible yet (objects still closed, untouched, "
+                      "at their place; nobody already seated or arrived): " + " / ".join(_anglais(x, True) for x in suite) + ".")
     if i > 0 and seq.get("mode") == "scenes":        # même décor, même lumière que la scène d'avant
         avp = seq["plans"][i - 1]
         av = avp.get("image_fin") if avp.get("image_fin") and not avp.get("sans_fin") else avp.get("image")

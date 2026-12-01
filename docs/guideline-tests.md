@@ -34,6 +34,7 @@ Avant de commencer : copier ces fichiers dans un dossier `PhilCut-tests` sur le 
 - Construction pas a pas (1.4.26) : une seule image composee avant la video (depart du plan 1) ; un plan ne part que si
   celui d'avant est garde ; son depart est l'image choisie a la fin du plan d'avant ; la planche du lieu et la fiche de
   chaque personne restent dans les references d'un depart recadre ; refaire un plan defait les suivants sans rien perdre.
+  L'image de depart du plan 1 montre l'instant d'avant son action, et rien de ce que font les plans suivants (1.4.27).
 
 ## T138 — 1.4.26 : construction pas a pas (une animation IA de plus de 5 s)
 
