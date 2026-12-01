@@ -128,3 +128,26 @@ class TestDialogueFormat(unittest.TestCase):
         self.assertEqual(dl.seq["plans"][1]["image"], "")
         self.assertTrue(dl.seq["plans"][0]["image"].endswith("depart.png"))
         dl.hide()
+
+
+class TestCoupesInventees(unittest.TestCase):
+    def test_idee_simple(self):
+        s = Q.nouvelle("16:9")
+        s["histoire"] = ("Secrétaire Phimax entre dans le bureau et va jusqu'à son bureau. Elle s'assoit et ouvre son ordinateur. "
+                         "Puis elle lève les yeux vers la caméra et sourit.")
+        s["plans"] = [{"action": "Elle traverse.", "personnages": ["S"], "duree": 7},
+                      {"action": "Les escarpins avancent.", "personnages": ["S"], "coupe": True, "duree": 4},
+                      {"action": "Elle s'assoit.", "personnages": ["S"], "duree": 6},
+                      {"action": "Les mains ouvrent l'ordinateur.", "personnages": ["S"], "coupe": True, "duree": 4},
+                      {"action": "Elle sourit.", "personnages": ["S"], "duree": 6}]
+        r = [x for x in A.relire_plans(s) if x["correction"].get("_retirer")]
+        self.assertEqual([x["plan"] for x in r], [1, 3])
+        A.corriger_plans(s, r)
+        self.assertEqual(len(s["plans"]), 3)
+        self.assertIn("FIDELE A L'IDEE", A.CONSIGNE_ANALYSE)
+
+    def test_coupe_demandee_gardee(self):
+        s = Q.nouvelle("16:9")
+        s["histoire"] = "Il serre la main. Un gros plan sur les mains."
+        s["plans"] = [{"action": "x", "personnages": [], "coupe": True, "duree": 4}]
+        self.assertFalse([x for x in A.relire_plans(s) if x["correction"].get("_retirer")])

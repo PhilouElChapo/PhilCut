@@ -55,6 +55,9 @@ Règles impératives :
 - AU PLUS DEUX VISAGES par plan : « visages » liste les personnes dont on voit le visage (0, 1 ou 2). Les autres personnes
   du plan (dans « personnages ») sont vues de dos, de loin ou en amorce floue, jamais de face. Pour un moment à quatre
   personnes, fais deux plans (un champ, un contrechamp) ou cadre deux visages et garde les autres de dos.
+- FIDELE A L'IDEE (1.4.20, Philippe le 01/12 : « on a fait simple et le réalisateur fait compliqué ») : autant de plans que
+  de moments décrits par l'utilisateur, pas plus ; n'invente ni plan, ni geste, ni vêtement, ni objet qu'il n'a pas dits.
+  Un plan de coupe n'est ajouté QUE si l'utilisateur en parle, ou si la scène décrite compte au moins quatre moments.
 - DES PLANS DE COUPE : entre deux plans à visages, ajoute quand c'est utile un plan de coupe de 4 à 5 s, SANS AUCUN
   VISAGE (« coupe »: true, « visages » vide) : deux mains qui se serrent, des pieds sur les marches, une main sur la
   rampe, la porte qui se ferme, une roue, un réacteur, un détail du décor. Il fait avancer l'histoire et cache les
@@ -616,7 +619,23 @@ def relire_plans(seq):
         elif len(pl.get("visages") or []) > 2:
             out.append({"plan": i, "probleme": _("plus de deux visages de face"), "correction": {"visages": pl["visages"][:2]}})
     out += _relire_presences(seq)
+    out += _relire_coupes_inventees(seq)
     return out
+
+
+COUPE_DEMANDEE = r"\b(plans? de coupe|gros plans?|détails?|insert)\b"
+
+
+def _relire_coupes_inventees(seq):
+    """1.4.20 : des plans de coupe que l'idée ne demandait pas (« Les escarpins… avancent… ») sont proposés au retrait
+    quand l'idée tient en moins de quatre moments."""
+    import re
+    idee = seq.get("histoire") or seq.get("idee") or ""
+    plans = seq.get("plans") or []
+    if not idee or re.search(COUPE_DEMANDEE, idee, re.I) or len(_phrases(idee)) >= 4:
+        return []
+    return [{"plan": i, "probleme": _("plan de coupe que votre idée ne demandait pas"), "correction": {"_retirer": True}}
+            for i, pl in enumerate(plans) if pl.get("coupe")]
 
 
 ENTREE = r"\b(mont(e|ent)|entr(e|ent)|embarqu(e|ent)|s'install(e|ent))\b[^.]*\b(dans|à bord)\b"
@@ -664,6 +683,13 @@ def corriger_plans(seq, releves):
         for k, v in r["correction"].items():
             if not k.startswith("_"):
                 pl[k] = v
+    for r in sorted((r for r in releves if r["correction"].get("_retirer")), key=lambda r: -r["plan"]):
+        if 0 <= r["plan"] < len(seq["plans"]):           # 1.4.20 : plan inventé retiré (avant les déplacements)
+            seq["plans"].pop(r["plan"])
+            if r["plan"] < len(seq["plans"]):
+                seq["plans"][r["plan"]]["enchainer"] = seq["plans"][r["plan"]]["enchainer_ia"] = False
+    if any(r["correction"].get("_retirer") for r in releves):  # les numéros ont changé : l'ordre sera revu à la relecture
+        releves = []
     for r in sorted((r for r in releves if r["correction"].get("_avant") and r["plan"] > 0), key=lambda r: -r["plan"]):
         pl = seq["plans"].pop(r["plan"])            # 1.4.6 : le plan passe avant celui où les personnes sont entrées
         pl["enchainer"] = pl["enchainer_ia"] = False

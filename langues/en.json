@@ -10073,5 +10073,6 @@
  "La voix dit une phrase…": "The voice says a sentence…",
  "Cette voix n'a pas encore d'extrait. Le fabriquer (une phrase dite) :": "This voice has no clip yet. Make it (one spoken sentence):",
  "Par le cloud (Gemini, environ {p} $)": "In the cloud (Gemini, about ${p})",
- "Le Drive n'a pas ouvert d'envoi par morceaux.": "The Drive did not open a chunked upload."
+ "Le Drive n'a pas ouvert d'envoi par morceaux.": "The Drive did not open a chunked upload.",
+ "plan de coupe que votre idée ne demandait pas": "cutaway shot your idea did not ask for"
 }
