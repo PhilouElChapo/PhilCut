@@ -445,11 +445,17 @@ def image_depart(seq, i, params, moteur_image="gemini", precision=""):
     pl = seq["plans"][i]
     rp = [(n, im) for n, im in references_du_plan(seq, pl) if "planche_" in os.path.basename(im[0])]
     planches = [im[0] for _n, im in rp]
-    lieux = [x for x in images_du_plan(seq, pl) if x not in planches]
+    # 1.4.25 (banc d'essai ; Philippe, 01/12 : plans 2 et 3 hors du Bureau Phimax) : le décor ne vient QUE du lieu ; avant,
+    # les photos des personnes passaient avant lui et la limite de 4 images faisait sauter la planche du lieu
+    li = lieu_du_plan(seq, pl)
+    lieux = [x for x in ([li.get("planche")] if li else []) + list((li or {}).get("images") or [])
+             if x and os.path.exists(x) and x not in planches]
     if len(planches) > 2:                            # 1.3.3 : toutes les fiches sur une seule image (voir casting)
         c = casting(rp, os.path.join(dossier(seq), f"plan{i + 1:02d}_casting.png"))
         planches = [c] if c else planches
-    refs = (planches + lieux)[:4]
+    if not planches:                                 # pas de fiche : les images des personnes servent
+        planches = [x for x in images_du_plan(seq, pl) if x not in lieux][:2]
+    refs = (planches[:3] + lieux[:1] + planches[3:] + lieux[1:])[:4]
     etat = pl.get("etat_depart") or ""
     texte = consigne(seq, pl, params) + (
         (" THE IMAGE SHOWS THE VERY FIRST INSTANT of the shot, before anything described in Action has happened: "
@@ -459,8 +465,7 @@ def image_depart(seq, i, params, moteur_image="gemini", precision=""):
         avp = seq["plans"][i - 1]
         av = avp.get("image_fin") if avp.get("image_fin") and not avp.get("sans_fin") else avp.get("image")
         if av and os.path.exists(av) and av not in lieux and av not in planches:
-            lieux = [av] + lieux
-            refs = (planches + lieux)[:4]
+            refs = (planches[:2] + lieux[:1] + [av] + planches[2:] + lieux[1:])[:4]      # le lieu reste toujours
             texte += " Same place, same light and same outfits as the previous scene (the reference photo of the place)."
     sortie = os.path.join(dossier(seq), f"plan{i + 1:02d}_depart_{int(time.time() * 1000) % 10 ** 9}.png")
     if moteur_image == "gemini":
@@ -790,7 +795,9 @@ def image_arrivee(seq, i, params, depart=None, precision=""):
     fiches = [x for _n, im in rp for x in im[:1]]
     if not (depart and os.path.exists(depart)):
         depart = image_connue_avant(seq, i)          # 0.9.87 : image clef : la dernière image réelle connue sert de décor
-    lieux = [x for x in images_du_plan(seq, pl) if x not in fiches and x != depart]
+    li = lieu_du_plan(seq, pl)                       # 1.4.25 : le décor ne vient que du lieu (pas des photos des personnes)
+    lieux = [x for x in ([li.get("planche")] if li else []) + list((li or {}).get("images") or [])
+             if x and os.path.exists(x) and x not in fiches and x != depart]
     fin = (seq.get("raccord") or {}).get("image_fin")
     if len(fiches) > 2:                              # 1.3.3 : toutes les fiches sur une seule image, aucune n'est perdue
         planche = casting(rp, os.path.join(dossier(seq), f"plan{i + 1:02d}_casting.png"))

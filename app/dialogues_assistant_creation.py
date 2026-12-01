@@ -2323,7 +2323,32 @@ class DialogueAssistant(QDialog):
         self.apercu.show()
         self.etat.setText(_("Plan {i} : prise {n} choisie ; c'est elle qui sera posée dans le film.", i=r + 1, n=k + 1))
 
+    def controle_avant_paiement(self):
+        """1.4.25 : les règles du banc d'essai vérifiées sur cette création avant de payer ; True = on peut fabriquer."""
+        from . import controle as C
+        rel = C.graves(self.seq)
+        if not rel:
+            return True
+        if getattr(self, "_test_controle", None) is not None:
+            return self._test_controle
+        if getattr(self, "_test_oui", None) is not None or os.environ.get("PHILCUT_TESTS"):
+            self.etat.setText(C.texte(rel[:3]))
+            return True
+        m = QMessageBox(self)
+        m.setWindowTitle(_("Contrôle avant de payer"))
+        m.setText(_("Avant de payer la vidéo, PhilCut a vérifié la création. A corriger :") + "\n\n" + C.texte(rel[:8]))
+        b_corr = m.addButton(_("Corriger d'abord"), QMessageBox.AcceptRole)
+        m.addButton(_("Fabriquer quand même"), QMessageBox.DestructiveRole)
+        m.setDefaultButton(b_corr)
+        m.exec()
+        if m.clickedButton() is b_corr:
+            self.etat.setText(_("A corriger avant de payer : ") + rel[0]["texte"] + " " + rel[0]["quoi"])
+            return False
+        return True
+
     def fabriquer(self):
+        if not self.controle_avant_paiement():
+            return
         self.file = [i for i, pl in enumerate(self.seq["plans"]) if not (pl.get("fichier") and os.path.exists(pl["fichier"]))]
         if self.file and "relire" not in self.seq:
             # 0.9.98 : la relecture de chaque plan par l'IA est proposée (pas d'office), une fois par création

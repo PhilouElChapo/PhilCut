@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.24 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.25 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.25
+- Fiabilite (nouveautes gelees) : banc d'essai de l'assistant video (scenarios complets joues a chaque version, IA simulee) et controle avant de payer : juste avant « Fabriquer la video », PhilCut verifie format, lieu de chaque plan, cartes et tenues, visages, ordre et presences ; un defaut grave est dit en clair avec quoi faire (« Corriger d'abord » ou « Fabriquer quand meme »).
+- Corrige grace au banc : la planche du lieu pouvait sauter des images de depart et des images clefs (limite de 4 images, les photos des personnes passaient avant) : c'est la cause du bureau change aux plans 2 et 3 ; le lieu d'un plan ecrit autrement (« la cuisine ») n'est plus perdu a la lecture ; un objet cite par un plan sans carte en recoit une ; « discutent avec des passagers » : seuls les passagers sont retires.
 
 ### 1.4.24
 - Assistant de creation : le lieu choisi (sa planche) sert a tous les plans, meme quand un plan l'ecrit autrement (« bureau » pour « Bureau Phimax ») ou ne le nomme pas ; avant, ces plans etaient dessines dans un decor invente.

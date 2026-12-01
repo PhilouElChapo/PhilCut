@@ -23,6 +23,21 @@ Avant de commencer : copier ces fichiers dans un dossier `PhilCut-tests` sur le 
 4. Faire échouer volontairement NVENC (encodeur absent sur un autre poste) : PhilCut retombe sur x264 et le note dans le journal.
 5. « Déposer sur le Drive » après export : le fichier arrive dans `PhilCut/Exports` de l'emplacement de synchro.
 
+## BANC D'ESSAI — regle depuis la 1.4.25 (decidee avec Philippe le 01/12)
+
+- Nouveautes gelees tant que l'assistant video ne passe pas le banc (tests/test_banc_assistant.py).
+- Chaque defaut trouve par Philippe devient un scenario du banc AVANT sa correction : il ne doit jamais revenir.
+- Regles toujours vraies, verifiees par le banc et par le controle avant paiement (app/controle.py) : format des rushes,
+  lieu repris a chaque plan (planche du lieu dans les references de chaque image), une carte par nom cite, tenue de la
+  fiche, au plus deux visages, aucune personne sans fiche, aucun plan non demande, presence continue, ordre du temps,
+  boutons actifs pendant un calcul.
+
+## T137 — 1.4.25 : controle avant de payer
+
+1. Assistant video, plans prets ; retirer le lieu d'un plan quand la creation a deux lieux.
+2. « Tout me convient : fabriquer la video » : la fenetre « Controle avant de payer » liste le defaut et quoi faire.
+3. « Corriger d'abord » : rien n'est lance ; « Fabriquer quand meme » : la fabrication part.
+
 ## T136 — 1.4.2 : multicaméra
 
 1. Importez 2 à 4 vidéos d'un même vol (GoPro, téléphone, lunettes). Ctrl-clic sur elles, clic droit › « Synchroniser en multicaméra ».

@@ -198,8 +198,22 @@ def lire_analyse(d):
             duree = int(round(float(pl.get("duree") or Q.DUREE_PLAN)))
         except (TypeError, ValueError):
             duree = Q.DUREE_PLAN
-        noms = [n for n in (_texte(x, 40) for x in (pl.get("personnages") or []) if x) if n.lower() in vus]
+        noms = []
+        for n in (_texte(x, 40) for x in (pl.get("personnages") or []) if x):
+            if n.lower() in vus:
+                noms.append(n)
+            elif relier_noms([n], [x["nom"] for x in persos])[0].lower() in vus:
+                noms.append(relier_noms([n], [x["nom"] for x in persos])[0])
+            elif len(persos) < 8 and not re.search(FIGURANTS, n, re.I):
+                # 1.4.25 (banc d'essai) : un nom cité par un plan sans carte (l'ordinateur portable, IA locale) en reçoit une ;
+                # jamais une foule (agents, passagers : le moteur les inventerait)
+                vus.add(n.lower())
+                persos.append({"nom": n, "genre": "personne" if re.search(PERSONNES, n, re.I) else "objet", "sur_image": False,
+                               "position": "", "description": n, "style": "", "boite": None})
+                noms.append(n)
         lieu = _texte(pl.get("lieu"), 40)
+        if lieu and lieu.lower() not in vus_l and lieux:   # 1.4.25 : « la cuisine » pour « Cuisine » : relié, pas perdu
+            lieu = relier_noms([lieu], [x["nom"] for x in lieux])[0]
         plans.append({"action": _texte(pl.get("action"), 700), "personnages": noms, "duree": max(3, min(15, duree)),
                       "depart": _texte(pl.get("depart"), 400), "coupe": bool(pl.get("coupe")),
                       "visages": [n for n in (_texte(x, 40) for x in (pl.get("visages") or []) if x) if n.lower() in vus][:2],
@@ -208,6 +222,10 @@ def lire_analyse(d):
                       "hors_champ": _texte(pl.get("hors_champ"), 200), "visibles_fixes": True,
                       "clef": bool(pl.get("image_clef")), "clef_pourquoi": _texte(pl.get("pourquoi_clef"), 160)})
     return {"personnages": persos, "lieux": lieux, "plans": plans, "remarques": _texte(d.get("remarques") or d.get("message"), 300)}
+
+
+PERSONNES = (r"\b(homme|femme|fille|garçon|enfant|monsieur|madame|pilote|hôtesse|secrétaire|directeur|directrice|chanteu[rs]e?|"
+             r"musicien(ne)?|ami(e)?|mère|père|frère|sœur|soeur)s?\b")
 
 
 def lire_boite(b):
@@ -614,9 +632,16 @@ def relire_plans(seq):
     for i, pl in enumerate(seq.get("plans") or []):
         action = pl.get("action", "")
         phrases = _phrases(action)
-        garde = [ph for ph in phrases
-                 if not (re.search(FIGURANTS, ph, re.I) and not any(n.split()[-1] in ph.lower() for n in noms))]
-        if garde and len(garde) < len(phrases):
+        garde = []
+        for ph in phrases:
+            if not re.search(FIGURANTS, ph, re.I):
+                garde.append(ph)
+            elif any(n.split()[-1] in ph.lower() for n in noms):
+                # 1.4.25 (banc d'essai) : « Ana et Bob discutent avec des passagers » : les passagers seuls sont retirés
+                ph2 = re.sub(r"\s*,?\s*\b(avec|et|devant|parmi|entourée?s? de|au milieu de|près de|face à)\s+(des|les|la|le|une|"
+                             r"un|quelques|d'autres|plusieurs)\s+" + FIGURANTS, "", ph, flags=re.I).strip()
+                garde.append(ph2 if ph2 and not re.search(FIGURANTS, ph2, re.I) else ph)
+        if garde and (len(garde) < len(phrases) or garde != phrases):
             out.append({"plan": i, "probleme": _("des personnes sans fiche (le moteur les inventerait)"),
                         "correction": {"action": " ".join(garde)}})
             action = " ".join(garde)

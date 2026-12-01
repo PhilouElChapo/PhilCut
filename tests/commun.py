@@ -11,6 +11,7 @@ os.environ.setdefault("PHILCUT_PREPARATION", "0")        # ni préparation autom
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RACINE)
 # donnees dans un dossier jetable : les tests ne touchent jamais aux vrais reglages
+os.environ["PHILCUT_TESTS"] = "1"
 os.environ["APPDATA"] = tempfile.mkdtemp(prefix="philcut-tests-")
 os.environ["HOME"] = os.environ["APPDATA"]
 os.environ["XDG_CONFIG_HOME"] = os.environ["APPDATA"]
