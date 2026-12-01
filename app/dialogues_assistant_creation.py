@@ -1522,7 +1522,10 @@ class DialogueAssistant(QDialog):
         self._vues = getattr(self, "_vues", set()) | {k}
         self.fil.setText("   ›   ".join(f"<b>{e}</b>" if p == k else (f"<a href='{p}'>{e}</a>" if p in self._vues else e)
                                         for p, e in etapes))
-        self.b_suiv.setText(_("Tout me convient : fabriquer le plan 1 ›") if k == P_IMAGES and PAP.actif(self.seq)
+        self.b_suiv.setText(_("Tout me convient : fabriquer le plan {n} ›", n=PAP.etape(self.seq)["plan"] + 1)
+                            if k == P_IMAGES and PAP.actif(self.seq) and self.seq.get("plans")
+                            and PAP.etape(self.seq)["quoi"] == "fabriquer" else
+                            _("Tout me convient : continuer ›") if k == P_IMAGES and PAP.actif(self.seq) and self.seq.get("plans")
                             else BOUTONS[k])
         self._maj()
         self._maj_credits()

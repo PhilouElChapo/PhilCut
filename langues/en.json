@@ -10204,5 +10204,7 @@
  "Le lieu « {l} » n'a pas de photo : son décor sera inventé.": "The place “{l}” has no photo: its set will be invented.",
  "A « 2. Qui et quoi », choisissez-le dans la bibliothèque ou donnez une photo.": "At “2. Who and what”, choose it in the library or give a photo.",
  "Attention : son début saute à {s} s (le moteur n'est pas parti de l'image de départ). Le début est déjà réglé juste après, sous l'aperçu (« Garder de ») : changez-le si besoin.": "Warning: its start jumps at {s} s (the engine did not start from the start image). The start is already set just after it, under the preview (“Keep from”): change it if needed.",
- "Le raccord avec le plan {p} ne sera donc pas parfait : « Une autre prise… » est préférable.": "The join with clip {p} will therefore not be perfect: “Another take…” is preferable."
+ "Le raccord avec le plan {p} ne sera donc pas parfait : « Une autre prise… » est préférable.": "The join with clip {p} will therefore not be perfect: “Another take…” is preferable.",
+ "Tout me convient : fabriquer le plan {n} ›": "All good: make clip {n} ›",
+ "Tout me convient : continuer ›": "All good: continue ›"
 }

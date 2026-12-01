@@ -466,7 +466,6 @@ class TestPasAPas(unittest.TestCase):
             self.assertTrue(v.appels[1]["references"], "les fiches restent jointes : elles freinent la dérive")
             self.assertIsNone(v.appels[1]["multi"], "un plan par calcul")
             P.garder(seq, 1)                                  # la toute dernière image
-            self.assertNotIn("entier", seq["plans"][1])
             self._fabriquer(v, 2)
             P.garder(seq, 2)
             self.assertEqual(P.etape(seq)["quoi"], "fini")
@@ -503,6 +502,54 @@ class TestPasAPas(unittest.TestCase):
         r, v, b = Image.open(io.BytesIO(premiere) if isinstance(premiere, bytes) else premiere).convert("RGB").resize((1, 1)).getpixel((0, 0))
         self.assertFalse(r > 180 and v < 80 and b < 80, "le morceau rouge du début est parti")
 
+    def test_pas_d_image_en_double_au_raccord(self):
+        """02/12 00h29 (Philippe : « en lecture, on a l'impression que ça saute » entre les plans) : la dernière image d'un
+        plan et la première du suivant sont la même, par construction ; le plan suivant est gardé sans sa première image."""
+        from app import moteur
+        P, seq = self.P, self.seq
+        g, v = FauxGemini(), FausseVideo()
+        with g.actif(), v.actif():
+            A.preparer(seq, self.params)
+            self._fabriquer(v, 0)
+            P.garder(seq, 0)
+            self.assertNotIn("entier", seq["plans"][0], "le plan 1 n'est pas touché")
+            f2 = self._fabriquer(v, 1)
+            P.garder(seq, 1)
+            pl = seq["plans"][1]
+            self.assertEqual(pl["entier"], f2, "la vidéo entière reste")
+            d0, d1 = moteur.sonder(f2)["duree"], moteur.sonder(pl["fichier"])["duree"]
+            self.assertAlmostEqual(d0 - d1, 1 / 24, delta=0.03, msg="une image de moins, pas plus")
+            self.assertTrue(os.path.exists(seq["plans"][2]["image"]), "le plan 3 part toujours de la fin du plan 2")
+
+    def test_ajouter_un_plan_apres_le_dernier(self):
+        """02/12 00h29 (Philippe : « après ce plan 3, en faire un autre ») : un plan ajouté à la fin part de la dernière image
+        du dernier plan gardé, qu'on choisit alors."""
+        P, seq = self.P, self.seq
+        g, v = FauxGemini(), FausseVideo()
+        with g.actif(), v.actif():
+            A.preparer(seq, self.params)
+            for i in range(3):
+                self._fabriquer(v, i)
+                P.garder(seq, i)
+            self.assertEqual(P.etape(seq)["quoi"], "fini")
+            e = A.etat(seq)
+            e["plans"].append(dict(e["plans"][-1], action="Directrice ferme son ordinateur et se lève."))
+            A.appliquer(seq, dict(A.lire_analyse(e), _cartes=True, lieux=[{"nom": x["nom"], "description": x.get("description", ""),
+                                                                           "source": x.get("source"), "images": x.get("images"),
+                                                                           "planche": x.get("planche")} for x in seq["lieux"]]))
+            self.assertEqual(len(seq["plans"]), 4)
+            self.assertTrue(all(pl.get("garde") and pl.get("fichier") for pl in seq["plans"][:3]), "les 3 plans faits sont gardés")
+            self.assertEqual(P.etape(seq), {"plan": 3, "quoi": "fabriquer"})
+            ok, pourquoi = P.peut_fabriquer(seq, 3)
+            self.assertFalse(ok)
+            self.assertIn("Garder ce plan", pourquoi)
+            source = seq["plans"][2].get("entier") or seq["plans"][2]["fichier"]
+            P.garder(seq, 2, P.dernieres_images(source, Q.dossier(seq), "plan03")[-2])
+            self.assertTrue(P.peut_fabriquer(seq, 3)[0])
+            self._fabriquer(v, 3)
+            self.assertEqual(v.appels[-1]["image"], seq["plans"][3]["image"])
+        self.assertEqual(len(g.departs()), 1)
+
     def test_refaire_un_plan_au_milieu(self):
         P, seq = self.P, self.seq
         g, v = FauxGemini(), FausseVideo()
@@ -511,7 +558,7 @@ class TestPasAPas(unittest.TestCase):
             for i in range(3):
                 self._fabriquer(v, i)
                 P.garder(seq, i)
-            f2, f3 = seq["plans"][1]["fichier"], seq["plans"][2]["fichier"]
+            f2, f3 = (seq["plans"][k].get("entier") or seq["plans"][k]["fichier"] for k in (1, 2))    # les vidéos entières
             depart2 = seq["plans"][1]["image"]
             self.assertEqual(P.defaire_apres(seq, 1), [2], "refaire le plan 2 défait le plan 3")
             seq["plans"][1]["prises"] = [f2]
@@ -561,7 +608,7 @@ class TestPasAPas(unittest.TestCase):
             for i in range(3):
                 seq["plans"][i]["fichier"] = Q.fabriquer_plan(seq, i, self.params, "omni-360p")
                 P.garder(seq, i)
-            brouillons = [pl["fichier"] for pl in seq["plans"]]
+            brouillons = [pl.get("entier") or pl["fichier"] for pl in seq["plans"]]      # la vidéo entière de chaque plan
             P.tout_refaire(seq, "kling-o3-ref")
             self.assertEqual(P.etape(seq), {"plan": 0, "quoi": "fabriquer"})
             self.assertEqual(seq["plans"][0]["image"], depart1, "le départ du plan 1 est gardé")
@@ -677,7 +724,7 @@ class TestPasAPasDansLAssistant(unittest.TestCase):
                 dl.garder_plan()                                          # dernier plan : rien à choisir
                 self.assertEqual(P.etape(dl.seq)["quoi"], "fini")
                 # refaire le plan 2 : le plan 3 est défait, sa vidéo reste dans ses prises
-                f3 = dl.seq["plans"][2]["fichier"]
+                f3 = dl.seq["plans"][2].get("entier") or dl.seq["plans"][2]["fichier"]
                 dl.l_plans.setCurrentRow(1)
                 dl.refaire_plan()
                 self.assertTrue(attendre(lambda: not dl._en_calcul() and dl.seq["plans"][1].get("fichier")))

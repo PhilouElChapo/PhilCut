@@ -10195,5 +10195,7 @@
  "Le lieu « {l} » n'a pas de photo : son décor sera inventé.": "Der Ort „{l}“ hat kein Foto: seine Kulisse wird erfunden.",
  "A « 2. Qui et quoi », choisissez-le dans la bibliothèque ou donnez une photo.": "Wählen Sie ihn bei „2. Wer und was“ in der Bibliothek oder geben Sie ein Foto an.",
  "Attention : son début saute à {s} s (le moteur n'est pas parti de l'image de départ). Le début est déjà réglé juste après, sous l'aperçu (« Garder de ») : changez-le si besoin.": "Achtung: sein Anfang springt bei {s} s (der Motor ist nicht vom Startbild ausgegangen). Der Anfang ist bereits direkt danach eingestellt, unter der Vorschau („Behalten von“): ändern Sie ihn bei Bedarf.",
- "Le raccord avec le plan {p} ne sera donc pas parfait : « Une autre prise… » est préférable.": "Der Anschluss an Clip {p} wird daher nicht perfekt sein: „Weitere Aufnahme…“ ist vorzuziehen."
+ "Le raccord avec le plan {p} ne sera donc pas parfait : « Une autre prise… » est préférable.": "Der Anschluss an Clip {p} wird daher nicht perfekt sein: „Weitere Aufnahme…“ ist vorzuziehen.",
+ "Tout me convient : fabriquer le plan {n} ›": "Alles passt: Clip {n} herstellen ›",
+ "Tout me convient : continuer ›": "Alles passt: weiter ›"
 }

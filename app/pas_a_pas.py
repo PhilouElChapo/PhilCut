@@ -225,7 +225,13 @@ def garder(seq, i, candidate=None, debut=0.0):
         img = Q.derniere_image(source, os.path.join(d, f"plan{i + 1:02d}_fin_{int(time.time() * 1000) % 10 ** 9}.png"))
         candidate = {"image": img, "t": 0.0, "derniere": True}
     debut = max(0.0, float(debut or 0))
-    if debut > 0.04:
+    if i > 0 and pl.get("image_enchainee"):
+        # 1.4.31 (Philippe, 02/12 : « on a l'impression que ça saute » entre les plans) : ce plan commence par l'image même
+        # qui finit le plan d'avant ; posés bout à bout, elle passait deux fois (un micro-arrêt à chaque raccord)
+        from . import moteur
+        cad = float(((moteur.sonder(source) or {}).get("video") or {}).get("cadence") or 0) or 24.0
+        debut = max(debut, 1.0 / cad - 0.004)       # juste avant la 2e image : c'est elle que FFmpeg prend en premier
+    if debut > 0.02:
         from . import moteur
         fin = float(candidate.get("t") or 0) if not candidate.get("derniere") else float(
             (moteur.sonder(source) or {}).get("duree") or 0)

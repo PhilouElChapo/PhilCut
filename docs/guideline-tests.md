@@ -40,6 +40,7 @@ Avant de commencer : copier ces fichiers dans un dossier `PhilCut-tests` sur le 
   Un lieu choisi par l'utilisateur ne peut etre retire ou remplace que par lui, jamais par une reponse de l'IA (1.4.29).
   Le lieu d'un plan survit a tout passage par le tableau des plans ; un debut de video qui saute est signale et le
   debut regle sous l'apercu est dans le plan garde (1.4.30).
+  Un plan enchaine est garde sans sa premiere image, qui est deja la derniere du plan d'avant (1.4.31).
 
 ## T138 — 1.4.26 : construction pas a pas (une animation IA de plus de 5 s)
 

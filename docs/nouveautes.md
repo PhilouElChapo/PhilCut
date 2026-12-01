@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.30 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.31 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.31
+- Construction pas a pas : plus d'image en double au raccord. Un plan qui part de la derniere image du precedent commencait par cette meme image : posee bout a bout, elle passait deux fois (un micro-arret a chaque raccord ; Philippe, 02/12 : « on a l'impression que ca saute »). Le plan est garde sans sa premiere image ; la video entiere reste dans les prises.
+- Le bouton de la page des images annonce le bon plan (« fabriquer le plan N »), pas toujours le plan 1.
+- Banc d'essai : pas d'image en double au raccord ; ajouter un plan apres le dernier plan garde.
 
 ### 1.4.30
 - Le lieu de chaque plan ne se perd plus : il n'avait pas de colonne dans le tableau des plans et disparaissait a chaque passage par l'etape « 3. Les plans » (Philippe, 02/12 : « j'ai remis le lieu qui avait disparu »). Defaut ancien.
