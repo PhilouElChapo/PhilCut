@@ -4,7 +4,14 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.27 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.28 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.28
+- Image de depart : la fiche d'un personnage de la bibliotheque est enfin envoyee a Gemini. Elle etait ecartee a cause du nom de son fichier (« planche.png »), seules ses photos partaient, sans la tenue (defaut vu par Philippe le 01/12 : la jupe de la fiche devenue un pantalon). Ce defaut existait aussi avec l'ancienne methode.
+- « Corriger le depart… » ne peut plus changer le lieu ni la tenue : la correction ne porte que sur les positions et les poses ; la photo du lieu est LA piece, a prolonger dans le meme style si le cadrage montre une partie qu'elle ne montre pas (une porte).
+- Chaque image de reference est maintenant nommee a Gemini juste avant elle (« fiche de Character A : visage et TENUE », « LE lieu du plan : cette piece exactement ») ; avant, les images partaient sans un mot et Gemini devinait laquelle etait le lieu.
+- Sous l'image de depart : « Envoye a Gemini pour cette image : … » (fiches et lieu). Le controle avant de payer signale une image faite sans la fiche d'une personne ou sans la photo du lieu.
+- Banc d'essai : scenario « corriger le depart garde le lieu et la tenue » ; les fiches du banc portent desormais le nom qu'elles ont dans la bibliotheque (le banc ne voyait pas ce defaut).
 
 ### 1.4.27
 - Construction pas a pas : l'image de depart du plan 1 montre l'instant d'AVANT l'action (defaut vu par Philippe le 01/12 : le plan disait « entre dans le bureau » et l'image la montrait deja assise, ordinateur ouvert). Sans etat de depart ecrit, la consigne dit que rien de l'action n'a commence, et que rien de ce que font les plans suivants n'est deja visible (objet encore ferme, personne pas encore arrivee).

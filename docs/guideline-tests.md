@@ -35,6 +35,8 @@ Avant de commencer : copier ces fichiers dans un dossier `PhilCut-tests` sur le 
   celui d'avant est garde ; son depart est l'image choisie a la fin du plan d'avant ; la planche du lieu et la fiche de
   chaque personne restent dans les references d'un depart recadre ; refaire un plan defait les suivants sans rien perdre.
   L'image de depart du plan 1 montre l'instant d'avant son action, et rien de ce que font les plans suivants (1.4.27).
+  La fiche de chaque personne visible et la planche du lieu sont dans les references de toute image de depart composee,
+  quel que soit le nom du fichier de la fiche ; une correction ne change que positions et poses (1.4.28).
 
 ## T138 — 1.4.26 : construction pas a pas (une animation IA de plus de 5 s)
 

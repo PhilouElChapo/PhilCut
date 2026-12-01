@@ -2157,6 +2157,11 @@ class DialogueAssistant(QDialog):
                 if cible == (0, "depart"):
                     vg.setStyleSheet("border: 3px solid #f5a524; border-radius: 6px;")
                 g.addWidget(vg, ligne, 0)
+                env = pl.get("depart_envoye")
+                if isinstance(env, list) and not self._suite():      # 1.4.28 : ce que Gemini a reçu pour cette image
+                    lb.setText(lb.text() + "<br><span style='color:#9aa'>" + (
+                        _("Envoyé à Gemini pour cette image : {l}.", l=", ".join(env)) if env else
+                        _("Rien n'a été envoyé à Gemini pour cette image : ni fiche ni photo du lieu.")) + "</span>")
                 g.addWidget(lb, ligne, 1)
                 if self._suite():
                     g.addWidget(self._aide(_("Image réelle : la fin du rush.")), ligne, 2)

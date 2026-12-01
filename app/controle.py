@@ -59,6 +59,19 @@ def controler(seq):
             elif Q.forme_image(ch) not in ("", fmt):
                 out.append(_r(i, _("L'image {l} du plan {n} n'est pas au format {f}.", l=lib, n=n, f=fmt),
                               _("« Préparer les images » la refait au bon format.")))
+        # 1.4.28 : l'image de départ composée a-t-elle bien reçu la fiche de chacun et la photo du lieu ?
+        env = pl.get("depart_envoye")
+        if isinstance(env, list) and pl.get("image") and os.path.exists(pl["image"]) and not pl.get("depart_suite"):
+            recus = {x.lower() for x in env}
+            for nom in Q.visibles(seq, pl):
+                p = noms.get(nom.lower())
+                if p and p.get("genre") != "objet" and (p.get("planche") or p.get("images")) and nom.lower() not in recus:
+                    out.append(_r(i, _("L'image de départ du plan {n} a été faite sans la fiche de « {p} ».", n=n, p=nom),
+                                  _("« Corriger le départ… » la refait avec elle.")))
+            li = Q.lieu_du_plan(seq, pl)
+            if li and (li.get("planche") or li.get("images")) and li["nom"].lower() not in recus:
+                out.append(_r(i, _("L'image de départ du plan {n} a été faite sans la photo du lieu « {l} ».", n=n, l=li["nom"]),
+                              _("« Corriger le départ… » la refait avec elle.")))
         if pl.get("clef") and not pl.get("sans_fin") and pl.get("image_fin") is None and pl.get("images_ok"):
             out.append(_r(i, _("Le plan {n} demande une image clef qui n'est pas faite.", n=n),
                           _("« Préparer les images »."), grave=False))

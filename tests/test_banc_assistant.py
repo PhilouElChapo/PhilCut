@@ -25,20 +25,21 @@ class FauxGemini:
     def __init__(self):
         self.appels = []
 
-    def _image(self, texte, refs, format_):
+    def _image(self, texte, refs, format_, legendes=None):
         import io
         from PIL import Image
         l, h = TAILLES.get(format_ or "", (1536, 768))           # une planche (4 vues) sans format imposé
         b = io.BytesIO()
         Image.new("RGB", (l, h), (90, 90, 90)).save(b, "PNG")
-        self.appels.append({"texte": texte, "refs": list(refs or []), "format": format_})
+        self.appels.append({"texte": texte, "refs": list(refs or []), "format": format_, "legendes": legendes or []})
         return b.getvalue()
 
     @contextlib.contextmanager
     def actif(self):
         anc = (ia.generer_image, ia.generer_image_refs, Q._anglais)
         ia.generer_image = lambda params, texte, format_=None, **k: self._image(texte, [], format_)
-        ia.generer_image_refs = lambda params, texte, refs, format_=None, **k: self._image(texte, refs, format_)
+        ia.generer_image_refs = lambda params, texte, refs, format_=None, legendes=None, **k: self._image(
+            texte, refs, format_, legendes)
         Q._anglais = lambda t, traduire=True: t
         try:
             yield self
@@ -266,10 +267,13 @@ class FausseVideo:
 def _secretaire_pas_a_pas():
     d = tempfile.mkdtemp()
     planche_lieu = _png(os.path.join(d, "planche_bureau.png"), 1536, 768)
-    planche_dir = _png(os.path.join(d, "planche_directrice.png"), 1536, 768)
+    # 01/12 23h25 : dans la bibliothèque, la fiche s'appelle « planche.png » (pas « planche_… ») et la carte a aussi une photo
+    os.makedirs(os.path.join(d, "biblio_b1"))
+    planche_dir = _png(os.path.join(d, "biblio_b1", "planche.png"), 1536, 768)
+    photo_dir = _png(os.path.join(d, "biblio_b1", "photo.png"), 600, 800)
     analyse = {
         "personnages": [{"nom": "Directrice", "genre": "personne", "sur_image": False, "description": "femme élégante",
-                         "source": "bibliotheque", "biblio": "b1", "planche": planche_dir, "images": [planche_dir]}],
+                         "source": "bibliotheque", "biblio": "b1", "planche": planche_dir, "images": [photo_dir]}],
         "lieux": [{"nom": "Bureau Phimax", "description": "bureau moderne", "source": "bibliotheque",
                    "planche": planche_lieu, "images": [planche_lieu]}],
         "plans": [
@@ -343,6 +347,32 @@ class TestPasAPas(unittest.TestCase):
         with g2.actif():
             A.preparer(seq2, params)
         self.assertIn("à la porte", g2.departs()[0]["texte"])
+
+    def test_corriger_le_depart_garde_le_lieu_et_la_tenue(self):
+        """01/12 23h25 (Philippe) : après « Corriger le départ… », le bureau n'était plus le Bureau Phimax et la jupe de la
+        fiche était devenue un pantalon. La fiche d'un personnage de la bibliothèque (« planche.png ») n'était pas envoyée ;
+        et la correction pouvait redessiner la pièce."""
+        g = FauxGemini()
+        with g.actif():
+            A.preparer(self.seq, self.params)
+            Q.preparer_images(self.seq, 0, self.params, ("depart",), "elle est debout près de la porte", force=True)
+        for a in g.departs():
+            self.assertIn(self.planche_dir, a["refs"], "la fiche (tenue) est envoyée, même rangée dans la bibliothèque")
+            self.assertIn(self.planche_lieu, a["refs"], "la planche du lieu est envoyée")
+            self.assertIn("never design another room", a["texte"])
+            self.assertEqual(len(a["legendes"]), len(a["refs"]), "chaque image de référence est nommée à Gemini")
+            self.assertIn("THE PLACE", a["legendes"][a["refs"].index(self.planche_lieu)])
+            self.assertIn("OUTFIT", a["legendes"][a["refs"].index(self.planche_dir)])
+            self.assertIn("same garments", a["texte"])
+        t = g.departs()[-1]["texte"]
+        self.assertIn("positions and poses only", t, "une correction ne change ni le lieu ni la tenue")
+        self.assertEqual(self.seq["plans"][0]["depart_envoye"], ["Directrice", "Bureau Phimax"],
+                         "on garde ce qui a été envoyé, pour le montrer sous l'image")
+        self.assertEqual(_defauts(self.seq), "")
+        self.seq["plans"][0]["depart_envoye"] = ["Directrice"]          # une image faite sans le lieu : le contrôle le dit
+        self.assertIn("sans la photo du lieu", _defauts(self.seq))
+        self.seq["plans"][0]["depart_envoye"] = ["Bureau Phimax"]
+        self.assertIn("sans la fiche de « Directrice »", _defauts(self.seq))
 
     def test_la_fin_d_un_plan_est_le_depart_du_suivant(self):
         P, seq = self.P, self.seq
@@ -421,6 +451,8 @@ class TestPasAPas(unittest.TestCase):
             self.assertIn(self.planche_dir, a["refs"], "la fiche de la personne aussi")
             self.assertLessEqual(len(a["refs"]), 4)
             self.assertIn("ONLY THE CAMERA CHANGES", a["texte"])
+            self.assertIn("LAST FRAME", a["legendes"][0])
+            self.assertIn("THE PLACE", a["legendes"][a["refs"].index(self.planche_lieu)])
             self.assertIn("plan rapproché de face", a["texte"])
             self.assertEqual(a["format"], "16:9")
             self.assertEqual(seq["plans"][1]["image"], img)

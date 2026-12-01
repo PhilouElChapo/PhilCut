@@ -580,16 +580,20 @@ def pas_d_image(d):
     return msg
 
 
-def generer_image_refs(params, consigne, images, delai=240, format_=None):
-    """Image créée par Gemini à partir d'une consigne et d'images de référence (personnes, lieu) : octets PNG ou JPEG."""
+def generer_image_refs(params, consigne, images, delai=240, format_=None, legendes=None):
+    """Image créée par Gemini à partir d'une consigne et d'images de référence (personnes, lieu) : octets PNG ou JPEG.
+    legendes (1.4.28) : ce qu'est chaque image (« fiche de Character A », « LE lieu ») ; avant, les images partaient sans un
+    mot et Gemini devinait laquelle était le lieu."""
     clef = nettoyer_clef(params.get("clef_gemini", ""))
     if not clef:
         raise ErreurIA(_("Il faut une clef Gemini (Assistant › Connecter une IA) : Claude ne dessine pas d'image."))
     parts = []
-    for chemin in images[:4]:
+    for rang, chemin in enumerate(images[:4]):
         with open(chemin, "rb") as f:
             donnees = f.read()
         mime = type_image(donnees)
+        if legendes and rang < len(legendes) and legendes[rang]:
+            parts.append({"text": f"Reference image {rang + 1}: {legendes[rang]}"})
         parts.append({"inline_data": {"mime_type": mime, "data": base64.b64encode(donnees).decode()}})
     if format_ in _FORMATS:                          # 1.4.5 : la forme voulue, montrée par une toile vide en dernier
         parts.append({"inline_data": {"mime_type": "image/png", "data": base64.b64encode(_toile(format_)).decode()}})

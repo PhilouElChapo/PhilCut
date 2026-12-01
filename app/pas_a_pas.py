@@ -292,7 +292,12 @@ def recadrer(seq, i, params, cadrage):
              if x and os.path.exists(x) and x not in planches]
     refs = ([base] + planches[:2] + lieux[:1] + planches[2:])[:4]            # la base d'abord, le lieu toujours
     texte = CONSIGNE_CADRAGE.format(c=Q._anglais(cadrage, True).rstrip(".")) + Q.consigne(seq, pl, params)
-    png = ia.generer_image_refs(params, texte, refs, format_=seq.get("format", "16:9"))
+    legendes = ["the LAST FRAME of the previous shot: the base of the new image (same place, people, outfits, objects, instant)."]
+    for r in refs[1:]:
+        legendes.append("THE PLACE of the shot: this exact room, to keep identical." if r in lieux else
+                        "model sheet of a person of the shot: face, hair, body and OUTFIT, to keep identical. Its plain "
+                        "background is not the place.")
+    png = ia.generer_image_refs(params, texte, refs, format_=seq.get("format", "16:9"), legendes=legendes)
     sortie = os.path.join(Q.dossier(seq), f"plan{i + 1:02d}_depart_cadrage_{int(time.time() * 1000) % 10 ** 9}.png")
     with open(sortie, "wb") as f:
         f.write(png)

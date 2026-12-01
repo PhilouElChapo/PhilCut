@@ -448,11 +448,42 @@ AVANT_L_ACTION = (" THE IMAGE SHOWS THE VERY FIRST INSTANT of the shot, BEFORE T
                   "untouched, at its place.")
 
 
+def _legendes(seq, refs, rp, lieux, i):
+    """1.4.28 : ce qu'est chaque image de référence, dit à Gemini juste avant elle."""
+    fiche = {im[0]: n for n, im in rp}
+    photo = {x: f"Character {chr(65 + k)}" for k, p in enumerate(seq["personnages"]) for x in p.get("images") or []}
+    avant = seq["plans"][i - 1] if i > 0 else {}
+    out = []
+    for r in refs:
+        if r in fiche:
+            out.append(f"model sheet of {fiche[r]}: the face, hair, body and OUTFIT of this person, to reproduce exactly. "
+                       "Its plain background is not the place.")
+        elif os.path.basename(r).endswith("_casting.png"):
+            out.append("cast sheet: every labelled Character with face, hair, body and OUTFIT, to reproduce exactly. Its plain "
+                       "background is not the place.")
+        elif r in lieux[:1]:
+            out.append("THE PLACE of the shot: this exact room or location (walls, materials, colours, furniture, windows, "
+                       "layout). The image is set HERE, nowhere else.")
+        elif r in lieux:
+            out.append("another view of THE PLACE of the shot.")
+        elif r in (avant.get("image"), avant.get("image_fin")):
+            out.append("the previous scene: same place, same light, same outfits.")
+        elif r in photo:
+            out.append(f"photo of {photo[r]}: the face and hair of this person.")
+        else:
+            out.append("")
+    return out
+
+
 def image_depart(seq, i, params, moteur_image="gemini", precision=""):
     """Image de départ du plan i, composée à partir des images de référence (Gemini : personnages et lieu réunis ;
     IA de ce poste : image du lieu retravaillée). Renvoie le chemin, ou "" s'il n'y a rien pour la composer."""
     pl = seq["plans"][i]
-    rp = [(n, im) for n, im in references_du_plan(seq, pl) if "planche_" in os.path.basename(im[0])]
+    # 1.4.28 (Philippe, 01/12 : jupe de la fiche devenue pantalon) : la fiche est celle de la carte, quel que soit son nom
+    # de fichier ; avant, on la reconnaissait à « planche_ » dans le nom, et celle de la bibliothèque (« planche.png ») était
+    # écartée : seules les photos partaient, sans la tenue
+    fiches = {p["planche"] for p in seq["personnages"] if p.get("planche") and os.path.exists(p["planche"])}
+    rp = [(n, im) for n, im in references_du_plan(seq, pl) if im[0] in fiches]
     planches = [im[0] for _n, im in rp]
     # 1.4.25 (banc d'essai ; Philippe, 01/12 : plans 2 et 3 hors du Bureau Phimax) : le décor ne vient QUE du lieu ; avant,
     # les photos des personnes passaient avant lui et la limite de 4 images faisait sauter la planche du lieu
@@ -469,7 +500,22 @@ def image_depart(seq, i, params, moteur_image="gemini", precision=""):
     texte = consigne(seq, pl, params) + (
         (" THE IMAGE SHOWS THE VERY FIRST INSTANT of the shot, before anything described in Action has happened: "
          + _anglais(etat, True).rstrip(".") + ".") if etat else AVANT_L_ACTION) + (
-        (" Precisely, at the start: " + _anglais(precision, True)) if precision else "")
+        (" Precisely, at the start (this changes positions and poses only, never the place, the faces or the outfits): "
+         + _anglais(precision, True)) if precision else "")
+    if lieux:                                        # 1.4.28 : une correction (« près de la porte ») faisait redessiner la pièce
+        texte += (" The place reference image shows THE room or place of this shot: keep exactly its walls, materials, colours, "
+                  "furniture, windows and layout; never design another room. If the framing must show a part that the "
+                  "reference does not show (a door, a corner), extend the SAME room in the same style.")
+    if rp:
+        texte += (" Outfits exactly as on the model sheets, full-body view: same garments (skirt stays a skirt, trousers stay "
+                  "trousers), same colours, same shoes, same jewellery.")
+    # ce qui est envoyé, pour le montrer sous l'image : on voit tout de suite si la fiche ou le lieu manquait
+    vus = [p["nom"] for p in seq["personnages"] if p.get("planche") in planches or
+           any(x in planches for x in p.get("images") or [])]
+    if len(rp) > 2:
+        vus = [p["nom"] for p in seq["personnages"] if p.get("planche") in fiches and p["nom"].lower() in
+               {n.lower() for n in visibles(seq, pl)}]
+    pl["depart_envoye"] = vus + ([li["nom"]] if li and lieux else [])
     if seq.get("pas_a_pas"):                         # 1.4.27 : rien de ce que font les plans suivants n'est déjà arrivé
         suite = [(x.get("action") or "").strip() for x in seq["plans"][i + 1:i + 4] if (x.get("action") or "").strip()]
         if suite:
@@ -493,7 +539,7 @@ def image_depart(seq, i, params, moteur_image="gemini", precision=""):
                                                 "of them, each labelled with its Character letter: every one of them appears as "
                                                 "drawn, EXACTLY ONCE, never twice) and the place; other people in the place photos "
                                                 "are not characters. " + texte, refs,
-                                    format_=seq.get("format", "16:9"))
+                                    format_=seq.get("format", "16:9"), legendes=_legendes(seq, refs, rp, lieux, i))
         with open(sortie, "wb") as f:
             f.write(png)
         return sortie
