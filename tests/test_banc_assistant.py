@@ -696,6 +696,29 @@ class TestPasAPasDansLAssistant(unittest.TestCase):
                 self.assertFalse(dl.b_fab_pas.isVisibleTo(dl), "le plan 2 attend que le plan 1 soit gardé")
                 dl.fabriquer()                                            # rien ne part tant que le plan 1 n'est pas gardé
                 self.assertEqual(len(v.appels), 1)
+                # 1.4.34 : la feuille de continuité, écrite par l'IA d'après l'image de départ puis corrigée
+                anc_d = A.demander
+                A.demander = lambda *a, **k: {"lignes": ["chaise de bureau : cuir marron", "ordinateur portable : fermé"]}
+                try:
+                    dl._test_continuite = ("depart", "• collier : or")          # ce que l'utilisateur avait déjà écrit
+                    dl.feuille_continuite()
+                    self.assertTrue(attendre(lambda: not dl._en_calcul() and "cuir marron" in Q.continuite(dl.seq)))
+                finally:
+                    A.demander = anc_d
+                self.assertEqual(Q.continuite(dl.seq), "• collier : or\n• chaise de bureau : cuir marron\n• ordinateur portable : fermé",
+                                 "ses lignes sont gardées, celles de l'IA s'ajoutent")
+                dl._test_continuite = ("garder", "• chaise de bureau : cuir marron")
+                dl.feuille_continuite()
+                self.assertIn("✓", dl.b_continuite.text())
+                # « Images jointes… » : la limite du moteur est tenue ; ce qui est coché fait foi
+                dl.l_plans.setCurrentRow(0)
+                dl._test_refs = [planche_dir, planche_lieu]
+                dl.images_jointes()
+                self.assertEqual(dl.seq["plans"][0].get("refs"), [planche_dir, planche_lieu])
+                dl._test_refs = None
+                dl.images_jointes()
+                self.assertNotIn("refs", dl.seq["plans"][0], "revenir à la proposition de PhilCut")
+                self.assertFalse(dl.b_entrer.isVisibleTo(dl), "personne ne revient : pas de bouton")
                 dl._test_fin = (1, "")                                    # la 2e image proposée, sans changer de cadrage
                 dl.garder_plan()
                 self.assertTrue(attendre(lambda: not dl._en_calcul() and dl.seq["plans"][0].get("garde")))
@@ -733,6 +756,8 @@ class TestPasAPasDansLAssistant(unittest.TestCase):
                 dl.fabriquer()
                 self.assertTrue(attendre(lambda: not dl._en_calcul() and dl.seq["plans"][2].get("fichier")))
                 self.assertIn("largement", v.appels[-1]["consigne"] + str(v.appels[-1]))
+                self.assertIn("Continuity sheet", v.appels[-1]["consigne"], "la feuille part avec chaque plan")
+                self.assertIn("cuir marron", v.appels[-1]["consigne"])
                 dl.garder_plan()                                          # dernier plan : rien à choisir
                 self.assertEqual(P.etape(dl.seq)["quoi"], "fini")
                 # refaire le plan 2 : le plan 3 est défait, sa vidéo reste dans ses prises
@@ -753,6 +778,145 @@ class TestPasAPasDansLAssistant(unittest.TestCase):
                 dl.close()
         finally:
             ApercuCreation.charger = anc
+
+
+# ====================================================================== 1.4.34 : rien ne change sans qu'on le demande
+class TestGrosPlansEtContinuite(unittest.TestCase):
+    """02/12 (Philippe) : malgré la consigne, le visage dérive et la chaise en cuir passe du marron au noir. En plus de la
+    consigne il faut des images précises (gros plans) et la liste de ce qui ne doit pas changer."""
+
+    def setUp(self):
+        from app import pas_a_pas as P, generateurs_video as GV
+        self.P, self.GV = P, GV
+        self.seq, self.params, self.planche_lieu, self.planche_dir = _secretaire_pas_a_pas()
+        P.activer(self.seq)
+        # un gros plan rangé dans la bibliothèque à côté de la fiche, APRES le choix de la carte
+        self.portrait = _png(os.path.join(os.path.dirname(self.planche_dir), "gros_plan1.png"), 800, 800)
+        with open(os.path.join(os.path.dirname(self.planche_dir), "fiche.json"), "w") as f:
+            f.write("{}")
+        self.pl = self.seq["plans"][0]
+
+    # ---- lot 1 : le gros plan
+    def test_le_gros_plan_part_avant_la_fiche(self):
+        self.assertEqual(Q.gros_plans(self.seq["personnages"][0]), [self.portrait], "pris dans la bibliothèque, toujours à jour")
+        refs = Q.references_du_plan(self.seq, self.pl, sans_objets=True)
+        self.assertEqual(refs[0][0], "Character A")
+        self.assertEqual(refs[0][1][:2], [self.portrait, self.planche_dir],
+                         "le visage en gros plan d'abord (image « de face » du moteur), la fiche en pied ensuite")
+        v = FausseVideo()
+        with v.actif():
+            self.pl["image"] = _png(os.path.join(Q.dossier(self.seq), "depart.png"), 1280, 720)
+            Q.fabriquer_plan(self.seq, 0, self.params, "kling-o3-ref")
+        self.assertEqual(v.appels[-1]["references"][0][1][0], self.portrait)
+
+    def test_le_gros_plan_aide_aussi_l_image_de_depart(self):
+        g = FauxGemini()
+        with g.actif():
+            A.preparer(self.seq, self.params)
+        a = g.departs()[0]
+        for x in (self.planche_dir, self.planche_lieu, self.portrait):
+            self.assertIn(x, a["refs"])
+        self.assertLessEqual(len(a["refs"]), 4)
+        self.assertIn("close-up of Character A", a["legendes"][a["refs"].index(self.portrait)])
+        self.assertIn("OUTFIT", a["legendes"][a["refs"].index(self.planche_dir)])
+        self.assertEqual(self.seq["plans"][0]["depart_envoye"], ["Directrice", "Bureau Phimax"])
+
+    # ---- lot 2 : la feuille de continuité
+    def test_la_feuille_de_continuite_part_avec_chaque_plan(self):
+        self.assertNotIn("Continuity sheet", Q.consigne(self.seq, self.pl, self.params))
+        self.seq["continuite"] = {"texte": "• chaise de bureau : cuir marron\n• ordinateur portable : fermé, gris\n- collier en or"}
+        g = FauxGemini()
+        with g.actif():
+            for pl in self.seq["plans"]:
+                c = Q.consigne(self.seq, pl, self.params)
+                self.assertIn("Continuity sheet", c)
+                self.assertIn("chaise de bureau : cuir marron; ordinateur portable : fermé, gris; collier en or", c)
+                self.assertIn("None of this changes", c)
+            A.preparer(self.seq, self.params)
+        self.assertIn("cuir marron", g.departs()[0]["texte"], "l'image de départ la reçoit aussi")
+        self.seq["continuite"] = {"texte": "x" * 5000}
+        self.assertLess(len(Q.continuite_en(self.seq)), Q.MAX_CONTINUITE + 400, "elle ne noie pas la consigne")
+
+    def test_l_ia_ecrit_la_feuille_d_apres_l_image(self):
+        recus = {}
+
+        def faux(params, consignes, texte, images=None, niveau="claude", **k):
+            recus.update(consignes=consignes, images=list(images or []))
+            return {"lignes": ["chaise de bureau : cuir marron", "ordinateur portable : fermé", "  ", "collier : or, petit diamant"]}
+        anc = A.demander
+        A.demander = faux
+        try:
+            img = _png(os.path.join(Q.dossier(self.seq), "depart.png"), 1280, 720)
+            t = A.feuille_de_continuite(self.params, img, self.seq)
+        finally:
+            A.demander = anc
+        self.assertEqual(t, "• chaise de bureau : cuir marron\n• ordinateur portable : fermé\n• collier : or, petit diamant")
+        self.assertEqual(recus["images"], [img])
+        self.assertIn("Directrice", recus["consignes"], "l'IA sait qui est dans la scène")
+
+    # ---- lot 3 : ce que le moteur reçoit
+    def test_les_limites_de_chaque_moteur(self):
+        GV = self.GV
+        self.assertEqual(Q.limite_references(GV.modele("kling-o3-ref", self.params), True), {"genre": "elements", "max": 3, "par": 4})
+        self.assertEqual(Q.limite_references(GV.modele("kling-o3-ref", self.params), False)["max"], 4)
+        self.assertEqual(Q.limite_references(GV.modele("kling-4-flash-ref", self.params), True), {"genre": "images", "max": 9})
+        self.assertIsNone(Q.limite_references(GV.modele("kling-4-flash", self.params)))
+
+    def test_ce_que_l_utilisateur_coche_fait_foi(self):
+        prop = Q.references_proposees(self.seq, self.pl, avec_image=True)
+        self.assertEqual([(x["carte"], x["role"], x["propose"]) for x in prop],
+                         [("Directrice", "gros_plan", True), ("Directrice", "fiche", True), ("Directrice", "photo", True),
+                          ("Bureau Phimax", "lieu", False)])
+        self.pl["refs"] = [self.portrait, self.planche_lieu]                       # il décoche la fiche, coche le lieu
+        refs = Q.references_du_plan(self.seq, self.pl, sans_objets=True)
+        self.assertEqual(refs, [("Character A", [self.portrait]), ("The place", [self.planche_lieu])])
+        self.pl["refs"] = []
+        self.assertEqual(Q.references_du_plan(self.seq, self.pl, sans_objets=True), [], "tout décoché : rien n'est joint")
+        del self.pl["refs"]
+        self.assertEqual(len(Q.references_du_plan(self.seq, self.pl, sans_objets=True)[0][1]), 3)
+        ok, pourquoi = Q.references_dans_la_limite(self.seq, self.pl, {"genre": "elements", "max": 1, "par": 4},
+                                                   [self.portrait, self.planche_lieu])
+        self.assertFalse(ok)
+        self.assertIn("1", pourquoi)
+        self.assertTrue(Q.references_dans_la_limite(self.seq, self.pl, {"genre": "images", "max": 9},
+                                                    [self.portrait, self.planche_lieu])[0])
+
+    # ---- lot 4 : le retour d'un personnage
+    def test_un_personnage_qui_revient_entre_dans_l_image_de_depart(self):
+        P, seq = self.P, self.seq
+        d = Q.dossier(seq)
+        fiche2 = _png(os.path.join(d, "fiche_pilote.png"), 1536, 768)
+        seq["personnages"].append(dict(Q.personnage("Pilote", "homme en uniforme"), genre="personne", planche=fiche2, images=[],
+                                       source="inventer"))
+        seq["plans"][0]["personnages"] = ["Directrice", "Pilote"]
+        seq["plans"][1]["personnages"] = ["Directrice"]                         # le pilote sort
+        seq["plans"][2]["personnages"] = ["Directrice", "Pilote"]               # et revient
+        for pl in seq["plans"]:
+            pl["visibles_fixes"] = True
+        self.assertEqual(P.revenants(seq, 0), [])
+        self.assertEqual(P.revenants(seq, 1), [])
+        self.assertEqual(P.revenants(seq, 2), ["Pilote"])
+        g, v = FauxGemini(), FausseVideo()
+        with g.actif(), v.actif():
+            A.preparer(seq, self.params)
+            for i in (0, 1):
+                seq["plans"][i]["fichier"] = Q.fabriquer_plan(seq, i, self.params, "kling-o3-ref")
+                P.garder(seq, i)
+            telle_quelle = seq["plans"][2]["image"]
+            img = P.faire_entrer(seq, 2, self.params, ["Pilote"], "il entre par la porte, à gauche")
+        a = g.appels[-1]
+        self.assertEqual(a["refs"][0], seq["plans"][1]["fin_choisie"], "la base est la dernière image du plan d'avant")
+        self.assertIn(fiche2, a["refs"], "la fiche de celui qui revient")
+        self.assertLessEqual(len(a["refs"]), 4)
+        self.assertIn("ADD", a["texte"])
+        self.assertIn("Character B", a["texte"])
+        self.assertIn("il entre par la porte", a["texte"])
+        self.assertIn("LAST FRAME", a["legendes"][0])
+        self.assertNotEqual(img, telle_quelle)
+        self.assertEqual(seq["plans"][2]["image"], img)
+        self.assertEqual(seq["plans"][2]["entres"], ["Pilote"])
+        self.assertEqual(P.revenants(seq, 2), [], "une fois entré dans l'image, il n'est plus signalé")
+        self.assertFalse(seq["plans"][2].get("image_enchainee"), "ce départ est une image composée : pas de première image en double à retirer")
 
 
 if __name__ == "__main__":

@@ -4,7 +4,16 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.33 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.34 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.34
+Rien ne change sans qu'on le demande (Philippe, 02/12 : le visage derive, la chaise en cuir passe du marron au noir ; « en plus de la consigne, il faut des images precises »).
+- Gros plans : dans « Ma bibliotheque de creations », chaque personnage, musicien, objet, tenue et lieu a ses gros plans (visage, detail, point particulier), plusieurs possibles : encadres gratuitement sur la fiche, une photo ou un rush, ou dessines par Gemini (environ 0,04 $). Sur une carte de l'assistant (photo, rush) : « Gros plan du visage… ». Les moteurs video les recoivent EN PREMIER : avant, l'image « de face » qu'ils recevaient etait la fiche entiere, ou le visage est minuscule. L'image de depart les recoit aussi.
+- Feuille de continuite (« Continuite… », page « 5. La video ») : la liste de ce qui ne doit pas changer (meubles et leur couleur, ordinateur ferme, tenue piece par piece, bijoux, coiffure, lumiere). L'IA l'ecrit en regardant l'image validee (environ 0,01 $, ou gratuit avec l'IA de ce poste), vous la corrigez, et elle part avec la consigne de chaque plan et des images de depart.
+- « Images jointes… » : ce que le moteur recoit en plus de l'image de depart. PhilCut propose (gros plan, fiche, photo ; objet et lieu seulement s'il le faut), vous cochez ; la limite du moteur est affichee et tenue (Kling O3 : 3 personnes ou objets avec l'image de depart, 4 images chacun ; Kling 4.0 Flash : 9 images).
+- Le retour d'un personnage : quand quelqu'un revient dans un plan sans etre dans la derniere image du plan d'avant, PhilCut le signale et « Faire entrer… » l'ajoute a l'image de depart d'apres sa fiche et son gros plan (Gemini, environ 0,04 $), l'image d'avant restant telle quelle ; vous la validez avant la video.
+- Voix : une voix gardee par la musique comme voix de narration (timbre, avec l'accord) dit aussi un texte : elle apparait dans la voix off et partout ou l'on choisit « ma voix ».
+- Banc d'essai : 7 scenarios (gros plan avant la fiche, image de depart, feuille de continuite, limites des moteurs, choix de l'utilisateur, retour d'un personnage, la fenetre).
 
 ### 1.4.33
 - Nouveaux moteurs video (fal.ai, votre clef) : « Kling 4.0 Flash » (texte ou image de depart) et « Kling 4.0 Flash Reference » (personnage d'apres sa fiche), plans de 3 a 20 s en 720p, environ 0,094 $ la seconde. Construits d'apres les pages de fal du 02/12/2026 ; pas encore essayes avec une vraie clef : le prix est annonce avant de payer, une demande refusee a l'entree n'est pas facturee.

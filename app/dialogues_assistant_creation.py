@@ -9,11 +9,11 @@ import copy
 import os
 import time
 
-from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QPixmap
+from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QGridLayout, QHBoxLayout,
                                QHeaderView, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox,
-                               QPushButton, QRadioButton, QScrollArea, QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+                               QPlainTextEdit, QPushButton, QRadioButton, QScrollArea, QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from . import assistant_creation as A
 from . import assistant_idee as I
@@ -134,6 +134,142 @@ class DialogueConsigne(QDialog):
         """La consigne corrigée, ou "" si c'est celle de PhilCut (elle sera alors toujours rédigée d'après le plan)."""
         t = self.c.toPlainText().strip()
         return "" if t == self.auto.strip() else t
+
+
+class DialogueContinuite(QDialog):
+    """1.4.34 : la feuille de continuité (ce qui ne doit pas changer). `geste` : "garder", "depart" ou "derniere"."""
+
+    def __init__(self, parent, texte, avec_depart, avec_derniere, niveau="claude"):
+        super().__init__(parent)
+        self.geste = "garder"
+        self.setWindowTitle(_("Feuille de continuité : ce qui ne doit pas changer"))
+        self.resize(760, 520)
+        v = QVBoxLayout(self)
+        v.addWidget(aide(_("Un moteur vidéo oublie ce qu'il ne voit plus : un fauteuil caché puis redécouvert change de couleur, "
+                           "un collier disparaît. Cette feuille le lui rappelle à chaque plan. Une chose par ligne : « chaise de "
+                           "bureau : cuir marron », « ordinateur portable : fermé ». L'IA peut l'écrire en regardant l'image "
+                           "validée ; relisez et corrigez : ce qui est écrit ici part tel quel avec chaque consigne. Quand "
+                           "quelque chose change pour de bon (l'ordinateur est ouvert), corrigez la ligne.")))
+        self.t = QPlainTextEdit(texte)
+        self.t.setPlaceholderText(_("• chaise de bureau : cuir marron\n• ordinateur portable : fermé\n• collier : or, petit diamant"))
+        v.addWidget(self.t, 1)
+        gratuit = niveau == "locale"
+        prix = _("gratuit, sur ce poste") if gratuit else _("IA, environ 0,01 $")
+        h = QHBoxLayout()
+        b = QPushButton(_("Ecrire d'après l'image de départ ({p})", p=prix))
+        b.setEnabled(avec_depart)
+        b.clicked.connect(lambda: self._faire("depart"))
+        h.addWidget(b)
+        b = QPushButton(_("Compléter d'après la dernière image gardée ({p})", p=prix))
+        b.setEnabled(avec_derniere)
+        b.clicked.connect(lambda: self._faire("derniere"))
+        h.addWidget(b)
+        h.addStretch(1)
+        v.addLayout(h)
+        h = QHBoxLayout()
+        h.addStretch(1)
+        ba = QPushButton(_("Annuler"))
+        ba.clicked.connect(self.reject)
+        h.addWidget(ba)
+        bo = QPushButton(_("Garder cette feuille"))
+        bo.setDefault(True)
+        bo.clicked.connect(self.accept)
+        h.addWidget(bo)
+        v.addLayout(h)
+
+    def _faire(self, geste):
+        self.geste = geste
+        self.accept()
+
+    def texte(self):
+        return self.t.toPlainText()
+
+
+class DialogueReferences(QDialog):
+    """1.4.34 (« Ce que le moteur reçoit ») : les images à joindre au plan, proposées par PhilCut et cochées par
+    l'utilisateur ; la limite du moteur est affichée et tenue."""
+
+    ROLES = {"gros_plan": _("gros plan"), "fiche": _("fiche"), "photo": _("photo"), "lieu": _("lieu")}
+
+    def __init__(self, parent, seq, i, modele, limite, avec_image=True):
+        super().__init__(parent)
+        self.seq, self.i, self.limite, self.avec_image = seq, i, limite, avec_image
+        self.setWindowTitle(_("Images jointes au plan {n} : ce que le moteur reçoit", n=i + 1))
+        self.resize(720, 560)
+        pl = seq["plans"][i]
+        v = QVBoxLayout(self)
+        nom = (modele or {}).get("nom", "")
+        if not limite:
+            regle = _("« {m} » ne reçoit que l'image de départ et la consigne : aucune image ne peut être jointe. Pour garder un "
+                      "visage ou un objet, choisissez un moteur « Référence » à l'étape « 3. Les plans ».", m=nom)
+        elif limite["genre"] == "images":
+            regle = _("« {m} » reçoit au plus {n} images jointes, en plus de l'image de départ.", m=nom, n=limite["max"])
+        else:
+            regle = _("« {m} » reçoit au plus {n} personnes, objets ou lieux à la fois, avec {k} images au plus pour chacun"
+                      "{d}. La première image cochée de chacun est celle qu'il regarde le plus : le gros plan.",
+                      m=nom, n=limite["max"], k=limite["par"], d=_(" (l'image de départ compte déjà)") if avec_image else "")
+        lb = QLabel(regle)
+        lb.setWordWrap(True)
+        lb.setStyleSheet("color:#ffcc4d")
+        v.addWidget(lb)
+        v.addWidget(aide(_("Cochez ce qui est visible dans ce plan et ne doit pas changer. Un objet ou le lieu sont déjà dans "
+                           "l'image de départ : ne les joignez que s'ils changent malgré tout.")))
+        self.liste = QListWidget()
+        self.liste.setIconSize(QSize(96, 72))
+        self.prop = Q.references_proposees(seq, pl, avec_image)
+        choix = pl.get("refs") if isinstance(pl.get("refs"), list) else None
+        for x in self.prop:
+            it = QListWidgetItem(QIcon(x["image"]), f"{x['carte']} — {self.ROLES.get(x['role'], x['role'])}")
+            it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
+            it.setCheckState(Qt.Checked if (x["image"] in choix if choix is not None else x["propose"]) else Qt.Unchecked)
+            it.setData(Qt.UserRole, x["image"])
+            it.setToolTip(x["image"])
+            self.liste.addItem(it)
+        self.liste.setEnabled(bool(limite))
+        self.liste.itemChanged.connect(self._maj)
+        v.addWidget(self.liste, 1)
+        self.l_etat = QLabel("")
+        self.l_etat.setWordWrap(True)
+        v.addWidget(self.l_etat)
+        h = QHBoxLayout()
+        b = QPushButton(_("Revenir à la proposition de PhilCut"))
+        b.clicked.connect(self._proposition)
+        h.addWidget(b)
+        h.addStretch(1)
+        ba = QPushButton(_("Annuler"))
+        ba.clicked.connect(self.reject)
+        h.addWidget(ba)
+        self.b_ok = QPushButton(_("Joindre ces images"))
+        self.b_ok.setDefault(True)
+        self.b_ok.clicked.connect(self.accept)
+        h.addWidget(self.b_ok)
+        v.addLayout(h)
+        self._auto = choix is None
+        self._maj()
+
+    def _coches(self):
+        return [self.liste.item(k).data(Qt.UserRole) for k in range(self.liste.count())
+                if self.liste.item(k).checkState() == Qt.Checked]
+
+    def _proposition(self):
+        self.liste.blockSignals(True)
+        for k, x in enumerate(self.prop):
+            self.liste.item(k).setCheckState(Qt.Checked if x["propose"] else Qt.Unchecked)
+        self.liste.blockSignals(False)
+        self._auto = True
+        self._maj(None)
+
+    def _maj(self, it=None):
+        if it is not None:
+            self._auto = False
+        ok, pourquoi = Q.references_dans_la_limite(self.seq, self.seq["plans"][self.i], self.limite, self._coches(), self.avec_image)
+        self.b_ok.setEnabled(ok)
+        self.l_etat.setStyleSheet("color:#ff6b6b" if not ok else "")
+        self.l_etat.setText(pourquoi if not ok else _("{n} image(s) cochée(s).", n=len(self._coches())) if self.limite else "")
+
+    def choix(self):
+        """Les images cochées, ou None si c'est la proposition de PhilCut (elle suivra alors les cartes)."""
+        return None if self._auto or not self.limite else self._coches()
 
 
 class DialogueFinDePlan(QDialog):
@@ -724,7 +860,46 @@ class DialogueAssistant(QDialog):
         v.addLayout(h)
         if e.get("type") == "personne":
             self._ligne_tenue(carte, v)
+        self._ligne_gros_plan(carte, v)
         return w
+
+    def _ligne_gros_plan(self, carte, v, biblio=False):
+        """1.4.34 : le gros plan (visage d'une personne, détail d'un objet) que les IA reçoivent en premier. Pour une carte
+        de la bibliothèque il se fait dans « Ma bibliothèque… » ; ici, on l'encadre sur la photo ou la découpe du rush."""
+        e = carte.e
+        if e.get("type") not in ("personne", "objet"):
+            return
+        h = QHBoxLayout()
+        if biblio:
+            n = len(Q.gros_plans({"planche": e.get("planche"), "images": e.get("images") or [], "gros_plans": e.get("gros_plans")}))
+            h.addWidget(self._aide(_("Gros plans : {n}. Ils se font dans « Ma bibliothèque… » (visage ou détail, de près) : les "
+                                     "IA les reçoivent en premier pour ne rien changer.", n=n)), 1)
+            v.addLayout(h)
+            return
+        source = next((x for x in (e.get("decoupe"), e.get("photo")) if x and os.path.exists(x)), "")
+        b = QPushButton(_("Gros plan du visage…") if e.get("type") == "personne" else _("Gros plan de l'objet…"))
+        b.setToolTip(_("Gratuit : vous encadrez le visage (ou le détail) sur sa photo ; les IA reçoivent ce gros plan en premier "
+                       "pour le garder identique d'un plan à l'autre"))
+        b.setEnabled(bool(source))
+        b.clicked.connect(lambda: self._gros_plan_carte(carte, source))
+        h.addWidget(b)
+        for x in [g for g in e.get("gros_plans") or [] if os.path.exists(g)][:3]:
+            h.addWidget(Vignette(x, 56))
+        h.addStretch(1)
+        v.addLayout(h)
+
+    def _gros_plan_carte(self, carte, source):
+        import tempfile
+        from .cartes_assistant import encadrer
+        e = carte.e
+        boite = getattr(self, "_test_boite", None) or encadrer(self, source, _("Encadrez le gros plan de « {n} »", n=e.get("nom", "")))
+        if not boite:
+            return
+        f = A.decouper(source, boite, os.path.join(tempfile.mkdtemp(), "gros_plan.png"), marge=0.04, detourer=False)
+        if f:
+            e["gros_plans"] = [x for x in e.get("gros_plans") or [] if os.path.exists(x)] + [f]
+            carte.rafraichir()
+            self.etat.setText(_("✓ Gros plan gardé : les IA le recevront en premier."))
 
     def _ligne_tenue(self, carte, v, biblio=False):
         """« Tenue dans cette scène » ; 1.4.23 (Philippe, 01/12 : absente pour un personnage pris dans la bibliothèque) :
@@ -826,7 +1001,8 @@ class DialogueAssistant(QDialog):
                            "images": e.get("images") if e.get("source") == "bibliotheque" else None,
                            "accord": (bool(self.accord.isChecked()) and e.get("source") in ("image", "photo")) or
                                      (e.get("source") == "bibliotheque" and bool(e.get("accord"))),
-                           "tenue": e.get("tenue") or None, "mode": e.get("mode", "")})
+                           "tenue": e.get("tenue") or None, "mode": e.get("mode", ""),
+                           "gros_plans": [x for x in e.get("gros_plans") or [] if x and os.path.exists(x)] or None})
         return persos
 
     def _avec_personnes_reelles(self):
@@ -915,6 +1091,7 @@ class DialogueAssistant(QDialog):
             v.addLayout(hh)
             if e.get("type") == "personne":
                 self._ligne_tenue(carte, v, biblio=True)
+            self._ligne_gros_plan(carte, v, biblio=True)
 
         def choisir(_i):
             x = next((y for y in entrees if y["id"] == cb.currentData()), None)
@@ -1472,6 +1649,18 @@ class DialogueAssistant(QDialog):
         self.b_prise_pas.clicked.connect(self.refaire_plan)
         hb.addWidget(self.b_prise_pas)
         hb.addStretch(1)
+        # 1.4.34 : ce qui vaut pour toute la séquence, à droite
+        self.b_continuite = QPushButton(_("Continuité…"))
+        self.b_continuite.setToolTip(_("La liste de ce qui ne doit pas changer d'un plan à l'autre (objets, couleurs, tenues, "
+                                       "bijoux, états) : l'IA l'écrit d'après l'image validée, vous la corrigez, et elle part "
+                                       "avec la consigne de chaque plan"))
+        self.b_continuite.clicked.connect(self.feuille_continuite)
+        hb.addWidget(self.b_continuite)
+        self.b_qualite = QPushButton(_("Tout refaire avec un autre moteur…"))
+        self.b_qualite.setToolTip(_("Du brouillon à la vraie qualité : toute la séquence est refaite plan par plan avec le moteur "
+                                    "choisi ; les vidéos actuelles restent dans les prises"))
+        self.b_qualite.clicked.connect(self.tout_refaire_moteur)
+        hb.addWidget(self.b_qualite)
         vp.addLayout(hb)
         hb = QHBoxLayout()
         self.b_cadrage = QPushButton(_("Cadrage du départ…"))
@@ -1488,11 +1677,16 @@ class DialogueAssistant(QDialog):
                                      "et à corriger si besoin, avant de payer"))
         self.b_consigne.clicked.connect(self.voir_consigne)
         hb.addWidget(self.b_consigne)
-        self.b_qualite = QPushButton(_("Tout refaire avec un autre moteur…"))
-        self.b_qualite.setToolTip(_("Du brouillon à la vraie qualité : toute la séquence est refaite plan par plan avec le moteur "
-                                    "choisi ; les vidéos actuelles restent dans les prises"))
-        self.b_qualite.clicked.connect(self.tout_refaire_moteur)
-        hb.addWidget(self.b_qualite)
+        self.b_refs = QPushButton(_("Images jointes…"))
+        self.b_refs.setToolTip(_("Ce que le moteur vidéo reçoit en plus de l'image de départ pour ne rien changer : gros plans, "
+                                 "fiches, lieu. PhilCut propose, vous cochez, dans la limite du moteur"))
+        self.b_refs.clicked.connect(self.images_jointes)
+        hb.addWidget(self.b_refs)
+        self.b_entrer = QPushButton(_("Faire entrer…"))
+        self.b_entrer.setToolTip(_("Quelqu'un revient dans ce plan : il n'est pas dans la dernière image du plan d'avant. Il est "
+                                   "ajouté à l'image de départ d'après sa fiche et son gros plan (Gemini, environ 0,04 $)"))
+        self.b_entrer.clicked.connect(self.faire_entrer)
+        hb.addWidget(self.b_entrer)
         hb.addStretch(1)
         vp.addLayout(hb)
         hp.addLayout(vp, 1)
@@ -1741,6 +1935,16 @@ class DialogueAssistant(QDialog):
         self.b_cadrage.setEnabled(not calc)
         self.b_texte.setEnabled(not calc)
         self.b_consigne.setEnabled(not calc)
+        self.b_refs.setEnabled(not calc)
+        self.b_continuite.setEnabled(not calc)
+        self.b_continuite.setText(_("Continuité ✓…") if Q.continuite(self.seq) else _("Continuité…"))
+        rev = PAP.revenants(self.seq, i) if e["quoi"] == "fabriquer" and ok else []
+        self.b_entrer.setVisible(bool(rev) or bool(e["quoi"] == "fabriquer" and ok and plans[i].get("entres")))
+        self.b_entrer.setEnabled(not calc)
+        if rev and not calc:
+            self.l_etape.setText(self.l_etape.text() + " " + _(
+                "Attention : {l} n'est pas dans cette image (absent du plan d'avant) : le moteur l'inventerait. « Faire entrer… » "
+                "l'y ajoute d'après sa fiche, avant la vidéo.", l=", ".join(rev)))
         self.b_qualite.setVisible(any(bool(pl.get("fichier")) for pl in plans))
         self.b_qualite.setEnabled(not calc)
         self.b_reprendre.hide()                          # le bouton du plan à fabriquer est en haut, avec son prix
@@ -2853,6 +3057,129 @@ class DialogueAssistant(QDialog):
         fait = pl.get("fichier") and os.path.exists(pl["fichier"])
         self.etat.setText(_("Texte du plan {i} changé. « Une autre prise… » le refait avec ce texte.", i=i + 1) if fait else
                           _("Texte du plan {i} changé.", i=i + 1))
+
+    # ------------------------------------------------------------------ 1.4.34 : rien ne change sans qu'on le demande
+    def _plan_vise(self):
+        """Le plan sur lequel portent « Consigne… », « Images jointes… » : celui à fabriquer, sinon celui de la liste."""
+        plans = self.seq["plans"]
+        e, r = PAP.etape(self.seq), self.l_plans.currentRow()
+        return e["plan"] if e["quoi"] == "fabriquer" else (r if 0 <= r < len(plans) else e["plan"])
+
+    def feuille_continuite(self):
+        """La feuille de continuité : écrite par l'IA d'après l'image validée, relue et corrigée par l'utilisateur."""
+        if self._en_calcul():
+            return
+        plans = self.seq["plans"]
+        depart = Q.depart_prevu(self.seq, 0) if plans else ""
+        derniere = next((pl.get("fin_choisie") for pl in reversed(plans)
+                         if pl.get("fin_choisie") and os.path.exists(pl["fin_choisie"])), "")
+        essai = getattr(self, "_test_continuite", None)
+        if essai is not None:
+            geste, texte = essai
+        else:
+            d = DialogueContinuite(self, Q.continuite(self.seq), bool(depart), bool(derniere), self._niveau())
+            if d.exec() != QDialog.Accepted:
+                return
+            geste, texte = d.geste, d.texte()
+        if geste == "garder":
+            self.seq["continuite"] = {"texte": texte.strip()}
+            if not texte.strip():
+                self.seq.pop("continuite", None)
+            Q.enregistrer(self.seq)
+            self._maj()
+            self.etat.setText(_("Feuille de continuité gardée : elle part avec la consigne de chaque plan.") if texte.strip() else
+                              _("Plus de feuille de continuité."))
+            return
+        image = depart if geste == "depart" else derniere
+        if not (image and os.path.exists(image)):
+            self.etat.setText(_("Il faut d'abord une image validée (le départ du plan 1)."))
+            return
+        seq, params, niveau, avant = copy.deepcopy(self.seq), self.params, self._niveau(), texte.strip()
+
+        def fin(r, _e):
+            if not r:
+                return
+            if niveau != "locale":
+                A.depenser(self.seq, _("Feuille de continuité"), A.PRIX_CONTINUITE)
+            # ce que l'utilisateur avait écrit n'est pas perdu : les nouvelles lignes s'ajoutent aux siennes
+            deja = {x.strip(" •-·").lower() for x in avant.splitlines()}
+            neuves = [x for x in r.splitlines() if x.strip(" •-·").lower() not in deja]
+            self.seq["continuite"] = {"texte": "\n".join(([avant] if avant else []) + neuves)}
+            Q.enregistrer(self.seq)
+            self._maj()
+            self.etat.setText(_("Feuille de continuité écrite : relisez-la et corrigez-la."))
+            if getattr(self, "_test_continuite", None) is None:
+                QTimer.singleShot(0, self.feuille_continuite)
+        self._lancer(lambda _t: A.feuille_de_continuite(params, image, seq, niveau), _("Feuille de continuité"), fin)
+
+    def images_jointes(self):
+        """« Ce que le moteur reçoit » : PhilCut propose, l'utilisateur coche, dans la limite du moteur."""
+        if self._en_calcul():
+            return
+        from . import generateurs_video as GV
+        i = self._plan_vise()
+        pl = self.seq["plans"][i]
+        moteur_video = self.seq.get("moteur") or self.moteur.currentData()
+        mod = GV.modele(moteur_video, self.params) or {}
+        avec_image = bool(pl.get("image") and os.path.exists(pl["image"])) or i > 0
+        limite = Q.limite_references(mod, avec_image)
+        if hasattr(self, "_test_refs"):
+            choix = self._test_refs
+        else:
+            d = DialogueReferences(self, self.seq, i, mod, limite, avec_image)
+            if d.exec() != QDialog.Accepted:
+                return
+            choix = d.choix()
+        if choix is None:
+            pl.pop("refs", None)
+        else:
+            ok, pourquoi = Q.references_dans_la_limite(self.seq, pl, limite, choix, avec_image)
+            if not ok:
+                self.etat.setText("✕ " + pourquoi)
+                return
+            pl["refs"] = list(choix)
+        Q.enregistrer(self.seq)
+        n = sum(len(im) for _n, im in Q.references_du_plan(self.seq, pl, sans_objets=avec_image))
+        self.etat.setText(_("Plan {i} : {n} image(s) jointe(s) à l'image de départ.", i=i + 1, n=n) if limite else
+                          _("Ce moteur ne reçoit que l'image de départ."))
+
+    def faire_entrer(self):
+        if self._en_calcul() or not PAP.actif(self.seq):
+            return
+        e = PAP.etape(self.seq)
+        i = e["plan"]
+        if e["quoi"] != "fabriquer" or i <= 0:
+            return
+        pl = self.seq["plans"][i]
+        noms = PAP.revenants(self.seq, i) or list(pl.get("entres") or [])
+        if not noms:
+            return
+        if not self.params.get("clef_gemini"):
+            self.etat.setText(_("Il faut une clef Gemini (Préférences › IA › Connecter une IA)."))
+            return
+        texte, ok = self._precision(_("Faire entrer {l} dans l'image de départ du plan {i}", l=", ".join(noms), i=i + 1), _(
+            "{l} n'est pas dans la dernière image du plan {p}. Dites où et comment on le voit au début de ce plan (« il entre par "
+            "la porte, à gauche », « elles sont au pied de la passerelle »). L'image du plan {p} est reprise telle quelle et "
+            "seule cette entrée y est ajoutée, d'après la fiche et le gros plan (Gemini, environ 0,04 $). Vous validez l'image "
+            "avant de fabriquer.", l=", ".join(noms), p=i), pl.get("entree_ou") or "")
+        if not ok:
+            return
+        if pl.get("entres"):                             # on repart de l'image telle quelle, pas d'une entrée déjà faite
+            PAP.meme_image(self.seq, i)
+            pl = self.seq["plans"][i]
+        seq = copy.deepcopy(self.seq)
+
+        def fin(res, _e):
+            if not res:
+                return
+            self.seq["plans"][i] = res["plans"][i]
+            A.depenser(self.seq, _("Entrée dans l'image de départ"), A.PRIX_IMAGE)
+            Q.enregistrer(self.seq)
+            self._maj()
+            self.etat.setText(_("{l} est dans l'image de départ du plan {i} : regardez-la (cliquez-la pour l'agrandir). Si elle "
+                                "ne va pas, « Faire entrer… » la refait.", l=", ".join(noms), i=i + 1))
+        self._lancer(lambda _t: (PAP.faire_entrer(seq, i, self.params, noms, texte.strip()), seq)[1],
+                     _("Entrée de {l} dans l'image de départ", l=", ".join(noms)), fin)
 
     def voir_consigne(self):
         if self._en_calcul():

@@ -299,9 +299,36 @@ def consigne(seq, pl, params=None, traduire=True):
     sv = (seq.get("style_visuel") or {}).get("en")
     if sv:                                           # 1.4.12 : le style visuel de la bibliothèque (décrit, jamais copié)
         morceaux.append("Visual style of the whole sequence: " + sv.rstrip(".") + ".")
+    cont = continuite_en(seq, traduire)
+    if cont:                                         # 1.4.34 : la feuille de continuité (ce qui ne doit pas changer)
+        morceaux.append(cont)
     morceaux.append("Same characters, same clothes and same light as the other shots of this sequence. Realistic, high detail, "
                     "natural motion, no text, no watermark, no logo, no famous person.")
     return " ".join(morceaux)
+
+
+# 1.4.34 (Philippe, 02/12 : « la chaise en cuir passe du marron au noir alors qu'on n'a rien demandé ») : la feuille de
+# continuité est la liste de ce qui ne doit pas changer (objets, couleurs, matières, tenues, bijoux, états). L'IA l'écrit en
+# regardant l'image validée, l'utilisateur la corrige, et elle part avec la consigne de chaque plan.
+MAX_CONTINUITE = 900
+
+
+def continuite(seq):
+    """Le texte de la feuille de continuité, dans la langue de l'utilisateur ("" s'il n'y en a pas)."""
+    c = seq.get("continuite")
+    return ((c.get("texte") if isinstance(c, dict) else c) or "").strip()
+
+
+def continuite_en(seq, traduire=True):
+    """La phrase de continuité ajoutée à chaque consigne, en anglais ; "" sans feuille."""
+    t = continuite(seq)
+    if not t:
+        return ""
+    lignes = [re.sub(r"^[\s•\-\*·]+", "", x).strip().rstrip(".;") for x in t.splitlines()]
+    lignes = [x for x in lignes if x]
+    en = "; ".join(_anglais(x, traduire) for x in lignes)[:MAX_CONTINUITE].rstrip(" ;")
+    return ("Continuity sheet of the whole sequence, checked on the validated images: " + en + ". None of this changes, appears "
+            "or disappears unless Action says so; what gets hidden during the shot comes back exactly the same.")
 
 
 def consigne_courte(seq, pl, params=None, traduire=True):
@@ -457,14 +484,18 @@ AVANT_L_ACTION = (" THE IMAGE SHOWS THE VERY FIRST INSTANT of the shot, BEFORE T
                   "untouched, at its place.")
 
 
-def _legendes(seq, refs, rp, lieux, i):
-    """1.4.28 : ce qu'est chaque image de référence, dit à Gemini juste avant elle."""
+def _legendes(seq, refs, rp, lieux, i, gros=None):
+    """1.4.28 : ce qu'est chaque image de référence, dit à Gemini juste avant elle. gros (1.4.34) : {gros plan: Character X}."""
     fiche = {im[0]: n for n, im in rp}
+    gros = gros or {}
     photo = {x: f"Character {chr(65 + k)}" for k, p in enumerate(seq["personnages"]) for x in p.get("images") or []}
     avant = seq["plans"][i - 1] if i > 0 else {}
     out = []
     for r in refs:
-        if r in fiche:
+        if r in gros:
+            out.append(f"close-up of {gros[r]}: reproduce exactly this face (or this detail): same features, eyes, mouth, "
+                       "hair, skin, jewellery. Its background is not the place.")
+        elif r in fiche:
             out.append(f"model sheet of {fiche[r]}: the face, hair, body and OUTFIT of this person, to reproduce exactly. "
                        "Its plain background is not the place.")
         elif os.path.basename(r).endswith("_casting.png"):
@@ -492,7 +523,13 @@ def image_depart(seq, i, params, moteur_image="gemini", precision=""):
     # de fichier ; avant, on la reconnaissait à « planche_ » dans le nom, et celle de la bibliothèque (« planche.png ») était
     # écartée : seules les photos partaient, sans la tenue
     fiches = {p["planche"] for p in seq["personnages"] if p.get("planche") and os.path.exists(p["planche"])}
-    rp = [(n, im) for n, im in references_du_plan(seq, pl) if im[0] in fiches]
+    # 1.4.34 : la fiche et le gros plan de chaque carte visible, pris à la carte elle-même (le gros plan passe désormais
+    # avant la fiche dans les images jointes à la vidéo : on ne peut plus reconnaître la fiche à sa place)
+    vus_bas = {n.lower() for n in visibles(seq, pl)}
+    cartes_vues = [(f"Character {chr(65 + k)}", p) for k, p in enumerate(seq["personnages"]) if p["nom"].lower() in vus_bas]
+    cartes_vues.sort(key=lambda x: x[1].get("genre") == "objet")
+    rp = [(n, [p["planche"]]) for n, p in cartes_vues if p.get("planche") in fiches]
+    portraits = [(n, gros_plans(p)[0]) for n, p in cartes_vues if gros_plans(p)]
     planches = [im[0] for _n, im in rp]
     # 1.4.25 (banc d'essai ; Philippe, 01/12 : plans 2 et 3 hors du Bureau Phimax) : le décor ne vient QUE du lieu ; avant,
     # les photos des personnes passaient avant lui et la limite de 4 images faisait sauter la planche du lieu
@@ -504,7 +541,9 @@ def image_depart(seq, i, params, moteur_image="gemini", precision=""):
         planches = [c] if c else planches
     if not planches:                                 # pas de fiche : les images des personnes servent
         planches = [x for x in images_du_plan(seq, pl) if x not in lieux][:2]
-    refs = (planches[:3] + lieux[:1] + planches[3:] + lieux[1:])[:4]
+    # les gros plans (visage, détail) prennent les places qui restent : fiches et lieu d'abord, comme avant
+    gp = [x for _n, x in portraits if x not in planches and x not in lieux] if len(rp) <= 2 else []
+    refs = (planches[:3] + lieux[:1] + gp + planches[3:] + lieux[1:])[:4]
     etat = pl.get("etat_depart") or ""
     texte = consigne(seq, pl, params) + (
         (" THE IMAGE SHOWS THE VERY FIRST INSTANT of the shot, before anything described in Action has happened: "
@@ -539,7 +578,7 @@ def image_depart(seq, i, params, moteur_image="gemini", precision=""):
         avp = seq["plans"][i - 1]
         av = avp.get("image_fin") if avp.get("image_fin") and not avp.get("sans_fin") else avp.get("image")
         if av and os.path.exists(av) and av not in lieux and av not in planches:
-            refs = (planches[:2] + lieux[:1] + [av] + planches[2:] + lieux[1:])[:4]      # le lieu reste toujours
+            refs = (planches[:2] + lieux[:1] + [av] + gp + planches[2:] + lieux[1:])[:4]      # le lieu reste toujours
             texte += " Same place, same light and same outfits as the previous scene (the reference photo of the place)."
     sortie = os.path.join(dossier(seq), f"plan{i + 1:02d}_depart_{int(time.time() * 1000) % 10 ** 9}.png")
     if moteur_image == "gemini":
@@ -553,7 +592,8 @@ def image_depart(seq, i, params, moteur_image="gemini", precision=""):
                                                 "of them, each labelled with its Character letter: every one of them appears as "
                                                 "drawn, EXACTLY ONCE, never twice) and the place; other people in the place photos "
                                                 "are not characters. " + texte, refs,
-                                    format_=seq.get("format", "16:9"), legendes=_legendes(seq, refs, rp, lieux, i))
+                                    format_=seq.get("format", "16:9"),
+                                    legendes=_legendes(seq, refs, rp, lieux, i, dict((x, n) for n, x in portraits)))
         with open(sortie, "wb") as f:
             f.write(png)
         return sortie
@@ -731,25 +771,109 @@ def _photo_de_groupe(seq, chemin):
     return sum(1 for p in seq["personnages"] if chemin in (p.get("images") or [])) > 1
 
 
-def references_du_plan(seq, pl, sans_objets=False):
-    """[(« Character A », [planche, images…])] des personnages du plan, pour les moteurs « Référence ».
-    sans_objets (1.3.5) : quand la vidéo part d'une image, les objets (avion, voiture) et le lieu y sont déjà ; leur fiche
-    à plusieurs vues sur fond gris était recopiée telle quelle par le moteur (« le Falcon en multiplan »)."""
+IMAGES_EXT = (".png", ".jpg", ".jpeg", ".webp")
+
+
+def gros_plans(p):
+    """1.4.34 (Philippe, 02/12 : « des gros plans, des photos figées, pour que l'IA ne change rien ») : les gros plans d'une
+    carte (visage d'une personne, détail d'un objet, point particulier d'un lieu) : ceux de la carte, puis ceux rangés dans
+    la bibliothèque à côté de sa fiche (toujours à jour, même ajoutés après le choix de la carte)."""
+    out = [x for x in p.get("gros_plans") or [] if x and os.path.exists(x)]
+    for ref in [p.get("planche")] + list(p.get("images") or []):
+        d = os.path.dirname(ref or "")
+        if d and os.path.isfile(os.path.join(d, "fiche.json")):
+            try:
+                out += [os.path.join(d, n) for n in sorted(os.listdir(d))
+                        if n.startswith("gros_plan") and n.lower().endswith(IMAGES_EXT)]
+            except OSError:
+                pass
+            break
+    return list(dict.fromkeys(out))
+
+
+def limite_references(m, avec_image=True):
+    """Ce qu'un moteur vidéo accepte comme images jointes : None (seulement l'image de départ), ou
+    {"genre": "elements", "max": cartes, "par": images par carte} ou {"genre": "images", "max": images}."""
+    m = m or {}
+    if m.get("ref_images"):
+        return {"genre": "images", "max": int(m.get("max_images", 10)) - (1 if avec_image else 0)}
+    if m.get("references"):
+        mx = int(m.get("max_elements", 4))
+        if avec_image:
+            mx = min(mx, int(m.get("max_elements_images", 3)))
+        return {"genre": "elements", "max": mx, "par": 4}
+    return None
+
+
+def references_proposees(seq, pl, avec_image=True):
+    """Tout ce qu'on peut joindre au plan pour que rien ne change, dans l'ordre d'utilité :
+    [{"carte", "label" (Character A…), "role" (gros_plan, fiche, photo, lieu), "image", "objet", "propose"}].
+    « propose » : ce que PhilCut joint si l'utilisateur ne choisit pas. Les personnes d'abord ; le gros plan du visage avant
+    la fiche (sur la fiche à quatre vues en pied, le visage est minuscule) ; un objet et le lieu ne sont proposés que sans
+    image de départ (ils y sont déjà ; leur fiche à plusieurs vues était recopiée telle quelle par le moteur)."""
     out = []
     noms = [n.lower() for n in visibles(seq, pl)]
     for k, p in enumerate(seq["personnages"]):
-        if p["nom"].lower() not in noms:              # 0.9.86 : seulement ceux qu'on voit (continuité)
+        if p["nom"].lower() not in noms:
             continue
+        objet = p.get("genre") == "objet"
+        label = f"Character {chr(65 + k)}"
         autres = [i for i in p.get("images") or [] if os.path.exists(i)]
-        if p.get("decoupe") and os.path.exists(p["decoupe"]):     # 0.9.86 : la découpe, pas la photo de groupe (visages mêlés)
+        if p.get("decoupe") and os.path.exists(p["decoupe"]):
             autres = [p["decoupe"]] + [i for i in autres if i != p["decoupe"] and i != p.get("image_source")
                                        and not _photo_de_groupe(seq, i)]
-        imgs = ([p["planche"]] if p.get("planche") and os.path.exists(p["planche"]) else []) + autres
-        if imgs:
-            out.append((f"Character {chr(65 + k)}", imgs[:4], p.get("genre") == "objet"))
-    # 1.1.21 : les personnes d'abord (le moteur peut n'en garder que 3 : un objet se reconnaît sur l'image de départ)
-    out.sort(key=lambda x: x[2])
-    return [(n, im) for n, im, o in out if not (sans_objets and o)]
+        gp = gros_plans(p)
+        suite = [("gros_plan", x) for x in gp]
+        if p.get("planche") and os.path.exists(p["planche"]):
+            suite.append(("fiche", p["planche"]))
+        suite += [("photo", x) for x in autres if x not in gp and x != p.get("planche")]
+        for rang, (role, image) in enumerate(dict.fromkeys(suite)):
+            out.append({"carte": p["nom"], "label": label, "role": role, "image": image, "objet": objet,
+                        "propose": rang < 4 and not (objet and avec_image)})
+    out.sort(key=lambda x: x["objet"])
+    li = lieu_du_plan(seq, pl)
+    if li:
+        vues = ([li["planche"]] if li.get("planche") and os.path.exists(li["planche"]) else []) + [
+            i for i in li.get("images") or [] if os.path.exists(i)]
+        for rang, image in enumerate(dict.fromkeys(gros_plans(li) + vues)):
+            out.append({"carte": li["nom"], "label": "The place", "role": "lieu", "image": image, "objet": True,
+                        "propose": False})
+    return out
+
+
+def references_dans_la_limite(seq, pl, limite, choix, avec_image=True):
+    """(oui, pourquoi pas) : les images cochées tiennent-elles dans ce que le moteur accepte ?"""
+    if not limite:
+        return True, ""
+    prop = [x for x in references_proposees(seq, pl, avec_image) if x["image"] in (choix or [])]
+    if limite["genre"] == "images":
+        if len(prop) > limite["max"]:
+            return False, _("Ce moteur reçoit au plus {m} images jointes : {n} sont cochées.", m=limite["max"], n=len(prop))
+        return True, ""
+    cartes = {}
+    for x in prop:
+        cartes.setdefault(x["carte"], []).append(x)
+    if len(cartes) > limite["max"]:
+        return False, _("Ce moteur reçoit au plus {m} personnes, objets ou lieux à la fois : {n} sont cochés ({l}).",
+                        m=limite["max"], n=len(cartes), l=", ".join(cartes))
+    trop = [c for c, xs in cartes.items() if len(xs) > limite["par"]]
+    if trop:
+        return False, _("Au plus {m} images pour « {c} ».", m=limite["par"], c=trop[0])
+    return True, ""
+
+
+def references_du_plan(seq, pl, sans_objets=False):
+    """1.4.34 : ce que l'utilisateur a coché dans « Images jointes… » (pl["refs"]) fait foi ; sinon la proposition de PhilCut."""
+    prop = references_proposees(seq, pl, avec_image=sans_objets)
+    choix = pl.get("refs")
+    if isinstance(choix, list):
+        gardees = [x for x in prop if x["image"] in choix]
+    else:
+        gardees = [x for x in prop if x["propose"]]
+    out = {}
+    for x in gardees:
+        out.setdefault(x["label"], []).append(x["image"])
+    return [(label, images[:4]) for label, images in out.items()]
 
 
 def derniere_image(video, sortie):

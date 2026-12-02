@@ -295,8 +295,14 @@ def voix_parlees(params):
     out = []
     for e in mes_voix(params):
         f = e.get("fichiers") or {}
+        d = e.get("donnees") or {}
         if f.get("parole") and os.path.exists(f["parole"]):
             out.append({"nom": e["nom"], "chemin": f["parole"], "entree": e["id"], "variante": ""})
+        elif d.get("accord") and f.get("voix_seule") and os.path.exists(f["voix_seule"]) and d.get("role") in ("narration", "autre"):
+            # 1.4.34 (Philippe, 02/12 : « la voix de narration qu'on prend par la musique : se servir de ce qu'on a créé en
+            # vidéo pour les voix ») : un timbre gardé dans la bibliothèque comme voix de narration (avec l'accord) dit aussi
+            # un texte : voix off, narration, personnage qui parle
+            out.append({"nom": e["nom"], "chemin": f["voix_seule"], "entree": e["id"], "variante": ""})
         for v in variantes(e):
             k = v.get("parole")
             if k and f.get(k) and os.path.exists(f[k]):

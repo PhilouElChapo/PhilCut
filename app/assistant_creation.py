@@ -492,7 +492,8 @@ def appliquer(seq, analyse, image=None, image_cartes=None):
     for a in analyse["personnages"]:
         p = Q.personnage(a["nom"], description_complete(a), a.get("style", ""))
         vieux = anciens.get(a["nom"].lower())
-        for cle in ("source", "boite", "photo", "decoupe", "accord", "biblio", "planche", "images", "tenue", "mode"):     # ce que la carte a fixé suit
+        for cle in ("source", "boite", "photo", "decoupe", "accord", "biblio", "planche", "images", "tenue", "mode",
+                    "gros_plans"):                        # ce que la carte a fixé suit
             if a.get(cle) is None and vieux and vieux.get(cle) is not None:
                 if cle == "decoupe" and (a.get("boite") or vieux.get("boite")) != vieux.get("boite"):
                     continue                              # cadre changé : la découpe est refaite
@@ -523,6 +524,8 @@ def appliquer(seq, analyse, image=None, image_cartes=None):
             p["images"] = [a["photo"]]
         if a.get("accord"):
             p["accord"] = True
+        if a.get("gros_plans"):                           # 1.4.34 : les gros plans de la carte (visage, détail)
+            p["gros_plans"] = [x for x in a["gros_plans"] if x and os.path.exists(x)]
         if vieux and vieux.get("description") == p["description"] and vieux.get("style", "") == p["style"] and \
                 vieux.get("images") == p["images"]:
             for cle in ("planche", "accord"):
@@ -628,7 +631,7 @@ def appliquer(seq, analyse, image=None, image_cartes=None):
                         "consigne", "clef_main", "enchaine_main",
                         # 1.4.26 : la construction pas à pas et les prises suivent le plan
                         "garde", "fin_choisie", "depart_suite", "image_enchainee", "cadrage_depart", "entier", "prises",
-                        "_avant_pas", "depart_envoye"):
+                        "_avant_pas", "depart_envoye", "refs", "entres", "entree_ou", "saut_debut", "debut_coupe"):
                 if cle in vieux:
                     pl[cle] = vieux[cle]
             if vieux.get("enchaine_main"):
@@ -1051,6 +1054,40 @@ lumière, couleurs et étalonnage, contraste, grain, objectif et profondeur de c
 suggérés, époque et rendu (film, vidéo, animation…). Jamais qui sont les personnes, jamais leur visage, aucun nom de
 personne, de film, de marque ou d'oeuvre : seulement le rendu. Rends un objet JSON : {{"description": "4 à 6 lignes en
 {langue}", "en": "la même chose en anglais, en une consigne pour générateur d'images"}}."""
+
+
+# 1.4.34 (Philippe, 02/12 : la chaise en cuir passée du marron au noir ; « l'humain ne peut y penser, peut-être toi oui »)
+CONSIGNE_CONTINUITE = """Tu es la scripte d'un tournage. Voici l'image validée d'une séquence filmée en plusieurs plans par une IA
+vidéo, qui oublie d'un plan à l'autre ce qu'elle ne voit plus (un objet caché puis redécouvert change de couleur, un collier
+disparaît, un ordinateur fermé se retrouve ouvert). Ecris la FEUILLE DE CONTINUITE : la liste de ce qui ne doit pas changer.
+Regarde l'image et note, pour chaque chose VISIBLE qui compte : les meubles et objets (matière, couleur, état : ouvert, fermé,
+allumé, éteint ; où ils sont), les tenues pièce par pièce (matière, couleur, longueur), les chaussures, les bijoux et
+accessoires (lequel, où, de quel côté), la coiffure (longueur, couleur, attachée ou non), la lumière et l'heure, ce qu'on voit
+par les fenêtres. Personnes et objets de la scène, à nommer ainsi : {qui}. Lieu : {lieu}.
+Règles : seulement ce qu'on VOIT sur l'image, rien d'inventé ; une chose par ligne, courte (« chaise de bureau : cuir marron,
+dossier haut ») ; de 8 à 16 lignes, les plus fragiles d'abord (ce qui risque d'être caché puis redécouvert) ; jamais qui
+sont les personnes, aucun nom de personne réelle ni de marque ; en {langue}.
+Rends un objet JSON : {{"lignes": ["…", "…"]}}."""
+
+
+def feuille_de_continuite(params, image, seq, niveau="claude"):
+    """La feuille de continuité écrite par l'IA d'après une image validée (départ du plan 1, ou dernière image gardée) :
+    le texte, une ligne par chose à ne pas changer. L'utilisateur la relit et la corrige avant qu'elle serve."""
+    if not (image and os.path.exists(image)):
+        raise ErreurAssistant(_("Il faut d'abord une image validée (le départ du plan 1)."))
+    qui = ", ".join(p["nom"] + (" (objet)" if p.get("genre") == "objet" else "") for p in seq.get("personnages") or []) or "—"
+    lieu = ", ".join(x["nom"] for x in seq.get("lieux") or []) or "—"
+    r = demander(params, CONSIGNE_CONTINUITE.format(qui=qui, lieu=lieu, langue=_langue()),
+                 "Ecris la feuille de continuité de cette image.", [image], niveau, max_jetons=900)
+    lignes = (r.get("lignes") if isinstance(r, dict) else None) or []
+    lignes = [_texte(x, 160).strip(" •-·") for x in lignes if isinstance(x, str)]
+    lignes = [x for x in lignes if x][:18]
+    if not lignes:
+        raise ErreurAssistant(_("L'IA n'a rien relevé sur cette image."))
+    return "\n".join("• " + x for x in lignes)
+
+
+PRIX_CONTINUITE = 0.01
 
 
 def decrire_style_visuel(params, chemin, niveau="claude"):

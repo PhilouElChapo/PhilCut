@@ -257,6 +257,7 @@ def garder(seq, i, candidate=None, debut=0.0):
     if pl["fin_choisie"] and os.path.exists(pl["fin_choisie"]):
         shutil.copyfile(pl["fin_choisie"], dest)
         s["image"], s["depart_suite"], s["image_enchainee"] = dest, True, True
+        s.pop("entres", None)
     s["enchainer"], s["cadrage_depart"], s["images_ok"] = True, "", True
     return s
 
@@ -283,6 +284,7 @@ def defaire_apres(seq, i):
                 defaits.append(j)
             ranger(pl)
             pl["image"], pl["depart_suite"], pl["cadrage_depart"] = "", False, ""
+            pl.pop("entres", None)                       # ceux qu'on avait fait entrer dans son image de départ
         pl["garde"], pl["fin_choisie"] = False, ""
     return defaits
 
@@ -308,9 +310,9 @@ CONSIGNE_CADRAGE = ("Compose the first frame of the next video shot as one photo
                     "anyone or anything. Each character appears EXACTLY ONCE. ")
 
 
-def recadrer(seq, i, params, cadrage):
-    """Le plan i change de cadrage : son image de départ est recomposée à partir de la dernière image choisie du plan d'avant
-    (même décor, même tenue, même instant), avec les fiches et le lieu comme repères. Rend le chemin de l'image."""
+def _recomposer(seq, i, params, tete, noms=None):
+    """L'image de départ du plan i recomposée par Gemini à partir de la dernière image choisie du plan d'avant (la base),
+    avec comme repères la fiche et le gros plan des personnes (celles de `noms` d'abord) et le lieu. Rend les octets."""
     from . import sequence_ia as Q, ia
     plans = seq["plans"]
     if i <= 0:
@@ -319,22 +321,91 @@ def recadrer(seq, i, params, cadrage):
     if not (base and os.path.exists(base)):
         raise ValueError(_("Gardez d'abord le plan {n} : sa dernière image sert de base.", n=i))
     pl = plans[i]
-    planches = [im[0] for _n, im in Q.references_du_plan(seq, pl) if im and os.path.exists(im[0])]
+    vus = {n.lower() for n in Q.visibles(seq, pl)} | {n.lower() for n in noms or []}
+    cartes = [(f"Character {chr(65 + k)}", p) for k, p in enumerate(seq["personnages"]) if p["nom"].lower() in vus]
+    devant = {n.lower() for n in noms or []}
+    cartes.sort(key=lambda x: (x[1]["nom"].lower() not in devant, x[1].get("genre") == "objet"))
+    fiches, gros = [], []
+    for label, p in cartes:
+        if p.get("planche") and os.path.exists(p["planche"]):
+            fiches.append((label, p["planche"]))
+        elif any(os.path.exists(x) for x in p.get("images") or []):
+            fiches.append((label, next(x for x in p["images"] if os.path.exists(x))))
+        gp = Q.gros_plans(p)
+        if gp:
+            gros.append((label, gp[0]))
     li = Q.lieu_du_plan(seq, pl)
-    lieux = [x for x in ([li.get("planche")] if li else []) + list((li or {}).get("images") or [])
-             if x and os.path.exists(x) and x not in planches]
-    refs = ([base] + planches[:2] + lieux[:1] + planches[2:])[:4]            # la base d'abord, le lieu toujours
-    texte = CONSIGNE_CADRAGE.format(c=Q._anglais(cadrage, True).rstrip(".")) + Q.consigne(seq, pl, params)
-    legendes = ["the LAST FRAME of the previous shot: the base of the new image (same place, people, outfits, objects, instant)."]
-    for r in refs[1:]:
-        legendes.append("THE PLACE of the shot: this exact room, to keep identical." if r in lieux else
-                        "model sheet of a person of the shot: face, hair, body and OUTFIT, to keep identical. Its plain "
-                        "background is not the place.")
-    png = ia.generer_image_refs(params, texte, refs, format_=seq.get("format", "16:9"), legendes=legendes)
+    lieux = [x for x in ([li.get("planche")] if li else []) + list((li or {}).get("images") or []) if x and os.path.exists(x)]
+    vues = {}                                            # image → légende ; la base d'abord, le lieu toujours
+    vues[base] = "the LAST FRAME of the previous shot: the base of the new image (same place, people, outfits, objects, instant)."
+    for label, x in fiches[:2]:
+        vues.setdefault(x, f"model sheet of {label}: face, hair, body and OUTFIT, to keep identical. Its plain background is not "
+                           "the place.")
+    for x in lieux[:1]:
+        vues.setdefault(x, "THE PLACE of the shot: this exact room, to keep identical.")
+    for label, x in gros + fiches[2:]:
+        vues.setdefault(x, f"close-up of {label}: reproduce exactly this face (or this detail)." if (label, x) in gros else
+                           f"model sheet of {label}: face, hair, body and OUTFIT, to keep identical.")
+    refs = list(vues)[:4]
+    texte = tete + Q.consigne(seq, pl, params)
+    return ia.generer_image_refs(params, texte, refs, format_=seq.get("format", "16:9"), legendes=[vues[x] for x in refs])
+
+
+def recadrer(seq, i, params, cadrage):
+    """Le plan i change de cadrage : son image de départ est recomposée à partir de la dernière image choisie du plan d'avant
+    (même décor, même tenue, même instant), avec les fiches et le lieu comme repères. Rend le chemin de l'image."""
+    from . import sequence_ia as Q
+    png = _recomposer(seq, i, params, CONSIGNE_CADRAGE.format(c=Q._anglais(cadrage, True).rstrip(".")))
+    pl = seq["plans"][i]
     sortie = os.path.join(Q.dossier(seq), f"plan{i + 1:02d}_depart_cadrage_{int(time.time() * 1000) % 10 ** 9}.png")
     with open(sortie, "wb") as f:
         f.write(png)
     pl["image"], pl["depart_suite"], pl["image_enchainee"], pl["cadrage_depart"] = sortie, True, False, cadrage
+    return sortie
+
+
+# ------------------------------------------------------------------ 1.4.34 : le retour d'un personnage
+CONSIGNE_ENTREE = ("Compose the first frame of the next video shot as one photorealistic still image. The FIRST reference image is "
+                   "the last frame of the previous shot: it is the SAME moment and the SAME framing. Keep EXACTLY everything it "
+                   "shows: the place, the light, the people already there with their faces, hair, outfits and poses, every "
+                   "object at its place. The ONLY change: ADD {qui}, who {mot} not in that frame, exactly as on {leur} model sheet "
+                   "and close-up (same face, hair, body, outfit, shoes, jewellery), at the right scale and in the right "
+                   "perspective, feet on the floor, lit by the light of the place{ou}. Each character appears EXACTLY ONCE. ")
+
+
+def revenants(seq, i):
+    """(Philippe, 02/12, le tarmac : « les personnages s'en vont et reviennent, il faudra retrouver les bons visages ») : les
+    personnes et objets visibles au plan i qui ne l'étaient pas au plan d'avant, donc absents de sa dernière image : le
+    moteur vidéo les réinventerait. Rien à signaler au plan 1, ni pour ceux déjà entrés dans l'image de départ."""
+    from . import sequence_ia as Q
+    plans = seq.get("plans") or []
+    if not 0 < i < len(plans):
+        return []
+    avant = {n.lower() for n in Q.visibles(seq, plans[i - 1])}
+    entres = {n.lower() for n in plans[i].get("entres") or []}
+    return [n for n in Q.visibles(seq, plans[i]) if n.lower() not in avant and n.lower() not in entres]
+
+
+def faire_entrer(seq, i, params, noms, ou=""):
+    """Ceux qui reviennent au plan i entrent dans son image de départ AVANT la vidéo : la dernière image du plan d'avant est
+    reprise telle quelle, et Gemini y ajoute seulement ces personnes, d'après leur fiche et leur gros plan. L'utilisateur
+    valide l'image, puis fabrique le plan. Rend le chemin de l'image."""
+    from . import sequence_ia as Q
+    pl = seq["plans"][i]
+    rangs = {p["nom"].lower(): k for k, p in enumerate(seq["personnages"])}
+    labels = [f"Character {chr(65 + rangs[n.lower()])}" for n in noms if n.lower() in rangs]
+    if not labels:
+        raise ValueError(_("Personne à faire entrer."))
+    tete = CONSIGNE_ENTREE.format(qui=" and ".join(labels), mot="is" if len(labels) == 1 else "are",
+                                  leur="its" if len(labels) == 1 else "their",
+                                  ou=(": " + Q._anglais(ou, True).rstrip(".")) if (ou or "").strip() else "")
+    png = _recomposer(seq, i, params, tete, noms)
+    sortie = os.path.join(Q.dossier(seq), f"plan{i + 1:02d}_depart_entree_{int(time.time() * 1000) % 10 ** 9}.png")
+    with open(sortie, "wb") as f:
+        f.write(png)
+    pl["image"], pl["depart_suite"], pl["image_enchainee"] = sortie, True, False
+    pl["entres"] = list(dict.fromkeys(list(pl.get("entres") or []) + list(noms)))
+    pl["entree_ou"] = ou
     return sortie
 
 
@@ -348,4 +419,5 @@ def meme_image(seq, i):
     shutil.copyfile(base, dest)
     pl = seq["plans"][i]
     pl["image"], pl["depart_suite"], pl["image_enchainee"], pl["cadrage_depart"] = dest, True, True, ""
+    pl.pop("entres", None)
     return dest

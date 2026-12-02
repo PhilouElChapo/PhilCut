@@ -280,6 +280,9 @@ def depuis_carte(params, e, nom=None, planche=""):
         for k, v in enumerate(e.get("images") or []):
             if v and os.path.exists(v) and v not in fichiers.values():
                 fichiers[f"image{k + 1}"] = v
+        for k, v in enumerate(e.get("gros_plans") or []):     # 1.4.34 : les gros plans de la carte suivent
+            if v and os.path.exists(v) and v not in fichiers.values():
+                fichiers[f"gros_plan{k + 1}"] = v
         donnees.update(style=e.get("style", ""), accord=bool(e.get("accord")), mode=e.get("mode", ""),
                        tenue=e.get("tenue") or None)
     elif t == "voix":
@@ -305,8 +308,10 @@ def vers_carte(entree, e):
     e.update(biblio=entree["id"], biblio_genre=entree["genre"], nom=entree["nom"], description=entree.get("description", ""))
     if e.get("type") in ("personne", "objet", "lieu"):
         e["planche"] = f.get("planche", "")
-        e["images"] = [p for r, p in sorted(f.items()) if r not in ("planche", "image_tenue")
+        e["images"] = [p for r, p in sorted(f.items()) if r not in ("planche", "image_tenue") and not r.startswith("gros_plan")
                        and p.lower().endswith((".png", ".jpg", ".jpeg", ".webp"))]
+        e["gros_plans"] = [p for r, p in sorted(f.items()) if r.startswith("gros_plan")
+                           and p.lower().endswith((".png", ".jpg", ".jpeg", ".webp"))]      # 1.4.34 : visage, détail
         e["style"] = d.get("style", "")
         e["accord"] = bool(d.get("accord"))
         e["mode"] = d.get("mode", "")

@@ -352,6 +352,11 @@ def _guides_integres():
                          "recomposé à partir de l'image choisie, même décor et même tenue (Gemini, environ 0,04 $).")},
              {"texte": _("« Fabriquer le plan 2 », et ainsi de suite. Refaire un plan du milieu défait ceux d'après : leurs "
                          "vidéos restent dans leurs prises.")},
+             {"texte": _("Pour que rien ne change : faites le gros plan du visage de chaque personnage dans « Ma bibliothèque » ; "
+                         "« Continuité… » fait écrire la liste de ce qui ne doit pas changer (chaise en cuir marron, collier…), "
+                         "que vous corrigez ; « Images jointes… » montre ce que le moteur reçoit, dans sa limite.")},
+             {"texte": _("Quelqu'un revient dans un plan ? PhilCut le signale : « Faire entrer… » l'ajoute à l'image de départ "
+                         "d'après sa fiche, avant la vidéo.")},
              {"texte": _("Pour un brouillon : choisissez un moteur économique à « 3. Les plans », construisez tout, puis « Tout "
                          "refaire avec un autre moteur… » refait la séquence en vraie qualité, plan par plan.")},
          ]},

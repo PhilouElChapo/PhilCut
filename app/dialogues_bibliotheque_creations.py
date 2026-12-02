@@ -32,6 +32,25 @@ CONSIGNE_DECRIRE = {
              "3 phrases, sans liste."),
 }
 
+GENRES_GROS_PLAN = ("personnage", "musicien", "objet", "tenue", "lieu")
+
+
+def consigne_gros_plan(genre, description=""):
+    """Ce que Gemini reçoit pour dessiner un gros plan d'après la fiche et les photos (rien n'est inventé)."""
+    if genre in ("personnage", "musicien"):
+        t = ("Photorealistic close-up portrait of EXACTLY the person of the reference images: head and shoulders, facing the "
+             "camera, neutral relaxed expression, eyes open, sharp focus on the face, soft even light, plain light grey "
+             "background. Same face shape, eyes, eyebrows, nose, mouth, skin, age, hair colour, length and style; same "
+             "jewellery and collar as on the references. Do not beautify, do not change anything. One person, no text.")
+    elif genre == "tenue":
+        t = ("Photorealistic close-up of the most distinctive details of EXACTLY this outfit (jewellery, belt, shoes, fabric), "
+             "laid out side by side on a plain light grey background, sharp, even light. Same materials and colours. No text.")
+    else:
+        t = ("Photorealistic close-up of EXACTLY the object of the reference images, three-quarter front view, sharp, even "
+             "light, plain light grey background. Same shape, proportions, colours, materials, markings. No text, no logo added.")
+    return t + ((" Described as: " + description.strip()[:400]) if (description or "").strip() else "")
+
+
 class DialogueBibliothequeCreations(QDialog):
     def __init__(self, ed):
         super().__init__(ed)
@@ -189,6 +208,8 @@ class DialogueBibliothequeCreations(QDialog):
                                                                          .get(cm.currentData(), "")))
             self.v_detail.addWidget(self.l_mode)
             self._bande_photos(e)
+        if e["genre"] in GENRES_GROS_PLAN:
+            self._bande_gros_plans(e)
         if e["genre"] == "personnage":
             from . import tenues as T
             h = QHBoxLayout()
@@ -476,7 +497,154 @@ class DialogueBibliothequeCreations(QDialog):
     @staticmethod
     def _photos(e):
         return [(r, p) for r, p in sorted((e.get("fichiers") or {}).items())
-                if r not in ("planche", "image_tenue") and p.lower().endswith((".png", ".jpg", ".jpeg", ".webp"))]
+                if r not in ("planche", "image_tenue") and not r.startswith("gros_plan")
+                and p.lower().endswith((".png", ".jpg", ".jpeg", ".webp"))]
+
+    # ------------------------------------------------------------------ 1.4.34 : les gros plans (visage, détail)
+    @staticmethod
+    def _gros_plans(e):
+        return [(r, p) for r, p in sorted((e.get("fichiers") or {}).items())
+                if r.startswith("gros_plan") and p.lower().endswith((".png", ".jpg", ".jpeg", ".webp"))]
+
+    @staticmethod
+    def _prochain_gros(e):
+        import re as _re
+        nums = [int(m.group(1)) for r in (e.get("_fichiers") or e.get("fichiers") or {}) for m in [_re.match(r"gros_plan(\d+)$", r)] if m]
+        return max(nums, default=0) + 1
+
+    def _bande_gros_plans(self, e):
+        """(Philippe, 02/12 : « un bouton pour le visage, ou le reprendre d'une photo, et peut-être plusieurs pour aider ») :
+        les gros plans sont les images précises que les IA reçoivent en premier pour ne rien changer : le visage d'une
+        personne, le détail d'un objet ou d'une tenue (collier, chaussures), le point particulier d'un lieu."""
+        gp = self._gros_plans(e)
+        quoi = {"personnage": _("le visage, de près"), "musicien": _("le visage, de près"), "objet": _("l'objet ou son détail, de près"),
+                "tenue": _("un détail : bijou, chaussures, ceinture"), "lieu": _("un point particulier : un meuble, un arbre")}[e["genre"]]
+        lb = QLabel(_("Gros plans ({n}) : {q}. Les IA les reçoivent en premier pour le garder identique.", n=len(gp), q=quoi))
+        lb.setWordWrap(True)
+        self.v_detail.addWidget(lb)
+        if gp:
+            h = QHBoxLayout()
+            for role, p in gp[:8]:
+                col = QVBoxLayout()
+                im = QLabel()
+                im.setPixmap(QPixmap(p).scaled(72, 72, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+                im.setToolTip(os.path.basename(p))
+                col.addWidget(im)
+                bx = QToolButton()
+                bx.setText("✕")
+                bx.setToolTip(_("Retirer ce gros plan"))
+                bx.clicked.connect(lambda _c=False, r=role: self.retirer_photo(r))
+                col.addWidget(bx, 0, Qt.AlignHCenter)
+                h.addLayout(col)
+            h.addStretch(1)
+            self.v_detail.addLayout(h)
+        g = QGridLayout()
+        sources = ([("planche", (e.get("fichiers") or {}).get("planche"))] if (e.get("fichiers") or {}).get("planche") else []) + self._photos(e)
+        b = QPushButton(_("Gros plan depuis une image de la fiche…"))
+        b.setToolTip(_("Gratuit : vous encadrez le visage (ou le détail) sur la fiche ou sur une des photos ; le cadre devient un "
+                       "gros plan. Depuis une photo nette, c'est le plus fidèle."))
+        b.setEnabled(bool(sources))
+        if len(sources) > 1:
+            m = QMenu(b)
+            for k, (role, p) in enumerate(sources):
+                m.addAction(_("La fiche") if role == "planche" else _("Photo {k} : {n}", k=k + (0 if sources[0][0] == "planche" else 1),
+                                                                    n=os.path.basename(p)),
+                            lambda _c=False, p=p: self.gros_plan_depuis(p))
+            b.setMenu(m)
+        elif sources:
+            b.clicked.connect(lambda: self.gros_plan_depuis(sources[0][1]))
+        g.addWidget(b, 0, 0)
+        b = QPushButton(_("Gros plan : une photo…"))
+        b.setToolTip(_("Une photo à vous, de près ; vous l'encadrez si besoin. Pour une vraie personne : seulement avec son accord."))
+        b.clicked.connect(self.gros_plan_fichier)
+        g.addWidget(b, 0, 1)
+        b = QPushButton(_("Gros plan d'un rush…"))
+        b.setToolTip(_("Placez la ligne rouge sur une image du film où on le voit de près, puis encadrez-le"))
+        b.clicked.connect(self.gros_plan_rush)
+        g.addWidget(b, 0, 2)
+        if e["genre"] != "lieu":
+            b = QPushButton(_("Dessiner le gros plan (Gemini, environ {p})…", p="0,04 $"))
+            b.setToolTip(_("Gemini dessine le gros plan d'après la fiche et les photos : le même visage (ou le même objet), de "
+                           "près, net, de face"))
+            b.setEnabled(bool(sources) and bool(self.params.get("clef_gemini")))
+            b.clicked.connect(self.gros_plan_dessine)
+            g.addWidget(b, 1, 0)
+        self.v_detail.addLayout(g)
+
+    def _garder_gros_plan(self, image):
+        e = self.courante
+        if e is not None and image and os.path.exists(image):
+            self.enregistrer({f"gros_plan{self._prochain_gros(e)}": image})
+            self.etat.setText(_("✓ Gros plan gardé : les IA le recevront en premier."))
+
+    def _cadrer(self, image):
+        """Le cadre tracé sur l'image devient un fichier (gratuit) ; "" si annulé."""
+        import tempfile
+        from . import assistant_creation as A
+        from .cartes_assistant import encadrer
+        e = self.courante
+        boite = getattr(self, "_test_boite", None) or encadrer(self, image, _("Encadrez le gros plan de « {n} »", n=e["nom"]))
+        if not boite:
+            return ""
+        return A.decouper(image, boite, os.path.join(tempfile.mkdtemp(), "gros_plan.png"), marge=0.04, detourer=False)
+
+    def gros_plan_depuis(self, image):
+        if self.courante is not None:
+            self._garder_gros_plan(self._cadrer(image))
+
+    def gros_plan_fichier(self):
+        from .widgets import ouvrir_fichiers
+        if self.courante is None:
+            return
+        chemins = getattr(self, "_test_fichiers", None) or ouvrir_fichiers(self, _("Gros plan"), IMAGES, "image", self.params)
+        for c in chemins or []:
+            cadre = self._cadrer(c) if getattr(self, "_test_boite", None) is None and len(chemins) == 1 and \
+                QMessageBox.question(self, _("Gros plan"), _("Encadrer le visage (ou le détail) sur cette photo ? « Non » : la "
+                                                             "photo est gardée entière.")) == QMessageBox.Yes else c
+            self._garder_gros_plan(cadre or "")
+
+    def gros_plan_rush(self):
+        from .cartes_assistant import image_ligne_rouge
+        if self.courante is None:
+            return
+        image = image_ligne_rouge(self.ed)
+        if not image:
+            self.etat.setText(_("Placez la ligne rouge sur une image d'un rush ou d'une photo, puis recommencez."))
+            return
+        self._garder_gros_plan(self._cadrer(image))
+
+    def gros_plan_dessine(self):
+        e = copy.deepcopy(self.courante)
+        d = self._donnees()
+        if e["genre"] in ("personnage", "musicien") and (d.get("mode") in ("reel", "inspire")) and self._photos(e) and not d.get("accord"):
+            self.etat.setText(_("✕ Cochez d'abord l'accord de la personne des photos (ou que c'est vous)."))
+            return
+        if getattr(self, "_test_oui", None) is None and QMessageBox.question(
+                self, _("Dessiner le gros plan"), _("Le gros plan est dessiné par Gemini (votre clef), environ 0,04 $. Continuer ?")) != QMessageBox.Yes:
+            return
+        refs = ([(e.get("fichiers") or {}).get("planche")] if (e.get("fichiers") or {}).get("planche") else []) + [p for _r, p in self._photos(e)]
+        consigne = consigne_gros_plan(e["genre"], self._anglais_pret(e) or e.get("description", ""))
+        params = self.params
+
+        def travail(t):
+            import tempfile
+            from . import ia
+            t.avancer(0.1, _("dessin du gros plan"))
+            png = ia.generer_image_refs(params, consigne, refs[:4], format_="1:1")
+            sortie = os.path.join(tempfile.mkdtemp(), "gros_plan.png")
+            with open(sortie, "wb") as f:
+                f.write(png)
+            return sortie
+
+        def fin(r):
+            if r:
+                try:
+                    from .credit_ia import noter_depense
+                    noter_depense("gemini", 0.04)
+                except Exception:      # noqa: BLE001
+                    pass
+                self._garder_gros_plan(r)
+        self._lancer(travail, _("Gros plan de « {n} »", n=e["nom"]), fin)
 
     def _bande_photos(self, e):
         photos = self._photos(e)

@@ -41,6 +41,24 @@ Avant de commencer : copier ces fichiers dans un dossier `PhilCut-tests` sur le 
   Le lieu d'un plan survit a tout passage par le tableau des plans ; un debut de video qui saute est signale et le
   debut regle sous l'apercu est dans le plan garde (1.4.30).
   Un plan enchaine est garde sans sa premiere image, qui est deja la derniere du plan d'avant (1.4.31).
+  Le gros plan d'une carte part avant sa fiche ; la feuille de continuite part avec chaque consigne ; ce que
+  l'utilisateur coche dans « Images jointes » fait foi, dans la limite du moteur ; un personnage absent du plan d'avant
+  est signale et entre dans l'image de depart d'apres sa fiche (1.4.34).
+
+## T139 — 1.4.34 : rien ne change sans qu'on le demande (Directrice, plan 5)
+
+1. Ma bibliotheque de creations › Directrice › « Gros plan depuis une image de la fiche… » : encadrer le visage. Le gros
+   plan apparait sous « Gros plans (1) ». Essayer aussi « Dessiner le gros plan (Gemini) » et comparer.
+2. Assistant, la Directrice : « 3. Les plans » › « Ajouter un plan » : « Directrice Phimax se tourne vers nous et nous
+   regarde en souriant. »
+3. « 5. La video » › « Continuite… » › « Ecrire d'apres l'image de depart » : la liste cite-t-elle la chaise en cuir
+   marron, l'ordinateur, le collier, les escarpins ? Corriger (l'ordinateur est ouvert depuis le plan 2), « Garder ».
+4. Garder le dernier plan fait, choisir son image de fin.
+5. « Images jointes… » : le gros plan est-il coche en premier ? la limite du moteur est-elle affichee ?
+6. « Consigne… » : la feuille de continuite y est-elle (« Continuity sheet… ») ?
+7. Fabriquer le plan 5 : le visage est-il plus fidele ? la chaise reste-t-elle marron ?
+8. Tarmac : quand une personne revient, le message « … n'est pas dans cette image » apparait-il ? « Faire entrer… » :
+   l'image garde-t-elle tout le reste a l'identique ?
 
 ## T138 — 1.4.26 : construction pas a pas (une animation IA de plus de 5 s)
 
