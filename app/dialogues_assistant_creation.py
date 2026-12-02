@@ -316,9 +316,9 @@ class DialogueConsigne(QDialog):
 class DialogueContinuite(QDialog):
     """1.4.34 : la feuille de continuité (ce qui ne doit pas changer). `geste` : "garder", "depart" ou "derniere"."""
 
-    def __init__(self, parent, texte, avec_depart, avec_derniere, niveau="claude"):
+    def __init__(self, parent, texte, avec_depart, avec_derniere, niveau="claude", defauts=None):
         super().__init__(parent)
-        self.geste = "garder"
+        self.geste, self.defauts, self.choisis = "garder", list(defauts or []), []
         self.setWindowTitle(_("Feuille de continuité : ce qui ne doit pas changer"))
         self.resize(760, 520)
         v = QVBoxLayout(self)
@@ -343,6 +343,16 @@ class DialogueContinuite(QDialog):
         h.addWidget(b)
         h.addStretch(1)
         v.addLayout(h)
+        # 1.4.42 : les défauts relevés deviennent des lignes qui décrivent l'état juste (les moteurs suivent mal les négations)
+        h = QHBoxLayout()
+        self.b_defauts = QPushButton(_("Ajouter les défauts relevés ({n}) ({p})…", n=len(self.defauts), p=prix))
+        self.b_defauts.setToolTip(_("Vous cochez les défauts ; l'IA écrit pour chacun l'état juste, sans négation (« fauteuil : cuir "
+                                    "brun » plutôt que « ne pas le rendre noir ») ; les gestes ratés n'y vont pas"))
+        self.b_defauts.setEnabled(bool(self.defauts))
+        self.b_defauts.clicked.connect(self._choisir_defauts)
+        h.addWidget(self.b_defauts)
+        h.addStretch(1)
+        v.addLayout(h)
         h = QHBoxLayout()
         h.addStretch(1)
         ba = QPushButton(_("Annuler"))
@@ -357,6 +367,40 @@ class DialogueContinuite(QDialog):
     def _faire(self, geste):
         self.geste = geste
         self.accept()
+
+    def _choisir_defauts(self):
+        d = QDialog(self)
+        d.setWindowTitle(_("Défauts relevés : lesquels passent dans la continuité ?"))
+        d.resize(700, 420)
+        v = QVBoxLayout(d)
+        v.addWidget(aide(_("Cochez ce qui a changé alors que ça devait rester pareil (couleur, matière, état d'un objet, tenue, "
+                           "décor). Les gestes ratés (une main mal posée) se corrigent par une autre prise.")))
+        liste = QListWidget()
+        liste.setWordWrap(True)
+        for k, df in enumerate(self.defauts):
+            it = QListWidgetItem(_("Plan {n} : {t}", n=int(df.get("plan", 0)) + 1, t=df["texte"]))
+            it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
+            geste = df.get("quoi") in ("geste", "action")
+            it.setCheckState(Qt.Unchecked if geste else Qt.Checked)
+            it.setData(Qt.UserRole, k)
+            liste.addItem(it)
+        v.addWidget(liste, 1)
+        h = QHBoxLayout()
+        h.addStretch(1)
+        ba = QPushButton(_("Annuler"))
+        ba.clicked.connect(d.reject)
+        h.addWidget(ba)
+        bo = QPushButton(_("Ecrire ces lignes"))
+        bo.setDefault(True)
+        bo.clicked.connect(d.accept)
+        h.addWidget(bo)
+        v.addLayout(h)
+        if d.exec() != QDialog.Accepted:
+            return
+        self.choisis = [self.defauts[liste.item(k).data(Qt.UserRole)] for k in range(liste.count())
+                        if liste.item(k).checkState() == Qt.Checked]
+        if self.choisis:
+            self._faire("defauts")
 
     def texte(self):
         return self.t.toPlainText()
@@ -3260,13 +3304,18 @@ class DialogueAssistant(QDialog):
         derniere = next((pl.get("fin_choisie") for pl in reversed(plans)
                          if pl.get("fin_choisie") and os.path.exists(pl["fin_choisie"])), "")
         essai = getattr(self, "_test_continuite", None)
+        choisis = []
         if essai is not None:
-            geste, texte = essai
+            geste, texte = essai[0], essai[1]
         else:
-            d = DialogueContinuite(self, Q.continuite(self.seq), bool(depart), bool(derniere), self._niveau())
+            d = DialogueContinuite(self, Q.continuite(self.seq), bool(depart), bool(derniere), self._niveau(),
+                                   A.defauts_ouverts(self.seq))
             if d.exec() != QDialog.Accepted:
                 return
             geste, texte = d.geste, d.texte()
+            choisis = d.choisis
+        if essai is not None:
+            choisis = list(essai[2]) if len(essai) > 2 else []
         if geste == "garder":
             self.seq["continuite"] = {"texte": texte.strip()}
             if not texte.strip():
@@ -3277,7 +3326,9 @@ class DialogueAssistant(QDialog):
                               _("Plus de feuille de continuité."))
             return
         image = depart if geste == "depart" else derniere
-        if not (image and os.path.exists(image)):
+        if geste == "defauts":
+            image = None
+        elif not (image and os.path.exists(image)):
             self.etat.setText(_("Il faut d'abord une image validée (le départ du plan 1)."))
             return
         seq, params, niveau, avant = copy.deepcopy(self.seq), self.params, self._niveau(), texte.strip()
@@ -3291,11 +3342,19 @@ class DialogueAssistant(QDialog):
             deja = {x.strip(" •-·").lower() for x in avant.splitlines()}
             neuves = [x for x in r.splitlines() if x.strip(" •-·").lower() not in deja]
             self.seq["continuite"] = {"texte": "\n".join(([avant] if avant else []) + neuves)}
+            if geste == "defauts":                       # ces défauts ne sont plus proposés : ils sont dans la feuille
+                ids = {(c.get("id"), c.get("texte")) for c in choisis}
+                for df in self.seq.get("defauts") or []:
+                    if (df.get("id"), df.get("texte")) in ids:
+                        df["en_continuite"] = True
             Q.enregistrer(self.seq)
             self._maj()
             self.etat.setText(_("Feuille de continuité écrite : relisez-la et corrigez-la."))
             if getattr(self, "_test_continuite", None) is None:
                 QTimer.singleShot(0, self.feuille_continuite)
+        if geste == "defauts":
+            self._lancer(lambda _t: A.lignes_depuis_defauts(params, choisis, seq, niveau), _("Feuille de continuité"), fin)
+            return
         self._lancer(lambda _t: A.feuille_de_continuite(params, image, seq, niveau), _("Feuille de continuité"), fin)
 
     def images_jointes(self):

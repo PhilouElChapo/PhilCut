@@ -1051,6 +1051,81 @@ class TestElleDit(unittest.TestCase):
         dl.close()
 
 
+# ====================================================================== 1.4.42 : les défauts relevés, par l'affirmative
+class TestDefautsEnContinuite(unittest.TestCase):
+    """02/12 23h56 (Philippe) : « le système a mis plein de trucs qui n'allaient pas et ce n'est pas faux ; on n'en a pas tenu
+    compte » ; « avec Grok la négation ne marche pas : je disais ne change pas le paysage, il le changeait »."""
+
+    def setUp(self):
+        self.seq, self.params, _l, _d = _secretaire_pas_a_pas()
+        self.seq["defauts"] = [
+            {"id": "d1", "plan": 2, "quoi": "objet", "texte": "Le fauteuil, brun-cuir au début, devient noir."},
+            {"id": "d2", "plan": 1, "quoi": "geste", "texte": "Sa main gauche touche le dessus de l'ordinateur."},
+            {"id": "d3", "plan": 0, "quoi": "visage", "texte": "le visage change de forme", "fait": True}]
+
+    def test_ouverts(self):
+        self.assertEqual([d["id"] for d in A.defauts_ouverts(self.seq)], ["d1", "d2"], "un défaut corrigé n'est plus proposé")
+
+    def test_lignes_sans_negation(self):
+        vu = {}
+        anc = A.demander
+
+        def faux(params, consigne, texte, images=(), niveau="claude", max_jetons=3000):
+            vu["c"] = consigne
+            return {"lignes": ["fauteuil de bureau : cuir brun, dossier haut"]}
+        A.demander = faux
+        try:
+            r = A.lignes_depuis_defauts(self.params, [self.seq["defauts"][0]], self.seq)
+        finally:
+            A.demander = anc
+        self.assertEqual(r, "• fauteuil de bureau : cuir brun, dossier haut")
+        self.assertIn("devient noir", vu["c"])
+        self.assertIn("Interdit : toute négation", vu["c"])
+
+    def test_fenetre_ajoute_a_la_feuille(self):
+        from app import dialogues_assistant_creation as D
+        from app.fenetre import Fenetre
+        import time
+        f = Fenetre()
+        f.bienvenue = lambda *a, **k: None
+        ed = f.nouveau_projet("16:9")
+        dl = ed.assistant_creation(None)
+        dl.params.update(self.params)
+        dl.genre, dl.seq = "video", self.seq
+        self.seq["continuite"] = {"texte": "• collier : or"}
+        d = D.DialogueContinuite(dl, "x", True, True, "claude", A.defauts_ouverts(self.seq))
+        self.assertTrue(d.b_defauts.isEnabled())
+        d.close()
+        anc = A.lignes_depuis_defauts
+        A.lignes_depuis_defauts = lambda params, choisis, seq, niveau="claude": "• fauteuil de bureau : cuir brun"
+        try:
+            dl._test_continuite = ("defauts", "• collier : or", [self.seq["defauts"][0]])
+            dl.feuille_continuite()
+            fin = time.time() + 20
+            while time.time() < fin and dl._en_calcul():
+                app.processEvents()
+                time.sleep(0.02)
+            app.processEvents()
+        finally:
+            A.lignes_depuis_defauts = anc
+        self.assertEqual(dl.seq["continuite"]["texte"], "• collier : or\n• fauteuil de bureau : cuir brun",
+                         "ce qui était écrit reste, la ligne s'ajoute")
+        self.assertTrue(dl.seq["defauts"][0].get("en_continuite"))
+        self.assertEqual([x["id"] for x in A.defauts_ouverts(dl.seq)], ["d2"])
+        dl.close()
+
+    def test_grok_par_l_affirmative(self):
+        import re
+        from app import generateurs_video as GV
+        self.seq["continuite"] = {"texte": "• fauteuil de bureau : cuir brun"}
+        c = Q.consigne(self.seq, self.seq["plans"][0], self.params, traduire=False)
+        self.assertRegex(c, r"(?i)\bno\b|\bnobody\b|\bnever\b", "la consigne commune garde ses négations (Kling)")
+        corps = GV.corps_xai(GV.modele("grok-15-ref"), c, 5, "16:9", "data:d", None, [("Character A", "data:1", "fiche")])
+        self.assertEqual(re.findall(r"(?i)\b(?:no|not|none|nobody|never|without)\b", corps["prompt"]), [],
+                         "Grok ne reçoit aucune négation")
+        self.assertIn("look exactly as in the reference images", corps["prompt"])
+
+
 if __name__ == "__main__":
     unittest.main()
 

@@ -15,7 +15,7 @@ class TestAttendreVideo(unittest.TestCase):
         self.assertFalse(AP.video_pas_prete("lecture", "pret", 0.2), "l'image défile : on repart")
         self.assertFalse(AP.video_pas_prete("arret", "chargement", 3.5), "jamais figé plus de 3 s")
 
-    def test_apercu_retient_horloge_et_sons(self):
+    def _fabrique(self):
         from PySide6.QtMultimedia import QMediaPlayer
 
         class Lecteur:
@@ -41,10 +41,18 @@ class TestAttendreVideo(unittest.TestCase):
                 self._attente = time.monotonic()
                 self._t_depart = (time.monotonic() - 0.8, 0.0)
                 self.places = 0
+                self.clip = {"id": "c1", "media": "m1"}
+
+            def _media_de(self, c):
+                return {"genre": "video"}
 
             def _placer_audio(self):
                 self.places += 1
-        a = Faux()
+        return Faux()
+
+    def test_apercu_retient_horloge_et_sons(self):
+        from PySide6.QtMultimedia import QMediaPlayer
+        a = self._fabrique()
         self.assertTrue(a._attendre_video())
         self.assertLess(time.monotonic() - a._t_depart[0], 0.05, "l'horloge repart de maintenant : rien n'est sauté")
         self.assertEqual(a._t_depart[1], 0.0)
@@ -53,6 +61,20 @@ class TestAttendreVideo(unittest.TestCase):
         self.assertFalse(a._attendre_video())
         self.assertEqual(a.places, 1, "la voix repart avec l'image")
         self.assertIsNone(a._attente)
+
+    def test_le_son_qui_charge_retient_aussi(self):
+        """1.4.42 (23h56 : « le son a une latence à la première lecture, si je relance c'est OK »)."""
+        from PySide6.QtMultimedia import QMediaPlayer
+        a = self._faux()
+        a.lecteur.etat, a.lecteur.statut = QMediaPlayer.PlayingState, QMediaPlayer.BufferedMedia
+        a.son_voix.statut = QMediaPlayer.LoadingMedia
+        a.sons["voix"]["clip"] = {"id": "v"}
+        self.assertTrue(a._attendre_video(), "la voix n'est pas chargée : l'image attend la voix")
+        a.son_voix.statut = QMediaPlayer.LoadedMedia
+        self.assertFalse(a._attendre_video())
+
+    def _faux(self):
+        return self._fabrique()
 
 
 if __name__ == "__main__":

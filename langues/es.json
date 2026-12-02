@@ -10360,5 +10360,11 @@
  "xAI a refusé la vidéo (règles de modération).": "xAI ha rechazado el vídeo (reglas de moderación).",
  "xAI n'a renvoyé aucune vidéo : {r}": "xAI no ha devuelto ningún vídeo: {r}",
  "{n} (votre clef xAI, coût affiché avant) : il reçoit les gros plans, la fiche, les objets et le lieu (jusqu'à 14 images) et part de l'image de départ (ou de la fin du plan précédent) ; jusqu'à 15 s par plan.": "{n} (su clave xAI, coste mostrado antes): recibe los primeros planos, la ficha, los objetos y el lugar (hasta 14 imágenes) y parte de la imagen inicial (o del final del plano anterior); hasta 15 s por plano.",
- "{n} (votre clef xAI, coût affiché avant) : part du texte ou de l'image de départ, sans images de référence ; le visage peut dériver.": "{n} (su clave xAI, coste mostrado antes): parte del texto o de la imagen inicial, sin imágenes de referencia; el rostro puede variar."
+ "{n} (votre clef xAI, coût affiché avant) : part du texte ou de l'image de départ, sans images de référence ; le visage peut dériver.": "{n} (su clave xAI, coste mostrado antes): parte del texto o de la imagen inicial, sin imágenes de referencia; el rostro puede variar.",
+ "Ajouter les défauts relevés ({n}) ({p})…": "Añadir los defectos detectados ({n}) ({p})…",
+ "Vous cochez les défauts ; l'IA écrit pour chacun l'état juste, sans négation (« fauteuil : cuir brun » plutôt que « ne pas le rendre noir ») ; les gestes ratés n'y vont pas": "Usted marca los defectos; la IA escribe para cada uno el estado correcto, sin negación («sillón: cuero marrón» en lugar de «no ponerlo negro»); los gestos fallidos no entran",
+ "Défauts relevés : lesquels passent dans la continuité ?": "Defectos detectados: ¿cuáles pasan a la continuidad?",
+ "Ecrire ces lignes": "Escribir estas líneas",
+ "Cochez ce qui a changé alors que ça devait rester pareil (couleur, matière, état d'un objet, tenue, décor). Les gestes ratés (une main mal posée) se corrigent par une autre prise.": "Marque lo que cambió cuando debía seguir igual (color, material, estado de un objeto, ropa, decorado). Los gestos fallidos (una mano mal puesta) se corrigen con otra toma.",
+ "Plan {n} : {t}": "Plano {n}: {t}"
 }

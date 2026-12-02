@@ -1097,6 +1097,43 @@ def feuille_de_continuite(params, image, seq, niveau="claude"):
 PRIX_CONTINUITE = 0.01
 
 
+# 1.4.42 (Philippe, 02/12 23h56 : « la négation ne marche pas avec Grok : je disais ne change pas le paysage, il le changeait ;
+# je disais conserve ceci, il changeait quand même ») : les défauts relevés par la relecture deviennent des lignes de la feuille
+# de continuité, écrites comme un état à montrer (« fauteuil de bureau : cuir brun, dossier haut »), jamais comme un ordre ni
+# une négation (« ne change pas », « garde », « pas noir ») ; les gestes ratés (une main) n'y vont pas : c'est une autre prise.
+CONSIGNE_DEFAUTS_EN_CONTINUITE = """Tu es la scripte d'un tournage par une IA vidéo. La relecture a trouvé ces défauts dans les plans
+déjà tournés :
+{defauts}
+Pour chacun qui vient d'une chose qui a changé alors qu'elle devait rester la même (couleur, matière, état d'un objet, tenue,
+bijou, coiffure, décor, paysage), écris UNE ligne de feuille de continuité qui décrit l'état JUSTE, tel qu'il doit être vu, au
+présent, comme une description : « fauteuil de bureau : cuir brun, dossier haut », « ordinateur portable : fermé, logo sur le
+capot », « paysage par la baie vitrée : mer et îles au soleil ». Interdit : toute négation (« pas », « ne … plus », « sans »,
+« jamais »), tout ordre (« garde », « conserve », « ne change pas », « reste »), toute mention du défaut. Les défauts de geste
+ou de corps (une main mal posée, un bras qui disparaît) ne donnent aucune ligne. Personnes et objets à nommer ainsi : {qui}.
+Lieu : {lieu}. Aucun nom de personne réelle ni de marque. En {langue}.
+Rends un objet JSON : {{"lignes": ["…"]}} (liste vide s'il n'y a rien à écrire)."""
+
+
+def defauts_ouverts(seq):
+    """Les défauts relevés (relecture ou utilisateur) qui ne sont ni corrigés ni déjà passés dans la continuité."""
+    return [d for d in seq.get("defauts") or [] if (d.get("texte") or "").strip() and not d.get("fait")
+            and not d.get("en_continuite")]
+
+
+def lignes_depuis_defauts(params, defauts, seq, niveau="claude"):
+    """Les défauts choisis → lignes de continuité décrivant l'état juste (sans négation) ; la feuille reste à relire."""
+    if not defauts:
+        return ""
+    qui = ", ".join(p["nom"] + (" (objet)" if p.get("genre") == "objet" else "") for p in seq.get("personnages") or []) or "—"
+    lieu = ", ".join(x["nom"] for x in seq.get("lieux") or []) or "—"
+    liste = "\n".join(f"- plan {int(d.get('plan', 0)) + 1} : {d['texte']}" for d in defauts)
+    r = demander(params, CONSIGNE_DEFAUTS_EN_CONTINUITE.format(defauts=liste, qui=qui, lieu=lieu, langue=_langue()),
+                 "Ecris les lignes de continuité.", (), niveau, max_jetons=600)
+    lignes = (r.get("lignes") if isinstance(r, dict) else None) or []
+    lignes = [_texte(x, 160).strip(" •-·") for x in lignes if isinstance(x, str)]
+    return "\n".join("• " + x for x in lignes if x)
+
+
 def decrire_style_visuel(params, chemin, niveau="claude"):
     """Un style visuel décrit d'après une image ou les images d'une vidéo (début, milieu, fin) : rien n'est copié."""
     import tempfile

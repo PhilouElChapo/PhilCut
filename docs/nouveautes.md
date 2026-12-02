@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.41 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.42 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.42
+- Les defauts releves servent enfin (Philippe, 02/12 23h56 : « le systeme a mis plein de trucs qui n'allaient pas et ce n'est pas faux, on n'en a pas tenu compte ») : « Continuite… » › « Ajouter les defauts releves… ». Vous cochez ceux qui viennent d'une chose qui a change (couleur, matiere, etat d'un objet, tenue, decor) ; l'IA ecrit pour chacun l'etat juste, par l'affirmative (« fauteuil de bureau : cuir brun, dossier haut »), et la ligne s'ajoute a la feuille de continuite, que vous relisez. Les gestes rates (une main mal posee) n'y vont pas : ils se corrigent par une autre prise.
+- Grok sans negations (« la negation ne marche pas : je disais ne change pas le paysage, il le changeait ») : les phrases toutes faites de PhilCut lui sont dites par l'affirmative (plus de « no text, no watermark », « nobody else appears », « none of this changes »). Les autres moteurs recoivent la consigne comme avant.
+- Apercu (« la lecture du premier plan ne lit pas les premieres images ; le son a une latence a la premiere lecture, si je relance c'est OK ») : a chaque depart de la lecture, pas seulement au changement de plan, l'horloge attend que l'image defile et que la voix et la musique soient chargees, puis tout part ensemble (3 s au plus).
 
 ### 1.4.41
 - Sequence IA (Philippe, 02/12 23h20) : « une fois de plus le lieu a disparu ». Un plan sans lieu ecrit recevait deja, pour la video, le seul lieu de la creation ; la case « Lieu » restait pourtant vide et faisait croire le contraire. Elle montre maintenant ce lieu.

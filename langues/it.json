@@ -10360,5 +10360,11 @@
  "xAI a refusé la vidéo (règles de modération).": "xAI ha rifiutato il video (regole di moderazione).",
  "xAI n'a renvoyé aucune vidéo : {r}": "xAI non ha restituito alcun video: {r}",
  "{n} (votre clef xAI, coût affiché avant) : il reçoit les gros plans, la fiche, les objets et le lieu (jusqu'à 14 images) et part de l'image de départ (ou de la fin du plan précédent) ; jusqu'à 15 s par plan.": "{n} (la sua chiave xAI, costo mostrato prima): riceve i primi piani, la scheda, gli oggetti e il luogo (fino a 14 immagini) e parte dall'immagine iniziale (o dalla fine dell'inquadratura precedente); fino a 15 s per inquadratura.",
- "{n} (votre clef xAI, coût affiché avant) : part du texte ou de l'image de départ, sans images de référence ; le visage peut dériver.": "{n} (la sua chiave xAI, costo mostrato prima): parte dal testo o dall'immagine iniziale, senza immagini di riferimento; il volto può cambiare."
+ "{n} (votre clef xAI, coût affiché avant) : part du texte ou de l'image de départ, sans images de référence ; le visage peut dériver.": "{n} (la sua chiave xAI, costo mostrato prima): parte dal testo o dall'immagine iniziale, senza immagini di riferimento; il volto può cambiare.",
+ "Ajouter les défauts relevés ({n}) ({p})…": "Aggiungi i difetti rilevati ({n}) ({p})…",
+ "Vous cochez les défauts ; l'IA écrit pour chacun l'état juste, sans négation (« fauteuil : cuir brun » plutôt que « ne pas le rendre noir ») ; les gestes ratés n'y vont pas": "Lei spunta i difetti; l'IA scrive per ciascuno lo stato giusto, senza negazione («poltrona: pelle marrone» invece di «non renderla nera»); i gesti sbagliati non entrano",
+ "Défauts relevés : lesquels passent dans la continuité ?": "Difetti rilevati: quali passano nella continuità?",
+ "Ecrire ces lignes": "Scrivi queste righe",
+ "Cochez ce qui a changé alors que ça devait rester pareil (couleur, matière, état d'un objet, tenue, décor). Les gestes ratés (une main mal posée) se corrigent par une autre prise.": "Spunti ciò che è cambiato mentre doveva restare uguale (colore, materiale, stato di un oggetto, abito, scenografia). I gesti sbagliati (una mano messa male) si correggono con un'altra ripresa.",
+ "Plan {n} : {t}": "Inquadratura {n}: {t}"
 }

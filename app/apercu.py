@@ -497,11 +497,16 @@ class Apercu(QGraphicsView):
             self._badge(_("✦ lecture avec effets"))
         import time
         self._t_depart = (time.monotonic(), self.t)
+        # 1.4.42 (Philippe, 02/12 23h56 : « la lecture du premier plan ne lit pas les premières images ; le son a une latence à
+        # la première lecture, si je relance c'est bon ») : à chaque départ, pas seulement au changement de plan, l'horloge
+        # et les sons attendent que l'image défile et que les sons soient chargés
+        self._attente = time.monotonic()
         self._placer_video(forcer=True)
+        self._placer_audio()                         # 1.4.42 : les sons se chargent tout de suite…
         if getattr(self, "_attente", None) is not None:
-            self._sons_retenus = True                # 1.4.40 : les sons partiront avec l'image
-        else:
-            self._placer_audio()
+            for sp in self.sons.values():            # … mais partiront avec l'image (1.4.40)
+                sp["lecteur"].pause()
+            self._sons_retenus = True
         self.horloge.start()
         self.etat_lecture.emit(True)
 
@@ -519,8 +524,13 @@ class Apercu(QGraphicsView):
         etats = {QMediaPlayer.PlayingState: "lecture"}
         statuts = {QMediaPlayer.LoadingMedia: "chargement", QMediaPlayer.LoadedMedia: "charge",
                    QMediaPlayer.StalledMedia: "attente", QMediaPlayer.BufferingMedia: "tampon"}
-        if video_pas_prete(etats.get(self.lecteur.playbackState(), "arret"), statuts.get(self.lecteur.mediaStatus(), "pret"),
-                           time.monotonic() - debut):
+        depuis = time.monotonic() - debut
+        video = bool(self.clip) and (self._media_de(self.clip) or {}).get("genre") not in (None, "image")
+        sons = [sp["lecteur"] for sp in self.sons.values() if sp.get("clip") is not None]
+        sons_charges = all(statuts.get(lp.mediaStatus(), "pret") not in ("chargement", "attente", "tampon") for lp in sons)
+        if depuis <= 3.0 and ((video and video_pas_prete(etats.get(self.lecteur.playbackState(), "arret"),
+                                                          statuts.get(self.lecteur.mediaStatus(), "pret"), depuis))
+                              or not sons_charges):
             if not getattr(self, "_sons_retenus", False):
                 for sp in self.sons.values():
                     sp["lecteur"].pause()

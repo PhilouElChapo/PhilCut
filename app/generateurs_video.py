@@ -8,7 +8,7 @@ timeline, prix estimé affiché et confirmation avant chaque envoi.
 La liste des modèles s'enrichit sans réinstaller (catalogue en ligne catalogue/generateurs.json), et chacun peut ajouter
 l'identifiant d'un modèle fal qu'il connaît (Préférences › IA). Prix relevés le 4 novembre 2026, indicatifs.
 """
-import base64, json, os, time, urllib.error, urllib.request
+import base64, json, os, re, time, urllib.error, urllib.request
 
 from .langue import _
 
@@ -430,6 +430,34 @@ def images_xai(references, place):
     return choisies
 
 
+# 1.4.42 (Philippe, 02/12 23h56 : « avec Grok la négation ne marche pas ; je disais ne change pas le paysage, il le changeait ;
+# conserve ceci, il changeait quand même ») : pour Grok, les phrases toutes faites de PhilCut sont dites par l'affirmative ;
+# un mot comme « watermark » ou « famous person » écrit dans la consigne a plus de chances d'apparaître que de disparaître.
+POSITIF = [
+    (r"One continuous take, no cut\.", "One continuous take."),
+    (r"Nobody speaks, no dialogue, closed mouths\.", "A silent moment: mouths stay gently closed."),
+    (r"(?:,|;) ?no subtitles\.", "."),
+    (r" Natural lip sync, no subtitles\.", " Natural lip sync."),
+    (r"Not visible in this shot: [^.]*\. Nobody else appears\.", "Only the characters named in Action are in the shot."),
+    (r" ?Nobody else appears\.", " Only the characters named in Action are in the shot."),
+    (r"people walk around furniture and never pass through objects or tables", "people walk around the furniture and tables"),
+    (r", natural motion, no text, no watermark, no logo, no famous person\.", ", natural motion, clean picture."),
+    (r" stay with their back to the camera or far in the background, face never visible\.",
+     " stay with their back to the camera or far in the background."),
+    (r"NO FACE is visible at all, nobody looks at the camera\.", "Only hands and details fill the frame."),
+    (r" The plain background of a reference sheet is not the place\.", " The place is the one of the starting image."),
+    (r"None of this changes, appears or disappears unless Action says so; what gets hidden during the shot comes back "
+     r"exactly the same\.", "Everything listed is seen exactly like this through the whole shot, apart from what Action "
+     "changes; whatever is hidden for a moment comes back exactly the same."),
+]
+
+
+def positiver(texte):
+    for motif, mis in POSITIF:
+        texte = re.sub(motif, mis, texte)
+    return texte
+
+
 def corps_xai(m, consigne, duree, format_, depart=None, fin=None, images=None, son=False):
     """La demande à xAI : <IMAGE_0> est l'image de départ, les références suivent à partir de <IMAGE_1>."""
     images = list(images or [])
@@ -440,11 +468,11 @@ def corps_xai(m, consigne, duree, format_, depart=None, fin=None, images=None, s
     if depart and images:
         avant = "<IMAGE_0> is the exact first frame. " + avant
     noms = list(dict.fromkeys(n for n, _u, _r in images))
-    apres = (" Keep " + ", ".join(noms) + " exactly identical to the reference images: same face, hair, make-up, body and "
-             "outfit. The plain background of a reference sheet is not the place.") if noms else ""
+    apres = (" " + ", ".join(noms) + " look exactly as in the reference images: same face, hair, make-up, body and "
+             "outfit. The place is the one of the starting image.") if noms else ""
     if fin:
         apres += " The clip ends exactly on the given last frame."
-    corps = {"model": m["modele"], "prompt": avant + raccourcir(consigne, 3800 - len(avant) - len(apres)) + apres,
+    corps = {"model": m["modele"], "prompt": avant + raccourcir(positiver(consigne), 3800 - len(avant) - len(apres)) + apres,
              "duration": int(duree_reelle(m, duree)), "resolution": m.get("resolution", "720p"),
              "aspect_ratio": "9:16" if format_ == "9:16" else "16:9"}
     if depart:
