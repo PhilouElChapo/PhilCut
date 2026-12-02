@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.38 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.39 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.39
+- Correction (Philippe, 02/12 21h58 : « Préparation » arrêtée par « Le fichier spécifié est introuvable … .mp4.part.mp4 ») : quand le même rush était préparé deux fois en même temps (deux onglets, ou un projet rouvert pendant sa préparation), les deux copies légères s'écrivaient dans le même fichier temporaire. Désormais une seule copie est fabriquée, chacune avec son propre fichier temporaire, et la seconde reprend celle déjà faite. Un rush qui échoue n'arrête plus la préparation des autres (l'erreur est notée dans le journal).
 
 ### 1.4.38
 - Grok Imagine 1.5 en direct chez xAI (Philippe, 02/12 : « et si on passe en direct API Grok »), même prix que par fal mais avec plus de possibilites : « Grok Imagine 1.5 Reference » recoit jusqu'a 14 images (gros plans du visage, fiche, objets, lieu), l'image de depart imposee (la derniere image du plan precedent) et, si elle existe, l'image de fin ; 1 a 15 s, 720p, 0,14 $ la seconde plus 0,01 $ par image envoyee. « Grok Imagine 1.5 » (texte ou image de depart) et « Grok Imagine 1.5 Lite » (0,03 $ la seconde, pour les brouillons) aussi.

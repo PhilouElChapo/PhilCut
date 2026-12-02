@@ -532,7 +532,14 @@ class Fenetre(QMainWindow):
 
         def travail(tache):
             for i, m in enumerate(a_faire):
-                r = importer_media(tache, m["chemin"], self.params)
+                try:
+                    r = importer_media(tache, m["chemin"], self.params)
+                except InterruptedError:
+                    raise
+                except Exception as e:      # noqa: BLE001 — 1.4.39 : un rush qui échoue n'arrête plus les autres
+                    from . import journal
+                    journal.ecrire("Préparation", f"{m['chemin']} : {e}")
+                    continue
                 m.update(fiche=r["fiche"], proxy=r.get("proxy", ""), vignettes=r.get("vignettes", ""), onde=r.get("onde") or [], niveaux=r.get("niveaux"))
                 tache.avancer((i + 1) / len(a_faire), m["nom"])
                 if tache.arret:

@@ -12,6 +12,8 @@ from .config import dossier_programme, dossier_donnees
 
 HAUTEUR_PROXY = 540
 _verrou = threading.Lock()
+_verrou_proxys = threading.Lock()
+_verrous_proxy = {}
 _encodeurs = None
 
 
@@ -438,19 +440,45 @@ def proxy(chemin, params=None, fiche=None, progression=None, arret=lambda: False
         vf.insert(0, "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable,zscale=t=bt709:m=bt709:r=tv,format=yuv420p")
     else:
         vf.append("format=yuv420p")
-    tmp = cible + ".part.mp4"
-    args = ["-i", chemin, "-vf", ",".join(vf), "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-g", str(int(cad)),
-            "-c:a", "aac", "-b:a", "128k", "-ac", "2", "-movflags", "+faststart"] + args_cadence_fixe() + [tmp]
-    try:
-        lancer(args, progression=progression, duree=fiche.get("duree"), arret=arret, delai=None)
-    except Exception:
+    # 1.4.39 (Philippe, 02/12 21h58 : « Préparation » → WinError 2 sur « ….mp4.part.mp4 » → « ….mp4 ») : deux préparations
+    # du même rush en même temps (deux onglets, ou un projet rouvert pendant sa préparation) écrivaient le même fichier
+    # temporaire ; la première le renommait, la seconde ne le trouvait plus. Une seule fabrication par proxy, chacune avec
+    # son propre fichier temporaire ; celle qui arrive après reprend le proxy déjà fait.
+    with _verrou_proxys:
+        verrou = _verrous_proxy.setdefault(cible, threading.Lock())
+    with verrou:
+        if os.path.exists(cible) and os.path.getsize(cible) > 0:
+            return cible
+        tmp = f"{cible}.{os.getpid()}.{threading.get_ident()}.part.mp4"
+        args = ["-i", chemin, "-vf", ",".join(vf), "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-g", str(int(cad)),
+                "-c:a", "aac", "-b:a", "128k", "-ac", "2", "-movflags", "+faststart"] + args_cadence_fixe() + [tmp]
         try:
-            os.remove(tmp)
+            lancer(args, progression=progression, duree=fiche.get("duree"), arret=arret, delai=None)
+        except Exception:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            raise
+        if os.path.exists(cible) and os.path.getsize(cible) > 0:     # fait entre-temps par un autre PhilCut
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            return cible
+        if not os.path.exists(tmp):
+            raise ErreurMoteur(f"La copie légère de {os.path.basename(chemin)} n'a pas été écrite.")
+        try:
+            os.replace(tmp, cible)
         except OSError:
-            pass
-        raise
-    os.replace(tmp, cible)
-    return cible
+            if os.path.exists(cible) and os.path.getsize(cible) > 0:  # Windows : déjà là et ouvert ailleurs
+                try:
+                    os.remove(tmp)
+                except OSError:
+                    pass
+                return cible
+            raise
+        return cible
 
 
 # ------------------------------------------------------------------ encodeurs
