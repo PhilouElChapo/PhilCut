@@ -33,12 +33,13 @@ class TestGrosPlans(unittest.TestCase):
         for g in ("personnage", "musicien", "objet", "tenue", "lieu"):
             d = _dialogue(g)
             textes = [b.text() for b in d.findChildren(QPushButton)]
-            for t in ("Gros plan depuis une image de la fiche…", "Gros plan : une photo…", "Gros plan d'un rush…"):
+            for t in ("Encadrer sur la fiche ou une photo…", "Une photo de près…", "Depuis un rush…"):
                 self.assertIn(t, textes, g)
-            self.assertEqual(any(t.startswith("Dessiner le gros plan") for t in textes), g != "lieu", g)
+            self.assertEqual(any(t.startswith("Réunir plusieurs images") for t in textes), g != "lieu", g)
+            self.assertEqual(any(t.startswith("Trois angles") for t in textes), g in ("personnage", "musicien", "objet"), g)
             d.hide()
         d = _dialogue("voix")
-        self.assertNotIn("Gros plan : une photo…", [b.text() for b in d.findChildren(QPushButton)])
+        self.assertNotIn("Une photo de près…", [b.text() for b in d.findChildren(QPushButton)])
 
     def test_gros_plan_recadre_et_garde(self):
         d = _dialogue("personnage", {"planche": _png("planche.png", 1536, 768), "image1": _png("photo.png")})
@@ -75,6 +76,7 @@ class TestGrosPlans(unittest.TestCase):
         ia.generer_image_refs = faux
         try:
             d = _dialogue("personnage", {"planche": _png("planche.png", 1536, 768)})
+            d._test_sources = [d.courante["fichiers"]["planche"]]
             d.gros_plan_dessine()
             fin = time.time() + 10
             while time.time() < fin and not d._gros_plans(d.courante):
@@ -86,6 +88,66 @@ class TestGrosPlans(unittest.TestCase):
         self.assertEqual(recus["format"], "1:1")
         self.assertIn("close-up portrait of EXACTLY the person", recus["consigne"])
         self.assertTrue(recus["refs"][0].endswith("planche.png"))
+
+    def _faux_gemini(self, recus):
+        from app import ia
+
+        def faux(params, consigne, refs, format_=None, **k):
+            recus.append({"consigne": consigne, "refs": list(refs), "format": format_})
+            return open(_png("rendu.png", 512, 512), "rb").read()
+        anc = ia.generer_image_refs
+        ia.generer_image_refs = faux
+        return lambda: setattr(ia, "generer_image_refs", anc)
+
+    def _attendre(self, d, n):
+        fin = time.time() + 10
+        while time.time() < fin and len(d._gros_plans(d.courante)) < n:
+            app.processEvents()
+            time.sleep(0.02)
+
+    def test_le_vrai_gros_plan_reunit_plusieurs_photos(self):
+        """(Philippe, 02/12 : « on a différentes photos et on génère le vrai gros plan ») : la première image cochée donne la
+        coiffure et le maquillage."""
+        recus = []
+        remettre = self._faux_gemini(recus)
+        try:
+            d = _dialogue("personnage", {"planche": _png("planche.png", 1536, 768), "image1": _png("p1.png"),
+                                         "image2": _png("p2.png")})
+            f = d.courante["fichiers"]
+            self.assertEqual(len(d._sources_gros_plan(d.courante)), 3)
+            d._test_sources = [f["image2"], f["planche"], f["image1"]]
+            d.gros_plan_dessine()
+            self._attendre(d, 1)
+        finally:
+            remettre()
+        self.assertEqual(len(recus), 1)
+        self.assertEqual(recus[0]["refs"], [f["image2"], f["planche"], f["image1"]], "dans l'ordre choisi")
+        self.assertIn("combine them into ONE faithful close-up", recus[0]["consigne"])
+        self.assertIn("make-up and jewellery exactly as on the FIRST reference image", recus[0]["consigne"])
+        self.assertEqual(len(d._gros_plans(d.courante)), 1)
+
+    def test_trois_angles_d_apres_le_premier_gros_plan(self):
+        recus = []
+        remettre = self._faux_gemini(recus)
+        try:
+            d = _dialogue("personnage", {"planche": _png("planche.png", 1536, 768), "gros_plan1": _png("gp.png", 800, 800)})
+            premier = d._gros_plans(d.courante)[0][1]
+            d.gros_plans_angles()
+            self._attendre(d, 3)
+        finally:
+            remettre()
+        self.assertEqual(len(recus), 2, "trois quarts et profil")
+        for r in recus:
+            self.assertEqual(r["refs"][0], premier, "tout part du premier gros plan")
+            self.assertIn("ONLY THE ANGLE CHANGES", r["consigne"])
+            self.assertIn("same make-up", r["consigne"])
+            self.assertEqual(r["format"], "1:1")
+        self.assertIn("three-quarter", recus[0]["consigne"])
+        self.assertIn("profile", recus[1]["consigne"])
+        self.assertEqual(len(d._gros_plans(d.courante)), 3)
+        d2 = _dialogue("personnage", {"planche": _png("planche.png", 1536, 768)})
+        d2.gros_plans_angles()
+        self.assertIn("gros plan de face", d2.etat.text(), "sans gros plan, rien ne part")
 
     def test_personne_reelle_sans_accord(self):
         d = _dialogue("personnage", {"image1": _png("photo.png")})

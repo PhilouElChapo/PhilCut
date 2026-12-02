@@ -10293,5 +10293,21 @@
  "Au plus {m} images pour « {c} ».": "At most {m} images for “{c}”.",
  "Ce moteur reçoit au plus {m} images jointes : {n} sont cochées.": "This engine receives at most {m} attached images: {n} are ticked.",
  "Pour que rien ne change : faites le gros plan du visage de chaque personnage dans « Ma bibliothèque » ; « Continuité… » fait écrire la liste de ce qui ne doit pas changer (chaise en cuir marron, collier…), que vous corrigez ; « Images jointes… » montre ce que le moteur reçoit, dans sa limite.": "So that nothing changes: make the close-up of each character's face in “My library”; “Continuity…” has the list of what must not change written (brown leather chair, necklace…), which you correct; “Attached images…” shows what the engine receives, within its limit.",
- "Quelqu'un revient dans un plan ? PhilCut le signale : « Faire entrer… » l'ajoute à l'image de départ d'après sa fiche, avant la vidéo.": "Someone comes back in a clip? PhilCut points it out: “Bring in…” adds them to the start image from their sheet, before the video."
+ "Quelqu'un revient dans un plan ? PhilCut le signale : « Faire entrer… » l'ajoute à l'image de départ d'après sa fiche, avant la vidéo.": "Someone comes back in a clip? PhilCut points it out: “Bring in…” adds them to the start image from their sheet, before the video.",
+ "Dessiner": "Draw",
+ "{n} image(s) cochée(s), {m} au plus.": "{n} image(s) ticked, {m} at most.",
+ "Encadrer sur la fiche ou une photo…": "Frame on the sheet or a photo…",
+ "Une photo de près…": "A close photo…",
+ "Depuis un rush…": "From a rush…",
+ "Angles de « {n} »": "Angles of “{n}”",
+ "Réunir plusieurs images (Gemini, {p})…": "Combine several images (Gemini, {p})…",
+ "Vous cochez les photos à réunir (fiche, photos, gros plans) et celle dont on garde la coiffure et le maquillage ; Gemini en tire un seul gros plan net, de face, qui les résume": "You tick the photos to combine (sheet, photos, close-ups) and the one whose hair and make-up are kept; Gemini draws from them a single sharp front close-up that sums them up",
+ "Gros plan {k}": "Close-up {k}",
+ "Le vrai gros plan de « {n} »": "The true close-up of “{n}”",
+ "Cochez les images à réunir (4 au plus). La PREMIERE cochée donne la coiffure, le maquillage et les bijoux à garder : mettez-la en haut avec les flèches. Gemini en tire un seul gros plan net, de face (votre clef, environ 0,04 $).": "Tick the images to combine (4 at most). The FIRST ticked one gives the hair, make-up and jewellery to keep: put it at the top with the arrows. Gemini draws a single sharp front close-up from them (your key, about $0.04).",
+ "Faites d'abord un gros plan de face : les autres angles partent de lui.": "First make a front close-up: the other angles start from it.",
+ "Trois angles (Gemini, {p})…": "Three angles (Gemini, {p})…",
+ "Gemini dessine le trois quarts et le profil à partir du premier gros plan : même visage, même coiffure, même maquillage, mêmes bijoux ; seul l'angle change": "Gemini draws the three-quarter and the profile from the first close-up: same face, same hair, same make-up, same jewellery; only the angle changes",
+ "Trois angles": "Three angles",
+ "Le trois quarts et le profil sont dessinés par Gemini à partir du premier gros plan (votre clef), environ 0,08 $ pour les deux. Continuer ?": "The three-quarter and the profile are drawn by Gemini from the first close-up (your key), about $0.08 for both. Continue?"
 }

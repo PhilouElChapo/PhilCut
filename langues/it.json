@@ -10284,5 +10284,21 @@
  "Au plus {m} images pour « {c} ».": "Al massimo {m} immagini per «{c}».",
  "Ce moteur reçoit au plus {m} images jointes : {n} sont cochées.": "Questo motore riceve al massimo {m} immagini allegate: {n} sono spuntate.",
  "Pour que rien ne change : faites le gros plan du visage de chaque personnage dans « Ma bibliothèque » ; « Continuité… » fait écrire la liste de ce qui ne doit pas changer (chaise en cuir marron, collier…), que vous corrigez ; « Images jointes… » montre ce que le moteur reçoit, dans sa limite.": "Perché nulla cambi: fate il primo piano del volto di ogni personaggio in «La mia libreria»; «Continuità…» fa scrivere l'elenco di ciò che non deve cambiare (sedia di pelle marrone, collana…), che correggete; «Immagini allegate…» mostra ciò che il motore riceve, nel suo limite.",
- "Quelqu'un revient dans un plan ? PhilCut le signale : « Faire entrer… » l'ajoute à l'image de départ d'après sa fiche, avant la vidéo.": "Qualcuno ritorna in una clip? PhilCut lo segnala: «Fai entrare…» lo aggiunge all'immagine di partenza in base alla sua scheda, prima del video."
+ "Quelqu'un revient dans un plan ? PhilCut le signale : « Faire entrer… » l'ajoute à l'image de départ d'après sa fiche, avant la vidéo.": "Qualcuno ritorna in una clip? PhilCut lo segnala: «Fai entrare…» lo aggiunge all'immagine di partenza in base alla sua scheda, prima del video.",
+ "Dessiner": "Disegna",
+ "{n} image(s) cochée(s), {m} au plus.": "{n} immagine/i spuntata/e, {m} al massimo.",
+ "Encadrer sur la fiche ou une photo…": "Inquadra sulla scheda o su una foto…",
+ "Une photo de près…": "Una foto da vicino…",
+ "Depuis un rush…": "Da un rush…",
+ "Angles de « {n} »": "Angoli di «{n}»",
+ "Réunir plusieurs images (Gemini, {p})…": "Riunisci più immagini (Gemini, {p})…",
+ "Vous cochez les photos à réunir (fiche, photos, gros plans) et celle dont on garde la coiffure et le maquillage ; Gemini en tire un seul gros plan net, de face, qui les résume": "Spuntate le foto da riunire (scheda, foto, primi piani) e quella di cui si tengono acconciatura e trucco; Gemini ne ricava un solo primo piano nitido, di fronte, che le riassume",
+ "Gros plan {k}": "Primo piano {k}",
+ "Le vrai gros plan de « {n} »": "Il vero primo piano di «{n}»",
+ "Cochez les images à réunir (4 au plus). La PREMIERE cochée donne la coiffure, le maquillage et les bijoux à garder : mettez-la en haut avec les flèches. Gemini en tire un seul gros plan net, de face (votre clef, environ 0,04 $).": "Spuntate le immagini da riunire (4 al massimo). La PRIMA spuntata dà acconciatura, trucco e gioielli da tenere: mettetela in alto con le frecce. Gemini ne ricava un solo primo piano nitido, di fronte (la vostra chiave, circa 0,04 $).",
+ "Faites d'abord un gros plan de face : les autres angles partent de lui.": "Fate prima un primo piano di fronte: gli altri angoli partono da lui.",
+ "Trois angles (Gemini, {p})…": "Tre angoli (Gemini, {p})…",
+ "Gemini dessine le trois quarts et le profil à partir du premier gros plan : même visage, même coiffure, même maquillage, mêmes bijoux ; seul l'angle change": "Gemini disegna il tre quarti e il profilo a partire dal primo primo piano: stesso volto, stessa acconciatura, stesso trucco, stessi gioielli; cambia solo l'angolo",
+ "Trois angles": "Tre angoli",
+ "Le trois quarts et le profil sont dessinés par Gemini à partir du premier gros plan (votre clef), environ 0,08 $ pour les deux. Continuer ?": "Il tre quarti e il profilo sono disegnati da Gemini a partire dal primo primo piano (la vostra chiave), circa 0,08 $ per entrambi. Continuare?"
 }

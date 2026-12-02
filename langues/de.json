@@ -10284,5 +10284,21 @@
  "Au plus {m} images pour « {c} ».": "Höchstens {m} Bilder für „{c}“.",
  "Ce moteur reçoit au plus {m} images jointes : {n} sont cochées.": "Dieser Motor erhält höchstens {m} angehängte Bilder: {n} sind angekreuzt.",
  "Pour que rien ne change : faites le gros plan du visage de chaque personnage dans « Ma bibliothèque » ; « Continuité… » fait écrire la liste de ce qui ne doit pas changer (chaise en cuir marron, collier…), que vous corrigez ; « Images jointes… » montre ce que le moteur reçoit, dans sa limite.": "Damit sich nichts ändert: machen Sie in „Meine Bibliothek“ die Nahaufnahme des Gesichts jeder Figur; „Anschluss…“ lässt die Liste dessen schreiben, was sich nicht ändern darf (brauner Lederstuhl, Halskette…), die Sie korrigieren; „Angehängte Bilder…“ zeigt, was der Motor erhält, in seinem Rahmen.",
- "Quelqu'un revient dans un plan ? PhilCut le signale : « Faire entrer… » l'ajoute à l'image de départ d'après sa fiche, avant la vidéo.": "Jemand kommt in einem Clip zurück? PhilCut weist darauf hin: „Hereinholen…“ fügt ihn vor dem Video nach seinem Bogen ins Startbild ein."
+ "Quelqu'un revient dans un plan ? PhilCut le signale : « Faire entrer… » l'ajoute à l'image de départ d'après sa fiche, avant la vidéo.": "Jemand kommt in einem Clip zurück? PhilCut weist darauf hin: „Hereinholen…“ fügt ihn vor dem Video nach seinem Bogen ins Startbild ein.",
+ "Dessiner": "Zeichnen",
+ "{n} image(s) cochée(s), {m} au plus.": "{n} Bild(er) angekreuzt, höchstens {m}.",
+ "Encadrer sur la fiche ou une photo…": "Auf dem Bogen oder einem Foto einrahmen…",
+ "Une photo de près…": "Ein Foto aus der Nähe…",
+ "Depuis un rush…": "Aus einem Rush…",
+ "Angles de « {n} »": "Winkel von „{n}“",
+ "Réunir plusieurs images (Gemini, {p})…": "Mehrere Bilder vereinen (Gemini, {p})…",
+ "Vous cochez les photos à réunir (fiche, photos, gros plans) et celle dont on garde la coiffure et le maquillage ; Gemini en tire un seul gros plan net, de face, qui les résume": "Sie kreuzen die zu vereinenden Fotos an (Bogen, Fotos, Nahaufnahmen) und das, dessen Frisur und Make-up beibehalten werden; Gemini macht daraus eine einzige scharfe Nahaufnahme von vorn",
+ "Gros plan {k}": "Nahaufnahme {k}",
+ "Le vrai gros plan de « {n} »": "Die echte Nahaufnahme von „{n}“",
+ "Cochez les images à réunir (4 au plus). La PREMIERE cochée donne la coiffure, le maquillage et les bijoux à garder : mettez-la en haut avec les flèches. Gemini en tire un seul gros plan net, de face (votre clef, environ 0,04 $).": "Kreuzen Sie die zu vereinenden Bilder an (höchstens 4). Das ERSTE angekreuzte gibt Frisur, Make-up und Schmuck vor: setzen Sie es mit den Pfeilen nach oben. Gemini macht daraus eine einzige scharfe Nahaufnahme von vorn (Ihr Schlüssel, etwa 0,04 $).",
+ "Faites d'abord un gros plan de face : les autres angles partent de lui.": "Machen Sie zuerst eine Nahaufnahme von vorn: die anderen Winkel gehen von ihr aus.",
+ "Trois angles (Gemini, {p})…": "Drei Winkel (Gemini, {p})…",
+ "Gemini dessine le trois quarts et le profil à partir du premier gros plan : même visage, même coiffure, même maquillage, mêmes bijoux ; seul l'angle change": "Gemini zeichnet Dreiviertel- und Profilansicht aus der ersten Nahaufnahme: dasselbe Gesicht, dieselbe Frisur, dasselbe Make-up, derselbe Schmuck; nur der Winkel ändert sich",
+ "Trois angles": "Drei Winkel",
+ "Le trois quarts et le profil sont dessinés par Gemini à partir du premier gros plan (votre clef), environ 0,08 $ pour les deux. Continuer ?": "Dreiviertel- und Profilansicht werden von Gemini aus der ersten Nahaufnahme gezeichnet (Ihr Schlüssel), etwa 0,08 $ für beide. Fortfahren?"
 }
