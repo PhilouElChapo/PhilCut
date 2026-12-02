@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.40 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.41 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.41
+- Sequence IA (Philippe, 02/12 23h20) : « une fois de plus le lieu a disparu ». Un plan sans lieu ecrit recevait deja, pour la video, le seul lieu de la creation ; la case « Lieu » restait pourtant vide et faisait croire le contraire. Elle montre maintenant ce lieu.
+- Sequence IA : « les boutons du bas ne rentrant pas dans la fenetre, elle bouge ». Le haut de la fenetre defile si besoin, et les boutons du bas, sur deux rangees, restent toujours visibles ; la fenetre tient en 1024 x 768 meme avec un texte plus grand.
+- Sequence IA : l'explication de Grok Imagine parle de la clef xAI (elle parlait de fal.ai).
 
 ### 1.4.40
 - Correction (Philippe, 02/12 22h12 : « si je lis la séquence en mp4 tout va bien ; dans PhilCut il semble manquer le debut ») : le fichier du plan 1 et sa copie legere sont identiques image par image ; c'est l'apercu qui partait sans attendre que la video du plan demarre. Pendant ce court chargement, l'horloge, la voix et la musique avancaient : le plan arrivait en retard, son debut semblait mange et sa fin etait coupee. Desormais l'horloge et les sons attendent que l'image defile (3 s au plus), puis repartent ensemble. L'export n'etait pas concerne.

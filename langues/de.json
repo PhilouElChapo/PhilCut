@@ -10358,5 +10358,7 @@
  "texte ou image de départ, jusqu'à 15 s, 720p": "Text oder Startbild, bis zu 15 s, 720p",
  "xAI : génération refusée ou en échec ({e}).": "xAI: Erstellung abgelehnt oder fehlgeschlagen ({e}).",
  "xAI a refusé la vidéo (règles de modération).": "xAI hat das Video abgelehnt (Moderationsregeln).",
- "xAI n'a renvoyé aucune vidéo : {r}": "xAI hat kein Video zurückgegeben: {r}"
+ "xAI n'a renvoyé aucune vidéo : {r}": "xAI hat kein Video zurückgegeben: {r}",
+ "{n} (votre clef xAI, coût affiché avant) : il reçoit les gros plans, la fiche, les objets et le lieu (jusqu'à 14 images) et part de l'image de départ (ou de la fin du plan précédent) ; jusqu'à 15 s par plan.": "{n} (Ihr xAI-Schlüssel, Kosten vorher angezeigt): erhält die Nahaufnahmen, das Blatt, die Objekte und den Ort (bis zu 14 Bilder) und startet vom Startbild (oder vom Ende der vorigen Einstellung); bis zu 15 s pro Einstellung.",
+ "{n} (votre clef xAI, coût affiché avant) : part du texte ou de l'image de départ, sans images de référence ; le visage peut dériver.": "{n} (Ihr xAI-Schlüssel, Kosten vorher angezeigt): startet vom Text oder vom Startbild, ohne Referenzbilder; das Gesicht kann abweichen."
 }

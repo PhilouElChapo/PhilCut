@@ -48,7 +48,19 @@ class DialogueSequence(QDialog):
         # 0.9.43 : plus lisible (texte un peu plus grand, l'essentiel en gras)
         taille = QApplication.font().pointSizeF() + 1.5
         self.setStyleSheet(f"QWidget{{font-size:{taille:.1f}pt}} QGroupBox{{font-weight:600}} QTabBar::tab{{font-weight:600}}")
-        v = QVBoxLayout(self)
+        # 1.4.41 (Philippe, 02/12 23h20 : « les boutons du bas ne rentrant pas dans la fenêtre, elle bouge ») : avec un texte
+        # plus grand ou un écran plus petit, tout le haut défile ; les boutons du bas restent toujours visibles
+        racine = QVBoxLayout(self)
+        racine.setContentsMargins(6, 6, 6, 6)
+        self._zone = QScrollArea()
+        self._zone.setWidgetResizable(True)
+        self._zone.setFrameShape(QScrollArea.NoFrame)
+        corps = QWidget()
+        self._zone.setWidget(corps)
+        racine.addWidget(self._zone, 1)
+        self._racine = racine
+        v = QVBoxLayout(corps)
+        v.setContentsMargins(0, 0, 0, 0)
         intro = QLabel(_("<b>Racontez une petite histoire</b> ; PhilCut la découpe en plans, garde <b>les mêmes personnages</b> d'un "
                          "plan à l'autre (description constante et images de référence), fait dire <b>les répliques</b> avec la "
                          "manière de parler de chacun, puis monte le tout avec <b>une musique</b>. « A la manière de » décrit un "
@@ -146,18 +158,20 @@ class DialogueSequence(QDialog):
         self.b_images.setToolTip(_("Voir, refaire ou remplacer l'image de départ et d'arrivée de chaque plan avant la vidéo "
                                    "(moteur Référence)"))
         self.b_images.clicked.connect(lambda: self.verifier_images(None))
-        hb.addWidget(self.b_images)
-        hb.addWidget(self.b_tout)
+        hb2 = QHBoxLayout()                          # 1.4.41 : deux rangées, la fenêtre tient en 1024 px même en grand texte
+        hb2.addWidget(self.b_images)
+        hb2.addWidget(self.b_tout)
         self.b_monter = QPushButton(_("Monter la séquence à la ligne rouge"))
         self.b_monter.setToolTip(_("Pose les plans fabriqués l'un après l'autre (la suite du film est décalée), les répliques sur la "
                                    "piste Voix et la musique ; Ctrl+Z revient"))
         self.b_monter.clicked.connect(self.monter)
-        hb.addWidget(self.b_monter)
+        hb2.addWidget(self.b_monter)
+        hb2.addStretch(1)
         for b in (self.b_tout, self.b_monter):
             b.setStyleSheet("font-weight:600")
         hb.addStretch(1)
         # 0.9.68 : la fenêtre ne bloque plus PhilCut ; pendant un calcul, « Réduire » la range (la barre du bas suit)
-        self.b_reduire = QPushButton(_("Réduire (suivi dans la barre du bas)"))
+        self.b_reduire = QPushButton(_("Réduire"))
         self.b_reduire.setToolTip(_("La fabrication continue ; « Afficher la fenêtre » dans la barre du bas la rouvre"))
         self.b_reduire.clicked.connect(self.hide)
         self.b_reduire.hide()
@@ -168,7 +182,12 @@ class DialogueSequence(QDialog):
         b_f = QPushButton(_("Fermer"))
         b_f.clicked.connect(self.reject)
         hb.addWidget(b_f)
-        v.addLayout(hb)
+        self._racine.addLayout(hb2)
+        self._racine.addLayout(hb)
+        self.onglets.setMinimumHeight(360)
+        self._zone.setMinimumHeight(240)
+        self._zone.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self._zone.setMinimumWidth(min(1000, corps.minimumSizeHint().width() + 20))
         self._remplir_tables()
         self._remplir_plans()
         self._maj_moteur()
@@ -715,7 +734,14 @@ class DialogueSequence(QDialog):
         if p:
             self.p_action.setPlainText(p.get("action", ""))
             self.p_persos.setText(", ".join(p.get("personnages") or []))
-            self.p_lieu.setCurrentText(p.get("lieu", ""))
+            # 1.4.41 (Philippe, 02/12 23h20 : « une fois de plus le lieu a disparu ») : un plan sans lieu écrit prenait déjà le
+            # seul lieu de la création pour la vidéo, mais la case restait vide : on l'affiche (et on l'écrit)
+            lieu = p.get("lieu", "")
+            if not lieu.strip():
+                li = Q.lieu_du_plan(self.seq, p)
+                if li:
+                    lieu = p["lieu"] = li["nom"]
+            self.p_lieu.setCurrentText(lieu)
             self.p_duree.setValue(int(p.get("duree") or Q.DUREE_PLAN))
             self.p_camera.setText(p.get("camera", ""))
             self.p_enchainer.setChecked(bool(p.get("enchainer", True)))
@@ -874,7 +900,13 @@ class DialogueSequence(QDialog):
         else:
             from . import generateurs_video as GV
             mo = GV.modele(m, self.params) or {}
-            if mo.get("references"):
+            if mo.get("fournisseur") == "xai":           # 1.4.41 : le texte parlait de fal.ai
+                t = _("{n} (votre clef xAI, coût affiché avant) : il reçoit les gros plans, la fiche, les objets et le lieu "
+                      "(jusqu'à 14 images) et part de l'image de départ (ou de la fin du plan précédent) ; jusqu'à 15 s par plan.",
+                      n=mo.get("nom", m)) if mo.get("references") else _(
+                      "{n} (votre clef xAI, coût affiché avant) : part du texte ou de l'image de départ, sans images de "
+                      "référence ; le visage peut dériver.", n=mo.get("nom", m))
+            elif mo.get("references"):
                 t = _("Le plus fidèle (votre clef fal.ai, coût affiché avant) : il reçoit la fiche du personnage et la garde "
                       "identique, part de l'image de départ (ou de la fin du plan précédent) et rejoint l'image d'arrivée ; jusqu'à "
                       "15 s par plan.")

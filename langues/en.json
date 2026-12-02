@@ -10367,5 +10367,7 @@
  "texte ou image de départ, jusqu'à 15 s, 720p": "text or start image, up to 15 s, 720p",
  "xAI : génération refusée ou en échec ({e}).": "xAI: generation refused or failed ({e}).",
  "xAI a refusé la vidéo (règles de modération).": "xAI refused the video (moderation rules).",
- "xAI n'a renvoyé aucune vidéo : {r}": "xAI returned no video: {r}"
+ "xAI n'a renvoyé aucune vidéo : {r}": "xAI returned no video: {r}",
+ "{n} (votre clef xAI, coût affiché avant) : il reçoit les gros plans, la fiche, les objets et le lieu (jusqu'à 14 images) et part de l'image de départ (ou de la fin du plan précédent) ; jusqu'à 15 s par plan.": "{n} (your xAI key, cost shown first): it receives the close-ups, the sheet, the objects and the place (up to 14 images) and starts from the start image (or the end of the previous shot); up to 15 s per shot.",
+ "{n} (votre clef xAI, coût affiché avant) : part du texte ou de l'image de départ, sans images de référence ; le visage peut dériver.": "{n} (your xAI key, cost shown first): starts from the text or the start image, without reference images; the face may drift."
 }
