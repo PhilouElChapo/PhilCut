@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
 
 from .langue import _
 
-NOMS = {"anthropic": "Claude", "fal": "fal.ai", "google": "Gemini", "heygen": "HeyGen", "higgsfield": "Higgsfield"}
+NOMS = {"anthropic": "Claude", "fal": "fal.ai", "google": "Gemini", "heygen": "HeyGen", "higgsfield": "Higgsfield", "xai": "xAI"}
 
 
 def fournisseur_du_moteur(ident, params=None):
@@ -94,7 +94,7 @@ def texte_credit(fournisseur, solde):
         if fournisseur == "higgsfield":                 # 1.0.2 : la console de l'API, pas le compte du site (crédits séparés)
             return _("Crédit {n} : solde non donné aux logiciels ; « Recharger » ouvre la console développeur, open.higgsfield.ai "
                      "(les crédits du site higgsfield.ai ne servent pas à l'API) ({d}).", n=nom, d=_ce_mois(fournisseur))
-        if fournisseur in ("higgsfield", "heygen"):
+        if fournisseur in ("higgsfield", "heygen", "xai"):
             return _("Crédit {n} : solde non donné aux logiciels ; « Recharger » ouvre la console ({d}).", n=nom, d=_ce_mois(fournisseur))
         return _("Crédit {n} : fal.ai ne donne le solde qu'à une clef de portée « ADMIN » (à créer sur fal.ai, Keys) ; {d}.",
                  n=nom, d=_ce_mois(fournisseur))
@@ -179,7 +179,7 @@ def fournisseur_epuise(texte):
     t = credit_epuise(texte or "")
     if not t:
         return ""
-    for nom, f in (("Gemini", "google"), ("Claude", "anthropic"), ("Higgsfield", "higgsfield"), ("HeyGen", "heygen")):
+    for nom, f in (("Gemini", "google"), ("Claude", "anthropic"), ("Higgsfield", "higgsfield"), ("HeyGen", "heygen"), ("xAI", "xai")):
         if nom in t:
             return f
     return "fal"

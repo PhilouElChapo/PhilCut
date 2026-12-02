@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.37 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.38 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.38
+- Grok Imagine 1.5 en direct chez xAI (Philippe, 02/12 : « et si on passe en direct API Grok »), même prix que par fal mais avec plus de possibilites : « Grok Imagine 1.5 Reference » recoit jusqu'a 14 images (gros plans du visage, fiche, objets, lieu), l'image de depart imposee (la derniere image du plan precedent) et, si elle existe, l'image de fin ; 1 a 15 s, 720p, 0,14 $ la seconde plus 0,01 $ par image envoyee. « Grok Imagine 1.5 » (texte ou image de depart) et « Grok Imagine 1.5 Lite » (0,03 $ la seconde, pour les brouillons) aussi.
+- Clef xAI dans Preferences › IA et dans « Connecter une IA » (lien vers console.x.ai, etapes, test gratuit) ; elle va dans le trousseau du systeme. Credit : xAI ne le donne pas aux logiciels, « Recharger » ouvre la console.
+- Pas encore essaye avec une vraie clef : le premier plan dira si tout est bon.
 
 ### 1.4.37
 - Construction pas a pas : « Elle dit… » fait parler une personne dans un plan (Philippe, 01/12 : « la personne IA fait semblant de narrer le texte » ; 02/12 : « reprendre les voix de la bibliotheque »). Vous ecrivez sa phrase, choisissez une voix gardee dans votre bibliotheque (ou la voix de synthese du poste) et l'ecoutez. Le plan est fabrique face a nous, la bouche visible ; une fois garde, « Faire parler » pose la voix et cale les levres dessus, sur ce poste (gratuit) ou par fal.ai (prix affiche, avec le credit et « Recharger… »). La video gardee sans parole n'est pas perdue : « Retirer la parole » la remet. Les levres ne s'animent que sur un visage invente, le votre, ou celui d'une personne d'accord (case a cocher). Une phrase trop longue pour le plan est signalee avant tout calcul. Pose dans le film, le plan garde sa voix.

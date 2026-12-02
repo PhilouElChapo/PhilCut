@@ -7,7 +7,7 @@ et rien n'est ecrit ailleurs sur le PC ni dans le registre.
 import json, os, platform, sys
 
 APP = "PhilCut"
-VERSION = "1.4.37"
+VERSION = "1.4.38"
 
 
 def dossier_programme():
@@ -66,6 +66,7 @@ DEFAUTS = {
     "clef_gemini": "",
     "clef_fal": "",
     "clef_heygen": "",              # 0.9.99 : HeyGen (rendu cloud des animations HyperFrames), paiement à l'usage
+    "clef_xai": "",                 # 1.4.38 : xAI (Grok Imagine, plans vidéo) en direct, paiement à l'usage
     "clef_higgsfield": "",          # 0.9.99 : Higgsfield (plans vidéo), paiement à l'usage, sans abonnement                 # fal.ai : générateurs vidéo (Kling, Seedance…), paiement à l'usage
     "modeles_video_perso": [],      # modèles fal ajoutés par l'utilisateur : {"modele", "modele_image", "nom", "prix_s"}
     "association_video": False,
@@ -108,7 +109,7 @@ class Parametres(dict):
         self._communs_vus = self._empreinte_communs()
 
     # ---- clefs IA : dans le coffre du systeme, jamais dans parametres.json
-    CLEFS_COFFRE = ("clef_claude", "clef_gemini", "clef_fal", "clef_heygen", "clef_higgsfield")
+    CLEFS_COFFRE = ("clef_claude", "clef_gemini", "clef_fal", "clef_heygen", "clef_higgsfield", "clef_xai")
 
     def _charger_clefs(self):
         """Lit les clefs dans le coffre ; une clef trouvee en clair (version 0.1) y est deplacee puis effacee du fichier."""

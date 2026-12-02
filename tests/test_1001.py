@@ -287,7 +287,7 @@ class TestRecharger(unittest.TestCase):
         class FauxFen(QWidget):
             def telecharger_pack(self, k): pass
         d = DialoguePreferences(FauxFen(), pa)
-        self.assertEqual(sorted(d.boutons_recharge), sorted(["anthropic", "fal", "google", "heygen", "higgsfield"]))
+        self.assertEqual(sorted(d.boutons_recharge), sorted(["anthropic", "fal", "google", "heygen", "higgsfield", "xai"]))
         d._test_ouvert = []
         d.boutons_recharge["higgsfield"].click()
         self.assertEqual(d._test_ouvert, ["https://open.higgsfield.ai/api-keys"])
@@ -298,7 +298,7 @@ class TestRecharger(unittest.TestCase):
         from app.config import Parametres
         pa = Parametres()
         d = DialogueCredits(None, pa)
-        self.assertEqual(list(d.lignes), ["anthropic", "google", "fal", "higgsfield", "heygen"])
+        self.assertEqual(list(d.lignes), ["anthropic", "google", "fal", "xai", "higgsfield", "heygen"])
         self.assertTrue(usages(pa, "fal")[1])                       # les modèles fal sont nommés
         d._test_oui = True
         d.connecter("google")

@@ -32,13 +32,17 @@ FOURNISSEURS_TEXTE = {
                    "role": _("Plans vidéo générés (Kling, Hailuo…) en paiement à l'usage, sans abonnement : PhilCut compare le prix "
                              "avec fal.ai quand le même modèle existe chez les deux."),
                    "etapes": GV.FOURNISSEURS["higgsfield"]["etapes"]},
+    "xai": {"nom": "xAI (Grok)", "clef": "clef_xai", "page": GV.FOURNISSEURS["xai"]["page"],
+            "role": _("Plans vidéo Grok Imagine en direct, paiement à l'usage : jusqu'à 14 images de référence (gros plans, fiches, "
+                      "objets, lieu), image de départ et de fin imposées, jusqu'à 15 s."),
+            "etapes": GV.FOURNISSEURS["xai"]["etapes"]},
 }
 
 
 def tester(cle_fournisseur, cle):
     if cle_fournisseur == "gemini":
         return GV.tester_clef("google", cle)
-    if cle_fournisseur in ("fal", "heygen", "higgsfield"):
+    if cle_fournisseur in ("fal", "heygen", "higgsfield", "xai"):
         return GV.tester_clef(cle_fournisseur, cle)
     if not cle:
         return False, _("Aucune clef saisie.")

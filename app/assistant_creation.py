@@ -904,7 +904,14 @@ def prix_plan(seq, i, moteur_video, params):
         return 0.0
     from . import generateurs_video as GV
     m = GV.modele(moteur_video, params)
-    return GV.prix(m, int(seq["plans"][i].get("duree") or Q.DUREE_PLAN)) if m else 0.0
+    if not m:
+        return 0.0
+    n = 0
+    if m.get("prix_image"):                       # 1.4.38 : xAI compte aussi chaque image envoyée (0,01 $)
+        n = 1
+        if m.get("references"):
+            n += min(int(m.get("max_images", 14)), sum(len(im) for _n, im in Q.references_du_plan(seq, seq["plans"][i])))
+    return GV.prix(m, int(seq["plans"][i].get("duree") or Q.DUREE_PLAN), images=n)
 
 
 def estimer(seq, moteur_video, params, niveau="claude"):

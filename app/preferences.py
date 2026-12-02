@@ -275,6 +275,10 @@ class DialoguePreferences(QDialog):
         self.clef_higgsfield.setEchoMode(QLineEdit.Password)
         oeil(self.clef_higgsfield)
         fg.addRow(_("Clef Higgsfield (identifiant:secret)"), self._avec_recharge(self.clef_higgsfield, "higgsfield"))
+        self.clef_xai = QLineEdit(self.params.get("clef_xai", ""))       # 1.4.38
+        self.clef_xai.setEchoMode(QLineEdit.Password)
+        oeil(self.clef_xai)
+        fg.addRow(_("Clef xAI (Grok Imagine, vidéo)"), self._avec_recharge(self.clef_xai, "xai"))
         self.clef_heygen = QLineEdit(self.params.get("clef_heygen", ""))
         self.clef_heygen.setEchoMode(QLineEdit.Password)
         oeil(self.clef_heygen)
@@ -835,7 +839,7 @@ class DialoguePreferences(QDialog):
         from .dialogues_connexion_ia import DialogueConnexionIA
         from .ia import nettoyer_clef
         for k, champ in (("clef_claude", self.clef_claude), ("clef_gemini", self.clef_gemini), ("clef_fal", self.clef_fal),
-                         ("clef_higgsfield", self.clef_higgsfield), ("clef_heygen", self.clef_heygen)):
+                         ("clef_higgsfield", self.clef_higgsfield), ("clef_heygen", self.clef_heygen), ("clef_xai", self.clef_xai)):
             self.params[k] = nettoyer_clef(champ.text())
         d = DialogueConnexionIA(self, self.params)
         if d.exec() == QDialog.Accepted:
@@ -844,6 +848,7 @@ class DialoguePreferences(QDialog):
             self.clef_fal.setText(self.params.get("clef_fal", ""))
             self.clef_higgsfield.setText(self.params.get("clef_higgsfield", ""))
             self.clef_heygen.setText(self.params.get("clef_heygen", ""))
+            self.clef_xai.setText(self.params.get("clef_xai", ""))
 
     def _tester_modeles(self, genres=None):
         from . import essai_ia
@@ -1302,6 +1307,7 @@ class DialoguePreferences(QDialog):
         p["clef_fal"] = self.clef_fal.text().strip()
         p["clef_higgsfield"] = self.clef_higgsfield.text().strip()
         p["clef_heygen"] = self.clef_heygen.text().strip()
+        p["clef_xai"] = self.clef_xai.text().strip()
         p["veo_actif"] = self.veo.isChecked()
         p["ia_confirmer_cout"] = self.confirmer_cout.isChecked()
         p["dossier_flow"] = self.flow.text().strip()

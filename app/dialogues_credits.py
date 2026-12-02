@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QGridLayout, QGroupBox
 from .langue import _
 from .widgets import boutons_fr
 
-ORDRE = ("anthropic", "google", "fal", "higgsfield", "heygen")   # l'ordre du choix des IA : le cerveau, puis la vidéo, puis l'animation
+ORDRE = ("anthropic", "google", "fal", "xai", "higgsfield", "heygen")   # l'ordre du choix des IA : le cerveau, puis la vidéo, puis l'animation
 
 
 def usages(params, fournisseur):
@@ -21,6 +21,7 @@ def usages(params, fournisseur):
              "fal": _("La vidéo, les lèvres qui suivent le son, la transformation de voix :"),
              "higgsfield": _("La vidéo, payée à l'usage en dollars sur la console développeur (open.higgsfield.ai). Les crédits du "
                             "site higgsfield.ai ne servent pas ici. Modèles :"),
+             "xai": _("La vidéo Grok Imagine, payée à l'usage sur console.x.ai (l'abonnement à Grok ne sert pas ici). Modèles :"),
              "heygen": _("Le rendu dans le cloud des animations HyperFrames (motion design).")}
     noms = sorted(m["nom"] for m in GV.modeles(params) if m.get("fournisseur") == fournisseur)
     return fixes.get(fournisseur, ""), noms

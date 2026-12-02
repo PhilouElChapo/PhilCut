@@ -33,8 +33,15 @@ FOURNISSEURS = {
                "etapes": [_("Créez un compte HeyGen, puis ouvrez Paramètres › API."),
                           _("Achetez du crédit API (paiement à l'usage, sans abonnement) et créez une clef API."),
                           _("Copiez la clef et collez-la ici : le crédit restant s'affichera dans PhilCut.")]},
+    # 1.4.38 (Philippe, 02/12 : « et si on passe en direct API Grok ») : xAI en direct plutôt que par fal : même prix, mais
+    # 14 images de référence (7 chez fal) et l'image de départ, de fin ou du milieu imposées
+    "xai": {"nom": "xAI (Grok Imagine)", "clef": "clef_xai", "page": "https://console.x.ai",
+            "etapes": [_("Ouvrez la console de xAI, console.x.ai, avec votre compte, et ajoutez du crédit (paiement à l'usage, "
+                         "sans abonnement ; l'abonnement à Grok ne paie pas l'API)."),
+                       _("Menu « API Keys » › « Create API Key » : nommez-la PhilCut."),
+                       _("Copiez la clef (elle commence par « xai- ») et collez-la ici.")]},
 }
-POUR_VIDEO = ("google", "fal", "higgsfield")        # fournisseurs qui fabriquent des plans vidéo
+POUR_VIDEO = ("google", "fal", "higgsfield", "xai")        # fournisseurs qui fabriquent des plans vidéo
 
 MODELES = [
     {"id": "omni-360p", "fournisseur": "google", "nom": "Gemini Omni Flash 360p (brouillon)", "modele": "gemini-omni-1.1-flash",
@@ -66,6 +73,22 @@ MODELES = [
      "modele": "kling/v4/flash/reference-to-video", "references": True, "ref_images": True, "duree_entiere": True,
      "max_images": 10, "max_prompt": 2500, "prix_s": 0.094, "durees": list(range(3, 21)),
      "note": _("nouveau : garde le personnage d'après sa fiche, plans jusqu'à 20 s, 720p ; pas encore essayé avec une vraie clef")},
+    # 1.4.38 : Grok Imagine 1.5 en direct chez xAI. Pages de xAI relevées le 02/12/2026 : 1 à 15 s, 0,08 $/s en 480p, 0,14 $/s
+    # en 720p (0,01 $ par image envoyée) ; avec des références : 720p au plus, 14 images citées <IMAGE_1>… (<IMAGE_0> : l'image
+    # de départ), dernière image imposée (« last_frame ») ; Lite : 0,03 $/s en 720p, sans références. Pas encore essayé avec une
+    # vraie clef.
+    {"id": "grok-15-ref", "fournisseur": "xai", "nom": "Grok Imagine 1.5 Référence : jusqu'à 14 images (xAI)",
+     "modele": "grok-imagine-video-1.5", "references": True, "ref_images": True, "image_fin": True, "max_images": 14,
+     "duree_entiere": True, "resolution": "720p", "prix_s": 0.14, "prix_image": 0.01, "durees": list(range(1, 16)),
+     "son_param": "generate_audio",
+     "note": _("nouveau : gros plans, fiches, objets et lieu ensemble (14 images), départ et fin imposés, jusqu'à 15 s, 720p ; pas "
+               "encore essayé avec une vraie clef")},
+    {"id": "grok-15", "fournisseur": "xai", "nom": "Grok Imagine 1.5 (xAI)", "modele": "grok-imagine-video-1.5",
+     "duree_entiere": True, "resolution": "720p", "prix_s": 0.14, "prix_image": 0.01, "durees": list(range(1, 16)),
+     "son_param": "generate_audio", "note": _("texte ou image de départ, jusqu'à 15 s, 720p")},
+    {"id": "grok-15-lite", "fournisseur": "xai", "nom": "Grok Imagine 1.5 Lite (xAI, brouillon)", "modele": "grok-imagine-video-1.5-lite",
+     "duree_entiere": True, "resolution": "720p", "prix_s": 0.03, "prix_image": 0.01, "durees": list(range(1, 16)),
+     "son_param": "generate_audio", "note": _("le moins cher, pour essayer une idée : texte ou image de départ, sans références")},
     {"id": "seedance-2", "fournisseur": "fal", "nom": "Seedance 2.0 (fal)", "modele": "bytedance/seedance-2.0/text-to-video",
      "modele_image": "bytedance/seedance-2.0/image-to-video", "prix_s": 0.30, "durees": list(range(4, 16)),
      "son_param": "generate_audio", "note": _("plans jusqu'à 15 s")},
@@ -140,14 +163,15 @@ def disponibles(params):
     return [m for m in modeles(params) if clef(params, m["fournisseur"])]
 
 
-def prix(m, duree, son=False):
+def prix(m, duree, son=False, images=0):
     """Prix estimé maximal en $ : Omni choisit lui-même la durée (jusqu'à 10 s) ; son=True : le moteur fabrique aussi le son
     (voix comprises), plus cher chez certains."""
     if m.get("duree_auto"):
         duree = max(duree, 10)
     elif m.get("durees"):
         duree = min((d for d in m["durees"] if d >= duree), default=max(m["durees"]))
-    return round(float((m.get("prix_s_son") if son else None) or m.get("prix_s", 0.2)) * duree, 2)
+    return round(float((m.get("prix_s_son") if son else None) or m.get("prix_s", 0.2)) * duree
+                 + float(m.get("prix_image") or 0) * int(images or 0), 2)
 
 
 def duree_reelle(m, duree):
@@ -182,6 +206,8 @@ def generer(params, ident, consigne, sortie, duree=5, format_="16:9", image=None
             if m.get("repli") and (getattr(e, "code", None) == 404 or any(x in str(e) for x in ("404", "NOT_FOUND", "not found", "not supported"))):
                 return generer_omni(k, consigne, sortie, m["repli"], duree, format_, image, m.get("resolution", "720p"), progression, arret)
             raise
+    if m["fournisseur"] == "xai":
+        return generer_xai(k, m, consigne, sortie, duree, format_, image, image_fin, references, progression, arret, son)
     if m["fournisseur"] == "higgsfield":
         return generer_higgsfield(k, m, consigne, sortie, duree, image, progression, arret, format_=format_, son=son)
     if m.get("references"):
@@ -351,10 +377,139 @@ def generer_reference(cle, m, consigne, sortie, duree=5, format_="16:9", image=N
     return attendre_fal(cle, m["modele"], corps, sortie, progression, arret)
 
 
+# ------------------------------------------------------------------ 1.4.38 : xAI (Grok Imagine) en direct
+XAI = "https://api.x.ai"
+XAI_COTE = 1280           # les images partent réduites (côté long) : la demande reste légère
+
+
+def _http_xai(url, cle, corps=None, delai=120):
+    entetes = {"Authorization": f"Bearer {cle}", "Content-Type": "application/json", "User-Agent": "PhilCut"}
+    req = urllib.request.Request(url, data=json.dumps(corps).encode("utf-8") if corps is not None else None, headers=entetes,
+                                 method="POST" if corps is not None else "GET")
+    try:
+        with urllib.request.urlopen(req, timeout=delai) as r:
+            return json.loads(r.read().decode("utf-8") or "{}")
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode("utf-8", "replace")[:400]
+        if e.code in (401, 403):
+            raise ErreurGenerateur(_("Clef xAI refusée (vérifiez-la, et le crédit sur console.x.ai) : {d}", d=detail)) from e
+        if e.code == 402 or "credit" in detail.lower() or "balance" in detail.lower():
+            raise ErreurGenerateur(_("Crédit xAI épuisé (rien n'a été fabriqué) : rechargez-le sur console.x.ai. {d}", d=detail)) from e
+        raise ErreurGenerateur(f"xAI HTTP {e.code} : {detail}") from e
+
+
+def image_xai(chemin):
+    """L'image en data:…;base64, réduite à XAI_COTE px de côté long (JPEG)."""
+    from PySide6.QtGui import QImage
+    from PySide6.QtCore import Qt, QBuffer, QByteArray, QIODevice
+    img = QImage(chemin)
+    if img.isNull():
+        return _data_uri(chemin)
+    if max(img.width(), img.height()) > XAI_COTE:
+        img = img.scaled(XAI_COTE, XAI_COTE, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+    ba = QByteArray()
+    buf = QBuffer(ba)
+    buf.open(QIODevice.WriteOnly)
+    img.convertToFormat(QImage.Format_RGB888).save(buf, "JPEG", 92)
+    return "data:image/jpeg;base64," + base64.b64encode(bytes(ba)).decode()
+
+
+def images_xai(references, place):
+    """Les images des personnages (gros plans, fiche, appuis) dans l'ordre, chacun ensemble, `place` au plus :
+    [(nom, chemin, rôle)]. Tour par tour, pour que chacun ait au moins sa première image."""
+    refs = [(nom, [i for i in images if i and os.path.exists(i)]) for nom, images in (references or [])]
+    refs = [(nom, images) for nom, images in refs if images]
+    choisies, k = [], 0
+    while len(choisies) < place and any(k < len(im) for _n, im in refs):
+        for nom, images in refs:
+            if k < len(images) and len(choisies) < place:
+                choisies.append((nom, images[k], "fiche" if k == 0 else "appui"))
+        k += 1
+    ordre = [n for n, _i in refs]
+    choisies.sort(key=lambda c: ordre.index(c[0]))
+    return choisies
+
+
+def corps_xai(m, consigne, duree, format_, depart=None, fin=None, images=None, son=False):
+    """La demande à xAI : <IMAGE_0> est l'image de départ, les références suivent à partir de <IMAGE_1>."""
+    images = list(images or [])
+    d = 1 if depart else 0
+    qui = [f"<IMAGE_{k + d}> is {'the main reference of' if role == 'fiche' else 'another view of'} {nom}"
+           for k, (nom, _u, role) in enumerate(images)]
+    avant = ("; ".join(qui) + ". ") if qui else ""
+    if depart and images:
+        avant = "<IMAGE_0> is the exact first frame. " + avant
+    noms = list(dict.fromkeys(n for n, _u, _r in images))
+    apres = (" Keep " + ", ".join(noms) + " exactly identical to the reference images: same face, hair, make-up, body and "
+             "outfit. The plain background of a reference sheet is not the place.") if noms else ""
+    if fin:
+        apres += " The clip ends exactly on the given last frame."
+    corps = {"model": m["modele"], "prompt": avant + raccourcir(consigne, 3800 - len(avant) - len(apres)) + apres,
+             "duration": int(duree_reelle(m, duree)), "resolution": m.get("resolution", "720p"),
+             "aspect_ratio": "9:16" if format_ == "9:16" else "16:9"}
+    if depart:
+        corps["image"] = {"url": depart}
+    if images:
+        corps["reference_images"] = [{"url": u} for _n, u, _r in images]
+    if fin:
+        corps["last_frame"] = {"url": fin}
+    if m.get("son_param"):
+        corps[m["son_param"]] = bool(son)
+    return corps
+
+
+def generer_xai(cle, m, consigne, sortie, duree=5, format_="16:9", image=None, image_fin=None, references=None,
+                progression=None, arret=lambda: False, son=False, attente=300.0):
+    """xAI : envoi, suivi de l'état (GET /v1/videos/{id}) jusqu'à « done », vidéo téléchargée (l'adresse est temporaire).
+    xAI ne permet pas d'annuler : un arrêt demandé laisse le calcul finir chez eux (et le facturer)."""
+    av = progression or (lambda f, t="": None)
+    av(0.01)
+    depart = image_xai(image) if image and os.path.exists(image) else None
+    images = []
+    if m.get("references"):
+        place = int(m.get("max_images", 14)) - (1 if depart else 0)
+        images = [(nom, image_xai(i), role) for nom, i, role in images_xai(references, place)]
+    fin = image_xai(image_fin) if (m.get("image_fin") and image_fin and os.path.exists(image_fin)) else None
+    r = _http_xai(f"{XAI}/v1/videos/generations", cle, corps_xai(m, consigne, duree, format_, depart, fin, images, son))
+    ident = r.get("request_id")
+    if not ident:
+        raise ErreurGenerateur(_("Réponse inattendue de xAI : {r}", r=str(r)[:200]))
+    debut, pannes = time.time(), 0
+    while True:
+        if arret():
+            raise InterruptedError()
+        time.sleep(5)
+        try:
+            st = _http_xai(f"{XAI}/v1/videos/{ident}", cle, delai=60)
+            pannes = 0
+        except (TimeoutError, OSError) as e:          # une coupure réseau ne perd pas la vidéo payée : on redemande
+            pannes += 1
+            if pannes > 12:
+                raise ErreurGenerateur(_("Connexion à xAI perdue pendant l'attente : {e}", e=str(e)[:120])) from e
+            av(min(0.9, (time.time() - debut) / attente), _("Réseau lent : nouvelle tentative…"))
+            continue
+        etat = (st.get("status") or "").lower()
+        p = st.get("progress")
+        av(min(0.95, (float(p) / 100) if isinstance(p, (int, float)) and p else (time.time() - debut) / attente))
+        if etat == "done":
+            url = (st.get("video") or {}).get("url")
+            if not url:
+                raise ErreurGenerateur(_("xAI n'a renvoyé aucune vidéo : {r}", r=str(st)[:200]))
+            if (st.get("video") or {}).get("respect_moderation") is False:
+                raise ErreurGenerateur(_("xAI a refusé la vidéo (règles de modération)."))
+            telecharger(url, sortie)
+            av(1.0)
+            return sortie
+        if etat in ("failed", "expired", "error"):
+            raise ErreurGenerateur(_("xAI : génération refusée ou en échec ({e}).", e=st.get("error") or etat))
+        if time.time() - debut > 1500:
+            raise ErreurGenerateur(_("La génération met trop de temps ; réessayez plus tard."))
+
+
 # ------------------------------------------------------------------ crédit restant (0.9.72)
 PAGES_CREDIT = {"anthropic": "https://console.anthropic.com/settings/billing", "fal": "https://fal.ai/dashboard/usage-billing/credits",
                 "google": "https://aistudio.google.com/usage", "heygen": "https://platform.heygen.com/billing",
-                "higgsfield": "https://open.higgsfield.ai/api-keys"}
+                "higgsfield": "https://open.higgsfield.ai/api-keys", "xai": "https://console.x.ai"}
 
 
 def credit(params, fournisseur):
@@ -650,6 +805,18 @@ def tester_clef(fournisseur, cle):
                 if e.code in (401, 403):
                     return False, _("Clef Higgsfield refusée (forme « identifiant:secret »).")
             return True, _("Clef Higgsfield acceptée (le solde se voit dans la console Higgsfield).")
+        if fournisseur == "xai":
+            req = urllib.request.Request(f"{XAI}/v1/api-key", headers={"Authorization": f"Bearer {cle}", "User-Agent": "PhilCut"})
+            try:
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    info = json.loads(r.read().decode("utf-8") or "{}")
+            except urllib.error.HTTPError as e:
+                if e.code in (400, 401, 403):
+                    return False, _("Clef xAI refusée.")
+                info = {}
+            if info.get("api_key_blocked") or info.get("api_key_disabled") or info.get("team_blocked"):
+                return False, _("Clef xAI bloquée ou désactivée dans la console.")
+            return True, _("Clef xAI acceptée (le crédit se vérifie sur console.x.ai).")
         if fournisseur == "fal":
             # état d'une demande inexistante : 401/403 = clef refusée ; 404/400/422 = clef acceptée
             req = urllib.request.Request(f"{FAL_FILE}/fal-ai/fast-sdxl/requests/00000000-0000-0000-0000-000000000000/status",
