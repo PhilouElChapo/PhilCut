@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.39 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.40 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.40
+- Correction (Philippe, 02/12 22h12 : « si je lis la séquence en mp4 tout va bien ; dans PhilCut il semble manquer le debut ») : le fichier du plan 1 et sa copie legere sont identiques image par image ; c'est l'apercu qui partait sans attendre que la video du plan demarre. Pendant ce court chargement, l'horloge, la voix et la musique avancaient : le plan arrivait en retard, son debut semblait mange et sa fin etait coupee. Desormais l'horloge et les sons attendent que l'image defile (3 s au plus), puis repartent ensemble. L'export n'etait pas concerne.
 
 ### 1.4.39
 - Correction (Philippe, 02/12 21h58 : « Préparation » arrêtée par « Le fichier spécifié est introuvable … .mp4.part.mp4 ») : quand le même rush était préparé deux fois en même temps (deux onglets, ou un projet rouvert pendant sa préparation), les deux copies légères s'écrivaient dans le même fichier temporaire. Désormais une seule copie est fabriquée, chacune avec son propre fichier temporaire, et la seconde reprend celle déjà faite. Un rush qui échoue n'arrête plus la préparation des autres (l'erreur est notée dans le journal).

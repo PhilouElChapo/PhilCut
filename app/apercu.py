@@ -360,6 +360,9 @@ class Apercu(QGraphicsView):
             if src != self._source:
                 self.lecteur.setSource(src)
                 self._source = src
+                if self.en_lecture:                  # 1.4.40 : l'horloge attend que la vidéo démarre
+                    import time
+                    self._attente = time.monotonic()
             self.clip = c
             self.lecteur.setPlaybackRate(float(c.get("vitesse", 1.0)))
             self._cadrer(c, m)
@@ -495,11 +498,44 @@ class Apercu(QGraphicsView):
         import time
         self._t_depart = (time.monotonic(), self.t)
         self._placer_video(forcer=True)
-        self._placer_audio()
+        if getattr(self, "_attente", None) is not None:
+            self._sons_retenus = True                # 1.4.40 : les sons partiront avec l'image
+        else:
+            self._placer_audio()
         self.horloge.start()
         self.etat_lecture.emit(True)
 
+    def _attendre_video(self):
+        """Pendant que la vidéo du plan démarre : l'horloge reste sur place et les sons attendent ; ils repartent ensemble."""
+        import time
+        debut = getattr(self, "_attente", None)
+        if debut is None or not self.en_lecture or not self.lecteur or self.sans_video:
+            self._attente = None
+            return False
+        try:
+            from PySide6.QtMultimedia import QMediaPlayer
+        except ImportError:
+            return False
+        etats = {QMediaPlayer.PlayingState: "lecture"}
+        statuts = {QMediaPlayer.LoadingMedia: "chargement", QMediaPlayer.LoadedMedia: "charge",
+                   QMediaPlayer.StalledMedia: "attente", QMediaPlayer.BufferingMedia: "tampon"}
+        if video_pas_prete(etats.get(self.lecteur.playbackState(), "arret"), statuts.get(self.lecteur.mediaStatus(), "pret"),
+                           time.monotonic() - debut):
+            if not getattr(self, "_sons_retenus", False):
+                for sp in self.sons.values():
+                    sp["lecteur"].pause()
+                self._sons_retenus = True
+            self._t_depart = (time.monotonic(), self.t)
+            return True
+        self._attente = None
+        self._t_depart = (time.monotonic(), self.t)
+        if getattr(self, "_sons_retenus", False):
+            self._sons_retenus = False
+            self._placer_audio()                     # la voix et la musique repartent avec l'image
+        return False
+
     def pause(self):
+        self._attente = None
         self.en_lecture = False
         self.horloge.stop()
         self._minut_rendu.start()
@@ -527,6 +563,8 @@ class Apercu(QGraphicsView):
     def _tic(self):
         import time
         if not self.projet:
+            return
+        if self._attendre_video():
             return
         if self.clip and self.lecteur and not self.sans_video and self.lecteur.playbackState() == QMediaPlayer.PlayingState and (self._media_de(self.clip) or {}).get("genre") != "image":
             t_h = self._t_depart[1] + (time.monotonic() - self._t_depart[0])
@@ -858,6 +896,16 @@ class Apercu(QGraphicsView):
             with open(m["chemin"], "rb") as f:
                 return f.read()
         return moteur.image(m.get("proxy") or m["chemin"], c["src_debut"] + (self.t - c["debut"]) * c.get("vitesse", 1.0), largeur)
+
+
+def video_pas_prete(etat_lecture, statut, depuis_s):
+    """1.4.40 (Philippe, 02/12 : « si je lis le mp4 tout va bien, dans PhilCut il semble manquer le début ») : un plan qui
+    vient d'être chargé met un instant à démarrer (plus long la première fois, ou avec sa copie légère toute neuve) ; pendant
+    ce temps l'horloge, la voix et la musique avançaient : on voyait le plan arriver en retard sur le son, son début comme
+    mangé, et sa fin coupée. Vrai tant que le lecteur charge encore, 3 s au plus (un lecteur bloqué ne fige jamais l'aperçu)."""
+    if depuis_s > 3.0:
+        return False
+    return etat_lecture != "lecture" or statut in ("chargement", "charge", "attente", "tampon")
 
 
 def instant_lu(clip, pos_s, t_horloge):
