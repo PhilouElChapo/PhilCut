@@ -715,6 +715,18 @@ class TestPasAPasDansLAssistant(unittest.TestCase):
                 dl.l_plans.setCurrentRow(2)
                 dl.modifier_texte()
                 self.assertIn("largement", dl.seq["plans"][2]["action"])
+                # 02/12 : la consigne se lit et se corrige avant de payer ; changer le texte du plan oublie la correction
+                dl._test_consigne = "Cinematic shot. She smiles."
+                dl.voir_consigne()
+                e3 = 2                                                    # le plan choisi dans la liste
+                self.assertEqual(dl.seq["plans"][e3].get("consigne"), "Cinematic shot. She smiles.")
+                dl._test_texte = "Directrice regarde la caméra et sourit très largement."
+                dl.l_plans.setCurrentRow(e3)
+                dl.modifier_texte()
+                self.assertFalse(dl.seq["plans"][e3].get("consigne"), "la consigne suit le texte du plan")
+                dl._test_consigne = ""
+                dl.voir_consigne()
+                self.assertFalse(dl.seq["plans"][e3].get("consigne"))
                 dl._test_fin = (3, "")
                 dl.garder_plan()
                 self.assertTrue(attendre(lambda: not dl._en_calcul() and dl.seq["plans"][1].get("garde")))

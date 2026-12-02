@@ -635,6 +635,10 @@ class DialogueSequence(QDialog):
         f.addRow(self.aide_flow)
         self.apercu = ApercuCreation(self)
         f.addRow(self.apercu)
+        from PySide6.QtCore import QTimer
+        self._minut_consigne = QTimer(self)                      # 1.4.33 : la consigne de PhilCut suit le texte du plan
+        self._minut_consigne.setSingleShot(True)
+        self._minut_consigne.timeout.connect(self._rediger)
         for wd in (self.p_action, self.p_repliques, self.p_consigne):
             wd.textChanged.connect(self._lire_plan)
         self.p_persos.textChanged.connect(self._lire_plan)
@@ -718,7 +722,8 @@ class DialogueSequence(QDialog):
             self.p_enchainer.setEnabled(i > 0)
             self.p_repliques.setPlainText("\n".join(f"{r['qui']} : {r['texte']}" for r in p.get("repliques") or []))
             self.p_consigne.setPlainText(p.get("consigne", ""))
-            self.boite_multi.setVisible(bool(Q.actions_multiples(p.get("action", ""))))
+            p.setdefault("_sig", self._signature(p))
+            self.boite_multi.setVisible(self._alerte_actions(p))
             self._maj_vignette()
             self.apercu.arreter()
             if p.get("fichier") and os.path.exists(p["fichier"]):
@@ -749,16 +754,37 @@ class DialogueSequence(QDialog):
         p["repliques"] = reps
         p["voix"] = []                     # répliques changées : voix à refaire
         p["consigne"] = self.p_consigne.toPlainText().strip()
+        # 1.4.33 (Philippe, 02/12 : « la consigne est rédigée, sans ça on aurait des catastrophes ; y penser en
+        # automatisme ») : quand le texte, les personnes, le lieu ou la caméra du plan changent, une consigne rédigée par
+        # PhilCut est réécrite d'après eux ; une consigne retouchée à la main est gardée, avec un avertissement
+        sig = self._signature(p)
+        if p.get("_sig") not in (None, sig) and p["consigne"]:
+            if p["consigne"] == (p.get("consigne_auto") or "").strip():
+                self._minut_consigne.start(1200)
+            else:
+                self.p_consigne.etat.setText(_("Le plan a changé depuis cette consigne : vérifiez-la, ou « Rédiger la consigne »."))
+        p["_sig"] = sig
         it = self.liste.item(self._courant)
         if it:
             it.setText(self._libelle(self._courant, p))
-        self.boite_multi.setVisible(bool(Q.actions_multiples(p["action"])))
+        self.boite_multi.setVisible(self._alerte_actions(p))
         self._maj_prix()
+
+    @staticmethod
+    def _signature(p):
+        return [p.get("action", ""), list(p.get("personnages") or []), p.get("lieu", ""), p.get("camera", "")]
+
+    def _alerte_actions(self, p):
+        """L'avertissement « deux actions dans ce plan » : pas en construction pas à pas (1.4.33), où « Couper en deux
+        plans » casserait la chaîne des plans déjà gardés."""
+        return bool(Q.actions_multiples(p.get("action", ""))) and not self.seq.get("pas_a_pas")
 
     def _rediger(self):
         p = self._plan()
         if p:
-            self.p_consigne.setPlainText(Q.consigne(self.seq, p, self.params))
+            texte = Q.consigne(self.seq, p, self.params)
+            p["consigne_auto"] = texte
+            self.p_consigne.setPlainText(texte)
 
     def _ameliorer(self, niveau):
         p = self._plan()

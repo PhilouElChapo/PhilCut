@@ -54,6 +54,18 @@ MODELES = [
      "max_elements": 4, "max_elements_images": 3,
      "prix_s": 0.084, "prix_s_son": 0.112, "durees": list(range(3, 16)), "son_param": "generate_audio",
      "note": _("garde le visage et la tenue d'après la fiche du personnage, image de départ et d'arrivée, jusqu'à 15 s")},
+    # 1.4.33 : Kling 4.0 Flash (retenu par Philippe le 01/12/2026). Pages de fal relevées le 02/12/2026 : durée ENTIERE de 3
+    # à 20 s, 720p seulement, 0,094 $ la seconde ; image de départ « start_image_url », sans « aspect_ratio » (l'image
+    # donne la forme) ; « Référence » : fiches dans « image_urls » (10 au plus, départ compris), citées @Image1… ; ni image
+    # d'arrivée, ni plusieurs consignes, ni réglage du son dans ces pages. Pas encore essayé avec une vraie clef.
+    {"id": "kling-4-flash", "fournisseur": "fal", "nom": "Kling 4.0 Flash (fal)", "modele": "kling/v4/flash/text-to-video",
+     "modele_image": "kling/v4/flash/image-to-video", "param_image": "start_image_url", "duree_entiere": True,
+     "sans_format_image": True, "max_prompt": 2500, "prix_s": 0.094, "durees": list(range(3, 21)),
+     "note": _("nouveau : plans jusqu'à 20 s, 720p, économique ; pas encore essayé avec une vraie clef")},
+    {"id": "kling-4-flash-ref", "fournisseur": "fal", "nom": "Kling 4.0 Flash Référence : personnage d'après sa fiche (fal)",
+     "modele": "kling/v4/flash/reference-to-video", "references": True, "ref_images": True, "duree_entiere": True,
+     "max_images": 10, "max_prompt": 2500, "prix_s": 0.094, "durees": list(range(3, 21)),
+     "note": _("nouveau : garde le personnage d'après sa fiche, plans jusqu'à 20 s, 720p ; pas encore essayé avec une vraie clef")},
     {"id": "seedance-2", "fournisseur": "fal", "nom": "Seedance 2.0 (fal)", "modele": "bytedance/seedance-2.0/text-to-video",
      "modele_image": "bytedance/seedance-2.0/image-to-video", "prix_s": 0.30, "durees": list(range(4, 16)),
      "son_param": "generate_audio", "note": _("plans jusqu'à 15 s")},
@@ -193,6 +205,28 @@ def raccourcir(texte, n):
     return coupe[:coupe.rfind(" ")].rstrip(",;:") if " " in coupe else coupe
 
 
+def corps_reference_images(consigne, duree, format_, depart_url=None, images=None, m=None):
+    """1.4.33 : demande « reference to video » des moteurs qui reçoivent des images citées @Image1, @Image2… (Kling 4.0
+    Flash) au lieu d'éléments. `images` : [(nom du personnage, adresse, "fiche" ou "appui")]. Le texte dit d'abord quelle
+    image montre qui."""
+    m = m or {}
+    images = list(images or [])
+    qui = []
+    for k, (nom, _url, role) in enumerate(images):
+        qui.append(f"@Image{k + 1} is {'the model sheet of' if role == 'fiche' else 'another view of'} {nom}")
+    avant = ("; ".join(qui) + ". ") if qui else ""
+    noms = list(dict.fromkeys(n for n, _u, _r in images))
+    apres = (" Keep " + ", ".join(noms) + " exactly identical to the reference images: same face, hair, body and outfit. The "
+             "plain background of a model sheet is not the place.") if noms else ""
+    corps = {"prompt": avant + raccourcir(consigne, m.get("max_prompt", 2500) - len(avant) - len(apres)) + apres,
+             "duration": int(duree_reelle(m, duree)), "aspect_ratio": "9:16" if format_ == "9:16" else "16:9"}
+    if images:
+        corps["image_urls"] = [u for _n, u, _r in images]
+    if depart_url:
+        corps["start_image_url"] = depart_url
+    return corps
+
+
 def corps_reference(consigne, duree, format_, depart_url=None, fin_url=None, elements=None, m=None, son=False, multi=None):
     """Demande « reference to video » (Kling O1/O3) : chaque personnage est un élément (@Element1…) avec une image de face et
     des images d'appui ; le texte commence par dire qui est qui, pour que le moteur relie les noms aux images."""
@@ -283,6 +317,22 @@ def generer_reference(cle, m, consigne, sortie, duree=5, format_="16:9", image=N
     face, ses autres images d'appui."""
     av = progression or (lambda f: None)
     av(0.01)
+    if m.get("ref_images"):               # 1.4.33 : Kling 4.0 Flash : des images citées @Image1…, pas des éléments
+        avec_depart = bool(image and os.path.exists(image))
+        place = int(m.get("max_images", 10)) - (1 if avec_depart else 0)
+        refs = [(nom, [i for i in images if i and os.path.exists(i)]) for nom, images in (references or [])]
+        refs = [(nom, images) for nom, images in refs if images]
+        choisies = [(nom, images[0], "fiche") for nom, images in refs][:place]          # la fiche de chacun d'abord
+        for nom, images in refs:                                                       # puis une image d'appui, s'il reste
+            if len(choisies) >= place:
+                break
+            if len(images) > 1 and nom in {c[0] for c in choisies}:
+                choisies.append((nom, images[1], "appui"))
+        choisies.sort(key=lambda c: [n for n, _i in refs].index(c[0]))                  # les images d'une personne ensemble
+        envoyees = [(nom, televerser(cle, assez_grande(i)), role) for nom, i, role in choisies]
+        depart = televerser(cle, assez_grande(image)) if avec_depart else None
+        return attendre_fal(cle, m["modele"], corps_reference_images(consigne, duree, format_, depart, envoyees, m), sortie,
+                            progression, arret)
     elements = []
     mx = m.get("max_elements", 4)
     if (image and os.path.exists(image)) or (image_fin and os.path.exists(image_fin)):
@@ -420,6 +470,10 @@ def generer_fal(cle, m, consigne, sortie, duree=5, format_="16:9", image=None, p
     point = (m.get("modele_image") if image and m.get("modele_image") else m["modele"]).strip("/")
     corps = {"prompt": raccourcir(consigne, m.get("max_prompt", 2500)), "duration": str(int(duree_reelle(m, duree))),
              "aspect_ratio": "9:16" if format_ == "9:16" else "16:9"}
+    if m.get("duree_entiere"):            # 1.4.33 : Kling 4.0 Flash attend un nombre, pas un texte
+        corps["duration"] = int(duree_reelle(m, duree))
+    if image and m.get("sans_format_image"):
+        corps.pop("aspect_ratio")         # l'image de départ donne la forme : ce paramètre n'existe pas chez ce moteur
     if image:
         # 1.1.21 : Kling 3.0 attend « start_image_url » (Seedance « image_url ») ; image ramenée aux règles de fal (300 px au
         # moins, rapport 0,4 à 2,5) comme pour les références

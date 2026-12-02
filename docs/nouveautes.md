@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.32 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.33 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.33
+- Nouveaux moteurs video (fal.ai, votre clef) : « Kling 4.0 Flash » (texte ou image de depart) et « Kling 4.0 Flash Reference » (personnage d'apres sa fiche), plans de 3 a 20 s en 720p, environ 0,094 $ la seconde. Construits d'apres les pages de fal du 02/12/2026 ; pas encore essayes avec une vraie clef : le prix est annonce avant de payer, une demande refusee a l'entree n'est pas facturee.
+- Timeline : un plan pose par une creation (assistant, sequence IA, motion, intro) recoit sa bande d'images, sa copie legere et sa forme d'onde en tache de fond, comme un fichier importe (Philippe, 02/12 : « pourquoi je ne vois pas les images sur la timeline »).
+- Assistant video, construction pas a pas : bouton « Consigne… » pour lire, dans votre langue et en anglais, ce qui sera envoye au moteur avant de payer, et le corriger ; la correction est oubliee si le texte du plan change.
+- « Regler moi-meme » : une consigne redigee par PhilCut est reecrite toute seule quand le texte, les personnes, le lieu ou la camera du plan changent ; une consigne retouchee a la main est gardee, avec un avertissement. En construction pas a pas, « Deux actions dans ce plan / Couper en deux plans » n'est plus propose.
 
 ### 1.4.32
 - Apercu : la lecture ne scintille plus sur un plan dont le debut a ete coupe (Philippe, 02/12 : « quand je fais play, le systeme scintille », l'export etant bon). Le lecteur met un instant a sauter au debut voulu ; pendant ce temps l'apercu se croyait avant le plan et repassait au plan d'avant ou au vide, en boucle. Le compteur n'affiche plus de temps negatif (« -1:60.0 »).

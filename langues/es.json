@@ -10197,5 +10197,17 @@
  "Attention : son début saute à {s} s (le moteur n'est pas parti de l'image de départ). Le début est déjà réglé juste après, sous l'aperçu (« Garder de ») : changez-le si besoin.": "Atención: su comienzo salta a los {s} s (el motor no partió de la imagen de inicio). El comienzo ya está ajustado justo después, bajo la vista previa («Conservar de»): cámbielo si hace falta.",
  "Le raccord avec le plan {p} ne sera donc pas parfait : « Une autre prise… » est préférable.": "El enlace con el plano {p} no será por tanto perfecto: es preferible «Otra toma…».",
  "Tout me convient : fabriquer le plan {n} ›": "Todo me vale: fabricar el plano {n} ›",
- "Tout me convient : continuer ›": "Todo me vale: continuar ›"
+ "Tout me convient : continuer ›": "Todo me vale: continuar ›",
+ "Consigne du plan {n} : ce qui sera envoyé au moteur": "Instrucción del plano {n}: lo que se enviará al motor",
+ "Revenir à la consigne de PhilCut": "Volver a la instrucción de PhilCut",
+ "Garder cette consigne": "Conservar esta instrucción",
+ "Consigne…": "Instrucción…",
+ "Ce qui sera envoyé au moteur vidéo pour ce plan, dans votre langue et en anglais ; à lire, et à corriger si besoin, avant de payer": "Lo que se enviará al motor de vídeo para este plano, en su idioma y en inglés; para leerlo, y corregirlo si hace falta, antes de pagar",
+ "PhilCut rédige cette consigne d'après le texte du plan, les fiches et le lieu, au moment de fabriquer. Lisez-la avant de payer. Si vous la corrigez, votre correction est gardée pour ce plan ; elle est oubliée si vous changez ensuite le texte du plan.": "PhilCut redacta esta instrucción a partir del texto del plano, las fichas y el lugar, en el momento de fabricar. Léala antes de pagar. Si la corrige, su corrección se conserva para este plano; se olvida si después cambia el texto del plano.",
+ "Consigne du plan {i} corrigée : elle sera envoyée telle quelle.": "Instrucción del plano {i} corregida: se enviará tal cual.",
+ "Consigne du plan {i} : celle de PhilCut, rédigée d'après le plan.": "Instrucción del plano {i}: la de PhilCut, redactada a partir del plano.",
+ "Le plan a changé depuis cette consigne : vérifiez-la, ou « Rédiger la consigne ».": "El plano ha cambiado desde esta instrucción: revísela, o «Redactar la instrucción».",
+ "Images de la timeline": "Imágenes de la línea de tiempo",
+ "nouveau : plans jusqu'à 20 s, 720p, économique ; pas encore essayé avec une vraie clef": "nuevo: planos de hasta 20 s, 720p, económico; aún no probado con una clave real",
+ "nouveau : garde le personnage d'après sa fiche, plans jusqu'à 20 s, 720p ; pas encore essayé avec une vraie clef": "nuevo: mantiene al personaje según su ficha, planos de hasta 20 s, 720p; aún no probado con una clave real"
 }

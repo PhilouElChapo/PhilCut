@@ -10206,5 +10206,17 @@
  "Attention : son début saute à {s} s (le moteur n'est pas parti de l'image de départ). Le début est déjà réglé juste après, sous l'aperçu (« Garder de ») : changez-le si besoin.": "Warning: its start jumps at {s} s (the engine did not start from the start image). The start is already set just after it, under the preview (“Keep from”): change it if needed.",
  "Le raccord avec le plan {p} ne sera donc pas parfait : « Une autre prise… » est préférable.": "The join with clip {p} will therefore not be perfect: “Another take…” is preferable.",
  "Tout me convient : fabriquer le plan {n} ›": "All good: make clip {n} ›",
- "Tout me convient : continuer ›": "All good: continue ›"
+ "Tout me convient : continuer ›": "All good: continue ›",
+ "Consigne du plan {n} : ce qui sera envoyé au moteur": "Prompt of clip {n}: what will be sent to the engine",
+ "Revenir à la consigne de PhilCut": "Back to PhilCut's prompt",
+ "Garder cette consigne": "Keep this prompt",
+ "Consigne…": "Prompt…",
+ "Ce qui sera envoyé au moteur vidéo pour ce plan, dans votre langue et en anglais ; à lire, et à corriger si besoin, avant de payer": "What will be sent to the video engine for this clip, in your language and in English; to read, and correct if needed, before paying",
+ "PhilCut rédige cette consigne d'après le texte du plan, les fiches et le lieu, au moment de fabriquer. Lisez-la avant de payer. Si vous la corrigez, votre correction est gardée pour ce plan ; elle est oubliée si vous changez ensuite le texte du plan.": "PhilCut writes this prompt from the clip's text, the sheets and the place, at the moment of making. Read it before paying. If you correct it, your correction is kept for this clip; it is forgotten if you then change the clip's text.",
+ "Consigne du plan {i} corrigée : elle sera envoyée telle quelle.": "Prompt of clip {i} corrected: it will be sent as it is.",
+ "Consigne du plan {i} : celle de PhilCut, rédigée d'après le plan.": "Prompt of clip {i}: PhilCut's, written from the clip.",
+ "Le plan a changé depuis cette consigne : vérifiez-la, ou « Rédiger la consigne ».": "The clip has changed since this prompt: check it, or “Write the prompt”.",
+ "Images de la timeline": "Timeline images",
+ "nouveau : plans jusqu'à 20 s, 720p, économique ; pas encore essayé avec une vraie clef": "new: clips up to 20 s, 720p, low cost; not yet tried with a real key",
+ "nouveau : garde le personnage d'après sa fiche, plans jusqu'à 20 s, 720p ; pas encore essayé avec une vraie clef": "new: keeps the character from its sheet, clips up to 20 s, 720p; not yet tried with a real key"
 }

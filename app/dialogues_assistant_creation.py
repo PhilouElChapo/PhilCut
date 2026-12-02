@@ -98,6 +98,44 @@ def agrandir(parent, chemin):
     d.exec()
 
 
+class DialogueConsigne(QDialog):
+    """1.4.33 (Philippe, 02/12 : lire la consigne avant de payer) : ce qui sera envoyé au moteur vidéo pour ce plan, dans la
+    langue de l'utilisateur et en anglais ; il peut la corriger, ou revenir à celle de PhilCut."""
+
+    def __init__(self, parent, seq, i, params):
+        super().__init__(parent)
+        from .consigne_bilingue import ConsigneBilingue
+        self.setWindowTitle(_("Consigne du plan {n} : ce qui sera envoyé au moteur", n=i + 1))
+        self.resize(820, 420)
+        pl = seq["plans"][i]
+        self.auto = Q.consigne(seq, pl, params)
+        v = QVBoxLayout(self)
+        v.addWidget(aide(_("PhilCut rédige cette consigne d'après le texte du plan, les fiches et le lieu, au moment de fabriquer. "
+                           "Lisez-la avant de payer. Si vous la corrigez, votre correction est gardée pour ce plan ; elle est "
+                           "oubliée si vous changez ensuite le texte du plan.")))
+        self.c = ConsigneBilingue(120)
+        self.c.setPlainText(pl.get("consigne") or self.auto)
+        v.addWidget(self.c)
+        h = QHBoxLayout()
+        b = QPushButton(_("Revenir à la consigne de PhilCut"))
+        b.clicked.connect(lambda: self.c.setPlainText(self.auto))
+        h.addWidget(b)
+        h.addStretch(1)
+        ba = QPushButton(_("Annuler"))
+        ba.clicked.connect(self.reject)
+        h.addWidget(ba)
+        bo = QPushButton(_("Garder cette consigne"))
+        bo.setDefault(True)
+        bo.clicked.connect(self.accept)
+        h.addWidget(bo)
+        v.addLayout(h)
+
+    def texte(self):
+        """La consigne corrigée, ou "" si c'est celle de PhilCut (elle sera alors toujours rédigée d'après le plan)."""
+        t = self.c.toPlainText().strip()
+        return "" if t == self.auto.strip() else t
+
+
 class DialogueFinDePlan(QDialog):
     """1.4.26 (Philippe, 01/12 : « proposer 3 ou 4 images, mais dire ce que l'on cherche pour que ce soit juste ») : les
     dernières images d'un plan ; celle qu'on choisit le termine et commence le plan suivant."""
@@ -1445,6 +1483,11 @@ class DialogueAssistant(QDialog):
         self.b_texte.setToolTip(_("Ce que fait le plan choisi dans la liste (ou le plan à venir) ; gratuit"))
         self.b_texte.clicked.connect(self.modifier_texte)
         hb.addWidget(self.b_texte)
+        self.b_consigne = QPushButton(_("Consigne…"))
+        self.b_consigne.setToolTip(_("Ce qui sera envoyé au moteur vidéo pour ce plan, dans votre langue et en anglais ; à lire, "
+                                     "et à corriger si besoin, avant de payer"))
+        self.b_consigne.clicked.connect(self.voir_consigne)
+        hb.addWidget(self.b_consigne)
         self.b_qualite = QPushButton(_("Tout refaire avec un autre moteur…"))
         self.b_qualite.setToolTip(_("Du brouillon à la vraie qualité : toute la séquence est refaite plan par plan avec le moteur "
                                     "choisi ; les vidéos actuelles restent dans les prises"))
@@ -1697,6 +1740,7 @@ class DialogueAssistant(QDialog):
         self.b_cadrage.setVisible(bool(e["quoi"] == "fabriquer" and i > 0 and ok))
         self.b_cadrage.setEnabled(not calc)
         self.b_texte.setEnabled(not calc)
+        self.b_consigne.setEnabled(not calc)
         self.b_qualite.setVisible(any(bool(pl.get("fichier")) for pl in plans))
         self.b_qualite.setEnabled(not calc)
         self.b_reprendre.hide()                          # le bouton du plan à fabriquer est en haut, avec son prix
@@ -2809,6 +2853,28 @@ class DialogueAssistant(QDialog):
         fait = pl.get("fichier") and os.path.exists(pl["fichier"])
         self.etat.setText(_("Texte du plan {i} changé. « Une autre prise… » le refait avec ce texte.", i=i + 1) if fait else
                           _("Texte du plan {i} changé.", i=i + 1))
+
+    def voir_consigne(self):
+        if self._en_calcul():
+            return
+        plans = self.seq["plans"]
+        e, r = PAP.etape(self.seq), self.l_plans.currentRow()
+        i = e["plan"] if e["quoi"] == "fabriquer" else (r if 0 <= r < len(plans) else e["plan"])
+        essai = getattr(self, "_test_consigne", None)
+        if essai is not None:
+            texte = essai
+        else:
+            d = DialogueConsigne(self, self.seq, i, self.params)
+            if d.exec() != QDialog.Accepted:
+                return
+            texte = d.texte()
+        if texte:
+            plans[i]["consigne"] = texte
+        else:
+            plans[i].pop("consigne", None)
+        Q.enregistrer(self.seq)
+        self.etat.setText(_("Consigne du plan {i} corrigée : elle sera envoyée telle quelle.", i=i + 1) if texte else
+                          _("Consigne du plan {i} : celle de PhilCut, rédigée d'après le plan.", i=i + 1))
 
     def tout_refaire_moteur(self):
         if self._en_calcul() or not PAP.actif(self.seq):

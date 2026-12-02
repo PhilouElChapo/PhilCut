@@ -10197,5 +10197,17 @@
  "Attention : son début saute à {s} s (le moteur n'est pas parti de l'image de départ). Le début est déjà réglé juste après, sous l'aperçu (« Garder de ») : changez-le si besoin.": "Attenzione: il suo inizio salta a {s} s (il motore non è partito dall'immagine di partenza). L'inizio è già regolato subito dopo, sotto l'anteprima («Tieni da»): cambiatelo se serve.",
  "Le raccord avec le plan {p} ne sera donc pas parfait : « Une autre prise… » est préférable.": "Il raccordo con la clip {p} non sarà quindi perfetto: è preferibile «Un'altra ripresa…».",
  "Tout me convient : fabriquer le plan {n} ›": "Va tutto bene: fabbrica la clip {n} ›",
- "Tout me convient : continuer ›": "Va tutto bene: continua ›"
+ "Tout me convient : continuer ›": "Va tutto bene: continua ›",
+ "Consigne du plan {n} : ce qui sera envoyé au moteur": "Istruzione della clip {n}: ciò che sarà inviato al motore",
+ "Revenir à la consigne de PhilCut": "Torna all'istruzione di PhilCut",
+ "Garder cette consigne": "Tieni questa istruzione",
+ "Consigne…": "Istruzione…",
+ "Ce qui sera envoyé au moteur vidéo pour ce plan, dans votre langue et en anglais ; à lire, et à corriger si besoin, avant de payer": "Ciò che sarà inviato al motore video per questa clip, nella vostra lingua e in inglese; da leggere, e correggere se serve, prima di pagare",
+ "PhilCut rédige cette consigne d'après le texte du plan, les fiches et le lieu, au moment de fabriquer. Lisez-la avant de payer. Si vous la corrigez, votre correction est gardée pour ce plan ; elle est oubliée si vous changez ensuite le texte du plan.": "PhilCut scrive questa istruzione in base al testo della clip, alle schede e al luogo, al momento di fabbricare. Leggetela prima di pagare. Se la correggete, la correzione è conservata per questa clip; viene dimenticata se poi cambiate il testo della clip.",
+ "Consigne du plan {i} corrigée : elle sera envoyée telle quelle.": "Istruzione della clip {i} corretta: sarà inviata così com'è.",
+ "Consigne du plan {i} : celle de PhilCut, rédigée d'après le plan.": "Istruzione della clip {i}: quella di PhilCut, scritta in base alla clip.",
+ "Le plan a changé depuis cette consigne : vérifiez-la, ou « Rédiger la consigne ».": "La clip è cambiata dopo questa istruzione: verificatela, oppure «Scrivi l'istruzione».",
+ "Images de la timeline": "Immagini della timeline",
+ "nouveau : plans jusqu'à 20 s, 720p, économique ; pas encore essayé avec une vraie clef": "nuovo: clip fino a 20 s, 720p, economico; non ancora provato con una chiave vera",
+ "nouveau : garde le personnage d'après sa fiche, plans jusqu'à 20 s, 720p ; pas encore essayé avec une vraie clef": "nuovo: mantiene il personaggio secondo la sua scheda, clip fino a 20 s, 720p; non ancora provato con una chiave vera"
 }

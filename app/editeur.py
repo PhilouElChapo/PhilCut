@@ -1202,9 +1202,47 @@ class Editeur(QWidget):
         self.timeline.aller_a(max(0.0, min(t, self.projet.duree())))
 
     # ---------------------------------------------------------------- etat
+    def _completer_medias(self):
+        """1.4.33 (Philippe, 02/12 : pas d'images sur la timeline pour les plans créés) : un média posé par une création
+        (assistant, séquence IA, motion, intro…) reçoit comme un fichier importé sa bande de vignettes, sa copie légère et
+        sa forme d'onde, en tâche de fond."""
+        en_cours = self.__dict__.setdefault("_medias_en_cours", set())
+        essayes = self.__dict__.setdefault("_medias_essayes", set())
+        for m in list(self.projet.medias):
+            if m.get("genre") != "video" or m.get("vignettes") or m["id"] in en_cours or m["id"] in essayes:
+                continue
+            chemin = m.get("chemin") or ""
+            if not os.path.exists(chemin):
+                continue
+            en_cours.add(m["id"])
+            essayes.add(m["id"])                             # un seul essai par média et par session : jamais de boucle
+            t = Tache(lambda tache, chemin=chemin: importer_media(tache, chemin, self.params), _("Images de la timeline"))
+            t.interruptible = True                           # un confort : jamais une raison de retenir la fermeture
+            self.taches.append(t)
+
+            def fini(r, e, m=m, t=t):
+                en_cours.discard(m["id"])
+                if t in self.taches:
+                    self.taches.remove(t)
+                if e or not r:
+                    return
+                for k in ("proxy", "vignettes", "niveaux"):
+                    if r.get(k) and not m.get(k):
+                        m[k] = r[k]
+                if r.get("onde") and not m.get("onde"):
+                    m["onde"] = r["onde"]
+                try:
+                    self.timeline.reconstruire()
+                    self.biblio.remplir(self.projet)
+                except RuntimeError:                         # fenêtre fermée entre-temps
+                    pass
+            t.fini.connect(fini)
+            t.start()
+
     def rafraichir(self):
         if hasattr(self, "preparation"):
             self.preparation.revoir()
+        self._completer_medias()
         self.timeline.reconstruire()
         self.apercu.aller_a(self.timeline.position, forcer=True)
         self.lbl_duree.setText(_("Durée : {d} · {f}", d=moteur.duree_texte(self.projet.duree()), f=self.projet.format))
