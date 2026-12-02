@@ -10366,5 +10366,14 @@
  "Défauts relevés : lesquels passent dans la continuité ?": "Defectos detectados: ¿cuáles pasan a la continuidad?",
  "Ecrire ces lignes": "Escribir estas líneas",
  "Cochez ce qui a changé alors que ça devait rester pareil (couleur, matière, état d'un objet, tenue, décor). Les gestes ratés (une main mal posée) se corrigent par une autre prise.": "Marque lo que cambió cuando debía seguir igual (color, material, estado de un objeto, ropa, decorado). Los gestos fallidos (una mano mal puesta) se corrigen con otra toma.",
- "Plan {n} : {t}": "Plano {n}: {t}"
+ "Plan {n} : {t}": "Plano {n}: {t}",
+ "Encadrer un gros plan…": "Encuadrar un primer plano…",
+ "Tracez le visage (ou un détail) d'une personne de ce plan sur l'image de départ ou sa photo d'origine (gratuit) : ce gros plan est gardé pour toute la création, sans passer par la bibliothèque": "Trace el rostro (o un detalle) de una persona de este plano en la imagen inicial o en su foto original (gratis): este primer plano se guarda para toda la creación, sin pasar por la biblioteca",
+ "Encadrez le visage de « {n} »": "Encuadre el rostro de «{n}»",
+ "l'image de départ du plan {n}": "la imagen inicial del plano {n}",
+ "la photo d'origine": "la foto original",
+ "sa découpe": "su recorte",
+ "sa photo {k}": "foto {k}",
+ "De qui ?": "¿De quién?",
+ "Sur quelle image ?": "¿En qué imagen?"
 }

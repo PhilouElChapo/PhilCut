@@ -437,15 +437,8 @@ class DialogueReferences(QDialog):
                            "l'image de départ : ne les joignez que s'ils changent malgré tout.")))
         self.liste = QListWidget()
         self.liste.setIconSize(QSize(96, 72))
-        self.prop = Q.references_proposees(seq, pl, avec_image)
         choix = pl.get("refs") if isinstance(pl.get("refs"), list) else None
-        for x in self.prop:
-            it = QListWidgetItem(QIcon(x["image"]), f"{x['carte']} — {self.ROLES.get(x['role'], x['role'])}")
-            it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
-            it.setCheckState(Qt.Checked if (x["image"] in choix if choix is not None else x["propose"]) else Qt.Unchecked)
-            it.setData(Qt.UserRole, x["image"])
-            it.setToolTip(x["image"])
-            self.liste.addItem(it)
+        self._remplir(choix)
         self.liste.setEnabled(bool(limite))
         self.liste.itemChanged.connect(self._maj)
         v.addWidget(self.liste, 1)
@@ -456,6 +449,15 @@ class DialogueReferences(QDialog):
         b = QPushButton(_("Revenir à la proposition de PhilCut"))
         b.clicked.connect(self._proposition)
         h.addWidget(b)
+        # 1.4.43 (Philippe, 03/12 : les deux amies du tarmac ne vont pas dans la bibliothèque, leurs visages sont entourés sur
+        # la photo) : le gros plan d'un visage se fait ici, sur l'image de départ ou la photo d'origine, pour cette création
+        self.b_gros = QPushButton(_("Encadrer un gros plan…"))
+        self.b_gros.setToolTip(_("Tracez le visage (ou un détail) d'une personne de ce plan sur l'image de départ ou sa photo "
+                                 "d'origine (gratuit) : ce gros plan est gardé pour toute la création, sans passer par la "
+                                 "bibliothèque"))
+        self.b_gros.clicked.connect(self.encadrer_gros_plan)
+        self.b_gros.setEnabled(bool(limite))
+        h.addWidget(self.b_gros)
         h.addStretch(1)
         ba = QPushButton(_("Annuler"))
         ba.clicked.connect(self.reject)
@@ -467,6 +469,78 @@ class DialogueReferences(QDialog):
         v.addLayout(h)
         self._auto = choix is None
         self._maj()
+
+    def _remplir(self, choix, ajoute=None):
+        self.liste.blockSignals(True)
+        self.liste.clear()
+        self.prop = Q.references_proposees(self.seq, self.seq["plans"][self.i], self.avec_image)
+        for x in self.prop:
+            it = QListWidgetItem(QIcon(x["image"]), f"{x['carte']} — {self.ROLES.get(x['role'], x['role'])}")
+            it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
+            coche = x["image"] in choix if choix is not None else x["propose"]
+            it.setCheckState(Qt.Checked if (coche or x["image"] == ajoute) else Qt.Unchecked)
+            it.setData(Qt.UserRole, x["image"])
+            it.setToolTip(x["image"])
+            self.liste.addItem(it)
+        self.liste.blockSignals(False)
+
+    def _sources(self, p):
+        """Les images où l'on peut encadrer le gros plan de p : le départ du plan, la photo d'origine, ses photos."""
+        out = []
+        dep = Q.depart_prevu(self.seq, self.i)
+        if dep and os.path.exists(dep):
+            out.append((_("l'image de départ du plan {n}", n=self.i + 1), dep))
+        for libelle, ch in [(_("la photo d'origine"), p.get("image_source")), (_("sa découpe"), p.get("decoupe"))] + \
+                [(_("sa photo {k}", k=k + 1), x) for k, x in enumerate(p.get("images") or [])]:
+            if ch and os.path.exists(ch) and ch not in [c for _l, c in out]:
+                out.append((libelle, ch))
+        return out
+
+    def encadrer_gros_plan(self):
+        from .cartes_assistant import encadrer
+        persos = [p for p in self.seq["personnages"]
+                  if p["nom"].lower() in {n.lower() for n in Q.visibles(self.seq, self.seq["plans"][self.i])}]
+        if not persos:
+            return
+        essai = getattr(self, "_test_gros", None)
+        if essai is not None:
+            nom, k_source, boite = essai
+            p = next(x for x in persos if x["nom"] == nom)
+            sources = self._sources(p)
+            image = sources[k_source][1]
+        else:
+            if len(persos) > 1:
+                nom, ok = QInputDialog.getItem(self, _("Gros plan"), _("De qui ?"), [x["nom"] for x in persos], 0, False)
+                if not ok:
+                    return
+                p = next(x for x in persos if x["nom"] == nom)
+            else:
+                p = persos[0]
+            sources = self._sources(p)
+            if not sources:
+                return
+            if len(sources) > 1:
+                lib, ok = QInputDialog.getItem(self, _("Gros plan"), _("Sur quelle image ?"), [s_[0] for s_ in sources], 0, False)
+                if not ok:
+                    return
+                image = dict(sources)[lib]
+            else:
+                image = sources[0][1]
+            boite = encadrer(self, image, _("Encadrez le visage de « {n} »", n=p["nom"]))
+        if not boite:
+            return
+        import time as _t
+        rang = self.seq["personnages"].index(p) + 1
+        sortie = os.path.join(Q.dossier(self.seq), f"gros_plan_carte{rang}_{int(_t.time() * 1000) % 10 ** 9}.png")
+        f = A.decouper(image, boite, sortie, marge=0.04, detourer=False)
+        if not (f and os.path.exists(f)):
+            return
+        p["gros_plans"] = [x for x in p.get("gros_plans") or [] if os.path.exists(x)] + [f]
+        Q.enregistrer(self.seq)
+        avant = self._coches()
+        self._remplir(avant if not self._auto else None, ajoute=f)
+        self._auto = False
+        self._maj(None)
 
     def _coches(self):
         return [self.liste.item(k).data(Qt.UserRole) for k in range(self.liste.count())

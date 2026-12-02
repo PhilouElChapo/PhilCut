@@ -10366,5 +10366,14 @@
  "Défauts relevés : lesquels passent dans la continuité ?": "Gefundene Fehler: welche kommen in das Continuity-Blatt?",
  "Ecrire ces lignes": "Diese Zeilen schreiben",
  "Cochez ce qui a changé alors que ça devait rester pareil (couleur, matière, état d'un objet, tenue, décor). Les gestes ratés (une main mal posée) se corrigent par une autre prise.": "Haken Sie an, was sich verändert hat, obwohl es gleich bleiben sollte (Farbe, Material, Zustand eines Objekts, Kleidung, Kulisse). Misslungene Gesten (eine falsch gelegte Hand) korrigiert man mit einer neuen Aufnahme.",
- "Plan {n} : {t}": "Einstellung {n}: {t}"
+ "Plan {n} : {t}": "Einstellung {n}: {t}",
+ "Encadrer un gros plan…": "Nahaufnahme einrahmen…",
+ "Tracez le visage (ou un détail) d'une personne de ce plan sur l'image de départ ou sa photo d'origine (gratuit) : ce gros plan est gardé pour toute la création, sans passer par la bibliothèque": "Zeichnen Sie das Gesicht (oder ein Detail) einer Person dieser Einstellung auf dem Startbild oder ihrem Originalfoto ein (kostenlos): diese Nahaufnahme bleibt für die ganze Kreation, ohne die Bibliothek",
+ "Encadrez le visage de « {n} »": "Rahmen Sie das Gesicht von „{n}“ ein",
+ "l'image de départ du plan {n}": "das Startbild von Einstellung {n}",
+ "la photo d'origine": "das Originalfoto",
+ "sa découpe": "der Ausschnitt",
+ "sa photo {k}": "Foto {k}",
+ "De qui ?": "Von wem?",
+ "Sur quelle image ?": "Auf welchem Bild?"
 }

@@ -1126,6 +1126,38 @@ class TestDefautsEnContinuite(unittest.TestCase):
         self.assertIn("look exactly as in the reference images", corps["prompt"])
 
 
+# ====================================================================== 1.4.43 : gros plan d'une personne hors bibliothèque
+class TestGrosPlanHorsBibliotheque(unittest.TestCase):
+    """03/12 00h15 (Philippe) : « les deux femmes sont juste deux amies qui acceptent mon IA pour un test : elles n'iront pas
+    dans la bibliothèque ; on aura les visages entourés sur les images fabriquées ». Le gros plan du visage se fait donc dans
+    « Images jointes… », sur l'image de départ, et reste propre à la création."""
+
+    def test_encadrer_dans_images_jointes(self):
+        from app import dialogues_assistant_creation as D, generateurs_video as GV
+        seq, params, _l, _d = _secretaire_pas_a_pas()
+        g = FauxGemini()
+        with g.actif():
+            A.preparer(seq, params)
+        m = GV.modele("grok-15-ref")
+        limite = Q.limite_references(m, True)
+        d = D.DialogueReferences(None, seq, 0, m, limite, True)
+        avant = d.liste.count()
+        nom = Q.visibles(seq, seq["plans"][0])[0]
+        d._test_gros = (nom, 0, [0.3, 0.1, 0.6, 0.5])
+        d.encadrer_gros_plan()
+        p = next(x for x in seq["personnages"] if x["nom"] == nom)
+        self.assertEqual(len(p["gros_plans"]), 1)
+        gp = p["gros_plans"][0]
+        self.assertTrue(os.path.exists(gp))
+        self.assertTrue(os.path.basename(gp).startswith("gros_plan_carte"))
+        self.assertEqual(d.liste.count(), avant + 1)
+        self.assertIn(gp, d._coches(), "le nouveau gros plan est coché")
+        self.assertIn(gp, d.choix())
+        refs = Q.references_proposees(seq, seq["plans"][0], True)
+        self.assertEqual([x["role"] for x in refs if x["carte"] == nom][0], "gros_plan", "le gros plan passe en premier")
+        d.close()
+
+
 if __name__ == "__main__":
     unittest.main()
 

@@ -10375,5 +10375,14 @@
  "Défauts relevés : lesquels passent dans la continuité ?": "Reported faults: which go into the continuity sheet?",
  "Ecrire ces lignes": "Write these lines",
  "Cochez ce qui a changé alors que ça devait rester pareil (couleur, matière, état d'un objet, tenue, décor). Les gestes ratés (une main mal posée) se corrigent par une autre prise.": "Tick what changed although it should have stayed the same (colour, material, state of an object, outfit, set). Failed gestures (a badly placed hand) are fixed with another take.",
- "Plan {n} : {t}": "Shot {n}: {t}"
+ "Plan {n} : {t}": "Shot {n}: {t}",
+ "Encadrer un gros plan…": "Frame a close-up…",
+ "Tracez le visage (ou un détail) d'une personne de ce plan sur l'image de départ ou sa photo d'origine (gratuit) : ce gros plan est gardé pour toute la création, sans passer par la bibliothèque": "Draw the face (or a detail) of a person in this shot on the start image or their original photo (free): this close-up is kept for the whole creation, without going through the library",
+ "Encadrez le visage de « {n} »": "Frame the face of “{n}”",
+ "l'image de départ du plan {n}": "the start image of shot {n}",
+ "la photo d'origine": "the original photo",
+ "sa découpe": "their cut-out",
+ "sa photo {k}": "photo {k}",
+ "De qui ?": "Of whom?",
+ "Sur quelle image ?": "On which image?"
 }

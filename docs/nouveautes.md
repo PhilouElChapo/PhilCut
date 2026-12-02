@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.42 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.43 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.43
+- Gros plan d'une personne qui n'est pas dans la bibliotheque (Philippe, 03/12 : « les deux femmes sont juste deux amies qui acceptent mon IA pour un test, elles n'iront pas dans la bibliotheque ; on aura les visages entoures sur les images ») : « Images jointes… » › « Encadrer un gros plan… ». Vous choisissez la personne et l'image (l'image de depart du plan, la photo d'origine), vous tracez son visage : le gros plan est garde pour toute la creation, coche et envoye en premier au moteur, sans passer par la bibliotheque. Gratuit.
 
 ### 1.4.42
 - Les defauts releves servent enfin (Philippe, 02/12 23h56 : « le systeme a mis plein de trucs qui n'allaient pas et ce n'est pas faux, on n'en a pas tenu compte ») : « Continuite… » › « Ajouter les defauts releves… ». Vous cochez ceux qui viennent d'une chose qui a change (couleur, matiere, etat d'un objet, tenue, decor) ; l'IA ecrit pour chacun l'etat juste, par l'affirmative (« fauteuil de bureau : cuir brun, dossier haut »), et la ligne s'ajoute a la feuille de continuite, que vous relisez. Les gestes rates (une main mal posee) n'y vont pas : ils se corrigent par une autre prise.
