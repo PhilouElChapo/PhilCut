@@ -1057,7 +1057,7 @@ personne, de film, de marque ou d'oeuvre : seulement le rendu. Rends un objet JS
 
 
 # 1.4.34 (Philippe, 02/12 : la chaise en cuir passée du marron au noir ; « l'humain ne peut y penser, peut-être toi oui »)
-CONSIGNE_CONTINUITE = """Tu es la scripte d'un tournage. Voici l'image validée d'une séquence filmée en plusieurs plans par une IA
+CONSIGNE_FEUILLE_CONTINUITE = """Tu es la scripte d'un tournage. Voici l'image validée d'une séquence filmée en plusieurs plans par une IA
 vidéo, qui oublie d'un plan à l'autre ce qu'elle ne voit plus (un objet caché puis redécouvert change de couleur, un collier
 disparaît, un ordinateur fermé se retrouve ouvert). Ecris la FEUILLE DE CONTINUITE : la liste de ce qui ne doit pas changer.
 Regarde l'image et note, pour chaque chose VISIBLE qui compte : les meubles et objets (matière, couleur, état : ouvert, fermé,
@@ -1077,7 +1077,7 @@ def feuille_de_continuite(params, image, seq, niveau="claude"):
         raise ErreurAssistant(_("Il faut d'abord une image validée (le départ du plan 1)."))
     qui = ", ".join(p["nom"] + (" (objet)" if p.get("genre") == "objet" else "") for p in seq.get("personnages") or []) or "—"
     lieu = ", ".join(x["nom"] for x in seq.get("lieux") or []) or "—"
-    r = demander(params, CONSIGNE_CONTINUITE.format(qui=qui, lieu=lieu, langue=_langue()),
+    r = demander(params, CONSIGNE_FEUILLE_CONTINUITE.format(qui=qui, lieu=lieu, langue=_langue()),
                  "Ecris la feuille de continuité de cette image.", [image], niveau, max_jetons=900)
     lignes = (r.get("lignes") if isinstance(r, dict) else None) or []
     lignes = [_texte(x, 160).strip(" •-·") for x in lignes if isinstance(x, str)]

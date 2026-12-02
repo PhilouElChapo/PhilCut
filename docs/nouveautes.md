@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.34 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.35 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.35
+- Reprend tout le contenu de la 1.4.34, qui n'a pas ete publiee : un nom en double dans le code cassait la relecture de continuite des plans (« scripte ») ; corrige.
 
 ### 1.4.34
 Rien ne change sans qu'on le demande (Philippe, 02/12 : le visage derive, la chaise en cuir passe du marron au noir ; « en plus de la consigne, il faut des images precises »).
