@@ -284,7 +284,12 @@ def consigne(seq, pl, params=None, traduire=True):
                         ". Nobody else appears.")
     if pl.get("camera"):
         morceaux.append("Camera: " + _anglais(pl["camera"], traduire).rstrip(".") + ".")
-    if seq.get("voix") == "aucune":                  # 0.9.68 : histoire sans voix
+    dit = pl.get("dit") or {}
+    if dit.get("texte") and (dit.get("qui") or "").lower() in rangs:
+        # 1.4.37 : « elle dit : … » : la personne parle face à nous ; sa voix et ses lèvres sont posées ensuite par PhilCut
+        morceaux.append(f"Character {chr(65 + rangs[dit['qui'].lower()])} talks to the camera calmly, face and mouth clearly "
+                        "visible, natural mouth movements; no subtitles.")
+    elif seq.get("voix") == "aucune":                # 0.9.68 : histoire sans voix
         morceaux.append("Nobody speaks, no dialogue, closed mouths.")
     elif seq.get("voix") == "moteur" and pl.get("repliques"):     # le moteur fait parler : il reçoit les répliques telles quelles
         lignes = " ".join(f'Character {chr(65 + rangs[r["qui"].lower()])} says: "{r["texte"]}".' if (r.get("qui") or "").lower() in rangs else
@@ -1291,8 +1296,8 @@ def monter(projet, seq, t):
         ci = prolonger.poser(projet, {"debut": t, "piste": "video"}, f, "debut", (pl.get("action") or "")[:40])
         if not ci:
             continue
-        if seq.get("voix") != "moteur":
-            ci["muet"] = True                        # 0.9.68 : seul « voix du moteur » garde le son fabriqué avec la vidéo
+        if seq.get("voix") != "moteur" and not (pl.get("levres") and pl.get("fichier") == pl.get("levres")):
+            ci["muet"] = True                        # 1.4.37 : un plan qui parle (lèvres calées) garde sa voix                        # 0.9.68 : seul « voix du moteur » garde le son fabriqué avec la vidéo
         for decal, wav in pl.get("voix") or []:
             if os.path.exists(wav):
                 m = projet.ajouter_media(wav, moteur.sonder(wav))

@@ -269,6 +269,8 @@ def ranger(pl):
         pl["prises"] = [x for x in pl.get("prises") or [] if x != pl.get("fichier")] + [f]
     pl["fichier"], pl["verdict"] = "", None
     pl.pop("entier", None)
+    for k in ("levres", "video_brute", "parole_wav"):    # 1.4.37 : la parole était posée sur l'ancienne vidéo ; le texte reste
+        pl.pop(k, None)
     return pl
 
 
@@ -421,3 +423,134 @@ def meme_image(seq, i):
     pl["image"], pl["depart_suite"], pl["image_enchainee"], pl["cadrage_depart"] = dest, True, True, ""
     pl.pop("entres", None)
     return dest
+
+
+# ------------------------------------------------------------------ 1.4.37 : « elle dit : … »
+# Philippe (01/12) : « créer une vidéo IA où la personne IA fait semblant de narrer le texte » ; (02/12) : « reprendre les
+# voix de la bibliothèque ». Le texte et la voix se notent sur le plan (avant ou après sa vidéo) ; une fois le plan gardé,
+# « Faire parler » dit le texte avec la voix choisie, puis cale les lèvres de la personne sur cette voix. Rien ne part sans
+# clic ; le calcul des lèvres sur ce poste est gratuit, celui de fal.ai est annoncé avec son prix.
+MOTS_PAR_SECONDE = 2.5
+DEBUT_PAROLE = 0.4        # la phrase commence un peu après le début du plan
+
+
+def duree_estimee(texte):
+    """Durée approximative de la phrase dite (secondes)."""
+    n = len((texte or "").split())
+    return round(n / MOTS_PAR_SECONDE + 0.3 * (texte or "").count(".") , 1) if n else 0.0
+
+
+def duree_plan(pl):
+    from . import moteur
+    f = pl.get("video_brute") or pl.get("fichier")
+    if f and os.path.exists(f):
+        return float((moteur.sonder(f) or {}).get("duree") or 0)
+    return float(pl.get("duree") or 0)
+
+
+def trop_long(pl, texte, duree_reelle=None):
+    """Phrase d'alerte si la phrase ne tient pas dans le plan, sinon ""."""
+    d = duree_plan(pl)
+    dp = duree_reelle if duree_reelle is not None else duree_estimee(texte)
+    if d and dp and DEBUT_PAROLE + dp + 0.3 > d:
+        return _("La phrase dure environ {p} s et le plan {d} s : raccourcissez-la, ou allongez le plan avant de le fabriquer "
+                 "(« Modifier le texte du plan… »).", p=f"{dp:.1f}".replace(".", ","), d=f"{d:.1f}".replace(".", ","))
+    return ""
+
+
+def visage_permis(seq, qui):
+    """Les lèvres ne se calent que sur un visage inventé, le sien, ou celui d'une personne d'accord (sa déclaration fait foi)."""
+    p = next((x for x in seq.get("personnages") or [] if x["nom"].lower() == (qui or "").lower()), None)
+    if not p:
+        return False
+    return p.get("source", "inventer") == "inventer" or bool(p.get("accord"))
+
+
+def noter_parole(seq, i, qui, texte, voix=None, accord=False):
+    """Note sur le plan i qui parle, ce qu'il dit et avec quelle voix ({nom, chemin} de la bibliothèque, ou None : voix de
+    synthèse du poste). Texte vide : le plan ne parle plus."""
+    pl = seq["plans"][i]
+    texte = (texte or "").strip()
+    if not texte:
+        pl.pop("dit", None)
+        return pl
+    pl["dit"] = {"qui": qui, "texte": texte, "voix": dict(voix) if voix else None}
+    if accord:
+        p = next((x for x in seq.get("personnages") or [] if x["nom"].lower() == (qui or "").lower()), None)
+        if p is not None:
+            p["accord"] = True
+    return pl
+
+
+def dire_texte(seq, i, params, sortie=None):
+    """La phrase du plan i dite avec sa voix (sur ce poste, gratuit) ; WAV. Renvoie (chemin, durée)."""
+    from . import sequence_ia as Q, voix as V, moteur
+    pl = seq["plans"][i]
+    dit = pl.get("dit") or {}
+    if not dit.get("texte"):
+        raise ValueError(_("Ecrivez d'abord ce que dit la personne."))
+    sortie = sortie or os.path.join(Q.dossier(seq), f"plan{i + 1:02d}_parole_{int(time.time())}.wav")
+    ref = (dit.get("voix") or {}).get("chemin")
+    if ref:
+        V.lire_ma_voix(dit["texte"], sortie, params, ref)
+    else:
+        V.lire(dit["texte"], sortie, params, "local", V.voix_locale_langue("fr"))
+    return sortie, float((moteur.sonder(sortie) or {}).get("duree") or 0)
+
+
+def faire_parler(seq, i, params, ou="local", progression=None, arret=lambda: False):
+    """Le plan i (gardé) dit sa phrase : voix, puis lèvres calées dessus. ou : « local » (gratuit) ou « cloud » (fal.ai).
+    La vidéo sans parole reste (« video_brute ») : « Retirer la parole » la remet."""
+    from . import sequence_ia as Q, levres as LV, moteur
+    pl = seq["plans"][i]
+    dit = pl.get("dit") or {}
+    if not pl.get("garde"):
+        raise ValueError(_("Gardez d'abord le plan {n} : la parole se pose sur la vidéo gardée.", n=i + 1))
+    if not visage_permis(seq, dit.get("qui")):
+        raise ValueError(_("Les lèvres ne se calent que sur un visage inventé, le vôtre, ou celui d'une personne qui a donné "
+                           "son accord (case à cocher)."))
+    brute = pl.get("video_brute") or pl.get("fichier")
+    if not (brute and os.path.exists(brute)):
+        raise ValueError(_("Le plan {n} n'est pas fabriqué.", n=i + 1))
+    av = lambda f, t="": progression and progression(f, t)
+    d = Q.dossier(seq)
+    av(0.02, _("La voix dit la phrase…"))
+    wav, dp = dire_texte(seq, i, params)
+    dv = float((moteur.sonder(brute) or {}).get("duree") or 0)
+    alerte = trop_long(dict(pl, video_brute=brute), dit["texte"], dp)
+    if alerte:
+        raise ValueError(alerte)
+    son = os.path.join(d, f"plan{i + 1:02d}_parole_calee.wav")
+    ms = int(DEBUT_PAROLE * 1000)
+    moteur.lancer(["-y", "-v", "error", "-i", wav, "-af", f"adelay={ms}|{ms},apad=whole_dur={dv:.2f}", "-ac", "1", "-ar",
+                   "48000", "-t", f"{dv:.2f}", son])
+    lv = os.path.join(d, f"plan{i + 1:02d}_parle_{int(time.time())}.mp4")
+    av(0.15, _("Les lèvres se calent sur la voix ({o})…", o=_("sur ce poste") if ou == "local" else "fal.ai"))
+    if ou == "local":
+        LV.fabriquer_local(params, son, brute, lv, progression=lambda f, t="": av(0.15 + 0.83 * f, t), arret=arret)
+    else:
+        LV.fabriquer(params, "latentsync", son, lv, video=brute, arret=arret)
+    vieux = pl.get("levres")
+    if vieux and os.path.exists(vieux):
+        pl["prises_parole"] = [x for x in pl.get("prises_parole") or [] if os.path.exists(x)] + [vieux]
+    pl.update(video_brute=brute, levres=lv, fichier=lv, parole_wav=wav)
+    av(1.0, _("Le plan {n} parle.", n=i + 1))
+    return lv
+
+
+def retirer_parole(seq, i):
+    """Le plan i redevient muet (sa vidéo gardée sans la parole) ; le texte noté reste."""
+    pl = seq["plans"][i]
+    if pl.get("video_brute") and os.path.exists(pl["video_brute"]):
+        pl["fichier"] = pl["video_brute"]
+    for k in ("levres", "video_brute", "parole_wav"):
+        pl.pop(k, None)
+    return pl
+
+
+def ou_levres(params):
+    """« local » si ce poste sait caler les lèvres, sinon « cloud » s'il y a une clef fal.ai, sinon ""."""
+    from . import levres as LV
+    if not LV.local_manque():
+        return "local"
+    return "cloud" if LV.clef(params) else ""

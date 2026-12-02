@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.36 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.37 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.37
+- Construction pas a pas : « Elle dit… » fait parler une personne dans un plan (Philippe, 01/12 : « la personne IA fait semblant de narrer le texte » ; 02/12 : « reprendre les voix de la bibliotheque »). Vous ecrivez sa phrase, choisissez une voix gardee dans votre bibliotheque (ou la voix de synthese du poste) et l'ecoutez. Le plan est fabrique face a nous, la bouche visible ; une fois garde, « Faire parler » pose la voix et cale les levres dessus, sur ce poste (gratuit) ou par fal.ai (prix affiche, avec le credit et « Recharger… »). La video gardee sans parole n'est pas perdue : « Retirer la parole » la remet. Les levres ne s'animent que sur un visage invente, le votre, ou celui d'une personne d'accord (case a cocher). Une phrase trop longue pour le plan est signalee avant tout calcul. Pose dans le film, le plan garde sa voix.
+- Banc d'essai : 6 scenarios (consigne du plan qui parle, phrase trop longue, voix de la bibliotheque et levres, accord, autre prise, la fenetre).
 
 ### 1.4.36
 - Gros plans (bibliotheque) : « Reunir plusieurs images » : vous cochez les photos d'une meme personne (fiche, photos, gros plans), celle du haut donne la coiffure, le maquillage et les bijoux a garder, et Gemini en tire un seul vrai gros plan net, de face (environ 0,04 $). « Trois angles » : le trois quarts et le profil dessines a partir du premier gros plan, meme coiffure et meme maquillage (environ 0,08 $). Les boutons des gros plans tiennent dans la fenetre.

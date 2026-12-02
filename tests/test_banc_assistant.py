@@ -919,6 +919,138 @@ class TestGrosPlansEtContinuite(unittest.TestCase):
         self.assertFalse(seq["plans"][2].get("image_enchainee"), "ce départ est une image composée : pas de première image en double à retirer")
 
 
+# ====================================================================== 1.4.37 : « elle dit : … »
+class TestElleDit(unittest.TestCase):
+    """01/12 (Philippe : « créer une vidéo IA où la personne fait semblant de narrer le texte ») et 02/12 (« reprendre les
+    voix de la bibliothèque ») : une phrase, une voix gardée, puis les lèvres calées sur la voix, sans rien perdre."""
+
+    def setUp(self):
+        from app import pas_a_pas as P, voix as V, levres as LV, moteur
+        self.P, self.V, self.LV, self.moteur = P, V, LV, moteur
+        self.seq, self.params, _l, _d = _secretaire_pas_a_pas()
+        P.activer(self.seq)
+        self.duree_voix = 0.7
+        self.dits, self.levres = [], []
+        self.anc = (V.lire, V.lire_ma_voix, LV.fabriquer_local, LV.fabriquer, LV.local_manque)
+
+        def wav(texte, sortie, *a, **k):
+            moteur.lancer(["-y", "-f", "lavfi", "-i", f"sine=frequency=300:duration={self.duree_voix}", sortie])
+            self.dits.append((texte, a, k))
+            return sortie
+
+        def lv(params, son, video, sortie, progression=None, arret=lambda: False, commande=None):
+            moteur.lancer(["-y", "-i", video, "-i", son, "-c:v", "copy", "-c:a", "aac", "-shortest", sortie])
+            self.levres.append(("local", son, video))
+            return sortie
+        V.lire = lambda texte, sortie, params, *a, **k: wav(texte, sortie, "poste")
+        V.lire_ma_voix = lambda texte, sortie, params, ref, **k: wav(texte, sortie, ref)
+        LV.fabriquer_local = lv
+        LV.local_manque = lambda: ""
+
+    def tearDown(self):
+        self.V.lire, self.V.lire_ma_voix, self.LV.fabriquer_local, self.LV.fabriquer, self.LV.local_manque = self.anc
+
+    def _garder_plan1(self):
+        g, v = FauxGemini(), FausseVideo()
+        with g.actif(), v.actif():
+            A.preparer(self.seq, self.params)
+            self.seq["plans"][0]["fichier"] = Q.fabriquer_plan(self.seq, 0, self.params, "kling-o3-ref")
+            self.P.garder(self.seq, 0)
+        return v
+
+    def test_la_phrase_part_dans_la_consigne(self):
+        P, seq = self.P, self.seq
+        P.noter_parole(seq, 0, "Directrice", "Bienvenue chez Phimax.", {"nom": "Directrice calme", "chemin": "/v.wav"})
+        c = Q.consigne(seq, seq["plans"][0], self.params)
+        self.assertIn("Character A talks to the camera", c)
+        self.assertNotIn("closed mouths", c, "plus de « bouche fermée » sur le plan qui parle")
+        self.assertIn("closed mouths", Q.consigne(seq, seq["plans"][1], self.params), "les autres plans restent muets")
+
+    def test_trop_long_pour_le_plan(self):
+        P, pl = self.P, self.seq["plans"][0]
+        self.assertEqual(P.trop_long(pl, "Bonjour."), "")
+        self.assertIn("raccourcissez", P.trop_long(pl, " ".join(["mot"] * 30)))
+
+    def test_faire_parler_avec_une_voix_de_la_bibliotheque(self):
+        P, seq = self.P, self.seq
+        self._garder_plan1()
+        garde = seq["plans"][0]["fichier"]
+        P.noter_parole(seq, 0, "Directrice", "Bienvenue.", {"nom": "Directrice calme", "chemin": "/biblio/voix.wav"})
+        with self.assertRaises(ValueError, msg="visage de la bibliothèque sans accord : refusé"):
+            P.faire_parler(seq, 0, self.params)
+        P.noter_parole(seq, 0, "Directrice", "Bienvenue.", {"nom": "Directrice calme", "chemin": "/biblio/voix.wav"}, accord=True)
+        lv = P.faire_parler(seq, 0, self.params)
+        pl = seq["plans"][0]
+        self.assertEqual(self.dits[-1][1], ("/biblio/voix.wav",), "la voix gardée de la bibliothèque dit la phrase")
+        self.assertEqual(self.levres[-1][2], garde, "les lèvres se calent sur la vidéo gardée")
+        self.assertEqual(pl["fichier"], lv)
+        self.assertEqual(pl["video_brute"], garde, "la vidéo sans parole n'est pas perdue")
+        self.assertTrue(self.moteur.sonder(lv).get("audio"))
+        # posée dans le film, elle garde sa voix ; les autres plans restent muets
+        from app.projet import Projet
+        projet = Projet()
+        Q.monter(projet, seq, 0.0)
+        self.assertFalse(projet.clips[0].get("muet"))
+        P.retirer_parole(seq, 0)
+        self.assertEqual(pl["fichier"], garde)
+        self.assertEqual(pl["dit"]["texte"], "Bienvenue.", "le texte reste noté")
+
+    def test_phrase_plus_longue_que_le_plan(self):
+        P, seq = self.P, self.seq
+        self._garder_plan1()
+        self.duree_voix = 3.0
+        P.noter_parole(seq, 0, "Directrice", "Bienvenue.", None, accord=True)
+        with self.assertRaises(ValueError):
+            P.faire_parler(seq, 0, self.params)
+        self.assertFalse(self.levres, "rien n'est calculé quand la phrase ne tient pas")
+
+    def test_une_autre_prise_retire_la_parole(self):
+        P, seq = self.P, self.seq
+        self._garder_plan1()
+        P.noter_parole(seq, 0, "Directrice", "Bienvenue.", None, accord=True)
+        P.faire_parler(seq, 0, self.params)
+        P.ranger(seq["plans"][0])
+        self.assertNotIn("levres", seq["plans"][0])
+        self.assertEqual(seq["plans"][0]["dit"]["texte"], "Bienvenue.")
+
+    def test_fenetre(self):
+        from app import dialogues_assistant_creation as D
+        from app.fenetre import Fenetre
+        import time
+        P, seq = self.P, self.seq
+        self._garder_plan1()
+        f = Fenetre()
+        f.bienvenue = lambda *a, **k: None
+        ed = f.nouveau_projet("16:9")
+        dl = ed.assistant_creation(None)
+        dl.params.update(self.params)
+        dl.genre, dl.seq = "video", seq
+        d = D.DialogueParole(dl, seq, 0, dl.params)
+        self.assertFalse(d.b_parler.isEnabled(), "sans phrase, rien")
+        d.texte.setPlainText("Bienvenue.")
+        self.assertTrue(d.accord.isVisibleTo(d), "visage de la bibliothèque : on demande l'accord")
+        self.assertFalse(d.b_parler.isEnabled())
+        d.accord.setChecked(True)
+        self.assertTrue(d.b_parler.isEnabled())
+        self.assertLessEqual(d.minimumSizeHint().height(), 768)
+        d.close()
+        dl._remplir_video()
+        dl.l_plans.setCurrentRow(0)
+        dl._test_parole = ("parler", {"qui": "Directrice", "texte": "Bienvenue.", "voix": None, "accord": True, "ou": "local"})
+        dl.faire_parler()
+        fin = time.time() + 30
+        while time.time() < fin and (dl._en_calcul() or not dl.seq["plans"][0].get("levres")):
+            app.processEvents()
+            time.sleep(0.02)
+        self.assertTrue(dl.seq["plans"][0].get("levres"), dl.etat.text())
+        dl._maj_pas()
+        self.assertIn("✓", dl.b_parle.text())
+        dl._test_parole = ("retirer", {})
+        dl.faire_parler()
+        self.assertFalse(dl.seq["plans"][0].get("levres"))
+        dl.close()
+
+
 if __name__ == "__main__":
     unittest.main()
 

@@ -333,7 +333,7 @@ def _guides_integres():
         {"id": "pas_a_pas", "etat": "ok",
          "titre": _("Construire une séquence IA pas à pas (un plan à la fois)"),
          "mots": "pas a pas plan par plan derniere image depart suivant enchainer longue video animation plus de 5 secondes "
-                 "cadrage brouillon qualite garder prise derive",
+                 "cadrage brouillon qualite garder prise derive parler parole elle dit levres voix narrer",
          "intro": _("Une vidéo IA longue se construit plan par plan : on fabrique le plan 1, on le regarde, on choisit sa "
                     "dernière image, et elle devient la première image du plan 2. Aucune image n'est inventée à l'avance : ni "
                     "faux lieu, ni objet disparu, ni personne en double. Les fiches des personnes et du lieu restent jointes "
@@ -357,6 +357,7 @@ def _guides_integres():
                          "que vous corrigez ; « Images jointes… » montre ce que le moteur reçoit, dans sa limite.")},
              {"texte": _("Quelqu'un revient dans un plan ? PhilCut le signale : « Faire entrer… » l'ajoute à l'image de départ "
                          "d'après sa fiche, avant la vidéo.")},
+             {"texte": _("Quelqu'un parle dans un plan ? « Elle dit… » : écrivez sa phrase, choisissez une voix de votre bibliothèque, écoutez-la. Le plan est fabriqué face à nous ; une fois gardé, « Faire parler » pose la voix et cale les lèvres dessus (sur ce poste gratuit, ou par fal.ai avec le prix). « Retirer la parole » rend le plan muet.")},
              {"texte": _("Pour un brouillon : choisissez un moteur économique à « 3. Les plans », construisez tout, puis « Tout "
                          "refaire avec un autre moteur… » refait la séquence en vraie qualité, plan par plan.")},
          ]},
