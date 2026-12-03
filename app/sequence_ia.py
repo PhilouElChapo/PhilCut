@@ -1320,7 +1320,8 @@ def monter(projet, seq, t):
         if not ci:
             continue
         if seq.get("voix") != "moteur" and not (pl.get("levres") and pl.get("fichier") == pl.get("levres")) \
-                and not ((pl.get("dit") or {}).get("par_grok") and _a_du_son(pl.get("fichier"))):
+                and not ((pl.get("dit") or {}).get("par_grok") and not (pl.get("dit") or {}).get("voix_dessus_ok")
+                         and _a_du_son(pl.get("fichier"))):
             ci["muet"] = True                        # 1.4.37 : un plan qui parle (lèvres calées) garde sa voix                        # 0.9.68 : seul « voix du moteur » garde le son fabriqué avec la vidéo
         for decal, wav in pl.get("voix") or []:
             if os.path.exists(wav):

@@ -10409,5 +10409,10 @@
  "Il faut une clef xAI : Edition › Préférences › IA.": "An xAI key is needed: Edit › Preferences › AI.",
  "Réponse inattendue de xAI.": "Unexpected answer from xAI.",
  "Le premier plan n'a rien à prolonger.": "The first shot has nothing to extend.",
- "Le plan {n} n'est pas fabriqué : rien à prolonger.": "Shot {n} is not made: nothing to extend."
+ "Le plan {n} n'est pas fabriqué : rien à prolonger.": "Shot {n} is not made: nothing to extend.",
+ "Expérimental : Grok fait les lèvres, votre voix par-dessus (son de Grok coupé, votre voix calée à l'endroit où il parle ; les syllabes peuvent ne pas tomber juste)": "Experimental: Grok makes the lips, your voice on top (Grok's sound cut, your voice placed where it speaks; syllables may not land exactly)",
+ "Plan {n} : votre voix sur les lèvres de Grok": "Shot {n}: your voice on Grok's lips",
+ "Plan {n} : votre voix est calée sur les lèvres de Grok (de {a} s à {b} s, vitesse x{v}) ; son de Grok coupé dans le film. « Poser dans le film » pour l'écouter.": "Shot {n}: your voice is placed on Grok's lips (from {a} s to {b} s, speed x{v}); Grok's sound is cut in the film. “Place in the film” to listen.",
+ "Ensuite, « Elle dit… » › « Faire parler » cale votre voix dessus.": "Then “She says…” › “Make them speak” places your voice on it.",
+ "Le plan {n} n'a pas de son de Grok : fabriquez-le avec « Grok fait les lèvres ».": "Shot {n} has no Grok sound: make it with “Grok makes the lips”."
 }

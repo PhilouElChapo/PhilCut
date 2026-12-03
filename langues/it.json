@@ -10400,5 +10400,10 @@
  "Il faut une clef xAI : Edition › Préférences › IA.": "Serve una chiave xAI: Modifica › Preferenze › IA.",
  "Réponse inattendue de xAI.": "Risposta inattesa da xAI.",
  "Le premier plan n'a rien à prolonger.": "La prima inquadratura non ha nulla da prolungare.",
- "Le plan {n} n'est pas fabriqué : rien à prolonger.": "L'inquadratura {n} non è creata: nulla da prolungare."
+ "Le plan {n} n'est pas fabriqué : rien à prolonger.": "L'inquadratura {n} non è creata: nulla da prolungare.",
+ "Expérimental : Grok fait les lèvres, votre voix par-dessus (son de Grok coupé, votre voix calée à l'endroit où il parle ; les syllabes peuvent ne pas tomber juste)": "Sperimentale: Grok fa le labbra, la sua voce sopra (suono di Grok tolto, la sua voce posta dove parla; le sillabe possono non coincidere esattamente)",
+ "Plan {n} : votre voix sur les lèvres de Grok": "Inquadratura {n}: la sua voce sulle labbra di Grok",
+ "Plan {n} : votre voix est calée sur les lèvres de Grok (de {a} s à {b} s, vitesse x{v}) ; son de Grok coupé dans le film. « Poser dans le film » pour l'écouter.": "Inquadratura {n}: la sua voce è posta sulle labbra di Grok (da {a} s a {b} s, velocità x{v}); suono di Grok tolto nel film. «Metti nel film» per ascoltarla.",
+ "Ensuite, « Elle dit… » › « Faire parler » cale votre voix dessus.": "Poi «Lei dice…» › «Far parlare» posa la sua voce sopra.",
+ "Le plan {n} n'a pas de son de Grok : fabriquez-le avec « Grok fait les lèvres ».": "L'inquadratura {n} non ha suono di Grok: la crei con «Grok fa le labbra»."
 }

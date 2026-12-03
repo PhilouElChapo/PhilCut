@@ -10400,5 +10400,10 @@
  "Il faut une clef xAI : Edition › Préférences › IA.": "Se necesita una clave xAI: Edición › Preferencias › IA.",
  "Réponse inattendue de xAI.": "Respuesta inesperada de xAI.",
  "Le premier plan n'a rien à prolonger.": "El primer plano no tiene nada que prolongar.",
- "Le plan {n} n'est pas fabriqué : rien à prolonger.": "El plano {n} no está fabricado: nada que prolongar."
+ "Le plan {n} n'est pas fabriqué : rien à prolonger.": "El plano {n} no está fabricado: nada que prolongar.",
+ "Expérimental : Grok fait les lèvres, votre voix par-dessus (son de Grok coupé, votre voix calée à l'endroit où il parle ; les syllabes peuvent ne pas tomber juste)": "Experimental: Grok hace los labios, su voz encima (sonido de Grok cortado, su voz ajustada donde habla; las sílabas pueden no coincidir exactamente)",
+ "Plan {n} : votre voix sur les lèvres de Grok": "Plano {n}: su voz sobre los labios de Grok",
+ "Plan {n} : votre voix est calée sur les lèvres de Grok (de {a} s à {b} s, vitesse x{v}) ; son de Grok coupé dans le film. « Poser dans le film » pour l'écouter.": "Plano {n}: su voz está ajustada a los labios de Grok (de {a} s a {b} s, velocidad x{v}); sonido de Grok cortado en la película. «Poner en la película» para escucharla.",
+ "Ensuite, « Elle dit… » › « Faire parler » cale votre voix dessus.": "Después, «Ella dice…» › «Hacer hablar» ajusta su voz encima.",
+ "Le plan {n} n'a pas de son de Grok : fabriquez-le avec « Grok fait les lèvres ».": "El plano {n} no tiene sonido de Grok: fabríquelo con «Grok hace los labios»."
 }

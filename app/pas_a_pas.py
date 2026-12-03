@@ -271,6 +271,8 @@ def ranger(pl):
     pl.pop("entier", None)
     for k in ("levres", "video_brute", "parole_wav"):    # 1.4.37 : la parole était posée sur l'ancienne vidéo ; le texte reste
         pl.pop(k, None)
+    if (pl.get("dit") or {}).pop("voix_dessus_ok", None):  # 1.4.46 : la voix calée l'était sur l'ancienne prise
+        pl["voix"] = []
     return pl
 
 
@@ -546,6 +548,58 @@ def retirer_parole(seq, i):
     for k in ("levres", "video_brute", "parole_wav"):
         pl.pop(k, None)
     return pl
+
+
+# 1.4.46 (Philippe, 04/12 : « pour les lèvres il suffirait de laisser faire Grok, de le mettre en muet, et nous on met notre
+# voix : ça collera en théorie ; choix à proposer comme expérimental ») : Grok dit la phrase (ses lèvres bougent sur sa voix) ;
+# PhilCut repère quand il parle, dit la même phrase avec la voix choisie, l'étire ou la resserre pour qu'elle tienne au même
+# endroit, et la pose à la place du son de Grok, coupé. Les syllabes ne tombent pas exactement : c'est un essai.
+TEMPO_MIN, TEMPO_MAX = 0.75, 1.35
+
+
+def parole_de_grok(video):
+    """(début, fin) de la parole dans le son du plan fabriqué par Grok ; None s'il n'y a pas de son."""
+    import re as _re
+    from . import moteur
+    f = moteur.sonder(video) or {}
+    if not f.get("audio"):
+        return None
+    d = float(f.get("duree") or 0)
+    try:
+        txt = moteur.lancer(["-i", video, "-vn", "-af", "silencedetect=n=-35dB:d=0.25", "-f", "null", "-"], delai=120)
+    except moteur.ErreurMoteur as e:
+        txt = str(e)
+    debuts = [float(x) for x in _re.findall(r"silence_start:\s*([\d.]+)", txt or "")]
+    fins = [float(x) for x in _re.findall(r"silence_end:\s*([\d.]+)", txt or "")]
+    t0 = fins[0] if debuts and debuts[0] < 0.05 and fins else 0.0
+    # le dernier silence qui n'est suivi d'aucune parole (pas de fin, ou fin au bout du plan) marque la fin de la phrase
+    t1 = d
+    for k, s_ in enumerate(debuts):
+        fin_k = fins[k] if k < len(fins) else d
+        if s_ > t0 + 0.3 and fin_k >= d - 0.1:
+            t1 = s_
+            break
+    return (round(t0, 2), round(max(t0 + 0.3, t1), 2))
+
+
+def caler_voix_sur_grok(seq, i, params):
+    """La phrase dite avec la voix choisie, calée sur l'endroit où Grok parle ; le son de Grok sera coupé au montage."""
+    from . import sequence_ia as Q, moteur
+    pl = seq["plans"][i]
+    zone = parole_de_grok(pl.get("fichier") or "")
+    if not zone:
+        raise ValueError(_("Le plan {n} n'a pas de son de Grok : fabriquez-le avec « Grok fait les lèvres ».", n=i + 1))
+    wav, dp = dire_texte(seq, i, params)
+    place = zone[1] - zone[0]
+    tempo = max(TEMPO_MIN, min(TEMPO_MAX, dp / place)) if place > 0 and dp > 0 else 1.0
+    cale = os.path.join(Q.dossier(seq), f"plan{i + 1:02d}_voix_calee_{int(time.time())}.wav")
+    ms = int(zone[0] * 1000)
+    moteur.lancer(["-y", "-v", "error", "-i", wav, "-af", f"atempo={tempo:.3f},adelay={ms}|{ms}", "-ac", "1", "-ar", "48000",
+                   cale])
+    pl["voix"] = [(0.0, cale)]
+    pl["dit"]["voix_dessus_ok"] = True
+    pl["dit"]["calage"] = {"debut": zone[0], "fin": zone[1], "tempo": round(tempo, 3)}
+    return cale, tempo
 
 
 def prolonger(seq, i, params, progression=None, arret=lambda: False):

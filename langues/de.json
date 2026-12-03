@@ -10400,5 +10400,10 @@
  "Il faut une clef xAI : Edition › Préférences › IA.": "Ein xAI-Schlüssel ist nötig: Bearbeiten › Einstellungen › KI.",
  "Réponse inattendue de xAI.": "Unerwartete Antwort von xAI.",
  "Le premier plan n'a rien à prolonger.": "Die erste Einstellung hat nichts zu verlängern.",
- "Le plan {n} n'est pas fabriqué : rien à prolonger.": "Einstellung {n} ist nicht erstellt: nichts zu verlängern."
+ "Le plan {n} n'est pas fabriqué : rien à prolonger.": "Einstellung {n} ist nicht erstellt: nichts zu verlängern.",
+ "Expérimental : Grok fait les lèvres, votre voix par-dessus (son de Grok coupé, votre voix calée à l'endroit où il parle ; les syllabes peuvent ne pas tomber juste)": "Experimentell: Grok macht die Lippen, Ihre Stimme darüber (Grok-Ton stumm, Ihre Stimme dort eingepasst, wo er spricht; die Silben treffen evtl. nicht genau)",
+ "Plan {n} : votre voix sur les lèvres de Grok": "Einstellung {n}: Ihre Stimme auf Groks Lippen",
+ "Plan {n} : votre voix est calée sur les lèvres de Grok (de {a} s à {b} s, vitesse x{v}) ; son de Grok coupé dans le film. « Poser dans le film » pour l'écouter.": "Einstellung {n}: Ihre Stimme ist auf Groks Lippen eingepasst (von {a} s bis {b} s, Tempo x{v}); Groks Ton ist im Film stumm. „In den Film legen“ zum Anhören.",
+ "Ensuite, « Elle dit… » › « Faire parler » cale votre voix dessus.": "Danach passt „Sie sagt…“ › „Sprechen lassen“ Ihre Stimme darauf ein.",
+ "Le plan {n} n'a pas de son de Grok : fabriquez-le avec « Grok fait les lèvres ».": "Einstellung {n} hat keinen Grok-Ton: erstellen Sie sie mit „Grok macht die Lippen“."
 }

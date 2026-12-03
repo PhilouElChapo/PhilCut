@@ -187,6 +187,14 @@ class DialogueParole(QDialog):
             self.r_grok.setChecked(True)
         self.r_grok.toggled.connect(lambda _b: self._maj())
         v.addWidget(self.r_grok)
+        # 1.4.46 (Philippe, 04/12 : « laisser faire Grok pour les lèvres, le mettre en muet et mettre notre voix ») : essai
+        self.r_grok_voix = QRadioButton(_("Expérimental : Grok fait les lèvres, votre voix par-dessus (son de Grok coupé, votre "
+                                          "voix calée à l'endroit où il parle ; les syllabes peuvent ne pas tomber juste)"))
+        self.r_grok_voix.setVisible(grok)
+        if grok and (pl.get("dit") or {}).get("voix_dessus"):
+            self.r_grok_voix.setChecked(True)
+        self.r_grok_voix.toggled.connect(lambda _b: self._maj())
+        v.addWidget(self.r_grok_voix)
         self.credit = LigneCredit(params, "fal")
         v.addWidget(self.credit)
         self.l_garde = aide("")
@@ -218,7 +226,8 @@ class DialogueParole(QDialog):
         voix = None if k <= 0 else {"nom": self._voix[k - 1]["nom"], "chemin": self._voix[k - 1]["chemin"]}
         return {"qui": self.qui.currentText(), "texte": self.texte.toPlainText().strip(), "voix": voix,
                 "accord": self.accord.isVisible() and self.accord.isChecked(),
-                "ou": "grok" if self.r_grok.isChecked() else "local" if self.r_local.isChecked() else "cloud"}
+                "ou": "grok" if self.r_grok.isChecked() else "grok_voix" if self.r_grok_voix.isChecked()
+                else "local" if self.r_local.isChecked() else "cloud"}
 
     def _prix(self):
         from . import levres as LV
@@ -240,10 +249,10 @@ class DialogueParole(QDialog):
         permis = PAP.visage_permis(self.seq, self.qui.currentText()) or self.accord.isChecked()
         garde = bool(self.pl.get("garde") and (self.pl.get("video_brute") or self.pl.get("fichier")))
         ou_ok = self.r_local.isChecked() or (self.r_cloud.isChecked() and bool(LV.clef(self.params)))
-        grok = self.r_grok.isChecked()
+        grok = self.r_grok.isChecked() or self.r_grok_voix.isChecked()
         self.b_parler.setEnabled(bool(t) and permis and (garde or grok) and (ou_ok or grok) and bool(self.qui.currentText()))
-        self.voix.setEnabled(not grok)
-        self.b_ecouter.setEnabled(bool(t) and not grok)
+        self.voix.setEnabled(not self.r_grok.isChecked())
+        self.b_ecouter.setEnabled(bool(t) and not self.r_grok.isChecked())
         self.b_parler.setText(_("Faire parler ({p})", p=A.argent(self._prix())) if self.r_cloud.isChecked() else _("Faire parler"))
         self.b_noter.setEnabled(bool(self.qui.currentText()))
         self.l_garde.setText("" if garde else _("Le plan n'est pas encore gardé : notez la phrase maintenant (le plan sera "
@@ -3671,13 +3680,37 @@ class DialogueAssistant(QDialog):
         avant = (pl.get("dit") or {}).get("texte"), ((pl.get("dit") or {}).get("voix") or {}).get("chemin")
         PAP.noter_parole(self.seq, i, val["qui"], val["texte"], val["voix"], val.get("accord"))
         if pl.get("dit"):
-            pl["dit"]["par_grok"] = val.get("ou") == "grok"
-        if geste == "parler" and val.get("ou") == "grok":   # 1.4.45 : la phrase part avec le plan ; Grok fait voix et lèvres
+            pl["dit"]["par_grok"] = val.get("ou") in ("grok", "grok_voix")
+            pl["dit"]["voix_dessus"] = val.get("ou") == "grok_voix"
+            if val.get("ou") != "grok_voix":
+                pl["dit"].pop("voix_dessus_ok", None)
+        if geste == "parler" and val.get("ou") == "grok_voix" and pl.get("fichier") and os.path.exists(pl["fichier"]) \
+                and PAP.parole_de_grok(pl["fichier"]):
+            # 1.4.46 : le plan est déjà fait par Grok avec sa voix : la vôtre est calée dessus (gratuit, sur ce poste)
+            Q.enregistrer(self.seq)
+            seq, params = copy.deepcopy(self.seq), self.params
+
+            def fin_v(r, _e):
+                if not r:
+                    return
+                self.seq["plans"][i] = r["plans"][i]
+                Q.enregistrer(self.seq)
+                self._maj()
+                c = self.seq["plans"][i]["dit"].get("calage") or {}
+                self.etat.setText(_("Plan {n} : votre voix est calée sur les lèvres de Grok (de {a} s à {b} s, vitesse x{v}) ; son de "
+                                    "Grok coupé dans le film. « Poser dans le film » pour l'écouter.", n=i + 1,
+                                    a=f"{c.get('debut', 0):.1f}", b=f"{c.get('fin', 0):.1f}", v=f"{c.get('tempo', 1):.2f}"))
+            self._lancer(lambda _t: (PAP.caler_voix_sur_grok(seq, i, params), seq)[1],
+                         _("Plan {n} : votre voix sur les lèvres de Grok", n=i + 1), fin_v)
+            return
+        if geste == "parler" and val.get("ou") in ("grok", "grok_voix"):   # 1.4.45 : la phrase part avec le plan
             Q.enregistrer(self.seq)
             self._maj()
             fait = bool(pl.get("fichier") and os.path.exists(pl["fichier"]))
             self.etat.setText(_("Plan {n} : Grok dira la phrase en le refaisant : « Une autre prise… ».", n=i + 1) if fait else
                               _("Plan {n} : Grok dira la phrase en le fabriquant.", n=i + 1))
+            if val.get("ou") == "grok_voix":
+                self.etat.setText(self.etat.text() + " " + _("Ensuite, « Elle dit… » › « Faire parler » cale votre voix dessus."))
             return
         if pl.get("levres") and avant != (val["texte"], (val["voix"] or {}).get("chemin")):
             PAP.retirer_parole(self.seq, i)              # la phrase ou la voix a changé : l'ancienne parole est retirée

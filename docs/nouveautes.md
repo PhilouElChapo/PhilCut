@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.45 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.46 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.46
+- Experimental (Philippe, 04/12 : « laisser faire Grok pour les levres, le mettre en muet, et nous on met notre voix ») : « Elle dit… » › « Grok fait les levres, votre voix par-dessus ». Grok fabrique le plan en disant la phrase ; puis « Faire parler » reperer quand il parle, dit la meme phrase avec la voix choisie, l'etire ou la resserre (de x0,75 a x1,35) pour qu'elle tienne au meme endroit, et la pose dans le film a la place du son de Grok, coupe. Gratuit, sur ce poste. Les syllabes peuvent ne pas tomber exactement : c'est un essai, a juger a l'oreille.
+- « Prolonger (Grok)… » reste un choix : « Fabriquer le plan » (depart de la derniere image, avec les images jointes) est toujours la, avec Grok aussi.
 
 ### 1.4.45
 - Ce que la console xAI fait de mieux, dans PhilCut (Philippe, 03/12 23h58 : « il faut generer, et on essaiera le tarmac avec nos dernieres inventions »).

@@ -114,5 +114,50 @@ class TestRetouchePrologation(unittest.TestCase):
         self.assertFalse(projet.clips[0].get("muet"))
 
 
+
+class TestVoixSurLevresDeGrok(unittest.TestCase):
+    """1.4.46 (Philippe, 04/12 00h14 : « laisser faire Grok pour les lèvres, le mettre en muet, et nous on met notre voix ;
+    choix à proposer comme expérimental »)."""
+
+    def test_caler(self):
+        from app import pas_a_pas as P, sequence_ia as Q
+        seq = Q.nouvelle("16:9")
+        seq["personnages"] = [{"nom": "Directrice", "description": "", "images": [], "source": "inventer"}]
+        d = Q.dossier(seq)
+        video = os.path.join(d, "plan01_grok.mp4")
+        # 1 s de silence, 2 s de parole (un son), 1 s de silence
+        moteur.lancer(["-y", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=24:duration=4", "-f", "lavfi", "-i",
+                       "aevalsrc='if(between(t,1,3),0.5*sin(2*PI*300*t),0)':d=4:s=48000", "-c:v", "libx264", "-c:a", "aac",
+                       "-shortest", video])
+        zone = P.parole_de_grok(video)
+        self.assertAlmostEqual(zone[0], 1.0, delta=0.15)
+        self.assertAlmostEqual(zone[1], 3.0, delta=0.15)
+        pl = {"action": "x", "personnages": ["Directrice"], "duree": 4, "fichier": video,
+              "dit": {"qui": "Directrice", "texte": "Bienvenue.", "par_grok": True, "voix_dessus": True}}
+        seq["plans"] = [pl]
+        anc = P.dire_texte
+
+        def dire(seq_, i, params, sortie=None):
+            w = os.path.join(d, "voix.wav")
+            moteur.lancer(["-y", "-f", "lavfi", "-i", "sine=frequency=200:duration=2.4", w])
+            return w, 2.4
+        P.dire_texte = dire
+        try:
+            cale, tempo = P.caler_voix_sur_grok(seq, 0, {})
+        finally:
+            P.dire_texte = anc
+        self.assertAlmostEqual(tempo, 1.2, delta=0.1, msg="2,4 s de voix resserrées dans les 2 s où Grok parle")
+        self.assertAlmostEqual(float(moteur.sonder(cale)["duree"]), 3.0, delta=0.2, msg="1 s d'attente puis 2 s de voix")
+        from app.projet import Projet
+        projet = Projet()
+        Q.monter(projet, seq, 0.0)
+        video_clip = next(c for c in projet.clips if c.get("piste") == "video" or c.get("type") == "video") \
+            if any(c.get("piste") == "video" for c in projet.clips) else projet.clips[0]
+        self.assertTrue(video_clip.get("muet"), "le son de Grok est coupé")
+        self.assertTrue(any(c is not video_clip for c in projet.clips), "votre voix est posée")
+        P.ranger(pl)
+        self.assertEqual(pl["voix"], [], "une autre prise : la voix calée n'est plus valable")
+
+
 if __name__ == "__main__":
     unittest.main()
