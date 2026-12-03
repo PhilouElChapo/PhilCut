@@ -464,6 +464,20 @@ def positiver(texte):
     return texte
 
 
+# 1.4.45 (Philippe, 03/12 : les modèles de la console xAI séparent Camera, Movement, Style, Script) : la consigne envoyée à
+# Grok est rangée en rubriques, une par ligne ; le contenu ne change pas
+RUBRIQUES = [(r"Setting: ", "Scene: "), (r"Action: ", "Action: "), (r"Camera: ", "Camera: "), (r"Script: ", "Script: "),
+             (r"Continuity sheet of the whole sequence, checked on the validated images: ", "Continuity: "),
+             (r"Visual style of the whole sequence: ", "Style: "), (r"Same characters, same clothes", "Style: Same characters, same clothes")]
+
+
+def ranger(texte):
+    for motif, titre in RUBRIQUES:
+        texte = re.sub(r"\s*" + re.escape(motif), "\n" + titre, texte, count=1)
+    texte = re.sub(r"\.\s+(Character [A-Z]: )", r".\n\1", texte)       # « Character A: wearing … » : une ligne par personne
+    return re.sub(r"\n{2,}", "\n", texte).strip()
+
+
 def corps_xai(m, consigne, duree, format_, depart=None, fin=None, images=None, son=False):
     """La demande à xAI : <IMAGE_0> est l'image de départ, les références suivent à partir de <IMAGE_1>."""
     images = list(images or [])
@@ -478,7 +492,7 @@ def corps_xai(m, consigne, duree, format_, depart=None, fin=None, images=None, s
              "outfit. The place is the one of the starting image.") if noms else ""
     if fin:
         apres += " The clip ends exactly on the given last frame."
-    corps = {"model": m["modele"], "prompt": avant + raccourcir(positiver(consigne), 3800 - len(avant) - len(apres)) + apres,
+    corps = {"model": m["modele"], "prompt": avant + "\n" + raccourcir(ranger(positiver(consigne)), 3800 - len(avant) - len(apres)) + "\n" + apres.strip(),
              "duration": int(duree_reelle(m, duree)), "resolution": m.get("resolution", "720p"),
              "aspect_ratio": "9:16" if format_ == "9:16" else "16:9"}
     if depart:
@@ -551,6 +565,11 @@ def generer_xai(cle, m, consigne, sortie, duree=5, format_="16:9", image=None, i
         if not ident:
             raise ErreurGenerateur(_("Réponse inattendue de xAI : {r}", r=str(r)[:200]))
         noter_demande(sortie, empreinte, {"id": ident, "quand": time.time()})
+    return _attendre_xai(cle, ident, sortie, empreinte, av, arret, attente)
+
+
+def _attendre_xai(cle, ident, sortie, empreinte, av, arret=lambda: False, attente=300.0):
+    """1.4.45 : l'attente d'une demande xAI (génération, retouche, prolongation) jusqu'à la vidéo téléchargée."""
     debut, pannes = time.time(), 0
     while True:
         if arret():
@@ -592,6 +611,106 @@ def generer_xai(cle, m, consigne, sortie, duree=5, format_="16:9", image=None, i
             raise ErreurGenerateur(_("xAI : génération refusée ou en échec ({e}).", e=st.get("error") or etat))
         if time.time() - debut > 1500:
             raise ErreurGenerateur(_("La génération met trop de temps ; réessayez plus tard."))
+
+
+# ------------------------------------------------------------------ 1.4.45 : retouche et prolongation (xAI)
+# Pages de xAI relevées le 04/12/2026 : POST /v1/videos/edits et /v1/videos/extensions, modèle « grok-imagine-video » (les
+# modèles 1.5 ne retouchent ni ne prolongent), vidéo source en {"url": data:…;base64} ; retouche : 8,7 s au plus, même durée
+# en sortie, 720p ; prolongation : la vidéo d'origine plus la suite, en une seule vidéo, suite de 2 à 10 s. Prix relevé :
+# 0,05 $ la seconde (sans tarif publié à part pour la retouche et la prolongation : à confirmer au premier essai).
+MODELE_RETOUCHE = "grok-imagine-video"
+PRIX_RETOUCHE_S = 0.05
+MAX_RETOUCHE = 8.5        # un peu sous la limite de 8,7 s
+CONSERVER = (" Everything else is exactly as in the original video: the same faces, hair, hands, clothes, pose, movements, "
+             "timing, camera and background.")
+
+
+def _video_xai(chemin):
+    with open(chemin, "rb") as f:
+        return "data:video/mp4;base64," + base64.b64encode(f.read()).decode()
+
+
+def prix_retouche(duree):
+    return round(PRIX_RETOUCHE_S * float(duree or 0), 2)
+
+
+def retoucher_xai(params, video, consigne, sortie, progression=None, arret=lambda: False):
+    """La vidéo retouchée par Grok selon la consigne (en anglais, par l'affirmative) ; le reste est gardé. Au-delà de 8,5 s,
+    la vidéo est retouchée en morceaux, recollés ensuite."""
+    from . import moteur
+    cle = clef(params, "xai")
+    if not cle:
+        raise ErreurGenerateur(_("Il faut une clef xAI : Edition › Préférences › IA."))
+    d = float((moteur.sonder(video) or {}).get("duree") or 0)
+    n = max(1, int(-(-d // MAX_RETOUCHE)))
+    pas_ = d / n if d else MAX_RETOUCHE
+    dossier = os.path.dirname(os.path.abspath(sortie))
+    morceaux = []
+    for k in range(n):
+        if arret():
+            raise InterruptedError()
+        src = video
+        if n > 1:
+            src = os.path.join(dossier, f".morceau_{k}_{os.path.basename(sortie)}")
+            moteur.lancer(["-y", "-v", "error", "-ss", f"{k * pas_:.3f}", "-i", video, "-t", f"{pas_:.3f}", "-c:v", "libx264",
+                           "-preset", "veryfast", "-crf", "16", "-c:a", "aac", src])
+        corps = {"model": MODELE_RETOUCHE, "prompt": positiver(consigne).rstrip(". ") + "." + CONSERVER,
+                 "video": {"url": _video_xai(src)}}
+        import hashlib
+        empreinte = hashlib.sha1(json.dumps(corps, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+        ident = (demande_en_cours(sortie, empreinte) or {}).get("id")
+        if not ident:
+            ident = _http_xai(f"{XAI}/v1/videos/edits", cle, corps).get("request_id")
+            if not ident:
+                raise ErreurGenerateur(_("Réponse inattendue de xAI."))
+            noter_demande(sortie, empreinte, {"id": ident, "quand": time.time()})
+        part = sortie if n == 1 else os.path.join(dossier, f".retouche_{k}_{os.path.basename(sortie)}")
+        _attendre_xai(cle, ident, part, empreinte,
+                      lambda f, t="", k=k: progression and progression((k + f) / n), arret, 180.0)
+        morceaux.append(part)
+    if n > 1:
+        _recoller(morceaux, sortie, video)
+    return sortie
+
+
+def _recoller(morceaux, sortie, modele_video):
+    """Les morceaux bout à bout, à la taille et à la cadence de la vidéo d'origine."""
+    from . import moteur
+    v = (moteur.sonder(modele_video) or {}).get("video") or {}
+    L, H = int(v.get("largeur") or 1280) // 2 * 2, int(v.get("hauteur") or 720) // 2 * 2
+    args = ["-y", "-v", "error"]
+    for m in morceaux:
+        args += ["-i", m]
+    filtres = "".join(f"[{k}:v]scale={L}:{H},setsar=1,fps=24[v{k}];" for k in range(len(morceaux)))
+    filtres += "".join(f"[v{k}]" for k in range(len(morceaux))) + f"concat=n={len(morceaux)}:v=1:a=0[v]"
+    moteur.lancer(args + ["-filter_complex", filtres, "-map", "[v]", "-c:v", "libx264", "-crf", "17", "-preset", "veryfast",
+                          sortie])
+
+
+def prolonger_xai(params, video, consigne, duree, sortie, progression=None, arret=lambda: False):
+    """La suite de la vidéo (2 à 10 s) imaginée par Grok à partir de sa fin ; rend (vidéo entière, durée de l'originale)."""
+    from . import moteur
+    cle = clef(params, "xai")
+    if not cle:
+        raise ErreurGenerateur(_("Il faut une clef xAI : Edition › Préférences › IA."))
+    d0 = float((moteur.sonder(video) or {}).get("duree") or 0)
+    src = video
+    if d0 > 15:                                       # la source fait 15 s au plus : on garde la fin
+        src = os.path.join(os.path.dirname(os.path.abspath(sortie)), ".source_" + os.path.basename(sortie))
+        moteur.lancer(["-y", "-v", "error", "-sseof", "-14", "-i", video, "-c:v", "libx264", "-crf", "16", "-an", src])
+        d0 = float((moteur.sonder(src) or {}).get("duree") or 14)
+    corps = {"model": MODELE_RETOUCHE, "prompt": ranger(positiver(consigne)), "duration": max(2, min(10, int(duree))),
+             "video": {"url": _video_xai(src)}}
+    import hashlib
+    empreinte = hashlib.sha1(json.dumps(corps, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+    ident = (demande_en_cours(sortie, empreinte) or {}).get("id")
+    if not ident:
+        ident = _http_xai(f"{XAI}/v1/videos/extensions", cle, corps).get("request_id")
+        if not ident:
+            raise ErreurGenerateur(_("Réponse inattendue de xAI."))
+        noter_demande(sortie, empreinte, {"id": ident, "quand": time.time()})
+    _attendre_xai(cle, ident, sortie, empreinte, lambda f, t="": progression and progression(f), arret, 300.0)
+    return sortie, d0
 
 
 # ------------------------------------------------------------------ crédit restant (0.9.72)

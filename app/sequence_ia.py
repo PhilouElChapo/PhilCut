@@ -1115,17 +1115,40 @@ def fabriquer_plan(seq, i, params, moteur_video, progression=None, arret=lambda:
         creatif.video(texte, sortie, params, init=image, secondes=min(5.0, float(pl.get("duree") or 5)), largeur=L, hauteur=H,
                       progression=progression, arret=arret)
     elif ref:
+        texte, son_grok = parole_grok(seq, pl, texte, moteur_video, params)
         fin = pl.get("image_fin") if pl.get("image_fin") and os.path.exists(pl["image_fin"]) else None
         if fin is None and seq.get("image_fin_auto", True) and params.get("clef_gemini") and not pl.get("sans_fin"):
             progression and progression(0.04)
             fin = image_arrivee(seq, i, params, image)
         GV.generer(params, moteur_video, texte, sortie, int(pl.get("duree") or DUREE_PLAN), seq.get("format", "16:9"), image,
-                   progression, arret, son=seq.get("voix") == "moteur",
+                   progression, arret, son=seq.get("voix") == "moteur" or son_grok,
                    references=references_du_plan(seq, pl, sans_objets=bool(image)), image_fin=fin)
     else:
+        texte, son_grok = parole_grok(seq, pl, texte, moteur_video, params)
         GV.generer(params, moteur_video, texte, sortie, int(pl.get("duree") or DUREE_PLAN), seq.get("format", "16:9"), image,
-                   progression, arret, son=seq.get("voix") == "moteur")
+                   progression, arret, son=seq.get("voix") == "moteur" or son_grok)
     return sortie
+
+
+def _a_du_son(chemin):
+    from . import moteur
+    return bool(chemin and os.path.exists(chemin) and (moteur.sonder(chemin) or {}).get("audio"))
+
+
+def parole_grok(seq, pl, texte, moteur_video, params=None):
+    """1.4.45 (Philippe, 03/12 : « Grok fait parler » oui, « Elle dit… » oui) : quand « Elle dit… » est confié à Grok, la phrase
+    part dans la consigne (rubrique Script) et Grok fabrique la voix et les lèvres avec l'image. (consigne, avec son ?)"""
+    dit = pl.get("dit") or {}
+    if not (dit.get("par_grok") and dit.get("texte")):
+        return texte, False
+    from . import generateurs_video as GV
+    if (GV.modele(moteur_video, params) or {}).get("fournisseur") != "xai":
+        return texte, False
+    rangs = {p["nom"].lower(): i for i, p in enumerate(seq.get("personnages") or [])}
+    qui = f"Character {chr(65 + rangs[dit['qui'].lower()])}" if (dit.get("qui") or "").lower() in rangs else "The person"
+    phrase = dit["texte"].replace('"', "'")
+    return (texte.rstrip() + f' Script: {qui} speaks to the camera in French, natural conversational tone: "{phrase}" '
+            "The lip movements are perfectly synchronized with the spoken words; natural blinking and micro-expressions."), True
 
 
 # ------------------------------------------------------------------ 0.9.90 : séquences continues
@@ -1296,7 +1319,8 @@ def monter(projet, seq, t):
         ci = prolonger.poser(projet, {"debut": t, "piste": "video"}, f, "debut", (pl.get("action") or "")[:40])
         if not ci:
             continue
-        if seq.get("voix") != "moteur" and not (pl.get("levres") and pl.get("fichier") == pl.get("levres")):
+        if seq.get("voix") != "moteur" and not (pl.get("levres") and pl.get("fichier") == pl.get("levres")) \
+                and not ((pl.get("dit") or {}).get("par_grok") and _a_du_son(pl.get("fichier"))):
             ci["muet"] = True                        # 1.4.37 : un plan qui parle (lèvres calées) garde sa voix                        # 0.9.68 : seul « voix du moteur » garde le son fabriqué avec la vidéo
         for decal, wav in pl.get("voix") or []:
             if os.path.exists(wav):

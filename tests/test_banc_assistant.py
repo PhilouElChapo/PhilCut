@@ -1158,6 +1158,95 @@ class TestGrosPlanHorsBibliotheque(unittest.TestCase):
         d.close()
 
 
+# ====================================================================== 1.4.45 : les inventions de la console xAI
+class TestGrokDansLAssistant(unittest.TestCase):
+    """03/12 23h58 : « si on utilise Grok, la retouche ; si d'autres utilisent autre chose, il faut le bouton : en fonction du
+    moteur vidéo on utilise l'un ou l'autre »."""
+
+    def _dl(self, moteur_id):
+        from app.fenetre import Fenetre
+        seq, params, _l, _d = _secretaire_pas_a_pas()
+        f = Fenetre()
+        f.bienvenue = lambda *a, **k: None
+        ed = f.nouveau_projet("16:9")
+        dl = ed.assistant_creation(None)
+        dl.params.update(params)
+        avant = dl.params.get("clef_xai")
+        dl.params["clef_xai"] = "xai-essai"
+        self.addCleanup(lambda: dl.params.__setitem__("clef_xai", avant) if avant else dl.params.pop("clef_xai", None))
+        seq["moteur"] = moteur_id
+        dl.genre, dl.seq = "video", seq
+        return dl
+
+    def _attendre(self, dl):
+        import time
+        fin = time.time() + 30
+        while time.time() < fin and dl._en_calcul():
+            app.processEvents()
+            time.sleep(0.02)
+        app.processEvents()
+
+    def test_bouton_selon_le_moteur(self):
+        from app import generateurs_video as GV
+        for m, attendu in (("grok-15-ref", "Retoucher le plan (Grok)…"), ("kling-o3-ref", "Proposer une correction")):
+            dl = self._dl(m)
+            dl.seq["defauts"] = [{"id": "d1", "plan": 0, "t": 1, "t_seq": 1, "quoi": "objet", "texte": "le fauteuil devient noir",
+                                  "source": "ia"}]
+            dl._remplir_video() if hasattr(dl, "_remplir_video") else None
+            dl._remplir_defauts() if hasattr(dl, "_remplir_defauts") else None
+            self.assertEqual(dl.b_corriger.text(), attendu, m)
+            dl.close()
+
+    def test_retoucher_garde_l_original(self):
+        from app import generateurs_video as GV, moteur
+        dl = self._dl("grok-15-ref")
+        pl = dl.seq["plans"][0]
+        pl["fichier"] = os.path.join(Q.dossier(dl.seq), "plan01_x.mp4")
+        moteur.lancer(["-y", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=24:duration=3", "-c:v", "libx264", pl["fichier"]])
+        anc = GV.retoucher_xai
+        vu = {}
+
+        def faux(params, src, consigne, sortie, progression=None, arret=lambda: False):
+            vu["c"] = consigne
+            import shutil
+            shutil.copy(src, sortie)
+            return sortie
+        GV.retoucher_xai = faux
+        try:
+            dl._test_retouche = "Le fauteuil est en cuir brun."
+            d = {"id": "d1", "plan": 0, "texte": "le fauteuil devient noir"}
+            dl.seq["defauts"] = [d]
+            dl.retoucher_plan(d)
+            self._attendre(dl)
+        finally:
+            GV.retoucher_xai = anc
+        p = dl.seq["plans"][0]
+        self.assertIn("retouche", os.path.basename(p["fichier"]))
+        self.assertIn(os.path.join(Q.dossier(dl.seq), "plan01_x.mp4"), p["prises"], "l'original reste : avant / après")
+        self.assertEqual(p["retouches"], ["Le fauteuil est en cuir brun."])
+        self.assertTrue(dl.seq["defauts"][0]["retouche"])
+        dl.close()
+
+    def test_parole_par_grok(self):
+        from app import dialogues_assistant_creation as D
+        dl = self._dl("grok-15-ref")
+        d = D.DialogueParole(dl, dl.seq, 0, dl.params)
+        self.assertTrue(d.r_grok.isVisibleTo(d))
+        d.close()
+        dl._test_parole = ("parler", {"qui": "Directrice", "texte": "Bienvenue.", "voix": None, "accord": True, "ou": "grok"})
+        dl._remplir_video()
+        dl.l_plans.setCurrentRow(0)
+        dl.faire_parler()
+        self.assertTrue(dl.seq["plans"][0]["dit"]["par_grok"])
+        self.assertIn("Grok dira la phrase", dl.etat.text())
+        dlk = self._dl("kling-o3-ref")
+        d = D.DialogueParole(dlk, dlk.seq, 0, dlk.params)
+        self.assertFalse(d.r_grok.isVisibleTo(d), "avec Kling, la voix passe par la bibliothèque et LatentSync")
+        d.close()
+        dl.close()
+        dlk.close()
+
+
 if __name__ == "__main__":
     unittest.main()
 

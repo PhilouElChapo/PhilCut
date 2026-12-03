@@ -4,7 +4,14 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.44 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.45 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.45
+- Ce que la console xAI fait de mieux, dans PhilCut (Philippe, 03/12 23h58 : « il faut generer, et on essaiera le tarmac avec nos dernieres inventions »).
+- Retoucher un plan (Grok) : avec un moteur Grok, « Proposer une correction » devient « Retoucher le plan (Grok)… ». Vous ecrivez ce qui doit se voir, par l'affirmative (« le fauteuil de bureau est en cuir brun ») ; Grok retouche la video et garde le reste (visages, gestes, rythme, cadrage, decor). Au-dela de 8,5 s, le plan est retouche en morceaux recolles. L'original reste dans « Prise » : avant / apres. Environ 0,05 $ la seconde. Avec les autres moteurs, « Proposer une correction » reste comme avant.
+- Prolonger (Grok), en pas a pas : au lieu de repartir de la derniere image, Grok continue la video du plan d'avant ; le geste se poursuit sans saut au raccord. Ce modele ne recoit pas d'images jointes : a essayer quand les visages sont deja bien tenus.
+- « Elle dit… » › « Grok fait la voix et les levres » : la phrase part avec le plan et Grok fabrique la voix et les levres en meme temps (sa voix a lui). « Elle dit… » avec une voix de votre bibliotheque reste, pour tous les moteurs.
+- La consigne envoyee a Grok est rangee en rubriques, une par ligne (Scene, personnages, Action, Camera, Continuity, Style, Script), comme dans les exemples de xAI.
 
 ### 1.4.44
 - Correction Grok (Philippe, 03/12 22h58, plan 1 du tarmac : « TypeError … takes 1 positional argument but 2 were given ») : pendant une coupure du reseau, l'attente de la video Grok plantait au lieu de redemander, et la video deja payee etait perdue. Desormais l'attente redemande (coupure, surcharge de xAI) ; et la demande envoyee est notee : relancer le meme plan reprend l'attente de cette demande au lieu d'en payer une seconde.

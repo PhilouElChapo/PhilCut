@@ -178,6 +178,15 @@ class DialogueParole(QDialog):
         if self.manque:
             v.addWidget(aide(self.manque))
         v.addWidget(self.r_cloud)
+        # 1.4.45 (Philippe, 03/12 : « Grok fait parler » oui, « Elle dit… » oui) : Grok fait la voix et les lèvres en même temps
+        self.r_grok = QRadioButton(_("Grok fait la voix et les lèvres en fabriquant le plan (sa voix à lui, pas la vôtre ; le "
+                                     "plan déjà fait est refait par « Une autre prise… »)"))
+        grok = bool(getattr(parent, "_moteur_xai", lambda: False)())
+        self.r_grok.setVisible(grok)
+        if grok and (pl.get("dit") or {}).get("par_grok"):
+            self.r_grok.setChecked(True)
+        self.r_grok.toggled.connect(lambda _b: self._maj())
+        v.addWidget(self.r_grok)
         self.credit = LigneCredit(params, "fal")
         v.addWidget(self.credit)
         self.l_garde = aide("")
@@ -209,7 +218,7 @@ class DialogueParole(QDialog):
         voix = None if k <= 0 else {"nom": self._voix[k - 1]["nom"], "chemin": self._voix[k - 1]["chemin"]}
         return {"qui": self.qui.currentText(), "texte": self.texte.toPlainText().strip(), "voix": voix,
                 "accord": self.accord.isVisible() and self.accord.isChecked(),
-                "ou": "local" if self.r_local.isChecked() else "cloud"}
+                "ou": "grok" if self.r_grok.isChecked() else "local" if self.r_local.isChecked() else "cloud"}
 
     def _prix(self):
         from . import levres as LV
@@ -231,9 +240,11 @@ class DialogueParole(QDialog):
         permis = PAP.visage_permis(self.seq, self.qui.currentText()) or self.accord.isChecked()
         garde = bool(self.pl.get("garde") and (self.pl.get("video_brute") or self.pl.get("fichier")))
         ou_ok = self.r_local.isChecked() or (self.r_cloud.isChecked() and bool(LV.clef(self.params)))
-        self.b_parler.setEnabled(bool(t) and permis and garde and ou_ok and bool(self.qui.currentText()))
+        grok = self.r_grok.isChecked()
+        self.b_parler.setEnabled(bool(t) and permis and (garde or grok) and (ou_ok or grok) and bool(self.qui.currentText()))
+        self.voix.setEnabled(not grok)
+        self.b_ecouter.setEnabled(bool(t) and not grok)
         self.b_parler.setText(_("Faire parler ({p})", p=A.argent(self._prix())) if self.r_cloud.isChecked() else _("Faire parler"))
-        self.b_ecouter.setEnabled(bool(t))
         self.b_noter.setEnabled(bool(self.qui.currentText()))
         self.l_garde.setText("" if garde else _("Le plan n'est pas encore gardé : notez la phrase maintenant (le plan sera "
                                                 "fabriqué face à nous, la bouche visible), « Faire parler » viendra une fois "
@@ -1943,6 +1954,11 @@ class DialogueAssistant(QDialog):
         self.b_prise_pas.setToolTip(_("Refait le plan choisi dans la liste ; la prise actuelle est gardée"))
         self.b_prise_pas.clicked.connect(self.refaire_plan)
         hb.addWidget(self.b_prise_pas)
+        self.b_prolonger = QPushButton(_("Prolonger (Grok)…"))
+        self.b_prolonger.setToolTip(_("Au lieu de repartir de la dernière image, Grok continue la vidéo du plan d'avant : le geste "
+                                      "se poursuit sans saut au raccord (sans images jointes)"))
+        self.b_prolonger.clicked.connect(self.prolonger_plan)
+        hb.addWidget(self.b_prolonger)
         hb.addStretch(1)
         # 1.4.34 : ce qui vaut pour toute la séquence, à droite
         self.b_continuite = QPushButton(_("Continuité…"))
@@ -2242,6 +2258,10 @@ class DialogueAssistant(QDialog):
         self.b_entrer.setVisible(bool(rev) or bool(e["quoi"] == "fabriquer" and ok and plans[i].get("entres")))
         self.b_entrer.setEnabled(not calc)
         self.b_parle.setEnabled(not calc)
+        av_ = plans[e["plan"] - 1] if 0 < e["plan"] <= n else {}
+        self.b_prolonger.setVisible(self._moteur_xai() and e["quoi"] == "fabriquer" and e["plan"] > 0
+                                    and bool(av_.get("fichier") and os.path.exists(av_["fichier"])))
+        self.b_prolonger.setEnabled(not calc)
         ip = self._plan_parle()
         dit = (plans[ip].get("dit") or {}) if 0 <= ip < n else {}
         self.b_parle.setText(_("Elle dit ✓…") if dit.get("texte") else _("Elle dit…"))
@@ -3019,6 +3039,12 @@ class DialogueAssistant(QDialog):
             self.l_defauts.addItem(it)
         if hasattr(self, "b_corriger"):
             self.b_corriger.setEnabled(self.l_defauts.count() > 0)
+            grok = self._moteur_xai()
+            self.b_corriger.setText(_("Retoucher le plan (Grok)…") if grok else _("Proposer une correction"))
+            self.b_corriger.setToolTip(_("Grok retouche le plan du défaut choisi : vous écrivez ce qui doit se voir, le reste de la "
+                                         "vidéo est gardé ; l'original reste dans les prises (avant / après)") if grok else
+                                       _("Pour le défaut choisi : la cause probable, ce qui est refait et le prix ; rien n'est payé sans "
+                                         "votre accord"))
 
     def _instant_apercu(self):
         """L'instant de la ligne rouge de l'aperçu, dans toute la séquence."""
@@ -3108,6 +3134,12 @@ class DialogueAssistant(QDialog):
             self.etat.setText(_("Relecture : {n} défaut(s) noté(s).", n=n) if n else _("Relecture : rien à signaler."))
         self._lancer(travail, _("Relecture des plans par l'IA"), fin)
 
+    def _moteur_xai(self):
+        """1.4.45 : le moteur vidéo de la création est-il Grok (xAI) ?"""
+        from . import generateurs_video as GV
+        m = self.seq.get("moteur") or (self.moteur.currentData() if hasattr(self, "moteur") else None)
+        return (GV.modele(m, self.params) or {}).get("fournisseur") == "xai"
+
     def proposer_correction(self):
         from . import correcteur as C
         it = self.l_defauts.currentItem() or (self.l_defauts.item(0) if self.l_defauts.count() else None)
@@ -3116,6 +3148,8 @@ class DialogueAssistant(QDialog):
         d = next((x for x in self.seq.get("defauts") or [] if x["id"] == it.data(Qt.UserRole)), None)
         if d is None:
             return
+        if self._moteur_xai():                           # 1.4.45 : avec Grok, on retouche le plan au lieu de le refaire
+            return self.retoucher_plan(d)
         seq, niveau = copy.deepcopy(self.seq), self._niveau()
 
         def fin(p, e):
@@ -3138,6 +3172,115 @@ class DialogueAssistant(QDialog):
             else:
                 self.fabriquer()
         self._lancer(lambda t: C.proposer(self.params, seq, d, niveau), _("Le correcteur cherche la cause"), fin)
+
+    def retoucher_plan(self, defaut=None):
+        """1.4.45 (Philippe, 03/12 : la retouche de Grok « Precision edits ») : le plan est retouché, pas refait. On écrit ce qui
+        doit se voir, par l'affirmative ; le reste est gardé tel quel. L'original reste dans les prises : avant / après."""
+        from . import generateurs_video as GV, moteur
+        if self._en_calcul():
+            return
+        i = int(defaut["plan"]) if defaut else self.l_plans.currentRow()
+        if not (0 <= i < len(self.seq["plans"])):
+            return
+        pl = self.seq["plans"][i]
+        src = pl.get("fichier")
+        if not (src and os.path.exists(src)):
+            self.etat.setText(_("Le plan {n} n'est pas fabriqué.", n=i + 1))
+            return
+        duree = float((moteur.sonder(src) or {}).get("duree") or 0)
+        prix = GV.prix_retouche(duree)
+        essai = getattr(self, "_test_retouche", None)
+        if essai is not None:
+            texte = essai
+        else:
+            dl = QDialog(self)
+            dl.setWindowTitle(_("Retoucher le plan {n} (Grok)", n=i + 1))
+            dl.resize(700, 380)
+            v = QVBoxLayout(dl)
+            if defaut:
+                lb = QLabel(_("Défaut relevé : {t}", t=defaut["texte"]))
+                lb.setWordWrap(True)
+                lb.setStyleSheet("color:#ffcc4d")
+                v.addWidget(lb)
+            v.addWidget(aide(_("Ecrivez ce qui doit se voir, comme une description et par l'affirmative : « le fauteuil de bureau "
+                               "est en cuir brun, dossier haut », plutôt que « ne le rends pas noir ». Le reste de la vidéo (visages, "
+                               "gestes, rythme, cadrage, décor) est gardé. Au-delà de 8,5 s, le plan est retouché en morceaux.")))
+            t = QPlainTextEdit()
+            t.setPlaceholderText(_("Le fauteuil de bureau est en cuir brun, dossier haut, du début à la fin."))
+            v.addWidget(t, 1)
+            v.addWidget(QLabel(_("Plan de {d} s : environ {p} (votre clef xAI, prix relevé : 0,05 $ la seconde).",
+                                 d=f"{duree:.1f}".replace(".", ","), p=A.argent(prix))))
+            h = QHBoxLayout()
+            h.addStretch(1)
+            ba = QPushButton(_("Annuler"))
+            ba.clicked.connect(dl.reject)
+            h.addWidget(ba)
+            bo = QPushButton(_("Retoucher ({p})", p=A.argent(prix)))
+            bo.setDefault(True)
+            bo.clicked.connect(dl.accept)
+            h.addWidget(bo)
+            v.addLayout(h)
+            if dl.exec() != QDialog.Accepted:
+                return
+            texte = t.toPlainText().strip()
+        if not texte:
+            return
+        params, sortie = self.params, os.path.join(Q.dossier(self.seq), f"plan{i + 1:02d}_retouche_{int(time.time())}.mp4")
+
+        def travail(tache):
+            en = Q._anglais(texte, True)
+            return GV.retoucher_xai(params, src, en, sortie, tache.avancer, tache.arret_demande)
+
+        def fin(r, _e):
+            if not r:
+                return
+            p_ = self.seq["plans"][i]
+            p_["prises"] = self._prises(p_)              # l'original reste : avant / après dans « Prise »
+            p_["fichier"] = r
+            p_.setdefault("retouches", []).append(texte)
+            if defaut:
+                defaut["retouche"] = True
+            A.depenser(self.seq, _("Retouche du plan {n}", n=i + 1), prix)
+            Q.enregistrer(self.seq)
+            self._remplir_video()
+            self.l_plans.setCurrentRow(i)
+            self._voir_plan(i)
+            self.etat.setText(_("Plan {n} retouché : regardez-le. L'original est dans « Prise » pour comparer ; gardez la "
+                                "meilleure.", n=i + 1))
+        self._lancer(travail, _("Retouche du plan {n} (Grok)", n=i + 1), fin)
+
+    def prolonger_plan(self):
+        """1.4.45 : le plan à venir est la suite de la vidéo du plan d'avant, imaginée par Grok (le geste continue)."""
+        if self._en_calcul() or not PAP.actif(self.seq):
+            return
+        e = PAP.etape(self.seq)
+        i = e["plan"]
+        if e["quoi"] != "fabriquer" or i < 1:
+            return
+        prix = PAP.prix_prolonger(self.seq, i)
+        ok = getattr(self, "_test_oui", None)
+        if ok is None:
+            ok = QMessageBox.question(self, _("Prolonger le plan {n}", n=i), _(
+                "Le plan {n} sera la suite de la vidéo du plan {m}, imaginée par Grok à partir de sa fin : le geste continue, sans "
+                "saut au raccord. Ce modèle ne reçoit ni image de départ ni images jointes : les visages tiennent par la vidéo "
+                "d'avant. Environ {p} (votre clef xAI). Prolonger ?", n=i + 1, m=i, p=A.argent(prix))) == QMessageBox.Yes
+        if not ok:
+            return
+        seq, params = copy.deepcopy(self.seq), self.params
+
+        def fin(r, _e):
+            if not r:
+                return
+            self.seq["plans"][i] = r["plans"][i]
+            A.depenser(self.seq, _("Plan {n} prolongé", n=i + 1), prix)
+            Q.enregistrer(self.seq)
+            self._remplir_video()
+            self.l_plans.setCurrentRow(i)
+            self._voir_plan(i)
+            self._maj()
+            self.etat.setText(_("Plan {n} : regardez la suite ; bon : « ✓ Garder ce plan… », sinon « Une autre prise… ».", n=i + 1))
+        self._lancer(lambda t: (PAP.prolonger(seq, i, params, t.avancer, t.arret_demande), seq)[1],
+                     _("Plan {n} : la suite du plan {m} (Grok)", n=i + 1, m=i), fin)
 
     def _prises(self, pl):
         """1.3.11 : les prises d'un plan qui existent encore, la prise posée comprise."""
@@ -3527,6 +3670,15 @@ class DialogueAssistant(QDialog):
             return
         avant = (pl.get("dit") or {}).get("texte"), ((pl.get("dit") or {}).get("voix") or {}).get("chemin")
         PAP.noter_parole(self.seq, i, val["qui"], val["texte"], val["voix"], val.get("accord"))
+        if pl.get("dit"):
+            pl["dit"]["par_grok"] = val.get("ou") == "grok"
+        if geste == "parler" and val.get("ou") == "grok":   # 1.4.45 : la phrase part avec le plan ; Grok fait voix et lèvres
+            Q.enregistrer(self.seq)
+            self._maj()
+            fait = bool(pl.get("fichier") and os.path.exists(pl["fichier"]))
+            self.etat.setText(_("Plan {n} : Grok dira la phrase en le refaisant : « Une autre prise… ».", n=i + 1) if fait else
+                              _("Plan {n} : Grok dira la phrase en le fabriquant.", n=i + 1))
+            return
         if pl.get("levres") and avant != (val["texte"], (val["voix"] or {}).get("chemin")):
             PAP.retirer_parole(self.seq, i)              # la phrase ou la voix a changé : l'ancienne parole est retirée
         Q.enregistrer(self.seq)

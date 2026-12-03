@@ -548,6 +548,37 @@ def retirer_parole(seq, i):
     return pl
 
 
+def prolonger(seq, i, params, progression=None, arret=lambda: False):
+    """1.4.45 : le plan i est la suite de la vidéo du plan i-1, imaginée par Grok à partir de sa fin (geste continu, sans
+    image de départ ni images jointes : le modèle de prolongation n'en prend pas). Le plan i garde seulement la suite."""
+    from . import sequence_ia as Q, generateurs_video as GV, moteur
+    if i < 1:
+        raise ValueError(_("Le premier plan n'a rien à prolonger."))
+    av_ = seq["plans"][i - 1]
+    src = av_.get("fichier")
+    if not (src and os.path.exists(src)):
+        raise ValueError(_("Le plan {n} n'est pas fabriqué : rien à prolonger.", n=i))
+    pl = seq["plans"][i]
+    duree = max(2, min(10, int(pl.get("duree") or 6)))
+    d = Q.dossier(seq)
+    entier = os.path.join(d, f"plan{i + 1:02d}_prolonge_entier_{int(time.time())}.mp4")
+    texte = pl.get("consigne") or Q.consigne(seq, pl, params)
+    entier, d0 = GV.prolonger_xai(params, src, texte, duree, entier, progression, arret)
+    suite = os.path.join(d, f"plan{i + 1:02d}_prolonge_{int(time.time())}.mp4")
+    moteur.lancer(["-y", "-v", "error", "-ss", f"{d0 + 1 / 24:.3f}", "-i", entier, "-c:v", "libx264", "-crf", "17", "-preset",
+                   "veryfast", "-c:a", "aac", suite])
+    if pl.get("fichier") and os.path.exists(pl["fichier"]):
+        pl["prises"] = [x for x in pl.get("prises") or [] if os.path.exists(x)] + [pl["fichier"]]
+    pl.update(fichier=suite, prolonge=True, verdict=None, image_enchainee=False)
+    pl.pop("entier", None)
+    return suite
+
+
+def prix_prolonger(seq, i):
+    from . import generateurs_video as GV
+    return GV.prix_retouche(max(2, min(10, int(seq["plans"][i].get("duree") or 6))) + 8)
+
+
 def ou_levres(params):
     """« local » si ce poste sait caler les lèvres, sinon « cloud » s'il y a une clef fal.ai, sinon ""."""
     from . import levres as LV
