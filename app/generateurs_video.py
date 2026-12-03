@@ -395,7 +395,13 @@ def _http_xai(url, cle, corps=None, delai=120):
             raise ErreurGenerateur(_("Clef xAI refusée (vérifiez-la, et le crédit sur console.x.ai) : {d}", d=detail)) from e
         if e.code == 402 or "credit" in detail.lower() or "balance" in detail.lower():
             raise ErreurGenerateur(_("Crédit xAI épuisé (rien n'a été fabriqué) : rechargez-le sur console.x.ai. {d}", d=detail)) from e
+        if e.code == 429 or e.code >= 500:           # 1.4.44 : passager : l'attente redemande
+            raise XaiPassager(f"xAI HTTP {e.code} : {detail}") from e
         raise ErreurGenerateur(f"xAI HTTP {e.code} : {detail}") from e
+
+
+class XaiPassager(ErreurGenerateur):
+    """Erreur passagère de xAI (surcharge, 5xx) : on réessaie sans perdre la vidéo payée."""
 
 
 def image_xai(chemin):
@@ -486,11 +492,45 @@ def corps_xai(m, consigne, duree, format_, depart=None, fin=None, images=None, s
     return corps
 
 
+def _note_xai(sortie, empreinte):
+    """La note d'une demande xAI, dans le dossier de la sortie, à l'empreinte de la demande (même plan, mêmes images,
+    même consigne) : le nom du fichier de sortie change à chaque essai, la demande non."""
+    return os.path.join(os.path.dirname(os.path.abspath(sortie)), f".xai_{empreinte}.json")
+
+
+def demande_en_cours(sortie, empreinte):
+    """La demande xAI déjà envoyée et payée pour cette même demande ({id, quand}) ; {} sinon."""
+    try:
+        with open(_note_xai(sortie, empreinte), encoding="utf-8") as f:
+            return json.load(f) or {}
+    except (OSError, ValueError):
+        return {}
+
+
+def noter_demande(sortie, empreinte, info):
+    try:
+        if info is None:
+            os.remove(_note_xai(sortie, empreinte))
+        else:
+            with open(_note_xai(sortie, empreinte), "w", encoding="utf-8") as f:
+                json.dump(info, f)
+    except OSError:
+        pass
+
+
 def generer_xai(cle, m, consigne, sortie, duree=5, format_="16:9", image=None, image_fin=None, references=None,
                 progression=None, arret=lambda: False, son=False, attente=300.0):
     """xAI : envoi, suivi de l'état (GET /v1/videos/{id}) jusqu'à « done », vidéo téléchargée (l'adresse est temporaire).
     xAI ne permet pas d'annuler : un arrêt demandé laisse le calcul finir chez eux (et le facturer)."""
-    av = progression or (lambda f, t="": None)
+    # 1.4.44 (Philippe, 03/12 22h58 : TypeError « <lambda>() takes 1 positional argument but 2 were given » pendant une
+    # coupure réseau, la vidéo payée perdue) : la progression de PhilCut ne prend qu'un nombre ; l'identifiant de la demande
+    # est noté à côté de la sortie : relancer le même plan reprend l'attente au lieu de payer une seconde fois
+    def av(f, t=""):
+        if progression:
+            try:
+                progression(f, t) if t else progression(f)
+            except TypeError:
+                progression(f)
     av(0.01)
     depart = image_xai(image) if image and os.path.exists(image) else None
     images = []
@@ -498,10 +538,19 @@ def generer_xai(cle, m, consigne, sortie, duree=5, format_="16:9", image=None, i
         place = int(m.get("max_images", 14)) - (1 if depart else 0)
         images = [(nom, image_xai(i), role) for nom, i, role in images_xai(references, place)]
     fin = image_xai(image_fin) if (m.get("image_fin") and image_fin and os.path.exists(image_fin)) else None
-    r = _http_xai(f"{XAI}/v1/videos/generations", cle, corps_xai(m, consigne, duree, format_, depart, fin, images, son))
-    ident = r.get("request_id")
+    corps = corps_xai(m, consigne, duree, format_, depart, fin, images, son)
+    import hashlib
+    empreinte = hashlib.sha1(json.dumps(corps, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+    note = demande_en_cours(sortie, empreinte)
+    ident = None
+    if time.time() - float(note.get("quand") or 0) < 6 * 3600:
+        ident = note.get("id")                       # la même demande, déjà payée : on reprend l'attente
     if not ident:
-        raise ErreurGenerateur(_("Réponse inattendue de xAI : {r}", r=str(r)[:200]))
+        r = _http_xai(f"{XAI}/v1/videos/generations", cle, corps)
+        ident = r.get("request_id")
+        if not ident:
+            raise ErreurGenerateur(_("Réponse inattendue de xAI : {r}", r=str(r)[:200]))
+        noter_demande(sortie, empreinte, {"id": ident, "quand": time.time()})
     debut, pannes = time.time(), 0
     while True:
         if arret():
@@ -510,6 +559,15 @@ def generer_xai(cle, m, consigne, sortie, duree=5, format_="16:9", image=None, i
         try:
             st = _http_xai(f"{XAI}/v1/videos/{ident}", cle, delai=60)
             pannes = 0
+        except XaiPassager as e:
+            pannes += 1
+            if pannes > 12:
+                raise ErreurGenerateur(_("Connexion à xAI perdue pendant l'attente : {e}", e=str(e)[:120])) from e
+            av(min(0.9, (time.time() - debut) / attente), _("Réseau lent : nouvelle tentative…"))
+            continue
+        except ErreurGenerateur:
+            noter_demande(sortie, empreinte, None)    # demande refusée pour de bon : ne pas la reprendre
+            raise
         except (TimeoutError, OSError) as e:          # une coupure réseau ne perd pas la vidéo payée : on redemande
             pannes += 1
             if pannes > 12:
@@ -526,9 +584,11 @@ def generer_xai(cle, m, consigne, sortie, duree=5, format_="16:9", image=None, i
             if (st.get("video") or {}).get("respect_moderation") is False:
                 raise ErreurGenerateur(_("xAI a refusé la vidéo (règles de modération)."))
             telecharger(url, sortie)
+            noter_demande(sortie, empreinte, None)
             av(1.0)
             return sortie
         if etat in ("failed", "expired", "error"):
+            noter_demande(sortie, empreinte, None)
             raise ErreurGenerateur(_("xAI : génération refusée ou en échec ({e}).", e=st.get("error") or etat))
         if time.time() - debut > 1500:
             raise ErreurGenerateur(_("La génération met trop de temps ; réessayez plus tard."))

@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.43 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.44 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.44
+- Correction Grok (Philippe, 03/12 22h58, plan 1 du tarmac : « TypeError … takes 1 positional argument but 2 were given ») : pendant une coupure du reseau, l'attente de la video Grok plantait au lieu de redemander, et la video deja payee etait perdue. Desormais l'attente redemande (coupure, surcharge de xAI) ; et la demande envoyee est notee : relancer le meme plan reprend l'attente de cette demande au lieu d'en payer une seconde.
 
 ### 1.4.43
 - Gros plan d'une personne qui n'est pas dans la bibliotheque (Philippe, 03/12 : « les deux femmes sont juste deux amies qui acceptent mon IA pour un test, elles n'iront pas dans la bibliotheque ; on aura les visages entoures sur les images ») : « Images jointes… » › « Encadrer un gros plan… ». Vous choisissez la personne et l'image (l'image de depart du plan, la photo d'origine), vous tracez son visage : le gros plan est garde pour toute la creation, coche et envoye en premier au moteur, sans passer par la bibliotheque. Gratuit.
