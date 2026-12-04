@@ -1494,7 +1494,7 @@ class DialogueAssistant(QDialog):
         for m in sorted(GV.disponibles(self.params), key=lambda m: m["nom"].lower()):
             self.moteur.addItem(m["nom"] + ("  ★ " + _("conseillé") if m["id"] == conseil else ""), m["id"])
         self.moteur.setCurrentIndex(max(0, self.moteur.findData(conseil)))
-        self.moteur.currentIndexChanged.connect(lambda _i: (self._maj_prix(), self._maj_credits()))
+        self.moteur.currentIndexChanged.connect(self._moteur_choisi)
         hm.addWidget(self.moteur, 1)
         v.addLayout(hm)
         hi = QHBoxLayout()                              # 0.9.86 : qui fait les images de contrôle
@@ -2078,7 +2078,32 @@ class DialogueAssistant(QDialog):
         return w
 
     # ------------------------------------------------------------------ navigation
+    def _moteur_choisi(self, _i=None):
+        """1.4.47 (Philippe, 04/12 21h38 : Grok choisi dans la liste, mais le plan 1 est parti chez Kling, le moteur gardé par
+        la création de la veille) : le moteur choisi dans la liste devient aussitôt celui de la création."""
+        if getattr(self, "_sync_moteur", False):
+            return
+        m = self.moteur.currentData()
+        if m and getattr(self, "seq", None) is not None:
+            self.seq["moteur"] = m
+        self._maj_prix()
+        self._maj_credits()
+
+    def _montrer_moteur(self):
+        """La liste montre le moteur de la création (reprise d'une création : plus de « conseillé » qui la contredit)."""
+        m = (getattr(self, "seq", None) or {}).get("moteur")
+        if not m or not hasattr(self, "moteur"):
+            return
+        k = self.moteur.findData(m)
+        if k >= 0 and k != self.moteur.currentIndex():
+            self._sync_moteur = True
+            try:
+                self.moteur.setCurrentIndex(k)
+            finally:
+                self._sync_moteur = False
+
     def aller(self, k):
+        self._montrer_moteur()
         self.pages.setCurrentIndex(k)
         etapes = ETAPES.get(self.genre, ETAPES["video"])
         self._vues = getattr(self, "_vues", set()) | {k}
@@ -3933,6 +3958,9 @@ class DialogueAssistant(QDialog):
             self._suivant_de_la_file()
         titre = _("Fabrication des plans {a} à {b} d'un seul tenant", a=i + 1, b=groupe[-1] + 1) if len(groupe) > 1 else \
             _("Fabrication du plan {i} sur {n}", i=i + 1, n=len(self.seq["plans"]))
+        from . import generateurs_video as GV
+        nom_moteur = (GV.modele(moteur_video, self.params) or {}).get("nom") or moteur_video
+        titre += " (" + nom_moteur.split(" : ")[0] + ")"     # 1.4.47 : le moteur qui travaille, sous les yeux
         self._lancer(travail, titre, fin)
 
     def refaire_plan(self):

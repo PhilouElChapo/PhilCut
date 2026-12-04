@@ -181,6 +181,22 @@ def duree_reelle(m, duree):
 
 
 # ------------------------------------------------------------------ génération
+def progression_souple(progression):
+    """1.4.47 (Philippe, 04/12 21h38 : même TypeError qu'au 03/12, cette fois chez fal.ai pendant une coupure réseau) : la
+    progression de l'assistant ne prend qu'un nombre, certains moteurs lui passent aussi un texte. Une seule enveloppe pour
+    tous les moteurs : un message en trop n'arrête plus jamais une vidéo payée."""
+    if not progression or getattr(progression, "_souple", False):
+        return progression
+
+    def av(f, t=None, *_reste):
+        try:
+            return progression(f, t) if t else progression(f)
+        except TypeError:
+            return progression(f)
+    av._souple = True
+    return av
+
+
 def generer(params, ident, consigne, sortie, duree=5, format_="16:9", image=None, progression=None, arret=lambda: False, son=False,
             references=None, image_fin=None, multi=None):
     """son : le moteur fabrique aussi le son et fait parler (un seul réglage, « Répliques » de la Séquence IA) ; sinon, chez
@@ -193,6 +209,7 @@ def generer(params, ident, consigne, sortie, duree=5, format_="16:9", image=None
     m = modele(ident, params)
     if not m:
         raise ErreurGenerateur(_("Modèle inconnu : {m}", m=ident))
+    progression = progression_souple(progression)
     k = clef(params, m["fournisseur"])
     if not k:
         raise ErreurGenerateur(_("Clef {f} absente : Préférences › IA › Connecter une IA.", f=FOURNISSEURS[m["fournisseur"]]["nom"]))
@@ -865,6 +882,7 @@ def telecharger(url, sortie):
 
 def demande_fal(cle, point, corps, progression=None, arret=lambda: False, attente=300.0):
     """Demande à la file d'attente de fal.ai suivie jusqu'au bout ; renvoie la réponse (JSON) du modèle."""
+    progression = progression_souple(progression)
     point = point.strip("/")
     corps = dict(corps)
     for _essai in range(4):

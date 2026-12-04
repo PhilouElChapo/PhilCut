@@ -1275,3 +1275,56 @@ class TestControleDansLAssistant(unittest.TestCase):
         dl.fabriquer()
         self.assertEqual(appels, [1])
         dl.close()
+
+
+# ====================================================================== 1.4.47 : le tarmac du 04/12, 21h38
+class TestTarmacPlan1MoteurEtReseau(unittest.TestCase):
+    """04/12 21h38 : Grok choisi dans la liste, mais le plan 1 est parti chez Kling (moteur gardé par la création de la
+    veille), puis une coupure réseau pendant l'attente a planté (« <lambda>() takes 1 positional argument but 2 were given »)."""
+
+    def test_le_moteur_choisi_devient_celui_de_la_creation(self):
+        dl = TestGrokDansLAssistant._dl(self, "kling-o3-ref")
+        if dl.moteur.findData("grok-15-ref") < 0:
+            dl.moteur.addItem("Grok", "grok-15-ref")
+        if dl.moteur.findData("kling-o3-ref") < 0:
+            dl.moteur.addItem("Kling", "kling-o3-ref")
+        dl.aller(dl.pages.currentIndex())
+        self.assertEqual(dl.moteur.currentData(), "kling-o3-ref", "la liste montre le moteur de la création reprise")
+        dl.moteur.setCurrentIndex(dl.moteur.findData("grok-15-ref"))
+        self.assertEqual(dl.seq["moteur"], "grok-15-ref", "le choix de la liste est celui qui fabriquera")
+        dl.aller(dl.pages.currentIndex())
+        self.assertEqual(dl.moteur.currentData(), "grok-15-ref")
+        dl.close()
+
+    def test_coupure_reseau_chez_fal_ne_plante_plus(self):
+        from app import generateurs_video as GV
+        anc = (GV._http, GV.time.sleep)
+        appels = {"n": 0}
+
+        def http(url, cle, corps=None, methode=None, **k):
+            if url.endswith("/status"):
+                appels["n"] += 1
+                if appels["n"] == 1:
+                    raise TimeoutError("The read operation timed out")
+                return {"status": "COMPLETED"}
+            if corps is not None and "/requests/" not in url:
+                return {"request_id": "r1"}
+            return {"video": {"url": "u"}}
+        GV._http, GV.time.sleep = http, (lambda s: None)
+        try:
+            vus = []
+            res = GV.demande_fal("k", "fal-ai/essai", {"prompt": "x"}, lambda f: vus.append(f))
+        finally:
+            GV._http, GV.time.sleep = anc
+        self.assertEqual(res, {"video": {"url": "u"}})
+        self.assertTrue(vus)
+
+    def test_progression_souple(self):
+        from app import generateurs_video as GV
+        vus = []
+        av = GV.progression_souple(lambda f: vus.append(f))
+        av(0.5, "Réseau lent")
+        av(0.6)
+        self.assertEqual(vus, [0.5, 0.6])
+        self.assertIs(GV.progression_souple(av), av)
+        self.assertIsNone(GV.progression_souple(None))

@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.46 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.47 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.47
+- Assistant (Philippe, 04/12, tarmac) : le moteur choisi dans la liste « Moteur video » devient aussitot celui de la creation. Avant, une creation reprise gardait le moteur de la veille (Kling) meme quand on choisissait Grok dans la liste. A la reprise, la liste montre le moteur de la creation, et la barre du bas dit quel moteur fabrique le plan.
+- Une coupure reseau pendant l'attente d'une video (fal.ai, Kling, Seedance…) ne plante plus : PhilCut redemande l'etat et recupere la video deja payee, comme pour Grok depuis la 1.4.44.
 
 ### 1.4.46
 - Experimental (Philippe, 04/12 : « laisser faire Grok pour les levres, le mettre en muet, et nous on met notre voix ») : « Elle dit… » › « Grok fait les levres, votre voix par-dessus ». Grok fabrique le plan en disant la phrase ; puis « Faire parler » reperer quand il parle, dit la meme phrase avec la voix choisie, l'etire ou la resserre (de x0,75 a x1,35) pour qu'elle tienne au meme endroit, et la pose dans le film a la place du son de Grok, coupe. Gratuit, sur ce poste. Les syllabes peuvent ne pas tomber exactement : c'est un essai, a juger a l'oreille.
