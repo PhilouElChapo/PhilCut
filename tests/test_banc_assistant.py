@@ -1328,3 +1328,11 @@ class TestTarmacPlan1MoteurEtReseau(unittest.TestCase):
         self.assertEqual(vus, [0.5, 0.6])
         self.assertIs(GV.progression_souple(av), av)
         self.assertIsNone(GV.progression_souple(None))
+
+    def test_creation_neuve_garde_le_conseil(self):
+        dl = TestGrokDansLAssistant._dl(self, "locale")
+        dl.seq.pop("moteur_choisi", None)
+        avant = dl.moteur.currentData()
+        dl.aller(dl.pages.currentIndex())
+        self.assertEqual(dl.moteur.currentData(), avant, "« locale » par défaut d'une création neuve ne remplace pas le conseil")
+        dl.close()

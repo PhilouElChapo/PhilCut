@@ -2086,14 +2086,16 @@ class DialogueAssistant(QDialog):
         m = self.moteur.currentData()
         if m and getattr(self, "seq", None) is not None:
             self.seq["moteur"] = m
+            self.seq["moteur_choisi"] = True
         self._maj_prix()
         self._maj_credits()
 
     def _montrer_moteur(self):
         """La liste montre le moteur de la création (reprise d'une création : plus de « conseillé » qui la contredit)."""
-        m = (getattr(self, "seq", None) or {}).get("moteur")
-        if not m or not hasattr(self, "moteur"):
-            return
+        seq = getattr(self, "seq", None) or {}
+        m = seq.get("moteur")
+        if not m or not hasattr(self, "moteur") or (m == "locale" and not seq.get("moteur_choisi")):
+            return                                       # une création neuve (« locale » par défaut) garde le conseil
         k = self.moteur.findData(m)
         if k >= 0 and k != self.moteur.currentIndex():
             self._sync_moteur = True
@@ -2622,6 +2624,7 @@ class DialogueAssistant(QDialog):
         self._verifier_format()
         moteur_video = self.moteur.currentData()
         self.seq["moteur"] = moteur_video
+        self.seq["moteur_choisi"] = True
         correction = getattr(self, "_apres_preparation", None) is not None    # 0.9.98 : prix déjà accepté
         if A.images_par(self.seq, self.params) != "aucune" and sum(A.a_preparer(self.seq, self.params)) == 0:
             if correction:

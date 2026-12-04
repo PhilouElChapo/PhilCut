@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.47 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.48 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.48
+- La 1.4.47 n'a pas ete publiee (un test en echec) : une creation neuve garde le moteur conseille ; seul un moteur choisi ou deja utilise par la creation s'affiche a sa reprise.
 
 ### 1.4.47
 - Assistant (Philippe, 04/12, tarmac) : le moteur choisi dans la liste « Moteur video » devient aussitot celui de la creation. Avant, une creation reprise gardait le moteur de la veille (Kling) meme quand on choisissait Grok dans la liste. A la reprise, la liste montre le moteur de la creation, et la barre du bas dit quel moteur fabrique le plan.
