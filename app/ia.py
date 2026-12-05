@@ -580,29 +580,60 @@ def pas_d_image(d):
     return msg
 
 
-def generer_image_refs(params, consigne, images, delai=240, format_=None, legendes=None):
+COMPOSITEURS = ("gemini", "grok")
+PRIX_IMAGE_GROK = 0.04                               # Grok Imagine Image 2.0, prix publié par xAI
+
+
+def _gemini_recent(modele):
+    """1.4.52 : les modèles d'image Gemini 3 et suivants prennent jusqu'à 14 images de référence (2.5 : 3 conseillées)."""
+    m = re.search(r"gemini-(\d+)", modele or "")
+    return bool(m and int(m.group(1)) >= 3)
+
+
+def max_refs_image(params, moteur="gemini"):
+    """1.4.52 (Philippe, 05/12 : « passer à 8 images de référence pour composer les images de départ ») : combien d'images de
+    référence partent pour composer une image : Grok Imagine Image 5 ; Gemini 8 avec un modèle récent, 4 sinon."""
+    if moteur == "grok":
+        return 5
+    clef = nettoyer_clef(params.get("clef_gemini", ""))
+    try:
+        premier = modeles_image_gemini(clef)[0] if clef else ""
+    except Exception:                                # noqa: BLE001
+        premier = ""
+    return 8 if _gemini_recent(premier) else 4
+
+
+def generer_image_refs(params, consigne, images, delai=240, format_=None, legendes=None, moteur="gemini"):
     """Image créée par Gemini à partir d'une consigne et d'images de référence (personnes, lieu) : octets PNG ou JPEG.
     legendes (1.4.28) : ce qu'est chaque image (« fiche de Character A », « LE lieu ») ; avant, les images partaient sans un
-    mot et Gemini devinait laquelle était le lieu."""
+    mot et Gemini devinait laquelle était le lieu. moteur (1.4.52) : "grok" pour Grok Imagine Image (clef xAI)."""
+    if moteur == "grok":
+        return generer_image_refs_grok(params, consigne, images, delai, format_, legendes)
     clef = nettoyer_clef(params.get("clef_gemini", ""))
     if not clef:
         raise ErreurIA(_("Il faut une clef Gemini (Assistant › Connecter une IA) : Claude ne dessine pas d'image."))
-    parts = []
-    for rang, chemin in enumerate(images[:4]):
+    fichiers = []
+    for chemin in images:
         with open(chemin, "rb") as f:
-            donnees = f.read()
-        mime = type_image(donnees)
-        if legendes and rang < len(legendes) and legendes[rang]:
-            parts.append({"text": f"Reference image {rang + 1}: {legendes[rang]}"})
-        parts.append({"inline_data": {"mime_type": mime, "data": base64.b64encode(donnees).decode()}})
+            fichiers.append(f.read())
     if format_ in _FORMATS:                          # 1.4.5 : la forme voulue, montrée par une toile vide en dernier
-        parts.append({"inline_data": {"mime_type": "image/png", "data": base64.b64encode(_toile(format_)).decode()}})
         consigne = consigne + " Output " + _forme(format_) + ", exactly the shape of the LAST image (blank): it only gives " \
                               "the frame shape, draw nothing of it."
-    parts.append({"text": consigne})
-    corps = {"contents": [{"role": "user", "parts": parts}], "generationConfig": _config_image(format_)}
+
+    def corps_pour(combien):
+        """1.4.52 : 8 images de référence pour un modèle récent, 4 pour un ancien (essayé en repli)."""
+        parts = []
+        for rang, donnees in enumerate(fichiers[:combien]):
+            if legendes and rang < len(legendes) and legendes[rang]:
+                parts.append({"text": f"Reference image {rang + 1}: {legendes[rang]}"})
+            parts.append({"inline_data": {"mime_type": type_image(donnees), "data": base64.b64encode(donnees).decode()}})
+        if format_ in _FORMATS:
+            parts.append({"inline_data": {"mime_type": "image/png", "data": base64.b64encode(_toile(format_)).decode()}})
+        parts.append({"text": consigne})
+        return {"contents": [{"role": "user", "parts": parts}], "generationConfig": _config_image(format_)}
     derniere = None
     for modele in modeles_image_gemini(clef)[:4]:
+        corps = corps_pour(8 if _gemini_recent(modele) else 4)
         try:
             d = _http(f"{GEMINI_API}/models/{modele}:generateContent?key={clef}", corps, delai=delai)
         except ErreurIA as e:
@@ -625,6 +656,47 @@ def generer_image_refs(params, consigne, images, delai=240, format_=None, legend
                     return _verifier_format(params, base64.b64decode(data["data"]), format_, modele, delai)
         derniere = ErreurIA(pas_d_image(d))
     raise derniere or ErreurIA(_("Aucun modèle Gemini d'image disponible avec cette clef."))
+
+def generer_image_refs_grok(params, consigne, images, delai=240, format_=None, legendes=None):
+    """1.4.52 (Philippe, 05/12 : « Gemini ou Grok pour composer les images de départ ? ») : la même composition par Grok
+    Imagine Image 2.0 (API officielle de xAI, /v1/images/edits, 5 images au plus, environ 0,04 $). Même famille que la vidéo
+    Grok, même clef. Consigne dite par l'affirmative (Grok retient les mots des négations)."""
+    import os
+    from . import generateurs_video as GV
+    cle = GV.clef(params, "xai")
+    if not cle:
+        raise ErreurIA(_("Il faut une clef xAI (Préférences › IA) pour composer l'image avec Grok."))
+    images = [x for x in images if x and os.path.exists(x)][:5]
+    lignes = [f"<IMAGE_{k}> is {legendes[k]}" for k in range(len(images)) if legendes and k < len(legendes) and legendes[k]]
+    texte = GV.positiver(consigne)
+    if lignes:
+        texte = "\n".join(lignes) + "\n" + texte
+    corps = {"model": MODELE_IMAGE_GROK, "prompt": texte[:8000], "response_format": "b64_json"}
+    if len(images) == 1:
+        corps["image"] = {"type": "image_url", "url": GV.image_xai(images[0])}
+    elif images:
+        corps["images"] = [{"type": "image_url", "url": GV.image_xai(x)} for x in images]
+    if format_ in ("16:9", "9:16", "1:1", "4:3", "3:4"):
+        corps["aspect_ratio"] = format_
+    try:
+        d = GV._http_xai(f"{GV.XAI}/v1/images/edits" if images else f"{GV.XAI}/v1/images/generations", cle, corps, delai=delai)
+    except Exception as e:                           # noqa: BLE001
+        raise ErreurIA(str(e)) from e
+    for x in d.get("data") or []:
+        if x.get("b64_json"):
+            octets = base64.b64decode(x["b64_json"])
+        elif x.get("url"):
+            with urllib.request.urlopen(urllib.request.Request(x["url"], headers={"User-Agent": "PhilCut"}), timeout=120) as r:
+                octets = r.read()
+        else:
+            continue
+        dernier.update(moteur="grok", modele=MODELE_IMAGE_GROK)
+        return _verifier_format(params, octets, format_, MODELE_IMAGE_GROK, delai) if format_ else octets
+    raise ErreurIA(_("Grok n'a renvoyé aucune image : {r}", r=str(d)[:200]))
+
+
+MODELE_IMAGE_GROK = "grok-imagine-image-2.0"
+
 
 def retoucher_image(params, png, consigne, zones_png=None, delai=240):
     """Envoie l'image (PNG) et la consigne a Gemini, qui renvoie l'image modifiee (octets PNG ou JPEG).

@@ -216,12 +216,13 @@ def _ease(t):
 URL_FLOW = "https://labs.google/fx/fr/tools/flow"
 # Google a arrêté Veo 3.1 le 22 octobre 2026 : la génération passe par Gemini Omni Flash (Interactions API, même clef).
 # Prix relevés le 4 novembre 2026 (indicatifs) : environ 0,10 $/s en 720p, un tiers en 360p ; 1080p et 4K sont agrandis.
-MODELE_VIDEO = "gemini-omni-1.1-flash"
-MODELES_VEO = {           # choix : (nom, prix $/s indicatif, note)
-    "gemini-omni-1.1-flash@360p": ("Omni Flash 360p (brouillon)", 0.035, _("pour essayer une idée")),
-    "gemini-omni-1.1-flash@720p": ("Omni Flash 720p", 0.10, _("bon compromis")),
-    "gemini-omni-1.1-flash@1080p": ("Omni Flash 1080p", 0.10, _("720p agrandi par Google, prix à vérifier")),
+MODELE_VIDEO = "gemini-omni-1.2-flash"       # 1.4.52 : la 1.1 est redirigée vers la 1.2 par Google depuis le 3/12/2026
+MODELES_VEO = {           # choix : (nom, prix $/s publié, note)
+    "gemini-omni-1.2-flash@360p": ("Omni 1.2 Flash 360p (brouillon)", 0.023, _("pour essayer une idée")),
+    "gemini-omni-1.2-flash@720p": ("Omni 1.2 Flash 720p", 0.07, _("bon compromis")),
+    "gemini-omni-1.2-flash@1080p": ("Omni 1.2 Flash 1080p", 0.104, _("720p agrandi par Google")),
 }
+ANCIENS_VEO = {k.replace("1.2", "1.1"): k for k in MODELES_VEO}     # réglages enregistrés avant la 1.4.52
 
 
 def consigne_plan(usage, sujet, style="", duree=8, format_="16:9", details="", params=None, traduire=False):
@@ -305,6 +306,7 @@ def attendre_clip(dossier, avant, tache, limite=30 * 60):
 
 def prix_veo(modele, duree):
     """Prix estimé ; Omni Flash choisit lui-même la durée (3 à 10 s) : on compte le maximum entre la demande et 10 s."""
+    modele = ANCIENS_VEO.get(modele, modele)
     d = 10 if "omni" in modele else duree
     return round(MODELES_VEO.get(modele, ("", 0.4, ""))[1] * max(duree, d), 2)
 
@@ -381,7 +383,7 @@ def generer_omni(clef, consigne, sortie, modele=MODELE_VIDEO, duree=8, format_="
     return sortie
 
 
-def generer_veo(params, consigne, sortie, modele="gemini-omni-1.1-flash@720p", duree=8, format_="16:9", image=None, progression=None, arret=lambda: False):
+def generer_veo(params, consigne, sortie, modele="gemini-omni-1.2-flash@720p", duree=8, format_="16:9", image=None, progression=None, arret=lambda: False):
     """Generation par l'API Gemini (clef Gemini des Preferences). Longue (1 a 6 min) : on interroge l'operation jusqu'a la fin."""
     from . import ia
     clef = ia.nettoyer_clef(params.get("clef_gemini", ""))

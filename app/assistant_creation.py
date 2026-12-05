@@ -881,6 +881,16 @@ def manques(params):
 IMAGES_PAR = ("gemini", "locale", "aucune")
 
 
+def compositeur(seq, params):
+    """1.4.52 (Philippe, 05/12 : comparer Gemini et Grok pour composer les images de départ) : "gemini" ou "grok", choisi pour
+    la création (étape « 3. Les plans »), sinon dans Préférences ; Grok sans clef xAI : Gemini."""
+    from . import generateurs_video as GV
+    voulu = (seq or {}).get("compositeur") or params.get("assistant_compositeur") or "gemini"
+    if voulu == "grok" and not GV.clef(params, "xai"):
+        voulu = "gemini"
+    return voulu
+
+
 def images_par(seq, params):
     """Qui fait les images de préparation (0.9.86) : gemini (fidèle aux visages, 0,04 $ l'image), locale (IA de ce
     poste, gratuite, visages approximatifs, sans fiche) ou aucune (la vidéo part sans images de contrôle)."""
@@ -1162,3 +1172,46 @@ def decrire_style_visuel(params, chemin, niveau="claude"):
                  max_jetons=700)
     r = r if isinstance(r, dict) else {}
     return {"description": _texte(r.get("description"), 900), "en": _texte(r.get("en"), 900), "source": os.path.basename(chemin)}
+
+
+# ------------------------------------------------------------------ 1.4.52 : la description dit-elle ce que montre la fiche ?
+CONSIGNE_FICHE = (
+    "Tu compares la DESCRIPTION écrite d'un personnage avec son IMAGE de référence (une planche de plusieurs vues, parfois un "
+    "gros plan). Relève seulement les contradictions franches sur ce qui se voit : couleur et longueur des cheveux, coiffure "
+    "(chignon, attachés, détachés), couvre-chef (casquette, calot, chapeau), lunettes, barbe, couleur et genre des vêtements, "
+    "âge apparent. Ce que la description ne dit pas n'est pas une contradiction. Pour chacune, dis en français ce que dit le "
+    "texte et ce que montre l'image, et propose la phrase corrigée d'après l'image. Réponds en JSON : "
+    '{"contradictions": [{"quoi": "cheveux", "texte": "blonds en chignon", "image": "châtains ondulés, détachés"}], '
+    '"description_corrigee": "la description entière réécrite d\'après l\'image, ou vide s\'il n\'y a rien"}')
+
+
+def empreinte_fiche(p):
+    """Ce qui change quand la fiche ou la description change : une vérification ne se refait pas pour rien."""
+    import hashlib
+    f = p.get("planche") or ""
+    t = os.path.getmtime(f) if f and os.path.exists(f) else 0
+    return hashlib.sha1(f"{p.get('description', '')}|{f}|{t}".encode("utf-8")).hexdigest()[:16]
+
+
+def fiches_a_verifier(seq, plan=None):
+    """Les personnes (du plan, sinon de la création) qui ont une fiche et une description pas encore comparées."""
+    vus = None
+    if plan is not None and 0 <= plan < len(seq.get("plans") or []):
+        vus = {n.lower() for n in Q.visibles(seq, seq["plans"][plan])}
+    faites = seq.get("fiches_verifiees") or {}
+    return [p for p in seq.get("personnages") or [] if p.get("genre") != "objet" and (p.get("description") or "").strip()
+            and p.get("planche") and os.path.exists(p["planche"]) and (vus is None or p["nom"].lower() in vus)
+            and faites.get(p["nom"]) != empreinte_fiche(p)]
+
+
+def verifier_fiche(params, p):
+    """1.4.52 (Philippe, 05/12 : l'hôtesse brune sur sa fiche, décrite blonde ; le moteur a suivi le texte) : les contradictions
+    entre la description et la fiche, d'après l'IA (une lecture, environ 0,01 $). Rend {"contradictions": [...],
+    "description_corrigee": "..."}."""
+    from . import ia
+    images = [p["planche"]] + [x for x in (p.get("gros_plans") or []) if x and os.path.exists(x)][:1]
+    r = ia.demander(params, CONSIGNE_FICHE, "DESCRIPTION : " + p.get("description", ""), images=images, json_attendu=True,
+                    max_jetons=1200)
+    r = r if isinstance(r, dict) else {}
+    return {"contradictions": [c for c in (r.get("contradictions") or []) if isinstance(c, dict)][:6],
+            "description_corrigee": str(r.get("description_corrigee") or "").strip()}

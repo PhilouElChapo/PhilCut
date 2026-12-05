@@ -1442,3 +1442,32 @@ class TestApresLeTarmac(unittest.TestCase):
         self.assertIn("Maxime", d.cadrage.text())
         self.assertTrue(d.cadrage.text().startswith("Plan moyen, fixe"))
         d.close()
+
+
+class TestFicheEtDescription(unittest.TestCase):
+    """05/12 23h10 : « avertir quand une description contredit sa fiche » (l'hôtesse brune décrite blonde)."""
+
+    def test_contradiction_signalee_et_corrigee(self):
+        dl = TestGrokDansLAssistant._dl(self, "grok-15-ref")
+        p = dl.seq["personnages"][0]
+        p["description"] = "femme blonde en chignon"
+        dl.seq["plans"][0]["personnages"] = [p["nom"]]
+        self.assertEqual([x["nom"] for x in A.fiches_a_verifier(dl.seq, 0)], [p["nom"]])
+        anc = A.verifier_fiche
+        appels = []
+
+        def faux(params, q):
+            appels.append(q["nom"])
+            return {"contradictions": [{"quoi": "cheveux", "texte": "blonde en chignon", "image": "brune, cheveux détachés"}],
+                    "description_corrigee": "femme brune aux cheveux détachés"}
+        A.verifier_fiche = faux
+        self.addCleanup(lambda: setattr(A, "verifier_fiche", anc))
+        dl._cloud = lambda: True
+        dl._test_fiches, dl._test_choix_fiches = True, "corriger"
+        self.assertTrue(dl._comparer_fiches())
+        TestGrokDansLAssistant._attendre(self, dl)
+        self.assertEqual(appels, [p["nom"]])
+        self.assertEqual(p["description"], "femme brune aux cheveux détachés")
+        self.assertEqual(A.fiches_a_verifier(dl.seq, 0), [], "rien à revérifier tant que rien ne change")
+        self.assertFalse(dl._comparer_fiches())
+        dl.close()

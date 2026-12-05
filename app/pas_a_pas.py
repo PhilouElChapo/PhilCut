@@ -345,14 +345,21 @@ def _recomposer(seq, i, params, tete, noms=None):
     for label, x in fiches[:2]:
         vues.setdefault(x, f"model sheet of {label}: face, hair, body and OUTFIT, to keep identical. Its plain background is not "
                            "the place.")
+    for label, x in gros[:len(devant)]:              # 1.4.52 : le visage de ceux qui entrent juste après leur fiche
+        vues.setdefault(x, f"close-up of {label}: reproduce exactly this face (or this detail).")
     for x in lieux[:1]:
         vues.setdefault(x, "THE PLACE of the shot: this exact room, to keep identical.")
     for label, x in gros + fiches[2:]:
         vues.setdefault(x, f"close-up of {label}: reproduce exactly this face (or this detail)." if (label, x) in gros else
                            f"model sheet of {label}: face, hair, body and OUTFIT, to keep identical.")
-    refs = list(vues)[:4]
+    # 1.4.52 : 8 images avec un Gemini récent (l'image d'avant, fiche et gros plan de ceux qui entrent, gros plan des autres,
+    # le lieu), 5 avec Grok Imagine Image, 4 sinon
+    from .assistant_creation import compositeur
+    moteur = compositeur(seq, params)
+    refs = list(vues)[:ia.max_refs_image(params, moteur)]
     texte = tete + Q.consigne(seq, pl, params)
-    return ia.generer_image_refs(params, texte, refs, format_=seq.get("format", "16:9"), legendes=[vues[x] for x in refs])
+    return ia.generer_image_refs(params, texte, refs, format_=seq.get("format", "16:9"), legendes=[vues[x] for x in refs],
+                                 moteur=moteur)
 
 
 def recadrer(seq, i, params, cadrage):

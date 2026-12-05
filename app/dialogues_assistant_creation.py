@@ -806,6 +806,8 @@ class DialogueAssistant(QDialog):
         voulus = [f]
         if self.genre == "video":
             voulus.append("google" if A.images_par(self.seq, self.params) == "gemini" else None)
+            if A.compositeur(self.seq, self.params) == "grok":       # 1.4.52 : Grok compose les images de départ
+                voulus.append("xai")
             m = self.moteur.currentData() if hasattr(self, "moteur") else None
             voulus.append(fournisseur_du_moteur(m, self.params))
         vus = []
@@ -1545,6 +1547,21 @@ class DialogueAssistant(QDialog):
         self.images_par.currentIndexChanged.connect(self._images_par_change)
         hi.addWidget(self.images_par, 1)
         v.addLayout(hi)
+        # 1.4.52 (Philippe, 05/12 : « Gemini ou Grok pour composer les images de départ, et les comparer ») : qui compose les
+        # images de départ et les cadrages
+        hc = QHBoxLayout()
+        hc.addWidget(QLabel(_("Images de départ composées par")))
+        self.compositeur = QComboBox()
+        self.compositeur.addItem(_("Gemini : jusqu'à 8 images de référence, environ 0,04 $ l'image"), "gemini")
+        self.compositeur.addItem(_("Grok Imagine Image : même famille que la vidéo Grok, 5 images de référence, environ 0,04 $"),
+                                 "grok")
+        self.compositeur.setToolTip(_("Celui qui compose l'image de départ d'un plan (et le « Cadrage du départ… ») à partir des "
+                                      "fiches, des gros plans et de l'image d'avant ; changez-le et refaites le cadrage pour "
+                                      "comparer"))
+        self.compositeur.setCurrentIndex(max(0, self.compositeur.findData(A.compositeur(self.seq, self.params))))
+        self.compositeur.currentIndexChanged.connect(self._compositeur_change)
+        hc.addWidget(self.compositeur, 1)
+        v.addLayout(hc)
         # 1.4.26 (idée de Philippe, 01/12) : la construction pas à pas
         self.c_pas = QCheckBox(_("Construire pas à pas (conseillé) : un plan à la fois, chacun part de la dernière image du "
                                  "précédent"))
@@ -1588,6 +1605,15 @@ class DialogueAssistant(QDialog):
         self.etat.setText(_("Construction pas à pas : seule l'image de départ du plan 1 est préparée ; chaque plan suivant "
                             "partira de la dernière image du plan d'avant.") if on else
                           _("Ancienne méthode : toutes les images sont préparées, puis toutes les vidéos partent."))
+
+    def _compositeur_change(self, _i=None):
+        voulu = self.compositeur.currentData()
+        from . import generateurs_video as GV
+        if voulu == "grok" and not GV.clef(self.params, "xai"):
+            self.etat.setText(_("Il faut une clef xAI (Préférences › IA › Connecter une IA) : Gemini compose en attendant."))
+        self.seq["compositeur"] = voulu
+        self.params["assistant_compositeur"] = voulu
+        self._maj_credits()
 
     def _images_par_change(self, _i=None):
         voulu = self.images_par.currentData()
@@ -2155,6 +2181,12 @@ class DialogueAssistant(QDialog):
 
     def _montrer_moteur(self):
         """La liste montre le moteur de la création (reprise d'une création : plus de « conseillé » qui la contredit)."""
+        if hasattr(self, "compositeur") and getattr(self, "seq", None) is not None:
+            k = self.compositeur.findData(A.compositeur(self.seq, self.params))
+            if k >= 0 and k != self.compositeur.currentIndex():
+                self.compositeur.blockSignals(True)
+                self.compositeur.setCurrentIndex(k)
+                self.compositeur.blockSignals(False)
         seq = getattr(self, "seq", None) or {}
         m = seq.get("moteur")
         if not m or not hasattr(self, "moteur") or (m == "locale" and not seq.get("moteur_choisi")):
@@ -3899,6 +3931,66 @@ class DialogueAssistant(QDialog):
         self._maj()
         self.etat.setText(_("Tout repart du plan 1 avec « {m} » : « Fabriquer le plan 1 ».", m=mod.get("nom", choix)))
 
+    def _comparer_fiches(self):
+        """1.4.52 (Philippe, 05/12 23h10 : « avertir quand une description contredit sa fiche ») : avant de payer, l'IA compare
+        la description et la fiche des personnes du plan (proposé une fois par création, prix affiché). True : la suite est
+        prise en main ici (vérification en cours ou réponse attendue)."""
+        e = PAP.etape(self.seq) if PAP.actif(self.seq) else {"plan": None}
+        liste = A.fiches_a_verifier(self.seq, e.get("plan"))
+        if not liste or self.seq.get("verifier_fiches") is False or not self._cloud():
+            return False
+        if "verifier_fiches" not in self.seq:
+            essai = getattr(self, "_test_fiches", None)
+            if essai is None and os.environ.get("PHILCUT_TESTS"):
+                return False                            # tests : seuls ceux qui le demandent passent par ici
+            oui = essai if essai is not None else QMessageBox.question(self, _("Fiches et descriptions"), _(
+                "Avant de payer la vidéo, faire vérifier par l'IA que la description de chaque personne dit la même chose que sa "
+                "fiche (cheveux, coiffure, couvre-chef, tenue) ? Quand ils se contredisent, le moteur suit souvent le texte "
+                "(l'hôtesse brune devenue blonde). Environ {p} par personne, une seule fois tant que rien ne change.",
+                p=A.argent(A.PRIX_LECTURE))) == QMessageBox.Yes
+            self.seq["verifier_fiches"] = bool(oui)
+            Q.enregistrer(self.seq)
+            if not oui:
+                return False
+        params = self.params
+
+        def travail(_t):
+            return [(p["nom"], A.empreinte_fiche(p), A.verifier_fiche(params, p)) for p in liste]
+
+        def fin(res, err):
+            if err or res is None:
+                self.etat.setText("✕ " + _("Vérification des fiches impossible : {e}", e=texte_erreur(err)[:200] if err else "?"))
+                return
+            faites = self.seq.setdefault("fiches_verifiees", {})
+            a_voir = []
+            for nom, emp, r in res:
+                faites[nom] = emp
+                A.depenser(self.seq, _("Fiche comparée : {n}", n=nom), A.PRIX_LECTURE)
+                if r["contradictions"]:
+                    a_voir.append((nom, r))
+            Q.enregistrer(self.seq)
+            if not a_voir:
+                self.etat.setText(_("Fiches et descriptions disent la même chose."))
+                self.fabriquer()
+                return
+            choix = getattr(self, "_test_choix_fiches", None)
+            if choix is None:
+                choix = DialogueFichesContredites(self, a_voir).demander()
+            if choix == "corriger":
+                for nom, r in a_voir:
+                    p = next((x for x in self.seq["personnages"] if x["nom"] == nom), None)
+                    if p is not None and r["description_corrigee"]:
+                        p["description"] = r["description_corrigee"]
+                        faites[nom] = A.empreinte_fiche(p)
+                Q.enregistrer(self.seq)
+                self._remplir_cartes()
+                self.etat.setText(_("Descriptions corrigées d'après les fiches : relisez-les à l'étape « 2. Qui et quoi », puis "
+                                    "fabriquez."))
+            elif choix == "quand_meme":
+                self.fabriquer()
+        self._lancer(travail, _("Comparaison des fiches et des descriptions"), fin)
+        return True
+
     def _limite_personnes_ok(self):
         """1.4.51 (Philippe, 03/12 22h46 : « le moteur ne recevrait que 3 personnes or on en a 4 » : Kling O3 avait remplacé
         l'hôtesse par une des amies) : avant de payer, PhilCut dit quand le moteur ne peut pas recevoir tout le monde du plan,
@@ -3962,6 +4054,8 @@ class DialogueAssistant(QDialog):
                                 "l'étape des images les fait (environ 0,04 $ chacune).", n=", ".join(manquent)))
             return
         if not self._limite_personnes_ok():
+            return
+        if self._comparer_fiches():
             return
         if not self.controle_avant_paiement():
             return
@@ -5337,6 +5431,43 @@ class DialogueAssistant(QDialog):
         except (RuntimeError, AttributeError):
             pass
         super().done(r)
+
+
+class DialogueFichesContredites(QDialog):
+    """1.4.52 : ce que dit le texte, ce que montre la fiche ; corriger les descriptions d'après les fiches, ou fabriquer quand
+    même, ou revenir."""
+
+    def __init__(self, parent, a_voir):
+        super().__init__(parent)
+        self.setWindowTitle(_("La description contredit la fiche"))
+        v = QVBoxLayout(self)
+        lignes = []
+        for nom, r in a_voir:
+            lignes.append(f"<b>{nom}</b>")
+            for c in r["contradictions"]:
+                lignes.append("• " + _("{q} : le texte dit « {t} », la fiche montre « {i} »", q=c.get("quoi", ""),
+                                       t=c.get("texte", ""), i=c.get("image", "")))
+            if r["description_corrigee"]:
+                lignes.append("<i>" + _("Proposé : {d}", d=r["description_corrigee"]) + "</i>")
+        lb = QLabel("<br>".join(lignes))
+        lb.setWordWrap(True)
+        lb.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        v.addWidget(lb)
+        v.addWidget(aide(_("Le moteur vidéo suit souvent le texte quand il contredit l'image : mieux vaut qu'ils disent la même "
+                           "chose.")))
+        h = QHBoxLayout()
+        h.addStretch(1)
+        self.choix = ""
+        for lib, val in ((_("Revenir"), ""), (_("Fabriquer quand même"), "quand_meme"),
+                         (_("Corriger les descriptions d'après les fiches"), "corriger")):
+            b = QPushButton(lib)
+            b.clicked.connect(lambda _c=False, val=val: (setattr(self, "choix", val), self.accept()))
+            h.addWidget(b)
+        v.addLayout(h)
+
+    def demander(self):
+        self.exec()
+        return self.choix
 
 
 def choisir_creation(parent, noms):

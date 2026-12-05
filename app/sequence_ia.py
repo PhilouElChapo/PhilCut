@@ -597,8 +597,13 @@ def image_depart(seq, i, params, moteur_image="gemini", precision=""):
     if not planches:                                 # pas de fiche : les images des personnes servent
         planches = [x for x in images_du_plan(seq, pl) if x not in lieux][:2]
     # les gros plans (visage, détail) prennent les places qui restent : fiches et lieu d'abord, comme avant
-    gp = [x for _n, x in portraits if x not in planches and x not in lieux] if len(rp) <= 2 else []
-    refs = (planches[:3] + lieux[:1] + gp + planches[3:] + lieux[1:])[:4]
+    # 1.4.52 : avec 8 images (Gemini récent), le gros plan de chacun part aussi quand les fiches sont réunies en casting
+    from . import ia
+    from .assistant_creation import compositeur
+    composeur = compositeur(seq, params)
+    place = ia.max_refs_image(params, composeur) if moteur_image == "gemini" else 4
+    gp = [x for _n, x in portraits if x not in planches and x not in lieux] if (len(rp) <= 2 or place >= 8) else []
+    refs = (planches[:3] + lieux[:1] + gp + planches[3:] + lieux[1:])[:place]
     etat = pl.get("etat_depart") or ""
     texte = consigne(seq, pl, params) + (
         (" THE IMAGE SHOWS THE VERY FIRST INSTANT of the shot, before anything described in Action has happened: "
@@ -633,11 +638,10 @@ def image_depart(seq, i, params, moteur_image="gemini", precision=""):
         avp = seq["plans"][i - 1]
         av = avp.get("image_fin") if avp.get("image_fin") and not avp.get("sans_fin") else avp.get("image")
         if av and os.path.exists(av) and av not in lieux and av not in planches:
-            refs = (planches[:2] + lieux[:1] + [av] + gp + planches[2:] + lieux[1:])[:4]      # le lieu reste toujours
+            refs = (planches[:2] + lieux[:1] + [av] + gp + planches[2:] + lieux[1:])[:place]  # le lieu reste toujours
             texte += " Same place, same light and same outfits as the previous scene (the reference photo of the place)."
     sortie = os.path.join(dossier(seq), f"plan{i + 1:02d}_depart_{int(time.time() * 1000) % 10 ** 9}.png")
     if moteur_image == "gemini":
-        from . import ia
         if not refs:
             png = ia.generer_image(params, "First frame of this video shot, photorealistic still image: " + texte,
                                    format_=seq.get("format", "16:9"))
@@ -648,7 +652,8 @@ def image_depart(seq, i, params, moteur_image="gemini", precision=""):
                                                 "drawn, EXACTLY ONCE, never twice) and the place; other people in the place photos "
                                                 "are not characters. " + texte, refs,
                                     format_=seq.get("format", "16:9"),
-                                    legendes=_legendes(seq, refs, rp, lieux, i, dict((x, n) for n, x in portraits)))
+                                    legendes=_legendes(seq, refs, rp, lieux, i, dict((x, n) for n, x in portraits)),
+                                    moteur=composeur)
         with open(sortie, "wb") as f:
             f.write(png)
         return sortie

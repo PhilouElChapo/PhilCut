@@ -670,6 +670,13 @@ class DialoguePreferences(QDialog):
         self.assistant_moteur.setToolTip(_("Le moteur choisi d'office à l'étape « 3. Les plans » d'une nouvelle création ; chaque "
                                            "création garde ensuite le sien, et la liste de l'étape le change"))
         f.addRow(_("Moteur vidéo de l'assistant"), self.assistant_moteur)
+        self.assistant_compositeur = QComboBox()       # 1.4.52
+        self.assistant_compositeur.addItem(_("Gemini : jusqu'à 8 images de référence, environ 0,04 $ l'image"), "gemini")
+        self.assistant_compositeur.addItem(_("Grok Imagine Image : même famille que la vidéo Grok, 5 images de référence, environ 0,04 $"),
+                                           "grok")
+        self.assistant_compositeur.setCurrentIndex(max(0, self.assistant_compositeur.findData(
+            self.params.get("assistant_compositeur", "gemini"))))
+        f.addRow(_("Images de départ composées par"), self.assistant_compositeur)
         self.sequence_continue = QCheckBox(_("Faire d'un seul calcul les plans d'un même moment"))   # 0.9.90
         self.sequence_continue.setToolTip(_("Kling O3 : les plans entre deux images clefs (15 s au plus) sont fabriqués "
                                             "ensemble, les gestes s'enchaînent sans arrêt ; décoché : plan par plan."))
@@ -1344,6 +1351,8 @@ class DialoguePreferences(QDialog):
             p["assistant_images_par"] = self.assistant_images_par.currentData()
         if hasattr(self, "assistant_moteur"):
             p["assistant_moteur"] = self.assistant_moteur.currentData() or ""
+        if hasattr(self, "assistant_compositeur"):
+            p["assistant_compositeur"] = self.assistant_compositeur.currentData() or "gemini"
         if hasattr(self, "sequence_continue"):
             p["sequence_continue"] = self.sequence_continue.isChecked()
         if hasattr(self, "assistant_pas_a_pas"):

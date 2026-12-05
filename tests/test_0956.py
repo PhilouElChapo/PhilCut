@@ -93,7 +93,7 @@ class TestMoteur(unittest.TestCase):
         self.assertIn("about 10 seconds", entree[2]["text"])                        # bornée à 10 s
         self.assertEqual(envoyes[0]["model"], "gemini-omni-1.2-flash")
         self.assertNotIn("<FIRST_FRAME>", entree[2]["text"])                       # plus de balises
-        self.assertAlmostEqual(L.prix_omni(5), 1.0)                                # Omni peut aller à 10 s : compté au plus haut
+        self.assertAlmostEqual(L.prix_omni(5), 0.7)                                # Omni peut aller à 10 s : compté au plus haut (1.2 : 0,07 $/s)
 
     def test_pose_dans_un_vide(self):
         from app import liaison as L, moteur

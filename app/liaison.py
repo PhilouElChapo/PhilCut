@@ -18,7 +18,7 @@ import json, os, tempfile
 
 from .langue import _
 
-MODELE_OMNI = "omni12-720p"     # generateurs_video : Omni 1.2 Flash 720p, repli 1.1 si la clef n'y a pas encore accès
+MODELE_OMNI = "omni-720p"       # generateurs_video : Omni 1.2 Flash 720p (1.4.52), repli 1.1 si la clef n'y a pas accès
 
 
 class ErreurLiaison(Exception):

@@ -44,15 +44,16 @@ FOURNISSEURS = {
 POUR_VIDEO = ("google", "fal", "higgsfield", "xai")        # fournisseurs qui fabriquent des plans vidéo
 
 MODELES = [
-    {"id": "omni-360p", "fournisseur": "google", "nom": "Gemini Omni Flash 360p (brouillon)", "modele": "gemini-omni-1.1-flash",
-     "resolution": "360p", "prix_s": 0.035, "duree_auto": True, "note": _("le moins cher, pour essayer une idée")},
-    {"id": "omni-720p", "fournisseur": "google", "nom": "Gemini Omni Flash 720p", "modele": "gemini-omni-1.1-flash",
-     "resolution": "720p", "prix_s": 0.10, "duree_auto": True, "note": _("bon compromis")},
-    {"id": "omni12-720p", "fournisseur": "google", "nom": "Gemini Omni 1.2 Flash 720p (nouveau)", "modele": "gemini-omni-1.2-flash",
-     "repli": "gemini-omni-1.1-flash", "resolution": "720p", "prix_s": 0.10, "duree_auto": True,
-     "note": _("version de novembre 2026 : personnages plus stables ; prix indicatif à confirmer au premier essai")},
-    {"id": "omni-1080p", "fournisseur": "google", "nom": "Gemini Omni Flash 1080p", "modele": "gemini-omni-1.1-flash",
-     "resolution": "1080p", "prix_s": 0.10, "duree_auto": True, "note": _("720p agrandi par Google")},
+    # 1.4.52 : Omni 1.2 Flash (5/11/2026) remplace la 1.1 (redirigée par Google le 3/12, retirée de Flow le 5/12) : 30 % moins
+    # chère, plans de 3 à 15 s ; prix publiés : 0,023 $/s en 360p, 0,07 $/s en 720p, 0,104 $/s en 1080p (agrandi)
+    {"id": "omni-360p", "fournisseur": "google", "nom": "Gemini Omni 1.2 Flash 360p (brouillon)", "modele": "gemini-omni-1.2-flash",
+     "repli": "gemini-omni-1.1-flash", "resolution": "360p", "prix_s": 0.023, "duree_auto": True,
+     "note": _("le moins cher, pour essayer une idée")},
+    {"id": "omni-720p", "fournisseur": "google", "nom": "Gemini Omni 1.2 Flash 720p", "modele": "gemini-omni-1.2-flash",
+     "repli": "gemini-omni-1.1-flash", "resolution": "720p", "prix_s": 0.07, "duree_auto": True, "note": _("bon compromis")},
+    {"id": "omni-1080p", "fournisseur": "google", "nom": "Gemini Omni 1.2 Flash 1080p", "modele": "gemini-omni-1.2-flash",
+     "repli": "gemini-omni-1.1-flash", "resolution": "1080p", "prix_s": 0.104, "duree_auto": True,
+     "note": _("720p agrandi par Google")},
     {"id": "kling-3-pro", "fournisseur": "fal", "nom": "Kling 3.0 Pro (fal)", "modele": "fal-ai/kling-video/v3/pro/text-to-video",
      "modele_image": "fal-ai/kling-video/v3/pro/image-to-video", "param_image": "start_image_url", "max_prompt": 2500, "prix_s": 0.112, "prix_s_son": 0.168, "durees": [5, 10], "son_param": "generate_audio",
      "note": _("mouvements réalistes, personnes")},
@@ -149,7 +150,11 @@ def modeles(params=None, en_ligne=True):
     return list(par_id.values())
 
 
+ANCIENS = {"omni12-720p": "omni-720p"}         # 1.4.52 : identifiants d'avant, gardés dans les créations et les réglages
+
+
 def modele(ident, params=None):
+    ident = ANCIENS.get(ident, ident)
     return next((m for m in modeles(params) if m["id"] == ident), None)
 
 

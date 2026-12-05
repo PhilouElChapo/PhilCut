@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.51 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.52 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.52 (choix de Philippe, 05/12 23h10)
+- Images de depart plus fideles : avec un modele d'image Gemini recent, 8 images de reference partent au lieu de 4 (l'image d'avant, la fiche et le gros plan de chaque personne qui entre, le gros plan des autres, le lieu).
+- Nouveau choix « Images de depart composees par » (etape « 3. Les plans » et Preferences) : Gemini, ou Grok Imagine Image (API officielle de xAI, meme famille que la video Grok, 5 images de reference, environ 0,04 $ l'image, consigne dite par l'affirmative). Pour comparer : changer le choix et refaire « Cadrage du depart… ».
+- Avant de payer une video, PhilCut propose (une fois par creation, environ 0,01 $ par personne) de faire verifier par l'IA que la description de chaque personne dit la meme chose que sa fiche ; en cas de contradiction (l'hotesse brune decrite blonde), il montre ce que dit le texte et ce que montre l'image, et propose la description corrigee.
+- Gemini Omni passe en 1.2 Flash (la 1.1 est redirigee par Google depuis le 3/12) : 30 % moins cher, 0,023 $/s en 360p, 0,07 $/s en 720p, 0,104 $/s en 1080p. Les reglages et creations d'avant sont repris.
 
 ### 1.4.51 (ce que Philippe a note pendant le tarmac des 04 et 05/12)
 - Edition › Preferences › « Moteur video de l'assistant » : le moteur choisi d'office pour une nouvelle creation. Par defaut, le dernier utilise. Le moteur conseille est Grok Imagine 1.5 Reference quand sa clef est la (il recoit jusqu'a 13 images ; Kling O3, 3 personnes avec une image de depart).
