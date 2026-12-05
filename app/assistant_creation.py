@@ -848,10 +848,23 @@ def moteur_conseille(params):
     """Le moteur qui garde le mieux les personnages parmi ceux dont la clef est là ; sinon l'IA de ce poste."""
     from . import generateurs_video as GV
     dispo = [m["id"] for m in GV.disponibles(params)]
-    for voulu in ("kling-o3-ref",):
+    # 1.4.51 (tarmac du 04/12) : Grok reçoit jusqu'à 14 images (Kling O3 : 3 personnes avec une image de départ) : il passe
+    # devant quand sa clef est là
+    for voulu in ("grok-15-ref", "kling-o3-ref"):
         if voulu in dispo:
             return voulu
     return dispo[0] if dispo else "locale"
+
+
+def moteur_de_depart(params):
+    """1.4.51 : le moteur choisi d'office pour une nouvelle création : celui de Préférences, sinon le dernier utilisé,
+    sinon le conseillé."""
+    from . import generateurs_video as GV
+    dispo = {m["id"] for m in GV.disponibles(params)} | {"locale"}
+    for voulu in (params.get("assistant_moteur"), params.get("assistant_dernier_moteur")):
+        if voulu and voulu in dispo:
+            return voulu
+    return moteur_conseille(params)
 
 
 def manques(params):

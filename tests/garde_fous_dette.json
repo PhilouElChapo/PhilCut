@@ -5,6 +5,7 @@
   "cles": [
    "access_token",
    "api",
+   "assistant_dernier_moteur",
    "barre",
    "biblio_supprimes",
    "bienvenue_vue",

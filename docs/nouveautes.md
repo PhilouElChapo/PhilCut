@@ -4,7 +4,18 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.50 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.51 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.51 (ce que Philippe a note pendant le tarmac des 04 et 05/12)
+- Edition › Preferences › « Moteur video de l'assistant » : le moteur choisi d'office pour une nouvelle creation. Par defaut, le dernier utilise. Le moteur conseille est Grok Imagine 1.5 Reference quand sa clef est la (il recoit jusqu'a 13 images ; Kling O3, 3 personnes avec une image de depart).
+- Avant de payer, PhilCut previent quand le moteur ne peut pas recevoir toutes les personnes du plan (Kling O3 avait remplace l'hotesse par une des amies), et propose d'en changer.
+- Tableau des plans : « Ajouter un plan » le place sous le plan choisi ; ▲ et ▼ montent et descendent le plan choisi.
+- En gardant un plan : si le plan suivant fait entrer des personnes absentes de l'image, PhilCut le dit et propose le cadrage, deja ecrit, qui les place des la premiere image d'apres leur fiche et leur gros plan.
+- « Images jointes… » : quand plus d'images sont cochees que le moteur n'en recoit, PhilCut dit lesquelles ne partiront pas (chacun garde d'abord son gros plan) au lieu de refuser.
+- Les etapes d'une creation reprise sont toutes cliquables en haut de la fenetre ; en pas a pas, la page « 5. La video » s'ouvre sans lancer la fabrication, pour regler images jointes, consigne et continuite avant de payer.
+- « Reprendre une creation en cours » : une liste a la mesure de la fenetre, centree, chaque creation sur plusieurs lignes.
+- Bibliotheque : « Decrire d'apres la fiche… » ecrit la description d'apres la fiche du personnage, pour que le texte et l'image disent la meme chose (l'hotesse brune decrite blonde).
+- « Reduire » est la des l'ouverture de l'assistant.
 
 ### 1.4.50
 - Consignes en vrai anglais (Philippe, 05/12, le tarmac : « regarde le franglais que ca donne ») : passe la limite du service gratuit de traduction, le dictionnaire traduisait mot a mot (« grande aire of beton gris sous a sky couvert ») et c'est cela que recevait le moteur video. Avec une clef Claude ou Gemini, l'IA traduit la phrase entiere (quelques dixiemes de centime), une seule fois : la traduction est gardee sur ce poste.

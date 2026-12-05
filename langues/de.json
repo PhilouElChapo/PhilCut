@@ -10405,5 +10405,20 @@
  "Plan {n} : votre voix sur les lèvres de Grok": "Einstellung {n}: Ihre Stimme auf Groks Lippen",
  "Plan {n} : votre voix est calée sur les lèvres de Grok (de {a} s à {b} s, vitesse x{v}) ; son de Grok coupé dans le film. « Poser dans le film » pour l'écouter.": "Einstellung {n}: Ihre Stimme ist auf Groks Lippen eingepasst (von {a} s bis {b} s, Tempo x{v}); Groks Ton ist im Film stumm. „In den Film legen“ zum Anhören.",
  "Ensuite, « Elle dit… » › « Faire parler » cale votre voix dessus.": "Danach passt „Sie sagt…“ › „Sprechen lassen“ Ihre Stimme darauf ein.",
- "Le plan {n} n'a pas de son de Grok : fabriquez-le avec « Grok fait les lèvres ».": "Einstellung {n} hat keinen Grok-Ton: erstellen Sie sie mit „Grok macht die Lippen“."
+ "Le plan {n} n'a pas de son de Grok : fabriquez-le avec « Grok fait les lèvres ».": "Einstellung {n} hat keinen Grok-Ton: erstellen Sie sie mit „Grok macht die Lippen“.",
+ "Au plan {s}, {n} entre(nt) dans l'image : sans cadrage, le moteur vidéo les inventerait en cours de route. Le cadrage ci-dessous les place dès la première image, d'après leur fiche et leur gros plan ; corrigez-le à votre idée.": "In Einstellung {s} kommt/kommen {n} ins Bild: ohne Bildausschnitt würde der Videomotor sie unterwegs erfinden. Der Ausschnitt unten setzt sie ab dem ersten Bild, nach ihrem Steckbrief und ihrer Nahaufnahme; passen Sie ihn an.",
+ "Ces personnes n'ont pas encore de fiche : {n}. « ‹ Précédent », puis « Tout me convient » à l'étape des images les fait (environ 0,04 $ chacune).": "Diese Personen haben noch keinen Steckbrief: {n}. „‹ Zurück“, dann „Alles passt“ im Bilder-Schritt erstellt sie (etwa 0,04 $ pro Stück).",
+ "Changez de moteur à l'étape « 3. Les plans » (liste « Moteur vidéo »), ou retirez quelqu'un du plan.": "Wechseln Sie den Motor im Schritt „3. Einstellungen“ (Liste „Videomotor“) oder nehmen Sie jemanden aus der Einstellung.",
+ "Descendre le plan choisi": "Gewählte Einstellung nach unten",
+ "Monter le plan choisi": "Gewählte Einstellung nach oben",
+ "Décrire d'après la fiche…": "Nach dem Steckbrief beschreiben…",
+ "L'IA écrit la description de ce que montre la fiche (cheveux, coiffure, tenue, accessoires), pour que le texte et l'image disent la même chose ; vous relisez avant de garder": "Die KI beschreibt, was der Steckbrief zeigt (Haare, Frisur, Kleidung, Accessoires), damit Text und Bild dasselbe sagen; Sie lesen vor dem Übernehmen",
+ "Le dernier utilisé (sinon celui que conseille PhilCut)": "Der zuletzt benutzte (sonst der von PhilCut empfohlene)",
+ "Le moteur choisi d'office à l'étape « 3. Les plans » d'une nouvelle création ; chaque création garde ensuite le sien, et la liste de l'étape le change": "Der Motor, der im Schritt „3. Einstellungen“ einer neuen Kreation vorgewählt ist; jede Kreation behält danach ihren eigenen, die Liste des Schritts ändert ihn",
+ "Le plan {i} montre {n} personnes ({l}), mais « {m} » n'en reçoit que {x} avec une image de départ : les autres seront inventées ou remplacées par quelqu'un de l'image. Grok Imagine 1.5 Référence en reçoit jusqu'à 13. Fabriquer quand même ?": "Einstellung {i} zeigt {n} Personen ({l}), aber „{m}“ nimmt mit einem Startbild nur {x}: die anderen werden erfunden oder durch jemanden im Bild ersetzt. Grok Imagine 1.5 Referenz nimmt bis zu 13. Trotzdem erstellen?",
+ "Moteur vidéo de l'assistant": "Videomotor des Assistenten",
+ "Plan moyen": "Halbtotale",
+ "Trop de personnes pour ce moteur": "Zu viele Personen für diesen Motor",
+ "{c} : {t}, tous visibles, de face ou de trois quarts": "{c}: {t}, alle sichtbar, von vorn oder im Dreiviertelprofil",
+ "{n} cochées pour {m} places : chacun garde d'abord sa première image (le gros plan), puis une de plus à tour de rôle. Ne partiront pas : {l}.": "{n} angehakt für {m} Plätze: jeder behält zuerst sein erstes Bild (die Nahaufnahme), dann reihum eines mehr. Nicht gesendet: {l}."
 }

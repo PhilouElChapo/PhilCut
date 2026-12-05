@@ -10405,5 +10405,20 @@
  "Plan {n} : votre voix sur les lèvres de Grok": "Inquadratura {n}: la sua voce sulle labbra di Grok",
  "Plan {n} : votre voix est calée sur les lèvres de Grok (de {a} s à {b} s, vitesse x{v}) ; son de Grok coupé dans le film. « Poser dans le film » pour l'écouter.": "Inquadratura {n}: la sua voce è posta sulle labbra di Grok (da {a} s a {b} s, velocità x{v}); suono di Grok tolto nel film. «Metti nel film» per ascoltarla.",
  "Ensuite, « Elle dit… » › « Faire parler » cale votre voix dessus.": "Poi «Lei dice…» › «Far parlare» posa la sua voce sopra.",
- "Le plan {n} n'a pas de son de Grok : fabriquez-le avec « Grok fait les lèvres ».": "L'inquadratura {n} non ha suono di Grok: la crei con «Grok fa le labbra»."
+ "Le plan {n} n'a pas de son de Grok : fabriquez-le avec « Grok fait les lèvres ».": "L'inquadratura {n} non ha suono di Grok: la crei con «Grok fa le labbra».",
+ "Au plan {s}, {n} entre(nt) dans l'image : sans cadrage, le moteur vidéo les inventerait en cours de route. Le cadrage ci-dessous les place dès la première image, d'après leur fiche et leur gros plan ; corrigez-le à votre idée.": "Nell'inquadratura {s}, {n} entra(no) nell'immagine: senza inquadratura, il motore video li inventerebbe strada facendo. L'inquadratura qui sotto li colloca dalla prima immagine, secondo la scheda e il primo piano; correggetela a piacere.",
+ "Ces personnes n'ont pas encore de fiche : {n}. « ‹ Précédent », puis « Tout me convient » à l'étape des images les fait (environ 0,04 $ chacune).": "Queste persone non hanno ancora una scheda: {n}. «‹ Indietro», poi «Va tutto bene» al passo delle immagini le crea (circa 0,04 $ ciascuna).",
+ "Changez de moteur à l'étape « 3. Les plans » (liste « Moteur vidéo »), ou retirez quelqu'un du plan.": "Cambiate motore al passo «3. Le inquadrature» (elenco «Motore video») o togliete qualcuno dall'inquadratura.",
+ "Descendre le plan choisi": "Sposta giù l'inquadratura scelta",
+ "Monter le plan choisi": "Sposta su l'inquadratura scelta",
+ "Décrire d'après la fiche…": "Descrivi dalla scheda…",
+ "L'IA écrit la description de ce que montre la fiche (cheveux, coiffure, tenue, accessoires), pour que le texte et l'image disent la même chose ; vous relisez avant de garder": "L'IA scrive la descrizione di ciò che mostra la scheda (capelli, acconciatura, abiti, accessori), perché testo e immagine dicano la stessa cosa; rileggete prima di tenerla",
+ "Le dernier utilisé (sinon celui que conseille PhilCut)": "L'ultimo usato (altrimenti quello consigliato da PhilCut)",
+ "Le moteur choisi d'office à l'étape « 3. Les plans » d'une nouvelle création ; chaque création garde ensuite le sien, et la liste de l'étape le change": "Il motore scelto d'ufficio al passo «3. Le inquadrature» di una nuova creazione; ogni creazione tiene poi il suo, e l'elenco del passo lo cambia",
+ "Le plan {i} montre {n} personnes ({l}), mais « {m} » n'en reçoit que {x} avec une image de départ : les autres seront inventées ou remplacées par quelqu'un de l'image. Grok Imagine 1.5 Référence en reçoit jusqu'à 13. Fabriquer quand même ?": "L'inquadratura {i} mostra {n} persone ({l}), ma «{m}» ne riceve solo {x} con un'immagine di partenza: le altre saranno inventate o sostituite da qualcuno dell'immagine. Grok Imagine 1.5 Riferimento ne riceve fino a 13. Fabbricare comunque?",
+ "Moteur vidéo de l'assistant": "Motore video dell'assistente",
+ "Plan moyen": "Piano medio",
+ "Trop de personnes pour ce moteur": "Troppe persone per questo motore",
+ "{c} : {t}, tous visibles, de face ou de trois quarts": "{c}: {t}, tutti visibili, di fronte o di tre quarti",
+ "{n} cochées pour {m} places : chacun garde d'abord sa première image (le gros plan), puis une de plus à tour de rôle. Ne partiront pas : {l}.": "{n} spuntate per {m} posti: ognuno tiene prima la sua prima immagine (il primo piano), poi una in più a turno. Non partiranno: {l}."
 }

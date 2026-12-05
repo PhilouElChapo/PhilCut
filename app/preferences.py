@@ -658,6 +658,18 @@ class DialoguePreferences(QDialog):
         self.assistant_images_par.setCurrentIndex(max(0, self.assistant_images_par.findData(
             self.params.get("assistant_images_par", "gemini"))))
         f.addRow(_("Images de contrôle de l'assistant"), self.assistant_images_par)
+        # 1.4.51 (Philippe, 04/12 21h32 : « chaque fois il met Kling en conseillé alors que c'est Grok qui fonctionne le mieux ;
+        # qui choisit, où puis-je le paramétrer ») : le moteur vidéo de départ de l'assistant se choisit ici
+        from . import generateurs_video as GV
+        self.assistant_moteur = QComboBox()
+        self.assistant_moteur.addItem(_("Le dernier utilisé (sinon celui que conseille PhilCut)"), "")
+        self.assistant_moteur.addItem(_("IA de ce poste (gratuite ; plans courts, personnages peu fidèles)"), "locale")
+        for m in sorted(GV.disponibles(self.params), key=lambda m: m["nom"].lower()):
+            self.assistant_moteur.addItem(m["nom"], m["id"])
+        self.assistant_moteur.setCurrentIndex(max(0, self.assistant_moteur.findData(self.params.get("assistant_moteur", ""))))
+        self.assistant_moteur.setToolTip(_("Le moteur choisi d'office à l'étape « 3. Les plans » d'une nouvelle création ; chaque "
+                                           "création garde ensuite le sien, et la liste de l'étape le change"))
+        f.addRow(_("Moteur vidéo de l'assistant"), self.assistant_moteur)
         self.sequence_continue = QCheckBox(_("Faire d'un seul calcul les plans d'un même moment"))   # 0.9.90
         self.sequence_continue.setToolTip(_("Kling O3 : les plans entre deux images clefs (15 s au plus) sont fabriqués "
                                             "ensemble, les gestes s'enchaînent sans arrêt ; décoché : plan par plan."))
@@ -1330,6 +1342,8 @@ class DialoguePreferences(QDialog):
             p["ia_maj_verifier"] = self.ia_maj_verifier.isChecked()
         if hasattr(self, "assistant_images_par"):
             p["assistant_images_par"] = self.assistant_images_par.currentData()
+        if hasattr(self, "assistant_moteur"):
+            p["assistant_moteur"] = self.assistant_moteur.currentData() or ""
         if hasattr(self, "sequence_continue"):
             p["sequence_continue"] = self.sequence_continue.isChecked()
         if hasattr(self, "assistant_pas_a_pas"):

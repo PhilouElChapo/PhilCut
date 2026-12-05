@@ -1385,3 +1385,60 @@ class TestDeFaceCeQueJEcris(unittest.TestCase):
         self.assertEqual(len(dl.seq["plans"][0]["visages"]), 4)
         self.assertNotIn("back to the camera", Q.consigne(dl.seq, dl.seq["plans"][0], params, False))
         dl.close()
+
+
+class TestApresLeTarmac(unittest.TestCase):
+    """1.4.51 : ce que Philippe a noté pendant le tarmac des 04 et 05/12."""
+
+    def _dl(self, moteur_id="grok-15-ref"):
+        return TestGrokDansLAssistant._dl(self, moteur_id)
+
+    def test_ajouter_sous_le_plan_choisi_et_deplacer(self):
+        dl = self._dl()
+        dl._remplir_plans()
+        avant = [dl.t_plans.item(r, 0).text() for r in range(dl.t_plans.rowCount())]
+        dl.t_plans.setCurrentCell(0, 0)
+        dl._ajouter_plan()
+        self.assertEqual(dl.t_plans.currentRow(), 1, "le nouveau plan se place sous le plan choisi")
+        self.assertEqual(dl.t_plans.item(0, 0).text(), avant[0])
+        self.assertEqual(dl.t_plans.item(2, 0).text(), avant[1])
+        dl.t_plans.item(1, 0).setText("Nouveau plan")
+        dl._deplacer_plan(-1)
+        self.assertEqual(dl.t_plans.item(0, 0).text(), "Nouveau plan")
+        self.assertEqual(dl.t_plans.currentRow(), 0)
+        dl._deplacer_plan(1)
+        self.assertEqual(dl.t_plans.item(1, 0).text(), "Nouveau plan")
+        dl.close()
+
+    def test_trop_de_personnes_pour_kling(self):
+        dl = self._dl("kling-o3-ref")
+        for nom in ("Amie", "Maxime", "Hotesse"):
+            dl.seq["personnages"].append({"nom": nom, "genre": "personne", "description": nom})
+        dl.seq["plans"][0]["personnages"] = ["Directrice", "Amie", "Maxime", "Hotesse"]
+        dl.seq["plans"][0]["image"] = _png(os.path.join(tempfile.mkdtemp(), "depart.png"), 320, 180)
+        dl._test_limite = False
+        self.assertFalse(dl._limite_personnes_ok(), "4 personnes, Kling O3 en reçoit 3 avec une image de départ")
+        dl.seq["moteur"] = "grok-15-ref"
+        self.assertTrue(dl._limite_personnes_ok(), "Grok reçoit des images, pas de limite de personnes")
+        dl.close()
+
+    def test_moteur_de_depart(self):
+        p = {"clef_xai": "x", "clef_fal": "a:b"}
+        self.assertEqual(A.moteur_conseille(p), "grok-15-ref")
+        self.assertEqual(A.moteur_de_depart(dict(p, assistant_dernier_moteur="kling-o3-ref")), "kling-o3-ref")
+        self.assertEqual(A.moteur_de_depart(dict(p, assistant_moteur="grok-15-lite", assistant_dernier_moteur="kling-o3-ref")),
+                         "grok-15-lite", "Préférences d'abord")
+        self.assertEqual(A.moteur_conseille({"clef_fal": "a:b"}), "kling-o3-ref")
+
+    def test_cadrage_propose_quand_des_personnes_entrent(self):
+        from app import dialogues_assistant_creation as D
+        seq, params, _l, _d = _secretaire_pas_a_pas()
+        seq["personnages"].append({"nom": "Maxime", "genre": "personne", "description": "pilote"})
+        seq["plans"][0]["personnages"] = ["Directrice"]
+        seq["plans"][1]["personnages"] = ["Directrice", "Maxime"]
+        seq["plans"][1]["camera"] = "Plan moyen, fixe,"
+        img = _png(os.path.join(tempfile.mkdtemp(), "c.png"), 320, 180)
+        d = D.DialogueFinDePlan(None, seq, 0, [{"image": img, "derniere": True, "nettete": 1.0}], True)
+        self.assertIn("Maxime", d.cadrage.text())
+        self.assertTrue(d.cadrage.text().startswith("Plan moyen, fixe"))
+        d.close()

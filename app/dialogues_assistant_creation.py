@@ -578,6 +578,24 @@ class DialogueReferences(QDialog):
         if it is not None:
             self._auto = False
         ok, pourquoi = Q.references_dans_la_limite(self.seq, self.seq["plans"][self.i], self.limite, self._coches(), self.avec_image)
+        if not ok and self.limite and self.limite["genre"] == "images":
+            # 1.4.51 (Philippe, 05/12 21h03 : « trop d'images cochées par rapport à la limite, donc à mon idée image pas
+            # jointe ») : PhilCut dit lesquelles partent vraiment ; chacun garde d'abord sa première image (le gros plan)
+            from . import generateurs_video as GV
+            groupes = {}
+            for x in self.prop:
+                if x["image"] in self._coches():
+                    groupes.setdefault(x["carte"], []).append(x["image"])
+            parties = GV.images_xai(list(groupes.items()), self.limite["max"])
+            gardees = {c for _n, c, _r in parties}
+            laissees = [f"{x['carte']} — {self.ROLES.get(x['role'], x['role'])}" for x in self.prop
+                        if x["image"] in self._coches() and x["image"] not in gardees]
+            self.b_ok.setEnabled(True)
+            self.l_etat.setStyleSheet("color:#ffcc4d")
+            self.l_etat.setText(_("{n} cochées pour {m} places : chacun garde d'abord sa première image (le gros plan), puis une "
+                                  "de plus à tour de rôle. Ne partiront pas : {l}.", n=len(self._coches()), m=self.limite["max"],
+                                  l=", ".join(laissees)))
+            return
         self.b_ok.setEnabled(ok)
         self.l_etat.setStyleSheet("color:#ff6b6b" if not ok else "")
         self.l_etat.setText(pourquoi if not ok else _("{n} image(s) cochée(s).", n=len(self._coches())) if self.limite else "")
@@ -629,6 +647,19 @@ class DialogueFinDePlan(QDialog):
         if not gemini:
             self.cadrage.setPlaceholderText(_("Il faut une clef Gemini (Préférences › IA › Connecter une IA)"))
         v.addWidget(self.cadrage)
+        # 1.4.51 (Philippe, 05/12 21h16 : « la case cadrage, en toute logique je n'y aurais pas pensé ») : quand le plan suivant
+        # fait entrer des personnes absentes de cette image, PhilCut le dit et propose le cadrage, déjà écrit (à corriger)
+        entrent = PAP.revenants(seq, i + 1)
+        if entrent and gemini:
+            noms = ", ".join(entrent)
+            le = QLabel("<b>" + _("Au plan {s}, {n} entre(nt) dans l'image : sans cadrage, le moteur vidéo les inventerait en "
+                                  "cours de route. Le cadrage ci-dessous les place dès la première image, d'après leur fiche "
+                                  "et leur gros plan ; corrigez-le à votre idée.", s=i + 2, n=noms) + "</b>")
+            le.setWordWrap(True)
+            v.insertWidget(v.indexOf(self.cadrage), le)
+            tous = Q.visibles(seq, seq["plans"][i + 1])
+            self.cadrage.setText(_("{c} : {t}, tous visibles, de face ou de trois quarts", c=prevu.rstrip(" ,.") or _("Plan moyen"),
+                                   t=", ".join(tous)))
         h = QHBoxLayout()
         h.addStretch(1)
         ba = QPushButton(_("Annuler"))
@@ -758,8 +789,7 @@ class DialogueAssistant(QDialog):
         self.b_reduire = QPushButton(_("Réduire"))
         self.b_reduire.setToolTip(_("Le calcul continue ; « Afficher la fenêtre » dans la barre du bas la rouvre"))
         self.b_reduire.clicked.connect(self.hide)
-        self.b_reduire.hide()
-        hn.addWidget(self.b_reduire)
+        hn.addWidget(self.b_reduire)                   # 1.4.51 : toujours là dès l'ouverture (il apparaissait puis disparaissait)
         b = QPushButton(_("Fermer"))
         b.clicked.connect(self.close)
         hn.addWidget(b)
@@ -1478,10 +1508,14 @@ class DialogueAssistant(QDialog):
         v.addWidget(self.t_plans, 1)
         h = QHBoxLayout()
         for lib, fn in ((_("Ajouter un plan"), self._ajouter_plan), (_("Retirer"), lambda: self._retirer(self.t_plans)),
+                        ("▲", lambda: self._deplacer_plan(-1)), ("▼", lambda: self._deplacer_plan(1)),
                         (_("✨ Améliorer le plan choisi"), self._ameliorer_plan),
                         (_("✨ Vérifier la continuité"), self.verifier_continuite)):
             b = QPushButton(lib)
             b.clicked.connect(fn)
+            if lib in ("▲", "▼"):
+                b.setToolTip(_("Monter le plan choisi") if lib == "▲" else _("Descendre le plan choisi"))
+                b.setFixedWidth(40)
             h.addWidget(b)
         h.addStretch(1)
         v.addLayout(h)
@@ -1493,7 +1527,7 @@ class DialogueAssistant(QDialog):
         self.moteur.addItem(_("IA de ce poste (gratuite ; plans courts, personnages peu fidèles)"), "locale")
         for m in sorted(GV.disponibles(self.params), key=lambda m: m["nom"].lower()):
             self.moteur.addItem(m["nom"] + ("  ★ " + _("conseillé") if m["id"] == conseil else ""), m["id"])
-        self.moteur.setCurrentIndex(max(0, self.moteur.findData(conseil)))
+        self.moteur.setCurrentIndex(max(0, self.moteur.findData(A.moteur_de_depart(self.params))))   # 1.4.51
         self.moteur.currentIndexChanged.connect(self._moteur_choisi)
         hm.addWidget(self.moteur, 1)
         v.addLayout(hm)
@@ -1667,9 +1701,34 @@ class DialogueAssistant(QDialog):
         self._lancer(lambda _t: A.continuite(self.params, seq, niveau), _("L'assistant vérifie qui est visible dans chaque plan"), fin)
 
     def _ajouter_plan(self):
+        # 1.4.51 (Philippe, 05/12 21h06 : « je fais rajouter un plan mais il se met en bas, impossible de le remonter ») : le
+        # nouveau plan se place sous le plan choisi ; ▲ ▼ le déplacent
+        t = self.t_plans
+        apres = t.currentRow()
         self._ligne_plan({"action": "", "duree": Q.DUREE_PLAN})
-        self.t_plans.setCurrentCell(self.t_plans.rowCount() - 1, 0)
-        self.t_plans.editItem(self.t_plans.item(self.t_plans.rowCount() - 1, 0))
+        r = t.rowCount() - 1
+        if 0 <= apres < r - 1:
+            while r > apres + 1:
+                self._echanger(r, r - 1)
+                r -= 1
+        t.setCurrentCell(r, 0)
+        t.editItem(t.item(r, 0))
+
+    def _echanger(self, a, b):
+        t = self.t_plans
+        for c in range(t.columnCount()):
+            x, y = t.takeItem(a, c), t.takeItem(b, c)
+            t.setItem(a, c, y)
+            t.setItem(b, c, x)
+
+    def _deplacer_plan(self, sens):
+        t = self.t_plans
+        r = t.currentRow()
+        if r < 0 or not 0 <= r + sens < t.rowCount():
+            return
+        self._echanger(r, r + sens)
+        t.setCurrentCell(r + sens, t.currentColumn() if t.currentColumn() >= 0 else 0)
+        self._maj_prix()
 
     def _retirer(self, t):
         if t.currentRow() >= 0:
@@ -2090,6 +2149,7 @@ class DialogueAssistant(QDialog):
         if m and getattr(self, "seq", None) is not None:
             self.seq["moteur"] = m
             self.seq["moteur_choisi"] = True
+            self.params["assistant_dernier_moteur"] = m              # 1.4.51 : la prochaine création repart de lui
         self._maj_prix()
         self._maj_credits()
 
@@ -2112,6 +2172,15 @@ class DialogueAssistant(QDialog):
         self.pages.setCurrentIndex(k)
         etapes = ETAPES.get(self.genre, ETAPES["video"])
         self._vues = getattr(self, "_vues", set()) | {k}
+        if self.genre == "video" and getattr(self, "seq", None) and self.seq.get("plans"):
+            # 1.4.51 (Philippe, 04/12 : « 2. Qui et quoi » pas cliquable après une reprise ; « on ne peut pas cliquer sur 5
+            # avant de lancer la fabrication ») : les étapes d'une création qui a des plans sont toutes atteignables ;
+            # la page 5 aussi en pas à pas : on y règle images jointes, consigne et continuité avant de payer
+            self._vues |= {P_IDEE, P_QUI, P_PLANS}
+            if k >= P_IMAGES or any(pl.get("image") for pl in self.seq["plans"]):
+                self._vues.add(P_IMAGES)
+                if PAP.actif(self.seq):
+                    self._vues.add(P_VIDEO)
         self.fil.setText("   ›   ".join(f"<b>{e}</b>" if p == k else (f"<a href='{p}'>{e}</a>" if p in self._vues else e)
                                         for p, e in etapes))
         self.b_suiv.setText(_("Tout me convient : fabriquer le plan {n} ›", n=PAP.etape(self.seq)["plan"] + 1)
@@ -3636,7 +3705,7 @@ class DialogueAssistant(QDialog):
             pl.pop("refs", None)
         else:
             ok, pourquoi = Q.references_dans_la_limite(self.seq, pl, limite, choix, avec_image)
-            if not ok:
+            if not ok and limite["genre"] != "images":
                 self.etat.setText("✕ " + pourquoi)
                 return
             pl["refs"] = list(choix)
@@ -3830,6 +3899,39 @@ class DialogueAssistant(QDialog):
         self._maj()
         self.etat.setText(_("Tout repart du plan 1 avec « {m} » : « Fabriquer le plan 1 ».", m=mod.get("nom", choix)))
 
+    def _limite_personnes_ok(self):
+        """1.4.51 (Philippe, 03/12 22h46 : « le moteur ne recevrait que 3 personnes or on en a 4 » : Kling O3 avait remplacé
+        l'hôtesse par une des amies) : avant de payer, PhilCut dit quand le moteur ne peut pas recevoir tout le monde du plan,
+        et propose d'en changer. True : on fabrique."""
+        from . import generateurs_video as GV
+        moteur_video = self.seq.get("moteur") or self.moteur.currentData()
+        mod = GV.modele(moteur_video, self.params) or {}
+        e = PAP.etape(self.seq) if PAP.actif(self.seq) else {"plan": 0}
+        i = e.get("plan", 0)
+        if not (0 <= i < len(self.seq["plans"])):
+            return True
+        pl = self.seq["plans"][i]
+        avec_image = bool(pl.get("image") and os.path.exists(pl["image"])) or i > 0
+        limite = Q.limite_references(mod, avec_image)
+        if not limite or limite["genre"] != "elements":
+            return True
+        gens = [n for n in Q.visibles(self.seq, pl) if any(p["nom"].lower() == n.lower() and p.get("genre") != "objet"
+                                                         for p in self.seq["personnages"])]
+        if len(gens) <= limite["max"]:
+            return True
+        if getattr(self, "_test_limite", None) is not None:
+            return self._test_limite
+        r = QMessageBox.question(self, _("Trop de personnes pour ce moteur"), _(
+            "Le plan {i} montre {n} personnes ({l}), mais « {m} » n'en reçoit que {x} avec une image de départ : les autres "
+            "seront inventées ou remplacées par quelqu'un de l'image. Grok Imagine 1.5 Référence en reçoit jusqu'à 13. "
+            "Fabriquer quand même ?", i=i + 1, n=len(gens), l=", ".join(gens), m=mod.get("nom", moteur_video), x=limite["max"]),
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if r != QMessageBox.Yes:
+            self.etat.setText(_("Changez de moteur à l'étape « 3. Les plans » (liste « Moteur vidéo »), ou retirez quelqu'un du "
+                                "plan."))
+            return False
+        return True
+
     def controle_avant_paiement(self):
         """1.4.25 : les règles du banc d'essai vérifiées sur cette création avant de payer ; True = on peut fabriquer."""
         from . import controle as C
@@ -3854,6 +3956,13 @@ class DialogueAssistant(QDialog):
         return True
 
     def fabriquer(self):
+        manquent = Q.personnes_sans_fiche(self.seq)
+        if manquent and not getattr(self, "_test_sans_fiche", False):      # 1.4.51 : la page 5 s'atteint sans « Tout me convient »
+            self.etat.setText(_("Ces personnes n'ont pas encore de fiche : {n}. « ‹ Précédent », puis « Tout me convient » à "
+                                "l'étape des images les fait (environ 0,04 $ chacune).", n=", ".join(manquent)))
+            return
+        if not self._limite_personnes_ok():
+            return
         if not self.controle_avant_paiement():
             return
         self.file = [i for i, pl in enumerate(self.seq["plans"]) if not (pl.get("fichier") and os.path.exists(pl["fichier"]))]
@@ -5119,7 +5228,6 @@ class DialogueAssistant(QDialog):
         self.etat.setText(_("Musique reprise là où vous en étiez ; rien de déjà fait n'est refait."))
 
     def reprendre_en_cours(self):
-        from PySide6.QtWidgets import QInputDialog
         liste = Q.en_cours()
         if not liste:
             self.etat.setText(_("Aucune création de l'assistant gardée sur ce poste."))
@@ -5129,7 +5237,7 @@ class DialogueAssistant(QDialog):
         if essai is not None:
             nom, ok = noms[essai], True
         else:
-            nom, ok = QInputDialog.getItem(self, _("Reprendre une création en cours"), _("Création :"), noms, 0, False)
+            nom, ok = choisir_creation(self, noms)
         if not ok:
             return
         seq = liste[noms.index(nom)][1]
@@ -5229,3 +5337,36 @@ class DialogueAssistant(QDialog):
         except (RuntimeError, AttributeError):
             pass
         super().done(r)
+
+
+def choisir_creation(parent, noms):
+    """1.4.51 (Philippe, 04/12 et 05/12 : « fenêtre mal cadrée pour reprendre une création en cours ») : une liste où chaque
+    création tient sur plusieurs lignes, centrée sur la fenêtre et à sa mesure (avant : une liste déroulante aussi large que
+    le plus long résumé, qui débordait de l'écran). Rend (nom, ok)."""
+    from PySide6.QtWidgets import QDialogButtonBox, QListWidget
+    d = QDialog(parent)
+    d.setWindowTitle(_("Reprendre une création en cours"))
+    v = QVBoxLayout(d)
+    v.addWidget(QLabel(_("Création :")))
+    liste = QListWidget()
+    liste.setWordWrap(True)
+    liste.addItems(noms)
+    liste.setCurrentRow(0)
+    liste.itemDoubleClicked.connect(lambda _i: d.accept())
+    v.addWidget(liste, 1)
+    bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+    bb.accepted.connect(d.accept)
+    bb.rejected.connect(d.reject)
+    v.addWidget(bb)
+    ecran = (parent.screen() if parent is not None else None)
+    large = min(900, int((ecran.availableGeometry().width() if ecran else 1024) * 0.8))
+    d.resize(large, 360)
+    ref = parent
+    while ref is not None and not ref.isVisible() and ref.parentWidget() is not None:
+        ref = ref.parentWidget()                         # l'assistant pas encore affiché : la fenêtre de PhilCut
+    if ref is not None:
+        g = ref.frameGeometry()
+        d.move(g.center().x() - large // 2, g.center().y() - 180)
+    if d.exec() != QDialog.Accepted or liste.currentRow() < 0:
+        return "", False
+    return noms[liste.currentRow()], True

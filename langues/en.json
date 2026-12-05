@@ -10414,5 +10414,20 @@
  "Plan {n} : votre voix sur les lèvres de Grok": "Shot {n}: your voice on Grok's lips",
  "Plan {n} : votre voix est calée sur les lèvres de Grok (de {a} s à {b} s, vitesse x{v}) ; son de Grok coupé dans le film. « Poser dans le film » pour l'écouter.": "Shot {n}: your voice is placed on Grok's lips (from {a} s to {b} s, speed x{v}); Grok's sound is cut in the film. “Place in the film” to listen.",
  "Ensuite, « Elle dit… » › « Faire parler » cale votre voix dessus.": "Then “She says…” › “Make them speak” places your voice on it.",
- "Le plan {n} n'a pas de son de Grok : fabriquez-le avec « Grok fait les lèvres ».": "Shot {n} has no Grok sound: make it with “Grok makes the lips”."
+ "Le plan {n} n'a pas de son de Grok : fabriquez-le avec « Grok fait les lèvres ».": "Shot {n} has no Grok sound: make it with “Grok makes the lips”.",
+ "Au plan {s}, {n} entre(nt) dans l'image : sans cadrage, le moteur vidéo les inventerait en cours de route. Le cadrage ci-dessous les place dès la première image, d'après leur fiche et leur gros plan ; corrigez-le à votre idée.": "In shot {s}, {n} enter(s) the picture: without a framing, the video engine would invent them on the way. The framing below places them from the first frame, from their sheet and close-up; adjust it as you like.",
+ "Ces personnes n'ont pas encore de fiche : {n}. « ‹ Précédent », puis « Tout me convient » à l'étape des images les fait (environ 0,04 $ chacune).": "These people have no sheet yet: {n}. “‹ Previous”, then “All good” at the images step makes them (about $0.04 each).",
+ "Changez de moteur à l'étape « 3. Les plans » (liste « Moteur vidéo »), ou retirez quelqu'un du plan.": "Change the engine at step “3. Shots” (“Video engine” list), or remove someone from the shot.",
+ "Descendre le plan choisi": "Move the selected shot down",
+ "Monter le plan choisi": "Move the selected shot up",
+ "Décrire d'après la fiche…": "Describe from the sheet…",
+ "L'IA écrit la description de ce que montre la fiche (cheveux, coiffure, tenue, accessoires), pour que le texte et l'image disent la même chose ; vous relisez avant de garder": "The AI writes the description of what the sheet shows (hair, hairstyle, outfit, accessories), so text and picture say the same thing; you review before keeping it",
+ "Le dernier utilisé (sinon celui que conseille PhilCut)": "The last one used (otherwise the one PhilCut recommends)",
+ "Le moteur choisi d'office à l'étape « 3. Les plans » d'une nouvelle création ; chaque création garde ensuite le sien, et la liste de l'étape le change": "The engine picked by default at step “3. Shots” of a new creation; each creation then keeps its own, and the list on that step changes it",
+ "Le plan {i} montre {n} personnes ({l}), mais « {m} » n'en reçoit que {x} avec une image de départ : les autres seront inventées ou remplacées par quelqu'un de l'image. Grok Imagine 1.5 Référence en reçoit jusqu'à 13. Fabriquer quand même ?": "Shot {i} shows {n} people ({l}), but “{m}” only takes {x} with a starting image: the others will be invented or replaced by someone in the picture. Grok Imagine 1.5 Reference takes up to 13. Make it anyway?",
+ "Moteur vidéo de l'assistant": "Assistant video engine",
+ "Plan moyen": "Medium shot",
+ "Trop de personnes pour ce moteur": "Too many people for this engine",
+ "{c} : {t}, tous visibles, de face ou de trois quarts": "{c}: {t}, all visible, facing the camera or three-quarter",
+ "{n} cochées pour {m} places : chacun garde d'abord sa première image (le gros plan), puis une de plus à tour de rôle. Ne partiront pas : {l}.": "{n} ticked for {m} places: each keeps their first picture (the close-up) first, then one more in turn. Will not be sent: {l}."
 }

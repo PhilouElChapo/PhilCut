@@ -807,6 +807,16 @@ class DialogueBibliothequeCreations(QDialog):
                             "dire qui c'est ; avec « Inventé », on crée alors quelqu'un de nouveau qui en garde l'esprit"))
             bd.clicked.connect(self.decrire_photos)
             h.addWidget(bd)
+        fiche = (e.get("fichiers") or {}).get("planche")
+        if fiche and os.path.exists(fiche) and e.get("genre") in ("personnage", "musicien"):
+            # 1.4.51 (Philippe, 05/12 22h30, l'hôtesse : sa fiche la montre brune, sa description la dit blonde, et « Décrire
+            # d'après les photos » décrit la photo d'origine) : la description peut suivre la fiche, c'est elle que voient
+            # les moteurs
+            bf = QPushButton(_("Décrire d'après la fiche…"))
+            bf.setToolTip(_("L'IA écrit la description de ce que montre la fiche (cheveux, coiffure, tenue, accessoires), pour que "
+                            "le texte et l'image disent la même chose ; vous relisez avant de garder"))
+            bf.clicked.connect(lambda: self.decrire_photos(fiche=True))
+            h.addWidget(bf)
         br = QPushButton(_("Image d'un rush…"))
         br.setToolTip(_("Placez la ligne rouge sur un rush (ou une photo du montage) où on le voit : PhilCut prend l'image, vous "
                         "l'encadrez. Recommencez avec d'autres rushes pour d'autres angles."))
@@ -830,12 +840,15 @@ class DialogueBibliothequeCreations(QDialog):
 
     PRIX_DECRIRE = 0.01
 
-    def decrire_photos(self):
+    def decrire_photos(self, fiche=False):
         """1.1.7 (Philippe, 21/11 22h36 : « une description en fonction des photos ; ça permet de créer du non réel sur du
         réel ») : l'IA décrit ce qu'elle voit, sans identifier personne ; la description se relit et se modifie."""
         from . import ia
         e = self.courante
         images = [p for _r, p in self._photos(e)][:4] if e else []
+        if fiche and e:
+            f = (e.get("fichiers") or {}).get("planche")
+            images = [f] + [p for _r, p in self._gros_plans(e)][:2] if f and os.path.exists(f) else []
         if not images:
             return
         if getattr(self, "_test_oui", None) is None and QMessageBox.question(

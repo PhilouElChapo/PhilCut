@@ -10405,5 +10405,20 @@
  "Plan {n} : votre voix sur les lèvres de Grok": "Plano {n}: su voz sobre los labios de Grok",
  "Plan {n} : votre voix est calée sur les lèvres de Grok (de {a} s à {b} s, vitesse x{v}) ; son de Grok coupé dans le film. « Poser dans le film » pour l'écouter.": "Plano {n}: su voz está ajustada a los labios de Grok (de {a} s a {b} s, velocidad x{v}); sonido de Grok cortado en la película. «Poner en la película» para escucharla.",
  "Ensuite, « Elle dit… » › « Faire parler » cale votre voix dessus.": "Después, «Ella dice…» › «Hacer hablar» ajusta su voz encima.",
- "Le plan {n} n'a pas de son de Grok : fabriquez-le avec « Grok fait les lèvres ».": "El plano {n} no tiene sonido de Grok: fabríquelo con «Grok hace los labios»."
+ "Le plan {n} n'a pas de son de Grok : fabriquez-le avec « Grok fait les lèvres ».": "El plano {n} no tiene sonido de Grok: fabríquelo con «Grok hace los labios».",
+ "Au plan {s}, {n} entre(nt) dans l'image : sans cadrage, le moteur vidéo les inventerait en cours de route. Le cadrage ci-dessous les place dès la première image, d'après leur fiche et leur gros plan ; corrigez-le à votre idée.": "En el plano {s}, {n} entra(n) en la imagen: sin encuadre, el motor de vídeo los inventaría por el camino. El encuadre de abajo los coloca desde la primera imagen, según su ficha y su primer plano; ajústelo a su gusto.",
+ "Ces personnes n'ont pas encore de fiche : {n}. « ‹ Précédent », puis « Tout me convient » à l'étape des images les fait (environ 0,04 $ chacune).": "Estas personas aún no tienen ficha: {n}. «‹ Anterior» y luego «Todo me va bien» en el paso de imágenes las crea (unos 0,04 $ cada una).",
+ "Changez de moteur à l'étape « 3. Les plans » (liste « Moteur vidéo »), ou retirez quelqu'un du plan.": "Cambie de motor en el paso «3. Los planos» (lista «Motor de vídeo») o quite a alguien del plano.",
+ "Descendre le plan choisi": "Bajar el plano elegido",
+ "Monter le plan choisi": "Subir el plano elegido",
+ "Décrire d'après la fiche…": "Describir según la ficha…",
+ "L'IA écrit la description de ce que montre la fiche (cheveux, coiffure, tenue, accessoires), pour que le texte et l'image disent la même chose ; vous relisez avant de garder": "La IA escribe la descripción de lo que muestra la ficha (pelo, peinado, ropa, accesorios) para que texto e imagen digan lo mismo; usted la revisa antes de guardarla",
+ "Le dernier utilisé (sinon celui que conseille PhilCut)": "El último usado (si no, el que aconseja PhilCut)",
+ "Le moteur choisi d'office à l'étape « 3. Les plans » d'une nouvelle création ; chaque création garde ensuite le sien, et la liste de l'étape le change": "El motor elegido de oficio en el paso «3. Los planos» de una nueva creación; cada creación guarda luego el suyo y la lista del paso lo cambia",
+ "Le plan {i} montre {n} personnes ({l}), mais « {m} » n'en reçoit que {x} avec une image de départ : les autres seront inventées ou remplacées par quelqu'un de l'image. Grok Imagine 1.5 Référence en reçoit jusqu'à 13. Fabriquer quand même ?": "El plano {i} muestra {n} personas ({l}), pero «{m}» solo recibe {x} con una imagen de inicio: las demás se inventarán o se sustituirán por alguien de la imagen. Grok Imagine 1.5 Referencia recibe hasta 13. ¿Fabricar de todos modos?",
+ "Moteur vidéo de l'assistant": "Motor de vídeo del asistente",
+ "Plan moyen": "Plano medio",
+ "Trop de personnes pour ce moteur": "Demasiadas personas para este motor",
+ "{c} : {t}, tous visibles, de face ou de trois quarts": "{c}: {t}, todos visibles, de frente o de tres cuartos",
+ "{n} cochées pour {m} places : chacun garde d'abord sa première image (le gros plan), puis une de plus à tour de rôle. Ne partiront pas : {l}.": "{n} marcadas para {m} plazas: cada uno guarda primero su primera imagen (el primer plano) y luego una más por turnos. No se enviarán: {l}."
 }
