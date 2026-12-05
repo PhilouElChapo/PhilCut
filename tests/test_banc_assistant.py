@@ -573,6 +573,30 @@ class TestPasAPas(unittest.TestCase):
             P.garder(seq, 1)
             self.assertTrue(P.peut_fabriquer(seq, 2)[0])
 
+    def test_cadrage_fait_entrer_les_nouveaux_d_apres_leur_fiche(self):
+        """05/12 21h18, le tarmac : plan 1 les deux amies seules, plan 2 cadré avec Maxime et l'hôtesse ; les fiches des
+        amies prenaient les 4 places de Gemini, Maxime et l'hôtesse étaient inventés d'après le texte."""
+        P, seq = self.P, self.seq
+        d = os.path.dirname(self.planche_dir)
+        for nom in ("Amie", "Maxime", "Hotesse"):
+            seq["personnages"].append({"nom": nom, "genre": "personne", "description": nom,
+                                       "planche": _png(os.path.join(d, f"planche_{nom}.png"), 1536, 768),
+                                       "gros_plans": [_png(os.path.join(d, f"gros_{nom}.png"), 600, 600)]})
+        seq["plans"][0]["personnages"] = ["Directrice", "Amie"]
+        seq["plans"][1]["personnages"] = ["Directrice", "Amie", "Maxime", "Hotesse"]
+        g, v = FauxGemini(), FausseVideo()
+        with g.actif(), v.actif():
+            A.preparer(seq, self.params)
+            self._fabriquer(v, 0)
+            P.garder(seq, 0)
+            P.recadrer(seq, 1, self.params, "plan moyen, les quatre devant l'avion")
+            refs = g.appels[-1]["refs"]
+        self.assertEqual(refs[0], seq["plans"][0]["fin_choisie"])
+        fiches = {p["nom"]: p["planche"] for p in seq["personnages"]}
+        self.assertIn(fiches["Maxime"], refs, "Maxime entre : sa fiche part")
+        self.assertIn(fiches["Hotesse"], refs, "l'hôtesse entre : sa fiche part")
+        self.assertNotIn(fiches["Amie"], refs, "l'amie est déjà sur la base")
+
     def test_changement_de_cadrage(self):
         P, seq = self.P, self.seq
         g, v = FauxGemini(), FausseVideo()

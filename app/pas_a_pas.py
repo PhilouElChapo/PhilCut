@@ -359,7 +359,10 @@ def recadrer(seq, i, params, cadrage):
     """Le plan i change de cadrage : son image de départ est recomposée à partir de la dernière image choisie du plan d'avant
     (même décor, même tenue, même instant), avec les fiches et le lieu comme repères. Rend le chemin de l'image."""
     from . import sequence_ia as Q
-    png = _recomposer(seq, i, params, CONSIGNE_CADRAGE.format(c=Q._anglais(cadrage, True).rstrip(".")))
+    # 1.4.49 (Philippe, 05/12 21h18, le tarmac : cadrage du plan 2, le pilote n'est pas Maxime, l'hôtesse est blonde) : Gemini
+    # reçoit 4 images au plus ; les fiches des deux amies, déjà sur la base, prenaient les places, et Maxime et l'hôtesse,
+    # qui entrent dans ce plan, n'avaient rien : Gemini les inventait d'après le texte. Ceux qui entrent passent d'abord.
+    png = _recomposer(seq, i, params, CONSIGNE_CADRAGE.format(c=Q._anglais(cadrage, True).rstrip(".")), revenants(seq, i))
     pl = seq["plans"][i]
     sortie = os.path.join(Q.dossier(seq), f"plan{i + 1:02d}_depart_cadrage_{int(time.time() * 1000) % 10 ** 9}.png")
     with open(sortie, "wb") as f:
