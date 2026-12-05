@@ -1703,8 +1703,11 @@ class DialogueAssistant(QDialog):
                 pl.update({k: v for k, v in (self.t_plans.item(r, 0).data(Qt.UserRole) or {}).items() if k != "visibles_fixes"})
                 face = (self.t_plans.item(r, 4).text() if self.t_plans.columnCount() > 4 and self.t_plans.item(r, 4) else "").strip()
                 pl["coupe"] = "coupe" in face.lower() or face.lower() == _("Plan de coupe").lower()
+                # 1.4.50 (Philippe, 05/12 22h15 : quatre noms écrits dans « De face », la consigne n'en gardait que deux et
+                # disait aux deux autres de tourner le dos ; Maxime est arrivé de dos) : ce que vous écrivez fait foi. La règle
+                # des deux visages (27/11) reste pour ce que l'IA propose, et la relecture peut le signaler.
                 pl["visages"] = [] if pl["coupe"] else [noms[n.strip().lower()] for n in face.split(",")
-                                                        if n.strip().lower() in noms][:2]
+                                                        if n.strip().lower() in noms]
                 plans.append(pl)
         else:
             plans = A.etat(self.seq)["plans"]

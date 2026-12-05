@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.49 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.50 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.50
+- Consignes en vrai anglais (Philippe, 05/12, le tarmac : « regarde le franglais que ca donne ») : passe la limite du service gratuit de traduction, le dictionnaire traduisait mot a mot (« grande aire of beton gris sous a sky couvert ») et c'est cela que recevait le moteur video. Avec une clef Claude ou Gemini, l'IA traduit la phrase entiere (quelques dixiemes de centime), une seule fois : la traduction est gardee sur ce poste.
+- « De face » : les noms que vous ecrivez dans le tableau des plans sont tous gardes. Avant, seuls les deux premiers l'etaient, et la consigne demandait aux autres de tourner le dos (le pilote arrivait de dos). La regle des deux visages reste pour ce que propose l'IA.
 
 ### 1.4.49
 - Pas a pas (Philippe, 05/12, le tarmac) : quand le cadrage du plan suivant fait entrer des personnes absentes de l'image d'avant (le pilote et l'hotesse arrivent pres des deux amies), Gemini recoit d'abord leur fiche et leur gros plan. Avant, les fiches des personnes deja presentes prenaient les quatre places : les nouveaux etaient inventes d'apres le texte (pilote meconnaissable, hotesse blonde).

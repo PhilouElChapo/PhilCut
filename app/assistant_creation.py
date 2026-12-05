@@ -614,7 +614,8 @@ def appliquer(seq, analyse, image=None, image_cartes=None):
         if a.get("coupe"):
             pl["visages"] = []
         elif a.get("visages") is not None:
-            pl["visages"] = relier_noms(a.get("visages"), connus)[:2]
+            # 1.4.50 : le tableau de l'utilisateur (_cartes) fait foi ; la règle des deux visages vaut pour l'IA
+            pl["visages"] = relier_noms(a.get("visages"), connus)[:None if analyse.get("_cartes") else 2]
         pl["enchainer_ia"] = bool(a.get("enchainer_ia"))       # 1.3.8 : le lien proposé par l'IA
         pl["lien_pourquoi"] = a.get("lien_pourquoi", "")
         pl["clef"] = bool(a.get("clef"))            # 0.9.87 : image de fin imposée seulement aux images clefs

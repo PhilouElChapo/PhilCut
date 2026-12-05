@@ -1360,3 +1360,28 @@ class TestTarmacPlan1MoteurEtReseau(unittest.TestCase):
         dl.aller(dl.pages.currentIndex())
         self.assertEqual(dl.moteur.currentData(), avant, "« locale » par défaut d'une création neuve ne remplace pas le conseil")
         dl.close()
+
+
+class TestDeFaceCeQueJEcris(unittest.TestCase):
+    """05/12 22h15, le tarmac : « De face » = les quatre, la consigne n'en gardait que deux, les autres de dos."""
+
+    def test_quatre_visages_ecrits_restent(self):
+        from app.fenetre import Fenetre
+        from app import dialogues_assistant_creation as D
+        seq, params, _l, _d = _secretaire_pas_a_pas()
+        for nom in ("Amie", "Maxime", "Hotesse"):
+            seq["personnages"].append({"nom": nom, "genre": "personne", "description": nom})
+        seq["montage"] = True
+        f = Fenetre()
+        f.bienvenue = lambda *a, **k: None
+        dl = f.nouveau_projet("16:9").assistant_creation(None)
+        dl.genre, dl.seq = "video", seq
+        dl._remplir_cartes()
+        dl._remplir_plans()
+        dl.t_plans.item(0, 1).setText("Directrice, Amie, Maxime, Hotesse")
+        dl.t_plans.item(0, 4).setText("Directrice, Amie, Maxime, Hotesse") if dl.t_plans.item(0, 4) else \
+            dl.t_plans.setItem(0, 4, D.QTableWidgetItem("Directrice, Amie, Maxime, Hotesse"))
+        dl._lire()
+        self.assertEqual(len(dl.seq["plans"][0]["visages"]), 4)
+        self.assertNotIn("back to the camera", Q.consigne(dl.seq, dl.seq["plans"][0], params, False))
+        dl.close()

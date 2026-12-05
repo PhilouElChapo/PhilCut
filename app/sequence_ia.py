@@ -192,14 +192,64 @@ def fusionner(seq, r):
 
 
 # ------------------------------------------------------------------ consignes (anglais, sans aucun nom de célébrité)
+_TRADUCTIONS = {}
+CONSIGNE_TRADUIRE = ("Translate this French description for an image or video generation model into natural, fluent English. "
+                     "Keep every detail, names as they are, the same order; no comment, no quotes, only the translation.")
+
+
+def _fichier_traductions():
+    from .config import dossier_donnees
+    return os.path.join(dossier_donnees(), "traductions_consignes.json")
+
+
+def _anglais_par_ia(texte):
+    """1.4.50 (Philippe, 05/12 22h15 : « regarde la consigne et le franglais que ça donne » : « grande aire of béton gris sous
+    a sky couvert… ») : le service gratuit de traduction a une limite par jour ; passé elle, le dictionnaire traduisait mot à
+    mot et le moteur vidéo recevait du franglais. Avec une clef Claude ou Gemini, l'IA traduit la phrase entière (quelques
+    dixièmes de centime), une fois : la traduction est gardée sur ce poste. Sans clef : "" (le dictionnaire reste)."""
+    cle = texte.strip()
+    if cle in _TRADUCTIONS:
+        return _TRADUCTIONS[cle]
+    try:
+        if not _TRADUCTIONS:
+            with open(_fichier_traductions(), encoding="utf-8") as f:
+                _TRADUCTIONS.update(json.load(f))
+            if cle in _TRADUCTIONS:
+                return _TRADUCTIONS[cle]
+    except Exception:                                # noqa: BLE001
+        pass
+    if os.environ.get("PHILCUT_SANS_RESEAU") and not os.environ.get("PHILCUT_TRADUIRE_IA"):
+        return ""                                    # tests : rien ne part
+    from . import projet, ia
+    params = getattr(projet, "PARAMS", None) or {}
+    if not ia.moteurs(params):
+        return ""
+    try:
+        t = (ia.demander(params, CONSIGNE_TRADUIRE, cle, max_jetons=800) or "").strip().strip('"')
+    except Exception:                                # noqa: BLE001 : sans réponse, le dictionnaire reste
+        return ""
+    if not t:
+        return ""
+    _TRADUCTIONS[cle] = t
+    try:
+        with open(_fichier_traductions(), "w", encoding="utf-8") as f:
+            json.dump(_TRADUCTIONS, f, ensure_ascii=False)
+    except Exception:                                # noqa: BLE001
+        pass
+    return t
+
+
 def _anglais(texte, traduire):
     if not traduire or not texte:
         return texte
     try:
         from .traduction_recherche import phrase_en_anglais
-        return phrase_en_anglais(texte)[0] or texte
-    except Exception:
-        return texte
+        t, comment, manque = phrase_en_anglais(texte)
+    except Exception:                                # noqa: BLE001
+        t, comment, manque = texte, "", ["?"]
+    if comment == "deja" or (comment == "service" and not manque):
+        return t or texte
+    return _anglais_par_ia(texte) or t or texte
 
 
 def jeu_du_style(style, params=None):
