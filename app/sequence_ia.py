@@ -302,9 +302,8 @@ def moteur_grok(seq, params=None):
 def consigne_grok(seq, pl, params=None, traduire=True):
     """1.4.54 (Philippe, 06/12, essais de la marina et conseils de Grok : « ne réécris pas trop le visage dans le prompt, laisse
     les références faire le travail » ; un manteau écrit contre un pull sur l'image : l'image gagne, ou le texte abîme le
-    visage) : la consigne pour Grok tient en quelques phrases. La scène est celle de la première image ; une personne qui a
-    ses images jointes n'est plus décrite (son visage, sa tenue viennent des images) ; seul qui n'en a aucune garde sa
-    description ; tout est dit par l'affirmative."""
+    visage) : la consigne pour Grok tient en quelques phrases. La scène est celle de la première image ; chaque personne
+    garde sa description (1.4.55) ; tout est dit par l'affirmative."""
     rangs = {p["nom"].lower(): i for i, p in enumerate(seq["personnages"])}
     lettre = lambda n: f"Character {chr(65 + rangs[n.lower()])}"          # noqa: E731
     i = seq["plans"].index(pl) if pl in seq["plans"] else 0
@@ -317,10 +316,12 @@ def consigne_grok(seq, pl, params=None, traduire=True):
         li = lieu_du_plan(seq, pl)
         if li:
             morceaux.append("Setting: " + _anglais(li.get("description") or li["nom"], traduire) + ".")
-    avec_images = {x["label"] for x in references_proposees(seq, pl, avec_image=depart)}
+    # 1.4.55 (Philippe, 06/12 12h54 : « on envoie les images, mais la description doit être dans le prompt sinon on a un
+    # souci ») : chaque personne du plan garde sa description (texte et images disent la même chose : la vérification des
+    # fiches y veille avant de payer)
     for n in pl.get("personnages") or []:
         p = next((x for x in seq["personnages"] if x["nom"].lower() == n.lower()), None)
-        if p and lettre(p["nom"]) not in avec_images:
+        if p:
             morceaux.append(fiche_personnage(dict(p, _rang=rangs[p["nom"].lower()]), params, traduire).rstrip(".") + ".")
     action = pl.get("action", "")
     for n, k in rangs.items():

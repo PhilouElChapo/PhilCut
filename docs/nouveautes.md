@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.54 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.55 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.55 (Philippe, 06/12 12h54)
+- Consigne Grok : la description de chaque personne revient dans le texte, a cote de ses images (les deux disent la meme chose ; la verification des fiches y veille avant de payer).
+- Plans jusqu'a 12 s sans question ; au-dela, une ligne dans la barre du bas.
+- Quand des personnes entrent dans le plan a fabriquer, PhilCut propose de les placer d'abord sur l'image de depart (cadrage deja ecrit, environ 0,04 $) : on regarde l'image, puis « Fabriquer » ; « Non » fabrique tout de suite. Une seule proposition par plan.
 
 ### 1.4.54 (Philippe, 06/12 : « nos decouvertes sur Grok doivent etre integrees a notre fabrication IA »)
 - Assistant pas a pas avec Grok : la consigne tient en quelques phrases. La scene est celle de la premiere image ; une personne qui a ses images jointes n'est plus decrite par le texte (son visage et sa tenue viennent des images ; le texte qui les contredisait les abimait) ; seule une personne sans image garde sa description ; tout est dit par l'affirmative. Les images d'une meme personne sont dites ensemble (« <IMAGE_1> and <IMAGE_2> show Character C »).

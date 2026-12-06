@@ -4056,27 +4056,62 @@ class DialogueAssistant(QDialog):
         return True
 
     def _duree_grok_ok(self):
-        """1.4.54 (conseil de Grok, 06/12 : « garde la vidéo courte, 6 à 8 secondes : moins de dérive ») : avec Grok, un plan
-        de plus de 8 s où l'on voit des personnes est signalé une fois ; l'utilisateur décide."""
-        if not (PAP.actif(self.seq) and Q.moteur_grok(self.seq, self.params)):
+        """1.4.55 (Philippe, 06/12 12h54 : « 8 s ok mais 12 s est tout à fait envisageable ») : rien à demander jusqu'à 12 s ;
+        au-delà (Grok va jusqu'à 15 s), une ligne dans la barre, sans arrêter."""
+        if PAP.actif(self.seq) and Q.moteur_grok(self.seq, self.params):
+            i = PAP.etape(self.seq).get("plan", 0)
+            if 0 <= i < len(self.seq["plans"]) and int(self.seq["plans"][i].get("duree") or 0) > 12:
+                self.etat.setText(_("Plan de plus de 12 s : si les visages dérivent, coupez-le en deux."))
+        return True
+
+    def _entrees_ok(self):
+        """1.4.55 (« prévois les cas pour avancer en automatique et simple ») : quand des personnes entrent dans le plan sans
+        être sur son image de départ, PhilCut propose de les y placer d'abord (cadrage déjà écrit, environ 0,04 $) : on
+        regarde l'image, puis on fabrique. True : on fabrique tout de suite."""
+        if not PAP.actif(self.seq):
             return True
-        i = PAP.etape(self.seq).get("plan", 0)
-        if not 0 <= i < len(self.seq["plans"]):
+        e = PAP.etape(self.seq)
+        i = e.get("plan", 0)
+        if e.get("quoi") != "fabriquer" or i <= 0 or not 0 <= i < len(self.seq["plans"]):
             return True
         pl = self.seq["plans"][i]
-        gens = [n for n in Q.visibles(self.seq, pl) if any(p["nom"].lower() == n.lower() and p.get("genre") != "objet"
-                                                         for p in self.seq["personnages"])]
-        if int(pl.get("duree") or 0) <= 8 or not gens or pl.get("duree_vue"):
+        entrent = PAP.revenants(self.seq, i)
+        if not entrent or pl.get("cadrage_depart") or pl.get("entrees_vues"):
             return True
-        essai = getattr(self, "_test_duree", None)
+        essai = getattr(self, "_test_entrees", None)
         if essai is None and os.environ.get("PHILCUT_TESTS"):
             return True
-        pl["duree_vue"] = True
-        oui = essai if essai is not None else QMessageBox.question(self, _("Plan long pour Grok"), _(
-            "Le plan {i} dure {d} s. Grok garde mieux les visages sur 6 à 8 s : au-delà, les personnes dérivent plus souvent. "
-            "Fabriquer quand même en {d} s ? (Non : changez la durée à l'étape « 3. Les plans », ou coupez le plan en deux.)",
-            i=i + 1, d=int(pl["duree"])), QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) == QMessageBox.Yes
-        return bool(oui)
+        pl["entrees_vues"] = True
+        Q.enregistrer(self.seq)
+        tous = ", ".join(Q.visibles(self.seq, pl))
+        cadrage = _("{c} : {t}, tous visibles, de face ou de trois quarts",
+                    c=(pl.get("camera") or "").rstrip(" ,.") or _("Plan moyen"), t=tous)
+        if essai is None:
+            r = QMessageBox.question(self, _("Personnes qui entrent"), _(
+                "Au plan {i}, {n} entre(nt) dans l'image. Les placer d'abord sur l'image de départ, d'après leur fiche et leur "
+                "gros plan (environ {p}) ? Vous regardez l'image, puis « Fabriquer ». Cadrage proposé : « {c} ».\n\nNon : "
+                "fabriquer tout de suite, le moteur les fera entrer.", i=i + 1, n=", ".join(entrent), p=A.argent(A.PRIX_IMAGE),
+                c=cadrage), QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel, QMessageBox.Yes)
+            if r == QMessageBox.Cancel:
+                pl.pop("entrees_vues", None)
+                return False
+            essai = r == QMessageBox.Yes
+        if not essai:
+            return True
+        seq = copy.deepcopy(self.seq)
+
+        def fin(res, _e):
+            if not res:
+                return
+            self.seq["plans"][i] = res["plans"][i]
+            A.depenser(self.seq, _("Image de départ recadrée"), A.PRIX_IMAGE)
+            Q.enregistrer(self.seq)
+            self._maj()
+            self.etat.setText(_("Nouveau départ du plan {i} avec tout le monde : regardez-le (cliquez-le pour l'agrandir), puis "
+                                "« Fabriquer le plan {i} ». S'il ne va pas : « Cadrage du départ… ».", i=i + 1))
+        self._lancer(lambda _t: (PAP.recadrer(seq, i, self.params, cadrage), seq)[1],
+                     _("Nouveau cadrage du départ du plan {i}", i=i + 1), fin)
+        return False
 
     def _limite_personnes_ok(self):
         """1.4.51 (Philippe, 03/12 22h46 : « le moteur ne recevrait que 3 personnes or on en a 4 » : Kling O3 avait remplacé
@@ -4143,6 +4178,8 @@ class DialogueAssistant(QDialog):
         if not self._limite_personnes_ok():
             return
         if not self._duree_grok_ok():
+            return
+        if not self._entrees_ok():
             return
         if self._comparer_fiches():
             return

@@ -42,13 +42,13 @@ class TestConsigneCourte(unittest.TestCase):
         seq = _seq(self.d)
         c = Q.consigne(seq, seq["plans"][1], self.params, traduire=False)
         self.assertIn("Animate the exact scene of the first frame", c)
-        self.assertNotIn("poivre et sel", c, "Maxime a ses images : son visage n'est plus décrit")
-        self.assertNotIn("fourrure", c)
-        self.assertIn("gilet jaune", c, "sans image, la description reste")
+        self.assertIn("poivre et sel", c, "1.4.55 : la description reste avec les images (Philippe, 06/12 12h54)")
+        self.assertIn("fourrure", c)
+        self.assertIn("gilet jaune", c)
         self.assertIn("Character A, Character B face the camera", c)
         for mot in (" no ", "never", "Nobody", "not "):
             self.assertNotIn(mot, c, "tout par l'affirmative")
-        self.assertLess(len(c), 700)
+        self.assertLess(len(c), 900)
 
     def test_autre_moteur_inchange(self):
         seq = _seq(self.d, "kling-o3-ref")
@@ -98,6 +98,32 @@ class TestConsigneCourte(unittest.TestCase):
         self.assertIn(seq["personnages"][1]["gros_plans"][0], vus["images"][:3], "le visage de Maxime, qui entre, d'abord")
         self.assertIn("character b", vus["consigne"].lower())
         self.assertEqual(seq["plans"][1]["instants"][0]["t"], 5)
+
+
+class TestEntrees(unittest.TestCase):
+    def test_propose_et_compose_le_cadrage(self):
+        import sys
+        sys.path.insert(0, os.path.dirname(__file__))
+        from test_banc_assistant import TestGrokDansLAssistant
+        dl = TestGrokDansLAssistant._dl(self, "grok-15-ref")
+        seq = dl.seq
+        seq["personnages"].append({"nom": "Maxime", "genre": "personne", "description": "pilote"})
+        seq["plans"][0]["personnages"] = [seq["personnages"][0]["nom"]]
+        seq["plans"][1]["personnages"] = [seq["personnages"][0]["nom"], "Maxime"]
+        seq["pas_a_pas"] = True
+        anc = P.recadrer
+        vus = []
+        P.recadrer = lambda s, i, params, c: vus.append(c) or "x.png"
+        self.addCleanup(lambda: setattr(P, "recadrer", anc))
+        P.etape = (lambda f: (lambda s: {"quoi": "fabriquer", "plan": 1}))(P.etape)
+        self.addCleanup(lambda: __import__("importlib").reload(P))
+        dl._test_entrees = True
+        self.assertFalse(dl._entrees_ok(), "on s'arrête pour regarder l'image")
+        TestGrokDansLAssistant._attendre(self, dl)
+        self.assertEqual(len(vus), 1)
+        self.assertIn("Maxime", vus[0])
+        self.assertTrue(dl._entrees_ok(), "une seule proposition par plan")
+        dl.close()
 
 
 if __name__ == "__main__":
