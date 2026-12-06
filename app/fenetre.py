@@ -375,6 +375,20 @@ class Fenetre(QMainWindow):
             self.menu_recents.addAction(("☁ " + o.get("lieu", "") + " — " if o else "") + os.path.basename(p), lambda p=p: self.ouvrir(p))
 
     # ---------------------------------------------------------------- projets et onglets
+    def labo_grok(self):
+        """1.4.53 : le Labo Grok (essais de vidéo à la main)."""
+        from .dialogues_labo_grok import DialogueLaboGrok
+        d = getattr(self, "_labo_grok", None)
+        try:
+            if d is not None:
+                d.show()
+                d.raise_()
+                return
+        except RuntimeError:
+            pass
+        self._labo_grok = DialogueLaboGrok(self, self.params)
+        self._labo_grok.show()
+
     def editeur_courant(self):
         w = self.onglets.currentWidget()
         return w if isinstance(w, Editeur) else None
@@ -1074,6 +1088,10 @@ class Fenetre(QMainWindow):
                       "vous fait valider carte par carte, prépare les images, fabrique, relit chaque plan ; budget affiché. Pour "
                       "continuer un rush, créer une scène, ou une musique."),
                     quand(lambda e: e.assistant_creation())),
+                ent(icone("ia"), _("Labo Grok : essayer une vidéo à la main…"),
+                    _("Image de départ, instants clés, références nommées, consigne courte : vous voyez exactement ce qui part "
+                      "chez Grok (votre clef xAI, prix annoncé). Pour essayer une idée et comparer les essais."),
+                    self.labo_grok),
                 ent(None, _("Effet IA sur le film (dessin animé, ralenti, agrandir, photo 3D…)…"),
                     _("A partir d'une image ou d'une partie du film, sur ce poste, gratuitement."), quand(lambda e: e.atelier_ia("video"))),
                 ent(None, _("Histoire en plusieurs plans (Séquence IA)…"),

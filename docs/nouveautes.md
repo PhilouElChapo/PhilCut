@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.52 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.53 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.53 (Philippe, 06/12 : « une interface rapide pour tester et envoyer a Grok, de la on ameliore PhilCut »)
+- Fabrique IA › Video › « Labo Grok : essayer une video a la main… » : image de depart (epinglee, <IMAGE_0>), jusqu'a 4 instants cles (une image a un moment precis : la rencontre), derniere image, references nommees par role (personne, tenue, lieu, objet, style), numerotees par PhilCut dans la consigne ; consigne courte ecrite en francais et traduite, modifiable ; prix annonce, case d'accord ; « Composer une image cle… » (Gemini ou Grok Imagine Image, environ 0,04 $) ; essais gardes et repris pour comparer ; « Mettre dans le projet ». Avec son guide.
 
 ### 1.4.52 (choix de Philippe, 05/12 23h10)
 - Images de depart plus fideles : avec un modele d'image Gemini recent, 8 images de reference partent au lieu de 4 (l'image d'avant, la fiche et le gros plan de chaque personne qui entre, le gros plan des autres, le lieu).

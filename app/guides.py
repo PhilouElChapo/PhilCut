@@ -193,6 +193,25 @@ def _guides_integres():
                          "puis « Enregistrer ».")},
              {"texte": _("Dans l'assistant, sur chaque carte : « Dans ma bibliothèque », et « Tenue dans cette scène ».")},
          ]},
+        {"id": "labo_grok", "etat": "ok",
+         "titre": _("Essayer une vidéo Grok à la main (Labo Grok) : image de départ, instants clés, références nommées"),
+         "mots": "grok xai labo essai video reference image cle keyframe instant rencontre ressemblance visage depart",
+         "intro": _("Le Labo Grok envoie à Grok exactement ce que vous voyez : utile pour essayer une idée, comprendre une "
+                    "dérive et comparer des essais. Avec une image de départ, elle est <IMAGE_0> ; les références suivent "
+                    "(<IMAGE_1>, <IMAGE_2>…) et PhilCut les nomme lui-même dans la consigne."),
+         "etapes": [
+             {"texte": _("Fabrique IA › Vidéo › « Labo Grok : essayer une vidéo à la main… »."),
+              "montrer": {"menu": [_("Fa&brique IA"), _("Vidéo"), _("Labo Grok : essayer une vidéo à la main…")]},
+              "fait": "fenetre:DialogueLaboGrok"},
+             {"texte": _("Image de départ : « Choisir… ». Références : « Ajouter des images… », 2 à 4 photos nettes par "
+                         "personne ; rôle « Personne » et le même nom pour les photos d'une même personne ; cochez l'accord.")},
+             {"texte": _("Pour un moment précis (la rencontre) : « Composer une image clé… », décrivez-la, regardez l'image "
+                         "(environ 0,04 $), puis réglez son instant (par exemple 5 s sur 8).")},
+             {"texte": _("« Ce qui se passe » : deux ou trois phrases, sans décrire les visages et sans contredire l'image "
+                         "de départ ; « Écrire la consigne anglaise », relisez.")},
+             {"texte": _("« Générer » (prix annoncé). « Essais précédents » › « Reprendre » : changez une seule chose, "
+                         "regénérez, comparez.")},
+         ]},
         {"id": "bibliotheque_toute_faite", "etat": "ok",
          "titre": _("Prendre une description toute faite (tenue, lieu, véhicule, avion, personnage type) ou composer une tenue"),
          "mots": "toute faite pret catalogue prompt description tenue vetement chaussures chapeau matiere lieu piscine plage "
