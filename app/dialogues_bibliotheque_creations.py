@@ -116,6 +116,26 @@ def choisir_images(parent, titre, sources, texte, maximum=4):
     return coches() if d.exec() == QDialog.Accepted else []
 
 
+def en_grille(h, colonnes=3):
+    """1.4.57 (Philippe, 06/12 21h36 : « quand tu ouvres la fenêtre, la taille des boutons n'est pas bonne ») : les boutons
+    d'une rangée sur une grille de largeur égale, à la ligne quand il le faut (avant : coupés au bord du volet)."""
+    from PySide6.QtWidgets import QGridLayout, QSizePolicy
+    g = QGridLayout()
+    k = 0
+    while h.count():
+        it = h.takeAt(0)
+        w = it.widget()
+        if w is None:
+            continue
+        w.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        w.setMinimumWidth(0)
+        g.addWidget(w, k // colonnes, k % colonnes)
+        k += 1
+    for c in range(colonnes):
+        g.setColumnStretch(c, 1)
+    return g
+
+
 class DialogueBibliothequeCreations(QDialog):
     def __init__(self, ed):
         super().__init__(ed)
@@ -464,12 +484,7 @@ class DialogueBibliothequeCreations(QDialog):
             h.addWidget(b)
         # 1.4.18 (Philippe, 01/12 : « Chercher en… », « Garder son timbre… » rognés) : les boutons vont à la ligne,
         # trois par ligne, au lieu de déborder de la fenêtre
-        boutons = [h.itemAt(k).widget() for k in range(h.count()) if h.itemAt(k).widget() is not None]
-        g = QGridLayout()
-        for k, b in enumerate(boutons):
-            h.removeWidget(b)
-            g.addWidget(b, k // 3, k % 3)
-        self.v_detail.addLayout(g)
+        self.v_detail.addLayout(en_grille(h, 2))      # 1.4.57 : deux par ligne, largeur égale (encore rognés à trois)
         self.v_detail.addStretch(1)
 
     @staticmethod
@@ -822,8 +837,7 @@ class DialogueBibliothequeCreations(QDialog):
                         "l'encadrez. Recommencez avec d'autres rushes pour d'autres angles."))
         br.clicked.connect(self.photo_ligne_rouge)
         h.addWidget(br)
-        h.addStretch(1)
-        self.v_detail.addLayout(h)
+        self.v_detail.addLayout(en_grille(h, 2))
 
     def choisir_vignette(self, role):
         """1.1.7 : la photo cliquée devient la vignette de l'entrée (liste, choix depuis les autres fenêtres)."""

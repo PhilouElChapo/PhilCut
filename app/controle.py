@@ -45,7 +45,9 @@ def controler(seq):
             if p.get("planche") and os.path.exists(p["planche"]) and not Q._tenue_de_la_fiche(p):
                 out.append(_r(i, _("La fiche de « {p} » n'a pas la tenue choisie.", p=nom),
                               _("« Préparer les images » la refait avec cette tenue."), grave=False))
-        if len(pl.get("visages") or []) > 2:
+        # 1.4.57 (tarmac, 06/12 21h57 : quatre visages demandés, bloqués avant de payer) : la limite de deux vaut pour les
+        # moteurs qui mélangent les visages au-delà (Kling) ; Grok reçoit chacun avec ses images
+        if len(pl.get("visages") or []) > 2 and not Q.moteur_grok(seq):
             out.append(_r(i, _("Plus de deux visages de face au plan {n}.", n=n), _("Gardez-en deux au plus.")))
         if seq.get("lieux") and not pl.get("coupe") and Q.lieu_du_plan(seq, pl) is None:
             out.append(_r(i, _("Le plan {n} n'a pas de lieu reconnu : son décor serait inventé.", n=n),

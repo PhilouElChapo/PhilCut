@@ -154,20 +154,48 @@ def dernieres_images(video, dossier, prefixe, n=N_IMAGES, fenetre=FENETRE):
     n = max(1, min(n, m))
     choix = sorted({round((m - 1) * k / (n - 1)) for k in range(n)}) if n > 1 else [m - 1]
     out, marque = [], int(time.time() * 1000) % 10 ** 9
+    pas = max(1, int(round(cad * 0.25)))
     for rang, j in enumerate(choix):
+        # 1.4.57 (tarmac, 06/12 22h02 : la main restait tendue sur l'image de fin) : ce qui bouge encore autour de l'image
+        bouge = ecart_images(os.path.join(tmp, images[max(0, j - pas)]), os.path.join(tmp, images[j])) if j >= 1 else 0.0
         dest = os.path.join(dossier, f"{prefixe}_fin_{marque}_{rang + 1}.png")
         shutil.move(os.path.join(tmp, images[j]), dest)
-        out.append({"image": dest, "t": max(0.2, duree - (m - 1 - j) / cad), "derniere": j == m - 1, "nettete": nettete(dest)})
+        out.append({"image": dest, "t": max(0.2, duree - (m - 1 - j) / cad), "derniere": j == m - 1, "nettete": nettete(dest),
+                    "bouge": bouge})
     shutil.rmtree(tmp, ignore_errors=True)
     return out
+
+
+SEUIL_BOUGE = 0.035
+
+
+def ecart_images(a, b):
+    """Écart moyen (0 à 1) entre deux images, en petit et en gris : au-dessus de SEUIL_BOUGE, un geste est en cours."""
+    from PySide6.QtCore import Qt as _Qt
+    from PySide6.QtGui import QImage
+    ia, ib = QImage(a), QImage(b)
+    if ia.isNull() or ib.isNull():
+        return 0.0
+    ia = ia.scaled(64, 36, _Qt.IgnoreAspectRatio, _Qt.SmoothTransformation).convertToFormat(QImage.Format_Grayscale8)
+    ib = ib.scaled(64, 36, _Qt.IgnoreAspectRatio, _Qt.SmoothTransformation).convertToFormat(QImage.Format_Grayscale8)
+    tot = 0
+    for y in range(36):
+        for x in range(64):
+            tot += abs(ia.pixelColor(x, y).value() - ib.pixelColor(x, y).value())
+    return round(tot / (64 * 36 * 255.0), 4)
+
+
+def bouge(c):
+    return float(c.get("bouge") or 0) > SEUIL_BOUGE
 
 
 def conseillee(candidates):
     """L'indice de l'image conseillée : la plus nette ; à netteté voisine, la plus proche de la fin."""
     if not candidates:
         return -1
-    mx = max(c["nettete"] for c in candidates)
-    return max(k for k, c in enumerate(candidates) if c["nettete"] >= 0.92 * mx)
+    calmes = [k for k, c in enumerate(candidates) if not bouge(c)] or list(range(len(candidates)))   # 1.4.57
+    mx = max(candidates[k]["nettete"] for k in calmes)
+    return max(k for k in calmes if candidates[k]["nettete"] >= 0.92 * mx)
 
 
 def ce_qu_on_cherche(seq, i):
@@ -176,8 +204,10 @@ def ce_qu_on_cherche(seq, i):
     lignes = []
     if i + 1 < len(plans):
         s = plans[i + 1]
+        # 1.4.57 (tarmac, 06/12 22h07 : la fenêtre annonçait un gros plan de mains, ancien état prévu, au lieu du plan 3) :
+        # c'est le texte du plan suivant, tel qu'il est maintenant, qui est montré
         lignes.append(_("Cette image sera la toute première du plan {n} : « {a} »", n=i + 2,
-                        a=(s.get("etat_depart") or s.get("action") or "").strip()))
+                        a=(s.get("action") or s.get("etat_depart") or "").strip()))
     else:
         lignes.append(_("Cette image sera la dernière de la séquence."))
     lignes += [_("Choisissez celle où :"),
@@ -701,3 +731,46 @@ def ou_levres(params):
     if not LV.local_manque():
         return "local"
     return "cloud" if LV.clef(params) else ""
+
+
+# ------------------------------------------------------------------ 1.4.57 : le conseiller
+def conseil(seq, params=None):
+    """1.4.57 (Philippe, 06/12 22h09 : « si on ne discutait pas, comment j'aurais fait pour trouver les bonnes actions ») :
+    le bouton conseillé pour avancer, avec sa raison, d'après les règles trouvées au tarmac. Rend
+    {"bouton": "garder" | "cadrage" | "prolonger" | "fabriquer" | "question" | "", "raison": "..."}.
+    "question" : PhilCut ne peut pas savoir seul ; la réponse (pl["suite"] = "continue" / "change") décide."""
+    from . import sequence_ia as Q
+    plans = seq.get("plans") or []
+    if not actif(seq) or not plans:
+        return {"bouton": "", "raison": ""}
+    e = etape(seq)
+    i = e.get("plan", 0)
+    if e.get("quoi") == "regarder":
+        return {"bouton": "garder", "raison": _("Si le plan vous convient, gardez-le en choisissant une image de fin où personne "
+                                                "ne bouge ; un défaut à la fin : coupez avant (« Fin ici ] »).")}
+    if e.get("quoi") != "fabriquer" or not 0 <= i < len(plans):
+        return {"bouton": "", "raison": ""}
+    pl = plans[i]
+    if i == 0:
+        return {"bouton": "fabriquer", "raison": _("Premier plan : il part de l'image de départ.")}
+    entrent = revenants(seq, i)
+    if entrent and not pl.get("cadrage_depart"):
+        return {"bouton": "cadrage", "raison": _("{n} entre(nt) dans ce plan : placez-le d'abord sur l'image de départ (moins de "
+                                                 "dérive des visages), regardez l'image, puis fabriquez.", n=", ".join(entrent))}
+    if pl.get("cadrage_depart") or pl.get("instants"):
+        return {"bouton": "fabriquer", "raison": _("L'image de départ est prête : fabriquez avec les images jointes.")}
+    grok = Q.moteur_grok(seq, params)
+    av = plans[i - 1]
+    if not grok or not (av.get("fichier") and os.path.exists(av["fichier"])):
+        return {"bouton": "fabriquer", "raison": _("Le plan repart de la dernière image du plan {p}, avec les images jointes.",
+                                                   p=i)}
+    suite = pl.get("suite")
+    if suite == "continue":
+        return {"bouton": "prolonger", "raison": _("Mêmes personnes, le geste continue et tout ce qu'il faut se voit déjà : "
+                                                   "« Prolonger » enchaîne sans saut au raccord.")}
+    if suite == "change":
+        return {"bouton": "cadrage", "raison": _("Nouvel angle ou nouvel élément (une porte, un escalier…) : « Cadrage du "
+                                                 "départ… » le montre d'abord, puis « Fabriquer ».")}
+    return {"bouton": "question", "raison": _("Au plan {n}, la scène continue-t-elle telle quelle (mêmes personnes, et tout ce "
+                                              "dont le plan a besoin se voit déjà sur la dernière image), ou faut-il montrer autre "
+                                              "chose (un autre angle, la porte, l'escalier…) ?", n=i + 1)}

@@ -624,7 +624,7 @@ class DialogueFinDePlan(QDialog):
             vg.clic.connect(lambda ch: agrandir(self, ch))
             g.addWidget(vg, 0, k)
             nom = _("Image {k}", k=k + 1) + (" : " + _("la toute dernière") if c.get("derniere") else "") \
-                + ("  ★ " + _("la plus nette") if k == conseil else "")
+                + ("  ★ " + _("conseillée") if k == conseil else "") + ("  ⚠ " + _("ça bouge encore") if PAP.bouge(c) else "")
             r = QRadioButton(nom)
             r.setChecked(k == conseil)
             self.groupe.addButton(r, k)
@@ -632,6 +632,14 @@ class DialogueFinDePlan(QDialog):
         v.addLayout(g)
         v.addWidget(aide(_("Cliquez une image pour l'agrandir. La vidéo du plan {n} s'arrêtera exactement sur l'image choisie.",
                            n=i + 1)))
+        if candidates and all(PAP.bouge(c) for c in candidates):
+            # 1.4.57 (tarmac : la main restait tendue) : aucune image calme à la fin ; on le dit et on dit quoi faire
+            lw = QLabel("⚠ " + _("Ça bouge encore à la fin du plan {n} : un geste n'est pas fini. Coupez plus tôt (curseur de "
+                                 "l'aperçu, « Fin ici ] », puis « Garder ce plan… »), ou commencez le texte du plan {s} par la "
+                                 "fin de ce geste.", n=i + 1, s=i + 2))
+            lw.setWordWrap(True)
+            lw.setStyleSheet("color:#ffcc4d")
+            v.addWidget(lw)
         prevu = (seq["plans"][i + 1].get("camera") or "").strip()
         t = _("Le plan {s} est filmé autrement (de face, de plus près, d'un autre angle) ? Ecrivez son cadrage : son image de "
               "départ sera recomposée à partir de l'image choisie, même décor et même tenue (Gemini, environ 0,04 $). "
@@ -1431,6 +1439,22 @@ class DialogueAssistant(QDialog):
         v.addLayout(h)
         choisie = next((x for x in entrees if x["id"] == e.get("biblio")), None)
         if choisie:
+            # 1.4.57 : la carte a gardé une copie ; si la bibliothèque a changé depuis, on le voit et on la reprend d'un clic
+            desc_b = (choisie.get("description") or "").strip()
+            if desc_b and desc_b != (e.get("description") or "").strip():
+                hr = QHBoxLayout()
+                lr = self._aide(_("La bibliothèque a une autre description (changée depuis)."))
+                hr.addWidget(lr, 1)
+                br = QPushButton(_("↻ Reprendre de la bibliothèque"))
+
+                def reprendre(_c=False, x=choisie):
+                    B.vers_carte(x, e)
+                    carte.mettre_description(e.get("description", ""))
+                    carte.rafraichir()
+                    self._maj_cadres()
+                br.clicked.connect(reprendre)
+                hr.addWidget(br)
+                v.addLayout(hr)
             hh = QHBoxLayout()
             if B.apercu(choisie):
                 hh.addWidget(Vignette(B.apercu(choisie), 110))
@@ -2036,6 +2060,20 @@ class DialogueAssistant(QDialog):
         self.l_etape.setWordWrap(True)
         self.l_etape.setStyleSheet("color:#ffcc4d")
         vp.addWidget(self.l_etape)
+        # 1.4.57 : le conseiller (bouton conseillé et sa raison, ou une question simple)
+        hc = QHBoxLayout()
+        self.l_conseil = QLabel("")
+        self.l_conseil.setWordWrap(True)
+        self.l_conseil.setStyleSheet("color:#b9a6ff")
+        hc.addWidget(self.l_conseil, 1)
+        self.b_suite_oui = QPushButton(_("La scène continue"))
+        self.b_suite_oui.clicked.connect(lambda: self._repondre_suite("continue"))
+        self.b_suite_non = QPushButton(_("Il faut montrer autre chose"))
+        self.b_suite_non.clicked.connect(lambda: self._repondre_suite("change"))
+        for b in (self.b_suite_oui, self.b_suite_non):
+            b.hide()
+            hc.addWidget(b)
+        vp.addLayout(hc)
         hb = QHBoxLayout()
         self.b_fab_pas = QPushButton("")
         self.b_fab_pas.setStyleSheet("font-weight:bold")
@@ -2350,6 +2388,32 @@ class DialogueAssistant(QDialog):
         else:
             self.l_budget.setText("")
 
+    def _maj_conseil(self, calc=False):
+        """1.4.57 : le conseiller — un bouton mis en avant, sa raison ; une question quand PhilCut ne peut pas savoir."""
+        if not hasattr(self, "l_conseil"):
+            return
+        boutons = {"garder": self.b_garder, "cadrage": self.b_cadrage, "prolonger": self.b_prolonger,
+                   "fabriquer": self.b_fab_pas}
+        for k, b in boutons.items():
+            b.setStyleSheet("font-weight:bold" if k == "fabriquer" else "")
+        c = PAP.conseil(self.seq, self.params) if not calc else {"bouton": "", "raison": ""}
+        q = c["bouton"] == "question"
+        self.l_conseil.setVisible(bool(c["raison"]))
+        self.l_conseil.setText(("❓ " if q else "★ " + _("Conseillé") + " : ") + c["raison"])
+        self.b_suite_oui.setVisible(q)
+        self.b_suite_non.setVisible(q)
+        b = boutons.get(c["bouton"])
+        if b is not None and b.isVisible():
+            b.setStyleSheet("background:#7c5cff;color:white;font-weight:600")
+
+    def _repondre_suite(self, valeur):
+        e = PAP.etape(self.seq)
+        i = e.get("plan", 0)
+        if 0 <= i < len(self.seq["plans"]):
+            self.seq["plans"][i]["suite"] = valeur
+            Q.enregistrer(self.seq)
+        self._maj_pas()
+
     def _maj_pas(self, calc=False):
         """1.4.26 : la ligne d'étape de la construction pas à pas (page vidéo)."""
         pas = PAP.actif(self.seq) and bool(self.seq.get("plans"))
@@ -2421,6 +2485,7 @@ class DialogueAssistant(QDialog):
                 "Attention : {l} n'est pas dans cette image (absent du plan d'avant) : le moteur l'inventerait. « Faire entrer… » "
                 "l'y ajoute d'après sa fiche, avant la vidéo.", l=", ".join(rev)))
         self.b_qualite.setVisible(any(bool(pl.get("fichier")) for pl in plans))
+        self._maj_conseil(calc)
         self.b_qualite.setEnabled(not calc)
         self.b_reprendre.hide()                          # le bouton du plan à fabriquer est en haut, avec son prix
         self.b_refaire.hide()
@@ -3080,16 +3145,38 @@ class DialogueAssistant(QDialog):
         self.garder_carte(e, p.get("planche", ""))
 
     def corriger_fiche(self, k):
+        """1.4.57 (Philippe, 06/12 : description écrite deux fois, « pour les personnages corriger on n'a pas ») : la description
+        entière, modifiable ; « Reprendre de la bibliothèque » ; texte seul (gratuit) ou fiche refaite (environ 0,04 $)."""
         p = self.seq["personnages"][k]
-        texte, ok = self._precision(_("Corriger « {n} »", n=p["nom"]), _("Ce qu'il faut changer (ex. : plus âgé, cheveux gris, casquette) ; "
-                                                                        "environ 0,04 $ :"))
-        if not ok or not texte.strip():
+        essai = getattr(self, "_test_corriger", None)
+        if essai is not None:
+            quoi, texte = essai
+        else:
+            quoi, texte = DialogueCorrigerPersonne(self, p, self.params).demander()
+        if quoi == "biblio":
+            if A.reprendre_de_bibliotheque(self.params, p):
+                p.pop("brut", None)
+                Q.enregistrer(self.seq)
+                self._remplir_cartes()
+                self._remplir_images() if self.pages.currentIndex() == P_IMAGES else None
+                self.etat.setText(_("« {n} » repris de la bibliothèque : description, fiche et gros plans.", n=p["nom"]))
+            else:
+                self.etat.setText(_("« {n} » est déjà comme dans la bibliothèque.", n=p["nom"]))
+            return
+        if not quoi or not texte.strip():
+            return
+        if quoi == "texte":
+            p["description"] = p["brut"] = texte.strip()
+            Q.enregistrer(self.seq)
+            self._remplir_cartes()
+            self._remplir_images() if self.pages.currentIndex() == P_IMAGES else None
+            self.etat.setText(_("Description de « {n} » changée (sa fiche reste la même).", n=p["nom"]))
             return
         seq = copy.deepcopy(self.seq)
 
         def travail(_t):
             q = seq["personnages"][k]
-            q["description"] = (q.get("description", "").rstrip(" .;") + " ; " + texte.strip()).strip(" ;")
+            q["description"] = texte.strip()            # 1.4.57 : remplacée, plus ajoutée au bout
             q["brut"] = q["description"]
             q["planche"] = ""
             Q.planche_personnage(seq, q, self.params)
@@ -3708,6 +3795,7 @@ class DialogueAssistant(QDialog):
         if not ok or not texte or texte == pl.get("action"):
             return
         pl["action"] = texte
+        pl.pop("etat_depart", None)                    # 1.4.57 : l'ancien état prévu ne vaut plus
         pl.pop("consigne", None)
         Q.enregistrer(self.seq)
         self._remplir_plans()
@@ -5470,6 +5558,7 @@ class DialogueAssistant(QDialog):
         seq = liste[noms.index(nom)][1]
         self._realisateur_pause = True                  # on reprend : rien ne repart tout seul
         self.reprendre_sequence(seq)
+        self._suivre_bibliotheque()
         faits = [p for p in self.seq["plans"] if p.get("fichier") and os.path.exists(p["fichier"])]
         images = any(p.get("image_fin") and os.path.exists(p["image_fin"]) for p in self.seq["plans"]) or (
             PAP.actif(self.seq) and bool(Q.depart_prevu(self.seq, 0)))
@@ -5481,6 +5570,26 @@ class DialogueAssistant(QDialog):
             self.aller(P_IMAGES)
         self.etat.setText(_("Création reprise : {n} plan(s) déjà fait(s) gardé(s) ; « Fabriquer les plans qui restent » continue.",
                             n=len(faits)))
+
+    def _suivre_bibliotheque(self):
+        """1.4.57 : à la reprise, les personnes changées dans la bibliothèque depuis sont signalées ; une seule question."""
+        chg = [(p, A.change_dans_bibliotheque(self.params, p)) for p in self.seq.get("personnages") or [] if p.get("biblio")]
+        chg = [(p, c) for p, c in chg if c]
+        if not chg:
+            return
+        essai = getattr(self, "_test_suivre", None)
+        if essai is None and os.environ.get("PHILCUT_TESTS"):
+            return
+        oui = essai if essai is not None else QMessageBox.question(self, _("Bibliothèque changée"), _(
+            "Depuis cette création, la bibliothèque a changé pour : {l}. Reprendre ces changements dans la création ? (Les plans "
+            "déjà gardés ne changent pas.)", l=" ; ".join(f"{p['nom']} ({', '.join(c)})" for p, c in chg)),
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) == QMessageBox.Yes
+        if not oui:
+            return
+        for p, _c in chg:
+            A.reprendre_de_bibliotheque(self.params, p)
+        Q.enregistrer(self.seq)
+        self._remplir_cartes()
 
     def _maj_style_visuel(self):
         sv = (getattr(self, "seq", None) or {}).get("style_visuel") or {}
@@ -5603,6 +5712,46 @@ class DialogueFichesContredites(QDialog):
         return self.choix
 
 
+class DialogueCorrigerPersonne(QDialog):
+    """1.4.57 : corriger une personne de la création."""
+
+    def __init__(self, parent, p, params):
+        super().__init__(parent)
+        self.setWindowTitle(_("Corriger « {n} »", n=p["nom"]))
+        self.quoi = ""
+        v = QVBoxLayout(self)
+        v.addWidget(aide(_("La description entière, telle qu'elle part dans les consignes : modifiez-la pour qu'elle dise ce que "
+                           "montre la fiche.")))
+        self.texte = QPlainTextEdit(p.get("description") or "")
+        self.texte.setMinimumHeight(120)
+        v.addWidget(self.texte)
+        change = A.change_dans_bibliotheque(params, p) if p.get("biblio") else []
+        if p.get("biblio"):
+            lb = QLabel(_("Changé dans la bibliothèque depuis : {c}.", c=", ".join(change)) if change else
+                        _("Identique à la bibliothèque."))
+            lb.setWordWrap(True)
+            v.addWidget(lb)
+        h = QHBoxLayout()
+        boutons = []
+        if p.get("biblio"):
+            boutons.append((_("Reprendre de la bibliothèque"), "biblio"))
+        boutons += [(_("Changer le texte seulement (gratuit)"), "texte"),
+                    (_("Refaire la fiche avec ce texte (environ {p})…", p=A.argent(A.PRIX_IMAGE)), "fiche")]
+        for lib, val in boutons:
+            b = QPushButton(lib)
+            b.clicked.connect(lambda _c=False, val=val: (setattr(self, "quoi", val), self.accept()))
+            h.addWidget(b)
+        ba = QPushButton(_("Annuler"))
+        ba.clicked.connect(self.reject)
+        h.addWidget(ba)
+        v.addLayout(h)
+        self.resize(760, 320)
+
+    def demander(self):
+        self.exec()
+        return self.quoi, self.texte.toPlainText()
+
+
 def choisir_creation(parent, noms):
     """1.4.51 (Philippe, 04/12 et 05/12 : « fenêtre mal cadrée pour reprendre une création en cours ») : une liste où chaque
     création tient sur plusieurs lignes, centrée sur la fenêtre et à sa mesure (avant : une liste déroulante aussi large que
@@ -5625,12 +5774,21 @@ def choisir_creation(parent, noms):
     ecran = (parent.screen() if parent is not None else None)
     large = min(900, int((ecran.availableGeometry().width() if ecran else 1024) * 0.8))
     d.resize(large, 360)
+    # 1.4.57 (Philippe, 06/12 21h36 : « fenêtre de reprise toujours pas alignée ») : le centre est pris sur la fenêtre de
+    # premier niveau visible, en coordonnées d'écran (avant : la géométrie d'un widget intérieur, relative à son parent)
     ref = parent
     while ref is not None and not ref.isVisible() and ref.parentWidget() is not None:
-        ref = ref.parentWidget()                         # l'assistant pas encore affiché : la fenêtre de PhilCut
+        ref = ref.parentWidget()
     if ref is not None:
-        g = ref.frameGeometry()
-        d.move(g.center().x() - large // 2, g.center().y() - 180)
+        top = ref.window()
+        centre = top.frameGeometry().center() if top.isVisible() else ref.mapToGlobal(ref.rect().center())
+        if ecran is not None:
+            zone = ecran.availableGeometry()
+            x = min(max(zone.left(), centre.x() - large // 2), zone.right() - large)
+            y = min(max(zone.top(), centre.y() - 180), zone.bottom() - 360)
+        else:
+            x, y = centre.x() - large // 2, centre.y() - 180
+        d.move(x, y)
     if d.exec() != QDialog.Accepted or liste.currentRow() < 0:
         return "", False
     return noms[liste.currentRow()], True

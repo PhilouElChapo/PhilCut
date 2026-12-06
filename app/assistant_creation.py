@@ -690,7 +690,7 @@ def relire_plans(seq):
                 corr["duree"] = 4
             if corr:
                 out.append({"plan": i, "probleme": _("plan de coupe : une seule action, 4 s au moins"), "correction": corr})
-        elif len(pl.get("visages") or []) > 2:
+        elif len(pl.get("visages") or []) > 2 and not Q.moteur_grok(seq):          # 1.4.57 : Grok garde les quatre
             out.append({"plan": i, "probleme": _("plus de deux visages de face"), "correction": {"visages": pl["visages"][:2]}})
     out += _relire_presences(seq)
     out += _relire_coupes_inventees(seq)
@@ -1215,3 +1215,59 @@ def verifier_fiche(params, p):
     r = r if isinstance(r, dict) else {}
     return {"contradictions": [c for c in (r.get("contradictions") or []) if isinstance(c, dict)][:6],
             "description_corrigee": str(r.get("description_corrigee") or "").strip()}
+
+
+# ------------------------------------------------------------------ 1.4.57 : la création suit la bibliothèque
+def entree_biblio(params, p):
+    """L'entrée de la bibliothèque d'où vient la personne (None sinon)."""
+    if not p.get("biblio"):
+        return None
+    from . import bibliotheque_creations as B
+    for g in (p.get("biblio_genre"), "personnage", "objet", "lieu", "musicien"):
+        if g:
+            try:
+                x = B.lire(params, g, p["biblio"])
+            except Exception:                        # noqa: BLE001
+                x = None
+            if x:
+                return x
+    return None
+
+
+def change_dans_bibliotheque(params, p):
+    """Ce qui a changé dans la bibliothèque depuis que la carte l'a pris : [« description », « fiche », « gros plans »]."""
+    x = entree_biblio(params, p)
+    if not x:
+        return []
+    f = x.get("fichiers") or {}
+    out = []
+    if (x.get("description") or "").strip() and (x.get("description") or "").strip() != (p.get("description") or "").strip():
+        out.append(_("description"))
+    if f.get("planche") and os.path.exists(f["planche"]) and f["planche"] != p.get("planche"):
+        out.append(_("fiche"))
+    gp = sorted(v for k, v in f.items() if k.startswith("gros_plan") and os.path.exists(v))
+    if gp and gp != sorted(x for x in (p.get("gros_plans") or []) if x):
+        out.append(_("gros plans"))
+    return out
+
+
+def reprendre_de_bibliotheque(params, p):
+    """1.4.57 (Philippe, 06/12 21h36 : Maxime refait dans la bibliothèque, la création gardait l'ancienne description) :
+    la carte reprend la description, la fiche, les photos et les gros plans de la bibliothèque. True si quelque chose a
+    changé."""
+    from . import bibliotheque_creations as B
+    x = entree_biblio(params, p)
+    if not x:
+        return False
+    e = {"type": "personne" if p.get("genre") != "objet" else "objet"}
+    B.vers_carte(x, e)
+    avant = (p.get("description"), p.get("planche"), tuple(p.get("gros_plans") or []))
+    p["description"] = e.get("description", p.get("description", ""))
+    p["brut"] = p["description"]
+    if e.get("planche") and os.path.exists(e["planche"]):
+        p["planche"] = e["planche"]
+    if e.get("images"):
+        p["images"] = e["images"]
+    if e.get("gros_plans"):
+        p["gros_plans"] = e["gros_plans"]
+    return avant != (p.get("description"), p.get("planche"), tuple(p.get("gros_plans") or []))

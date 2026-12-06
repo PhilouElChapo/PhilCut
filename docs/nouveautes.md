@@ -4,7 +4,16 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.56 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.57 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.57 (les corrections du tarmac, 06/12)
+- Le conseiller du pas a pas : a chaque etape, le bouton conseille est mis en avant, avec sa raison en une ligne (garder, cadrage du depart quand quelqu'un entre, prolonger quand la scene continue, fabriquer). Quand PhilCut ne peut pas savoir seul, une seule question : « La scene continue » ou « Il faut montrer autre chose ».
+- En gardant un plan : les images de fin ou ca bouge encore sont signalees (« ca bouge encore »), l'image conseillee est une image calme ; si toute la fin bouge, PhilCut dit de couper plus tot ou de commencer le plan suivant par la fin du geste. La fenetre montre le vrai texte du plan suivant.
+- Avec Grok, plus de blocage « plus de deux visages de face » quand vous les avez demandes.
+- « Corriger… » une personne : la description entiere, modifiable ; « Reprendre de la bibliotheque », « Changer le texte seulement (gratuit) » ou « Refaire la fiche avec ce texte » (la description n'est plus ajoutee au bout, d'ou le texte en double).
+- La creation suit la bibliotheque : a la reprise, PhilCut propose de reprendre ce qui a change (description, fiche, gros plans) ; sur la carte, « Reprendre de la bibliotheque ».
+- La fenetre « Reprendre une creation en cours » est centree sur la fenetre de PhilCut (coordonnees d'ecran).
+- Bibliotheque : les boutons du volet sur deux colonnes de largeur egale, plus rognes.
 
 ### 1.4.56 (Philippe, 06/12 22h17, tarmac plan 3)
 - Pas a pas : « Une autre prise… » ne relance plus la video aussitot. Le plan revient « a fabriquer » : « Cadrage du depart… », « Instant cle », « Images jointes… » et « Consigne… » sont accessibles, puis « Fabriquer le plan » (prix demande). L'ancienne prise reste dans « Prise ».
