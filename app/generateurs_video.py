@@ -203,7 +203,7 @@ def progression_souple(progression):
 
 
 def generer(params, ident, consigne, sortie, duree=5, format_="16:9", image=None, progression=None, arret=lambda: False, son=False,
-            references=None, image_fin=None, multi=None):
+            references=None, image_fin=None, multi=None, instants=None):
     """son : le moteur fabrique aussi le son et fait parler (un seul réglage, « Répliques » de la Séquence IA) ; sinon, chez
     les moteurs qui le permettent, aucun son n'est fabriqué (PhilCut pose le sien ; Omni en fabrique toujours un, coupé au
     montage).
@@ -229,7 +229,8 @@ def generer(params, ident, consigne, sortie, duree=5, format_="16:9", image=None
                 return generer_omni(k, consigne, sortie, m["repli"], duree, format_, image, m.get("resolution", "720p"), progression, arret)
             raise
     if m["fournisseur"] == "xai":
-        return generer_xai(k, m, consigne, sortie, duree, format_, image, image_fin, references, progression, arret, son)
+        return generer_xai(k, m, consigne, sortie, duree, format_, image, image_fin, references, progression, arret, son,
+                           instants=instants)
     if m["fournisseur"] == "higgsfield":
         return generer_higgsfield(k, m, consigne, sortie, duree, image, progression, arret, format_=format_, son=son)
     if m.get("references"):
@@ -500,18 +501,30 @@ def ranger(texte):
     return re.sub(r"\n{2,}", "\n", texte).strip()
 
 
-def corps_xai(m, consigne, duree, format_, depart=None, fin=None, images=None, son=False):
+def corps_xai(m, consigne, duree, format_, depart=None, fin=None, images=None, son=False, instants=None):
     """La demande à xAI : <IMAGE_0> est l'image de départ, les références suivent à partir de <IMAGE_1>."""
     images = list(images or [])
     d = 1 if depart else 0
-    qui = [f"<IMAGE_{k + d}> is {'the main reference of' if role == 'fiche' else 'another view of'} {nom}"
-           for k, (nom, _u, role) in enumerate(images)]
-    avant = ("; ".join(qui) + ". ") if qui else ""
+    # 1.4.54 (essais de la marina, 06/12) : les images d'une même personne sont dites ensemble (« <IMAGE_1> and <IMAGE_2>
+    # show Character C: this exact person »), comme le conseille Grok ; avec une image de départ, elle est <IMAGE_0> et
+    # les références commencent à <IMAGE_1> (documentation de xAI)
+    groupes, lieux = {}, set()
+    for k, (nom, _u, role) in enumerate(images):
+        groupes.setdefault(nom, []).append(k + d)
+        if role == "lieu" or not nom.startswith("Character "):       # une carte de lieu porte son nom, pas une lettre
+            lieux.add(nom)
+
+    def tags(nums):
+        t = [f"<IMAGE_{n}>" for n in nums]
+        return t[0] if len(t) == 1 else ", ".join(t[:-1]) + " and " + t[-1]
+    qui = [tags(nums) + (" shows " if len(nums) == 1 else " show ") + nom +
+           (": this exact place" if nom in lieux else ": this exact person or object, same face, hair, body and outfit")
+           for nom, nums in groupes.items()]
+    avant = (". ".join(qui) + ". ") if qui else ""
     if depart and images:
         avant = "<IMAGE_0> is the exact first frame. " + avant
-    noms = list(dict.fromkeys(n for n, _u, _r in images))
-    apres = (" " + ", ".join(noms) + " look exactly as in the reference images: same face, hair, make-up, body and "
-             "outfit. The place is the one of the starting image.") if noms else ""
+    noms = [n for n in groupes if n not in lieux]
+    apres = (" Keep exactly the face of " + ", ".join(noms) + " from the reference images.") if noms else ""
     if fin:
         apres += " The clip ends exactly on the given last frame."
     corps = {"model": m["modele"], "prompt": avant + "\n" + raccourcir(ranger(positiver(consigne)), 3800 - len(avant) - len(apres)) + "\n" + apres.strip(),
@@ -521,6 +534,8 @@ def corps_xai(m, consigne, duree, format_, depart=None, fin=None, images=None, s
         corps["image"] = {"url": depart}
     if images:
         corps["reference_images"] = [{"url": u} for _n, u, _r in images]
+    if instants:                                     # 1.4.54 : un moment précis, épinglé (4 au plus, dans la durée)
+        corps["keyframes"] = [{"image": {"url": u}, "timestamp_s": round(float(t), 2)} for u, t in instants[:4]]
     if fin:
         corps["last_frame"] = {"url": fin}
     if m.get("son_param"):
@@ -555,7 +570,7 @@ def noter_demande(sortie, empreinte, info):
 
 
 def generer_xai(cle, m, consigne, sortie, duree=5, format_="16:9", image=None, image_fin=None, references=None,
-                progression=None, arret=lambda: False, son=False, attente=300.0):
+                progression=None, arret=lambda: False, son=False, attente=300.0, instants=None):
     """xAI : envoi, suivi de l'état (GET /v1/videos/{id}) jusqu'à « done », vidéo téléchargée (l'adresse est temporaire).
     xAI ne permet pas d'annuler : un arrêt demandé laisse le calcul finir chez eux (et le facturer)."""
     # 1.4.44 (Philippe, 03/12 22h58 : TypeError « <lambda>() takes 1 positional argument but 2 were given » pendant une
@@ -574,7 +589,9 @@ def generer_xai(cle, m, consigne, sortie, duree=5, format_="16:9", image=None, i
         place = int(m.get("max_images", 14)) - (1 if depart else 0)
         images = [(nom, image_xai(i), role) for nom, i, role in images_xai(references, place)]
     fin = image_xai(image_fin) if (m.get("image_fin") and image_fin and os.path.exists(image_fin)) else None
-    corps = corps_xai(m, consigne, duree, format_, depart, fin, images, son)
+    d_reelle = float(duree_reelle(m, duree))
+    cles = [(image_xai(x), t) for x, t in (instants or []) if x and os.path.exists(x) and 0 < float(t) < d_reelle]
+    corps = corps_xai(m, consigne, duree, format_, depart, fin, images, son, cles if m.get("references") else None)
     import hashlib
     empreinte = hashlib.sha1(json.dumps(corps, sort_keys=True).encode("utf-8")).hexdigest()[:16]
     note = demande_en_cours(sortie, empreinte)
@@ -1069,9 +1086,9 @@ _generer_sans_compte = generer
 
 
 def generer(params, ident, consigne, sortie, duree=5, format_="16:9", image=None, progression=None, arret=lambda: False,
-            son=False, references=None, image_fin=None, multi=None):
+            son=False, references=None, image_fin=None, multi=None, instants=None):
     r = _generer_sans_compte(params, ident, consigne, sortie, duree, format_, image, progression, arret, son=son,
-                             references=references, image_fin=image_fin, multi=multi)
+                             references=references, image_fin=image_fin, multi=multi, instants=instants)
     try:
         m = modele(ident, params)
         if m and m.get("fournisseur") in POUR_VIDEO:

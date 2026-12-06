@@ -10499,5 +10499,22 @@
  "Le Labo Grok envoie à Grok exactement ce que vous voyez : utile pour essayer une idée, comprendre une dérive et comparer des essais. Avec une image de départ, elle est <IMAGE_0> ; les références suivent (<IMAGE_1>, <IMAGE_2>…) et PhilCut les nomme lui-même dans la consigne.": "El Laboratorio Grok envía a Grok exactamente lo que ve: útil para probar una idea, entender una deriva y comparar pruebas. Con una imagen de inicio, esta es <IMAGE_0>; las referencias siguen (<IMAGE_1>, <IMAGE_2>…) y PhilCut las nombra en la consigna.",
  "Pour un moment précis (la rencontre) : « Composer une image clé… », décrivez-la, regardez l'image (environ 0,04 $), puis réglez son instant (par exemple 5 s sur 8).": "Para un momento preciso (el encuentro): «Componer un fotograma clave…», descríbalo, mire la imagen (unos 0,04 $) y ajuste su instante (por ejemplo 5 s de 8).",
  "« Ce qui se passe » : deux ou trois phrases, sans décrire les visages et sans contredire l'image de départ ; « Écrire la consigne anglaise », relisez.": "«Lo que pasa»: dos o tres frases, sin describir caras y sin contradecir la imagen de inicio; «Escribir la consigna en inglés», reléala.",
- "« Générer » (prix annoncé). « Essais précédents » › « Reprendre » : changez une seule chose, regénérez, comparez.": "«Generar» (precio indicado). «Pruebas anteriores» › «Retomar»: cambie una sola cosa, vuelva a generar, compare."
+ "« Générer » (prix annoncé). « Essais précédents » › « Reprendre » : changez une seule chose, regénérez, comparez.": "«Generar» (precio indicado). «Pruebas anteriores» › «Retomar»: cambie una sola cosa, vuelva a generar, compare.",
+ "A quel instant du plan (en secondes, entre 0 et {d}) ?": "¿En qué instante del plano (en segundos, entre 0 y {d})?",
+ "Ce plan a déjà {n} instant(s) clé(s) : {l}. Oui : en ajouter un. Non : les retirer tous.": "Este plano ya tiene {n} fotograma(s) clave: {l}. Sí: añadir uno. No: quitarlos todos.",
+ "Ce qu'on voit à ce moment précis (nommez les personnes comme sur leurs cartes). Exemple : « Maxime serre la main de la femme brune, tous deux souriants, de trois quarts ». L'image est composée d'après l'image de départ et les fiches (environ 0,04 $) ; vous la regardez avant de payer la vidéo.": "Lo que se ve en ese momento preciso (nombre a las personas como en sus tarjetas). Ejemplo: «Maxime da la mano a la mujer morena, ambos sonrientes, de tres cuartos». La imagen se compone a partir de la imagen de inicio y las fichas (unos 0,04 $); la mira antes de pagar el vídeo.",
+ "Composition de l'instant clé du plan {i}": "Composición del fotograma clave del plano {i}",
+ "Il faut d'abord l'image de départ du plan.": "Primero hace falta la imagen de inicio del plano.",
+ "Instant clé (Grok) : {n}…": "Fotograma clave (Grok): {n}…",
+ "Instant clé (Grok)…": "Fotograma clave (Grok)…",
+ "Instant clé composé": "Fotograma clave compuesto",
+ "Instant clé du plan {i}": "Fotograma clave del plano {i}",
+ "Instant clé à {t} s composé. Regardez-le avant de fabriquer.": "Fotograma clave a {t} s compuesto. Mírelo antes de fabricar.",
+ "Instants clés du plan {i}": "Fotogramas clave del plano {i}",
+ "Instants clés du plan {i} retirés.": "Fotogramas clave del plano {i} quitados.",
+ "L'instant doit être entre 0 et {d} s, sans les toucher.": "El instante debe estar estrictamente entre 0 y {d} s.",
+ "Le plan {i} dure {d} s. Grok garde mieux les visages sur 6 à 8 s : au-delà, les personnes dérivent plus souvent. Fabriquer quand même en {d} s ? (Non : changez la durée à l'étape « 3. Les plans », ou coupez le plan en deux.)": "El plano {i} dura {d} s. Grok mantiene mejor las caras en 6 a 8 s: más allá, las personas derivan más a menudo. ¿Fabricar de todos modos en {d} s? (No: cambie la duración en el paso «3. Los planos» o corte el plano en dos.)",
+ "Plan long pour Grok": "Plano largo para Grok",
+ "Un moment précis du plan à venir (la rencontre, la poignée de main) : son image est composée d'après l'image de départ et les fiches (environ 0,04 $), vous la regardez, et Grok passera exactement par elle à l'instant choisi. 4 au plus par plan.": "Un momento preciso del plano siguiente (el encuentro, el apretón de manos): su imagen se compone a partir de la imagen de inicio y las fichas (unos 0,04 $), usted la mira, y Grok pasará exactamente por ella en el instante elegido. 4 como máximo por plano.",
+ "{m} instants clés au plus par plan.": "{m} fotogramas clave como máximo por plano."
 }

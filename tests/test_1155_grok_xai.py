@@ -67,8 +67,8 @@ class TestGrokXai(unittest.TestCase):
         self.assertTrue(corps["last_frame"]["url"].startswith("data:image/jpeg;base64,"))
         self.assertEqual(len(corps["reference_images"]), 13, "14 images au plus, l'image de départ comprise")
         p = corps["prompt"]
-        self.assertTrue(p.startswith("<IMAGE_0> is the exact first frame. <IMAGE_1> is the main reference of Character A"))
-        self.assertIn("main reference of Bureau Phimax", p, "le lieu a sa place malgré les dix images du personnage")
+        self.assertTrue(p.startswith("<IMAGE_0> is the exact first frame. <IMAGE_1>"))
+        self.assertIn("show Bureau Phimax", p, "le lieu a sa place malgré les dix images du personnage")
         self.assertIn("She turns to us and smiles.", p)
         self.assertIs(corps["generate_audio"], False, "PhilCut pose sa voix : pas de son fabriqué")
         self.assertTrue(os.path.exists(sortie))

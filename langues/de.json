@@ -10499,5 +10499,22 @@
  "Le Labo Grok envoie à Grok exactement ce que vous voyez : utile pour essayer une idée, comprendre une dérive et comparer des essais. Avec une image de départ, elle est <IMAGE_0> ; les références suivent (<IMAGE_1>, <IMAGE_2>…) et PhilCut les nomme lui-même dans la consigne.": "Das Grok-Labor sendet Grok genau das, was Sie sehen: nützlich, um eine Idee zu testen, eine Abweichung zu verstehen und Versuche zu vergleichen. Mit einem Startbild ist es <IMAGE_0>; die Referenzen folgen (<IMAGE_1>, <IMAGE_2>…) und PhilCut benennt sie selbst in der Anweisung.",
  "Pour un moment précis (la rencontre) : « Composer une image clé… », décrivez-la, regardez l'image (environ 0,04 $), puis réglez son instant (par exemple 5 s sur 8).": "Für einen genauen Moment (die Begegnung): „Schlüsselbild zusammensetzen…“, beschreiben, Bild ansehen (etwa 0,04 $), dann den Zeitpunkt einstellen (z. B. 5 s von 8).",
  "« Ce qui se passe » : deux ou trois phrases, sans décrire les visages et sans contredire l'image de départ ; « Écrire la consigne anglaise », relisez.": "„Was passiert“: zwei oder drei Sätze, ohne Gesichter zu beschreiben und ohne dem Startbild zu widersprechen; „Englische Anweisung schreiben“, lesen.",
- "« Générer » (prix annoncé). « Essais précédents » › « Reprendre » : changez une seule chose, regénérez, comparez.": "„Erzeugen“ (Preis angezeigt). „Frühere Versuche“ › „Fortsetzen“: nur eine Sache ändern, neu erzeugen, vergleichen."
+ "« Générer » (prix annoncé). « Essais précédents » › « Reprendre » : changez une seule chose, regénérez, comparez.": "„Erzeugen“ (Preis angezeigt). „Frühere Versuche“ › „Fortsetzen“: nur eine Sache ändern, neu erzeugen, vergleichen.",
+ "A quel instant du plan (en secondes, entre 0 et {d}) ?": "Zu welchem Zeitpunkt der Einstellung (in Sekunden, zwischen 0 und {d})?",
+ "Ce plan a déjà {n} instant(s) clé(s) : {l}. Oui : en ajouter un. Non : les retirer tous.": "Diese Einstellung hat schon {n} Schlüsselbild(er): {l}. Ja: eines hinzufügen. Nein: alle entfernen.",
+ "Ce qu'on voit à ce moment précis (nommez les personnes comme sur leurs cartes). Exemple : « Maxime serre la main de la femme brune, tous deux souriants, de trois quarts ». L'image est composée d'après l'image de départ et les fiches (environ 0,04 $) ; vous la regardez avant de payer la vidéo.": "Was man in genau diesem Moment sieht (Personen wie auf ihren Karten benennen). Beispiel: „Maxime gibt der brünetten Frau die Hand, beide lächeln, im Dreiviertelprofil“. Das Bild wird aus dem Startbild und den Steckbriefen erstellt (etwa 0,04 $); Sie sehen es an, bevor Sie das Video bezahlen.",
+ "Composition de l'instant clé du plan {i}": "Schlüsselbild der Einstellung {i} wird erstellt",
+ "Il faut d'abord l'image de départ du plan.": "Zuerst wird das Startbild der Einstellung benötigt.",
+ "Instant clé (Grok) : {n}…": "Schlüsselbild (Grok): {n}…",
+ "Instant clé (Grok)…": "Schlüsselbild (Grok)…",
+ "Instant clé composé": "Schlüsselbild erstellt",
+ "Instant clé du plan {i}": "Schlüsselbild der Einstellung {i}",
+ "Instant clé à {t} s composé. Regardez-le avant de fabriquer.": "Schlüsselbild bei {t} s erstellt. Sehen Sie es vor dem Erstellen an.",
+ "Instants clés du plan {i}": "Schlüsselbilder der Einstellung {i}",
+ "Instants clés du plan {i} retirés.": "Schlüsselbilder der Einstellung {i} entfernt.",
+ "L'instant doit être entre 0 et {d} s, sans les toucher.": "Der Zeitpunkt muss strikt zwischen 0 und {d} s liegen.",
+ "Le plan {i} dure {d} s. Grok garde mieux les visages sur 6 à 8 s : au-delà, les personnes dérivent plus souvent. Fabriquer quand même en {d} s ? (Non : changez la durée à l'étape « 3. Les plans », ou coupez le plan en deux.)": "Einstellung {i} dauert {d} s. Grok hält Gesichter über 6 bis 8 s besser: darüber weichen Personen öfter ab. Trotzdem in {d} s erstellen? (Nein: Dauer im Schritt „3. Einstellungen“ ändern oder die Einstellung teilen.)",
+ "Plan long pour Grok": "Lange Einstellung für Grok",
+ "Un moment précis du plan à venir (la rencontre, la poignée de main) : son image est composée d'après l'image de départ et les fiches (environ 0,04 $), vous la regardez, et Grok passera exactement par elle à l'instant choisi. 4 au plus par plan.": "Ein genauer Moment der kommenden Einstellung (die Begegnung, der Händedruck): sein Bild wird aus dem Startbild und den Steckbriefen erstellt (etwa 0,04 $), Sie sehen es an, und Grok läuft zum gewählten Zeitpunkt genau hindurch. Höchstens 4 pro Einstellung.",
+ "{m} instants clés au plus par plan.": "Höchstens {m} Schlüsselbilder pro Einstellung."
 }

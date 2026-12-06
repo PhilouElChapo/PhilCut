@@ -10508,5 +10508,22 @@
  "Le Labo Grok envoie à Grok exactement ce que vous voyez : utile pour essayer une idée, comprendre une dérive et comparer des essais. Avec une image de départ, elle est <IMAGE_0> ; les références suivent (<IMAGE_1>, <IMAGE_2>…) et PhilCut les nomme lui-même dans la consigne.": "The Grok Lab sends Grok exactly what you see: useful to try an idea, understand a drift and compare tests. With a start image, it is <IMAGE_0>; references follow (<IMAGE_1>, <IMAGE_2>…) and PhilCut names them itself in the prompt.",
  "Pour un moment précis (la rencontre) : « Composer une image clé… », décrivez-la, regardez l'image (environ 0,04 $), puis réglez son instant (par exemple 5 s sur 8).": "For a precise moment (the meeting): “Compose a keyframe…”, describe it, look at the image (about $0.04), then set its moment (for example 5 s out of 8).",
  "« Ce qui se passe » : deux ou trois phrases, sans décrire les visages et sans contredire l'image de départ ; « Écrire la consigne anglaise », relisez.": "“What happens”: two or three sentences, without describing faces and without contradicting the start image; “Write the English prompt”, read it.",
- "« Générer » (prix annoncé). « Essais précédents » › « Reprendre » : changez une seule chose, regénérez, comparez.": "“Generate” (price shown). “Previous tests” › “Reload”: change one thing only, generate again, compare."
+ "« Générer » (prix annoncé). « Essais précédents » › « Reprendre » : changez une seule chose, regénérez, comparez.": "“Generate” (price shown). “Previous tests” › “Reload”: change one thing only, generate again, compare.",
+ "A quel instant du plan (en secondes, entre 0 et {d}) ?": "At what moment of the shot (in seconds, between 0 and {d})?",
+ "Ce plan a déjà {n} instant(s) clé(s) : {l}. Oui : en ajouter un. Non : les retirer tous.": "This shot already has {n} keyframe(s): {l}. Yes: add one. No: remove them all.",
+ "Ce qu'on voit à ce moment précis (nommez les personnes comme sur leurs cartes). Exemple : « Maxime serre la main de la femme brune, tous deux souriants, de trois quarts ». L'image est composée d'après l'image de départ et les fiches (environ 0,04 $) ; vous la regardez avant de payer la vidéo.": "What is seen at that exact moment (name people as on their cards). Example: “Maxime shakes the brunette's hand, both smiling, three-quarter view”. The image is composed from the start image and the sheets (about $0.04); you look at it before paying for the video.",
+ "Composition de l'instant clé du plan {i}": "Composing the keyframe of shot {i}",
+ "Il faut d'abord l'image de départ du plan.": "The shot's start image is needed first.",
+ "Instant clé (Grok) : {n}…": "Keyframe (Grok): {n}…",
+ "Instant clé (Grok)…": "Keyframe (Grok)…",
+ "Instant clé composé": "Keyframe composed",
+ "Instant clé du plan {i}": "Keyframe of shot {i}",
+ "Instant clé à {t} s composé. Regardez-le avant de fabriquer.": "Keyframe at {t} s composed. Look at it before making the shot.",
+ "Instants clés du plan {i}": "Keyframes of shot {i}",
+ "Instants clés du plan {i} retirés.": "Keyframes of shot {i} removed.",
+ "L'instant doit être entre 0 et {d} s, sans les toucher.": "The moment must be strictly between 0 and {d} s.",
+ "Le plan {i} dure {d} s. Grok garde mieux les visages sur 6 à 8 s : au-delà, les personnes dérivent plus souvent. Fabriquer quand même en {d} s ? (Non : changez la durée à l'étape « 3. Les plans », ou coupez le plan en deux.)": "Shot {i} lasts {d} s. Grok keeps faces better over 6 to 8 s: beyond that, people drift more often. Make it in {d} s anyway? (No: change the duration at step “3. Shots”, or split the shot in two.)",
+ "Plan long pour Grok": "Long shot for Grok",
+ "Un moment précis du plan à venir (la rencontre, la poignée de main) : son image est composée d'après l'image de départ et les fiches (environ 0,04 $), vous la regardez, et Grok passera exactement par elle à l'instant choisi. 4 au plus par plan.": "A precise moment of the coming shot (the meeting, the handshake): its image is composed from the start image and the sheets (about $0.04), you look at it, and Grok will pass exactly through it at the chosen moment. 4 at most per shot.",
+ "{m} instants clés au plus par plan.": "{m} keyframes at most per shot."
 }

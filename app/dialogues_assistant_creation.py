@@ -2076,6 +2076,13 @@ class DialogueAssistant(QDialog):
                                     "recomposée à partir de la dernière image du plan d'avant (Gemini, environ 0,04 $)"))
         self.b_cadrage.clicked.connect(self.cadrage_depart)
         hb.addWidget(self.b_cadrage)
+        # 1.4.54 (Philippe, 06/12 : « on n'a pas généré mon moment ») : un moment précis du plan, composé puis épinglé (Grok)
+        self.b_instant = QPushButton(_("Instant clé (Grok)…"))
+        self.b_instant.setToolTip(_("Un moment précis du plan à venir (la rencontre, la poignée de main) : son image est composée "
+                                    "d'après l'image de départ et les fiches (environ 0,04 $), vous la regardez, et Grok passera "
+                                    "exactement par elle à l'instant choisi. 4 au plus par plan."))
+        self.b_instant.clicked.connect(self.instant_cle)
+        hb.addWidget(self.b_instant)
         self.b_texte = QPushButton(_("Modifier le texte du plan…"))
         self.b_texte.setToolTip(_("Ce que fait le plan choisi dans la liste (ou le plan à venir) ; gratuit"))
         self.b_texte.clicked.connect(self.modifier_texte)
@@ -2389,6 +2396,10 @@ class DialogueAssistant(QDialog):
         self.b_prise_pas.setEnabled(not calc)
         self.b_cadrage.setVisible(bool(e["quoi"] == "fabriquer" and i > 0 and ok))
         self.b_cadrage.setEnabled(not calc)
+        self.b_instant.setVisible(bool(e["quoi"] == "fabriquer" and ok and Q.moteur_grok(self.seq, self.params)))
+        self.b_instant.setEnabled(not calc)
+        nb = len((self.seq["plans"][i].get("instants") or [])) if 0 <= i < len(self.seq["plans"]) else 0
+        self.b_instant.setText(_("Instant clé (Grok) : {n}…", n=nb) if nb else _("Instant clé (Grok)…"))
         self.b_texte.setEnabled(not calc)
         self.b_consigne.setEnabled(not calc)
         self.b_refs.setEnabled(not calc)
@@ -3620,6 +3631,59 @@ class DialogueAssistant(QDialog):
         self._lancer(lambda _t: (PAP.recadrer(seq, i, self.params, texte), seq)[1],
                      _("Nouveau cadrage du départ du plan {i}", i=i + 1), fin)
 
+    def instant_cle(self):
+        if self._en_calcul() or not PAP.actif(self.seq):
+            return
+        e = PAP.etape(self.seq)
+        i = e["plan"]
+        if e["quoi"] != "fabriquer":
+            return
+        pl = self.seq["plans"][i]
+        duree = int(pl.get("duree") or Q.DUREE_PLAN)
+        deja = pl.get("instants") or []
+        if deja and getattr(self, "_test_precision", None) is None:
+            r = QMessageBox.question(self, _("Instants clés du plan {i}", i=i + 1), _(
+                "Ce plan a déjà {n} instant(s) clé(s) : {l}. Oui : en ajouter un. Non : les retirer tous.", n=len(deja),
+                l=" ; ".join(f"{x['t']} s : {x.get('texte', '')[:50]}" for x in deja)),
+                QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel)
+            if r == QMessageBox.Cancel:
+                return
+            if r == QMessageBox.No:
+                pl["instants"] = []
+                Q.enregistrer(self.seq)
+                self._maj()
+                self.etat.setText(_("Instants clés du plan {i} retirés.", i=i + 1))
+                return
+        texte, ok = self._precision(_("Instant clé du plan {i}", i=i + 1), _(
+            "Ce qu'on voit à ce moment précis (nommez les personnes comme sur leurs cartes). Exemple : « Maxime serre la main de "
+            "la femme brune, tous deux souriants, de trois quarts ». L'image est composée d'après l'image de départ et les fiches "
+            "(environ 0,04 $) ; vous la regardez avant de payer la vidéo."))
+        if not ok or not texte.strip():
+            return
+        essai = getattr(self, "_test_instant", None)
+        if essai is not None:
+            t, ok = essai, True
+        else:
+            t, ok = QInputDialog.getDouble(self, _("Instant clé du plan {i}", i=i + 1), _(
+                "A quel instant du plan (en secondes, entre 0 et {d}) ?", d=duree), round(duree * 0.6, 1), 0.4, duree - 0.4, 1)
+        if not ok:
+            return
+        seq = copy.deepcopy(self.seq)
+
+        def fin(res, _e):
+            if not res:
+                return
+            self.seq["plans"][i] = res["plans"][i]
+            A.depenser(self.seq, _("Instant clé composé"), A.PRIX_IMAGE)
+            Q.enregistrer(self.seq)
+            self._maj()
+            img = max(self.seq["plans"][i]["instants"], key=lambda x: os.path.getmtime(x["image"]))["image"]
+            self.etat.setText(_("Instant clé à {t} s composé. Regardez-le avant de fabriquer.", t=t))
+            if getattr(self, "_test_instant", None) is None:
+                agrandir(self, img)
+        self._lancer(lambda _t: (PAP.instant_cle(seq, i, self.params, texte.strip(), t), seq)[1],
+                     _("Composition de l'instant clé du plan {i}", i=i + 1), fin)
+
     def modifier_texte(self):
         if self._en_calcul():
             return
@@ -3991,6 +4055,29 @@ class DialogueAssistant(QDialog):
         self._lancer(travail, _("Comparaison des fiches et des descriptions"), fin)
         return True
 
+    def _duree_grok_ok(self):
+        """1.4.54 (conseil de Grok, 06/12 : « garde la vidéo courte, 6 à 8 secondes : moins de dérive ») : avec Grok, un plan
+        de plus de 8 s où l'on voit des personnes est signalé une fois ; l'utilisateur décide."""
+        if not (PAP.actif(self.seq) and Q.moteur_grok(self.seq, self.params)):
+            return True
+        i = PAP.etape(self.seq).get("plan", 0)
+        if not 0 <= i < len(self.seq["plans"]):
+            return True
+        pl = self.seq["plans"][i]
+        gens = [n for n in Q.visibles(self.seq, pl) if any(p["nom"].lower() == n.lower() and p.get("genre") != "objet"
+                                                         for p in self.seq["personnages"])]
+        if int(pl.get("duree") or 0) <= 8 or not gens or pl.get("duree_vue"):
+            return True
+        essai = getattr(self, "_test_duree", None)
+        if essai is None and os.environ.get("PHILCUT_TESTS"):
+            return True
+        pl["duree_vue"] = True
+        oui = essai if essai is not None else QMessageBox.question(self, _("Plan long pour Grok"), _(
+            "Le plan {i} dure {d} s. Grok garde mieux les visages sur 6 à 8 s : au-delà, les personnes dérivent plus souvent. "
+            "Fabriquer quand même en {d} s ? (Non : changez la durée à l'étape « 3. Les plans », ou coupez le plan en deux.)",
+            i=i + 1, d=int(pl["duree"])), QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) == QMessageBox.Yes
+        return bool(oui)
+
     def _limite_personnes_ok(self):
         """1.4.51 (Philippe, 03/12 22h46 : « le moteur ne recevrait que 3 personnes or on en a 4 » : Kling O3 avait remplacé
         l'hôtesse par une des amies) : avant de payer, PhilCut dit quand le moteur ne peut pas recevoir tout le monde du plan,
@@ -4054,6 +4141,8 @@ class DialogueAssistant(QDialog):
                                 "l'étape des images les fait (environ 0,04 $ chacune).", n=", ".join(manquent)))
             return
         if not self._limite_personnes_ok():
+            return
+        if not self._duree_grok_ok():
             return
         if self._comparer_fiches():
             return

@@ -290,8 +290,76 @@ def fiche_personnage(p, params=None, traduire=True):
     return f"Character {lettre}: " + ("; ".join(bouts) if bouts else "a person")
 
 
-def consigne(seq, pl, params=None, traduire=True):
-    """Consigne détaillée du plan pour un générateur vidéo, en anglais, autonome (chaque plan est généré seul)."""
+def moteur_grok(seq, params=None):
+    """Le moteur vidéo de la création est-il Grok (xAI) ?"""
+    m = (seq or {}).get("moteur")
+    if not m or m in ("locale", "flow"):
+        return False
+    from . import generateurs_video as GV
+    return (GV.modele(m, params) or {}).get("fournisseur") == "xai"
+
+
+def consigne_grok(seq, pl, params=None, traduire=True):
+    """1.4.54 (Philippe, 06/12, essais de la marina et conseils de Grok : « ne réécris pas trop le visage dans le prompt, laisse
+    les références faire le travail » ; un manteau écrit contre un pull sur l'image : l'image gagne, ou le texte abîme le
+    visage) : la consigne pour Grok tient en quelques phrases. La scène est celle de la première image ; une personne qui a
+    ses images jointes n'est plus décrite (son visage, sa tenue viennent des images) ; seul qui n'en a aucune garde sa
+    description ; tout est dit par l'affirmative."""
+    rangs = {p["nom"].lower(): i for i, p in enumerate(seq["personnages"])}
+    lettre = lambda n: f"Character {chr(65 + rangs[n.lower()])}"          # noqa: E731
+    i = seq["plans"].index(pl) if pl in seq["plans"] else 0
+    f = "vertical 9:16" if seq.get("format") == "9:16" else "widescreen 16:9"
+    morceaux = [f"Cinematic shot, {f}."]
+    depart = bool(pl.get("image") and os.path.exists(pl["image"])) or i > 0
+    if depart:
+        morceaux.append("Animate the exact scene of the first frame: same place, same light, same people, same clothes.")
+    else:
+        li = lieu_du_plan(seq, pl)
+        if li:
+            morceaux.append("Setting: " + _anglais(li.get("description") or li["nom"], traduire) + ".")
+    avec_images = {x["label"] for x in references_proposees(seq, pl, avec_image=depart)}
+    for n in pl.get("personnages") or []:
+        p = next((x for x in seq["personnages"] if x["nom"].lower() == n.lower()), None)
+        if p and lettre(p["nom"]) not in avec_images:
+            morceaux.append(fiche_personnage(dict(p, _rang=rangs[p["nom"].lower()]), params, traduire).rstrip(".") + ".")
+    action = pl.get("action", "")
+    for n, k in rangs.items():
+        action = re.sub(r"(?i)\b" + re.escape(n) + r"\b", f"Character {chr(65 + k)}", action)
+    action = _anglais(action, traduire)
+    if pl.get("precision"):
+        action += " Important: " + _anglais(pl["precision"], traduire).rstrip(".") + "."
+    morceaux.append("Action: " + action.rstrip(".") + ".")
+    face = [lettre(x) for x in (pl.get("visages") or []) if x.lower() in rangs]
+    if seq.get("montage") and pl.get("coupe"):
+        morceaux.append("Close-up insert shot: tight framing on hands, feet, a door, a wheel or a detail, as written in Action.")
+    elif face:
+        morceaux.append(", ".join(face) + (" faces" if len(face) == 1 else " face") + " the camera, face clearly visible.")
+    if pl.get("camera"):
+        morceaux.append("Camera: " + _anglais(pl["camera"], traduire).rstrip(" ,.") + ".")
+    dit = pl.get("dit") or {}
+    if dit.get("texte") and (dit.get("qui") or "").lower() in rangs:
+        morceaux.append(f"{lettre(dit['qui'])} talks to the camera calmly, face and mouth clearly visible, natural mouth "
+                        "movements.")
+    elif seq.get("voix") == "moteur" and pl.get("repliques"):
+        morceaux.append(" ".join(f'{lettre(r["qui"])} says: "{r["texte"]}".' if (r.get("qui") or "").lower() in rangs else
+                                 f'Someone says: "{r["texte"]}".' for r in pl["repliques"]) + " Natural lip sync.")
+    elif seq.get("voix") == "aucune":
+        morceaux.append("Everyone stays silent, mouths closed.")
+    sv = (seq.get("style_visuel") or {}).get("en")
+    if sv:
+        morceaux.append("Visual style: " + sv.rstrip(".") + ".")
+    cont = continuite_en(seq, traduire)
+    if cont:
+        morceaux.append(cont)
+    morceaux.append("Realistic, natural motion, slow and physically plausible.")
+    return " ".join(morceaux)
+
+
+def consigne(seq, pl, params=None, traduire=True, courte=None):
+    """Consigne détaillée du plan pour un générateur vidéo, en anglais, autonome (chaque plan est généré seul).
+    courte (1.4.54) : None = courte quand le moteur de la création est Grok ; False = la consigne détaillée."""
+    if courte or (courte is None and moteur_grok(seq, params)):
+        return consigne_grok(seq, pl, params, traduire)
     rangs = {p["nom"].lower(): i for i, p in enumerate(seq["personnages"])}
     persos = []
     for n in pl.get("personnages") or []:
@@ -936,6 +1004,22 @@ def references_du_plan(seq, pl, sans_objets=False):
     return [(label, images[:4]) for label, images in out.items()]
 
 
+def references_pour_grok(seq, i, refs, avec_depart):
+    """1.4.54 (conseil de Grok, 06/12 : « mets tes photos en références ; pas besoin de remettre la femme si elle est déjà très
+    bien sur l'image de départ ») : avec une image de départ, les personnes qui ENTRENT dans le plan passent d'abord, avec
+    toutes leurs images ; celles déjà sur l'image de départ gardent une seule image (leur gros plan), sauf si l'utilisateur
+    a choisi lui-même les images jointes."""
+    if not avec_depart or i <= 0:
+        return refs
+    from . import pas_a_pas as PAP
+    rangs = {p["nom"].lower(): k for k, p in enumerate(seq["personnages"])}
+    entrent = {f"Character {chr(65 + rangs[n.lower()])}" for n in PAP.revenants(seq, i) if n.lower() in rangs}
+    choisi = isinstance(seq["plans"][i].get("refs"), list)
+    devant = [(l, im) for l, im in refs if l in entrent]
+    autres = [(l, im if choisi else im[:1]) for l, im in refs if l not in entrent]
+    return devant + autres
+
+
 def derniere_image(video, sortie):
     """La dernière image exacte d'une vidéo : le plan suivant démarre dessus (raccord parfait)."""
     from . import moteur
@@ -1175,9 +1259,15 @@ def fabriquer_plan(seq, i, params, moteur_video, progression=None, arret=lambda:
         if fin is None and seq.get("image_fin_auto", True) and params.get("clef_gemini") and not pl.get("sans_fin"):
             progression and progression(0.04)
             fin = image_arrivee(seq, i, params, image)
+        refs = references_du_plan(seq, pl, sans_objets=bool(image))
+        instants = None
+        if (GV.modele(moteur_video, params) or {}).get("fournisseur") == "xai":
+            refs = references_pour_grok(seq, i, refs, bool(image))
+            instants = [(x.get("image"), x.get("t", 0)) for x in (pl.get("instants") or [])]
+        plus = {"instants": instants} if instants else {}
         GV.generer(params, moteur_video, texte, sortie, int(pl.get("duree") or DUREE_PLAN), seq.get("format", "16:9"), image,
                    progression, arret, son=seq.get("voix") == "moteur" or son_grok,
-                   references=references_du_plan(seq, pl, sans_objets=bool(image)), image_fin=fin)
+                   references=refs, image_fin=fin, **plus)
     else:
         texte, son_grok = parole_grok(seq, pl, texte, moteur_video, params)
         GV.generer(params, moteur_video, texte, sortie, int(pl.get("duree") or DUREE_PLAN), seq.get("format", "16:9"), image,

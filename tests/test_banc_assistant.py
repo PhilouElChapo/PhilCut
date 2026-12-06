@@ -1147,7 +1147,7 @@ class TestDefautsEnContinuite(unittest.TestCase):
         corps = GV.corps_xai(GV.modele("grok-15-ref"), c, 5, "16:9", "data:d", None, [("Character A", "data:1", "fiche")])
         self.assertEqual(re.findall(r"(?i)\b(?:no|not|none|nobody|never|without)\b", corps["prompt"]), [],
                          "Grok ne reçoit aucune négation")
-        self.assertIn("look exactly as in the reference images", corps["prompt"])
+        self.assertIn("from the reference images", corps["prompt"])
 
 
 # ====================================================================== 1.4.43 : gros plan d'une personne hors bibliothèque

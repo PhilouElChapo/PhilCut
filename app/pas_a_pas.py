@@ -11,6 +11,7 @@ vidéo n'avait jamais « vu » ces images (faux lieux, objets disparus, personne
   - refaire un plan défait ceux d'après (leurs vidéos restent dans les prises) : ils repartiront de sa nouvelle fin.
 Rien n'est payé sans clic : chaque plan a son bouton, avec son prix."""
 import os
+import re
 import shutil
 import time
 
@@ -314,6 +315,57 @@ CONSIGNE_CADRAGE = ("Compose the first frame of the next video shot as one photo
                     "anyone or anything. Each character appears EXACTLY ONCE. ")
 
 
+CONSIGNE_INSTANT = ("Compose one photorealistic still image: a LATER MOMENT of the same video shot as the FIRST reference image. "
+                    "It is the SAME scene: keep exactly the same place, the same light, the same people with the same faces, "
+                    "hair and outfits, the same objects. At this later moment: {m}. The other reference images are the model "
+                    "sheets and close-ups of the people: reproduce their faces exactly. Each character appears EXACTLY ONCE. ")
+MAX_INSTANTS = 4
+
+
+def instant_cle(seq, i, params, moment, t):
+    """1.4.54 (Philippe, 06/12, la marina : « on n'a pas généré mon moment ») : un instant clé du plan i — une image du
+    moment voulu (la rencontre, la poignée de main), composée d'après l'image de départ du plan et les fiches, que Grok
+    traversera exactement à l'instant t (xAI : keyframes, 4 au plus, strictement dans la durée). On la regarde (environ
+    0,04 $) avant de payer la vidéo. Rend le chemin de l'image."""
+    from . import ia, sequence_ia as Q
+    from .assistant_creation import compositeur
+    pl = seq["plans"][i]
+    duree = float(pl.get("duree") or Q.DUREE_PLAN)
+    if not 0 < float(t) < duree:
+        raise ValueError(_("L'instant doit être entre 0 et {d} s, sans les toucher.", d=int(duree)))
+    if len(pl.get("instants") or []) >= MAX_INSTANTS:
+        raise ValueError(_("{m} instants clés au plus par plan.", m=MAX_INSTANTS))
+    base = pl.get("image") if pl.get("image") and os.path.exists(pl["image"]) else Q.depart_enchaine(seq, i)
+    if not base:
+        raise ValueError(_("Il faut d'abord l'image de départ du plan."))
+    entrent = [n.lower() for n in revenants(seq, i)]
+    gens = sorted((p for p in seq["personnages"] if p["nom"].lower() in {n.lower() for n in Q.visibles(seq, pl)}),
+                  key=lambda p: p["nom"].lower() not in entrent)
+    rangs = {p["nom"].lower(): k for k, p in enumerate(seq["personnages"])}
+    vues = {base: "the first frame of the shot: same scene, a few seconds earlier"}
+    for p in gens:
+        label = f"Character {chr(65 + rangs[p['nom'].lower()])}"
+        for x in (p.get("gros_plans") or [])[:1]:
+            if x and os.path.exists(x):
+                vues.setdefault(x, f"close-up of {label}: reproduce exactly this face (or this detail).")
+        if p.get("planche") and os.path.exists(p["planche"]):
+            vues.setdefault(p["planche"], f"model sheet of {label}: face, hair, body and outfit. Its plain background is not "
+                                          "the place.")
+    moteur = compositeur(seq, params)
+    refs = list(vues)[:ia.max_refs_image(params, moteur)]
+    texte = moment
+    for n, k in rangs.items():
+        texte = re.sub(r"(?i)\b" + re.escape(n) + r"\b", f"Character {chr(65 + k)}", texte)
+    png = ia.generer_image_refs(params, CONSIGNE_INSTANT.format(m=Q._anglais(texte, True).rstrip(".")), refs,
+                                format_=seq.get("format", "16:9"), legendes=[vues[x] for x in refs], moteur=moteur)
+    sortie = os.path.join(Q.dossier(seq), f"plan{i + 1:02d}_instant_{int(time.time() * 1000) % 10 ** 9}.png")
+    with open(sortie, "wb") as f:
+        f.write(png)
+    pl.setdefault("instants", []).append({"image": sortie, "t": round(float(t), 1), "texte": moment})
+    pl["instants"].sort(key=lambda x: x["t"])
+    return sortie
+
+
 def _recomposer(seq, i, params, tete, noms=None):
     """L'image de départ du plan i recomposée par Gemini à partir de la dernière image choisie du plan d'avant (la base),
     avec comme repères la fiche et le gros plan des personnes (celles de `noms` d'abord) et le lieu. Rend les octets."""
@@ -357,7 +409,7 @@ def _recomposer(seq, i, params, tete, noms=None):
     from .assistant_creation import compositeur
     moteur = compositeur(seq, params)
     refs = list(vues)[:ia.max_refs_image(params, moteur)]
-    texte = tete + Q.consigne(seq, pl, params)
+    texte = tete + Q.consigne(seq, pl, params, courte=False)      # une image à composer : la consigne détaillée
     return ia.generer_image_refs(params, texte, refs, format_=seq.get("format", "16:9"), legendes=[vues[x] for x in refs],
                                  moteur=moteur)
 

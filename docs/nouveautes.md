@@ -4,7 +4,14 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.53 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.54 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.54 (Philippe, 06/12 : « nos decouvertes sur Grok doivent etre integrees a notre fabrication IA »)
+- Assistant pas a pas avec Grok : la consigne tient en quelques phrases. La scene est celle de la premiere image ; une personne qui a ses images jointes n'est plus decrite par le texte (son visage et sa tenue viennent des images ; le texte qui les contredisait les abimait) ; seule une personne sans image garde sa description ; tout est dit par l'affirmative. Les images d'une meme personne sont dites ensemble (« <IMAGE_1> and <IMAGE_2> show Character C »).
+- Les personnes qui entrent dans le plan passent d'abord dans les images jointes, avec toutes leurs images ; celles deja sur l'image de depart n'envoient que leur gros plan (sauf si vous avez choisi vous-meme les images).
+- Page « 5. La video », nouveau bouton « Instant cle (Grok)… » : un moment precis du plan (la rencontre, la poignee de main), compose d'apres l'image de depart et les fiches (environ 0,04 $), que vous regardez et que Grok traverse exactement a l'instant choisi ; 4 au plus par plan.
+- Avec Grok, un plan de plus de 8 s ou l'on voit des personnes est signale une fois (les visages tiennent mieux sur 6 a 8 s) ; vous decidez.
+- Les autres moteurs (Kling, Seedance, Omni…) gardent leur consigne detaillee, inchangee.
 
 ### 1.4.53 (Philippe, 06/12 : « une interface rapide pour tester et envoyer a Grok, de la on ameliore PhilCut »)
 - Fabrique IA › Video › « Labo Grok : essayer une video a la main… » : image de depart (epinglee, <IMAGE_0>), jusqu'a 4 instants cles (une image a un moment precis : la rencontre), derniere image, references nommees par role (personne, tenue, lieu, objet, style), numerotees par PhilCut dans la consigne ; consigne courte ecrite en francais et traduite, modifiable ; prix annonce, case d'accord ; « Composer une image cle… » (Gemini ou Grok Imagine Image, environ 0,04 $) ; essais gardes et repris pour comparer ; « Mettre dans le projet ». Avec son guide.

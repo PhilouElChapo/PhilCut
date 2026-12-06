@@ -10499,5 +10499,22 @@
  "Le Labo Grok envoie à Grok exactement ce que vous voyez : utile pour essayer une idée, comprendre une dérive et comparer des essais. Avec une image de départ, elle est <IMAGE_0> ; les références suivent (<IMAGE_1>, <IMAGE_2>…) et PhilCut les nomme lui-même dans la consigne.": "Il Laboratorio Grok invia a Grok esattamente ciò che vedete: utile per provare un'idea, capire una deriva e confrontare le prove. Con un'immagine di partenza, questa è <IMAGE_0>; i riferimenti seguono (<IMAGE_1>, <IMAGE_2>…) e PhilCut li nomina da sé nella consegna.",
  "Pour un moment précis (la rencontre) : « Composer une image clé… », décrivez-la, regardez l'image (environ 0,04 $), puis réglez son instant (par exemple 5 s sur 8).": "Per un momento preciso (l'incontro): «Componi un fotogramma chiave…», descrivetelo, guardate l'immagine (circa 0,04 $), poi regolate il suo istante (per esempio 5 s su 8).",
  "« Ce qui se passe » : deux ou trois phrases, sans décrire les visages et sans contredire l'image de départ ; « Écrire la consigne anglaise », relisez.": "«Cosa succede»: due o tre frasi, senza descrivere i visi e senza contraddire l'immagine di partenza; «Scrivi la consegna in inglese», rileggete.",
- "« Générer » (prix annoncé). « Essais précédents » › « Reprendre » : changez une seule chose, regénérez, comparez.": "«Genera» (prezzo indicato). «Prove precedenti» › «Riprendi»: cambiate una sola cosa, rigenerate, confrontate."
+ "« Générer » (prix annoncé). « Essais précédents » › « Reprendre » : changez une seule chose, regénérez, comparez.": "«Genera» (prezzo indicato). «Prove precedenti» › «Riprendi»: cambiate una sola cosa, rigenerate, confrontate.",
+ "A quel instant du plan (en secondes, entre 0 et {d}) ?": "In quale istante dell'inquadratura (in secondi, tra 0 e {d})?",
+ "Ce plan a déjà {n} instant(s) clé(s) : {l}. Oui : en ajouter un. Non : les retirer tous.": "Questa inquadratura ha già {n} fotogramma/i chiave: {l}. Sì: aggiungerne uno. No: toglierli tutti.",
+ "Ce qu'on voit à ce moment précis (nommez les personnes comme sur leurs cartes). Exemple : « Maxime serre la main de la femme brune, tous deux souriants, de trois quarts ». L'image est composée d'après l'image de départ et les fiches (environ 0,04 $) ; vous la regardez avant de payer la vidéo.": "Ciò che si vede in quel momento preciso (nominate le persone come sulle loro carte). Esempio: «Maxime stringe la mano alla donna bruna, entrambi sorridenti, di tre quarti». L'immagine è composta dall'immagine di partenza e dalle schede (circa 0,04 $); la guardate prima di pagare il video.",
+ "Composition de l'instant clé du plan {i}": "Composizione del fotogramma chiave dell'inquadratura {i}",
+ "Il faut d'abord l'image de départ du plan.": "Serve prima l'immagine di partenza dell'inquadratura.",
+ "Instant clé (Grok) : {n}…": "Fotogramma chiave (Grok): {n}…",
+ "Instant clé (Grok)…": "Fotogramma chiave (Grok)…",
+ "Instant clé composé": "Fotogramma chiave composto",
+ "Instant clé du plan {i}": "Fotogramma chiave dell'inquadratura {i}",
+ "Instant clé à {t} s composé. Regardez-le avant de fabriquer.": "Fotogramma chiave a {t} s composto. Guardatelo prima di fabbricare.",
+ "Instants clés du plan {i}": "Fotogrammi chiave dell'inquadratura {i}",
+ "Instants clés du plan {i} retirés.": "Fotogrammi chiave dell'inquadratura {i} rimossi.",
+ "L'instant doit être entre 0 et {d} s, sans les toucher.": "L'istante deve essere strettamente tra 0 e {d} s.",
+ "Le plan {i} dure {d} s. Grok garde mieux les visages sur 6 à 8 s : au-delà, les personnes dérivent plus souvent. Fabriquer quand même en {d} s ? (Non : changez la durée à l'étape « 3. Les plans », ou coupez le plan en deux.)": "L'inquadratura {i} dura {d} s. Grok mantiene meglio i visi su 6-8 s: oltre, le persone derivano più spesso. Fabbricare comunque in {d} s? (No: cambiate la durata al passo «3. Le inquadrature», o dividete l'inquadratura in due.)",
+ "Plan long pour Grok": "Inquadratura lunga per Grok",
+ "Un moment précis du plan à venir (la rencontre, la poignée de main) : son image est composée d'après l'image de départ et les fiches (environ 0,04 $), vous la regardez, et Grok passera exactement par elle à l'instant choisi. 4 au plus par plan.": "Un momento preciso della prossima inquadratura (l'incontro, la stretta di mano): la sua immagine è composta dall'immagine di partenza e dalle schede (circa 0,04 $), la guardate, e Grok passerà esattamente da essa nell'istante scelto. Al massimo 4 per inquadratura.",
+ "{m} instants clés au plus par plan.": "Al massimo {m} fotogrammi chiave per inquadratura."
 }
