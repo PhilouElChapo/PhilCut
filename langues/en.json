@@ -10529,5 +10529,6 @@
  "Au plan {i}, {n} entre(nt) dans l'image. Les placer d'abord sur l'image de départ, d'après leur fiche et leur gros plan (environ {p}) ? Vous regardez l'image, puis « Fabriquer ». Cadrage proposé : « {c} ».\n\nNon : fabriquer tout de suite, le moteur les fera entrer.": "In shot {i}, {n} enter(s) the picture. Place them first on the start image, from their sheet and close-up (about {p})? You look at the image, then “Make”. Proposed framing: “{c}”.\n\nNo: make it right away, the engine will bring them in.",
  "Nouveau départ du plan {i} avec tout le monde : regardez-le (cliquez-le pour l'agrandir), puis « Fabriquer le plan {i} ». S'il ne va pas : « Cadrage du départ… ».": "New start of shot {i} with everyone: look at it (click to enlarge), then “Make shot {i}”. If it is wrong: “Starting framing…”.",
  "Personnes qui entrent": "People entering",
- "Plan de plus de 12 s : si les visages dérivent, coupez-le en deux.": "Shot longer than 12 s: if faces drift, split it in two."
+ "Plan de plus de 12 s : si les visages dérivent, coupez-le en deux.": "Shot longer than 12 s: if faces drift, split it in two.",
+ "Plan {i} prêt pour une autre prise : réglez si besoin « Cadrage du départ… », « Images jointes… », « Consigne… », puis « Fabriquer le plan {i} ». L'ancienne prise reste dans « Prise ».": "Shot {i} ready for another take: set if needed “Starting framing…”, “Attached images…”, “Prompt…”, then “Make shot {i}”. The old take stays in “Take”."
 }

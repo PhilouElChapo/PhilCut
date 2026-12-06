@@ -10520,5 +10520,6 @@
  "Au plan {i}, {n} entre(nt) dans l'image. Les placer d'abord sur l'image de départ, d'après leur fiche et leur gros plan (environ {p}) ? Vous regardez l'image, puis « Fabriquer ». Cadrage proposé : « {c} ».\n\nNon : fabriquer tout de suite, le moteur les fera entrer.": "En el plano {i}, {n} entra(n) en la imagen. ¿Colocarlos primero en la imagen de inicio, según su ficha y su primer plano (unos {p})? Mire la imagen y luego «Fabricar». Encuadre propuesto: «{c}».\n\nNo: fabricar ahora, el motor los hará entrar.",
  "Nouveau départ du plan {i} avec tout le monde : regardez-le (cliquez-le pour l'agrandir), puis « Fabriquer le plan {i} ». S'il ne va pas : « Cadrage du départ… ».": "Nuevo inicio del plano {i} con todos: mírelo (clic para ampliar) y luego «Fabricar el plano {i}». Si no va: «Encuadre del inicio…».",
  "Personnes qui entrent": "Personas que entran",
- "Plan de plus de 12 s : si les visages dérivent, coupez-le en deux.": "Plano de más de 12 s: si las caras derivan, córtelo en dos."
+ "Plan de plus de 12 s : si les visages dérivent, coupez-le en deux.": "Plano de más de 12 s: si las caras derivan, córtelo en dos.",
+ "Plan {i} prêt pour une autre prise : réglez si besoin « Cadrage du départ… », « Images jointes… », « Consigne… », puis « Fabriquer le plan {i} ». L'ancienne prise reste dans « Prise ».": "Plano {i} listo para otra toma: ajuste si hace falta «Encuadre del inicio…», «Imágenes adjuntas…», «Consigna…» y luego «Fabricar el plano {i}». La toma anterior queda en «Toma»."
 }

@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.55 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.56 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.56 (Philippe, 06/12 22h17, tarmac plan 3)
+- Pas a pas : « Une autre prise… » ne relance plus la video aussitot. Le plan revient « a fabriquer » : « Cadrage du depart… », « Instant cle », « Images jointes… » et « Consigne… » sont accessibles, puis « Fabriquer le plan » (prix demande). L'ancienne prise reste dans « Prise ».
 
 ### 1.4.55 (Philippe, 06/12 12h54)
 - Consigne Grok : la description de chaque personne revient dans le texte, a cote de ses images (les deux disent la meme chose ; la verification des fiches y veille avant de payer).

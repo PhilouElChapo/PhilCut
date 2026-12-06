@@ -788,6 +788,10 @@ class TestPasAPasDansLAssistant(unittest.TestCase):
                 f3 = dl.seq["plans"][2].get("entier") or dl.seq["plans"][2]["fichier"]
                 dl.l_plans.setCurrentRow(1)
                 dl.refaire_plan()
+                # 1.4.56 : une autre prise ne part plus aussitôt : le plan revient « à fabriquer » (cadrage possible)
+                self.assertEqual(P.etape(dl.seq), {"plan": 1, "quoi": "fabriquer"})
+                self.assertTrue(dl.b_cadrage.isVisible() or not dl.isVisible())
+                dl.fabriquer()
                 self.assertTrue(attendre(lambda: not dl._en_calcul() and dl.seq["plans"][1].get("fichier")))
                 self.assertIn(f3, dl.seq["plans"][2]["prises"])
                 self.assertFalse(dl.seq["plans"][2].get("fichier"))

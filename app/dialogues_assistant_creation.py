@@ -3511,14 +3511,21 @@ class DialogueAssistant(QDialog):
             self.etat.setText(_("Ce plan n'est pas encore fabriqué."))
             return
         moteur_video = self.seq.get("moteur") or self.moteur.currentData()
-        if not self._defaire_d_accord(i, _("Une autre prise du plan {i}", i=i + 1),
-                                      A.prix_plan(self.seq, i, moteur_video, self.params)):
+        suivants = any(p.get("fichier") or p.get("garde") for p in self.seq["plans"][i + 1:])
+        if suivants and not self._defaire_d_accord(i, _("Une autre prise du plan {i}", i=i + 1),
+                                                   A.prix_plan(self.seq, i, moteur_video, self.params)):
             return
         self.apercu.arreter()
         PAP.ranger(pl)
         PAP.defaire_apres(self.seq, i)
         Q.enregistrer(self.seq)
-        self.fabriquer()
+        # 1.4.56 (Philippe, 06/12 22h17, tarmac plan 3 : « Cadrage du départ, je ne l'ai pas ») : une autre prise ne part plus
+        # aussitôt ; le plan revient « à fabriquer », avec Cadrage du départ, Instant clé, Images jointes, Consigne, puis
+        # « Fabriquer » (prix demandé). L'ancienne prise reste dans « Prise ».
+        self._remplir_video() if hasattr(self, "_remplir_video") else None
+        self._maj()
+        self.etat.setText(_("Plan {i} prêt pour une autre prise : réglez si besoin « Cadrage du départ… », « Images jointes… », "
+                            "« Consigne… », puis « Fabriquer le plan {i} ». L'ancienne prise reste dans « Prise ».", i=i + 1))
 
     def garder_plan(self):
         if self._en_calcul() or not PAP.actif(self.seq):
