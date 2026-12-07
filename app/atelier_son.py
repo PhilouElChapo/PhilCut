@@ -8,7 +8,7 @@ Rien ici ne dépend du montage : un fichier de son, une liste de retouches, un r
   on rouvre le rendu pour changer une retouche, dans PhilCut comme dans PhilMusic.
 - Les temps des retouches sont ceux du fichier d'origine (une coupe ne décale pas les retouches déjà faites).
 - Ordre du rendu : nettoyage (bruit, égaliseur, compresseur) → volumes (passages, courbe, muets) → coupes → fondus →
-  gauche / droite → hauteur et vitesse → normaliser (en dernier : la crête mesurée est celle du son fini).
+  gauche / droite → hauteur et vitesse ; « Normaliser » se fait en deux passes sur le son fini (mesure, puis gain).
 """
 import json
 import math
@@ -167,11 +167,6 @@ def filtres(retouches, duree, rubberband=None):
             f.append("atempo=0.5")
             k /= 0.5
         f.append(f"atempo={k:.5f}")
-    if "normaliser" in par:
-        n = par["normaliser"]
-        if n.get("gain_db") is not None:                 # gain mesuré par mesurer_crete : crête au niveau voulu
-            f.append(f"volume={float(n['gain_db']):.2f}dB")
-        f.append("alimiter=limit=0.98:level=disabled")
     return ",".join(f)
 
 
@@ -217,16 +212,10 @@ def mesurer_crete(fichier):
     return float(m.group(1)) if m else 0.0
 
 
-def normaliser(retouches, fichier, crete=-1.0):
-    """Ajoute « Normaliser » : le gain qui porte la crête du son (déjà retouché) au niveau voulu."""
-    import tempfile
-    tmp = tempfile.mkdtemp(prefix="atelier-")
+def normaliser(retouches, fichier=None, crete=-1.0):
+    """Ajoute « Normaliser » : au rendu, la crête du son fini est portée au niveau voulu (mesure en deux passes)."""
     sans = [x for x in retouches if x["op"] != "normaliser"]
-    essai = rendre(fichier, sans, os.path.join(tmp, "mesure.wav"), garder_liste=False)
-    gain = float(crete) - mesurer_crete(essai)
-    import shutil
-    shutil.rmtree(tmp, ignore_errors=True)
-    return ajouter(sans, "normaliser", crete=float(crete), gain_db=round(gain, 2))
+    return ajouter(sans, "normaliser", crete=float(crete))
 
 
 # ------------------------------------------------------------------ rendu, liste gardée à côté
@@ -251,10 +240,19 @@ def rendre(source, retouches, sortie, garder_liste=True, progression=None, arret
     from . import moteur
     duree = float(moteur.sonder(source).get("duree") or 0.0)
     tmp = sortie + ".part" + os.path.splitext(sortie)[1]
-    args = ["-i", source, "-vn", "-af", filtres(retouches, duree), "-ar", "48000", "-ac", "2"]
-    if sortie.lower().endswith(".wav"):
-        args += ["-c:a", "pcm_s16le"]
-    moteur.lancer(args + [tmp], progression=progression, duree=duree_apres(retouches, duree) or None, arret=arret)
+    norm = next((x for x in retouches if x["op"] == "normaliser"), None)
+    codec = ["-c:a", "pcm_s16le"] if sortie.lower().endswith(".wav") else []
+    if norm:                                   # 1re passe : le son retouché en 32 bits flottants, mesuré ; 2e passe : le gain
+        brut = sortie + ".brut.wav"
+        moteur.lancer(["-i", source, "-vn", "-af", filtres(retouches, duree), "-ar", "48000", "-ac", "2", "-c:a", "pcm_f32le", brut],
+                      progression=(lambda f: progression(f * 0.8)) if progression else None,
+                      duree=duree_apres(retouches, duree) or None, arret=arret)
+        gain = float(norm.get("crete", -1.0)) - mesurer_crete(brut)
+        moteur.lancer(["-i", brut, "-af", f"volume={gain:.2f}dB", "-ar", "48000", "-ac", "2"] + codec + [tmp])
+        os.remove(brut)
+    else:
+        moteur.lancer(["-i", source, "-vn", "-af", filtres(retouches, duree), "-ar", "48000", "-ac", "2"] + codec + [tmp],
+                      progression=progression, duree=duree_apres(retouches, duree) or None, arret=arret)
     os.replace(tmp, sortie)
     if garder_liste:
         with open(fichier_liste(sortie), "w", encoding="utf-8") as f:

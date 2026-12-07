@@ -477,9 +477,8 @@ class DialogueAtelierSon(QDialog):
             self._changer(r)
 
     def normaliser(self):
-        self.etat.setText(_("Mesure du niveau…"))
-        self._tache(lambda t: S.normaliser(self.retouches, self.source, -1.0),
-                    lambda r: (self._changer(r), self.etat.setText(_("Normalisé : crête à -1 dB."))))
+        self._changer(S.normaliser(self.retouches, None, -1.0))
+        self.etat.setText(_("Normalisé : crête à -1 dB."))
 
     def retirer(self):
         k = self.liste.currentRow()

@@ -3271,7 +3271,7 @@ class DialogueAssistant(QDialog):
             0 <= d.get("plan", -1) < len(plans) and plans[d["plan"]].get("fichier") and os.path.exists(plans[d["plan"]]["fichier"]))]
         for d in self.seq.get("defauts") or []:
             m, sec = divmod(d.get("t_seq", 0), 60)
-            qui = _("IA") if d["source"] == "ia" else _("vous")
+            qui = _("IA") if d.get("source") == "ia" else _("vous")
             it = QListWidgetItem(("✓ " if d.get("fait") else "• ") + _("Plan {p}, {t} ({q}) : {x}", p=d["plan"] + 1,
                                                                         t=f"{int(m)}:{int(sec):02d}", q=qui, x=d["texte"]))
             it.setData(Qt.UserRole, d["id"])
