@@ -230,6 +230,16 @@ class DialoguePreferences(QDialog):
         self.ducking = QCheckBox(_("Baisser automatiquement la musique sous la voix (ducking)"))
         self.ducking.setChecked(self.params.get("ducking", True))
         f.addRow(self.ducking)
+        # 1.4.58 (Philippe, 07/12) : le bruitage qui va avec chaque transition, et où se place une transition
+        self.son_transitions = QCheckBox(_("Poser le bruitage qui va avec chaque transition (page, whoosh, choc…)"))
+        self.son_transitions.setChecked(self.params.get("son_transitions", True))
+        self.son_transitions.setToolTip(_("Chaque transition reste réglable : clic droit › « Avec son bruitage »"))
+        f.addRow(self.son_transitions)
+        self.placement_transition = QComboBox()
+        for k, lib in (("apres", _("Après la coupe")), ("avant", _("Avant la coupe")), ("centre", _("Centrée sur la coupe"))):
+            self.placement_transition.addItem(lib, k)
+        self.placement_transition.setCurrentIndex(max(0, self.placement_transition.findData(self.params.get("placement_transition") or "apres")))
+        f.addRow(_("Une nouvelle transition se place"), self.placement_transition)
         h = QHBoxLayout()
         self.musiques = QLineEdit(self.params.get("musiques_dossier", ""))
         b = QPushButton(_("Dossier…"))
@@ -1310,6 +1320,8 @@ class DialoguePreferences(QDialog):
         from .export import regler_fondus
         regler_fondus(p)
         p["ducking"] = self.ducking.isChecked()
+        p["son_transitions"] = self.son_transitions.isChecked()
+        p["placement_transition"] = self.placement_transition.currentData()
         p["son_cible"] = self.son_cible.currentData() or "auto"
         p["son_normaliser"] = self.son_normaliser.isChecked()
         p["musiques_dossier"] = self.musiques.text().strip()

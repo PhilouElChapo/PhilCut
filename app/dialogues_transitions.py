@@ -114,6 +114,10 @@ class DialogueTransitionsAuto(QDialog):
                     q["duree"] = E.defauts(q["eid"]).get("duree", 0.5) if q["eid"] else 0.0
                 retenues.append(q)
         n = TA.appliquer(self.ed.projet, retenues)
+        for q in retenues:                       # 1.4.58 : le bruitage suit chaque transition posée
+            c = self.ed.projet.clip(q["clip"])
+            if c:
+                self.ed.timeline.suivre_son_transition(c)
         self.ed.rafraichir()
         self.ed.encart.message(_("{n} raccord(s) traités. Edition › Annuler défait tout d'un coup.", n=n), 8000)
         self.accept()

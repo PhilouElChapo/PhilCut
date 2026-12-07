@@ -82,7 +82,7 @@ class TestPistes(unittest.TestCase):
         app.processEvents()
         tl.grab()
         self.assertIn("video", tl._boutons_piste)
-        self.assertEqual([q for _r, q, _a, _x in tl._boutons_piste["video2"]], ["repliee", "muette", "solo", "masquee", "verrou"])
+        self.assertEqual([q for _r, q, _a, _x in tl._boutons_piste["video2"]], ["repliee", "ajouter_video", "muette", "solo", "masquee", "verrou"])
 
     def test_solo_verrou_nom_repli(self):
         d = tempfile.mkdtemp()

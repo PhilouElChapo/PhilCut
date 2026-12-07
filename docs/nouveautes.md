@@ -4,7 +4,14 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.57 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.58 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.58 (raccords, transitions et pistes, d'apres Vegas Pro et DaVinci Resolve)
+- Nouvelle transition « Page qui se tourne » : le plan precedent se souleve depuis le coin, se replie et decouvre le suivant, avec son bruitage de page.
+- Clic droit sur la coupe entre deux plans colles : « Transition ici », « Placement » (avant la coupe, centree ou apres), « Goodie sur le raccord » (avant, centre ou apres), « Tampon entre les deux », bruitage whoosh.
+- Chaque transition peut se placer avant la coupe, centree sur elle ou apres (clic droit sur la transition › Placement). La duree du film ne change pas ; s'il manque des images avant le debut du plan, la premiere image est tenue.
+- Les transitions arrivent avec le bruitage qui va avec (page, whoosh, choc, glitch, coup de vent…) ; « Avec son bruitage » se decoche au clic droit ; Preferences › Son : le bruitage d'office et le placement des nouvelles transitions. Le bruitage suit la transition (changee, deplacee, supprimee).
+- Jusqu'a 8 pistes video ; un bouton « + » sur la piste video du haut en ajoute une au-dessus.
 
 ### 1.4.57 (les corrections du tarmac, 06/12)
 - Le conseiller du pas a pas : a chaque etape, le bouton conseille est mis en avant, avec sa raison en une ligne (garder, cadrage du depart quand quelqu'un entre, prolonger quand la scene continue, fabriquer). Quand PhilCut ne peut pas savoir seul, une seule question : « La scene continue » ou « Il faut montrer autre chose ».

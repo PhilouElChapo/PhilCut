@@ -235,6 +235,45 @@ def explosion(dossier, L, H, cadence, duree, image_sortante, pieces=16):
     return os.path.join(dossier, "%05d.png"), n
 
 
+def page_tournee(dossier, L, H, cadence, duree, image_sortante):
+    """1.4.58 (Philippe, 07/12 : « on a oublié la page qui se tourne ») : l'image du plan précédent se soulève depuis le
+    coin bas droit, se replie (dos de la page clair, ombre au pli) et découvre le plan suivant, posé dessous."""
+    import numpy as np
+    n = max(2, int(duree * cadence))
+    src = cv2.cvtColor(image_sortante, cv2.COLOR_BGR2BGRA).astype(np.float32)
+    ys, xs = np.mgrid[0:H, 0:L].astype(np.float32)
+    nx, ny = 0.88, 0.47                                     # le pli avance du coin bas droit vers le coin haut gauche
+    nn = (nx * nx + ny * ny) ** 0.5
+    nx, ny = nx / nn, ny / nn
+    proj = xs * nx + ys * ny
+    smin, smax = float(proj.min()), float(proj.max())
+    ombre_l = max(8.0, 0.05 * L)
+    for i in range(n):
+        t = i / (n - 1)
+        e = t * t * (3 - 2 * t)                            # départ et arrivée en douceur
+        pos = smax - e * (smax - smin) * 1.02
+        sd = proj - pos                                    # > 0 : au-delà du pli (la page est partie)
+        img = np.zeros((H, L, 4), np.float32)
+        garde = sd <= 0
+        img[garde] = src[garde]
+        # ombre portée sur le plan suivant, juste après le pli
+        bande = (sd > 0) & (sd < ombre_l)
+        img[bande, 3] = 110 * (1 - sd[bande] / ombre_l)
+        # le rabat : un point du côté gardé est couvert si son symétrique par rapport au pli est dans l'image
+        mx = xs - 2 * sd * nx
+        my = ys - 2 * sd * ny
+        rabat = garde & (mx >= 0) & (mx < L) & (my >= 0) & (my < H)
+        if rabat.any():
+            k = np.clip(-sd[rabat] / max(1.0, 0.35 * (smax - smin)), 0, 1)
+            lum = 205 + 45 * k                              # plus sombre près du pli, plus clair au bord
+            reflet = src[my[rabat].astype(np.int32), mx[rabat].astype(np.int32), :3].mean(axis=1) * 0.12
+            for ch in range(3):
+                img[rabat, ch] = lum * 0.88 + reflet
+            img[rabat, 3] = 255
+        _ecrire(dossier, i, img.clip(0, 255).astype(np.uint8))
+    return os.path.join(dossier, "%05d.png"), n
+
+
 def glitch_transition(dossier, L, H, cadence, duree, graine=7):
     rng = _rng(graine)
     n = max(2, int(duree * cadence))

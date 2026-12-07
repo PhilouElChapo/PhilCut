@@ -22,6 +22,9 @@ def _id():
     return uuid.uuid4().hex[:10]
 
 
+MAX_PISTES = {"video": 8, "audio": 4}      # 1.4.58 (Philippe, 07/12 : plus de pistes vidéo)
+
+
 class Projet:
     def __init__(self, nom="Sans titre", format_="16:9"):
         self.chemin = None
@@ -202,7 +205,7 @@ class Projet:
 
     def ajouter_piste(self, genre):
         cle = "nb_video" if genre == "video" else "nb_audio"
-        self.d[cle] = min(4, max(1, int(self.d.get(cle) or 1)) + 1)
+        self.d[cle] = min(MAX_PISTES[genre], max(1, int(self.d.get(cle) or 1)) + 1)
         self.modifie = True
         return (self.pistes_video() if genre == "video" else self.pistes_audio())[-1]
 

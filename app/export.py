@@ -203,21 +203,25 @@ class Exportateur:
         self.calques = []           # (debut, fin, entree, x, y)
         longueurs, fusions = [], []        # durée réelle de chaque segment, transition « fusion » avec le précédent
         ext_prec = 0.0
+        pre = 0.0                       # 1.4.58 : images d'avant le début du plan (transition avant ou centrée sur la coupe)
         for i, c in enumerate(clips):
             if c["debut"] > t + 0.02:           # trou : noir
                 segs.append(self._noir(c["debut"] - t))
                 longueurs.append(c["debut"] - t)
                 fusions.append(None)
-                ext_prec = 0.0
+                ext_prec, pre = 0.0, 0.0
             suivant = clips[i + 1] if i + 1 < len(clips) else None
             fs = E.fusion(E.transition_active(suivant)) if suivant and abs(suivant["debut"] - fin_clip(c)) < 0.05 else None
-            ext = min(fs[1], duree_clip(suivant) * 0.9) if fs else 0.0
+            dfu = min(fs[1], duree_clip(suivant) * 0.9) if fs else 0.0
+            a = min(E.avant_coupe(suivant["transition"]), dfu, duree_clip(c) * 0.9) if fs else 0.0
+            ext = dfu - a               # le plan qui part déborde de la coupe de ce qui se passe après elle
             # fusion avec le précédent : il a été prolongé de ext_prec (seulement s'il touche ce plan)
             fe = E.fusion(E.transition_active(c))
-            fusions.append((fe[0], ext_prec, c["transition"]["id"]) if fe and ext_prec > 0 else None)
-            segs.append(self._clip_video(c, suivant, ext))
-            longueurs.append(duree_clip(c) + ext)
-            ext_prec = ext
+            dprec = ext_prec + pre
+            fusions.append((fe[0], dprec, c["transition"]["id"]) if fe and dprec > 0 else None)
+            segs.append(self._clip_video(c, suivant, ext, pre=pre))
+            longueurs.append(pre + duree_clip(c) + ext)
+            ext_prec, pre = ext, a
             t = fin_clip(c)
         duree_titres = max([x.get("fin", 0) for x in self.p.titres + self.p.goodies] + [0])
         if duree_titres > t + 0.02:
@@ -261,18 +265,22 @@ class Exportateur:
         self.filtres.append(f"[{k}:v]format=yuv420p,setsar=1[{nom}]")
         return nom
 
-    def _clip_video(self, c, suivant, ext=0.0):
+    def _clip_video(self, c, suivant, ext=0.0, pre=0.0):
         """ext : prolongation (s) de la fin du plan pour une transition « fusion » avec le suivant : images suivantes
         du rush si elles existent, sinon dernière image figée."""
         m = self.p.media(c["media"])
         fiche = m.get("fiche") or {}
         v = fiche.get("video") or {}
         d = duree_clip(c)
+        manque = 0.0                    # 1.4.58 : images d'avant le début qui n'existent pas dans le rush : première image tenue
         if m["genre"] == "image":
-            entree = ["-loop", "1", "-framerate", str(self.cad), "-t", f"{d + ext:.3f}", "-i", m["chemin"]]
+            entree = ["-loop", "1", "-framerate", str(self.cad), "-t", f"{d + ext + pre:.3f}", "-i", m["chemin"]]
             tete = ["format=yuv420p", "setpts=PTS-STARTPTS"]
         else:
-            entree = ["-ss", f"{c['src_debut']:.3f}", "-t", f"{(c['src_fin'] - c['src_debut']) + ext * c.get('vitesse', 1.0):.3f}", "-i", m["chemin"]]
+            vi = c.get("vitesse", 1.0)
+            dispo = min(pre, max(0.0, c["src_debut"]) / max(0.01, vi))
+            manque = pre - dispo
+            entree = ["-ss", f"{c['src_debut'] - dispo * vi:.3f}", "-t", f"{(c['src_fin'] - c['src_debut']) + (ext + dispo) * vi:.3f}", "-i", m["chemin"]]
             tete = [f"setpts=(PTS-STARTPTS)/{c.get('vitesse', 1.0):.4f}"]
             if v.get("hdr"):
                 tete.append("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable,zscale=t=bt709:m=bt709:r=tv,format=yuv420p")
@@ -281,7 +289,7 @@ class Exportateur:
         tete.append("format=yuv420p")
         ctx = {"cadence": self.cad, "largeur": self.L, "hauteur": self.H, "duree": d, "debut": c["debut"]}
         avance = float(c.get("_avance") or 0.0)     # extrait (aperçu) : les effets gardent l'horloge du plan entier
-        gl = self._rendu_gl(c, m, entree, tete, d + ext, avance)
+        gl = self._rendu_gl(c, m, entree, tete, d + ext + pre - manque, avance)
         if gl:                                       # effets GL déjà appliqués dans un fichier intermédiaire
             k = self._entree("-i", gl)
             chaine = [f"[{k}:v]setpts=PTS-STARTPTS"]
@@ -311,10 +319,12 @@ class Exportateur:
         if avance > 0:
             chaine.append("setpts=PTS-STARTPTS")
         # transition du clip suivant : sortie de celui-ci
+        if manque > 0.01:
+            chaine.append(f"tpad=start_mode=clone:start_duration={manque:.3f}")
         if suivant and E.transition_active(suivant):
             fs = E.filtre_sortie_transition(suivant["transition"])
             if fs:
-                chaine.append(fs.replace("{st}", f"{max(0.0, d - float((suivant['transition'].get('params') or {}).get('duree', E.defauts(suivant['transition']['id']).get('duree', 0.5)))):.3f}"))
+                chaine.append(fs.replace("{st}", f"{max(0.0, pre + d - float((suivant['transition'].get('params') or {}).get('duree', E.defauts(suivant['transition']['id']).get('duree', 0.5)))):.3f}"))
         if E.transition_active(c) and not E.fusion(c["transition"]):
             f = E.filtre(c["transition"], ctx)
             if f:
@@ -323,7 +333,7 @@ class Exportateur:
                 self._calque_transition(c["transition"], c, ctx)
         if ext > 0:
             chaine.append(f"tpad=stop_mode=clone:stop_duration={ext:.3f}")
-        chaine.append(f"trim=duration={d + ext:.3f},setpts=PTS-STARTPTS,setsar=1")
+        chaine.append(f"trim=duration={pre + d + ext:.3f},setpts=PTS-STARTPTS,setsar=1")
         nom = self._nom("v")
         self.filtres.append(",".join(chaine) + f"[{nom}]")
         return nom
@@ -507,6 +517,14 @@ class Exportateur:
             img = G.image_fixe(pm["chemin"], prec[-1]["src_fin"] - 0.05, L, H)
             motif, n = G.explosion(dossier, L, H, cad, d, img, int(p.get("pieces", 16)))
             mode = "over"
+        elif i == "t_page":
+            prec = [x for x in self.p.clips_piste("video") if fin_clip(x) <= c["debut"] + 0.02]
+            if not prec:
+                return
+            pm = self.p.media(prec[-1]["media"])
+            img = G.image_fixe(pm["chemin"], prec[-1]["src_fin"] - 0.05, L, H)
+            motif, n = G.page_tournee(dossier, L, H, cad, d, img)
+            mode = "over"
         elif i == "t_glitch":
             motif, n = G.glitch_transition(dossier, L, H, cad, d)
             mode = "over"
@@ -520,7 +538,8 @@ class Exportateur:
             return
         else:
             return
-        self.calques.append((c["debut"], c["debut"] + d, motif, 0, 0, mode))
+        a = min(E.avant_coupe(tr), d)                       # 1.4.58 : avant, centrée ou après la coupe
+        self.calques.append((c["debut"] - a, c["debut"] - a + d, motif, 0, 0, mode))
 
     def _masques(self, c):
         try:
@@ -921,7 +940,11 @@ def image_rendue(projet, t, sortie_png, params=None, largeur=960, sous_titres=()
     if tr:
         marge = max(marge, float((tr.get("params") or {}).get("duree", 0.8) or 0.8) + 0.5)
     t0 = max(0.0, t - marge)
-    p = extrait(projet, t0, t + 3 * pas)
+    fin = t + 3 * pas
+    for x in projet.clips_piste("video"):          # 1.4.58 : transition avant ou centrée : le plan suivant compte déjà
+        if t < x["debut"] <= t + 3.0 and E.transition_active(x) and E.avant_coupe(x["transition"]) > x["debut"] - t:
+            fin = max(fin, x["debut"] + 0.1)
+    p = extrait(projet, t0, fin)
     st = [(a - t0, b - t0) + tuple(x[2:]) for x in sous_titres for a, b in [(x[0], x[1])] if a <= t + pas and b >= t0]
     ex = Exportateur(p, sortie_png, "whatsapp", qualite="allegee", encodeur="libx264", params=params)     # 720p : deux fois plus vite
     ex.sans_son = True

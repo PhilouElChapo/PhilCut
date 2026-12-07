@@ -230,6 +230,9 @@ class ItemClip(QGraphicsRectItem):
         p.setFont(f)
         p.setPen(QColor("#1a1a1a") if actif else QColor(60, 60, 60))
         lib = ("⇆ " if actif else "⇆ (off) ") + fi["nom"] + f" {d:g} s"
+        pl = E.placement(t)                                 # 1.4.58
+        if pl != "apres":
+            lib += " · " + (_("avant la coupe") if pl == "avant" else _("centrée"))
         # l'étiquette de la transition sur sa propre ligne, au milieu du bloc hachuré : le nom du plan (en haut) et les
         # effets (en bas) ne la chevauchent plus (0.9.31)
         y = r.y() + max(17.0, r.height() / 2 - 7)
@@ -514,6 +517,10 @@ class ItemClip(QGraphicsRectItem):
             self.tl.menu_effet(self.clip, z[0], z[1], e.screenPos())
         elif z in ("transition", "transition_bord"):
             self.tl.menu_transition(self.clip, e.screenPos())
+        elif z in ("gauche", "droite") and self.tl.voisin_colle(self.clip, z) is not None:
+            v = self.tl.voisin_colle(self.clip, z)            # 1.4.58 : le raccord entre deux plans collés
+            avant, apres = (v, self.clip) if z == "gauche" else (self.clip, v)
+            self.tl.menu_raccord(avant, apres, e.screenPos())
         else:
             self.tl.menu_clip(self.clip, e.screenPos(), max(0.0, (e.scenePos().x() - MARGE_G) / self.tl.pps))
 
@@ -1011,6 +1018,16 @@ class Timeline(QGraphicsView):
             p.setPen(_c("texte2"))
             p.drawText(rf, Qt.AlignCenter, "▸" if self.projet.piste_repliee(nom) else "▾")
             self._boutons_piste.setdefault(nom, []).append((rf, "repliee", _("Replier / déplier la piste"), self.projet.piste_repliee(nom)))
+            pv = self.projet.pistes_video()
+            if nom == pv[-1] and len(pv) < 8 and h >= 16:       # 1.4.58 : « + » sur la piste vidéo du haut
+                rp = QRectF(x0 + MARGE_G - 32, y + 3, 14, 13)
+                p.setPen(Qt.NoPen)
+                p.setBrush(QColor(90, 138, 224, 200))
+                p.drawRoundedRect(rp, 3, 3)
+                p.setPen(QColor("#ffffff"))
+                p.drawText(rp, Qt.AlignCenter, "+")
+                self._boutons_piste.setdefault(nom, []).append((rp, "ajouter_video", _("Ajouter une piste vidéo au-dessus (incrustation, "
+                                                                                     "image dans l'image, fond vert)"), False))
             if h < 16:
                 continue
             # petits boutons : M = son coupé, S = solo, V = image masquée (vidéo 2+), 🔒 = verrou
@@ -1179,6 +1196,9 @@ class Timeline(QGraphicsView):
         sp = self.mapToScene(e.pos())
         if e.button() == Qt.LeftButton and sp.x() < MARGE_G and self.projet:
             b = self._bouton_piste_a(sp)
+            if b and b[1] == "ajouter_video":
+                self._ajouter_piste("video")
+                return
             if b:
                 self.projet.marquer()
                 self.projet.basculer_piste(b[0], b[1])
@@ -1361,7 +1381,8 @@ class Timeline(QGraphicsView):
                 a.setCheckable(True)
                 a.setChecked(etat)
             sm.addSeparator()
-        if len(self.projet.pistes_video()) < 4:
+        from .projet import MAX_PISTES
+        if len(self.projet.pistes_video()) < MAX_PISTES["video"]:
             sm.addAction(_("Ajouter une piste vidéo au-dessus (incrustation, image dans l'image)"), lambda: self._ajouter_piste("video"))
         if len(self.projet.pistes_audio()) < 4:
             sm.addAction(_("Ajouter une piste de musique ou de sons"), lambda: self._ajouter_piste("audio"))
@@ -2020,6 +2041,19 @@ class Timeline(QGraphicsView):
         self.reconstruire()
         self.element_change.emit(clip["id"])
 
+    def voisin_colle(self, clip, cote):
+        """Le plan collé à gauche (cote « gauche ») ou à droite de `clip` sur la même piste vidéo, sinon None."""
+        if not self.projet or not clip["piste"].startswith("video"):
+            return None
+        for x in self.projet.clips_piste(clip["piste"]):
+            if x is clip:
+                continue
+            if cote == "gauche" and abs(fin_clip(x) - clip["debut"]) < 0.05:
+                return x
+            if cote == "droite" and abs(x["debut"] - fin_clip(clip)) < 0.05:
+                return x
+        return None
+
     def menu_transition(self, clip, pos):
         from . import effets as E
         t = clip.get("transition") or {}
@@ -2039,11 +2073,104 @@ class Timeline(QGraphicsView):
         a = m.addAction(_("Active"), lambda: self._basculer_transition(clip))
         a.setCheckable(True)
         a.setChecked(E.actif(t))
+        self._menu_placement(m, clip)
+        self._case_son(m, clip)
         m.addSeparator()
         m.addAction(_("Supprimer la transition"), lambda: self._supprimer_transition(clip))
         m.addSeparator()
         m.addAction(_("Ajouter un bruitage « whoosh » sur le raccord"), lambda: self.demande_menu.emit(clip["id"], "whoosh"))
         m.exec(pos)
+
+    # ------------------------------------------------------------ 1.4.58 : le raccord (Philippe, 07/12)
+    def _menu_placement(self, m, clip):
+        """Sous-menu « Placement » : avant la coupe, centrée, après la coupe."""
+        from . import effets as E
+        t = clip.get("transition")
+        sm = m.addMenu(_("Placement"))
+        for k, lib in (("avant", _("Avant la coupe")), ("centre", _("Centrée sur la coupe")), ("apres", _("Après la coupe"))):
+            a = sm.addAction(lib, lambda k=k: self._placer_transition(clip, k))
+            a.setCheckable(True)
+            a.setChecked(bool(t) and E.placement(t) == k)
+        sm.setEnabled(bool(t))
+
+    def _case_son(self, m, clip):
+        from . import effets as E
+        t = clip.get("transition")
+        st = E.son_transition(t)
+        a = m.addAction(_("Avec son bruitage"), lambda: self._basculer_son(clip))
+        a.setCheckable(True)
+        a.setChecked(any(c.get("son_de_transition") == clip["id"] for c in self.projet.clips))
+        a.setEnabled(bool(st))
+
+    def _placer_transition(self, clip, k):
+        from . import bruitages as B
+        if not clip.get("transition"):
+            return
+        self.projet.marquer()
+        clip["transition"]["position"] = k
+        if any(c.get("son_de_transition") == clip["id"] for c in self.projet.clips):
+            B.poser_son_transition(self.projet, clip)
+        self.modifie.emit()
+        self.reconstruire()
+
+    def _basculer_son(self, clip):
+        from . import bruitages as B
+        self.projet.marquer()
+        if any(c.get("son_de_transition") == clip["id"] for c in self.projet.clips):
+            B.retirer_son_transition(self.projet, clip)
+        else:
+            B.poser_son_transition(self.projet, clip)
+        self.modifie.emit()
+        self.reconstruire()
+
+    def suivre_son_transition(self, clip):
+        """Après la pose ou le changement d'une transition : le bruitage suit (case cochée par défaut, Préférences)."""
+        from . import bruitages as B
+        avait = any(c.get("son_de_transition") == clip["id"] for c in self.projet.clips)
+        B.retirer_son_transition(self.projet, clip)
+        if clip.get("transition") and (avait or self.params_son_transition()):
+            B.poser_son_transition(self.projet, clip)
+
+    def params_son_transition(self):
+        p = getattr(self, "params", None) or {}
+        return bool(p.get("son_transitions", True))
+
+    def menu_raccord(self, avant, apres, pos):
+        """Clic droit sur la coupe entre deux plans collés : transition, Goodie, tampon, au choix avant / centré / après."""
+        from . import effets as E
+        m = QMenu()
+        tit = m.addAction(_("Raccord entre « {a} » et « {b} »", a=avant.get("nom") or "…", b=apres.get("nom") or "…"))
+        tit.setEnabled(False)
+        sm = m.addMenu(_("Transition ici"))
+        cle = (apres.get("transition") or {}).get("id")
+        for k in E.par_famille().get("transition", []):
+            a = sm.addAction(E.fiche(k)["nom"], lambda k=k: self._transition_raccord(apres, k))
+            a.setCheckable(True)
+            a.setChecked(k == cle)
+        if apres.get("transition"):
+            self._menu_placement(m, apres)
+            self._case_son(m, apres)
+            m.addAction(_("Régler la transition…"), lambda: self.element_clique.emit(apres["id"], "transition", 0))
+            m.addAction(_("Supprimer la transition"), lambda: self._supprimer_transition(apres))
+        m.addSeparator()
+        sg = m.addMenu(_("Goodie sur le raccord"))
+        for k, lib in (("avant", _("Avant la coupe…")), ("centre", _("Centré sur la coupe…")), ("apres", _("Après la coupe…"))):
+            sg.addAction(lib, lambda k=k: self.demande_menu.emit(apres["id"], f"goodie_raccord:{k}"))
+        m.addAction(_("Tampon entre les deux…"), lambda: self.demande_menu.emit(apres["id"], "tampon_raccord"))
+        m.addAction(_("Bruitage « whoosh » sur le raccord"), lambda: self.demande_menu.emit(apres["id"], "whoosh"))
+        m.exec(pos)
+
+    def _transition_raccord(self, clip, k):
+        """Pose ou change la transition du raccord ; placement gardé, sinon celui des Préférences."""
+        from . import effets as E
+        self.projet.marquer()
+        ancien = clip.get("transition") or {}
+        p = getattr(self, "params", None) or {}
+        clip["transition"] = {"id": k, "params": dict(E.defauts(k)),
+                              "position": ancien.get("position") or p.get("placement_transition") or "apres"}
+        self.suivre_son_transition(clip)
+        self.modifie.emit()
+        self.reconstruire()
 
     def _duree_transition(self, clip, d):
         self.projet.marquer()
@@ -2059,7 +2186,11 @@ class Timeline(QGraphicsView):
         params = dict(E.defauts(k))
         if "duree" in params:
             params["duree"] = d
+        pos = (clip.get("transition") or {}).get("position")
         clip["transition"] = {"id": k, "params": params}
+        if pos:
+            clip["transition"]["position"] = pos
+        self.suivre_son_transition(clip)
         self.modifie.emit()
         self.reconstruire()
         self.element_change.emit(clip["id"])
@@ -2073,8 +2204,10 @@ class Timeline(QGraphicsView):
         self.element_change.emit(clip["id"])
 
     def _supprimer_transition(self, clip):
+        from . import bruitages as B
         self.projet.marquer()
         clip["transition"] = None
+        B.retirer_son_transition(self.projet, clip)
         self.modifie.emit()
         self.reconstruire()
         self.element_change.emit(clip["id"])

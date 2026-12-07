@@ -125,6 +125,8 @@ CATALOGUE = {
                    [("duree", _("Durée (s)"), "float", 0.6, 0.2, 2.0)], None),
     "t_couverture": ("transition", _("Recouvrement"), _("Le plan suivant passe par-dessus le précédent, qui reste en place."),
                      [("duree", _("Durée (s)"), "float", 0.5, 0.2, 2.0)], None),
+    "t_page": ("transition", _("Page qui se tourne"), _("Le plan précédent se tourne comme la page d'un livre et découvre le suivant."),
+               [("duree", _("Durée (s)"), "float", 1.0, 0.4, 2.5)], None),
     "t_gris": ("transition", _("Passage par le gris"), _("Les couleurs s'éteignent puis reviennent sur le plan suivant : cinéma."),
                [("duree", _("Durée (s)"), "float", 0.9, 0.3, 3.0)], None),
     # ---- personne (IA)
@@ -161,7 +163,7 @@ PACKS = {
               "pip": ["opencv-contrib-python-headless"]},
 }
 
-GENERES = {"feu_artifice", "eclairs", "fuite_lumiere", "t_puzzle", "t_explosion", "t_glitch", "t_balayage", "t_code",
+GENERES = {"feu_artifice", "eclairs", "fuite_lumiere", "t_puzzle", "t_explosion", "t_page", "t_glitch", "t_balayage", "t_code",
            "pluie_code", "halo", "feu_artifice_derriere", "code_personne", "detourage"}
 
 
@@ -201,6 +203,41 @@ def actifs_entre(clip, a, b):
 def transition_active(clip):
     t = clip.get("transition")
     return t if actif(t) else None
+
+
+# 1.4.58 (Philippe, 07/12 : « au choix » sur le raccord) : où se place une transition par rapport à la coupe
+PLACEMENTS = ("avant", "centre", "apres")
+
+
+def placement(effet):
+    """« avant », « centre » ou « apres » (par défaut : après la coupe, comme avant la 1.4.58)."""
+    v = (effet or {}).get("position") or "apres"
+    return v if v in PLACEMENTS else "apres"
+
+
+def avant_coupe(effet):
+    """Secondes de la transition qui se passent AVANT la coupe (0 à sa durée)."""
+    if not effet:
+        return 0.0
+    d = max(0.1, float(_p(effet, "duree") or 0.5))
+    return {"avant": d, "centre": d / 2, "apres": 0.0}[placement(effet)]
+
+
+# 1.4.58 (Philippe : « pour nos transitions, rajouter les bruitages qui vont avec ») : (bruitage, moment) ;
+# moment : « debut » de la transition, « milieu », « coupe »
+SON_TRANSITION = {"t_balayage": ("whoosh", "milieu"), "t_choc": ("impact", "coupe"), "t_cercle": ("whoosh", "milieu"),
+                  "t_code": ("glitch", "debut"), "t_couverture": ("whoosh", "milieu"), "t_diagonale": ("whoosh", "milieu"),
+                  "t_explosion": ("impact", "debut"), "t_file": ("whoosh", "milieu"), "t_file_vertical": ("whoosh", "milieu"),
+                  "t_fondu_blanc": ("declic", "coupe"), "t_glisse": ("whoosh", "milieu"), "t_glitch": ("glitch", "debut"),
+                  "t_lisse": ("whoosh", "milieu"), "t_page": ("page", "debut"), "t_pixels": ("glitch", "debut"),
+                  "t_puzzle": ("whoosh", "milieu"), "t_radial": ("whoosh", "milieu"), "t_rotation": ("whoosh", "milieu"),
+                  "t_tranches": ("whoosh", "milieu"), "t_vent": ("vent_court", "debut"), "t_zoom": ("whoosh", "milieu"),
+                  "t_zoom_avant": ("whoosh_inverse", "debut")}
+
+
+def son_transition(effet):
+    """(identifiant du bruitage, moment) qui va avec cette transition, ou None (fondus doux : silence)."""
+    return SON_TRANSITION.get((effet or {}).get("id"))
 
 
 def fiche(ident):

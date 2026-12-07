@@ -66,6 +66,11 @@ SONS = {
               "anoisesrc=d={d}:c=pink:a=0.5", 6.0, "highpass=f=800,lowpass=f=9000,afade=t=in:d=1,afade=t=out:st=5:d=1"),
     "glitch": (_("Glitch numérique"), _("Bug d'écran, transition « numérique »."),
                "aevalsrc='0.5*sgn(sin(2*PI*(200+1800*random(0)*lt(mod(t,0.05),0.025))*t))*lt(mod(t,0.11),0.07)':d={d}", 0.6, "lowpass=f=6000"),
+    "page": (_("Page qui se tourne"), _("Froissement d'une page de livre qu'on tourne : transition « page »."),
+             "aevalsrc='(random(0)*2-1)*(pow(sin(PI*min(t,0.55)/0.55),2)*(0.5+0.5*abs(sin(2*PI*21*t)))+0.9*gte(t,0.5)*exp(-55*(t-0.5)))':d={d}",
+             0.7, "highpass=f=900,lowpass=f=7000,volume=1.6"),
+    "vent_court": (_("Coup de vent"), _("Souffle bref qui passe : transition « coup de vent »."),
+                   "anoisesrc=d={d}:c=brown:a=0.8", 0.9, "highpass=f=150,lowpass=f=2200,afade=t=in:d=0.35,afade=t=out:st=0.45:d=0.45,volume=2"),
     "caisse": (_("Caisse enregistreuse"), _("Ka-tching : argent, prix, bonne affaire."),
                "aevalsrc='(random(0)*2-1)*0.7*lt(t,0.03)+0.5*between(t,0.08,1.2)*(sin(2*PI*2093*t)+0.5*sin(2*PI*2637*t))*exp(-4*(t-0.08))':d={d}", 1.2, ""),
 }
@@ -119,4 +124,37 @@ def poser(projet, ident, debut, volume=1.0):
     c["fondu_entree"] = c["fondu_sortie"] = 0.0       # 1.1.8 : un bruitage part net (Philippe, 21/11 23h02 : fondus « stupides »)
     c["nom"] = _("Bruitage : {n}", n=SONS[ident][0])
     projet.ranger(piste)
+    return c
+
+
+# ------------------------------------------------------------------ 1.4.58 : le bruitage qui va avec une transition
+def debut_transition(projet, clip):
+    """Instant (montage) où commence la transition posée sur `clip` (le plan qui arrive)."""
+    from . import effets as E
+    return max(0.0, float(clip["debut"]) - E.avant_coupe(clip.get("transition")))
+
+
+def retirer_son_transition(projet, clip):
+    """Retire le bruitage posé avec la transition de ce plan (s'il y en a un)."""
+    for c in list(projet.clips):
+        if c.get("son_de_transition") == clip["id"]:
+            projet.clips.remove(c)
+            projet.modifie = True
+
+
+def poser_son_transition(projet, clip):
+    """Pose (ou repose) le bruitage qui va avec la transition de `clip` ; renvoie le plan créé ou None."""
+    from . import effets as E
+    retirer_son_transition(projet, clip)
+    tr = E.transition_active(clip)
+    st = E.son_transition(tr)
+    if not st:
+        return None
+    ident, moment = st
+    d = max(0.1, float(E._p(tr, "duree") or 0.5))
+    t0 = debut_transition(projet, clip)
+    lg = SONS[ident][3]
+    t = {"debut": t0, "milieu": t0 + d / 2 - lg / 2, "coupe": float(clip["debut"]) - 0.05}[moment]
+    c = poser(projet, ident, max(0.0, t), volume=0.8)
+    c["son_de_transition"] = clip["id"]
     return c

@@ -134,6 +134,15 @@ class Encart(QFrame):
         self._minuteur.start(duree)
 
 
+def placer_sur_raccord(g, coupe, placement, duree_max=4.0):
+    """1.4.58 : un Goodie posé sur un raccord : avant la coupe, centré sur elle ou après (sa durée, 4 s au plus)."""
+    d = max(0.5, min(duree_max, float(g["fin"]) - float(g["debut"])))
+    a = {"avant": coupe - d, "centre": coupe - d / 2, "apres": coupe}.get(placement, coupe - d / 2)
+    a = max(0.0, a)
+    g["debut"], g["fin"] = round(a, 3), round(a + d, 3)
+    return g
+
+
 class Bibliotheque(QListWidget):
     """Les medias du projet : vignette, nom, resume ; glisser vers la timeline ; double-clic = ajouter a la fin."""
     ajouter = Signal(str)
@@ -710,6 +719,7 @@ class Editeur(QWidget):
         self.split_v.addWidget(self.split_h)
         # ---- bas : timeline
         self.timeline = Timeline(projet)
+        self.timeline.params = self.params              # 1.4.58 : bruitage et placement des transitions
         self.timeline.position_changee.connect(self._curseur)
         self.timeline.effet_depose.connect(self.poser_effet)
         self.timeline.message.connect(lambda t: self.encart.message(t))
@@ -2012,6 +2022,15 @@ class Editeur(QWidget):
                 self.bruitage("whoosh", max(0.0, c["debut"] - 0.35))
         elif quoi == "tampon":
             self.tampons()
+        elif quoi.startswith("goodie_raccord:"):          # 1.4.58 : le raccord, au choix avant / centré / après
+            c = self.projet.clip(ident)
+            if c:
+                self.nouveau_goodie(raccord=(c["debut"], quoi.split(":", 1)[1]))
+        elif quoi == "tampon_raccord":
+            c = self.projet.clip(ident)
+            if c:
+                self.timeline.aller_a(c["debut"])
+                self.tampons()
         elif quoi == "figer":
             self.figer_image()
         elif quoi == "zone_suivre_cloud":
@@ -2270,7 +2289,8 @@ class Editeur(QWidget):
             return
         self.projet.marquer()
         if transition:
-            c["transition"] = {"id": eid, "params": dict(E.defauts(eid))}
+            c["transition"] = {"id": eid, "params": dict(E.defauts(eid)), "position": self.params.get("placement_transition") or "apres"}
+            self.timeline.suivre_son_transition(c)
             genre, i = "transition", 0
         else:
             c.setdefault("effets", [])
@@ -2298,7 +2318,11 @@ class Editeur(QWidget):
         d = DialogueEffets(self, c, self.params, self.projet.medias)
         if d.exec() == QDialog.Accepted:
             self.projet.marquer()
+            ancien = (c.get("transition") or {}).get("position")
             c["effets"], c["transition"] = d.resultat()
+            if c["transition"] and ancien and not c["transition"].get("position"):
+                c["transition"]["position"] = ancien
+            self.timeline.suivre_son_transition(c)
             if partie:
                 de = round(max(0.0, partie[0] - c["debut"]), 2)
                 a = round(min(duree_clip(c), partie[1] - c["debut"]), 2)
@@ -2355,7 +2379,7 @@ class Editeur(QWidget):
         t.fini.connect(lambda r, e: self.rafraichir())
         t.start()
 
-    def nouveau_goodie(self):
+    def nouveau_goodie(self, raccord=None):
         """Galerie des Goodies (vignettes) ; les instruments d'aviation, la carte et la manche ouvrent leur fenêtre dédiée."""
         from .dialogues_effets_plus import GalerieGoodies
         d = GalerieGoodies(self, self.params)
@@ -2395,6 +2419,8 @@ class Editeur(QWidget):
             L_, H_ = self.projet.taille
             g.update(x=0.5, y=0.5, taille=L_ / max(1, H_), fin=g["debut"] + 3.5)
             g["options"].update(texte=self.projet.d.get("chaine") or _("Votre titre"), modele="masque")
+        if raccord:
+            placer_sur_raccord(g, *raccord)
         self.rafraichir()
         self._ouvrir_volet(1)
         self.inspecteur.montrer_selection([g["id"]])
