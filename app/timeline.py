@@ -1845,6 +1845,11 @@ class Timeline(QGraphicsView):
         a = m.addAction(_("Muet"), lambda: self._muet(clip))
         a.setCheckable(True)
         a.setChecked(bool(clip.get("muet")))
+        if (med or {}).get("genre") in ("video", "audio") and ((med or {}).get("fiche") or {}).get("audio"):     # 1.4.59
+            a = m.addAction(_("Modifier le son (Atelier son)…") if med.get("genre") == "audio" else _("Détacher le son et le modifier (Atelier son)…"),
+                            lambda: self.demande_menu.emit(clip["id"], "atelier_son"))
+            a.setToolTip(_("Couper, rendre muet, fondus, volume, courbe, normaliser, bruit, égaliseur, compresseur, gauche / droite, "
+                           "vitesse, hauteur ; le fichier d'origine n'est pas modifié"))
         if (med or {}).get("genre") in ("video", "audio"):           # 0.9.53
             m.addAction(_("Séparer voix, musique et bruits…"), lambda: self.demande_menu.emit(clip["id"], "separer"))
             a = m.addAction(_("Illustrer ce qui est dit (vidéo de narration)…"), lambda: self.demande_menu.emit(clip["id"], "narration"))

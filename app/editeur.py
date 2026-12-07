@@ -2026,6 +2026,8 @@ class Editeur(QWidget):
             c = self.projet.clip(ident)
             if c:
                 self.nouveau_goodie(raccord=(c["debut"], quoi.split(":", 1)[1]))
+        elif quoi == "atelier_son":
+            self.atelier_son(ident)
         elif quoi == "tampon_raccord":
             c = self.projet.clip(ident)
             if c:
@@ -3505,6 +3507,54 @@ class Editeur(QWidget):
         self.encart.message(_("Son « {n} » posé à {t} sur la piste {p} ({d:.1f} s) ; réglez son volume dans l'Inspecteur.",
                               n=mi["nom"], t=_tc(t), p=piste, d=d), 8000)
         return ci
+
+    def atelier_son(self, cid):
+        """1.4.59 : l'Atelier son (brique commune avec PhilMusic) sur le son d'un plan. Un plan vidéo : son son est d'abord
+        détaché (posé sur une piste de sons, la vidéo devient muette). Seule la partie utilisée du fichier est retouchée."""
+        from .dialogues_atelier_son import DialogueAtelierSon, Hote
+        from . import atelier_son as S
+        from .creations import dossier
+        from .projet import duree_clip
+        c = self.projet.clip(cid)
+        m = self.projet.media(c["media"]) if c else None
+        if not m or not os.path.exists(m.get("chemin") or ""):
+            self.encart.message(_("Le fichier de ce plan est introuvable."))
+            return
+        d_media = float((m.get("fiche") or {}).get("duree") or 0)
+        entier = m["genre"] == "audio" and c["src_debut"] < 0.02 and c["src_fin"] > d_media - 0.05
+        if entier:
+            source = m["chemin"]
+        else:                                   # la partie utilisée, en WAV : les temps de l'atelier sont ceux du plan
+            import re as _re
+            base = _re.sub(r"[^\w .-]", "", os.path.splitext(m.get("nom") or "son")[0])[:40].strip() or "son"
+            source = os.path.join(dossier(), f"{base} {int(c['src_debut'] * 10)}-{int(c['src_fin'] * 10)}.wav")
+            moteur.lancer(["-ss", f"{c['src_debut']:.3f}", "-t", f"{c['src_fin'] - c['src_debut']:.3f}", "-i", m["chemin"], "-vn",
+                           "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", source])
+        h = Hote()
+        h.titre = c.get("nom") or m.get("nom") or ""
+        ed = self
+
+        def garder(rendu):
+            ed.projet.marquer()
+            nm = ed.projet.ajouter_media(rendu, moteur.sonder(rendu))
+            nm["nom"] = os.path.basename(rendu)
+            dr = float((nm.get("fiche") or {}).get("duree") or 0)
+            if m["genre"] == "video":           # le son détaché va sur une piste de sons, la vidéo devient muette
+                from . import bruitages as B
+                piste = B.piste_libre(ed.projet, c["debut"], duree_clip(c))
+                cs = ed.projet.ajouter_clip(nm["id"], piste, c["debut"], 0.0, dr, c.get("vitesse", 1.0))
+                cs["nom"] = _("Son de « {n} »", n=c.get("nom") or m.get("nom") or "")
+                cs["fondu_entree"] = cs["fondu_sortie"] = 0.0
+                c["muet"] = True
+                ed.projet.ranger(piste)
+            else:
+                c["media"], c["src_debut"], c["src_fin"] = nm["id"], 0.0, dr
+            ed.biblio.remplir(ed.projet)
+            ed.rafraichir()
+            ed.encart.message(_("Son retouché gardé : « {n} ». Le fichier d'origine n'a pas changé ; clic droit › « Modifier le son » "
+                                "pour reprendre les retouches.", n=nm["nom"]), 8000)
+        h.garder = garder
+        DialogueAtelierSon(self, source, h, dossier_sortie=dossier()).exec()
 
     def tampons(self, onglet=0):
         """Bibliothèque de tampons vidéo : les vôtres, les tampons maison, les clips libres trouvés en ligne."""

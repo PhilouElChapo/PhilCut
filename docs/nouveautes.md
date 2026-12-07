@@ -4,7 +4,14 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.58 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.59 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.59 (l'Atelier son, premier lot)
+- Clic droit sur un son › « Modifier le son (Atelier son)… » ; sur un plan video › « Detacher le son et le modifier » (le son va sur une piste de sons, la video devient muette).
+- La forme d'onde : on glisse pour choisir un passage, la molette zoome. Sur le passage : couper, rendre muet, fondu d'entree ou de sortie, volume du passage ; courbe de volume a points.
+- Sur tout le son : fondus du debut et de la fin, reduire le bruit, egaliseur 5 bandes, compresseur, gauche / droite, vitesse, hauteur, normaliser (crete a -1 dB).
+- « Ecouter l'original » et « Ecouter le resultat » (avec vu-metre) avant de garder. Le fichier d'origine n'est jamais modifie : chaque retouche se retire dans la liste, et un son garde se rouvre avec ses retouches.
+- Brique commune avec PhilMusic : la liste des retouches est gardee a cote du son (« … .retouches.json »), lisible par les deux logiciels.
 
 ### 1.4.58 (raccords, transitions et pistes, d'apres Vegas Pro et DaVinci Resolve)
 - Nouvelle transition « Page qui se tourne » : le plan precedent se souleve depuis le coin, se replie et decouvre le suivant, avec son bruitage de page.
