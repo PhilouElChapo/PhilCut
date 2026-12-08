@@ -4,7 +4,19 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.67 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.68 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.68 (musique remise au propre, atelier image avec objets, projecteurs et bibliotheque)
+- Fabrique musique : « 1. S'inspirer d'un morceau » passe en tete, avec trois boutons visibles (« Un fichier de ce poste… », « Musiques libres et en ligne… », « Ma bibliotheque… ») et « Recents ». La case « Ce morceau est a moi, ou libre de droits » est visible tout de suite : cochee, on peut partir de son morceau et le reorchestrer.
+- Voix de reference : trois boutons visibles et la case « C'est ma voix, ou la personne qui chante est d'accord ».
+- Morceaux recents : les 20 derniers morceaux choisis ou trouves (fichier, musiques libres, en ligne), dans la Fabrique et sur les cartes Style et Voix de l'assistant.
+- Assistant, « Une musique ou une chanson » : la premiere page ne montre plus rien de la video (etapes, exemples, style visuel) et dit ou se trouvent le morceau dont s'inspirer et la voix de reference (etape « 2. Ce qu'il faut »).
+- Style musical : « Reprendre un modele… » de la Fabrique propose aussi les styles musicaux. Un style cree d'apres un morceau garde ce morceau : repris dans la Fabrique, on peut en rester proche (« Proche du morceau »). Instruments en plus et en moins, gardes avec le style ; nouveau champ « Sans » dans la fiche musicale. La fiche du style dit ou elle sert.
+- Atelier image : zoom (−, +, Ajuster, 1:1, Ctrl + molette, clic du milieu pour se deplacer) ; « Revenir d'une etape » et « Retablir » toujours visibles en bas (Ctrl+Z, Ctrl+Y).
+- Atelier image › Objets : un objet ajoute a des poignees (coins : taille, rond vert : angle, ✕ ou Suppr : le retirer) ; « Detacher en objet » transforme la zone choisie (une personne, un objet) en objet deplacable, le trou derriere etant rempli ; inclinaison 3D (gauche / droite, avant / arriere) et miroir, sans perte ; « Le montrer d'un autre angle » redessine l'objet par l'IA cloud (environ 0,04 $) ; ajout depuis un fichier ou depuis la bibliotheque.
+- Atelier image › Lumiere : un ou plusieurs projecteurs, chacun avec sa source (☀) et son point vise a glisser, sa couleur (palette ou pipette dans l'image), sa force et la largeur de son faisceau.
+- Atelier image › Bibliotheque : placer ou remplacer un element de la bibliotheque (ancienne fenetre « Remplacer un element… »). Le cadre trace donne la taille (tete en haut, pieds en bas, a l'echelle des personnes voisines) ; « Ce qu'il fait, comment il se tient » ; « Ce qui disparait » est facultatif. Sans cadre, Gemini trouve seul ce qui disparait.
+- Clic droit sur un plan › « Transition avec le plan suivant (avec son bruitage) » : toutes les transitions, dont « Page qui se tourne », sans devoir cliquer pile sur la coupe.
 
 ### 1.4.67 (un film dans la decoupe du fond vert)
 - « Fond vert : poser un decor dessous… » cherche la zone verte (ou bleue) dans toute l'image : tout le fond, ou seulement un ecran de telephone, de tele, un panneau. Dans ce cas, le film se cale tout seul dans le cadre droit de la zone (au debut du plan ; ajustable dans l'inspecteur › Transformer).

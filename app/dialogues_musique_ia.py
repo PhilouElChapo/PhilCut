@@ -75,7 +75,7 @@ class DialogueFabriqueMusique(QDialog):
         zone.setWidget(corps)
         v.addWidget(zone, 1)
         # --- style
-        g = QGroupBox(_("Style et ambiance"))
+        g = QGroupBox(_("2. Style et ambiance"))
         f = QFormLayout(g)
         f.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
         self.famille = QComboBox()
@@ -109,7 +109,7 @@ class DialogueFabriqueMusique(QDialog):
         f.addRow(self.style_info)
         vc.addWidget(g)
         # --- fiche
-        g = QGroupBox(_("Fiche musicale (laisser « auto » : le moteur choisit)"))
+        g = QGroupBox(_("3. Fiche musicale (laisser « auto » : le moteur choisit)"))
         f = QFormLayout(g)
         f.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
         self.tempo = QSpinBox()
@@ -131,6 +131,9 @@ class DialogueFabriqueMusique(QDialog):
         self.instruments = QLineEdit()
         self.instruments.setPlaceholderText(_("ex. : violoncelle, piano, cor"))
         f.addRow(_("Instruments"), self.instruments)
+        self.sans = QLineEdit()                       # 1.4.69 (Philippe, 08/12 : « rajouter des instruments ou en enlever »)
+        self.sans.setPlaceholderText(_("instruments à enlever, ex. : batterie, guitare électrique"))
+        f.addRow(_("Sans"), self.sans)
         self.structure = QComboBox()
         for k, lib in MI.STRUCTURES:
             self.structure.addItem(lib, k)
@@ -217,16 +220,25 @@ class DialogueFabriqueMusique(QDialog):
         f.addRow(self.boite_paroles)
         self.instrumental.toggled.connect(self._bascule_paroles)
         vc.addWidget(g)
-        # --- s'inspirer d'un morceau
-        g = QGroupBox(_("S'inspirer d'un morceau"))
+        # --- s'inspirer d'un morceau (1.4.68 : remonté en tête, trois sources visibles, récents, déclaration visible)
+        g = QGroupBox(_("1. S'inspirer d'un morceau (facultatif)"))
+        self.g_inspiration = g
         vi = QVBoxLayout(g)
         hi = QHBoxLayout()
-        b = QPushButton(_("Choisir un morceau…"))
-        mi = QMenu(b)
-        mi.addAction(_("Un fichier de ce poste…"), self._choisir_inspiration)
-        mi.addAction(_("Chercher en ligne : archives libres, YouTube Music, YouTube…"), self._inspiration_en_ligne)
-        mi.addAction(_("Un style de ma bibliothèque…"), self._style_biblio)
-        b.setMenu(mi)
+        for lib, bulle, f_ in ((_("Un fichier de ce poste…"), _("Un morceau de votre ordinateur"), lambda: self._choisir_inspiration()),
+                               (_("Musiques libres et en ligne…"), _("Archives libres, YouTube Music, YouTube : chercher, écouter, "
+                                                                     "télécharger"), self._inspiration_en_ligne),
+                               (_("Ma bibliothèque…"), _("Un style musical gardé dans votre bibliothèque"), self._style_biblio)):
+            b = QPushButton(lib)
+            b.setToolTip(bulle)
+            b.clicked.connect(f_)
+            hi.addWidget(b)
+        b = QPushButton(_("Récents"))
+        b.setToolTip(_("Les morceaux déjà choisis ou trouvés (les 20 derniers)"))
+        mrec = QMenu(b)
+        from . import morceaux_recents as MR
+        mrec.aboutToShow.connect(lambda: MR.menu(mrec, lambda c: self._choisir_inspiration(c, origine=None)))
+        b.setMenu(mrec)
         hi.addWidget(b)
         self.b_sans_insp = QPushButton(_("Ne plus s'en inspirer"))
         self.b_sans_insp.clicked.connect(self._sans_inspiration)
@@ -242,6 +254,11 @@ class DialogueFabriqueMusique(QDialog):
         alerte.setWordWrap(True)
         alerte.setStyleSheet("color:#c98a00")
         vi.addWidget(alerte)
+        self.a_moi = QCheckBox(_("Ce morceau est à moi, ou libre de droits (je le déclare)"))
+        self.a_moi.setToolTip(_("Votre déclaration fait foi : elle permet de réorchestrer le morceau lui-même"))
+        self.a_moi.setEnabled(False)
+        self.a_moi.clicked.connect(self._case_a_moi)
+        vi.addWidget(self.a_moi)
         self.partir = QCheckBox(_("Partir de ce morceau (le réorchestrer dans le style choisi) — morceau libre de droits ou à vous"))
         self.partir.setEnabled(False)
         self.partir.toggled.connect(self._maj)
@@ -259,31 +276,35 @@ class DialogueFabriqueMusique(QDialog):
         self.boite_partir.setLayout(hf)
         self.boite_partir.setEnabled(False)
         vi.addWidget(self.boite_partir)
-        self.b_declarer = QPushButton(_("Ce morceau est libre de droits ou à moi…"))
-        self.b_declarer.clicked.connect(self._declarer_libre)
-        self.b_declarer.hide()
-        vi.addWidget(self.b_declarer, 0, Qt.AlignLeft)
-        vc.addWidget(g)
+        vc.insertWidget(0, g)
         # --- voix de référence
-        g = QGroupBox(_("Voix de référence (facultatif)"))
+        g = QGroupBox(_("4. Voix de référence (facultatif)"))
         vr = QVBoxLayout(g)
         t = QLabel(_("Un enregistrement de votre voix, ou de celle d'une personne qui est d'accord : le moteur s'en sert comme timbre. "
                      "Jamais la voix d'un chanteur ou d'une personne connue."))
         t.setWordWrap(True)
         vr.addWidget(t)
         hr = QHBoxLayout()
-        b = QPushButton(_("Choisir l'enregistrement…"))
-        mr = QMenu(b)
-        mr.addAction(_("Un enregistrement de la voix seule (fichier de ce poste)…"), self._choisir_reference)
-        mr.addAction(_("Garder seulement la voix d'un morceau de ce poste…"), lambda: self._voix_d_un_morceau(None))
-        mr.addAction(_("Chercher en ligne, puis garder seulement la voix…"), self._voix_en_ligne)
-        b.setMenu(mr)
+        for lib, f_ in ((_("Voix seule : un fichier de ce poste…"), self._choisir_reference),
+                        (_("Garder la voix d'un morceau de ce poste…"), lambda: self._voix_d_un_morceau(None)),
+                        (_("Musiques libres et en ligne…"), self._voix_en_ligne)):
+            b = QPushButton(lib)
+            b.clicked.connect(f_)
+            hr.addWidget(b)
+        b = QPushButton(_("Récents"))
+        mrv = QMenu(b)
+        from . import morceaux_recents as MR
+        mrv.aboutToShow.connect(lambda: MR.menu(mrv, lambda c: self._voix_d_un_morceau(c)))
+        b.setMenu(mrv)
         hr.addWidget(b)
         self.b_sans_ref = QPushButton(_("Sans voix de référence"))
         self.b_sans_ref.clicked.connect(lambda: (setattr(self, "reference", None), self._maj()))
         hr.addWidget(self.b_sans_ref)
         hr.addStretch(1)
         vr.addLayout(hr)
+        self.accord_ref = QCheckBox(_("C'est ma voix, ou la personne qui chante est d'accord (je le déclare)"))
+        self.accord_ref.setToolTip(_("Jamais un chanteur ou une personne connue : pour cela, décrivez sa manière de chanter"))
+        vr.addWidget(self.accord_ref)
         self.ref_info = QLabel("")
         self.ref_info.setWordWrap(True)
         vr.addWidget(self.ref_info)
@@ -365,7 +386,7 @@ class DialogueFabriqueMusique(QDialog):
             w.currentIndexChanged.connect(self._maj)
         for w in (self.tempo, self.duree):
             w.valueChanged.connect(self._maj)
-        for w in (self.instruments, self.epoque):
+        for w in (self.instruments, self.sans, self.epoque):
             w.textChanged.connect(self._maj)
         self.phrase.textChanged.connect(self._maj)
         # 1.2.0 : « à la manière d'Archangel, voix chaude » : la voix gardée (et sa variante) est prise dans la phrase
@@ -425,7 +446,7 @@ class DialogueFabriqueMusique(QDialog):
         f = MI.fiche_vide()
         f.update(style=self.style.currentData() or "pop_aerienne", ambiance=self.ambiance.currentData() or "", phrase=self.phrase.toPlainText().strip(),
                  tempo=self.tempo.value(), tonalite=self.tonalite.currentData() or "", mesure=self.mesure.currentData() or "",
-                 instruments=self.instruments.text().strip(), structure=self.structure.currentData() or "", voix=self.voix.currentData() or "auto",
+                 instruments=self.instruments.text().strip(), sans=self.sans.text().strip(), structure=self.structure.currentData() or "", voix=self.voix.currentData() or "auto",
                  epoque=self.epoque.text().strip(), duree=self.duree.value(), instrumental=self.instrumental.isChecked(),
                  paroles=self.paroles.toPlainText(), langue=self.langue.currentData() or "fr", inspiration=self.inspiration,
                  consigne_ia=self.consigne_ia.toPlainText().strip(), utiliser_ia=self.utiliser_ia.isChecked() and self.utiliser_ia.isVisible())
@@ -457,6 +478,7 @@ class DialogueFabriqueMusique(QDialog):
         self.phrase.setPlainText(f.get("phrase") or "")
         self.tempo.setValue(int(f.get("tempo") or 0))
         self.instruments.setText(f.get("instruments") or "")
+        self.sans.setText(f.get("sans") or "")
         self.epoque.setText(f.get("epoque") or "")
         self.duree.setValue(float(f.get("duree") or 60))
         self.instrumental.setChecked(bool(f.get("instrumental", True)))
@@ -484,7 +506,7 @@ class DialogueFabriqueMusique(QDialog):
         c = MI.consigne(f, self.params)
         reglages = [f"{c['bpm']} bpm" if c["bpm"] else "", MI.tonalite_fr(c["keyscale"]), c["mesure"]]
         texte = c["caption"] + "\n" + " · ".join(x for x in reglages if x)
-        if f.get("phrase") or f.get("instruments") or f.get("epoque"):
+        if f.get("phrase") or f.get("instruments") or f.get("sans") or f.get("epoque"):
             texte += "\n" + _("(vos mots sont traduits en anglais au moment de créer)")
         if f.get("source"):
             texte += "\n" + _("Réorchestration du morceau « {n} », proximité {p} %.", n=os.path.basename(f["source"]["chemin"] or ""),
@@ -725,26 +747,30 @@ class DialogueFabriqueMusique(QDialog):
     # ---- inspiration
     def _inspiration_en_ligne(self):
         """Même recherche que « Musique en ligne » : le morceau téléchargé devient celui dont on s'inspire (0.9.44)."""
-        DialogueMusiqueEnLigne(self, self.params, utiliser=lambda ch: self._choisir_inspiration(ch),
+        DialogueMusiqueEnLigne(self, self.params, utiliser=lambda ch: self._choisir_inspiration(ch, origine="en_ligne"),
                                libelle_utiliser=_("S'inspirer de ce morceau"),
                                aide=_("<b>Choisissez le morceau dont la Fabrique s'inspire</b> : cherchez, écoutez, téléchargez, puis "
                                       "« S'inspirer de ce morceau ». Un morceau protégé sert seulement de modèle de style.")).exec()
 
     def _voix_en_ligne(self):
-        DialogueMusiqueEnLigne(self, self.params, utiliser=lambda ch: self._voix_d_un_morceau(ch),
+        DialogueMusiqueEnLigne(self, self.params, utiliser=lambda ch: self._voix_d_un_morceau(ch, origine="en_ligne"),
                                libelle_utiliser=_("Garder seulement la voix"),
                                aide=_("<b>Voix de référence</b> : seulement <b>votre voix, ou celle d'une personne qui vous a donné son "
                                       "accord</b> (votre chaîne, un ami qui a publié son enregistrement). Jamais un chanteur ou une "
                                       "personne connue : pour cela, décrivez sa manière de chanter (« à la manière de »).")).exec()
 
-    def _voix_d_un_morceau(self, ch=None):
+    def _voix_d_un_morceau(self, ch=None, origine="poste"):
         """La voix seule d'un morceau (séparée sur ce poste), puis la même question : de qui est cette voix ?"""
         from .widgets import ouvrir_fichier
+        from . import morceaux_recents as MR
+        nouveau = not ch
         if not ch:
             ch = ouvrir_fichier(self, _("Morceau dont garder la voix"), _("Sons") + " (*.mp3 *.wav *.flac *.ogg *.m4a *.aac *.opus *.mp4 *.mkv *.webm)",
                                 "musique", self.params)
         if not ch:
             return
+        if nouveau or origine == "en_ligne":
+            MR.noter(ch, origine)
         if not self._accord_voix(ch):
             return
         from . import creatif
@@ -774,6 +800,10 @@ class DialogueFabriqueMusique(QDialog):
         sont d'accord ; un artiste doit pouvoir utiliser sa propre voix venue de YouTube)."""
         d = MI.droits(ch)
         if d.get("voix_a_moi") or d.get("voix_accord"):
+            self.accord_ref.setChecked(True)
+            return True
+        if self.accord_ref.isChecked():                 # 1.4.68 : la case visible vaut déclaration
+            MI.declarer(ch, voix_accord=True)
             return True
         m = QMessageBox(self)
         m.setWindowTitle(_("Voix de référence"))
@@ -789,15 +819,19 @@ class DialogueFabriqueMusique(QDialog):
             MI.declarer(ch, voix_accord=True)
         else:
             return False
+        self.accord_ref.setChecked(True)
         return True
 
-    def _choisir_inspiration(self, ch=None):
+    def _choisir_inspiration(self, ch=None, origine="poste"):
         from .widgets import ouvrir_fichier
+        from . import morceaux_recents as MR
         if not ch:
             ch = ouvrir_fichier(self, _("Morceau dont s'inspirer"), _("Sons") + " (*.mp3 *.wav *.flac *.ogg *.m4a *.aac *.opus *.mp4 *.mkv *.webm)",
                                 "musique", self.params)
         if not ch:
             return
+        if origine:
+            MR.noter(ch, origine)
         passage = choisir_passage(self, ch, _("Passage dont s'inspirer"),
                                   _("Gardez tout le morceau, ou seulement le passage qui vous plaît (un refrain, une intro) : seul ce passage "
                                     "est analysé, et réorchestré si le morceau est libre."))
@@ -836,17 +870,32 @@ class DialogueFabriqueMusique(QDialog):
         self.partir.setEnabled(libre)
         if not libre:
             self.partir.setChecked(False)
-        self.b_declarer.setVisible(bool(ch and os.path.exists(ch)) and not libre)
+        self.a_moi.setEnabled(bool(ch and os.path.exists(ch)))
+        self.a_moi.setChecked(libre)
         self._maj()
 
     def _sans_inspiration(self):
         self.inspiration = None
         self.partir.setChecked(False)
         self.partir.setEnabled(False)
-        self.b_declarer.hide()
+        self.a_moi.setChecked(False)
+        self.a_moi.setEnabled(False)
         self.b_sans_insp.hide()
         self.insp_info.setText(_("Aucun morceau choisi."))
         self._maj()
+
+    def _case_a_moi(self, on):
+        """La case visible : cochée, la déclaration (libre de droits ou à moi) ; décochée, la déclaration est retirée."""
+        ch = (self.inspiration or {}).get("chemin")
+        if not ch:
+            self.a_moi.setChecked(False)
+            return
+        if on:
+            if not self._declarer_libre():
+                self.a_moi.setChecked(False)
+        else:
+            MI.declarer(ch, libre=False, a_moi=False)
+            self._montrer_inspiration(self.inspiration)
 
     def _declarer_libre(self):
         from .musique_en_ligne import LEGAL_MUSIQUE
@@ -866,9 +915,10 @@ class DialogueFabriqueMusique(QDialog):
         elif d.clickedButton() is b_moi:
             MI.declarer(ch, a_moi=True)
         else:
-            return
+            return False
         self._montrer_inspiration(self.inspiration)
         self.partir.setChecked(True)
+        return True
 
     def _choisir_reference(self):
         from .widgets import ouvrir_fichier
@@ -1002,14 +1052,26 @@ class DialogueFabriqueMusique(QDialog):
     def _style_biblio(self):
         from .dialogues_bibliotheque_creations import choisir_entree
         e = choisir_entree(self, self.params, ("style_musical",))
-        if e is None:
-            return
-        insp = dict((e.get("donnees") or {}).get("inspiration") or {})
+        if e is not None:
+            self.appliquer_style(e)
+
+    def appliquer_style(self, e):
+        """Un style musical de la bibliothèque : ce qui a été entendu, ses instruments en plus ou en moins, et le morceau
+        d'origine s'il est encore sur ce poste (on peut alors en rester proche, ou le réorchestrer s'il est à vous ou libre)."""
+        d = e.get("donnees") or {}
+        insp = dict(d.get("inspiration") or {})
         if not insp:
             insp = {"resume": e.get("description", ""), "caption_en": ""}
-        insp.update(fichier=e["nom"], chemin="")
+        ch = insp.get("chemin") or ""
+        insp.update(fichier=e["nom"], chemin=ch if ch and os.path.exists(ch) else "")
         self._montrer_inspiration(insp)
-        self.info.setText(_("✓ Style « {n} » repris de votre bibliothèque.", n=e["nom"]))
+        if d.get("instruments"):
+            self.instruments.setText(d["instruments"])
+        if d.get("sans"):
+            self.sans.setText(d["sans"])
+        self._maj()
+        self.info.setText(_("✓ Style « {n} » repris de votre bibliothèque.", n=e["nom"]) + (
+            " " + _("Son morceau d'origine est sur ce poste : réglez « Proche du morceau ».") if insp["chemin"] else ""))
 
     # ------------------------------------------------------------------ groupe (1.2.1)
     def choisir_groupe(self):
@@ -1071,9 +1133,12 @@ class DialogueFabriqueMusique(QDialog):
 
     def reprendre_modele(self):
         from .dialogues_bibliotheque_creations import choisir_entree
-        e = choisir_entree(self, self.params, ("modele_musique", "musique"))
+        e = choisir_entree(self, self.params, ("modele_musique", "musique", "style_musical"))
         if e is None:
             return None
+        if e.get("genre") == "style_musical":             # 1.4.69 (Philippe, 08/12 : « reprendre un modèle ne va pas chercher les styles »)
+            self.appliquer_style(e)
+            return e
         f = (e.get("donnees") or {}).get("fiche")
         if not f:
             self.info.setText(_("Ce morceau n'a pas de fiche gardée."))

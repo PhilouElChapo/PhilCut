@@ -79,10 +79,11 @@ class TestFabriqueMusique(unittest.TestCase):
         from PySide6.QtWidgets import QPushButton
         from app.dialogues_musique_ia import DialogueFabriqueMusique, DialogueMusiqueEnLigne
         d = DialogueFabriqueMusique(None, {})
-        b = [x for x in d.findChildren(QPushButton) if x.text() == "Choisir un morceau…"][0]
-        self.assertTrue(any("Chercher en ligne" in a.text() for a in b.menu().actions()))
-        r = [x for x in d.findChildren(QPushButton) if x.text() == "Choisir l'enregistrement…"][0]
-        self.assertEqual(len(r.menu().actions()), 3)
+        # 1.4.68 : les sources sont des boutons visibles (plus de menus cachés)
+        textes = [x.text() for x in d.findChildren(QPushButton)]
+        self.assertEqual(textes.count("Musiques libres et en ligne…"), 2, "pour s'inspirer et pour la voix de référence")
+        self.assertIn("Voix seule : un fichier de ce poste…", textes)
+        self.assertIn("Garder la voix d'un morceau de ce poste…", textes)
         recu = []
         m = DialogueMusiqueEnLigne(None, {}, utiliser=recu.append, libelle_utiliser="S'inspirer de ce morceau")
         self.assertFalse(m.b_utiliser.isHidden())

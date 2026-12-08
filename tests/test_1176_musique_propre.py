@@ -1,0 +1,74 @@
+"""1.4.68 (Philippe, 08/12 23h : « je ne trouve plus mes recherches sur les musiques libres… remettons ça propre ») : Fabrique
+musique avec le morceau en tête, trois sources visibles, case « à moi ou libre » visible, voix de référence avec sa case
+d'accord, morceaux récents ; assistant musique sans rien de la vidéo en page 1."""
+import os
+import tempfile
+import unittest
+from unittest import mock
+
+import commun
+commun.application()
+from app import morceaux_recents as MR
+
+
+class TestRecents(unittest.TestCase):
+    def test_liste(self):
+        d = tempfile.mkdtemp()
+        with mock.patch.object(MR, "dossier_donnees", return_value=d):
+            fs = []
+            for k in range(MR.MAX + 3):
+                f = os.path.join(d, f"m{k}.mp3")
+                open(f, "wb").close()
+                fs.append(f)
+                MR.noter(f, "en_ligne" if k % 2 else "poste")
+            l = MR.liste()
+            self.assertEqual(len(l), MR.MAX)
+            self.assertEqual(l[0]["chemin"], fs[-1], "le plus récent d'abord")
+            MR.noter(fs[-5], "poste")
+            self.assertEqual(MR.liste()[0]["chemin"], fs[-5], "pas de doublon, remonté en tête")
+            os.remove(fs[-5])
+            self.assertNotIn(fs[-5], [x["chemin"] for x in MR.liste()], "un fichier disparu n'est plus proposé")
+
+
+class TestFabrique(unittest.TestCase):
+    def test_ordre_et_cases(self):
+        from app.dialogues_musique_ia import DialogueFabriqueMusique
+        d = DialogueFabriqueMusique(None, {})
+        vc = d.g_inspiration.parentWidget().layout()
+        self.assertIs(vc.itemAt(0).widget(), d.g_inspiration, "« S'inspirer d'un morceau » en premier")
+        self.assertTrue(d.a_moi.isVisibleTo(d) or not d.a_moi.isHidden(), "la case « à moi ou libre » est là, sans bouton caché")
+        self.assertFalse(d.a_moi.isEnabled(), "grisée tant qu'aucun morceau n'est choisi")
+        f = os.path.join(tempfile.mkdtemp(), "voix.wav")
+        open(f, "wb").close()
+        d.accord_ref.setChecked(True)
+        with mock.patch("app.musique_ia.declarer") as dec:
+            self.assertTrue(d._accord_voix(f), "la case cochée vaut déclaration, sans fenêtre")
+        self.assertTrue(dec.call_args.kwargs.get("voix_accord"))
+        d.close()
+
+
+class TestAssistantMusique(unittest.TestCase):
+    def test_page1_sans_video(self):
+        from app.config import Parametres
+        pa = Parametres()
+        pa.update(bienvenue_vue=True, maj_auto=False, synchro=False)
+        pa.enregistrer()
+        from app.fenetre import Fenetre
+        f = Fenetre()
+        ed = f.nouveau_projet("16:9")
+        d = ed.assistant_creation(musique=True)
+        self.assertTrue(d.r_musique.isChecked())
+        self.assertTrue(d.w_style_visuel.isHidden(), "pas de style visuel pour une musique")
+        self.assertTrue(d.c_realisateur.isHidden())
+        self.assertFalse(d.l_musique.isHidden(), "l'aide dit où sont le morceau et la voix")
+        self.assertIn("Les paroles", d.fil.text())
+        self.assertNotIn("Les plans", d.fil.text())
+        d.r_scene.setChecked(True)
+        self.assertFalse(d.w_style_visuel.isHidden())
+        self.assertIn("Les plans", d.fil.text())
+        d.close()
+        ed.projet.modifie = False
+
+
+if __name__ == "__main__":
+    unittest.main()

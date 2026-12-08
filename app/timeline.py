@@ -1889,6 +1889,18 @@ class Timeline(QGraphicsView):
             a = m.addAction(_("Retoucher l'image (effacer, ajouter, lumière)…"), lambda: self.demande_menu.emit(clip["id"], "atelier_image"))
             a.setToolTip(_("L'image de la ligne rouge (ou la photo) : effacer un objet, en ajouter un, harmoniser la lumière ; sur ce poste "
                            "ou en cloud"))
+            # 1.4.69 (Philippe, 08/12 : « pas vraiment retrouvé les transitions avec bruitage et l'effet page ») : aussi ici,
+            # pas seulement au clic droit pile sur la coupe
+            from .projet import fin_clip as _fin
+            suiv = next((x for x in self.projet.clips_piste(clip["piste"]) if abs(x["debut"] - _fin(clip)) < 0.05), None)
+            if suiv is not None:
+                from . import effets as E
+                st = m.addMenu(_("Transition avec le plan suivant (avec son bruitage)"))
+                cle = (suiv.get("transition") or {}).get("id")
+                for k in E.par_famille().get("transition", []):
+                    a = st.addAction(E.fiche(k)["nom"], lambda k=k, s_=suiv: self._transition_raccord(s_, k))
+                    a.setCheckable(True)
+                    a.setChecked(k == cle)
             a = m.addAction(_("Fond vert : poser un décor dessous…"), lambda: self.demande_menu.emit(clip["id"], "decor"))
             a.setToolTip(_("Une image ou une vidéo (paysage…) se pose sous ce plan ; son fond uni devient transparent"))
             a = m.addAction(_("Aplatir ce plan (le refaire en un seul fichier)…"), lambda: self.demande_menu.emit(clip["id"], "aplatir"))

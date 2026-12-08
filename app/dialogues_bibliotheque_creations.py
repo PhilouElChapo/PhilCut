@@ -385,6 +385,22 @@ class DialogueBibliothequeCreations(QDialog):
             self.v_detail.addWidget(self.extra["accord"])
         if e["genre"] == "style_musical" and (d.get("inspiration") or {}).get("resume"):
             self.v_detail.addWidget(aide(_("Entendu : {r}", r=d["inspiration"]["resume"])))
+        if e["genre"] == "style_musical":
+            # 1.4.69 (Philippe, 08/12 : « rajouter des instruments ou en enlever… quand et où vais-je l'utiliser ») : des
+            # instruments en plus ou en moins, gardés avec le style ; et la réponse à « où sert-il ? »
+            from PySide6.QtWidgets import QFormLayout
+            fo = QFormLayout()
+            for cle, lib, ex in (("instruments", _("Instruments en plus"), _("ex. : violoncelle, piano")),
+                                 ("sans", _("Instruments en moins"), _("ex. : batterie"))):
+                le = QLineEdit(d.get(cle) or "")
+                le.setPlaceholderText(ex)
+                self.extra[cle] = le
+                fo.addRow(lib, le)
+            self.v_detail.addLayout(fo)
+            self.v_detail.addWidget(aide(_("Ce style sert dans la Fabrique musique (« Ma bibliothèque… » ou « Reprendre un modèle… ») et "
+                                           "dans l'assistant (carte Style › « Dans ma bibliothèque ») : chaque nouvelle musique créée "
+                                           "dans ce style. Si son morceau d'origine est sur ce poste, la Fabrique permet d'en rester "
+                                           "proche.")))
         fich = e.get("fichiers") or {}
         if fich:
             self.v_detail.addWidget(aide(_("Fichiers : {l}", l=", ".join(sorted(os.path.basename(x) for x in fich.values())))))
@@ -512,6 +528,9 @@ class DialogueBibliothequeCreations(QDialog):
             d["membres"] = [lm.item(i).data(Qt.UserRole) for i in range(lm.count())]
         if "instrument" in self.extra:
             d["instrument"] = self.extra["instrument"].text().strip()
+        for cle in ("instruments", "sans"):          # 1.4.69 : style musical
+            if cle in self.extra:
+                d[cle] = self.extra[cle].text().strip()
         if "role" in self.extra:
             d["role"] = self.extra["role"].currentData()
         if "accord" in self.extra:
@@ -1307,7 +1326,9 @@ class DialogueBibliothequeCreations(QDialog):
 
         def travail(t):
             r = MI.analyser(MI.extraire_passage(ch, *passage), params, t.avancer, t.arret_demande)
-            return {k: r[k] for k in ("caption_en", "resume", "bpm", "tonalite", "mesure") if k in r}
+            out = {k: r[k] for k in ("caption_en", "resume", "bpm", "tonalite", "mesure") if k in r}
+            out["chemin"] = ch                      # 1.4.69 : le morceau d'origine, pour en rester proche plus tard
+            return out
 
         def fin(r):
             if not self.desc.texte():

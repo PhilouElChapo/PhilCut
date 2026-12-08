@@ -10,7 +10,7 @@ import os
 import time
 
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QIcon, QPixmap
+from PySide6.QtGui import QCursor, QIcon, QPixmap
 from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QGridLayout, QHBoxLayout,
                                QHeaderView, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox,
                                QPlainTextEdit, QPushButton, QRadioButton, QScrollArea, QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
@@ -886,7 +886,16 @@ class DialogueAssistant(QDialog):
         for r in (self.r_suite, self.r_raccord, self.r_scene, self.r_musique, self.r_logo):
             self.g_genre.addButton(r)
             r.clicked.connect(lambda _c=False: setattr(self, "_genre_choisi", True))
+            r.toggled.connect(lambda _on: self._page_selon_genre())
             v.addWidget(r)
+        # 1.4.68 (Philippe, 08/12 : « sur l'assistant musique c'est mélangé avec vidéo plan etc. ») : pour une musique, la page
+        # ne montre plus rien de la vidéo et annonce où sont le morceau dont s'inspirer et la voix de référence
+        self.l_musique = self._aide(_("Pour cette musique, à l'étape « 2. Ce qu'il faut » : <b>s'inspirer d'un morceau</b> (un fichier "
+                                      "de ce poste, les musiques libres et en ligne, votre bibliothèque) et <b>une voix de référence</b> "
+                                      "(c'est ma voix, ou une personne d'accord). Les morceaux déjà trouvés sont dans « Récents »."))
+        self.l_musique.setTextFormat(Qt.RichText)
+        self.l_musique.hide()
+        v.addWidget(self.l_musique)
         self.l_rush = self._aide("")
         v.addWidget(self.l_rush)
         h2 = QHBoxLayout()
@@ -898,7 +907,9 @@ class DialogueAssistant(QDialog):
         self.niveau.setCurrentIndex(max(0, self.niveau.findData(voulu)) if voulu else 0)
         h2.addWidget(self.niveau, 1)
         v.addLayout(h2)
-        h3 = QHBoxLayout()                               # 1.4.12 : le style visuel gardé dans la bibliothèque sert enfin
+        self.w_style_visuel = QWidget()
+        h3 = QHBoxLayout(self.w_style_visuel)            # 1.4.12 : le style visuel gardé dans la bibliothèque sert enfin
+        h3.setContentsMargins(0, 0, 0, 0)
         h3.addWidget(QLabel(_("Style visuel :")))
         self.b_style_visuel = QPushButton()
         self.b_style_visuel.setToolTip(_("Un style visuel de votre bibliothèque (lumière, couleurs, grain, cadrages) donné à "
@@ -908,7 +919,7 @@ class DialogueAssistant(QDialog):
         m.addAction(_("Aucun (rendu réaliste)"), lambda: self.choisir_style_visuel(aucun=True))
         self.b_style_visuel.setMenu(m)
         h3.addWidget(self.b_style_visuel, 1)
-        v.addLayout(h3)
+        v.addWidget(self.w_style_visuel)
         self._maj_style_visuel()
         self.c_realisateur = QCheckBox(_("Le Réalisateur enchaîne tout : il s'arrête seulement sur le brouillon et avant de payer"))
         self.c_realisateur.setToolTip(_("Il prend dans votre bibliothèque ce qui porte le même nom, prépare les plans et les images "
@@ -1003,6 +1014,28 @@ class DialogueAssistant(QDialog):
         if g == "suite" and self.r_raccord.isChecked():
             return                                  # relier deux rushes reste choisi
         {"suite": self.r_suite, "scene": self.r_scene, "musique": self.r_musique, "logo": self.r_logo}[g].setChecked(True)
+
+    EXEMPLES_MUSIQUE = _("Exemples :\n· une chanson pop joyeuse de 2 minutes, voix d'homme, refrain qui monte\n· une musique calme au "
+                         "piano pour une vidéo de voyage, 1 minute 30\n· dans le style de mon morceau, avec ma voix, paroles sur "
+                         "l'été")
+
+    def _page_selon_genre(self):
+        """1.4.68 : la page 1 suit le genre coché : étapes, exemples et réglages de la musique ou de la vidéo."""
+        if not hasattr(self, "l_musique"):
+            return
+        mus = self.r_musique.isChecked()
+        logo = self.r_logo.isChecked()
+        self.l_musique.setVisible(mus)
+        self.w_style_visuel.setVisible(not mus)
+        self.c_realisateur.setVisible(not mus and not logo)
+        self.l_rush.setVisible(not mus and not logo)
+        self.l_manques.setVisible(not mus)
+        if not hasattr(self, "_exemples_video"):
+            self._exemples_video = self.c_histoire.t.placeholderText()
+        self.c_histoire.t.setPlaceholderText(self.EXEMPLES_MUSIQUE if mus else self._exemples_video)
+        if self.pages.currentIndex() == P_IDEE:
+            g = "musique" if mus else "intro" if logo else "video"
+            self.fil.setText("   ›   ".join(f"<b>{e}</b>" if p == P_IDEE else e for p, e in ETAPES[g]))
 
     def choisir_genre(self, genre):
         """Ouvert depuis le menu Musique : la musique est choisie d'office (on peut encore changer), si l'on est au début."""
@@ -2260,6 +2293,8 @@ class DialogueAssistant(QDialog):
                     self._vues.add(P_VIDEO)
         self.fil.setText("   ›   ".join(f"<b>{e}</b>" if p == k else (f"<a href='{p}'>{e}</a>" if p in self._vues else e)
                                         for p, e in etapes))
+        if k == P_IDEE:
+            self._page_selon_genre()
         self.b_suiv.setText(_("Tout me convient : fabriquer le plan {n} ›", n=PAP.etape(self.seq)["plan"] + 1)
                             if k == P_IMAGES and PAP.actif(self.seq) and self.seq.get("plans")
                             and PAP.etape(self.seq)["quoi"] == "fabriquer" else
@@ -4531,6 +4566,10 @@ class DialogueAssistant(QDialog):
             b = QPushButton(_("Choisir le morceau…") if source == "fichier" else _("Chercher en ligne…"))
             b.clicked.connect(lambda: self._morceau(carte, source))
             h.addWidget(b)
+            br = QPushButton(_("Récents"))
+            br.setToolTip(_("Les morceaux déjà choisis ou trouvés (les 20 derniers)"))
+            br.clicked.connect(lambda: self._morceau(carte, "recent"))
+            h.addWidget(br)
             autre = self.musique["elements"][0] if t == "voix" else None
             if autre is not None and autre.get("chemin") and autre.get("chemin") != e.get("chemin"):
                 b2 = QPushButton(_("Le même que pour le style"))
@@ -4649,14 +4688,22 @@ class DialogueAssistant(QDialog):
         carte.rafraichir()
 
     def _morceau(self, carte, source):
+        from . import morceaux_recents as MR
         if source == "fichier":
             from .widgets import ouvrir_fichier
             ch = ouvrir_fichier(self, _("Morceau"), SONS, "musique", self.params)
             if ch:
+                MR.noter(ch, "poste")
                 self._fichier_choisi(carte, ch)
             return
+        if source == "recent":
+            m = QMenu(self)
+            MR.menu(m, lambda ch: self._fichier_choisi(carte, ch))
+            m.exec(QCursor.pos())
+            return
         from .dialogues_musique_ia import DialogueMusiqueEnLigne
-        DialogueMusiqueEnLigne(self, self.params, utiliser=lambda ch: self._fichier_choisi(carte, ch), libelle_utiliser=_("Utiliser ce morceau"),
+        DialogueMusiqueEnLigne(self, self.params, utiliser=lambda ch: (MR.noter(ch, "en_ligne"), self._fichier_choisi(carte, ch)),
+                               libelle_utiliser=_("Utiliser ce morceau"),
                                aide=_("<b>Cherchez le morceau</b> : écoutez, téléchargez, puis « Utiliser ce morceau ». Il reviendra sur "
                                       "la carte, où vous choisirez ce que PhilCut en fait.")).exec()
 

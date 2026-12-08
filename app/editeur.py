@@ -2088,10 +2088,9 @@ class Editeur(QWidget):
             c = self.projet.clip(ident)
             if c:
                 self.prolonger_plan(c)
-        elif quoi == "remplacer":                         # 1.0.5
-            c = self.projet.clip(ident)
-            if c:
-                self.remplacer_element(c)
+        elif quoi == "remplacer":                         # 1.0.5 ; 1.4.69 : dans l'Atelier image, onglet « Bibliothèque »
+            if self.projet.clip(ident):
+                self.atelier_image(ident, onglet=_("Bibliothèque"))
         elif quoi == "recreer_ia":
             self.reprendre_creation(clip_id=ident)
         elif quoi == "copie":
@@ -3795,7 +3794,7 @@ class Editeur(QWidget):
         from .dialogues_transitions import DialogueTransitionsAuto
         DialogueTransitionsAuto(self).exec()
 
-    def atelier_image(self, cid):
+    def atelier_image(self, cid, onglet=None):
         """1.4.67 : Atelier image (socle commun avec PhilPic) sur une photo, ou sur l'image de la ligne rouge d'une vidéo. Photo :
         le plan prend l'image retouchée. Vidéo : l'image retouchée se pose 3 s à la ligne rouge sur une piste du dessus."""
         import cv2
@@ -3840,7 +3839,7 @@ class Editeur(QWidget):
             ed.rafraichir()
             ed.encart.message(_("Image retouchée posée. Le fichier d'origine n'a pas changé (Ctrl+Z revient)."), 8000)
         h.garder = garder
-        DialogueAtelierImage(self, source, h, self.params).exec()
+        DialogueAtelierImage(self, source, h, self.params, onglet=onglet).exec()
 
     def poser_decor(self, cid, chemin=None, debut_film=None):
         """1.4.66 (Philippe, 08/12 : « on a un fond vert, comment je mets le nouveau paysage derrière » ; 15h09 : « il faut

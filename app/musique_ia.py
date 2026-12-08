@@ -108,7 +108,7 @@ def voix_disponibles():
 
 
 def fiche_vide():
-    return {"style": "pop_aerienne", "ambiance": "", "phrase": "", "tempo": 0, "tonalite": "", "mesure": "", "instruments": "",
+    return {"style": "pop_aerienne", "ambiance": "", "phrase": "", "tempo": 0, "tonalite": "", "mesure": "", "instruments": "", "sans": "",
             "structure": "", "voix": "auto", "epoque": "", "duree": 60.0, "instrumental": True, "paroles": "", "langue": "fr",
             "inspiration": None, "consigne_ia": "", "utiliser_ia": False, "source": None, "voix_reference": None, "voix_decrite": None}
 
@@ -144,6 +144,9 @@ def consigne(fiche, params=None, traduire=None):
         parties.append(traduire(x) if traduire else x)
     if tr["ajout"]:
         parties.append(tr["ajout"])
+    sans = (f.get("sans") or "").strip()            # 1.4.69 : instruments à enlever
+    if len(re.sub(r"[\W_]+", "", sans)) > 1:
+        parties.append("without " + (traduire(sans) if traduire else sans))
     if not f.get("instrumental"):
         vd = (f.get("voix_decrite") or {}).get("en")
         v = vd or voix_disponibles().get(f.get("voix") or "auto", ("", ""))[1]      # la voix décrite d'un morceau passe avant

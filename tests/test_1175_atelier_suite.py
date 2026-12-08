@@ -147,6 +147,7 @@ class TestAtelier(unittest.TestCase):
         dl.toile.fermer_lasso(ch, False)
         self.assertGreater(dl.toile.masque_np()[30, 30], 127, "le lasso remplit la zone entourée")
         dl.l_ou.setCurrentIndex(dl.l_ou.findData("zone"))
+        dl.ajouter_projecteur()
         dl.eclairer()
         self.assertEqual(len(dl.historique), 1)
         dl.phrase.setText("")

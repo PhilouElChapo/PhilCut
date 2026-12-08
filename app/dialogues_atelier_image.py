@@ -1,12 +1,18 @@
-"""Atelier image (1.4.67) : la fenêtre, commune à PhilCut et PhilPic. Le logiciel passe un « hôte » qui reçoit le résultat."""
+"""Atelier image (1.4.67) : la fenêtre, commune à PhilCut et PhilPic. Le logiciel passe un « hôte » qui reçoit le résultat.
+
+1.4.69 (Philippe, 08/12 22h34) : zoom, « Revenir » et « Rétablir » toujours visibles (Ctrl+Z, Ctrl+Y), objets avec poignées
+(taille, angle, supprimer), inclinaison 3D en perspective et nouvel angle par l'IA, « Détacher en objet », projecteurs
+déplaçables (source et point visé) avec pipette, ajout depuis la bibliothèque, « Placer un élément de ma bibliothèque »."""
+import math
 import os
 import tempfile
 
-from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPainterPath, QPen, QPixmap
-from PySide6.QtWidgets import (QApplication, QButtonGroup, QComboBox, QDialog, QGraphicsItem, QGraphicsPathItem, QGraphicsPixmapItem,
-                               QGraphicsScene, QGraphicsView, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QRadioButton,
-                               QScrollArea, QSlider, QTabWidget, QVBoxLayout, QWidget)
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QBrush, QColor, QIcon, QImage, QKeySequence, QPainter, QPainterPath, QPen, QPixmap, QShortcut, QTransform
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QGraphicsEllipseItem, QGraphicsItem,
+                               QGraphicsLineItem, QGraphicsPathItem, QGraphicsPixmapItem, QGraphicsRectItem, QGraphicsScene,
+                               QGraphicsSimpleTextItem, QGraphicsView, QHBoxLayout, QLabel, QLineEdit, QListWidget, QMenu,
+                               QMessageBox, QPushButton, QRadioButton, QScrollArea, QSlider, QTabWidget, QVBoxLayout, QWidget)
 
 from . import atelier_image as AI
 from .langue import _
@@ -25,34 +31,115 @@ def _qpix(img):
     return QPixmap.fromImage(QImage(rgba.data, w, h, 4 * w, QImage.Format_RGBA8888).copy())
 
 
+def _ici(item):
+    """Une poignée ou un repère garde la même taille à l'écran, quel que soit le zoom."""
+    item.setFlag(QGraphicsItem.ItemIgnoresTransformations, True)
+    item.setZValue(30)
+    return item
+
+
 class Calque(QGraphicsPixmapItem):
-    """Un objet ajouté : glisser pour le placer, molette pour sa taille, Maj + molette pour le tourner. Il garde son fichier
-    source : au moment de le poser, il est recalculé depuis l'original (un dessin SVG à la taille exacte), donc agrandir ou
-    réduire ne le pixellise pas."""
-    def __init__(self, img, chemin):
+    """Un objet ajouté ou détaché : il garde son image d'origine (ou son dessin SVG) ; position, taille, angle et inclinaison
+    3D ne sont qu'une transformation, recalculée depuis l'original au moment de poser : rien ne se pixellise."""
+    def __init__(self, img, chemin, dlg=None):
         super().__init__(_qpix(img))
-        self.img, self.chemin = img, chemin
-        self.setFlags(QGraphicsItem.ItemIsMovable | QGraphicsItem.ItemIsSelectable)
-        self.setTransformOriginPoint(self.boundingRect().center())
+        self.img, self.chemin, self.dlg = img, chemin, dlg
+        self.k, self.rot, self.lacet, self.tangage, self.miroir = 1.0, 0.0, 0.0, 0.0, False
+        self.setFlags(QGraphicsItem.ItemIsMovable | QGraphicsItem.ItemIsSelectable | QGraphicsItem.ItemSendsGeometryChanges)
         self.setTransformationMode(Qt.SmoothTransformation)
         self.setCursor(Qt.OpenHandCursor)
-        self.setToolTip(_("Glisser : placer · molette : taille · Maj + molette : tourner"))
+        self.setToolTip(_("Glisser : placer · coins : taille · rond : angle · ✕ ou Suppr : retirer · molette : taille"))
+        self.appliquer()
+
+    def appliquer(self):
+        h, w = self.img.shape[:2]
+        t = QTransform()
+        t.rotate(self.rot)
+        t.rotate(self.lacet, Qt.YAxis)
+        t.rotate(self.tangage, Qt.XAxis)
+        t.scale(-self.k if self.miroir else self.k, self.k)
+        t.translate(-w / 2, -h / 2)
+        self.setTransform(t)
+        if self.dlg is not None:
+            self.dlg.maj_poignees()
+
+    def itemChange(self, change, value):
+        if change == QGraphicsItem.ItemPositionHasChanged and self.dlg is not None:
+            self.dlg.maj_poignees()
+        return super().itemChange(change, value)
 
     def wheelEvent(self, e):
-        if e.modifiers() & Qt.ShiftModifier:
-            self.setRotation(self.rotation() + (5 if e.delta() > 0 else -5))
+        d = e.delta()
+        if e.modifiers() & Qt.ShiftModifier or e.orientation() == Qt.Horizontal:      # Maj + molette (devient horizontale sous Windows)
+            self.rot += 5 if d > 0 else -5
         else:
-            self.setScale(max(0.05, min(8.0, self.scale() * (1.08 if e.delta() > 0 else 1 / 1.08))))
+            self.k = max(0.03, min(12.0, self.k * (1.08 if d > 0 else 1 / 1.08)))
+        self.appliquer()
         e.accept()
 
     def centre(self):
-        return self.mapToScene(self.boundingRect().center())
+        return self.pos()
+
+    def quad(self):
+        """Les 4 coins (haut-gauche, haut-droit, bas-droit, bas-gauche) en pixels de l'image."""
+        h, w = self.img.shape[:2]
+        return [(p.x(), p.y()) for p in (self.mapToScene(QPointF(0, 0)), self.mapToScene(QPointF(w, 0)),
+                                         self.mapToScene(QPointF(w, h)), self.mapToScene(QPointF(0, h)))]
 
     def pour_poser(self):
-        """(image, échelle) : un SVG est recalculé à sa taille finale (échelle 1), une image garde son original."""
+        """(image, quad) : un SVG est recalculé à sa taille finale ; une image garde son original."""
+        q = self.quad()
+        src = self.img
         if self.chemin.lower().endswith(".svg"):
-            return AI.lire(self.chemin, largeur_svg=max(8, int(self.img.shape[1] * self.scale()))), 1.0
-        return self.img, self.scale()
+            larg = max(math.dist(q[0], q[1]), math.dist(q[3], q[2]), 8)
+            src = AI.lire(self.chemin, largeur_svg=int(larg))
+        if self.miroir:
+            src = src[:, ::-1].copy()
+            q = [q[1], q[0], q[3], q[2]]
+        return src, q
+
+
+class Projecteur:
+    """Un projecteur : la source (l'icône) et le point visé, déplaçables à la souris, reliés par le faisceau."""
+    def __init__(self, scene, source, cible, couleur="#ffd9a0", force=0.6, largeur=0.35):
+        self.couleur, self.force, self.largeur = couleur, force, largeur
+        self.trait = QGraphicsLineItem()
+        self.trait.setPen(QPen(QColor(255, 220, 80, 200), 0, Qt.DashLine))
+        self.trait.setZValue(29)
+        self.source = _ici(QGraphicsEllipseItem(-11, -11, 22, 22))
+        self.cible = _ici(QGraphicsEllipseItem(-9, -9, 18, 18))
+        for it, tip in ((self.source, _("Projecteur : glissez-le là d'où vient la lumière")),
+                        (self.cible, _("Point visé : glissez-le là où la lumière tombe"))):
+            it.setFlags(it.flags() | QGraphicsItem.ItemIsMovable | QGraphicsItem.ItemIsSelectable)
+            it.setCursor(Qt.SizeAllCursor)
+            it.setToolTip(tip)
+            it.setData(0, self)
+        self.cible.setPen(QPen(QColor(255, 255, 255), 2, Qt.DashLine))
+        self.icone = QGraphicsSimpleTextItem("☀", self.source)
+        self.icone.setPos(-7, -10)
+        for it in (self.trait, self.source, self.cible):
+            scene.addItem(it)
+        self.source.setPos(*source)
+        self.cible.setPos(*cible)
+        self.peindre()
+
+    def peindre(self, choisi=False):
+        c = QColor(self.couleur)
+        self.source.setBrush(QBrush(c))
+        self.source.setPen(QPen(QColor(255, 255, 255) if choisi else QColor(40, 40, 40), 3 if choisi else 1.5))
+        self.cible.setBrush(QBrush(QColor(c.red(), c.green(), c.blue(), 90)))
+        self.maj()
+
+    def maj(self):
+        self.trait.setLine(self.source.pos().x(), self.source.pos().y(), self.cible.pos().x(), self.cible.pos().y())
+
+    def donnees(self):
+        return {"source": (self.source.pos().x(), self.source.pos().y()), "cible": (self.cible.pos().x(), self.cible.pos().y()),
+                "couleur": self.couleur, "force": self.force, "largeur": self.largeur}
+
+    def retirer(self, scene):
+        for it in (self.trait, self.source, self.cible):
+            scene.removeItem(it)
 
 
 class Toile(QGraphicsView):
@@ -62,6 +149,8 @@ class Toile(QGraphicsView):
         self.scene_ = QGraphicsScene(self)
         self.setScene(self.scene_)
         self.setRenderHint(QPainter.SmoothPixmapTransform)
+        self.setRenderHint(QPainter.Antialiasing)
+        self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
         self.fond = QGraphicsPixmapItem()
         self.voile = QGraphicsPixmapItem()
         self.voile.setZValue(5)
@@ -74,7 +163,11 @@ class Toile(QGraphicsView):
         self.masque = None
         self._peint = False
         self._lasso = None
+        self._poignee = None
+        self._glisse = None
+        self.ajuste = True
 
+    # ---------------------------------------------------------------- zoom
     def charger(self, img):
         self.fond.setPixmap(_qpix(img))
         h, w = img.shape[:2]
@@ -82,12 +175,32 @@ class Toile(QGraphicsView):
         self.masque.fill(0)
         self._maj_voile()
         self.scene_.setSceneRect(QRectF(0, 0, w, h))
+        self.ajuster()
+
+    def ajuster(self):
+        self.ajuste = True
         self.fitInView(self.scene_.sceneRect(), Qt.KeepAspectRatio)
+
+    def zoomer(self, f):
+        self.ajuste = False
+        self.scale(f, f)
+
+    def facteur(self):
+        return self.transform().m11()
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
-        self.fitInView(self.scene_.sceneRect(), Qt.KeepAspectRatio)
+        if self.ajuste:
+            self.ajuster()
 
+    def wheelEvent(self, e):
+        if e.modifiers() & Qt.ControlModifier:                 # Ctrl + molette : zoom, sous la souris
+            self.zoomer(1.15 if e.angleDelta().y() > 0 else 1 / 1.15)
+            e.accept()
+            return
+        super().wheelEvent(e)
+
+    # ---------------------------------------------------------------- masque
     def _maj_voile(self):
         v = QImage(self.masque.size(), QImage.Format_ARGB32)
         v.fill(QColor(0, 0, 0, 0))
@@ -105,14 +218,17 @@ class Toile(QGraphicsView):
         w, h, bpl = m.width(), m.height(), m.bytesPerLine()
         return np.frombuffer(bytes(m.constBits())[: bpl * h], dtype=np.uint8).reshape(h, bpl)[:, :w].copy()
 
+    def poser_masque(self, m):
+        import numpy as np
+        m = np.ascontiguousarray(m.astype(np.uint8))
+        h, w = m.shape
+        self.masque = QImage(m.data, w, h, w, QImage.Format_Grayscale8).copy()
+        self._maj_voile()
+
     def ajouter_masque(self, m, retirer=False):
-        """Ajoute (ou retire) un masque numpy au masque peint."""
         import numpy as np
         cour = self.masque_np()
-        cour = np.where(m > 127, 0 if retirer else 255, cour).astype(np.uint8)
-        h, w = cour.shape
-        self.masque = QImage(cour.data, w, h, w, QImage.Format_Grayscale8).copy()
-        self._maj_voile()
+        self.poser_masque(np.where(m > 127, 0 if retirer else 255, cour))
 
     def vider_masque(self):
         self.masque.fill(0)
@@ -142,9 +258,23 @@ class Toile(QGraphicsView):
         p.end()
         self._maj_voile()
 
+    # ---------------------------------------------------------------- souris
     def mousePressEvent(self, e):
-        o = self.dlg.outil()
         pos = self.mapToScene(e.position().toPoint())
+        if e.button() == Qt.MiddleButton:                      # clic du milieu : se déplacer dans l'image zoomée
+            self._glisse = e.position().toPoint()
+            self.setCursor(Qt.ClosedHandCursor)
+            return
+        it = self.itemAt(e.position().toPoint())
+        role = it.data(1) if it is not None else None
+        if role in ("coin", "angle", "suppr"):
+            self.dlg.poignee_saisie(role, it, pos)
+            self._poignee = role
+            return
+        o = self.dlg.outil()
+        if o == "pipette":
+            self.dlg.pipette(pos.x(), pos.y())
+            return
         if o == "pinceau":
             self._peint, self._dernier = True, None
             self._efface = e.button() == Qt.RightButton
@@ -159,18 +289,37 @@ class Toile(QGraphicsView):
             self.dlg.choisir_objet(pos.x(), pos.y(), e.button() == Qt.RightButton)
             return
         super().mousePressEvent(e)
+        self.dlg.selection_changee()
 
     def mouseMoveEvent(self, e):
+        if self._glisse is not None:
+            d = e.position().toPoint() - self._glisse
+            self._glisse = e.position().toPoint()
+            self.horizontalScrollBar().setValue(self.horizontalScrollBar().value() - d.x())
+            self.verticalScrollBar().setValue(self.verticalScrollBar().value() - d.y())
+            return
+        pos = self.mapToScene(e.position().toPoint())
+        if self._poignee:
+            self.dlg.poignee_tiree(self._poignee, pos)
+            return
         if self._peint:
-            self._peindre(self.mapToScene(e.position().toPoint()), self._efface)
+            self._peindre(pos, self._efface)
             return
         if self._lasso is not None:
-            self._lasso.lineTo(self.mapToScene(e.position().toPoint()))
+            self._lasso.lineTo(pos)
             self.trace.setPath(self._lasso)
             return
         super().mouseMoveEvent(e)
+        self.dlg.projecteurs_bougent()
 
     def mouseReleaseEvent(self, e):
+        if self._glisse is not None:
+            self._glisse = None
+            self.unsetCursor()
+            return
+        if self._poignee:
+            self._poignee = None
+            return
         if self._peint:
             self._peint = False
             return
@@ -181,6 +330,7 @@ class Toile(QGraphicsView):
                 self.fermer_lasso(ch, self._efface)
             return
         super().mouseReleaseEvent(e)
+        self.dlg.projecteurs_bougent()
 
 
 def _bouton_couleur(couleur):
@@ -189,29 +339,53 @@ def _bouton_couleur(couleur):
     return b
 
 
+def wc_combos(dlg):
+    return [dlg.moteur, dlg.c_angle, dlg.l_ou, dlg.c_elem, dlg.c_orient]
+
+
+ANGLES = (("trois_quarts_gauche", _("Trois quarts vers la gauche")), ("trois_quarts_droite", _("Trois quarts vers la droite")),
+          ("gauche", _("De profil, tourné vers la gauche")), ("droite", _("De profil, tourné vers la droite")),
+          ("dos", _("De dos")), ("dessus", _("Vu un peu d'en haut")))
+
+
 class DialogueAtelierImage(QDialog):
-    def __init__(self, parent, chemin, hote=None, params=None):
+    def __init__(self, parent, chemin, hote=None, params=None, onglet=None):
         super().__init__(parent)
         self.hote = hote or Hote()
         self.params = params or {}
         self.setWindowTitle(_("Atelier image") + (" — " + self.hote.titre if self.hote.titre else ""))
         from PySide6.QtGui import QGuiApplication
         ecran = QGuiApplication.primaryScreen().availableGeometry() if QGuiApplication.primaryScreen() else None
-        self.resize(min(1220, ecran.width() - 40) if ecran else 1220, min(800, ecran.height() - 60) if ecran else 800)
+        self.resize(min(1280, ecran.width() - 40) if ecran else 1280, min(860, ecran.height() - 60) if ecran else 860)
         self.taches = []
         self.img = AI.lire(chemin)
-        self.historique = []
-        self.calques = []
+        self.historique, self.refaire = [], []
+        self.calques, self.projecteurs = [], []
+        self.poignees = []
         v = QVBoxLayout(self)
-        aide = QLabel(_("Choisissez ce qu'il faut changer (pinceau, lasso, ou un clic sur l'objet ; clic droit : retirer), puis "
-                        "« Effacer » ou « Par une phrase ». « Ajouter une image… » pose un objet qu'on glisse, agrandit (molette) et "
-                        "tourne (Maj + molette), sans perte. « Lumière » éclaire d'une direction et d'une couleur. Le fichier "
-                        "d'origine n'est jamais modifié."))
+        aide = QLabel(_("Choisissez la zone (pinceau, lasso, ou un clic sur l'objet ; clic droit : retirer), puis un onglet. Les objets "
+                        "ajoutés ou détachés se placent à la souris : coins pour la taille, rond pour l'angle, ✕ pour les retirer. "
+                        "Ctrl + molette : zoom ; clic du milieu : se déplacer. Le fichier d'origine n'est jamais modifié."))
         aide.setWordWrap(True)
         v.addWidget(aide)
         h = QHBoxLayout()
+        gauche = QVBoxLayout()
+        hz = QHBoxLayout()
+        for lib, bulle, f_ in (("−", _("Dézoomer (Ctrl + molette)"), lambda: self.toile.zoomer(1 / 1.25)),
+                               ("+", _("Zoomer (Ctrl + molette)"), lambda: self.toile.zoomer(1.25)),
+                               (_("Ajuster"), _("Toute l'image dans la fenêtre"), lambda: self.toile.ajuster()),
+                               ("1:1", _("Taille réelle : un pixel de l'image par pixel de l'écran"),
+                                lambda: (self.toile.resetTransform(), setattr(self.toile, "ajuste", False)))):
+            b = QPushButton(lib)
+            b.setToolTip(bulle)
+            b.clicked.connect(f_)
+            b.setMaximumWidth(90)
+            hz.addWidget(b)
+        hz.addStretch(1)
+        gauche.addLayout(hz)
         self.toile = Toile(self)
-        h.addWidget(self.toile, 1)
+        gauche.addWidget(self.toile, 1)
+        h.addLayout(gauche, 1)
         col = QVBoxLayout()
         g = QButtonGroup(self)
         self.outils = {}
@@ -220,7 +394,10 @@ class DialogueAtelierImage(QDialog):
                               ("clic", _("Un clic sur l'objet"), _("L'objet sous le clic est choisi (clic droit : le retirer). SAM 2 "
                                                                   "le découpe précisément s'il est sur ce poste ; sinon un découpage "
                                                                   "approximatif")),
-                              ("deplacer", _("Placer les objets ajoutés"), "")):
+                              ("deplacer", _("Placer les objets et les projecteurs"), _("Glisser les objets ajoutés ou détachés, et les "
+                                                                                       "projecteurs de lumière")),
+                              ("pipette", _("Pipette (couleur de la lumière)"), _("Un clic dans l'image : sa couleur devient celle "
+                                                                                 "du projecteur choisi"))):
             r = QRadioButton(lib)
             r.setToolTip(bulle)
             g.addButton(r)
@@ -245,9 +422,10 @@ class DialogueAtelierImage(QDialog):
         hm.addWidget(QLabel(_("IA cloud")))
         hm.addWidget(self.moteur, 1)
         col.addLayout(hm)
-        onglets = QTabWidget()
+        self.onglets = QTabWidget()
+        self.onglets.setUsesScrollButtons(False)
         prix = f"{AI.PRIX_CLOUD:.2f}".replace(".", ",")
-        # effacer et retoucher
+        # ---- effacer
         we = QWidget()
         ve = QVBoxLayout(we)
         b_el = QPushButton(_("Effacer sur ce poste (gratuit)"))
@@ -268,14 +446,54 @@ class DialogueAtelierImage(QDialog):
         b_ph.clicked.connect(self.retoucher_phrase)
         ve.addWidget(b_ph)
         ve.addStretch(1)
-        onglets.addTab(we, _("Effacer"))
-        # ajouter
+        self.onglets.addTab(we, _("Effacer"))
+        # ---- objets
         wa = QWidget()
         va = QVBoxLayout(wa)
-        b_aj = QPushButton(_("Ajouter une image…"))
-        b_aj.setToolTip(_("PNG détouré ou dessin SVG (toujours net, à toutes les tailles)"))
-        b_aj.clicked.connect(self.ajouter)
-        va.addWidget(b_aj)
+        ha = QHBoxLayout()
+        b_aj = QPushButton(_("Ajouter…"))
+        ma = QMenu(b_aj)
+        ma.addAction(_("Une image de ce poste (PNG détouré ou SVG)…"), self.ajouter)
+        ma.addAction(_("De ma bibliothèque (personnage, objet, logo)…"), self.ajouter_biblio)
+        b_aj.setMenu(ma)
+        ha.addWidget(b_aj)
+        b_det = QPushButton(_("Détacher en objet"))
+        b_det.setToolTip(_("La zone choisie (une personne, un objet) devient un objet qu'on déplace, agrandit, tourne ; le trou derrière "
+                           "se remplit"))
+        b_det.clicked.connect(self.detacher)
+        ha.addWidget(b_det)
+        va.addLayout(ha)
+        va.addWidget(QLabel(_("Incliner (perspective 3D)")))
+        self.s_lacet, self.s_tangage = QSlider(Qt.Horizontal), QSlider(Qt.Horizontal)
+        for sl, lib in ((self.s_lacet, _("Gauche / droite")), (self.s_tangage, _("Avant / arrière"))):
+            sl.setRange(-70, 70)
+            sl.setValue(0)
+            hl_ = QHBoxLayout()
+            hl_.addWidget(QLabel(lib))
+            hl_.addWidget(sl, 1)
+            va.addLayout(hl_)
+        self.s_lacet.valueChanged.connect(lambda x: self._regler_calque(lacet=x))
+        self.s_tangage.valueChanged.connect(lambda x: self._regler_calque(tangage=x))
+        hb2 = QHBoxLayout()
+        b_mir = QPushButton(_("Retourner"))
+        b_mir.setToolTip(_("Miroir gauche / droite"))
+        b_mir.clicked.connect(lambda: self._regler_calque(miroir=None))
+        hb2.addWidget(b_mir)
+        b_suppr = QPushButton(_("Retirer l'objet"))
+        b_suppr.clicked.connect(self.retirer_calque_choisi)
+        hb2.addWidget(b_suppr)
+        va.addLayout(hb2)
+        va.addWidget(QLabel(_("Le montrer d'un autre angle (IA cloud)")))
+        hn = QHBoxLayout()
+        self.c_angle = QComboBox()
+        for k, lib in ANGLES:
+            self.c_angle.addItem(lib, k)
+        hn.addWidget(self.c_angle, 1)
+        b_ang = QPushButton(_("Redessiner (environ {p} $)", p=prix))
+        b_ang.setToolTip(_("Une personne vue d'un autre angle doit être redessinée : l'IA garde son visage et ses vêtements"))
+        b_ang.clicked.connect(self.nouvel_angle)
+        hn.addWidget(b_ang)
+        va.addLayout(hn)
         b_hl = QPushButton(_("Harmoniser la lumière sur ce poste"))
         b_hl.clicked.connect(self.harmoniser_local)
         va.addWidget(b_hl)
@@ -283,47 +501,99 @@ class DialogueAtelierImage(QDialog):
         b_hc.setToolTip(_("Harmoniser la lumière par l'IA cloud : 3 variantes au choix"))
         b_hc.clicked.connect(self.harmoniser_cloud)
         va.addWidget(b_hc)
-        na = QLabel(_("L'objet garde son fichier : agrandi ou réduit, il est recalculé depuis l'original au moment de le poser."))
-        na.setWordWrap(True)
-        na.setStyleSheet("color:#999")
-        va.addWidget(na)
         va.addStretch(1)
-        onglets.addTab(wa, _("Ajouter"))
-        # lumière
+        self.onglets.addTab(wa, _("Objets"))
+        # ---- lumière
         wl = QWidget()
         vl = QVBoxLayout(wl)
-        vl.addWidget(QLabel(_("D'où vient la lumière")))
-        self.l_dir = QComboBox()
-        for k, lib, _v in AI.DIRECTIONS:
-            self.l_dir.addItem(lib, k)
-        self.l_dir.setCurrentIndex(1)
-        vl.addWidget(self.l_dir)
-        hl = QHBoxLayout()
-        hl.addWidget(QLabel(_("Couleur")))
-        self.l_couleur = "#ffd9a0"
-        self.b_couleur = _bouton_couleur(self.l_couleur)
+        hp = QHBoxLayout()
+        b_padd = QPushButton(_("+ Un projecteur"))
+        b_padd.clicked.connect(self.ajouter_projecteur)
+        hp.addWidget(b_padd)
+        b_pdel = QPushButton(_("Retirer"))
+        b_pdel.clicked.connect(self.retirer_projecteur)
+        hp.addWidget(b_pdel)
+        vl.addLayout(hp)
+        self.l_proj = QListWidget()
+        self.l_proj.setMaximumHeight(90)
+        self.l_proj.currentRowChanged.connect(self._projecteur_choisi)
+        vl.addWidget(self.l_proj)
+        hc = QHBoxLayout()
+        hc.addWidget(QLabel(_("Couleur")))
+        self.b_couleur = _bouton_couleur("#ffd9a0")
         self.b_couleur.clicked.connect(self._choisir_couleur)
-        hl.addWidget(self.b_couleur, 1)
-        vl.addLayout(hl)
-        vl.addWidget(QLabel(_("Force")))
-        self.l_force = QSlider(Qt.Horizontal)
-        self.l_force.setRange(5, 100)
-        self.l_force.setValue(55)
-        vl.addWidget(self.l_force)
+        hc.addWidget(self.b_couleur, 1)
+        b_pip = QPushButton(_("Pipette"))
+        b_pip.setToolTip(_("Puis un clic dans l'image"))
+        b_pip.clicked.connect(lambda: self.outils["pipette"].setChecked(True))
+        hc.addWidget(b_pip)
+        vl.addLayout(hc)
+        for lib, attr, val in ((_("Force"), "l_force", 60), (_("Largeur du faisceau"), "l_largeur", 35)):
+            vl.addWidget(QLabel(lib))
+            sl = QSlider(Qt.Horizontal)
+            sl.setRange(5, 100)
+            sl.setValue(val)
+            sl.valueChanged.connect(self._regler_projecteur)
+            setattr(self, attr, sl)
+            vl.addWidget(sl)
         self.l_ou = QComboBox()
-        for k, lib in (("objet", _("Sur l'objet ajouté")), ("zone", _("Sur la zone choisie")), ("tout", _("Sur toute l'image"))):
+        for k, lib in (("tout", _("Sur toute l'image")), ("objet", _("Sur l'objet ajouté")), ("zone", _("Sur la zone choisie"))):
             self.l_ou.addItem(lib, k)
         vl.addWidget(self.l_ou)
         b_l = QPushButton(_("Eclairer sur ce poste"))
         b_l.clicked.connect(self.eclairer)
         vl.addWidget(b_l)
-        nl = QLabel(_("Pour un plan vidéo : effet « Lumière » (volet Effets, Look et couleur), mêmes réglages."))
+        nl = QLabel(_("Pour un plan vidéo : effet « Lumière » (volet Effets, Look et couleur)."))
         nl.setWordWrap(True)
         nl.setStyleSheet("color:#999")
         vl.addWidget(nl)
         vl.addStretch(1)
-        onglets.addTab(wl, _("Lumière"))
-        # labo
+        self.onglets.addTab(wl, _("Lumière"))
+        # ---- bibliothèque : placer ou remplacer
+        wbib = QWidget()
+        vbib = QVBoxLayout(wbib)
+        nb = QLabel(_("Tracez le cadre où il va (lasso ou pinceau) : sa hauteur donne la taille, tête en haut, pieds en bas. Sans "
+                      "cadre, dites ce qui disparaît : Gemini le trouve tout seul et met l'élément à sa place."))
+        nb.setWordWrap(True)
+        vbib.addWidget(nb)
+        self.c_elem = QComboBox()
+        try:
+            from . import remplacer_element as R
+            self._entrees = R.entrees(self.params)
+        except Exception:      # noqa: BLE001
+            self._entrees = []
+        for e in self._entrees:
+            self.c_elem.addItem(e.get("nom", ""), e.get("id"))
+        if not self._entrees:
+            self.c_elem.addItem(_("Bibliothèque vide : gardez d'abord un personnage ou un objet"))
+            self.c_elem.setEnabled(False)
+        vbib.addWidget(QLabel(_("Elément de ma bibliothèque")))
+        vbib.addWidget(self.c_elem)
+        self.e_attitude = QLineEdit()
+        self.e_attitude.setPlaceholderText(_("ex. : marche à côté de la personne de gauche, regarde dans la même direction"))
+        vbib.addWidget(QLabel(_("Ce qu'il fait, comment il se tient")))
+        vbib.addWidget(self.e_attitude)
+        self.e_quoi = QLineEdit()
+        self.e_quoi.setPlaceholderText(_("vide s'il n'y a rien à enlever"))
+        vbib.addWidget(QLabel(_("Ce qui disparaît (facultatif)")))
+        vbib.addWidget(self.e_quoi)
+        self.c_orient = QComboBox()
+        try:
+            from . import remplacer_element as R
+            for k, (lib, _en) in R.ORIENTATIONS.items():
+                self.c_orient.addItem(lib, k)
+        except Exception:      # noqa: BLE001
+            pass
+        vbib.addWidget(self.c_orient)
+        self.accord = QCheckBox(_("Personnes de l'image d'accord (ou c'est moi)"))
+        self.accord.setToolTip(_("Les personnes de l'image sont d'accord pour qu'elle soit modifiée par l'IA (ou c'est moi)"))
+        vbib.addWidget(self.accord)
+        b_rep = QPushButton(_("Placer en cloud (environ {p} $)", p=prix))
+        b_rep.clicked.connect(self.placer_biblio)
+        vbib.addWidget(b_rep)
+        vbib.addStretch(1)
+        self.onglets.addTab(wbib, _("Bibliothèque"))
+        # ---- labo
         wb = QWidget()
         vb = QVBoxLayout(wb)
         etat = AI.etat_labo(self.params)
@@ -342,23 +612,32 @@ class DialogueAtelierImage(QDialog):
             lb.setStyleSheet("color:#999")
             vb.addWidget(lb)
         vb.addStretch(1)
-        onglets.addTab(wb, _("Labo"))
-        col.addWidget(onglets, 1)
-        self.b_annuler = QPushButton(_("Revenir d'une étape"))
-        self.b_annuler.clicked.connect(self.revenir)
-        col.addWidget(self.b_annuler)
+        self.onglets.addTab(wb, _("Labo"))
+        col.addWidget(self.onglets, 1)
+        for cb in wc_combos(self):
+            cb.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            cb.setMinimumContentsLength(12)
         wc = QWidget()
         wc.setLayout(col)
         sc = QScrollArea()
         sc.setWidget(wc)
         sc.setWidgetResizable(True)
-        sc.setFixedWidth(330)
+        sc.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        sc.setFixedWidth(430)
         h.addWidget(sc)
         v.addLayout(h, 1)
         self.etat = QLabel("")
         self.etat.setWordWrap(True)
         v.addWidget(self.etat)
-        hb = QHBoxLayout()
+        hb = QHBoxLayout()                      # 1.4.69 : toujours visibles, quel que soit l'onglet
+        self.b_annuler = QPushButton(_("↶ Revenir d'une étape"))
+        self.b_annuler.setToolTip("Ctrl+Z")
+        self.b_annuler.clicked.connect(self.revenir)
+        hb.addWidget(self.b_annuler)
+        self.b_refaire = QPushButton(_("↷ Rétablir"))
+        self.b_refaire.setToolTip("Ctrl+Y")
+        self.b_refaire.clicked.connect(self.retablir)
+        hb.addWidget(self.b_refaire)
         hb.addStretch(1)
         b_f = QPushButton(_("Fermer sans garder"))
         b_f.clicked.connect(self.reject)
@@ -368,26 +647,32 @@ class DialogueAtelierImage(QDialog):
         hb.addWidget(b_f)
         hb.addWidget(self.b_garder)
         v.addLayout(hb)
+        QShortcut(QKeySequence.Undo, self, self.revenir)
+        QShortcut(QKeySequence.Redo, self, self.retablir)
+        QShortcut(QKeySequence(Qt.Key_Delete), self, self.retirer_calque_choisi)
+        QShortcut(QKeySequence(Qt.Key_Backspace), self, self.retirer_calque_choisi)
         self.toile.charger(self.img)
         self.r_deplacer.toggled.connect(self._outil_change)
         self._outil_change(False)
+        self._maj_boutons()
+        if onglet:
+            i = [self.onglets.tabText(k) for k in range(self.onglets.count())].index(onglet) if onglet in [
+                self.onglets.tabText(k) for k in range(self.onglets.count())] else -1
+            if i >= 0:
+                self.onglets.setCurrentIndex(i)
 
+    # ---------------------------------------------------------------- outils
     def outil(self):
         return next((k for k, r in self.outils.items() if r.isChecked()), "pinceau")
 
     def _outil_change(self, on):
         for c in self.calques:
             c.setFlag(QGraphicsItem.ItemIsMovable, on)
-            c.setFlag(QGraphicsItem.ItemIsSelectable, on)
             c.setAcceptedMouseButtons(Qt.AllButtons if on else Qt.NoButton)
-
-    def _choisir_couleur(self):
-        from PySide6.QtWidgets import QColorDialog
-        q = QColorDialog.getColor(QColor(self.l_couleur), self, _("Couleur de la lumière"))
-        if q.isValid():
-            self.l_couleur = q.name()
-            self.b_couleur.setText(q.name())
-            self.b_couleur.setStyleSheet(f"background:{q.name()};color:#000;padding:3px 10px")
+        for p in self.projecteurs:
+            for it in (p.source, p.cible):
+                it.setFlag(QGraphicsItem.ItemIsMovable, on)
+                it.setAcceptedMouseButtons(Qt.AllButtons if on else Qt.NoButton)
 
     def _preferences(self):
         f = self.parent().window() if self.parent() else None
@@ -397,14 +682,29 @@ class DialogueAtelierImage(QDialog):
     # ---------------------------------------------------------------- étapes
     def _changer(self, img):
         self.historique.append(self.img)
+        self.refaire.clear()
         self.img = img
         self.toile.fond.setPixmap(_qpix(img))
         self.toile.vider_masque()
+        self._maj_boutons()
 
     def revenir(self):
         if self.historique:
+            self.refaire.append(self.img)
             self.img = self.historique.pop()
             self.toile.fond.setPixmap(_qpix(self.img))
+        self._maj_boutons()
+
+    def retablir(self):
+        if self.refaire:
+            self.historique.append(self.img)
+            self.img = self.refaire.pop()
+            self.toile.fond.setPixmap(_qpix(self.img))
+        self._maj_boutons()
+
+    def _maj_boutons(self):
+        self.b_annuler.setEnabled(bool(self.historique))
+        self.b_refaire.setEnabled(bool(self.refaire))
 
     def _tache(self, f, titre, fin):
         t = Tache(f, titre)
@@ -432,6 +732,7 @@ class DialogueAtelierImage(QDialog):
                           _("Objet choisi approximativement (SAM 2 le découpe précisément : Préférences › IA locale). Retouchez au "
                             "pinceau si besoin."))
 
+    # ---------------------------------------------------------------- effacer
     def effacer_local(self):
         m = self._masque()
         if m is not None:
@@ -468,54 +769,221 @@ class DialogueAtelierImage(QDialog):
                     lambda r: (self._changer(r), self.etat.setText(_("Retouché par {m}. Pas comme voulu ? « Revenir d'une étape ».",
                                                                      m=self.moteur.currentText()))))
 
-    def ajouter(self):
-        from .widgets import ouvrir_fichier
-        f = ouvrir_fichier(self, _("Image à ajouter"), _("Images (*.png *.jpg *.jpeg *.webp *.svg)"), "images", self.params)
-        if not f:
-            return
-        try:
-            img = AI.lire(f)
-        except ValueError as e:
-            self.etat.setText(_("✕ {e}", e=texte_erreur(e)))
-            return
-        c = Calque(img, f)
+    # ---------------------------------------------------------------- objets
+    def _nouveau_calque(self, img, chemin, pos=None, k=None):
+        c = Calque(img, chemin, self)
         H, L = self.img.shape[:2]
-        k = min(1.0, 0.4 * min(L / img.shape[1], H / img.shape[0]))
-        c.setScale(k)
-        c.setPos(L / 2 - img.shape[1] / 2, H / 2 - img.shape[0] / 2)
+        c.k = k if k is not None else min(1.0, 0.4 * min(L / img.shape[1], H / img.shape[0]))
+        c.appliquer()
+        c.setPos(*(pos or (L / 2, H / 2)))
         c.setZValue(10)
         self.toile.scene_.addItem(c)
         self.calques.append(c)
         self.r_deplacer.setChecked(True)
         self._outil_change(True)
+        self.toile.scene_.clearSelection()
+        c.setSelected(True)
+        self.selection_changee()
+        return c
+
+    def ajouter(self):
+        from .widgets import ouvrir_fichier
+        f = ouvrir_fichier(self, _("Image à ajouter"), _("Images (*.png *.jpg *.jpeg *.webp *.svg)"), "images", self.params)
+        if f:
+            self._ajouter_fichier(f)
+
+    def _ajouter_fichier(self, f):
+        try:
+            img = AI.lire(f)
+        except ValueError as e:
+            self.etat.setText(_("✕ {e}", e=texte_erreur(e)))
+            return None
+        c = self._nouveau_calque(img, f)
         if img[:, :, 3].min() > 250:
             self.etat.setText(_("Cette image n'a pas de transparence : détourez-la d'abord (clic droit sur une image du volet des "
                                 "médias › Retirer le fond) pour ne garder que l'objet."))
+        return c
+
+    def ajouter_biblio(self):
+        if not self._entrees:
+            self.etat.setText(_("Bibliothèque vide : gardez d'abord un personnage ou un objet"))
+            return
+        from . import bibliotheque_creations as B
+        m = QMenu(self)
+        for e in self._entrees:
+            ap = B.apercu(e)
+            a = m.addAction(QIcon(ap) if ap else QIcon(), e.get("nom", ""))
+            a.setData(ap)
+        a = m.exec(self.cursor().pos())
+        if a is not None and a.data():
+            self._ajouter_fichier(a.data())
+
+    def detacher(self):
+        m = self._masque()
+        if m is None:
+            return
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            fond, obj, (x0, y0) = AI.detacher(self.img, m, self.params)
+        finally:
+            QApplication.restoreOverrideCursor()
+        d = tempfile.mkdtemp(prefix="atelier-objet-")
+        ch = AI.ecrire(obj, os.path.join(d, "objet.png"))
+        self._changer(fond)
+        h, w = obj.shape[:2]
+        self._nouveau_calque(obj, ch, (x0 + w / 2, y0 + h / 2), 1.0)
+        self.etat.setText(_("Objet détaché : déplacez-le, agrandissez-le (coins), tournez-le (rond) ou inclinez-le ; le trou derrière "
+                            "est rempli."))
 
     def _calque(self, dire=True):
         cs = [c for c in self.calques if c.isSelected()] or self.calques[-1:]
         if not cs:
             if dire:
-                self.etat.setText(_("Ajoutez d'abord une image (« Ajouter une image… »)."))
+                self.etat.setText(_("Ajoutez d'abord une image (« Ajouter… ») ou détachez un objet."))
             return None
         return cs[0]
+
+    def _regler_calque(self, lacet=None, tangage=None, miroir=False):
+        c = self._calque(dire=False)
+        if c is None:
+            return
+        if lacet is not None:
+            c.lacet = float(lacet)
+        if tangage is not None:
+            c.tangage = float(tangage)
+        if miroir is None:
+            c.miroir = not c.miroir
+        c.appliquer()
 
     def _retirer_calque(self, c):
         self.toile.scene_.removeItem(c)
         self.calques.remove(c)
+        self.maj_poignees()
+
+    def retirer_calque_choisi(self):
+        if self.toile.hasFocus() or True:
+            cs = [c for c in self.calques if c.isSelected()]
+            for c in cs:
+                self._retirer_calque(c)
+            if cs:
+                self.etat.setText(_("Objet retiré."))
+
+    def selection_changee(self):
+        c = self._calque(dire=False)
+        if c is not None:
+            for sl, val in ((self.s_lacet, c.lacet), (self.s_tangage, c.tangage)):
+                sl.blockSignals(True)
+                sl.setValue(int(val))
+                sl.blockSignals(False)
+        self.maj_poignees()
+
+    # ---- poignées : 4 coins (taille), un rond au-dessus (angle), une croix (retirer)
+    def maj_poignees(self):
+        sc = self.toile.scene_
+        for it in self.poignees:
+            sc.removeItem(it)
+        self.poignees = []
+        cs = [c for c in self.calques if c.isSelected()]
+        if not cs:
+            return
+        c = cs[0]
+        q = c.quad()
+        cadre = QGraphicsPathItem()
+        ch = QPainterPath(QPointF(*q[0]))
+        for p in q[1:] + q[:1]:
+            ch.lineTo(QPointF(*p))
+        cadre.setPath(ch)
+        cadre.setPen(QPen(QColor(120, 170, 255), 0, Qt.DashLine))
+        cadre.setZValue(29)
+        sc.addItem(cadre)
+        self.poignees.append(cadre)
+        for p in q:
+            r = _ici(QGraphicsRectItem(-6, -6, 12, 12))
+            r.setBrush(QBrush(QColor(255, 255, 255)))
+            r.setPen(QPen(QColor(60, 110, 230), 2))
+            r.setPos(*p)
+            r.setData(1, "coin")
+            r.setCursor(Qt.SizeFDiagCursor)
+            r.setToolTip(_("Tirer : agrandir ou réduire"))
+            sc.addItem(r)
+            self.poignees.append(r)
+        hx, hy = (q[0][0] + q[1][0]) / 2, (q[0][1] + q[1][1]) / 2
+        cx, cy = c.pos().x(), c.pos().y()
+        d = math.hypot(hx - cx, hy - cy) or 1.0
+        ecart = 30 / max(0.05, self.toile.facteur())
+        rond = _ici(QGraphicsEllipseItem(-8, -8, 16, 16))
+        rond.setBrush(QBrush(QColor(60, 200, 120)))
+        rond.setPen(QPen(QColor(255, 255, 255), 2))
+        rond.setPos(hx + (hx - cx) / d * ecart, hy + (hy - cy) / d * ecart)
+        rond.setData(1, "angle")
+        rond.setCursor(Qt.PointingHandCursor)
+        rond.setToolTip(_("Tirer : tourner"))
+        sc.addItem(rond)
+        self.poignees.append(rond)
+        croix = _ici(QGraphicsSimpleTextItem("✕"))
+        croix.setBrush(QBrush(QColor(255, 80, 80)))
+        f = croix.font()
+        f.setPointSize(14)
+        f.setBold(True)
+        croix.setFont(f)
+        croix.setPos(q[1][0] + 6, q[1][1] - 26)
+        croix.setData(1, "suppr")
+        croix.setCursor(Qt.PointingHandCursor)
+        croix.setToolTip(_("Retirer cet objet"))
+        sc.addItem(croix)
+        self.poignees.append(croix)
+
+    def poignee_saisie(self, role, it, pos):
+        c = self._calque(dire=False)
+        if c is None:
+            return
+        if role == "suppr":
+            self._retirer_calque(c)
+            self.etat.setText(_("Objet retiré."))
+            return
+        cx, cy = c.pos().x(), c.pos().y()
+        self._saisie = {"k": c.k, "rot": c.rot, "d": max(1.0, math.hypot(pos.x() - cx, pos.y() - cy)),
+                        "a": math.degrees(math.atan2(pos.y() - cy, pos.x() - cx))}
+
+    def poignee_tiree(self, role, pos):
+        c = self._calque(dire=False)
+        s = getattr(self, "_saisie", None)
+        if c is None or not s:
+            return
+        cx, cy = c.pos().x(), c.pos().y()
+        if role == "coin":
+            c.k = max(0.03, min(12.0, s["k"] * math.hypot(pos.x() - cx, pos.y() - cy) / s["d"]))
+        elif role == "angle":
+            c.rot = s["rot"] + math.degrees(math.atan2(pos.y() - cy, pos.x() - cx)) - s["a"]
+        c.appliquer()
 
     def _poser(self, img, c):
-        p = c.centre()
-        src, k = c.pour_poser()
-        return AI.poser_calque(img, src, p.x(), p.y(), k, c.rotation())
+        src, q = c.pour_poser()
+        return AI.poser_quad(img, src, q)
+
+    def nouvel_angle(self):
+        c = self._calque()
+        if c is None or not self._confirmer(1, _("Redessiner l'objet : {a}", a=self.c_angle.currentText())):
+            return
+        obj, params, mot, angle = c.img, self.params, self.moteur.currentData(), self.c_angle.currentData()
+
+        def fin(nouv):
+            d = tempfile.mkdtemp(prefix="atelier-angle-")
+            ch = AI.ecrire(nouv, os.path.join(d, "objet.png"))
+            pos, k, rot = (c.pos().x(), c.pos().y()), c.k * c.img.shape[0] / max(1, nouv.shape[0]), c.rot
+            self._retirer_calque(c)
+            n = self._nouveau_calque(nouv, ch, pos, k)
+            n.rot = rot
+            n.appliquer()
+            self.etat.setText(_("Redessiné par {m}. Pas comme voulu ? Retirez-le et recommencez.", m=self.moteur.currentText()))
+        self._tache(lambda t: AI.nouvel_angle(params, obj, angle, mot), _("L'IA redessine l'objet…"), fin)
 
     def harmoniser_local(self):
         c = self._calque()
         if c is None:
             return
-        p = c.centre()
-        src, k = c.pour_poser()
-        self._changer(AI.harmoniser_local(self.img, src, p.x(), p.y(), k, c.rotation()))
+        compo, masque = self._poser(self.img, c)
+        self._changer(AI.harmoniser_compo(self.img, compo, masque))
         self._retirer_calque(c)
         self.etat.setText(_("Lumière harmonisée sur ce poste. Pas assez naturel ? « Revenir d'une étape » puis « En cloud »."))
 
@@ -534,30 +1002,132 @@ class DialogueAtelierImage(QDialog):
                 self.etat.setText(_("Variante {k} gardée.", k=k + 1))
         self._tache(lambda t: AI.harmoniser_cloud(params, compo, masque, mot, 3), _("Harmonisation en cloud (3 variantes)…"), fin)
 
+    # ---------------------------------------------------------------- lumière : projecteurs
+    def ajouter_projecteur(self):
+        H, L = self.img.shape[:2]
+        n = len(self.projecteurs)
+        p = Projecteur(self.toile.scene_, (L * (0.12 + 0.2 * n) % L, H * 0.12), (L * 0.5, H * 0.55), self.b_couleur.text(),
+                       self.l_force.value() / 100, self.l_largeur.value() / 100)
+        self.projecteurs.append(p)
+        self.l_proj.addItem(_("Projecteur {n}", n=len(self.projecteurs)))
+        self.l_proj.setCurrentRow(len(self.projecteurs) - 1)
+        self.r_deplacer.setChecked(True)
+        self._outil_change(True)
+        self.etat.setText(_("Glissez le projecteur (☀) là d'où vient la lumière, et le cercle là où elle tombe ; puis « Eclairer »."))
+
+    def retirer_projecteur(self):
+        i = self.l_proj.currentRow()
+        if 0 <= i < len(self.projecteurs):
+            self.projecteurs.pop(i).retirer(self.toile.scene_)
+            self.l_proj.takeItem(i)
+            for k in range(self.l_proj.count()):
+                self.l_proj.item(k).setText(_("Projecteur {n}", n=k + 1))
+
+    def _projecteur(self):
+        i = self.l_proj.currentRow()
+        return self.projecteurs[i] if 0 <= i < len(self.projecteurs) else None
+
+    def _projecteur_choisi(self, i):
+        for k, p in enumerate(self.projecteurs):
+            p.peindre(k == i)
+        p = self._projecteur()
+        if p is None:
+            return
+        self._mettre_couleur(p.couleur, maj=False)
+        for sl, val in ((self.l_force, p.force), (self.l_largeur, p.largeur)):
+            sl.blockSignals(True)
+            sl.setValue(int(val * 100))
+            sl.blockSignals(False)
+
+    def _regler_projecteur(self, *_a):
+        p = self._projecteur()
+        if p is not None:
+            p.force, p.largeur = self.l_force.value() / 100, self.l_largeur.value() / 100
+
+    def projecteurs_bougent(self):
+        for p in self.projecteurs:
+            p.maj()
+
+    def _mettre_couleur(self, nom, maj=True):
+        self.b_couleur.setText(nom)
+        self.b_couleur.setStyleSheet(f"background:{nom};color:#000;padding:3px 10px")
+        p = self._projecteur()
+        if maj and p is not None:
+            p.couleur = nom
+            p.peindre(True)
+
+    def _choisir_couleur(self):
+        from PySide6.QtWidgets import QColorDialog
+        q = QColorDialog.getColor(QColor(self.b_couleur.text()), self, _("Couleur de la lumière"))
+        if q.isValid():
+            self._mettre_couleur(q.name())
+
+    def pipette(self, x, y):
+        H, L = self.img.shape[:2]
+        xi, yi = int(min(max(x, 0), L - 1)), int(min(max(y, 0), H - 1))
+        zone = self.img[max(0, yi - 2):yi + 3, max(0, xi - 2):xi + 3, :3].reshape(-1, 3).mean(0)
+        b, g, r = (int(v) for v in zone)
+        self._mettre_couleur(f"#{r:02x}{g:02x}{b:02x}")
+        self.etat.setText(_("Couleur prise : {c}.", c=f"#{r:02x}{g:02x}{b:02x}"))
+
     def eclairer(self):
+        if not self.projecteurs:
+            self.ajouter_projecteur()
+            return
         ou = self.l_ou.currentData()
         img, masque = self.img, None
+        c = None
         if ou == "objet":
             c = self._calque()
             if c is None:
                 return
             img, masque = self._poser(self.img, c)
-            self._retirer_calque(c)
         elif ou == "zone":
             masque = self._masque()
             if masque is None:
                 return
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
-            r = AI.eclairer(img, self.l_dir.currentData(), self.l_couleur, self.l_force.value() / 100, masque, self.params)
+            r = AI.eclairer_projecteurs(img, [p.donnees() for p in self.projecteurs], masque, self.params)
         finally:
             QApplication.restoreOverrideCursor()
+        if c is not None:
+            self._retirer_calque(c)
         self._changer(r)
         self.etat.setText(_("Lumière posée. Trop forte ? « Revenir d'une étape » et baissez la force."))
 
+    # ---------------------------------------------------------------- bibliothèque : placer / remplacer
+    def placer_biblio(self):
+        if not self._entrees:
+            return
+        m = self._masque(obligatoire=not self.e_quoi.text().strip())
+        if m is None and not self.e_quoi.text().strip():
+            return
+        if not self.accord.isChecked():
+            self.etat.setText(_("Cochez d'abord l'accord des personnes de l'image."))
+            return
+        import numpy as np
+        zone, mode = None, "auto"
+        if m is not None:
+            ys, xs = np.nonzero(m > 127)
+            H, L = m.shape
+            zone, mode = (xs.min() / L, ys.min() / H, (xs.max() + 1) / L, (ys.max() + 1) / H), "place"
+        entree = self._entrees[self.c_elem.currentIndex()]
+        if not self._confirmer(1, _("Placer « {n} »", n=entree.get("nom", ""))):
+            return
+        from . import remplacer_element as R
+        d = tempfile.mkdtemp(prefix="atelier-biblio-")
+        src = AI.ecrire(self.img, os.path.join(d, "image.png"))
+        params, quoi, att, ori = self.params, self.e_quoi.text(), self.e_attitude.text(), self.c_orient.currentData() or "fiche"
+        self._tache(lambda t: R.remplacer(params, src, zone, quoi, entree, t.avancer, mode, ori, att),
+                    _("Gemini place l'élément…"),
+                    lambda ch: (self._changer(AI._a_la_taille(AI.lire(ch), self.img)),
+                                self.etat.setText(_("Placé. Pas comme voulu ? « Revenir d'une étape », corrigez le cadre ou la phrase."))))
+
+    # ---------------------------------------------------------------- garder
     def garder(self):
         img = self.img
-        for c in list(self.calques):                # des objets encore posés, sans harmonisation : collés tels quels
+        for c in list(self.calques):                # des objets encore posés : collés tels quels
             img, _m = self._poser(img, c)
         from .creations import dossier
         f = os.path.join(dossier(), f"image retouchée {len(os.listdir(dossier()))}.png")

@@ -307,10 +307,50 @@ def poser_calque(fond, calque, cx, cy, echelle=1.0, angle=0.0):
     return out, (a[:, :, 0] * 255).astype(np.uint8)
 
 
+def poser_quad(fond, calque, quad):
+    """1.4.69 : le calque (BGRA) posé sur le fond dans le quadrilatère quad = 4 points (haut-gauche, haut-droit, bas-droit,
+    bas-gauche) en pixels du fond : taille, rotation et perspective (inclinaison 3D) en une seule déformation, calculée depuis
+    l'original (pas de perte en agrandissant). Renvoie (image composée, masque du calque sur l'image)."""
+    import cv2
+    h, w = calque.shape[:2]
+    src = np.float32([[0, 0], [w, 0], [w, h], [0, h]])
+    M = cv2.getPerspectiveTransform(src, np.float32(quad))
+    H, L = fond.shape[:2]
+    larg = max(np.linalg.norm(np.float32(quad[1]) - np.float32(quad[0])), 1.0)
+    c = cv2.warpPerspective(calque, M, (L, H), flags=cv2.INTER_CUBIC if larg > w else cv2.INTER_AREA if larg < w * 0.5 else cv2.INTER_LINEAR,
+                            borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0))
+    a = c[:, :, 3:4].astype(np.float32) / 255.0
+    out = fond.copy()
+    out[:, :, :3] = (c[:, :, :3] * a + fond[:, :, :3] * (1 - a)).astype(np.uint8)
+    return out, (a[:, :, 0] * 255).astype(np.uint8)
+
+
+def detacher(img, masque, params=None, remplir=True):
+    """1.4.69 (Philippe, 08/12 : « je prends sur cette image un morceau, un personnage, le pilote, je le déplace ») : ce qui est
+    choisi devient un objet (BGRA détouré, recadré) ; derrière, le trou est rempli (LaMa ou OpenCV). Renvoie
+    (image sans l'objet, objet, (x0, y0) de son coin dans l'image)."""
+    import cv2
+    m = (masque > 127).astype(np.uint8)
+    ys, xs = np.nonzero(m)
+    if not len(xs):
+        raise ValueError(_("Choisissez d'abord la zone (pinceau, lasso ou un clic sur l'objet)."))
+    x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+    alpha = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 0.8)
+    obj = img[y0:y1, x0:x1].copy()
+    obj[:, :, 3] = (np.clip(alpha[y0:y1, x0:x1], 0, 1) * img[y0:y1, x0:x1, 3]).astype(np.uint8)
+    fond = effacer_local(img, m * 255, params=params) if remplir else img.copy()
+    return fond, obj, (int(x0), int(y0))
+
+
 def harmoniser_local(fond, calque, cx, cy, echelle=1.0, angle=0.0, force=0.8, ombre=True):
     """Le calque prend la lumière de la scène autour de lui (transfert de couleur en Lab, dosé), avec une ombre douce."""
-    import cv2
     compo, masque = poser_calque(fond, calque, cx, cy, echelle, angle)
+    return harmoniser_compo(fond, compo, masque, force, ombre)
+
+
+def harmoniser_compo(fond, compo, masque, force=0.8, ombre=True):
+    """Même harmonisation, sur une composition déjà faite (calque en perspective)."""
+    import cv2
     sel = masque > 30
     if not sel.any():
         return compo
@@ -449,6 +489,109 @@ def eclairer(img, direction="haut_gauche", couleur="#ffd9a0", force=0.6, masque=
     res = img.copy()
     res[:, :, :3] = (out * 255).astype(np.uint8)
     return res
+
+
+def _normales(img, params=None):
+    """(nx, ny, nz) des surfaces d'après la profondeur (modèle de ce poste) ou la luminosité."""
+    import cv2
+    H, L = img.shape[:2]
+    prof = None
+    try:
+        from . import creatif as CR
+        prof = CR.profondeur(img[:, :, :3], params=params) if modele_labo("profondeur", params) else None
+    except Exception:      # noqa: BLE001
+        prof = None
+    if prof is None:
+        prof = cv2.GaussianBlur(cv2.cvtColor(img[:, :, :3], cv2.COLOR_BGR2GRAY).astype(np.float32) / 255.0, (0, 0), max(2, L / 300))
+    prof = cv2.GaussianBlur(prof.astype(np.float32), (0, 0), max(1.5, L / 500))
+    k = 0.6 * max(H, L) / 100.0
+    gx = cv2.Sobel(prof, cv2.CV_32F, 1, 0, ksize=3) * k
+    gy = cv2.Sobel(prof, cv2.CV_32F, 0, 1, ksize=3) * k
+    nz = 1.0 / np.sqrt(gx * gx + gy * gy + 1.0)
+    return -gx * nz, -gy * nz, nz
+
+
+def eclairer_projecteurs(img, projecteurs, masque=None, params=None, relief=True):
+    """1.4.69 (Philippe, 08/12 : « une icône type projecteur, et où est projetée la lumière, les deux déplaçables ») : chaque
+    projecteur = {"source": (x, y), "cible": (x, y), "couleur": "#rrggbb", "force": 0..1, "largeur": 0..1 (taille du
+    faisceau)} en pixels de l'image. La lumière vient de la source, éclaire surtout autour de la cible (faisceau doux), et les
+    surfaces tournées vers la source s'éclairent davantage. Le masque limite l'effet (objet, zone)."""
+    import cv2
+    H, L = img.shape[:2]
+    bgr = img[:, :, :3].astype(np.float32) / 255.0
+    nx, ny, nz = _normales(img, params) if relief else (np.zeros((H, L), np.float32),) * 2 + (np.ones((H, L), np.float32),)
+    yy, xx = np.mgrid[0:H, 0:L].astype(np.float32)
+    ajout = np.zeros_like(bgr)
+    ombre_tot = np.zeros((H, L), np.float32)
+    for pj in projecteurs:
+        (sx, sy), (cx, cy) = pj["source"], pj["cible"]
+        force = max(0.0, min(1.0, float(pj.get("force", 0.6))))
+        dx, dy = cx - sx, cy - sy
+        dist = max(1.0, math.hypot(dx, dy))
+        ux, uy = -dx / dist, -dy / dist                         # vers la source
+        elev = 0.5
+        lv = np.array([ux * (1 - elev * elev) ** 0.5, uy * (1 - elev * elev) ** 0.5, elev], np.float32)
+        lv /= np.linalg.norm(lv)
+        lamb = np.clip(nx * lv[0] + ny * lv[1] + nz * lv[2], 0, 1)
+        r = max(8.0, float(pj.get("largeur", 0.35)) * max(H, L))
+        faisceau = np.exp(-(((xx - cx) ** 2 + (yy - cy) ** 2) / (2 * r * r)))
+        c = str(pj.get("couleur") or "#ffffff")
+        coul = np.array([int(c[5:7], 16), int(c[3:5], 16), int(c[1:3], 16)], np.float32) / 255.0
+        lum = faisceau * (0.55 + 0.9 * (lamb - 0.5)) * force
+        ajout += np.clip(lum, 0, None)[:, :, None] * coul[None, None, :]
+        ombre_tot += faisceau * force * np.clip(0.5 - lamb, 0, 1)
+    out = bgr * (1 + 0.9 * ajout) + 0.12 * ajout - bgr * (0.35 * ombre_tot)[:, :, None]
+    out = np.clip(out, 0, 1)
+    if masque is not None:
+        a = cv2.GaussianBlur((masque > 127).astype(np.float32), (0, 0), 2.0)[:, :, None]
+        out = out * a + bgr * (1 - a)
+    res = img.copy()
+    res[:, :, :3] = (out * 255).astype(np.uint8)
+    return res
+
+
+def nouvel_angle(params, obj, angle, moteur="gemini"):
+    """1.4.69 : l'objet ou la personne redessiné(e) vu(e) sous un autre angle par l'IA cloud (fond transparent conservé par
+    détourage ensuite). angle : « gauche », « droite », « dos », « trois_quarts_gauche », « trois_quarts_droite », « dessus »."""
+    from . import ia
+    vues = {"gauche": "seen from its left side (profile)", "droite": "seen from its right side (profile)", "dos": "seen from behind",
+            "trois_quarts_gauche": "turned three-quarters to the left", "trois_quarts_droite": "turned three-quarters to the right",
+            "dessus": "seen slightly from above"}
+    consigne = (f"Redraw exactly the same subject {vues.get(angle, angle)}: same identity, same face, same clothes and colors, same "
+                "light, photorealistic. Plain flat light-grey background, the whole subject visible, nothing else in the image.")
+    fond = np.dstack([obj[:, :, :3], np.full(obj.shape[:2], 255, np.uint8)])
+    fond[obj[:, :, 3] < 128, :3] = 200
+    if moteur == "grok":
+        import tempfile
+        d = tempfile.mkdtemp(prefix="atelier-angle-")
+        r = ia.generer_image_refs_grok(params, "<IMAGE_0> is the subject. " + consigne, [ecrire(fond, os.path.join(d, "o.png"))],
+                                       legendes=["the subject"])
+    else:
+        r = ia.retoucher_image(params, png(fond), consigne, None)
+    img = decoder(r)
+    try:
+        from . import fond as FD
+        return FD.retirer_fond(img, "uni")[0]
+    except Exception:      # noqa: BLE001
+        return _detourer_gris(img)
+
+
+def _detourer_gris(img):
+    """Le fond gris uni demandé à l'IA devient transparent (couleur des bords)."""
+    import cv2
+    bgr = img[:, :, :3]
+    h, w = bgr.shape[:2]
+    bords = np.concatenate([bgr[:4].reshape(-1, 3), bgr[-4:].reshape(-1, 3), bgr[:, :4].reshape(-1, 3), bgr[:, -4:].reshape(-1, 3)])
+    med = np.median(bords, axis=0).astype(np.float32)
+    d = np.abs(bgr.astype(np.float32) - med).sum(axis=2)
+    m = (d > 28).astype(np.uint8)
+    n, lab, st, _c = cv2.connectedComponentsWithStats(m)
+    if n > 1:
+        j = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))
+        m = (lab == j).astype(np.uint8)
+    m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+    a = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 1.0)
+    return np.dstack([bgr, (a * 255).astype(np.uint8)])
 
 
 # ------------------------------------------------------------------ le Labo (modèles sur ce poste, essayés avant d'intégrer)

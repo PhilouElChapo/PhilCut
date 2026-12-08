@@ -88,13 +88,21 @@ def aux_dimensions(octets, largeur, hauteur, sortie):
     return sortie
 
 
-def consigne(quoi, entree, mode="place", orientation="fiche"):
+def consigne(quoi, entree, mode="place", orientation="fiche", attitude=""):
+    """1.4.69 (Philippe, 08/12 : « la directrice est placée mais trop petite… je devrais décrire un peu plus ») : en mode
+    « place », le nouvel élément remplit le cadre (tête en haut, pieds en bas pour une personne), à l'échelle des personnes
+    voisines ; « attitude » dit ce qu'il fait et comment il se tient ; sans « quoi », rien n'est à enlever."""
     d = (entree.get("description") or "").strip()
-    q = f"« {quoi.strip()} »" if quoi.strip() else "the object outlined in red"
+    q = f"« {quoi.strip()} »" if quoi.strip() else ("whatever stands inside the red outline (nothing if it is empty floor or "
+                                                    "background)" if mode != "auto" else "the object outlined in red")
     base = CONSIGNE_AUTO if mode == "auto" else CONSIGNE
     texte = base.format(quoi=q, nom=f"« {entree.get('nom', '')} »", description=(f"Description: {d}." if d else ""))
     if mode != "auto":
-        texte += " The red outline also gives the place and size of the new element."
+        texte += (" The red outline gives the place and the SIZE of the new element: it FILLS the outline. For a person or an "
+                  "animal, the top of the head is at the top edge of the outline and the feet at its bottom edge, at the same scale "
+                  "as the people standing nearby, on the same floor.")
+    if attitude.strip():
+        texte += f" What it does and how it stands (in French): « {attitude.strip()} »."
     o = ORIENTATIONS.get(orientation, ("", ""))[1]
     return texte + (" " + o if o else "")
 
@@ -126,7 +134,7 @@ def verifier(params, avant, apres, quoi, entree):
     return out
 
 
-def remplacer(params, chemin, zone, quoi, entree, progression=None, mode="place", orientation="fiche"):
+def remplacer(params, chemin, zone, quoi, entree, progression=None, mode="place", orientation="fiche", attitude=""):
     """Fait le remplacement ; renvoie le chemin de la nouvelle image (dossier des créations IA). En mode « auto », pas de
     cadre : Gemini trouve lui-même ce qu'il faut remplacer."""
     from PySide6.QtGui import QImage
@@ -139,7 +147,7 @@ def remplacer(params, chemin, zone, quoi, entree, progression=None, mode="place"
     marque = time.strftime("%Y%m%d-%H%M%S")
     zones = image_zone(chemin, zone, os.path.join(d, f"{base}_zone_{marque}.png")) if zone else ""
     progression and progression(0.15, _("Gemini remplace l'élément…"))
-    texte = consigne(quoi, entree, mode if zones else "auto", orientation)
+    texte = consigne(quoi, entree, mode if zones else "auto", orientation, attitude)
     if mode == "auto" and zones:
         texte += " The SECOND image is the same picture with the element to replace outlined in red (do not draw it)."
     octets = ia.generer_image_refs(params, texte,
