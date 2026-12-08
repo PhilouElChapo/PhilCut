@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.69 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.70 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.70 (voix de reference, menage des ecoutes)
+- Fabrique musique : avec une voix de reference, la ligne « Voix » affiche « Voix de reference (choisie plus bas) » et « Sans paroles » se decoche : il n'y a rien d'autre a choisir.
+- Les copies d'ecoute (musique et videos en ligne) sont effacees a la fermeture de la fenetre et au demarrage de PhilCut ; pendant les recherches, seules les 4 dernieres restent.
 
 ### 1.4.69 (ecouter ce qui est trouve en ligne)
 - Musique en ligne et videos en ligne : YouTube refuse desormais la lecture directe de ses adresses (la lecture restait a 0:00). Le son (ou une version legere de la video) est d'abord copie dans un dossier d'ecoute temporaire de ce poste, puis lu ; quelques secondes d'attente, une seule fois par titre.

@@ -292,16 +292,39 @@ def copie_lecture(url, video=True, progression=None, arret=lambda: False):
     une version légère (vidéo 480p au plus, ou le son seul) est copiée dans un dossier d'écoute temporaire de ce poste, et
     c'est elle qui se lit. Renvoie le chemin du fichier (gardé le temps de la session)."""
     import tempfile
-    d = os.path.join(tempfile.gettempdir(), "philcut_ecoute")
+    d = dossier_ecoute()
     cle = (url, bool(video))
     if cle in _COPIES and os.path.exists(_COPIES[cle]):
         return _COPIES[cle]
+    vider_ecoute(garder=4)
     ch = telecharger(url, d, audio_seul=not video, progression=progression, arret=arret, hauteur=480)
     _COPIES[cle] = ch
     return ch
 
 
 _COPIES = {}
+
+
+def dossier_ecoute():
+    import tempfile
+    return os.path.join(tempfile.gettempdir(), "philcut_ecoute")
+
+
+def vider_ecoute(garder=0):
+    """1.4.70 (Philippe, 08/12 : « ne pas oublier de supprimer pour éviter d'avoir 50 fichiers ») : les copies d'écoute sont
+    effacées à la fermeture de la fenêtre et au démarrage ; pendant les recherches, seules les `garder` plus récentes restent."""
+    d = dossier_ecoute()
+    try:
+        fs = sorted((os.path.join(d, f) for f in os.listdir(d)), key=os.path.getmtime, reverse=True)
+    except OSError:
+        return
+    for f in fs[garder:]:
+        try:
+            os.remove(f)
+        except OSError:
+            pass
+    for k in [k for k, v in _COPIES.items() if not os.path.exists(v)]:
+        del _COPIES[k]
 
 
 def infos(url):

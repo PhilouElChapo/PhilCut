@@ -525,6 +525,27 @@ class DialogueFabriqueMusique(QDialog):
         else:
             self.ref_info.setText(_("Aucune : le moteur choisit la voix décrite par la fiche."))
         self.b_sans_ref.setVisible(bool(self.reference))
+        # 1.4.70 (Philippe, 08/12 23h31 : « quand tu mets une voix de référence, tu mets quoi dans Voix ? ») : rien à choisir ;
+        # la ligne Voix le dit, et une voix de référence demande des paroles
+        k = self.voix.findData("__reference__")
+        if self.reference:
+            if k < 0:
+                self.voix.blockSignals(True)
+                self.voix.insertItem(0, _("Voix de référence (choisie plus bas)"), "__reference__")
+                self.voix.blockSignals(False)
+                k = 0
+            if self.voix.currentIndex() != k:
+                self._voix_avant_ref = self.voix.currentIndex()
+                self.voix.setCurrentIndex(k)
+            if self.instrumental.isChecked():
+                self.instrumental.setChecked(False)
+            self.voix.setEnabled(False)
+        elif k >= 0:
+            self.voix.blockSignals(True)
+            self.voix.removeItem(k)
+            self.voix.setCurrentIndex(max(0, getattr(self, "_voix_avant_ref", 1) - 1))
+            self.voix.blockSignals(False)
+            self.voix.setEnabled(not self.instrumental.isChecked() and not self.voix_decrite)
 
     def _choisir_style(self):
         from .dialogues_creatif import choisir_style
@@ -1657,7 +1678,11 @@ class DialogueMusiqueEnLigne(QDialog):
     def done(self, r):
         if self.lecteur is not None:
             self.lecteur.stop()
+            from PySide6.QtCore import QUrl
+            self.lecteur.setSource(QUrl())             # le fichier d'écoute est libéré (Windows) puis effacé
         for t in self._taches:
             if t.isRunning():
                 t.stopper()
+        from . import videos_en_ligne as VL
+        VL.vider_ecoute()
         super().done(r)

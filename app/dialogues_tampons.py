@@ -1824,4 +1824,6 @@ class DialogueVisionner(QDialog):
         if self.lecteur is not None:
             self.lecteur.stop()
             self.lecteur.setSource(QUrl())
+        from . import videos_en_ligne as VL
+        VL.vider_ecoute()                              # 1.4.70 : pas de copies d'écoute qui s'accumulent
         super().done(r)

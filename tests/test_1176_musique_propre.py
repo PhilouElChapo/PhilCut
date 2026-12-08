@@ -84,5 +84,34 @@ class TestEcoute(unittest.TestCase):
         self.assertTrue(t.call_args.kwargs["audio_seul"])
 
 
+class TestVoixEtMenage(unittest.TestCase):
+    def test_voix_reference_dans_la_ligne_voix(self):
+        from app.dialogues_musique_ia import DialogueFabriqueMusique
+        d = DialogueFabriqueMusique(None, {})
+        d.reference = "/tmp/ma_voix.wav"
+        d._maj()
+        self.assertEqual(d.voix.currentData(), "__reference__", "la ligne Voix dit que la voix de référence est prise")
+        self.assertFalse(d.instrumental.isChecked(), "une voix de référence demande des paroles")
+        self.assertFalse(d.voix.isEnabled())
+        d.reference = None
+        d._maj()
+        self.assertEqual(d.voix.findData("__reference__"), -1)
+        d.close()
+
+    def test_menage(self):
+        from app import videos_en_ligne as VL
+        d = tempfile.mkdtemp()
+        with mock.patch.object(VL, "dossier_ecoute", return_value=d):
+            import time
+            for k in range(6):
+                f = os.path.join(d, f"{k}.m4a")
+                open(f, "wb").close()
+                os.utime(f, (time.time() + k, time.time() + k))
+            VL.vider_ecoute(garder=4)
+            self.assertEqual(sorted(os.listdir(d)), ["2.m4a", "3.m4a", "4.m4a", "5.m4a"])
+            VL.vider_ecoute()
+            self.assertEqual(os.listdir(d), [])
+
+
 if __name__ == "__main__":
     unittest.main()

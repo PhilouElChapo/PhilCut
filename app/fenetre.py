@@ -79,6 +79,8 @@ class Fenetre(QMainWindow):
         regler_fondus(self.params)
         from . import projet as _projet_mod
         _projet_mod.PARAMS = self.params          # appareil et Drive pour les liens virtuels (0.9.35)
+        from . import videos_en_ligne as _vl
+        _vl.vider_ecoute()                        # 1.4.70 : les copies d'écoute d'une session précédente
         self.setWindowTitle("PhilCut")
         self.setWindowIcon(logo(64))
         self.setAcceptDrops(True)
