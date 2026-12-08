@@ -111,6 +111,8 @@ class DialogueModelesTitres(QDialog):
         sp.setStretchFactor(1, 3)
         v.addWidget(sp, 1)
         bas = QHBoxLayout()
+        self.l_etat = QLabel("")                 # ce qui se prépare (vignettes, aperçu)
+        bas.addWidget(self.l_etat, 1)
         if titre is None:
             b_cl = QPushButton(_("Texte classique…"))
             b_cl.setToolTip(_("L'ancienne fenêtre : texte libre, étiquette qui suit une personne, style moderne animé"))
@@ -234,14 +236,18 @@ class DialogueModelesTitres(QDialog):
         from .taches import Tache
         t = Tache(f, _("Aperçu du titre"))
         self.taches.append(t)
-        t.fini.connect(lambda r, e: fin(r) if not e else None)
+        t.progression.connect(lambda fr, txt: self.l_etat.setText(txt))
+        t.fini.connect(lambda r, e: (self.l_etat.setText(_("L'aperçu n'a pas pu se faire : {e}", e=str(e)[-200:]) if e else ""),
+                                     fin(r) if not e else None))
         t.start()
 
     def _vignettes(self):
         """Les vignettes animées, faites une fois (gardées entre deux ouvertures)."""
-        def faire(_t):
+        def faire(t):
             out = {}
-            for k in MT.tries():
+            ks = MT.tries()
+            for i, k in enumerate(ks):
+                t.avancer(i / len(ks), _("Préparation des vignettes animées ({n} sur {m})…", n=i + 1, m=len(ks)))
                 d = os.path.join(CACHE, k)
                 imgs = sorted(os.path.join(d, x) for x in os.listdir(d) if x.startswith("i")) if os.path.isdir(d) else []
                 if len(imgs) < 5:
@@ -262,7 +268,8 @@ class DialogueModelesTitres(QDialog):
         fond = self.fond
         d = os.path.join(tempfile.gettempdir(), "philcut-titre-apercu")
 
-        def faire(_t):
+        def faire(tache):
+            tache.avancer(0.1, _("Aperçu de votre titre…"))
             return MT.rendre_apercu(t, d, 640, 360, max(2.0, min(6.0, self.duree.value())), 12, fond)
 
         def fin(imgs):

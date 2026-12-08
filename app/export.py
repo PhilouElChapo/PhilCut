@@ -7,6 +7,7 @@ Tout est ecrit dans un dossier temporaire ; progression et arret possibles.
 import os, shutil, tempfile
 
 from . import effets as E, generateurs as G, goodies as GO, moteur, moteur_gl, titres as T
+from . import transfo as TF
 from .projet import duree_clip, fin_clip
 
 # effets audio d'un plan (menu Voix et son)
@@ -265,7 +266,7 @@ class Exportateur:
         self.filtres.append(f"[{k}:v]format=yuv420p,setsar=1[{nom}]")
         return nom
 
-    def _clip_video(self, c, suivant, ext=0.0, pre=0.0):
+    def _clip_video(self, c, suivant, ext=0.0, pre=0.0, transformer=True):
         """ext : prolongation (s) de la fin du plan pour une transition « fusion » avec le suivant : images suivantes
         du rush si elles existent, sinon dernière image figée."""
         m = self.p.media(c["media"])
@@ -336,7 +337,75 @@ class Exportateur:
         chaine.append(f"trim=duration={pre + d + ext:.3f},setpts=PTS-STARTPTS,setsar=1")
         nom = self._nom("v")
         self.filtres.append(",".join(chaine) + f"[{nom}]")
+        if transformer and c["piste"] == "video" and TF.actif(c):     # 1.4.62 : plan de la piste 1 transformé, sur fond noir
+            fg = self._forme(nom, c, TF.valeurs(c), pre + d + ext)
+            v = TF.valeurs(c)
+            k = self._entree("-f", "lavfi", "-t", f"{pre + d + ext:.3f}", "-i", f"color=c=black:s={self.L}x{self.H}:r={self.cad}")
+            out = self._nom("vt")
+            self.filtres.append(f"[{k}:v][{fg}]overlay=x='(W-w)*{float(v['x']):.4f}':y='(H-h)*{float(v['y']):.4f}':format=auto,"
+                                f"format=yuv420p,setsar=1[{out}]")
+            nom = out
         return nom
+
+    def _forme(self, src, c, v, duree, echelle=True):
+        """1.4.62 : le plan en RGBA, transparence (fond vert ou personne détourée), recadré, retourné, à sa taille, tourné, à
+        son opacité. echelle=False : la taille et l'opacité sont pilotées ailleurs (images clefs)."""
+        chaine = [f"[{src}]" + ",".join(TF.filtres_forme(v))]
+        tr = v.get("transparence") or {}
+        if tr.get("mode") == "personne":
+            masque = self._masque_sequence(c)
+            if masque:
+                km = self._entree("-framerate", str(self.cad), "-i", masque)
+                a, mk = self._nom("tra"), self._nom("trm")
+                self.filtres.append(f"[{src}]format=rgba[{a}]")
+                self.filtres.append(f"[{km}:v]format=gray,scale={self.L}:{self.H},trim=duration={duree:.3f}[{mk}]")
+                b = self._nom("trb")
+                self.filtres.append(f"[{a}][{mk}]alphamerge[{b}]")
+                chaine = [f"[{b}]" + ",".join(TF.filtres_forme(v))]
+            else:
+                self.journal.append("personne détourée : masque indisponible, plan gardé entier")
+        if echelle:
+            w, h = TF.taille_sortie(v, self.L, self.H)
+            chaine.append(f"scale={w}:{h}")
+        rot = TF.filtre_rotation(v)
+        if rot:
+            chaine.append(rot)
+        if echelle and float(v["opacite"]) < 0.999:
+            chaine.append(f"colorchannelmixer=aa={max(0.0, float(v['opacite'])):.3f}")
+        out = self._nom("fo")
+        self.filtres.append(",".join(chaine) + f"[{out}]")
+        return out
+
+    def _reglage(self, base, c):
+        """1.4.62 : plan « Réglage » : ses effets s'appliquent à tout ce qui est dessous, pendant sa durée."""
+        d, f = c["debut"], fin_clip(c)
+        ctx = {"cadence": self.cad, "largeur": self.L, "hauteur": self.H, "duree": f - d, "debut": d}
+        filtres = []
+        for e in E.actifs(c):
+            x = E.filtre(e, ctx) or E.filtre_en_ligne(e["id"], ctx)
+            if x:
+                filtres.append(x)
+            else:
+                self.journal.append(f"plan Réglage : effet « {e['id']} » non appliqué (pas un simple filtre)")
+        if not filtres:
+            return base
+        b1, b2, ov, out = self._nom("rga"), self._nom("rgb"), self._nom("rgo"), self._nom("rgx")
+        self.filtres.append(f"[{base}]split[{b1}][{b2}]")
+        self.filtres.append(f"[{b2}]trim=start={d:.3f}:end={f:.3f},setpts=PTS-STARTPTS," + ",".join(filtres)
+                            + f",format=yuv420p,scale={self.L}:{self.H},setsar=1,setpts=PTS+{d:.3f}/TB[{ov}]")
+        self.filtres.append(f"[{b1}][{ov}]overlay=0:0:eof_action=pass:format=auto:enable='between(t,{d:.3f},{f:.3f})'[{out}]")
+        return out
+
+    def _fusionner(self, base, ov, x, y, d, f, mode):
+        """1.4.62 : pose `ov` sur `base` en mode de fusion (produit, écran…) : sur un fond neutre pour ce mode, puis blend."""
+        k = self._entree("-f", "lavfi", "-t", f"{max(self.duree, f) + 1:.3f}", "-i",
+                         f"color=c=0x{TF.NEUTRE[mode]}:s={self.L}x{self.H}:r={self.cad}")
+        cv, g1, g2, out = self._nom("fcv"), self._nom("fg1"), self._nom("fg2"), self._nom("fbl")
+        self.filtres.append(f"[{k}:v]format=rgba[{cv}a]")
+        self.filtres.append(f"[{cv}a][{ov}]overlay={x}:{y}:eof_action=pass:format=auto:enable='between(t,{d:.3f},{f:.3f})',format=gbrp[{g1}]")
+        self.filtres.append(f"[{base}]format=gbrp[{g2}]")
+        self.filtres.append(f"[{g2}][{g1}]blend=all_mode={TF.MODE_FFMPEG[mode]}:shortest=1,format=yuv420p[{out}]")
+        return out
 
     def _rendu_gl(self, c, m, entree, tete, duree, avance):
         """Effets GL du plan (moteur_gl) : le plan cadré passe image par image dans la carte graphique et va dans un
@@ -601,6 +670,39 @@ class Exportateur:
         for c in self.p.incrustations():
             m = self.p.media(c["media"])
             if not m or self.p.piste_masquee(c["piste"]):
+                continue
+            if TF.est_reglage(m):
+                base = self._reglage(base, c)
+                continue
+            v = TF.valeurs(c)
+            mode = v.get("fusion") or "normal"
+            if TF.forme_active(v) or mode != "normal":            # 1.4.62 : recadrage, miroir, rotation, transparence, fusion
+                d, f = c["debut"], fin_clip(c)
+                src = self._clip_video(c, None, 0.0, transformer=False)
+                anime = bool(c.get("cles"))
+                fo = self._forme(src, c, v, f - d, echelle=not anime)
+                ov = self._nom("inc")
+                chaine = [f"[{fo}]setpts=PTS+{d:.3f}/TB"]
+                x, y = f"'(W-w)*{float(v['x']):.4f}'", f"'(H-h)*{float(v['y']):.4f}'"
+                if anime:
+                    from . import cles as K
+                    n_s, n_m = self._nom("ks"), self._nom("km")
+                    lignes = K.commandes_echelle_opacite(c, self.L, self.H, f"scale@{n_s}", f"colorchannelmixer@{n_m}", self.cad)
+                    fichier = os.path.join(self.tmp, f"cles_{n_s}.txt")
+                    with open(fichier, "w", encoding="utf-8") as fc:
+                        fc.write("\n".join(lignes) + "\n")
+                    v0 = K.valeurs(c, 0.0)
+                    chemin = fichier.replace("\\", "/").replace(":", "\\:")
+                    chaine += [f"sendcmd=f='{chemin}'", f"scale@{n_s}=w={max(2, int(self.L * v0['echelle']) // 2 * 2)}:h={max(2, int(self.H * v0['echelle']) // 2 * 2)}",
+                               f"colorchannelmixer@{n_m}=aa={max(0.0, min(1.0, v0['opacite'])):.3f}"]
+                    x, y = f"'(W-w)*({K.expr(c, 'x')})'", f"'(H-h)*({K.expr(c, 'y')})'"
+                self.filtres.append(",".join(chaine) + f"[{ov}]")
+                if mode != "normal":
+                    base = self._fusionner(base, ov, x, y, d, f, mode)
+                else:
+                    out = self._nom("vi")
+                    self.filtres.append(f"[{base}][{ov}]overlay=x={x}:y={y}:eval=frame:eof_action=pass:format=auto:enable='between(t,{d:.3f},{f:.3f})'[{out}]")
+                    base = out
                 continue
             src = self._clip_video(c, None, 0.0)
             inc = c.get("incrust") or {}

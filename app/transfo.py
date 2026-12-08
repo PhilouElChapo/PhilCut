@@ -1,0 +1,125 @@
+"""Transformer un plan (1.4.62, Philippe, 07-08/12 : « rotation, recadrage, miroir sur tout plan… le fond vert : ce qui
+reste peut être recadré, déplacé ou mis en rotation » ; modes de fusion ; plan « Réglage » ; fondu automatique).
+
+Les réglages vivent dans c["incrust"] (le même dictionnaire que l'incrustation des pistes du dessus, qui l'avait déjà pour
+la taille, la position et l'opacité), sur toutes les pistes vidéo :
+  echelle (1 = plein cadre), x et y (0 à 1 : place dans le cadre, 0,5 = centré), opacite, rotation (degrés, sens des
+  aiguilles d'une montre), recadre {"g", "d", "h", "b"} (part retirée de chaque bord, 0 à 0,45), miroir_h, miroir_v,
+  fusion (pistes du dessus : normal, produit, écran…), transparence {"mode": "couleur" | "personne", "couleur", "tolerance"}.
+"""
+from .langue import _
+
+FUSIONS = (("normal", _("Normal")), ("produit", _("Produit : assombrit")), ("ecran", _("Ecran : éclaircit (feu, fumée, reflets)")),
+           ("incrustation", _("Incrustation : plus de contraste")), ("eclaircir", _("Eclaircir")), ("assombrir", _("Assombrir")),
+           ("difference", _("Différence")))
+MODE_FFMPEG = {"produit": "multiply", "ecran": "screen", "incrustation": "overlay", "difference": "difference",
+               "eclaircir": "lighten", "assombrir": "darken"}
+NEUTRE = {"produit": "ffffff", "ecran": "000000", "incrustation": "808080", "difference": "000000", "eclaircir": "000000",
+          "assombrir": "ffffff"}
+DEFAUTS = {"echelle": 1.0, "x": 0.5, "y": 0.5, "opacite": 1.0, "rotation": 0.0, "miroir_h": False, "miroir_v": False,
+           "fusion": "normal"}
+
+
+def valeurs(c):
+    v = dict(DEFAUTS)
+    v.update(c.get("incrust") or {})
+    r = v.get("recadre") or {}
+    v["recadre"] = {k: max(0.0, min(0.45, float(r.get(k, 0.0)))) for k in ("g", "d", "h", "b")}
+    return v
+
+
+def forme_active(v):
+    """Recadrage, miroir, rotation ou transparence : ce qui change la forme du plan."""
+    return (any(x > 0.001 for x in v["recadre"].values()) or v.get("miroir_h") or v.get("miroir_v")
+            or abs(float(v.get("rotation") or 0)) > 0.05 or bool((v.get("transparence") or {}).get("mode")))
+
+
+def actif(c):
+    """Le plan est-il transformé (n'importe quelle piste) ?"""
+    v = valeurs(c)
+    return (forme_active(v) or abs(float(v["echelle"]) - 1) > 0.001 or abs(float(v["x"]) - 0.5) > 0.002
+            or abs(float(v["y"]) - 0.5) > 0.002 or float(v["opacite"]) < 0.999 or (v.get("fusion") or "normal") != "normal")
+
+
+def filtres_forme(v):
+    """Filtres FFmpeg (sur une image RGBA plein cadre) : couleur rendue transparente, recadrage, miroirs."""
+    f = []
+    tr = v.get("transparence") or {}
+    if tr.get("mode") == "couleur":
+        coul = str(tr.get("couleur") or "#00ff00").lstrip("#")
+        f.append(f"format=yuva420p,chromakey=0x{coul}:{max(0.01, min(0.9, float(tr.get('tolerance', 0.3)))):.3f}:0.08")
+    f.append("format=rgba")
+    r = v["recadre"]
+    if any(x > 0.001 for x in r.values()):
+        f.append(f"crop=trunc(iw*{1 - r['g'] - r['d']:.4f}/2)*2:trunc(ih*{1 - r['h'] - r['b']:.4f}/2)*2:"
+                 f"trunc(iw*{r['g']:.4f}):trunc(ih*{r['h']:.4f})")
+    if v.get("miroir_h"):
+        f.append("hflip")
+    if v.get("miroir_v"):
+        f.append("vflip")
+    return f
+
+
+def filtre_rotation(v):
+    a = float(v.get("rotation") or 0)
+    if abs(a) <= 0.05:
+        return None
+    r = f"{a:.3f}*PI/180"
+    return f"rotate={r}:ow='rotw({r})':oh='roth({r})':c=none"
+
+
+def taille_sortie(v, L, H):
+    """(largeur, hauteur) du plan transformé avant rotation, en pixels."""
+    r = v["recadre"]
+    e = max(0.02, float(v["echelle"]))
+    return max(2, int(L * (1 - r["g"] - r["d"]) * e) // 2 * 2), max(2, int(H * (1 - r["h"] - r["b"]) * e) // 2 * 2)
+
+
+def rect_ecran(v, L, H):
+    """(x, y, l, h) en pixels du plan transformé dans l'image (avant rotation) : pour les poignées de l'aperçu."""
+    import math
+    w, h = taille_sortie(v, L, H)
+    a = math.radians(float(v.get("rotation") or 0))
+    rw = abs(w * math.cos(a)) + abs(h * math.sin(a))
+    rh = abs(w * math.sin(a)) + abs(h * math.cos(a))
+    x = (L - rw) * float(v["x"])
+    y = (H - rh) * float(v["y"])
+    return x + (rw - w) / 2, y + (rh - h) / 2, w, h
+
+
+# ------------------------------------------------------------------ fondu automatique
+def fondu_chevauchement(projet, clip, debut):
+    """Vegas : un plan posé sur la fin du précédent (même piste vidéo) : le chevauchement devient un fondu enchaîné.
+    Le plan d'avant finit plus tôt (ses images suivantes servent au fondu) ; renvoie la durée du fondu, ou 0."""
+    from .projet import duree_clip, fin_clip
+    if not clip["piste"].startswith("video"):
+        return 0.0
+    avant = [x for x in projet.clips_piste(clip["piste"]) if x is not clip and x["debut"] < debut < fin_clip(x) - 0.05]
+    if not avant:
+        return 0.0
+    a = avant[-1]
+    ov = fin_clip(a) - debut
+    if ov < 0.1 or ov > min(3.0, duree_clip(a) * 0.8, duree_clip(clip) * 0.8):
+        return 0.0
+    vi = float(a.get("vitesse", 1.0))
+    a["src_fin"] = round(a["src_fin"] - ov * vi, 4)
+    clip["debut"] = round(fin_clip(a), 4)
+    clip["transition"] = {"id": "t_fondu_enchaine", "params": {"duree": round(ov, 3)}, "position": "apres", "auto": True}
+    return ov
+
+
+# ------------------------------------------------------------------ plan « Réglage »
+def est_reglage(m):
+    return bool(m and m.get("reglage"))
+
+
+def image_reglage(dossier):
+    """La petite image transparente qui sert de média au plan « Réglage » (créée une fois)."""
+    import os
+    f = os.path.join(dossier, "reglage.png")
+    if not os.path.exists(f):
+        from PySide6.QtGui import QColor, QImage
+        img = QImage(64, 36, QImage.Format_ARGB32)
+        img.fill(QColor(0, 0, 0, 0))
+        img.save(f)
+    return f

@@ -403,6 +403,110 @@ class Inspecteur(QWidget):
         else:
             self._changer(lambda: elem.__setitem__(cle, v), reconstruire=False)
 
+    def _groupe_transformer(self, c, ident):
+        """1.4.62 : position, taille, rotation, recadrage, miroir, opacité ; pistes du dessus : fusion et fond transparent."""
+        from . import transfo as TF
+        from .widgets import FluxLayout
+        g = QGroupBox(_("Transformer"))
+        f = QFormLayout(g)
+        f.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        inc = c.setdefault("incrust", {})
+        v = TF.valeurs(c)
+        dessus = c["piste"] != "video"
+
+        def regler(cle, val):
+            self._changer(lambda: inc.__setitem__(cle, val), reconstruire=False)
+
+        def curseur(lib, mini, maxi, val, unite, quand):
+            hs = QHBoxLayout()
+            sl = QSlider(Qt.Horizontal)
+            sl.setRange(mini, maxi)
+            sl.setValue(int(round(val)))
+            lv = QLabel(f"{sl.value()}{unite}")
+            lv.setMinimumWidth(46)
+            sl.valueChanged.connect(lambda x: (lv.setText(f"{x}{unite}"), quand(x)))
+            hs.addWidget(sl, 1)
+            hs.addWidget(lv)
+            f.addRow(lib, hs)
+            return sl
+        if not dessus:                       # sur les pistes du dessus, ces trois-là sont dans « Incrustation » (images clefs)
+            curseur(_("Taille"), 10, 300, v["echelle"] * 100, " %", lambda x: regler("echelle", x / 100))
+            curseur(_("Position horizontale"), 0, 100, v["x"] * 100, " %", lambda x: regler("x", x / 100))
+            curseur(_("Position verticale"), 0, 100, v["y"] * 100, " %", lambda x: regler("y", x / 100))
+        curseur(_("Rotation"), -180, 180, v["rotation"], " °", lambda x: regler("rotation", float(x)))
+        for k, lib in (("g", _("Recadrer à gauche")), ("d", _("Recadrer à droite")), ("h", _("Recadrer en haut")), ("b", _("Recadrer en bas"))):
+            curseur(lib, 0, 45, v["recadre"][k] * 100, " %",
+                    lambda x, k=k: self._changer(lambda: inc.setdefault("recadre", {}).__setitem__(k, x / 100), reconstruire=False))
+        zm = QWidget()
+        hm = FluxLayout(zm, marge=0, espace=8)
+        for cle, lib in (("miroir_h", _("Miroir gauche-droite")), ("miroir_v", _("Miroir haut-bas"))):
+            cb = QCheckBox(lib)
+            cb.setChecked(bool(v.get(cle)))
+            cb.toggled.connect(lambda on, cle=cle: regler(cle, on))
+            hm.addWidget(cb)
+        f.addRow(zm)
+        if not dessus:
+            curseur(_("Opacité"), 0, 100, v["opacite"] * 100, " %", lambda x: regler("opacite", x / 100))
+        else:
+            cf = QComboBox()
+            for k, lib in TF.FUSIONS:
+                cf.addItem(lib, k)
+            cf.setCurrentIndex(max(0, cf.findData(v.get("fusion") or "normal")))
+            cf.currentIndexChanged.connect(lambda _i: regler("fusion", cf.currentData()))
+            f.addRow(_("Fusion avec le dessous"), cf)
+            tr = dict(v.get("transparence") or {})
+            ct = QComboBox()
+            for k, lib in (("", _("Aucun : le plan entier")), ("couleur", _("Une couleur (fond vert, fond bleu…)")),
+                           ("personne", _("Garder la personne (détourage IA de ce poste)"))):
+                ct.addItem(lib, k)
+            ct.setCurrentIndex(max(0, ct.findData(tr.get("mode") or "")))
+            f.addRow(_("Fond rendu transparent"), ct)
+            hc = QHBoxLayout()
+            bc = QPushButton(tr.get("couleur") or "#00ff00")
+            bc.setStyleSheet(f"background:{tr.get('couleur') or '#00ff00'};color:#000;padding:3px 10px")
+            sl_t = QSlider(Qt.Horizontal)
+            sl_t.setRange(1, 90)
+            sl_t.setValue(int(float(tr.get("tolerance", 0.3)) * 100))
+            sl_t.setToolTip(_("Tolérance : plus haut, plus de nuances de la couleur deviennent transparentes"))
+            hc.addWidget(bc)
+            hc.addWidget(sl_t, 1)
+            f.addRow(_("Couleur et tolérance"), hc)
+
+            def maj_tr(**kw):
+                tr.update(kw)
+                self._changer(lambda: inc.__setitem__("transparence", dict(tr) if tr.get("mode") else {}), reconstruire=False)
+                bc.setEnabled(tr.get("mode") == "couleur")
+                sl_t.setEnabled(tr.get("mode") == "couleur")
+
+            def choisir_couleur():
+                from PySide6.QtWidgets import QColorDialog
+                from PySide6.QtGui import QColor
+                q = QColorDialog.getColor(QColor(tr.get("couleur") or "#00ff00"), self, _("Couleur à rendre transparente"))
+                if q.isValid():
+                    bc.setText(q.name())
+                    bc.setStyleSheet(f"background:{q.name()};color:#000;padding:3px 10px")
+                    maj_tr(couleur=q.name())
+            bc.clicked.connect(choisir_couleur)
+            sl_t.valueChanged.connect(lambda x: maj_tr(tolerance=x / 100))
+            ct.currentIndexChanged.connect(lambda _i: maj_tr(mode=ct.currentData()))
+            bc.setEnabled(tr.get("mode") == "couleur")
+            sl_t.setEnabled(tr.get("mode") == "couleur")
+        b0 = QPushButton(_("Remettre à zéro"))
+
+        def zero():
+            def f_():
+                for k in ("rotation", "recadre", "miroir_h", "miroir_v", "fusion", "transparence") + (() if dessus else ("echelle", "x", "y", "opacite")):
+                    inc.pop(k, None)
+            self._changer(f_)
+            self.montrer_clip(ident)
+        b0.clicked.connect(zero)
+        f.addRow(b0)
+        n = QLabel(f"<span style='color:{theme.COULEURS['texte2']}'>" + _("Dans l'aperçu à l'arrêt : glissez le cadre pour déplacer, un coin "
+                                                                      "pour la taille, le rond du haut pour tourner.") + "</span>")
+        n.setWordWrap(True)
+        f.addRow(n)
+        return g
+
     def _groupe_cles(self, elem, rafraichir):
         """Rubrique « Animation (images clefs) » : poser, aller à la précédente / suivante, supprimer."""
         from . import cles as K
@@ -696,6 +800,16 @@ class Inspecteur(QWidget):
             fi_.addRow(n)
             lay.addWidget(gi)
             lay.addWidget(self._groupe_cles(c, lambda: self.montrer_clip(ident)))
+        # ---- 1.4.62 : transformer (toutes les pistes vidéo) ; plan « Réglage »
+        from . import transfo as TF
+        med_ = self.projet.media(c["media"]) or {}
+        if c["piste"].startswith("video") and TF.est_reglage(med_):
+            n = QLabel(_("Plan « Réglage » : ses effets et son étalonnage s'appliquent à tout ce qui est en dessous, pendant sa durée. "
+                         "Ajoutez-lui des effets comme à un plan (clic droit › Effets)."))
+            n.setWordWrap(True)
+            lay.addWidget(n)
+        elif c["piste"].startswith("video") and med_.get("genre") in ("video", "image"):
+            lay.addWidget(self._groupe_transformer(c, ident))
         # ---- transition
         t = c.get("transition")
         gt = QGroupBox(_("Transition d'entrée"))

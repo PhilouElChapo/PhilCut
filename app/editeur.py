@@ -820,6 +820,7 @@ class Editeur(QWidget):
         self.apercu.calque_deplace.connect(self._calque_deplace)
         self.apercu.calque_taille.connect(self._calque_taille)
         self.apercu.calque_cadre.connect(self._calque_cadre)
+        self.apercu.calque_rotation.connect(self._calque_rotation)
         self.apercu.zone_tracee.connect(self._zone_tracee)
         self.apercu.segment_fini.connect(self._segment_fini)
         self.apercu.calque_clique.connect(lambda ident: (self._ouvrir_volet(1), self.inspecteur.montrer_selection([ident])))
@@ -1318,9 +1319,44 @@ class Editeur(QWidget):
 
     def _selection(self, ids):
         self.inspecteur.montrer_selection(ids)
+        # 1.4.62 : le plan vidéo choisi a son cadre dans l'aperçu (déplacer, taille, rotation)
+        cs = [self.projet.clip(i) for i in ids or []]
+        cs = [c for c in cs if c and c["piste"].startswith("video")]
+        self.apercu.plan_choisi = cs[0]["id"] if len(cs) == 1 else None
+        try:
+            self.apercu._dessiner_calques()
+        except Exception:      # noqa: BLE001 : l'aperçu se redessinera au prochain rendu
+            pass
+
+    def _plan_transforme(self, c, **v):
+        """1.4.62 : un plan déplacé, agrandi ou tourné dans l'aperçu."""
+        self.projet.marquer()
+        c.setdefault("incrust", {}).update(v)
+        self._modifie()
+        if self.inspecteur._cible and self.inspecteur._cible[1] == c["id"]:
+            self.inspecteur.montrer_selection([c["id"]])
+
+    def _calque_rotation(self, ident, angle):
+        c = self.projet.clip(ident)
+        if c:
+            self._plan_transforme(c, rotation=float(angle))
 
     def _calque_deplace(self, ident, x, y):
-        """Un texte ou un Goodie déplacé à la souris dans l'image."""
+        """Un texte ou un Goodie déplacé à la souris dans l'image (1.4.62 : ou un plan vidéo)."""
+        c = self.projet.clip(ident)
+        if c:
+            import math
+            from . import transfo as TF
+            v = TF.valeurs(c)
+            L, H = self.projet.taille
+            w, h = TF.taille_sortie(v, L, H)
+            a = math.radians(float(v.get("rotation") or 0))
+            rw = abs(w * math.cos(a)) + abs(h * math.sin(a))
+            rh = abs(w * math.sin(a)) + abs(h * math.cos(a))
+            nx = 0.5 if abs(L - rw) < 1 else (x * L - rw / 2) / (L - rw)
+            ny = 0.5 if abs(H - rh) < 1 else (y * H - rh / 2) / (H - rh)
+            self._plan_transforme(c, x=round(max(-1.0, min(2.0, nx)), 4), y=round(max(-1.0, min(2.0, ny)), 4))
+            return
         for e in self.projet.titres + self.projet.goodies:
             if e["id"] == ident:
                 self.projet.marquer()
@@ -1386,7 +1422,12 @@ class Editeur(QWidget):
         self.inspecteur.montrer_clip(c["id"])
 
     def _calque_taille(self, ident, facteur):
-        """Molette sur un texte ou un Goodie dans l'image : plus grand ou plus petit."""
+        """Molette sur un texte ou un Goodie dans l'image : plus grand ou plus petit (1.4.62 : ou un plan vidéo)."""
+        c = self.projet.clip(ident)
+        if c:
+            from . import transfo as TF
+            self._plan_transforme(c, echelle=round(max(0.05, min(3.0, TF.valeurs(c)["echelle"] * facteur)), 4))
+            return
         for e in self.projet.titres + self.projet.goodies:
             if e["id"] == ident and e.get("genre") == "zone":
                 from . import zones as Z

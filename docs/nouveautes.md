@@ -4,9 +4,17 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.61 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.62 (comprend tout ce qui est sorti depuis la 0.4.4)
 
-### 1.4.61 (modeles de titres)
+### 1.4.62 (transformer tout plan, fond vert, fusion, plan Reglage, fondu automatique)
+- Tout plan video (piste 1 comprise) se transforme : taille, position, rotation, recadrage des quatre bords, miroir. Inspecteur › « Transformer » ; ou dans l'apercu a l'arret, le plan choisi a son cadre : glisser pour deplacer, un coin pour la taille, le rond du haut pour tourner (Maj : pas de 15°).
+- Pistes du dessus : « Fond rendu transparent » (une couleur, fond vert ou bleu, avec sa tolerance ; ou garder la personne par le detourage IA de ce poste), puis le sujet se deplace, se recadre et se tourne au-dessus d'une autre video.
+- Fusion avec le dessous : normal, produit (assombrit), ecran (eclaircit : feu, fumee, reflets), incrustation, eclaircir, assombrir, difference.
+- Plan « Reglage » : clic droit sur une piste video › « Poser un plan Reglage ici » ; ses effets s'appliquent a tout ce qui est dessous pendant sa duree.
+- Fondu automatique : un plan pose sur la fin du precedent (0,1 a 3 s) fait un fondu enchaine, comme dans Vegas.
+- Transition avant ou centree sur la coupe : l'apercu la montre aussi avant la coupe.
+
+### 1.4.61 (modeles de titres, publies avec la 1.4.62)
 - « Texte » ouvre d'abord les modeles prets : bandeau d'information, chapitre, citation, compte a rebours, generique de fin, grand titre, lieu et date, machine a ecrire, nom et fonction, pseudo des reseaux, titre cinema. Les vignettes bougent ; le modele choisi se voit en grand avec votre texte, sur l'image du film a la tete de lecture.
 - Place du texte : toute la largeur, la moitie ou le quart ; a gauche, au centre ou a droite. Texte trop long : passer a la ligne, ou reduire la taille (au choix).
 - Le style du modele (police, couleurs, bandeau, animation) reste quand on change le texte. Double-clic sur un titre pose : la meme fenetre, pour le modifier.

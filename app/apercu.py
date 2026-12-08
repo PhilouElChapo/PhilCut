@@ -33,6 +33,7 @@ class Apercu(QGraphicsView):
     calque_clique = Signal(str)                     # id : ouvrir dans l'Inspecteur
     calque_taille = Signal(str, float)              # id, facteur : molette sur l'élément dans l'image
     calque_cadre = Signal(str, float, float, float, float)   # id d'une zone redimensionnée : centre x, y, largeur, hauteur (0..1)
+    calque_rotation = Signal(str, float)            # 1.4.62 : id d'un plan tourné à la souris, angle en degrés
     zone_tracee = Signal(float, float, float, float)         # rectangle tracé à la souris (mode « tracer une zone ») : x, y, l, h
     segment_fini = Signal(float)                    # la lecture avec effets arrive au bout du passage rendu (instant)
     pas_image = Signal(int)                         # molette sur l'image : ±1 image
@@ -180,8 +181,13 @@ class Apercu(QGraphicsView):
         from . import effets as E
         p = self.projet
         c = p.clip_a(t, "video")
-        if c and (E.actifs_entre(c, t - 0.01, t + 0.01) or (E.transition_active(c) and t < c["debut"] + float((c["transition"].get("params") or {}).get("duree", 0.8) or 0.8) + 0.05)):
+        from . import transfo as TF
+        if c and (E.actifs_entre(c, t - 0.01, t + 0.01) or TF.actif(c) or (E.transition_active(c) and t < c["debut"] + float((c["transition"].get("params") or {}).get("duree", 0.8) or 0.8) + 0.05)):
             return True
+        for x in p.clips_piste("video"):                    # 1.4.58 : transition avant ou centrée : elle commence avant la coupe
+            tr = E.transition_active(x)
+            if tr and x["debut"] - E.avant_coupe(tr) - 0.02 <= t < x["debut"]:
+                return True
         if any(x["debut"] <= t <= x["fin"] for x in p.titres + p.goodies):
             return True
         if any(x["debut"] <= t < fin_clip(x) for x in p.incrustations()):
@@ -668,6 +674,7 @@ class Apercu(QGraphicsView):
         if getattr(self, "_balaye_rendu", False):      # l'image balayée contient déjà textes et Goodies
             return
         L, H = self.projet.taille
+        self._poignee_plan(L, H)                # 1.4.62 : le plan choisi dans la timeline se déplace, grandit et tourne ici
         for t in self.projet.titres:
             if t["debut"] <= self.t <= t["fin"]:
                 avant = len(self.calques)
@@ -684,6 +691,21 @@ class Apercu(QGraphicsView):
                 self._goodie(g, L, H)
                 if not (g.get("suivi") or {}).get("positions"):
                     self._poignee(g, self.calques[avant:], L, H)
+
+    def _poignee_plan(self, L, H):
+        from . import transfo as TF
+        from .projet import fin_clip
+        ident = getattr(self, "plan_choisi", None)
+        c = self.projet.clip(ident) if ident else None
+        if not c or not c["piste"].startswith("video") or not (c["debut"] <= self.t < fin_clip(c)) or self.en_lecture:
+            return
+        if TF.est_reglage(self.projet.media(c["media"])) or c.get("cles"):
+            return
+        v = TF.valeurs(c)
+        x, y, w, h = TF.rect_ecran(v, L, H)
+        pg = PoigneePlan(self, ident, QRectF(x, y, w, h), L, H, float(v.get("rotation") or 0))
+        self._scene.addItem(pg)
+        self.poignees.append(pg)
 
     def _poignee(self, elem, items, L, H, zone=False):
         """Cadre par-dessus un texte, un Goodie ou une zone : on le déplace et le redimensionne directement dans l'image."""
@@ -1079,3 +1101,76 @@ class Poignee(QGraphicsRectItem):
         if d:
             self.apercu.calque_taille.emit(self.ident, 1.1 if d > 0 else 1 / 1.1)
         e.accept()
+
+
+class PoigneePlan(Poignee):
+    """1.4.62 : le cadre d'un plan transformé (toutes pistes vidéo) : glisser le déplace, un coin change sa taille,
+    le rond au-dessus le fait tourner (Maj : par pas de 15°)."""
+
+    def __init__(self, apercu, ident, rect, L, H, angle):
+        super().__init__(apercu, ident, rect, L, H)
+        self.angle = angle
+        self.setTransformOriginPoint(rect.center())
+        self.setRotation(angle)
+        self.setToolTip(_("Glissez pour déplacer · un coin : taille · le rond du haut : tourner (Maj : pas de 15°) · double-clic : réglages"))
+
+    def _rond(self):
+        r = self.rect()
+        return QPointF(r.center().x(), r.top() - self._ech() * 3.2)
+
+    def boundingRect(self):
+        k = self._ech() * 4.5
+        return self.rect().adjusted(-k, -k, k, k)
+
+    def paint(self, p, opt, w=None):
+        p.setPen(QPen(QColor(90, 209, 255, 230), 2, Qt.DashLine))
+        p.setBrush(Qt.NoBrush)
+        p.drawRect(self.rect())
+        k = self._ech()
+        p.setPen(QPen(QColor(20, 20, 26), 1))
+        p.setBrush(QColor("#5ad1ff"))
+        for c in self._coins().values():
+            p.drawRect(QRectF(c.x() - k, c.y() - k, 2 * k, 2 * k))
+        rd = self._rond()
+        p.setPen(QPen(QColor("#5ad1ff"), 2))
+        p.drawLine(QPointF(rd.x(), self.rect().top()), rd)
+        p.setBrush(QColor("#ffd24a"))
+        p.drawEllipse(rd, k * 1.1, k * 1.1)
+
+    def hoverMoveEvent(self, e):
+        rd = self._rond()
+        if (e.pos() - rd).manhattanLength() <= self._ech() * 2.5:
+            self.setCursor(Qt.PointingHandCursor)
+            return
+        super().hoverMoveEvent(e)
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.LeftButton and (e.pos() - self._rond()).manhattanLength() <= self._ech() * 2.5:
+            self._tourne = True
+            self._prise = None
+            e.accept()
+            return
+        self._tourne = False
+        super().mousePressEvent(e)
+
+    def mouseMoveEvent(self, e):
+        if getattr(self, "_tourne", False):
+            import math
+            c = self.mapToScene(self.rect().center())
+            v = e.scenePos() - c
+            a = math.degrees(math.atan2(v.x(), -v.y()))
+            if e.modifiers() & Qt.ShiftModifier:
+                a = round(a / 15) * 15
+            self.angle = a
+            self.setRotation(a)
+            e.accept()
+            return
+        super().mouseMoveEvent(e)
+
+    def mouseReleaseEvent(self, e):
+        if getattr(self, "_tourne", False):
+            self._tourne = False
+            self.apercu.calque_rotation.emit(self.ident, round(((self.angle + 180) % 360) - 180, 1))
+            e.accept()
+            return
+        super().mouseReleaseEvent(e)

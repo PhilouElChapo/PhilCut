@@ -442,7 +442,10 @@ class Projet:
             inc = c.get("incrust") or {}
             if float(inc.get("echelle", 1.0)) >= 0.999 and float(inc.get("opacite", 1.0)) >= 0.999 and \
                     abs(float(inc.get("x", 0.5)) - 0.5) < 0.01 and abs(float(inc.get("y", 0.5)) - 0.5) < 0.01 and not inc.get("masque") \
-                    and not inc.get("fond_transparent") and not inc.get("cle") and not c.get("cles"):
+                    and not inc.get("fond_transparent") and not inc.get("cle") and not c.get("cles") \
+                    and not inc.get("rotation") and not inc.get("recadre") and not inc.get("miroir_h") and not inc.get("miroir_v") \
+                    and (inc.get("fusion") or "normal") == "normal" and not (inc.get("transparence") or {}).get("mode") \
+                    and not (self.media(c["media"]) or {}).get("reglage"):
                 return c
         return self.clip_a(t, "video")
 

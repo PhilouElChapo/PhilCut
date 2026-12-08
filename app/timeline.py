@@ -492,6 +492,8 @@ class ItemClip(QGraphicsRectItem):
             self.tl.changer_piste(self.clip, cible)
         elif abs(t - self.clip["debut"]) > 1e-3:
             self.clip["debut"] = t
+            from . import transfo as TF
+            TF.fondu_chevauchement(self.tl.projet, self.clip, t)     # 1.4.62 : posé sur la fin du précédent : fondu enchaîné
             self.tl.projet.ranger(self.clip["piste"])
             self.tl.modifie.emit()
         self.tl.reconstruire()
@@ -1354,11 +1356,42 @@ class Timeline(QGraphicsView):
         a = m.addAction(_("Coller ici") + "\tCtrl+V", lambda: (self.aller_a(t), self.coller(t)))
         a.setEnabled(md is not None and md.hasFormat(MIME_PLANS))
         self._menu_pistes(m, piste)
+        if piste and piste.startswith("video"):              # 1.4.62 : plan « Réglage »
+            a = m.addAction(_("Poser un plan « Réglage » ici (effet sur tout ce qui est dessous)"), lambda: self.poser_reglage(t, piste))
+            a.setToolTip(_("Un plan sans image sur une piste du dessus : ses effets et son étalonnage s'appliquent à tout le dessous"))
         m.addAction(_("Enregistrer l'image à cet endroit…"), lambda: (self.aller_a(t), self.demande_menu.emit("", "image")))
         m.addAction(_("Insérer un tampon vidéo ici…"), lambda: (self.aller_a(t), self.demande_menu.emit("", "tampon")))
         self._menu_partie(m, t)
         self._menu_zoom(m)
         m.exec(e.globalPos())
+
+    def poser_reglage(self, t, piste="video2", duree=5.0):
+        """1.4.62 : un plan « Réglage » (5 s) sur une piste du dessus ; sur la piste 1, il va sur la piste juste au-dessus."""
+        from . import moteur, transfo as TF
+        from .creations import dossier
+        self.projet.marquer()
+        pv = self.projet.pistes_video()
+        if piste == "video" or piste not in pv:
+            piste = pv[1] if len(pv) > 1 else None
+            if not piste:
+                self.projet.ajouter_piste("video")
+                piste = self.projet.pistes_video()[-1]
+        f = TF.image_reglage(dossier())
+        m = next((x for x in self.projet.medias if x.get("reglage")), None)
+        if not m:
+            m = self.projet.ajouter_media(f, moteur.sonder(f))
+            m.update(reglage=True, nom=_("Réglage"))
+        libre = self.projet.vide_a(t, piste)
+        if any(c["debut"] <= t < fin_clip(c) for c in self.projet.clips_piste(piste)):
+            t = max(fin_clip(c) for c in self.projet.clips_piste(piste) if c["debut"] <= t)
+        d = min(duree, (libre[1] - t) if libre and libre[1] > t + 0.5 else duree)
+        c = self.projet.ajouter_clip(m["id"], piste, t, 0.0, d)
+        c["nom"] = _("Réglage")
+        c["incrust"] = {"echelle": 1.0, "x": 0.5, "y": 0.5, "opacite": 1.0}
+        self.projet.ranger(piste)
+        self.modifie.emit()
+        self.reconstruire()
+        return c
 
     def _refermer(self, t, piste):
         self.projet.marquer()

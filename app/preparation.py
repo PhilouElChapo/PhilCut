@@ -26,12 +26,17 @@ MAX_CACHE = 60                  # tranches gardées sur le disque
 def a_preparer(projet, a, b):
     """La tranche [a, b] contient-elle quelque chose que la lecture brute ne montre pas ?"""
     for c in projet.clips_piste("video"):
-        if fin_clip(c) <= a or c["debut"] >= b:
+        t_ = E.transition_active(c)
+        if fin_clip(c) <= a or c["debut"] - (E.avant_coupe(t_) if t_ else 0.0) >= b:
             continue
         if E.actifs_entre(c, a, b):
             return True
+        from . import transfo as TF
+        if TF.actif(c):                                     # 1.4.62 : plan transformé
+            return True
         t = E.transition_active(c)
-        if t and c["debut"] < b and c["debut"] + float((t.get("params") or {}).get("duree", 0.8) or 0.8) > a:
+        av = E.avant_coupe(t) if t else 0.0                 # 1.4.58 : transition avant ou centrée sur la coupe
+        if t and c["debut"] - av < b and c["debut"] - av + float((t.get("params") or {}).get("duree", 0.8) or 0.8) > a:
             return True
         if c.get("ajustement") == "suivi":
             return True
