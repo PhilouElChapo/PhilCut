@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.60 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.61 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.61 (modeles de titres)
+- « Texte » ouvre d'abord les modeles prets : bandeau d'information, chapitre, citation, compte a rebours, generique de fin, grand titre, lieu et date, machine a ecrire, nom et fonction, pseudo des reseaux, titre cinema. Les vignettes bougent ; le modele choisi se voit en grand avec votre texte, sur l'image du film a la tete de lecture.
+- Place du texte : toute la largeur, la moitie ou le quart ; a gauche, au centre ou a droite. Texte trop long : passer a la ligne, ou reduire la taille (au choix).
+- Le style du modele (police, couleurs, bandeau, animation) reste quand on change le texte. Double-clic sur un titre pose : la meme fenetre, pour le modifier.
+- « Texte classique… » ouvre l'ancienne fenetre (texte libre, etiquette qui suit une personne, style moderne anime).
 
 ### 1.4.60 (l'Atelier son, premier lot ; la 1.4.59 n'a pas ete publiee)
 - Clic droit sur un son › « Modifier le son (Atelier son)… » ; sur un plan video › « Detacher le son et le modifier » (le son va sur une piste de sons, la video devient muette).

@@ -134,6 +134,11 @@ class Encart(QFrame):
         self._minuteur.start(duree)
 
 
+def MT_nom(t):
+    from . import modeles_titres as MT
+    return (MT.MODELES.get(t.get("modele")) or {}).get("nom", "")
+
+
 def placer_sur_raccord(g, coupe, placement, duree_max=4.0):
     """1.4.58 : un Goodie posé sur un raccord : avant la coupe, centré sur elle ou après (sa durée, 4 s au plus)."""
     d = max(0.5, min(duree_max, float(g["fin"]) - float(g["debut"])))
@@ -2346,6 +2351,21 @@ class Editeur(QWidget):
                                            (_("Voir en mouvement"), voir))
 
     def nouveau_texte(self):
+        # 1.4.61 : d'abord les modèles prêts, avec leur aperçu animé sur l'image du film ; « Texte classique… » pour l'ancienne fenêtre
+        from .dialogues_modeles_titres import DialogueModelesTitres, image_de_fond
+        pos = self.timeline.position
+        dm = DialogueModelesTitres(self, None, pos, fond=image_de_fond(self.projet, pos))
+        if dm.exec() == QDialog.Accepted:
+            t = dm.resultat()
+            if t["texte"]:
+                self.projet.marquer()
+                n = self.projet.ajouter_titre(t.pop("texte"), t.pop("debut"), t.pop("fin"), **t)
+                self.rafraichir()
+                self.encart.message(_("Titre « {m} » posé. Double-clic dessus pour le modifier (texte, place, taille).",
+                                      m=MT_nom(n)), 6000)
+            return
+        if not dm.classique:
+            return
         d = DialogueTitre(self, None, self.timeline.position, max(10.0, self.projet.duree()), self._medias_visages())
         if d.exec() != QDialog.Accepted:
             return
@@ -2759,6 +2779,14 @@ class Editeur(QWidget):
             self.editer_plan(c)
             return
         for t in self.projet.titres:
+            if t["id"] == ident and t.get("modele") and not t.get("cles") and not t.get("suivi"):
+                from .dialogues_modeles_titres import DialogueModelesTitres, image_de_fond
+                dm = DialogueModelesTitres(self, t, fond=image_de_fond(self.projet, float(t["debut"]) + 0.5))
+                if dm.exec() == QDialog.Accepted:
+                    self.projet.marquer()
+                    t.update(dm.resultat())
+                    self.rafraichir()
+                return
             if t["id"] == ident:
                 d = DialogueTitre(self, t, medias_visages=self._medias_visages())
                 if d.exec() == QDialog.Accepted:

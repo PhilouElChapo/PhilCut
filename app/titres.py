@@ -103,6 +103,9 @@ def tags_effet(t, fs, duree_ms):
 
 
 def _evenements(t, L, H, cadence):
+    if t.get("modele") and not t.get("cles") and not t.get("suivi"):      # 1.4.61 : titre posé d'après un modèle
+        from . import modeles_titres as MT
+        return MT.evenements(t, L, H)
     x, y = int(float(t.get("x", 0.5)) * L), int(float(t.get("y", 0.85)) * H)
     taille = float(t.get("taille") or 1.0)
     coul = _ass_couleur(t.get("couleur"))
