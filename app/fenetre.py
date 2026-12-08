@@ -265,6 +265,9 @@ class Fenetre(QMainWindow):
             (icone("assistant"), _("Montage automatique"), [
                 (icone("assistant"), _("Dites-le en clair…"), _("Une phrase (« coupe les silences et mets une musique calme ») devient des "
                                                                  "actions"), lambda: self._ed(lambda ed: ed.dites_le()), None),
+                (icone("assistant"), _("Mes enchaînements…"), _("Une suite d'actions sous un nom, relancée d'un clic : composée en clair, "
+                                                                 "par l'IA, ou en enregistrant vos gestes"),
+                 lambda: self._ed(lambda ed: ed.enchainements()), None),
                 (icone("clap"), _("Modèles de montage…"), _("Vlog voyage 30 s, Short dynamique, Vol en avion, Souvenirs de famille… : vos "
                                                              "rushes montés à la façon du modèle"), lambda: self._editeur_ou_nouveau().modeles_montage(), None),
                 (icone("sous_titres"), _("Couper en supprimant des phrases (texte de ce qui est dit)…"),

@@ -7,7 +7,7 @@ et rien n'est ecrit ailleurs sur le PC ni dans le registre.
 import json, os, platform, sys
 
 APP = "PhilCut"
-VERSION = "1.4.63"
+VERSION = "1.4.64"
 
 
 def dossier_programme():
@@ -62,6 +62,7 @@ DEFAUTS = {
     "drive": "",                    # racine du Drive sur ce PC (ex. G:\\Mon Drive) : sauvegarde + session
     "drive_restaure": False,
     "ia_moteur": "claude",
+    "ia_pilote": "claude",            # 1.4.64 : IA préférée pour piloter PhilCut (claude, gemini, grok), les autres en secours
     "clef_claude": "",
     "clef_gemini": "",
     "clef_fal": "",

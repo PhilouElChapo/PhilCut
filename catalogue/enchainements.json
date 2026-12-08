@@ -1,0 +1,20 @@
+{"enchainements": [
+ {"nom": {"fr": "Rush prêt pour YouTube", "en": "Raw clip ready for YouTube", "de": "Rohmaterial fertig für YouTube", "es": "Toma lista para YouTube", "it": "Ripresa pronta per YouTube"},
+  "description": {"fr": "Stabiliser, étalonnage automatique, volume à la norme YouTube, titre au début.", "en": "Stabilise, auto colour, YouTube loudness, title at the start.", "de": "Stabilisieren, automatische Farbkorrektur, YouTube-Lautheit, Titel am Anfang.", "es": "Estabilizar, color automático, volumen normal de YouTube, título al inicio.", "it": "Stabilizzare, colore automatico, volume norma YouTube, titolo all'inizio."},
+  "etapes": [{"action": "effet", "id": "stabiliser", "plans": "tous"},
+             {"action": "etalonnage", "mode": "auto", "plans": "tous"},
+             {"action": "mixage_general", "norme_youtube": true, "limiteur": true},
+             {"action": "titre_modele", "modele": "grand_titre", "texte": "{{titre}}", "debut": 0, "duree": 4}],
+  "variables": [{"clef": "titre", "libelle": "Texte du titre", "defaut": ""}]},
+ {"nom": {"fr": "Look cinéma", "en": "Cinema look", "de": "Kino-Look", "es": "Aspecto de cine", "it": "Look cinema"},
+  "description": {"fr": "Bandes cinéma, look cinéma et titre cinéma au début.", "en": "Cinema bars, cinema look and cinema title at the start.", "de": "Kinobalken, Kino-Look und Kinotitel am Anfang.", "es": "Bandas de cine, aspecto de cine y título de cine al inicio.", "it": "Bande cinema, look cinema e titolo cinema all'inizio."},
+  "etapes": [{"action": "look", "id": "cinema"},
+             {"action": "effet", "id": "gl_bandes_cinema", "plans": "tous"},
+             {"action": "titre_modele", "modele": "titre_cinema", "texte": "{{titre}}", "texte2": "{{sous_titre}}", "debut": 0, "duree": 5}],
+  "variables": [{"clef": "titre", "libelle": "Titre du film", "defaut": ""}, {"clef": "sous_titre", "libelle": "Sous-titre", "defaut": ""}]},
+ {"nom": {"fr": "Musique calme sous la voix", "en": "Calm music under the voice", "de": "Ruhige Musik unter der Stimme", "es": "Música tranquila bajo la voz", "it": "Musica calma sotto la voce"},
+  "description": {"fr": "Une musique calme, coupée à la fin de la vidéo avec un fondu, la voix bien devant.", "en": "Calm music, cut at the end of the video with a fade, voice in front.", "de": "Ruhige Musik, am Videoende ausgeblendet, Stimme im Vordergrund.", "es": "Música tranquila, cortada al final con fundido, la voz delante.", "it": "Musica calma, tagliata alla fine con dissolvenza, voce in primo piano."},
+  "etapes": [{"action": "musique", "ambiance": "calme"},
+             {"action": "couper_musique"},
+             {"action": "mixer_piste", "piste": "audio", "volume_db": -6}]}
+]}

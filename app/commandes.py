@@ -336,7 +336,7 @@ def _mesurer_son(ctx, a):
 
 
 # ------------------------------------------------------------------ famille « pistes »
-@declarer("ajouter_piste", "pistes", _("Ajouter une piste"), '{"genre": "video" | "audio"} (4 au plus de chaque)',
+@declarer("ajouter_piste", "pistes", _("Ajouter une piste"), '{"genre": "video" | "audio"} (8 vidéo et 4 audio au plus)',
           lambda a: _("Ajouter une piste {g}", g=_("vidéo") if a.get("genre") == "video" else _("audio")))
 def _ajouter_piste(ctx, a):
     genre = "video" if a.get("genre") == "video" else "audio"
@@ -394,6 +394,158 @@ def _retirer_marqueurs(ctx, a):
         return False
     ctx.projet.retirer_marqueur()
     return True
+
+
+# ------------------------------------------------------------------ 1.4.64 : les nouveautés de décembre, pilotables
+def _num(a, k, mini, maxi):
+    v = a.get(k)
+    return max(mini, min(maxi, float(v))) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+@declarer("titre_modele", "habillage", _("Poser un titre d'après un modèle"),
+          '{"modele": "grand_titre" | "titre_cinema" | "nom_fonction" | "chapitre" | "citation" | "lieu_date" | "bandeau_info" | '
+          '"pseudo" | "machine" | "generique" | "rebours", "texte": "...", "texte2": "deuxième ligne (fonction, auteur, date…)", '
+          '"debut": s, "duree": s, "largeur": 1 | 0.5 | 0.25, "aligne": "gauche" | "centre" | "droite", "debord": "ligne" | "reduire"}',
+          lambda a: _("Titre « {m} » : « {t} »", m=a.get("modele", ""), t=str(a.get("texte", ""))[:60]))
+def _titre_modele(ctx, a):
+    from . import modeles_titres as MT
+    k = a.get("modele")
+    if k not in MT.MODELES or not str(a.get("texte") or "").strip():
+        return False
+    t = MT.nouveau(k, str(a["texte"]), str(a.get("texte2") or ""))
+    if a.get("largeur") in (1, 1.0, 0.5, 0.25):
+        t["boite"]["largeur"] = float(a["largeur"])
+    if a.get("aligne") in ("gauche", "centre", "droite"):
+        t["boite"]["aligne"] = a["aligne"]
+    if a.get("debord") in ("ligne", "reduire"):
+        t["debord"] = a["debord"]
+    d = _num(a, "debut", 0, 36000)
+    d = ctx.t0 if d is None else d
+    du = _num(a, "duree", 0.5, 120) or 4.0
+    texte = t.pop("texte")
+    ctx.projet.ajouter_titre(texte, d, d + du, **t)
+    return True
+
+
+@declarer("transformer_plan", "habillage", _("Transformer un plan"),
+          '{"plans": [numéros] | "tous", "piste": piste vidéo, "echelle": 0.05..3 (1 = plein cadre), "x": 0..1, "y": 0..1 (place, '
+          '0.5 = centré), "rotation": degrés, "miroir_h": bool, "miroir_v": bool, "opacite": 0..1, '
+          '"recadre": {"g", "d", "h", "b": part retirée de chaque bord, 0..0.45}, "zero": true (tout remettre à zéro)}',
+          lambda a: _("Transformer {q}", q=_qui(a)))
+def _transformer_plan(ctx, a):
+    cs = [c for c in ctx.plans(a) if ctx.libre(c["piste"]) and c["piste"].startswith("video")]
+    for c in cs:
+        inc = c.setdefault("incrust", {})
+        if a.get("zero"):
+            for k in ("rotation", "recadre", "miroir_h", "miroir_v", "echelle", "x", "y", "opacite"):
+                inc.pop(k, None)
+        for k, mini, maxi in (("echelle", 0.05, 3.0), ("x", -1.0, 2.0), ("y", -1.0, 2.0), ("rotation", -360.0, 360.0), ("opacite", 0.0, 1.0)):
+            v = _num(a, k, mini, maxi)
+            if v is not None:
+                inc[k] = v
+        for k in ("miroir_h", "miroir_v"):
+            if isinstance(a.get(k), bool):
+                inc[k] = a[k]
+        if isinstance(a.get("recadre"), dict):
+            inc["recadre"] = {k: max(0.0, min(0.45, float(v))) for k, v in a["recadre"].items()
+                              if k in ("g", "d", "h", "b") and isinstance(v, (int, float))}
+    return bool(cs)
+
+
+@declarer("fusion_plan", "habillage", _("Fusion et fond transparent d'un plan du dessus"),
+          '{"plans": [numéros], "piste": "video2"…, "fusion": "normal" | "produit" | "ecran" | "incrustation" | "eclaircir" | '
+          '"assombrir" | "difference", "transparence": "" | "couleur" | "personne", "couleur": "#00ff00", "tolerance": 0.01..0.9}',
+          lambda a: _("Fusion de {q} : {f}", q=_qui(a), f=a.get("fusion") or a.get("transparence") or "—"))
+def _fusion_plan(ctx, a):
+    from . import transfo as TF
+    cs = [c for c in ctx.plans(a, ) if ctx.libre(c["piste"]) and c["piste"].startswith("video") and c["piste"] != "video"]
+    for c in cs:
+        inc = c.setdefault("incrust", {})
+        if a.get("fusion") in TF.MODE_FFMPEG or a.get("fusion") == "normal":
+            inc["fusion"] = a["fusion"]
+        if a.get("transparence") in ("", "couleur", "personne"):
+            inc["transparence"] = {"mode": a["transparence"], "couleur": a.get("couleur") or "#00ff00",
+                                   "tolerance": _num(a, "tolerance", 0.01, 0.9) or 0.3} if a["transparence"] else {}
+    return bool(cs)
+
+
+@declarer("plan_reglage", "habillage", _("Poser un plan « Réglage »"),
+          '{"debut": s, "duree": s, "effets": [identifiants d\'effets], "piste": "video2"… (facultatif)} : ses effets s\'appliquent '
+          'à tout ce qui est dessous',
+          lambda a: _("Plan « Réglage » de {d} s avec {e}", d=a.get("duree", 5), e=", ".join(a.get("effets") or []) or "—"))
+def _plan_reglage(ctx, a):
+    from . import effets as E
+    tl = getattr(ctx.ed, "timeline", None)
+    if tl is None or not hasattr(tl, "poser_reglage"):
+        return False
+    d = _num(a, "debut", 0, 36000)
+    c = tl.poser_reglage(ctx.t0 if d is None else d, ctx.piste(a, "video2"), _num(a, "duree", 0.5, 600) or 5.0)
+    c["effets"] = [{"id": e, "params": dict(E.defauts(e))} for e in a.get("effets") or [] if e in E.CATALOGUE]
+    return True
+
+
+@declarer("mixer_piste", "son", _("Régler une piste dans la table de mixage"),
+          '{"piste": piste, "volume_db": -30..12, "pan": -1 (gauche)..1 (droite), "egaliseur": [graves, bas médiums, médiums, '
+          'présence, aigus en dB, -12..12], "compresseur": {"seuil": dB, "ratio": 1..20} | null, "debruiter": 0..40}',
+          lambda a: _("Table de mixage, piste {p}", p=a.get("piste")))
+def _mixer_piste(ctx, a):
+    from . import mixage as MX
+    p = ctx.piste(a, "")
+    if not p:
+        return False
+    v = {}
+    for k, mini, maxi in (("volume_db", -30.0, 12.0), ("pan", -1.0, 1.0), ("debruiter", 0, 40)):
+        x = _num(a, k, mini, maxi)
+        if x is not None:
+            v[k] = x
+    if isinstance(a.get("egaliseur"), list) and len(a["egaliseur"]) == 5:
+        v["egaliseur"] = [max(-12.0, min(12.0, float(g))) for g in a["egaliseur"] if isinstance(g, (int, float))][:5]
+    if "compresseur" in a:
+        c = a["compresseur"]
+        v["compresseur"] = {"seuil": float(c.get("seuil", -20)), "ratio": float(c.get("ratio", 3))} if isinstance(c, dict) else None
+    if not v:
+        return False
+    MX.regler(ctx.projet, p, **v)
+    return True
+
+
+@declarer("mixage_general", "son", _("Régler la sortie de la table de mixage"),
+          '{"volume_db": -30..12, "limiteur": bool, "norme_youtube": bool (-14 LUFS)}',
+          lambda a: _("Table de mixage, sortie générale"))
+def _mixage_general(ctx, a):
+    from . import mixage as MX
+    v = {}
+    x = _num(a, "volume_db", -30.0, 12.0)
+    if x is not None:
+        v["volume_db"] = x
+    for k in ("limiteur", "norme_youtube"):
+        if isinstance(a.get(k), bool):
+            v[k] = a[k]
+    if not v:
+        return False
+    MX.regler(ctx.projet, "general", **v)
+    return True
+
+
+@declarer("aplatir_plan", "montage", _("Aplatir un plan"),
+          '{"plans": [numéros], "piste": piste vidéo} : le plan refait en un seul fichier (secours si la lecture ne montre pas les '
+          'mêmes images que l\'export)',
+          lambda a: _("Aplatir {q}", q=_qui(a)))
+def _aplatir_plan(ctx, a):
+    cs = [c for c in ctx.plans(a) if c["piste"].startswith("video")]
+    if not cs or not hasattr(ctx.ed, "aplatir_plan"):
+        return False
+    for c in cs:
+        ctx.ed.aplatir_plan(c["id"])
+    return True
+
+
+@declarer("lancer_enchainement", "montage", _("Lancer un de mes enchaînements"),
+          '{"nom": "nom de l\'enchaînement"} (voir la liste « Mes enchaînements » donnée plus bas)',
+          lambda a: _("Lancer l'enchaînement « {n} »", n=a.get("nom", "")))
+def _lancer_enchainement(ctx, a):
+    """Déplié en ses étapes par commande_ia.appliquer avant d'arriver ici ; seul, il ne fait rien."""
+    return False
 
 
 def faire(ctx, a):

@@ -258,6 +258,13 @@ def comprendre(phrase, projet, params, niveau="recettes", t0=0.0):
     texte = (f"Demande : {phrase}\n{K.etat(projet, t0)}\nIdentifiants d'effets : {ids}\n"
              f"Goodies : {', '.join(_genres_goodies())}")
     try:
+        from . import enchainements as EN
+        es = EN.liste(params)
+        if es:
+            texte += "\nMes enchaînements : " + "; ".join(f"« {e['nom']} » ({e.get('description', '')})" for e in es[:30])
+    except Exception:      # noqa: BLE001
+        pass
+    try:
         if niveau == "locale":
             from . import ia_locale
             modele = ia_locale.modele_actif(params)
@@ -267,14 +274,51 @@ def comprendre(phrase, projet, params, niveau="recettes", t0=0.0):
             src = "locale:" + modele
         else:
             from . import ia
-            brut = ia.demander(params, consigne(), texte, json_attendu=True, max_jetons=2500)
-            src = "cloud:" + ia.nom_moteur(params)
+            # 1.4.64 (Philippe, 08/12) : l'IA préférée pour piloter (Claude par défaut), les autres en secours ; une vignette par plan
+            imgs, noms = vignettes_plans(projet)
+            if noms:
+                texte += "\nImages jointes, dans l'ordre : " + ", ".join(noms)
+            ms = ia.moteurs_pilote(params)
+            brut = ia.demander(params, consigne(), texte, images=imgs, json_attendu=True, max_jetons=4000, moteurs_choisis=ms)
+            qui = ia.dernier.get("moteur") or (ms[0][0] if ms else "")
+            src = "cloud:" + ia.NOMS_MOTEURS.get(qui, qui)
+            if ms and qui and qui != ms[0][0]:
+                src += " " + _("(secours : {p} n'a pas répondu)", p=ia.NOMS_MOTEURS.get(ms[0][0], ms[0][0]))
         d = brut if isinstance(brut, dict) else lire_json(brut)
         acts = [a for a in (d.get("actions") or []) if isinstance(a, dict) and a.get("action") in connues()]
         acts = [a for a in acts if a["action"] not in ("effet", "transition", "look") or a.get("id") in E.CATALOGUE]
         return {"actions": acts or base, "source": src if acts else "regles"}
     except Exception as e:       # noqa: BLE001
         return {"actions": base, "source": "regles", "avertissement": _("L'IA n'a pas répondu ({e}) : compris sans IA.", e=str(e)[:160])}
+
+
+MAX_VIGNETTES = 16
+
+
+def vignettes_plans(projet, maxi=MAX_VIGNETTES):
+    """Une petite image (JPEG, 320 px) par plan vidéo de la piste 1, pour que l'IA voie le film : (octets, libellés)."""
+    from . import moteur
+    imgs, noms = [], []
+    cs = sorted(projet.clips_piste("video"), key=lambda c: c["debut"])
+    pas = max(1, -(-len(cs) // maxi))
+    for i, c in enumerate(cs):
+        if i % pas:
+            continue
+        m = projet.media(c["media"]) or {}
+        try:
+            if m.get("genre") == "image":
+                with open(m["chemin"], "rb") as f:
+                    b = f.read()
+            elif m.get("genre") == "video":
+                b = moteur.image(m["chemin"], (float(c["src_debut"]) + float(c["src_fin"])) / 2, 320, m.get("fiche"))
+            else:
+                continue
+        except Exception:      # noqa: BLE001 : un plan illisible : sans image
+            continue
+        if b:
+            imgs.append(b)
+            noms.append(f"plan {i + 1} de la piste video")      # pour l'IA : pas traduit
+    return imgs, noms
 
 
 def _genres_goodies():
@@ -426,10 +470,26 @@ def preparer(actions, projet, sel=None, t0=0.0, progression=None, arret=lambda: 
     return actions
 
 
+def deplier(actions, params):
+    """Les « lancer_enchainement » remplacés par leurs étapes (valeurs données dans a["valeurs"], sinon par défaut)."""
+    from . import enchainements as EN
+    out = []
+    for a in actions:
+        if a.get("action") == "lancer_enchainement":
+            e = EN.trouver(params, str(a.get("nom") or ""))
+            if e:
+                out.extend(EN.etapes_a_faire(e, a.get("valeurs") or {}))
+            continue
+        out.append(a)
+    return out
+
+
 def appliquer(actions, ed):
     """Fait les actions dans l'éditeur ; une seule étape d'annulation. Renvoie le nombre d'actions faites."""
-    from . import effets as E
+    from . import effets as E, enchainements as EN
     from .projet import fin_clip
+    actions = deplier(actions, getattr(ed, "params", {}) or {})       # 1.4.64 : un enchaînement devient ses étapes
+    EN.Enregistreur.noter(actions)                                       # « Enregistrer mes gestes »
     projet = ed.projet
     projet.marquer()
     videos = sorted(projet.clips_piste("video"), key=lambda c: c["debut"])

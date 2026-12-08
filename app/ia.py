@@ -135,30 +135,31 @@ def confirmer_envoi(parent, texte, moteur_nom):
 # ------------------------------------------------------------------ coût estimé avant l'envoi (13.2.4)
 # Tarifs publics indicatifs en $ par million de jetons (entrée, sortie), à revoir avec la veille ; la console de chaque
 # fournisseur fait foi. Le but : un ordre de grandeur honnête avant de cliquer, pas une facture.
-TARIFS = {"claude": (3.0, 15.0), "gemini": (0.5, 3.0)}
-JETONS_IMAGE = {"claude": 250, "gemini": 260}        # petites vignettes (320 px) envoyées par l'assistant
+TARIFS = {"claude": (3.0, 15.0), "gemini": (0.5, 3.0), "grok": (3.0, 15.0)}
+JETONS_IMAGE = {"claude": 250, "gemini": 260, "grok": 260}        # petites vignettes (320 px) envoyées par l'assistant
 
 
-def estimer_cout(params, texte_jetons=4000, images=0, sortie_jetons=2500):
+def estimer_cout(params, texte_jetons=4000, images=0, sortie_jetons=2500, moteurs_choisis=None):
     """(moteur, jetons d'entrée, coût estimé en $) pour une demande à l'IA cloud."""
-    m = moteurs(params)
+    m = moteurs_choisis if moteurs_choisis is not None else moteurs(params)
     moteur = m[0][0] if m else "claude"
     entree = int(texte_jetons + images * JETONS_IMAGE.get(moteur, 250))
     pe, ps = TARIFS.get(moteur, (3.0, 15.0))
     return moteur, entree, round((entree * pe + sortie_jetons * ps) / 1e6, 4)
 
 
-def confirmer_cout(parent, params, texte_jetons, images, objet=""):
+def confirmer_cout(parent, params, texte_jetons, images, objet="", moteurs_choisis=None):
     """Fenêtre avant chaque envoi payant : jetons, images, coût estimé. True = on envoie."""
     if params.get("ia_confirmer_cout", True) is False:
         return True
     from PySide6.QtWidgets import QMessageBox
-    moteur, entree, cout = estimer_cout(params, texte_jetons, images)
+    moteur, entree, cout = estimer_cout(params, texte_jetons, images, moteurs_choisis=moteurs_choisis)
+    nom = NOMS_MOTEURS.get(moteur, "?") if moteurs_choisis is not None else None
     cout_txt = (_("moins d'un centime") if cout < 0.01 else _("environ {c} $", c=f"{cout:.2f}".replace(".", ",")))
     r = QMessageBox.question(parent, _("Envoi à l'IA cloud"),
                              _("{o}Envoi à {m} : la fiche technique et {n} petite(s) image(s), environ {j} jetons.\n"
                                "Coût estimé : {c} (indicatif, facturé sur votre clef ; la console du fournisseur fait foi).\n\nEnvoyer ?",
-                               o=(objet + "\n\n") if objet else "", m=nom_moteur(params), n=images, j=f"{entree:,}".replace(",", " "), c=cout_txt),
+                               o=(objet + "\n\n") if objet else "", m=nom or nom_moteur(params), n=images, j=f"{entree:,}".replace(",", " "), c=cout_txt),
                              QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
     return r == QMessageBox.Yes
 
@@ -177,6 +178,18 @@ def moteurs(params):
     choix = MOTEUR_FORCE or params.get("ia_moteur", "claude")
     ordre = ["gemini", "claude"] if choix == "gemini" else ["claude", "gemini"]
     return [(m, nettoyer_clef(params.get("clef_" + m, ""))) for m in ordre if nettoyer_clef(params.get("clef_" + m, ""))]
+
+
+NOMS_MOTEURS = {"claude": "Claude", "gemini": "Gemini", "grok": "Grok"}
+CLEF_DE = {"claude": "clef_claude", "gemini": "clef_gemini", "grok": "clef_xai"}
+
+
+def moteurs_pilote(params):
+    """1.4.64 (Philippe, 08/12) : pour piloter PhilCut, l'IA préférée (Préférences › IA, Claude par défaut) puis les autres
+    qui ont une clef, en secours : [(moteur, clef)]."""
+    pref = params.get("ia_pilote") or "claude"
+    ordre = [pref] + [m for m in ("claude", "gemini", "grok") if m != pref]
+    return [(m, nettoyer_clef(params.get(CLEF_DE[m], ""))) for m in ordre if m in CLEF_DE and nettoyer_clef(params.get(CLEF_DE[m], ""))]
 
 
 def nom_moteur(params):
@@ -762,12 +775,66 @@ def _octets_image(i):
     return _jpeg(str(i))
 
 
-def demander(params, consignes, texte, images=None, json_attendu=False, max_jetons=4000):
+def _appel(m, clef, params, consignes, texte, images, max_jetons, json_attendu):
+    if m == "claude":
+        return _claude(clef, params, consignes, texte, images, max_jetons)
+    if m == "grok":
+        return _grok(clef, params, consignes, texte, images, max_jetons, json_attendu)
+    return _gemini(clef, params, consignes, texte, images, max_jetons, json_attendu)
+
+
+XAI_API = "https://api.x.ai/v1"
+
+
+def _modele_grok(clef):
+    """Le modèle de texte Grok le plus récent (liste des modèles de la clef), gardé ; « grok-4 » à défaut."""
+    if "grok" in _modeles_trouves:
+        return _modeles_trouves["grok"]
+    choix = "grok-4"
+    try:
+        d = _http(f"{XAI_API}/models", None, {"Authorization": f"Bearer {clef}"}, methode="GET")
+        ids = [x.get("id", "") for x in d.get("data") or [] if isinstance(x, dict)]
+        ids = [i for i in ids if i.startswith("grok") and not any(k in i for k in ("image", "video", "imagine"))]
+
+        def cle(i):
+            nums = [int(n) for n in re.findall(r"\d+", i)[:2]]
+            return (nums, "mini" not in i, "fast" not in i)
+        if ids:
+            choix = max(ids, key=cle)
+    except Exception:      # noqa: BLE001 : la liste n'est pas lisible : le modèle par défaut
+        pass
+    _modeles_trouves["grok"] = choix
+    return choix
+
+
+def _grok(clef, params, consignes, texte, images, max_jetons, json_attendu=False):
+    """1.4.64 : Grok (xAI) pour le texte, format de discussion compatible OpenAI ; images en data:URL."""
+    contenu = [{"type": "image_url", "image_url": {"url": f"data:{type_image(i)};base64,{base64.b64encode(i).decode()}"}}
+               for i in images or []]
+    contenu.append({"type": "text", "text": texte})
+    corps = {"model": _modele_grok(clef), "max_tokens": max_jetons,
+             "messages": [{"role": "system", "content": consignes}, {"role": "user", "content": contenu}]}
+    if json_attendu:
+        corps["response_format"] = {"type": "json_object"}
+    rapporter(_("→ Envoi à Grok, modèle {m}, attente de la réponse...", m=corps["model"]))
+    try:
+        d = _http(f"{XAI_API}/chat/completions", corps, {"Authorization": f"Bearer {clef}"})
+    except ErreurIA as e:
+        if getattr(e, "code", 0) in (401, 403):
+            raise ErreurIA(_("Clef xAI refusée ({detail}). Vérifiez-la dans Edition › Préférences › IA (console.x.ai, avec du crédit).",
+                             detail=str(e)[:160]))
+        raise
+    ch = (d.get("choices") or [{}])[0]
+    dernier["coupe"] = ch.get("finish_reason") == "length"
+    return (ch.get("message") or {}).get("content") or ""
+
+
+def demander(params, consignes, texte, images=None, json_attendu=False, max_jetons=4000, moteurs_choisis=None):
     """Texte (ou objet JSON si json_attendu) renvoye par le premier moteur qui repond. Images : octets, ou chemins de
     fichiers (1.1.11 : lus et réduits en JPEG ici ; un chemin passé tel quel faisait « string argument without an encoding »)."""
     if images:
         images = [_octets_image(i) for i in images if i]
-    ms = moteurs(params)
+    ms = moteurs_choisis if moteurs_choisis is not None else moteurs(params)
     if not ms:
         raise ErreurIA(_("Aucune clef d'IA : renseignez votre clef Claude ou Gemini dans Edition › Préférences › IA."))
     if json_attendu:
@@ -778,8 +845,7 @@ def demander(params, consignes, texte, images=None, json_attendu=False, max_jeto
         import time as _t
         debut = _t.time()
         try:
-            r = _claude(clef, params, consignes, texte, images, max_jetons) if m == "claude" else \
-                _gemini(clef, params, consignes, texte, images, max_jetons, json_attendu)
+            r = _appel(m, clef, params, consignes, texte, images, max_jetons, json_attendu)
             dernier.update(moteur=m, modele=_modeles_trouves.get(m, "?"), secours=m != ms[0][0], premier=ms[0][0])
             ecrire("IA " + m, f"réponse en {_t.time() - debut:.1f} s, modèle {_modeles_trouves.get(m, '?')}, "
                               f"{len(texte)} car. envoyés{', ' + str(len(images)) + ' image(s)' if images else ''}")
@@ -789,17 +855,15 @@ def demander(params, consignes, texte, images=None, json_attendu=False, max_jeto
                 except ErreurIA:
                     # 0.9.96 : une réponse mal formée : noté au journal (début et fin), puis une seconde demande, plus large
                     ecrire("IA " + m, f"JSON illisible ({len(r or '')} car.) : {str(r)[:200]!r} … {str(r)[-120:]!r}")
-                    r = _claude(clef, params, consignes + "\n\nATTENTION : ta réponse précédente n'était pas un JSON valide et "
-                                "complet. Réponds par un JSON court, valide, complet.", texte, images, max_jetons * 2) \
-                        if m == "claude" else _gemini(clef, params, consignes + "\n\nRéponds par un JSON valide et complet.",
-                                                     texte, images, max_jetons * 2, json_attendu)
+                    r = _appel(m, clef, params, consignes + "\n\nATTENTION : ta réponse précédente n'était pas un JSON valide et "
+                               "complet. Réponds par un JSON court, valide, complet.", texte, images, max_jetons * 2, json_attendu)
                     return lire_json(r)
             return r.strip()
         except ErreurIA as e:
             ecrire("IA " + m, f"✕ après {_t.time() - debut:.1f} s : {e}")
             derniere = e
             passager = getattr(e, "code", 0) in TRANSITOIRES or getattr(e, "delai", False)
-            if params.get("ia_moteur") != "deux" and not passager:
+            if params.get("ia_moteur") != "deux" and not passager and moteurs_choisis is None:
                 break                                    # surcharge passagere : on passe a l'autre IA si elle a une clef
     raise derniere
 

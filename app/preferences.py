@@ -269,6 +269,13 @@ class DialoguePreferences(QDialog):
             if k == self.params.get("ia_moteur", "claude"):
                 self.moteur.setCurrentIndex(self.moteur.count() - 1)
         fg.addRow(_("Ordre"), self.moteur)
+        self.pilote = QComboBox()                # 1.4.64 : l'IA qui pilote PhilCut (« Dites-le en clair », enchaînements)
+        for k, lib in (("claude", "Claude"), ("gemini", "Gemini"), ("grok", "Grok (clef xAI)")):
+            self.pilote.addItem(lib, k)
+        self.pilote.setCurrentIndex(max(0, self.pilote.findData(self.params.get("ia_pilote") or "claude")))
+        self.pilote.setToolTip(_("L'IA qui comprend vos demandes de montage et voit les vignettes des plans ; si elle ne répond pas, "
+                                 "une autre qui a sa clef prend le relais"))
+        fg.addRow(_("IA qui pilote PhilCut"), self.pilote)
         self.clef_claude = QLineEdit(self.params.get("clef_claude", ""))
         self.clef_claude.setEchoMode(QLineEdit.Password)
         oeil(self.clef_claude)
@@ -1328,6 +1335,7 @@ class DialoguePreferences(QDialog):
         p["assistant_niveau"] = self.niveau.currentData()
         p["ia_consignes_recette"] = self.consignes.toPlainText().strip()
         p["ia_moteur"] = self.moteur.currentData()
+        p["ia_pilote"] = self.pilote.currentData()
         p["clef_claude"] = self.clef_claude.text().strip()
         from . import coffre, tampons as T
         for k, champ in getattr(self, "clefs_banques", {}).items():      # clefs Pixabay, Pexels : coffre du système

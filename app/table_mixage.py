@@ -110,12 +110,16 @@ class Tranche(QFrame):
             return
         self.table.projet.marquer()
         MX.regler(self.table.projet, self.piste, **v)
+        from . import enchainements as EN
+        EN.Enregistreur.noter([dict(v, action="mixer_piste", piste=self.piste)])
         self._maj_fx()
         self.change.emit()
 
     def _regler_general(self, **v):
         self.table.projet.marquer()
         MX.regler(self.table.projet, "general", **v)
+        from . import enchainements as EN
+        EN.Enregistreur.noter([dict(v, action="mixage_general")])
         self.change.emit()
 
     def _maj_fx(self):

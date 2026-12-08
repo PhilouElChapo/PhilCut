@@ -1751,6 +1751,16 @@ class Editeur(QWidget):
         """Fin d'un import : tri des rushes proposé (ou fait, ou rien, selon Préférences › Import) ; calculé sur ce poste."""
         ids, self._importes = list(getattr(self, "_importes", []) or []), []
         mode = self.params.get("tri_import", "proposer")
+        try:                                     # 1.4.64 : un enchaînement « proposé à l'import »
+            from . import enchainements as EN
+            es = [e for e in EN.liste(self.params) if e.get("a_l_import")] if ids else []
+        except Exception:      # noqa: BLE001
+            es = []
+        if es and mode != "toujours":
+            n = es[0]["nom"]
+            self.encart.suivre_message(_("{k} rush(es) importé(s). Lancer votre enchaînement « {n} » ? (les étapes s'affichent d'abord)",
+                                         k=len(ids), n=n), (_("Lancer « {n} »", n=n), lambda: self.enchainements(n, lancer=True)), 30000)
+            return
         if not ids or mode == "jamais":
             return
         if mode == "toujours":
@@ -2444,7 +2454,11 @@ class Editeur(QWidget):
         if d.exec() == QDialog.Accepted:
             self.projet.marquer()
             ancien = (c.get("transition") or {}).get("position")
+            avant_ids = {e["id"] for e in c.get("effets") or []}
             c["effets"], c["transition"] = d.resultat()
+            from . import enchainements as EN          # 1.4.64 : « Enregistrer mes gestes »
+            EN.Enregistreur.noter([{"action": "effet", "id": e["id"], "plans": "selection"} for e in c["effets"] if e["id"] not in avant_ids]
+                                  + ([{"action": "transition", "id": c["transition"]["id"], "plans": "selection"}] if c.get("transition") else []))
             if c["transition"] and ancien and not c["transition"].get("position"):
                 c["transition"]["position"] = ancien
             self.timeline.suivre_son_transition(c)
@@ -2477,6 +2491,10 @@ class Editeur(QWidget):
             t = dm.resultat()
             if t["texte"]:
                 self.projet.marquer()
+                from . import enchainements as EN
+                EN.Enregistreur.noter([{"action": "titre_modele", "modele": t["modele"], "texte": t["texte"], "texte2": t.get("texte2", ""),
+                                        "duree": round(t["fin"] - t["debut"], 2), "largeur": t["boite"]["largeur"],
+                                        "aligne": t["boite"]["aligne"], "debord": t["debord"]}])
                 n = self.projet.ajouter_titre(t.pop("texte"), t.pop("debut"), t.pop("fin"), **t)
                 self.rafraichir()
                 self.encart.message(_("Titre « {m} » posé. Double-clic dessus pour le modifier (texte, place, taille).",
@@ -3772,6 +3790,17 @@ class Editeur(QWidget):
     def transitions_auto(self):
         from .dialogues_transitions import DialogueTransitionsAuto
         DialogueTransitionsAuto(self).exec()
+
+    def enchainements(self, choisir=None, lancer=False):
+        """1.4.64 : Mes enchaînements."""
+        from .dialogues_enchainements import DialogueEnchainements
+        d = DialogueEnchainements(self)
+        if choisir:
+            d.remplir(choisir)
+        if lancer:
+            d.lancer()
+            return
+        d.exec()
 
     def dites_le(self, phrase=""):
         """« Dites-le en clair » : une phrase → des actions montrées, cochables, faites d'un coup (annulables)."""

@@ -70,8 +70,10 @@ class DialogueCommande(QDialog):
         v.addLayout(hg)
         h = QHBoxLayout()
         self.niveau = QComboBox()
+        from . import ia as _ia
+        pref = _ia.NOMS_MOTEURS.get(ed.params.get("ia_pilote") or "claude", "Claude")
         for k, lib in (("recettes", _("Sans IA (gratuit, instantané)")), ("locale", _("IA locale (sur ce poste)")),
-                       ("cloud", _("IA cloud (Claude / Gemini, payant, confirmé)"))):
+                       ("cloud", _("IA cloud : {m} et les vignettes des plans (payant, confirmé)", m=pref))):
             self.niveau.addItem(lib, k)
         self.niveau.setCurrentIndex(max(0, self.niveau.findData(ed.params.get("commande_niveau") or "recettes")))
         h.addWidget(QLabel(_("Comprendre avec")))
@@ -113,7 +115,14 @@ class DialogueCommande(QDialog):
         self.ed.params["commande_niveau"] = niv
         if niv == "cloud":
             from . import ia
-            if not ia.confirmer_cout(self, self.ed.params, 1200, 0, _("Comprendre la phrase « {p} »", p=phrase[:80])):
+            from . import commandes as K
+            n_img = min(C.MAX_VIGNETTES, len(self.ed.projet.clips_piste("video")))
+            jetons = 1500 + len(C.consigne() + K.etat(self.ed.projet)) // 3
+            if not ia.moteurs_pilote(self.ed.params):
+                self.etat.setText(_("✕ Aucune clef d'IA cloud : Edition › Préférences › IA (Claude, Gemini ou xAI pour Grok)."))
+                return
+            if not ia.confirmer_cout(self, self.ed.params, jetons, n_img, _("Comprendre la phrase « {p} »", p=phrase[:80]),
+                                     moteurs_choisis=ia.moteurs_pilote(self.ed.params)):
                 return
         self.etat.setText(_("Je lis votre demande…"))
         self.b_comprendre.setEnabled(False)
@@ -209,6 +218,10 @@ class DialogueCommande(QDialog):
         acts = self.choisies()
         if not acts:
             self.reject()
+            return
+        if getattr(self, "mode_composer", False):      # 1.4.64 : composer un enchaînement : les étapes sont gardées, pas faites
+            self.ajoutees = acts
+            self.accept()
             return
         if C.a_preparer(acts) and not all("_par_plan" in a for a in C.a_preparer(acts)):
             # étalonnage auto ou accordé : une image de chaque plan est lue d'abord, avec la progression

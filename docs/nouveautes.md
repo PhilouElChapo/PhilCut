@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.63 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.64 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.64 (PhilCut pilote par l'IA, Mes enchainements)
+- « Dites-le en clair » avec l'IA cloud : l'IA preferee (Edition › Preferences › IA › « IA qui pilote PhilCut » : Claude par defaut, Gemini ou Grok) recoit l'etat du montage et une vignette par plan ; si elle ne repond pas, une autre qui a sa clef prend le relais, et PhilCut le dit. Le cout est montre avant l'envoi.
+- L'IA sait maintenant poser un titre d'apres un modele, transformer un plan, regler la fusion et le fond transparent, poser un plan Reglage, regler la table de mixage, aplatir un plan et lancer vos enchainements.
+- Montage › Montage automatique › « Mes enchainements… » : une suite d'actions sous un nom, relancee d'un clic. Trois facons de la creer : composer en clair (une phrase par etape), demander a l'IA, ou « Enregistrer mes gestes » (titres d'apres modele, effets et transitions poses, table de mixage, « Dites-le en clair »). Ce qui change a chaque fois (le texte d'un titre…) est demande au depart ; les etapes s'affichent et se decochent avant de lancer ; une seule annulation defait tout.
+- Vos enchainements suivent vos postes (dossier de synchronisation) ; ceux du catalogue en ligne (✦) s'ajoutent : « Rush pret pour YouTube », « Look cinema », « Musique calme sous la voix ». Un enchainement peut etre propose a la fin d'un import de rushes.
 
 ### 1.4.63 (dossiers des medias, table de mixage, aplatir un plan)
 - Le volet des medias se range tout seul en dossiers : Creations IA, Effets et reglages, Images, Sons et musiques, Tampons, Videos, Voix. Un clic sur un dossier le replie ou le deplie.
