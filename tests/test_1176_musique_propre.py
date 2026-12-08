@@ -70,5 +70,19 @@ class TestAssistantMusique(unittest.TestCase):
         ed.projet.modifie = False
 
 
+class TestEcoute(unittest.TestCase):
+    def test_copie_locale(self):
+        """1.4.69 : YouTube refuse la lecture directe ; on écoute une copie locale du son (une seule fois par titre)."""
+        from app import videos_en_ligne as VL
+        f = os.path.join(tempfile.mkdtemp(), "son.m4a")
+        open(f, "wb").close()
+        VL._COPIES.clear()
+        with mock.patch.object(VL, "telecharger", return_value=f) as t:
+            self.assertEqual(VL.copie_lecture("https://music.youtube.com/watch?v=x", video=False), f)
+            self.assertEqual(VL.copie_lecture("https://music.youtube.com/watch?v=x", video=False), f)
+        self.assertEqual(t.call_count, 1)
+        self.assertTrue(t.call_args.kwargs["audio_seul"])
+
+
 if __name__ == "__main__":
     unittest.main()

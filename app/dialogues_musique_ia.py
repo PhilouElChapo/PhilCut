@@ -1575,6 +1575,7 @@ class DialogueMusiqueEnLigne(QDialog):
             self.lecteur.positionChanged.connect(self._avance)
             self.lecteur.playbackStateChanged.connect(
                 lambda e: self.b_ecouter.setText(("⏸ " + _("Pause")) if e == QMediaPlayer.PlayingState else ("▶ " + _("Écouter"))))
+            self.lecteur.errorOccurred.connect(lambda _e, txt: self.info.setText(_("✕ Ecoute impossible : {e}", e=txt or "?")))
         if getattr(self, "_ecoute", None) == x.get("page") and self.lecteur.source().isValid():
             if self.lecteur.playbackState() == QMediaPlayer.PlayingState:
                 self.lecteur.pause()
@@ -1588,14 +1589,18 @@ class DialogueMusiqueEnLigne(QDialog):
                 return self.ML._fichier_archive(x["id"])[0]
             if x.get("source") == "audionautix":
                 return x["id"]
+            # 1.4.69 (Philippe, 08/12 23h24 : « on ne peut pas entendre ce qui est trouvé ») : YouTube refuse désormais la
+            # lecture directe de ses adresses (0:00 / 0:00, sans erreur) ; le son est donc d'abord copié dans un dossier
+            # d'écoute temporaire de ce poste, puis lu ici
             from . import videos_en_ligne as VL
-            return VL.flux_lecture(x["page"])
+            t.avancer(0.05, _("Le son est copié pour l'écoute (quelques secondes)…"))
+            return VL.copie_lecture(x["page"], False, t.avancer, lambda: t.arret)
 
         def fin(url, err):
             if err:
                 self.info.setText(_("✕ Ecoute impossible : {e}", e=texte_erreur(err)[:300]))
                 return
-            self.lecteur.setSource(QUrl(url))
+            self.lecteur.setSource(QUrl.fromLocalFile(url) if os.path.exists(str(url)) else QUrl(url))
             self.lecteur.play()
             self.lu.setText(_("Lecture : {t} — {a}. Glissez le curseur pour aller au passage voulu.", t=x.get("titre", ""),
                               a=x.get("artiste", "") or _("artiste inconnu")))

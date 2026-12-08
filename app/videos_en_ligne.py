@@ -287,6 +287,23 @@ def flux_lecture(url):
     raise RuntimeError(_("Pas de version lisible de cette vidéo."))
 
 
+def copie_lecture(url, video=True, progression=None, arret=lambda: False):
+    """1.4.69 : YouTube refuse désormais la lecture directe de ses adresses par un lecteur extérieur (rien ne se lit, 0:00) :
+    une version légère (vidéo 480p au plus, ou le son seul) est copiée dans un dossier d'écoute temporaire de ce poste, et
+    c'est elle qui se lit. Renvoie le chemin du fichier (gardé le temps de la session)."""
+    import tempfile
+    d = os.path.join(tempfile.gettempdir(), "philcut_ecoute")
+    cle = (url, bool(video))
+    if cle in _COPIES and os.path.exists(_COPIES[cle]):
+        return _COPIES[cle]
+    ch = telecharger(url, d, audio_seul=not video, progression=progression, arret=arret, hauteur=480)
+    _COPIES[cle] = ch
+    return ch
+
+
+_COPIES = {}
+
+
 def infos(url):
     """Titre, auteur, durée et licence d'une vidéo (sans la télécharger)."""
     lignes = _lancer_ytdlp(["--dump-json", "--no-playlist", url])

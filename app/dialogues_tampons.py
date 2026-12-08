@@ -1283,7 +1283,7 @@ class DialogueTampons(QDialog):
         def adresse(t):
             if r["source"] == "archive":
                 return VL.fichier_archive(r["ident"])[0]
-            return VL.flux_lecture(r["page"])
+            return VL.copie_lecture(r["page"], True, t.avancer, lambda: t.arret)     # 1.4.69 : la lecture directe est refusée
 
         def fin(url, err):
             if err or not url:
@@ -1779,7 +1779,7 @@ class DialogueVisionner(QDialog):
         self.lecteur.setVideoOutput(self.video)
         self.lecteur.positionChanged.connect(self._position)
         self.lecteur.durationChanged.connect(lambda d: d > 0 and self.curseur.setRange(0, int(d / 100)))
-        self.lecteur.setSource(QUrl(url))
+        self.lecteur.setSource(QUrl.fromLocalFile(url) if os.path.exists(str(url)) else QUrl(url))
         self.lecteur.setPosition(int(self.debut * 1000))
         self.lecteur.play()
         self.b_lire.setText("❚❚ " + _("Pause"))

@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.68 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.69 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.69 (ecouter ce qui est trouve en ligne)
+- Musique en ligne et videos en ligne : YouTube refuse desormais la lecture directe de ses adresses (la lecture restait a 0:00). Le son (ou une version legere de la video) est d'abord copie dans un dossier d'ecoute temporaire de ce poste, puis lu ; quelques secondes d'attente, une seule fois par titre.
 
 ### 1.4.68 (musique remise au propre, atelier image avec objets, projecteurs et bibliotheque)
 - Fabrique musique : « 1. S'inspirer d'un morceau » passe en tete, avec trois boutons visibles (« Un fichier de ce poste… », « Musiques libres et en ligne… », « Ma bibliotheque… ») et « Recents ». La case « Ce morceau est a moi, ou libre de droits » est visible tout de suite : cochee, on peut partir de son morceau et le reorchestrer.
