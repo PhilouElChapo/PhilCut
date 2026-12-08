@@ -1886,6 +1886,9 @@ class Timeline(QGraphicsView):
         if (med or {}).get("genre") in ("video", "audio"):           # 0.9.53
             m.addAction(_("Séparer voix, musique et bruits…"), lambda: self.demande_menu.emit(clip["id"], "separer"))
         if clip["piste"].startswith("video") and (med or {}).get("genre") in ("video", "image") and not (med or {}).get("reglage"):
+            a = m.addAction(_("Retoucher l'image (effacer, ajouter, lumière)…"), lambda: self.demande_menu.emit(clip["id"], "atelier_image"))
+            a.setToolTip(_("L'image de la ligne rouge (ou la photo) : effacer un objet, en ajouter un, harmoniser la lumière ; sur ce poste "
+                           "ou en cloud"))
             a = m.addAction(_("Aplatir ce plan (le refaire en un seul fichier)…"), lambda: self.demande_menu.emit(clip["id"], "aplatir"))
             a.setToolTip(_("Secours si la lecture ne montre pas les mêmes images que l'export : le plan, avec ses effets, est refait "
                            "en un fichier, image pour image, puis remplace l'original (Ctrl+Z revient)"))

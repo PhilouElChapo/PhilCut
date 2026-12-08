@@ -268,6 +268,9 @@ class Fenetre(QMainWindow):
                 (icone("assistant"), _("Mes enchaînements…"), _("Une suite d'actions sous un nom, relancée d'un clic : composée en clair, "
                                                                  "par l'IA, ou en enregistrant vos gestes"),
                  lambda: self._ed(lambda ed: ed.enchainements()), None),
+                (icone("clap"), _("Shorts ou résumé…"), _("Les meilleurs passages (paroles, action, IA) deviennent des Shorts 9:16 "
+                                                           "ou un résumé YouTube avec chapitres, dans de nouveaux projets"),
+                 lambda: self._ed(lambda ed: ed.shorts()), None),
                 (icone("clap"), _("Modèles de montage…"), _("Vlog voyage 30 s, Short dynamique, Vol en avion, Souvenirs de famille… : vos "
                                                              "rushes montés à la façon du modèle"), lambda: self._editeur_ou_nouveau().modeles_montage(), None),
                 (icone("sous_titres"), _("Couper en supprimant des phrases (texte de ce qui est dit)…"),
@@ -309,6 +312,9 @@ class Fenetre(QMainWindow):
             (icone("musique"), _("Son"), [
                 (icone("musique"), _("Bruitages…"), _("Whoosh, impact, déclic, bip… fabriqués sur ce poste, libres de droits"),
                  lambda: self._ed(lambda ed: ed.bruitage()), None),
+                (icone("musique"), _("Ambiance sonore d'après l'image…"), _("Un fond par scène (mer, forêt, ville, pluie…) et des "
+                                                                            "bruitages, d'après ce que montrent les plans"),
+                 lambda: self._ed(lambda ed: ed.ambiance()), None),
                 (icone("ia"), _("Continuer avec ma voix…"),
                  _("Une nouvelle phrase dite avec votre voix (ou celle d'une personne d'accord), à partir d'un extrait du film"),
                  lambda: self._ed(lambda ed: ed.continuer_voix()), None),

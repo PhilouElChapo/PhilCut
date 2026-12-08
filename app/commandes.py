@@ -548,6 +548,18 @@ def _lancer_enchainement(ctx, a):
     return False
 
 
+@declarer("ambiance_auto", "son", _("Poser l'ambiance sonore d'après l'image"),
+          '{"bruitages": true|false (facultatif, vrai par défaut), "volume": 0.05..1 (facultatif)} : un fond par scène reconnue '
+          '(mer, forêt, ville, cabine d\'avion…) sur la piste « Ambiance »',
+          lambda a: _("Ambiance sonore d'après l'image"))
+def _ambiance_auto(ctx, a):
+    from . import ambiance as A
+    sc = A.scenes(ctx.projet)
+    choix = [{"debut": s["debut"], "fin": s["fin"], "fond": s["fond"], "volume": _num(a, "volume", 0.05, 1.0) or 0.35,
+              "ponctuels": A.ponctuels(ctx.projet, s) if a.get("bruitages", True) else []} for s in sc if s["fond"]]
+    return bool(choix) and A.poser(ctx.projet, choix) > 0
+
+
 def faire(ctx, a):
     """Fait une commande du registre. Renvoie vrai si elle a changé quelque chose."""
     c = REGISTRE.get(a.get("action"))

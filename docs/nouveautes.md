@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.64 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.65 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.65 (ambiance sonore, Shorts et resume, atelier image)
+- Montage › Son › « Ambiance sonore d'apres l'image… » : PhilCut decoupe le film en scenes et propose pour chacune un fond (mer, foret, vent, pluie, ville, cabine, foule, interieur, campagne) et des bruitages ponctuels ; l'IA cloud peut les choisir en regardant une image par scene (cout montre avant). On ecoute avant / apres, puis tout se pose sur une piste « Ambiance » (une seule annulation).
+- Montage › Montage automatique › « Shorts ou resume… » : soit n Shorts verticaux (9:16, sous-titres, titre d'accroche, personne recadree au centre), soit un resume de 1, 2, 3 ou 5 minutes avec fondus et chapitres YouTube copies dans le presse-papiers. Les passages sont choisis par les paroles, l'action et / ou l'IA ; chacun se revoit (▶) et se decoche avant de creer. Le resultat s'ouvre dans un nouvel onglet.
+- Clic droit sur un plan › « Retoucher l'image (effacer, ajouter, lumiere)… » : sur la photo ou sur l'image de la ligne rouge, peindre ce qu'il faut effacer (sur ce poste, ou en cloud par Gemini ou Grok, cout montre avant) ; ajouter une image detouree qu'on glisse, agrandit et tourne ; harmoniser sa lumiere avec la scene (sur ce poste, ou 3 variantes en cloud). Le fichier d'origine n'est jamais modifie ; une photo est remplacee dans le plan, une image de video se pose 3 s sur la piste du dessus.
+- Labo local (SAM 2, LaMa, IC-Light, MiniMax-Remover) : affiche, pas encore disponible, a essayer ensemble sur la carte graphique.
 
 ### 1.4.64 (PhilCut pilote par l'IA, Mes enchainements)
 - « Dites-le en clair » avec l'IA cloud : l'IA preferee (Edition › Preferences › IA › « IA qui pilote PhilCut » : Claude par defaut, Gemini ou Grok) recoit l'etat du montage et une vignette par plan ; si elle ne repond pas, une autre qui a sa clef prend le relais, et PhilCut le dit. Le cout est montre avant l'envoi.

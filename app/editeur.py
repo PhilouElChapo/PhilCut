@@ -2161,6 +2161,8 @@ class Editeur(QWidget):
             self.atelier_son(ident)
         elif quoi == "aplatir":
             self.aplatir_plan(ident)
+        elif quoi == "atelier_image":
+            self.atelier_image(ident)
         elif quoi == "tampon_raccord":
             c = self.projet.clip(ident)
             if c:
@@ -3790,6 +3792,63 @@ class Editeur(QWidget):
     def transitions_auto(self):
         from .dialogues_transitions import DialogueTransitionsAuto
         DialogueTransitionsAuto(self).exec()
+
+    def atelier_image(self, cid):
+        """1.4.67 : Atelier image (socle commun avec PhilPic) sur une photo, ou sur l'image de la ligne rouge d'une vidéo. Photo :
+        le plan prend l'image retouchée. Vidéo : l'image retouchée se pose 3 s à la ligne rouge sur une piste du dessus."""
+        import cv2
+        from .dialogues_atelier_image import DialogueAtelierImage, Hote
+        from . import generateurs as G
+        from .creations import dossier
+        from .projet import fin_clip
+        c = self.projet.clip(cid)
+        m = self.projet.media(c["media"]) if c else None
+        if not m or not os.path.exists(m.get("chemin") or ""):
+            self.encart.message(_("Le fichier de ce plan est introuvable."))
+            return
+        t = min(max(self.timeline.position, c["debut"]), fin_clip(c) - 0.05)
+        if m["genre"] == "image":
+            source = m["chemin"]
+        else:
+            v = (m.get("fiche") or {}).get("video") or {}
+            ts = c["src_debut"] + (t - c["debut"]) * c.get("vitesse", 1.0)
+            img = G.image_fixe(m["chemin"], ts, int(v.get("largeur") or 1920), int(v.get("hauteur") or 1080))
+            source = os.path.join(dossier(), f"image de {int(ts * 100)}.png")
+            cv2.imwrite(source, img)
+        h = Hote()
+        h.titre = c.get("nom") or m.get("nom") or ""
+        ed = self
+
+        def garder(f):
+            ed.projet.marquer()
+            nm = ed.projet.ajouter_media(f, moteur.sonder(f))
+            nm["nom"] = os.path.basename(f)
+            if m["genre"] == "image":
+                c["media"] = nm["id"]
+            else:
+                pv = ed.projet.pistes_video()
+                piste = next((p for p in pv[1:] if ed.projet.vide_a(t, p) or not any(x["debut"] <= t < fin_clip(x) for x in ed.projet.clips_piste(p))), None)
+                if not piste:
+                    piste = ed.projet.ajouter_piste("video")
+                ci = ed.projet.ajouter_clip(nm["id"], piste, t, 0.0, min(3.0, max(0.5, fin_clip(c) - t)))
+                ci["incrust"] = {"echelle": 1.0, "x": 0.5, "y": 0.5, "opacite": 1.0}
+                ci["nom"] = _("Image retouchée")
+                ed.projet.ranger(piste)
+            ed.biblio.remplir(ed.projet)
+            ed.rafraichir()
+            ed.encart.message(_("Image retouchée posée. Le fichier d'origine n'a pas changé (Ctrl+Z revient)."), 8000)
+        h.garder = garder
+        DialogueAtelierImage(self, source, h, self.params).exec()
+
+    def shorts(self):
+        """1.4.66 : une longue vidéo devient plusieurs Shorts, ou un résumé pour YouTube."""
+        from .dialogues_shorts import DialogueShorts
+        DialogueShorts(self).exec()
+
+    def ambiance(self):
+        """1.4.65 : ambiance sonore d'après l'image (fond par scène et bruitages)."""
+        from .dialogues_ambiance import DialogueAmbiance
+        DialogueAmbiance(self).exec()
 
     def enchainements(self, choisir=None, lancer=False):
         """1.4.64 : Mes enchaînements."""
