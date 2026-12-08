@@ -10983,5 +10983,9 @@
  "la couleur {c}": "il colore {c}",
  "la personne gardée (détourage IA de ce poste)": "la persona tenuta (scontorno IA di questo computer)",
  "net": "nitido",
- "à venir": "in arrivo"
+ "à venir": "in arrivo",
+ "Décor (dernière image)": "Sfondo (ultima immagine)",
+ "Décor posé dans la zone {c} (cadre droit, ajustable dans l'inspecteur › Transformer).": "Sfondo posato nella zona {c} (cornice dritta, regolabile nell'ispettore › Trasforma).",
+ "Le film commence à (secondes) :": "Il film inizia a (secondi):",
+ "✕ Dernière image du film : {e}": "✕ Ultima immagine del film: {e}"
 }

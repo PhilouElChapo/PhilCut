@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.66 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.67 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.67 (un film dans la decoupe du fond vert)
+- « Fond vert : poser un decor dessous… » cherche la zone verte (ou bleue) dans toute l'image : tout le fond, ou seulement un ecran de telephone, de tele, un panneau. Dans ce cas, le film se cale tout seul dans le cadre droit de la zone (au debut du plan ; ajustable dans l'inspecteur › Transformer).
+- Film plus long que le plan : on choisit le moment ou il commence. Film plus court : il s'arrete sur sa derniere image jusqu'a la fin du plan.
+- Fond rendu transparent par couleur : tolerance de depart plus juste (0,18) ; les gris et les verts fonces du sujet ne deviennent plus a moitie transparents.
 
 ### 1.4.66 (atelier image complet, lumiere, decor sous un fond vert, Shorts plus soignes)
 - Fond vert : clic droit sur le plan › « Fond vert : poser un decor dessous… » (ou le bouton de l'inspecteur › Transformer). L'image ou la video choisie se pose sous le plan, sur toute sa duree ; le plan monte d'une piste s'il etait sur la piste 1 ; la couleur du fond est reperee sur les bords et devient transparente (sans fond uni : la personne est gardee par le detourage IA du poste).

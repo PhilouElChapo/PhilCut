@@ -475,7 +475,7 @@ class Inspecteur(QWidget):
             bc.setStyleSheet(f"background:{tr.get('couleur') or '#00ff00'};color:#000;padding:3px 10px")
             sl_t = QSlider(Qt.Horizontal)
             sl_t.setRange(1, 90)
-            sl_t.setValue(int(float(tr.get("tolerance", 0.3)) * 100))
+            sl_t.setValue(int(float(tr.get("tolerance", 0.18)) * 100))
             sl_t.setToolTip(_("Tolérance : plus haut, plus de nuances de la couleur deviennent transparentes"))
             hc.addWidget(bc)
             hc.addWidget(sl_t, 1)

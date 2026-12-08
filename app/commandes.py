@@ -465,7 +465,7 @@ def _fusion_plan(ctx, a):
             inc["fusion"] = a["fusion"]
         if a.get("transparence") in ("", "couleur", "personne"):
             inc["transparence"] = {"mode": a["transparence"], "couleur": a.get("couleur") or "#00ff00",
-                                   "tolerance": _num(a, "tolerance", 0.01, 0.9) or 0.3} if a["transparence"] else {}
+                                   "tolerance": _num(a, "tolerance", 0.01, 0.9) or 0.18} if a["transparence"] else {}
     return bool(cs)
 
 

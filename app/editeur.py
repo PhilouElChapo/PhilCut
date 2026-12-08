@@ -3842,22 +3842,37 @@ class Editeur(QWidget):
         h.garder = garder
         DialogueAtelierImage(self, source, h, self.params).exec()
 
-    def poser_decor(self, cid, chemin=None):
-        """1.4.66 (Philippe, 08/12 : « on a un fond vert, comment je mets le nouveau paysage derrière ») : le décor choisi se
-        pose sous le plan, sur toute sa durée ; le plan monte d'une piste s'il était sur la piste 1 ; son fond devient
-        transparent (couleur du fond repérée sur les bords de l'image, ou la personne détourée s'il n'y a pas de fond uni)."""
+    def poser_decor(self, cid, chemin=None, debut_film=None):
+        """1.4.66 (Philippe, 08/12 : « on a un fond vert, comment je mets le nouveau paysage derrière » ; 15h09 : « il faut
+        pouvoir mettre un film sur la découpe du fond vert ») : le décor choisi (image ou film) se pose sous le plan, sur toute
+        sa durée ; le plan monte d'une piste s'il était sur la piste 1 ; la zone verte (ou bleue) est cherchée dans toute
+        l'image : tout le fond, ou seulement un écran, un panneau… Dans ce cas le décor se cale dans le cadre droit de la zone
+        (au début du plan, sans suivi). Un film plus court que le plan s'arrête sur sa dernière image ; un film plus long
+        commence au moment choisi. Sans zone de couleur unie : la personne est gardée (détourage IA de ce poste)."""
         from .projet import fin_clip
         from .widgets import ouvrir_fichier
         c = self.projet.clip(cid)
         if not c or not str(c.get("piste", "")).startswith("video"):
             return None
+        demander = chemin is None
         chemin = chemin or ouvrir_fichier(self, _("Nouveau décor (image ou vidéo)"),
                                           _("Images et vidéos (*.png *.jpg *.jpeg *.webp *.mp4 *.mov *.mkv *.avi *.webm)"), "images", self.params)
         if not chemin:
             return None
         P = self.projet
-        P.marquer()
         a, b = c["debut"], fin_clip(c)
+        info = moteur.sonder(chemin)
+        duree_m = float((info or {}).get("duree") or 0)
+        est_film = bool((info or {}).get("video")) and duree_m > 0.2 and not chemin.lower().endswith((".png", ".jpg", ".jpeg", ".webp"))
+        if est_film and debut_film is None and demander and duree_m > (b - a) + 0.5:
+            from PySide6.QtWidgets import QInputDialog
+            v, ok = QInputDialog.getDouble(self, _("Fond vert"), _("Le film commence à (secondes) :"), 0.0, 0.0,
+                                           round(duree_m - 0.1, 1), 1)
+            if not ok:
+                return None
+            debut_film = v
+        debut_film = max(0.0, min(float(debut_film or 0.0), max(0.0, duree_m - 0.1))) if est_film else 0.0
+        P.marquer()
 
         def libre(piste):
             return all(fin_clip(x) <= a + 1e-3 or x["debut"] >= b - 1e-3 for x in P.clips_piste(piste) if x["id"] != c["id"])
@@ -3868,51 +3883,100 @@ class Editeur(QWidget):
             dessous = c["piste"]
             dessus = next((p for p in pv[i + 1:] if libre(p)), None) or P.ajouter_piste("video")
             c["piste"] = dessus
-        nm = P.ajouter_media(chemin, moteur.sonder(chemin))
+        nm = P.ajouter_media(chemin, info)
         nm["nom"] = os.path.basename(chemin)
-        duree_m = float((nm.get("fiche") or {}).get("duree") or 0)
-        src_fin = (b - a) if nm["genre"] == "image" or duree_m <= 0 else min(duree_m, b - a)
-        d = P.ajouter_clip(nm["id"], dessous, a, 0.0, src_fin)
-        d["nom"] = _("Décor")
-        if dessous != P.pistes_video()[0]:
-            d["incrust"] = {"echelle": 1.0, "x": 0.5, "y": 0.5, "opacite": 1.0}
         inc = c.setdefault("incrust", {"echelle": 1.0, "x": 0.5, "y": 0.5, "opacite": 1.0})
+        zone = None
         if not (inc.get("transparence") or {}).get("mode"):
-            inc["transparence"] = self._fond_uni(c) or {"mode": "personne"}
+            tr, zone = self._zone_couleur(c)
+            inc["transparence"] = tr or {"mode": "personne"}
+        place = {"echelle": 1.0, "x": 0.5, "y": 0.5, "opacite": 1.0}
+        if zone:                                  # un écran, un panneau : le décor couvre le cadre droit de la zone
+            x0, y0, x1, y1 = zone
+            e = max(0.05, min(1.0, max(x1 - x0, y1 - y0) * 1.02))
+            cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+            place.update(echelle=round(e, 4), x=round(0.5 if e > 0.999 else min(1, max(0, (cx - e / 2) / (1 - e))), 4),
+                         y=round(0.5 if e > 0.999 else min(1, max(0, (cy - e / 2) / (1 - e))), 4))
+        if est_film:
+            lg = min(duree_m - debut_film, b - a)
+            d = P.ajouter_clip(nm["id"], dessous, a, debut_film, debut_film + lg)
+        else:
+            lg = b - a
+            d = P.ajouter_clip(nm["id"], dessous, a, 0.0, lg)
+        d["nom"] = _("Décor")
+        if zone or dessous != P.pistes_video()[0]:
+            d["incrust"] = dict(place)
+        if est_film and lg < (b - a) - 0.05:      # film plus court : sa dernière image jusqu'à la fin du plan
+            try:
+                from . import generateurs as G
+                from .creations import dossier
+                import cv2
+                v = (info.get("video") or {})
+                img = G.image_fixe(chemin, max(0.0, duree_m - 0.05), int(v.get("largeur") or 1920), int(v.get("hauteur") or 1080))
+                fi = os.path.join(dossier(), f"dernière image de {os.path.splitext(os.path.basename(chemin))[0]}.png")
+                cv2.imwrite(fi, img)
+                mi = P.ajouter_media(fi, moteur.sonder(fi))
+                fig = P.ajouter_clip(mi["id"], dessous, a + lg, 0.0, (b - a) - lg)
+                fig["nom"] = _("Décor (dernière image)")
+                if "incrust" in d:
+                    fig["incrust"] = dict(d["incrust"])
+            except Exception as e:      # noqa: BLE001 : le décor reste posé ; seule l'image figée manque
+                from .taches import texte_erreur
+                self.encart.message(_("✕ Dernière image du film : {e}", e=texte_erreur(e)))
         self.biblio.remplir(P)
         self.rafraichir()
         tr = inc["transparence"]
-        self.encart.message(_("Décor posé dessous. Fond rendu transparent : {m}. Réglage dans l'inspecteur › Transformer (Ctrl+Z "
-                              "revient).", m=_("la couleur {c}", c=tr.get("couleur")) if tr.get("mode") == "couleur" else
-                              _("la personne gardée (détourage IA de ce poste)")), 10000)
+        quoi = (_("la couleur {c}", c=tr.get("couleur")) if tr.get("mode") == "couleur" else
+                _("la personne gardée (détourage IA de ce poste)"))
+        self.encart.message((_("Décor posé dans la zone {c} (cadre droit, ajustable dans l'inspecteur › Transformer).", c=tr.get("couleur"))
+                             if zone else _("Décor posé dessous. Fond rendu transparent : {m}. Réglage dans l'inspecteur › Transformer "
+                                            "(Ctrl+Z revient).", m=quoi)), 10000)
         return d
 
-    def _fond_uni(self, c):
-        """{"mode": "couleur", "couleur": "#rrggbb", "tolerance": 0.3} si les bords de l'image sont d'une couleur unie et vive
-        (fond vert, fond bleu…), sinon None."""
+    def _zone_couleur(self, c):
+        """(transparence, zone) : la plus grande zone d'une couleur vive et unie (vert ou bleu de fond) dans l'image du début du
+        plan. zone = (x0, y0, x1, y1) en fractions de l'image quand elle n'occupe qu'une partie (écran, panneau), None quand
+        c'est tout le fond. (None, None) sans zone de couleur unie."""
         try:
+            import cv2
             import numpy as np
             from . import suivi
             m = self.projet.media(c["media"]) or {}
             if m.get("genre") == "image":
-                import cv2
                 img = cv2.imread(m["chemin"])
             else:
                 img = suivi.image_a(suivi._source(self.projet, m), c["src_debut"] + 0.1)
             if img is None:
-                return None
-            h, w = img.shape[:2]
-            e = max(2, min(h, w) // 12)
-            bords = np.concatenate([img[:e].reshape(-1, 3), img[-e:].reshape(-1, 3), img[:, :e].reshape(-1, 3), img[:, -e:].reshape(-1, 3)])
-            med = np.median(bords, axis=0)
-            ecart = float(np.median(np.abs(bords.astype(np.float32) - med).sum(axis=1)))
+                return None, None
+            H, L = img.shape[:2]
+            k = 480 / max(H, L) if max(H, L) > 480 else 1.0
+            p = cv2.resize(img, (max(2, int(L * k)), max(2, int(H * k))), interpolation=cv2.INTER_AREA)
+            h, w = p.shape[:2]
+            hsv = cv2.cvtColor(p, cv2.COLOR_BGR2HSV)
+            meilleur = None
+            for bas, haut in ((35, 85), (95, 130)):            # vert, bleu (OpenCV : teinte de 0 à 180)
+                sel = ((hsv[:, :, 0] >= bas) & (hsv[:, :, 0] <= haut) & (hsv[:, :, 1] > 90) & (hsv[:, :, 2] > 50)).astype(np.uint8)
+                sel = cv2.morphologyEx(sel, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+                n, lab, st, _cg = cv2.connectedComponentsWithStats(sel)
+                if n <= 1:
+                    continue
+                j = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))
+                aire = st[j, cv2.CC_STAT_AREA] / float(h * w)
+                if aire >= 0.01 and (meilleur is None or aire > meilleur[0]):
+                    meilleur = (aire, lab == j, st[j])
+            if meilleur is None:
+                return None, None
+            aire, comp, st = meilleur
+            med = np.median(p[comp], axis=0)
             bb, gg, rr = (int(x) for x in med)
-            vif = max(rr, gg, bb) - min(rr, gg, bb) > 60
-            if ecart < 60 and vif:
-                return {"mode": "couleur", "couleur": f"#{rr:02x}{gg:02x}{bb:02x}", "tolerance": 0.3}
+            tr = {"mode": "couleur", "couleur": f"#{rr:02x}{gg:02x}{bb:02x}", "tolerance": 0.18}
+            x, y, lw, lh = (int(st[q]) for q in (cv2.CC_STAT_LEFT, cv2.CC_STAT_TOP, cv2.CC_STAT_WIDTH, cv2.CC_STAT_HEIGHT))
+            bords = sum((x <= 1, y <= 1, x + lw >= w - 1, y + lh >= h - 1))
+            if aire > 0.5 or bords >= 3:
+                return tr, None
+            return tr, (x / w, y / h, (x + lw) / w, (y + lh) / h)
         except Exception:      # noqa: BLE001
-            pass
-        return None
+            return None, None
 
     def shorts(self):
         """1.4.66 : une longue vidéo devient plusieurs Shorts, ou un résumé pour YouTube."""

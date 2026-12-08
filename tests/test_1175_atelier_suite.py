@@ -206,6 +206,34 @@ class TestDecorEtShorts(unittest.TestCase):
         self.assertEqual(tr["couleur"], "#00ff00", "la couleur du fond est repérée sur les bords")
         ed.projet.modifie = False
 
+    def test_film_dans_un_ecran_vert(self):
+        """Un écran vert au milieu de l'image : le film se cale dans son cadre ; plus court que le plan, il s'arrête sur sa
+        dernière image."""
+        import cv2
+        img = np.full((360, 640, 3), 90, np.uint8)
+        cv2.rectangle(img, (320, 90), (480, 270), (0, 255, 0), -1)              # l'écran vert : x 0,5-0,75, y 0,25-0,75
+        fv = os.path.join(self.d, "ecran.png")
+        cv2.imwrite(fv, img)
+        film = commun.video_test(self.d, "film.mp4", duree=2)
+        ed = _editeur()
+        m = ed.projet.ajouter_media(fv, moteur.sonder(fv))
+        c = ed.projet.ajouter_clip(m["id"], "video", 0, 0, 5)
+        d = ed.poser_decor(c["id"], film, debut_film=0.0)
+        self.assertEqual(c["incrust"]["transparence"]["couleur"], "#00ff00")
+        inc = d["incrust"]
+        e = inc["echelle"]
+        self.assertAlmostEqual(e, 0.51, delta=0.02, msg="le film couvre le cadre de l'écran")
+        cx = inc["x"] * (1 - e) + e / 2
+        cy = inc["y"] * (1 - e) + e / 2
+        self.assertAlmostEqual(cx, 0.625, delta=0.01)
+        self.assertAlmostEqual(cy, 0.5, delta=0.01)
+        dec = [x for x in ed.projet.clips_piste(d["piste"])]
+        self.assertEqual(len(dec), 2, "film puis sa dernière image")
+        from app.projet import fin_clip
+        self.assertAlmostEqual(fin_clip(dec[-1]), 5.0, places=2)
+        self.assertEqual(dec[-1]["incrust"], inc)
+        ed.projet.modifie = False
+
     def test_shorts_net_anime_accroche(self):
         p = Projet("Balade")
         v = commun.video_test(self.d, "a.mp4", duree=12)

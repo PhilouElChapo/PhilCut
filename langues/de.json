@@ -10983,5 +10983,9 @@
  "la couleur {c}": "die Farbe {c}",
  "la personne gardée (détourage IA de ce poste)": "die Person behalten (KI-Freistellung auf diesem Rechner)",
  "net": "scharf",
- "à venir": "kommt bald"
+ "à venir": "kommt bald",
+ "Décor (dernière image)": "Kulisse (letztes Bild)",
+ "Décor posé dans la zone {c} (cadre droit, ajustable dans l'inspecteur › Transformer).": "Kulisse in den Bereich {c} gesetzt (gerader Rahmen, im Inspektor › Transformieren einstellbar).",
+ "Le film commence à (secondes) :": "Der Film beginnt bei (Sekunden):",
+ "✕ Dernière image du film : {e}": "✕ Letztes Bild des Films: {e}"
 }

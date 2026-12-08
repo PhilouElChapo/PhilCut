@@ -10992,5 +10992,9 @@
  "la couleur {c}": "the colour {c}",
  "la personne gardée (détourage IA de ce poste)": "the person kept (AI cut-out on this computer)",
  "net": "sharp",
- "à venir": "coming"
+ "à venir": "coming",
+ "Décor (dernière image)": "Background (last frame)",
+ "Décor posé dans la zone {c} (cadre droit, ajustable dans l'inspecteur › Transformer).": "Background placed in the {c} area (straight frame, adjustable in the inspector › Transform).",
+ "Le film commence à (secondes) :": "The film starts at (seconds):",
+ "✕ Dernière image du film : {e}": "✕ Last frame of the film: {e}"
 }

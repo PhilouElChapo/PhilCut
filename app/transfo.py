@@ -47,7 +47,7 @@ def filtres_forme(v):
     tr = v.get("transparence") or {}
     if tr.get("mode") == "couleur":
         coul = str(tr.get("couleur") or "#00ff00").lstrip("#")
-        f.append(f"format=yuva420p,chromakey=0x{coul}:{max(0.01, min(0.9, float(tr.get('tolerance', 0.3)))):.3f}:0.08")
+        f.append(f"format=yuva420p,chromakey=0x{coul}:{max(0.01, min(0.9, float(tr.get('tolerance', 0.18)))):.3f}:0.08")
     f.append("format=rgba")
     r = v["recadre"]
     if any(x > 0.001 for x in r.values()):
