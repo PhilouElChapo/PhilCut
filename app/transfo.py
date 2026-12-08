@@ -123,3 +123,39 @@ def image_reglage(dossier):
         img.fill(QColor(0, 0, 0, 0))
         img.save(f)
     return f
+
+
+# ------------------------------------------------------------------ aplatir un plan (1.4.63)
+def aplatir(projet, clip, sortie, progression=None, arret=lambda: False):
+    """Le plan seul (effets, transformation, cadrage compris ; sans transition, titre ni autre piste) refait en un fichier,
+    image pour image comme à l'export. Secours quand la lecture ne montre pas les mêmes images que l'export
+    (Philippe, 08/12 : projet « directrice », après « Garder » une génération)."""
+    import copy
+    from .export import Exportateur
+    from .projet import Projet, duree_clip
+    p = Projet()
+    p.d.update({k: copy.deepcopy(projet.d.get(k)) for k in ("format", "cadence") if projet.d.get(k) is not None})
+    p.d["son_tel_quel"] = True
+    m = copy.deepcopy(projet.media(clip["media"]))
+    p.d["medias"] = [m]
+    c = copy.deepcopy(clip)
+    dessus = clip["piste"] != "video"
+    if dessus:                       # piste du dessus : la transformation reste sur le plan (sinon un fond noir cacherait le dessous)
+        c.pop("incrust", None)
+    c.update(debut=0.0, piste="video", transition=None)
+    p.d["clips"] = [c]
+    e = Exportateur(p, sortie, "original", qualite="haute", encodeur="libx264", params={})
+    e.lancer(progression=progression, arret=arret)
+    return sortie, duree_clip(clip)
+
+
+def remplacer_par_aplati(projet, clip, media):
+    """Le plan prend le fichier aplati : effets et transformation y sont déjà ; la transition reste."""
+    from .projet import duree_clip
+    d = duree_clip(clip)
+    clip.update(media=media["id"], src_debut=0.0, src_fin=round(min(d, float((media.get("fiche") or {}).get("duree") or d)), 4),
+                vitesse=1.0, effets=[], ajustement="remplir")
+    for k in ("suivi_cadre", "cadre_x"):
+        clip.pop(k, None)
+    if clip["piste"] == "video":
+        clip.pop("incrust", None)

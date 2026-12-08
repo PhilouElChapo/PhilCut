@@ -7,7 +7,7 @@ Tout est ecrit dans un dossier temporaire ; progression et arret possibles.
 import os, shutil, tempfile
 
 from . import effets as E, generateurs as G, goodies as GO, moteur, moteur_gl, titres as T
-from . import transfo as TF
+from . import mixage as MX, transfo as TF
 from .projet import duree_clip, fin_clip
 
 # effets audio d'un plan (menu Voix et son)
@@ -812,7 +812,7 @@ class Exportateur:
             nom = self._nom("vo")
             fx = "".join("," + f for f in filtres_voix(c))
             fv = fondus_audio(c, duree_clip(c), 0.0, 0.0) if c["piste"] == "voix" else ""
-            self.filtres.append(f"[{k}:a]asetpts=PTS-STARTPTS{self._atempo(c)}{fx},volume={0.0 if c.get('muet') else c.get('volume', 1.0):.3f}{fv},"
+            self.filtres.append(f"[{k}:a]asetpts=PTS-STARTPTS{self._atempo(c)}{fx},volume={0.0 if c.get('muet') else c.get('volume', 1.0):.3f}{fv}{MX.filtres_piste(self.p, c['piste'])},"
                                 f"aresample=48000,aformat=channel_layouts=stereo,adelay={int(c['debut'] * 1000)}|{int(c['debut'] * 1000)}[{nom}]")
             voix.append(nom)
         if voix:
@@ -828,7 +828,7 @@ class Exportateur:
             nom = self._nom("mus")
             fondu = fondus_audio(c, d)
             self.filtres.append(f"[{k}:a]asetpts=PTS-STARTPTS{self._atempo(c)},volume={0.0 if c.get('muet') else c.get('volume', 1.0):.3f}"
-                                f"{fondu},aresample=48000,aformat=channel_layouts=stereo,adelay={int(c['debut'] * 1000)}|{int(c['debut'] * 1000)}[{nom}]")
+                                f"{fondu}{MX.filtres_piste(self.p, c['piste'])},aresample=48000,aformat=channel_layouts=stereo,adelay={int(c['debut'] * 1000)}|{int(c['debut'] * 1000)}[{nom}]")
             pistes.append(nom)
         if not pistes:
             return self._silence(self.duree)
@@ -854,7 +854,11 @@ class Exportateur:
                 self.filtres.append("".join(f"[{s}]" for s in pistes) + f"amix=inputs={len(pistes)}:duration=longest:normalize=0[{mix}]")
         out = self._nom("aout")
         lufs = self.lufs
-        norme = f"loudnorm=I={lufs:g}:TP=-1.5:LRA=11," if self.normaliser else ""
+        fg, yt = MX.filtres_general(self.p)              # 1.4.63 : tranche générale de la table de mixage
+        if yt:
+            lufs = MX.LUFS_YOUTUBE
+        norme = f"loudnorm=I={lufs:g}:TP=-1.5:LRA=11," if (self.normaliser or yt) else ""
+        norme = "".join(x + "," for x in fg) + norme
         # format de sortie explicite : FFmpeg 4.x ne sait pas toujours le deviner (piste entièrement silencieuse)
         self.filtres.append(f"[{mix}]{norme}aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo[{out}]")
         return out
@@ -882,7 +886,7 @@ class Exportateur:
         k = self._entree("-ss", f"{c['src_debut']:.3f}", "-t", f"{(c['src_fin'] - c['src_debut']):.3f}", "-i", m["chemin"])
         nom = self._nom("a")
         fx = "".join("," + f for f in filtres_voix(c))
-        self.filtres.append(f"[{k}:a]asetpts=PTS-STARTPTS{self._atempo(c)}{fx},volume={c.get('volume', 1.0):.3f},"
+        self.filtres.append(f"[{k}:a]asetpts=PTS-STARTPTS{self._atempo(c)}{fx},volume={c.get('volume', 1.0):.3f}{MX.filtres_piste(self.p, c['piste'])},"
                             f"aresample=48000,aformat=channel_layouts=stereo,atrim=duration={d:.3f},apad=whole_dur={d:.3f}[{nom}]")
         return nom
 

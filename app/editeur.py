@@ -171,7 +171,7 @@ class Bibliotheque(QListWidget):
         self.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.setContextMenuPolicy(Qt.CustomContextMenu)
         self.customContextMenuRequested.connect(self._menu)
-        self.itemDoubleClicked.connect(lambda it: self.ajouter.emit(it.data(Qt.UserRole)))
+        self.itemDoubleClicked.connect(lambda it: self.ajouter.emit(it.data(Qt.UserRole)) if it.data(Qt.UserRole) else None)
         self.projet = None
 
     analyser = Signal(object)              # liste d'ids à analyser avec l'IA locale (vide = tous)
@@ -185,12 +185,55 @@ class Bibliotheque(QListWidget):
             self.remplir(self.projet)
 
     def remplir(self, projet):
-        from . import analyse_locale as AL
+        from . import analyse_locale as AL, dossiers_medias as DM
         self.projet = projet
         self.clear()
-        for m in projet.medias:
-            if getattr(self, "_filtre", "") and not AL.correspond(m, self._filtre):
+        self._entetes = []
+        replies = getattr(self, "_replies", set())
+        visibles = [m for m in projet.medias if not getattr(self, "_filtre", "") or AL.correspond(m, self._filtre)]
+        for cle, nom_d, ms in DM.ranger(visibles):
+            # 1.4.63 : un en-tête de dossier sur toute la largeur ; un clic le replie ou le déplie
+            ent = QListWidgetItem(("▸ " if cle in replies else "▾ ") + f"{nom_d}  ({len(ms)})")
+            ent.setData(Qt.UserRole, None)
+            ent.setData(Qt.UserRole + 1, cle)
+            ent.setFlags(Qt.ItemIsEnabled)
+            f_ = ent.font()
+            f_.setBold(True)
+            ent.setFont(f_)
+            ent.setForeground(QColor(theme.COULEURS["texte2"]))
+            ent.setTextAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+            ent.setSizeHint(QSize(max(200, self.viewport().width() - 16), 24))
+            ent.setToolTip(_("Clic : replier ou déplier le dossier « {d} »", d=nom_d))
+            self.addItem(ent)
+            self._entetes.append(ent)
+            if cle in replies:
                 continue
+            for m in ms:
+                self._ajouter_item(m, AL)
+
+    def nb_medias(self):
+        """Le nombre de médias montrés (sans les en-têtes de dossiers)."""
+        return sum(1 for i in range(self.count()) if self.item(i).data(Qt.UserRole))
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        for ent in getattr(self, "_entetes", []):
+            ent.setSizeHint(QSize(max(200, self.viewport().width() - 16), 24))
+
+    def mousePressEvent(self, e):
+        it = self.itemAt(e.position().toPoint())
+        if it is not None and it.data(Qt.UserRole + 1) and e.button() == Qt.LeftButton:
+            cle = it.data(Qt.UserRole + 1)
+            r = set(getattr(self, "_replies", set()))
+            r.symmetric_difference_update({cle})
+            self._replies = r
+            if self.projet:
+                self.remplir(self.projet)
+            return
+        super().mousePressEvent(e)
+
+    def _ajouter_item(self, m, AL):
+        if True:
             a = m.get("ia_locale") or {}
             it = QListWidgetItem(m["nom"] + (f"\n{a['nom']}" if a.get("nom") else ""))
             it.setData(Qt.UserRole, m["id"])
@@ -209,7 +252,7 @@ class Bibliotheque(QListWidget):
             self.addItem(it)
 
     def startDrag(self, actions):
-        ids = [it.data(Qt.UserRole) for it in self.selectedItems()]
+        ids = [it.data(Qt.UserRole) for it in self.selectedItems() if it.data(Qt.UserRole)]
         if not ids:
             return
         md = QMimeData()
@@ -220,6 +263,8 @@ class Bibliotheque(QListWidget):
 
     def _menu(self, pos):
         it = self.itemAt(pos)
+        if it is not None and not it.data(Qt.UserRole):         # en-tête de dossier
+            it = None
         m = QMenu(self)
         m.addAction(icone("importer"), _("Importer…"), self.importer.emit)
         if it:
@@ -659,6 +704,8 @@ class Editeur(QWidget):
         self.apercu = Apercu(projet, params)
         vc.addWidget(self.apercu, 1)
         vc.addWidget(self._transport())
+        self._vc = vc                            # 1.4.63 : la table de mixage se place ici, sous l'aperçu
+        self.mixage = None
         self.split_h.addWidget(c)
         # ---- droite : volet
         self.volet = QTabWidget()
@@ -1081,6 +1128,13 @@ class Editeur(QWidget):
         ms.addAction(_("Tout réentendre"), lambda: self._seulement(None))
         self.b_son.setMenu(ms)
         h.addWidget(self.b_son)
+        self.b_mix = QToolButton()               # 1.4.63 : table de mixage
+        self.b_mix.setText(_("Mixage"))
+        self.b_mix.setAutoRaise(True)
+        self.b_mix.setCheckable(True)
+        self.b_mix.setToolTip(_("Table de mixage : volume, gauche / droite, vu-mètre, muet, solo et effets de chaque piste"))
+        self.b_mix.toggled.connect(self.montrer_mixage)
+        h.addWidget(self.b_mix)
         self.b_fidele = QToolButton()
         self.b_fidele.setIcon(icone("effets", theme.COULEURS["texte"]))
         self.b_fidele.setIconSize(QSize(22, 22))
@@ -1186,6 +1240,27 @@ class Editeur(QWidget):
 
     def _etat_lecture(self, on):
         self.b_lecture.setIcon(icone("pause" if on else "lecture", theme.COULEURS["texte"]))
+        if self.mixage is not None:
+            self.mixage.suivre(on)
+
+    def montrer_mixage(self, on=True):
+        """1.4.63 : la table de mixage sous l'aperçu (repliable, détachable en fenêtre)."""
+        if on and self.mixage is None:
+            from .table_mixage import TableMixage
+            self.mixage = TableMixage(self)
+            self._vc.addWidget(self.mixage)
+        if self.mixage is not None:
+            if on:
+                self.mixage.remplir()
+                if self.mixage.isWindow():
+                    self.mixage.raise_()
+            elif self.mixage.isWindow():
+                self.mixage.rattacher()
+            self.mixage.setVisible(on)
+        if self.b_mix.isChecked() != on:
+            self.b_mix.blockSignals(True)
+            self.b_mix.setChecked(on)
+            self.b_mix.blockSignals(False)
 
     def _temps(self, t):
         m, s = divmod(t, 60)
@@ -1879,7 +1954,7 @@ class Editeur(QWidget):
             c = self.projet.clip(ids[0]) if ids else None
             if c:
                 self.montrer_fiche(c["media"])
-            elif self.biblio.currentItem():
+            elif self.biblio.currentItem() and self.biblio.currentItem().data(Qt.UserRole):
                 self.montrer_fiche(self.biblio.currentItem().data(Qt.UserRole))
         elif oid == "texte":
             self.nouveau_texte()
@@ -2074,6 +2149,8 @@ class Editeur(QWidget):
                 self.nouveau_goodie(raccord=(c["debut"], quoi.split(":", 1)[1]))
         elif quoi == "atelier_son":
             self.atelier_son(ident)
+        elif quoi == "aplatir":
+            self.aplatir_plan(ident)
         elif quoi == "tampon_raccord":
             c = self.projet.clip(ident)
             if c:
@@ -3576,6 +3653,37 @@ class Editeur(QWidget):
         self.encart.message(_("Son « {n} » posé à {t} sur la piste {p} ({d:.1f} s) ; réglez son volume dans l'Inspecteur.",
                               n=mi["nom"], t=_tc(t), p=piste, d=d), 8000)
         return ci
+
+    def aplatir_plan(self, cid):
+        """1.4.63 : secours « Aplatir ce plan » : refait en un fichier (export puis réimport, faits par PhilCut)."""
+        from . import transfo as TF
+        from .creations import dossier
+        c = self.projet.clip(cid)
+        if not c:
+            return
+        import re as _re
+        base = _re.sub(r"[^\w .-]", "", c.get("nom") or "plan")[:40].strip() or "plan"
+        sortie = os.path.join(dossier(), f"{base} aplati {int(time.time())}.mp4")
+        t = Tache(lambda tache: TF.aplatir(self.projet, c, sortie, progression=lambda f: tache.avancer(f), arret=lambda: tache.arret),
+                  _("Aplatir le plan"))
+        self.taches.append(t)
+        self.encart.suivre(t, _("Plan « {n} » refait en un seul fichier", n=c.get("nom") or base))
+
+        def fini(r, e):
+            if t in self.taches:
+                self.taches.remove(t)
+            if e:
+                QMessageBox.warning(self, _("Aplatir le plan"), str(e)[-400:])
+                return
+            self.projet.marquer()
+            m = self.projet.ajouter_media(sortie, moteur.sonder(sortie))
+            m["nom"] = os.path.basename(sortie)
+            TF.remplacer_par_aplati(self.projet, c, m)
+            self.biblio.remplir(self.projet)
+            self.rafraichir()
+            self.encart.message(_("Plan aplati : la lecture montre maintenant les mêmes images que l'export. Ctrl+Z revient à l'original."), 8000)
+        t.fini.connect(fini)
+        t.start()
 
     def atelier_son(self, cid):
         """1.4.59 : l'Atelier son (brique commune avec PhilMusic) sur le son d'un plan. Un plan vidéo : son son est d'abord

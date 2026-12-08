@@ -36,11 +36,11 @@ class TestAnalyseLocale(unittest.TestCase):
                          {"id": "b", "nom": "GOPR002.mp4", "genre": "video", "chemin": "/y"}]
         b = Bibliotheque()
         b.remplir(p)
-        self.assertEqual(b.count(), 2)
+        self.assertEqual(b.nb_medias(), 2)          # 1.4.63 : plus l'en-tête du dossier « Vidéos »
         b.filtrer("mer")
-        self.assertEqual(b.count(), 1)
+        self.assertEqual(b.nb_medias(), 1)
         b.filtrer("")
-        self.assertEqual(b.count(), 2)
+        self.assertEqual(b.nb_medias(), 2)
 
 
 class TestEffetsMatrix(unittest.TestCase):

@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.62 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.63 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.63 (dossiers des medias, table de mixage, aplatir un plan)
+- Le volet des medias se range tout seul en dossiers : Creations IA, Effets et reglages, Images, Sons et musiques, Tampons, Videos, Voix. Un clic sur un dossier le replie ou le deplie.
+- Table de mixage (bouton « Mixage » sous l'apercu, ou F6) : une tranche par piste avec son vu-metre pendant la lecture, son volume, gauche / droite, muet, solo et ses effets (egaliseur, compresseur, bruit) ; une tranche generale : volume, limiteur, norme YouTube (-14 LUFS). « Detacher en fenetre » pour un deuxieme ecran ; fermer la fenetre la remet sous l'apercu.
+- Clic droit sur un plan video › « Aplatir ce plan » : secours quand la lecture ne montre pas les memes images que l'export ; le plan, avec ses effets, est refait en un fichier image pour image, puis remplace l'original (Ctrl+Z revient).
 
 ### 1.4.62 (transformer tout plan, fond vert, fusion, plan Reglage, fondu automatique)
 - Tout plan video (piste 1 comprise) se transforme : taille, position, rotation, recadrage des quatre bords, miroir. Inspecteur › « Transformer » ; ou dans l'apercu a l'arret, le plan choisi a son cadre : glisser pour deplacer, un coin pour la taille, le rond du haut pour tourner (Maj : pas de 15°).

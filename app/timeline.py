@@ -1885,6 +1885,10 @@ class Timeline(QGraphicsView):
                            "vitesse, hauteur ; le fichier d'origine n'est pas modifié"))
         if (med or {}).get("genre") in ("video", "audio"):           # 0.9.53
             m.addAction(_("Séparer voix, musique et bruits…"), lambda: self.demande_menu.emit(clip["id"], "separer"))
+        if clip["piste"].startswith("video") and (med or {}).get("genre") in ("video", "image") and not (med or {}).get("reglage"):
+            a = m.addAction(_("Aplatir ce plan (le refaire en un seul fichier)…"), lambda: self.demande_menu.emit(clip["id"], "aplatir"))
+            a.setToolTip(_("Secours si la lecture ne montre pas les mêmes images que l'export : le plan, avec ses effets, est refait "
+                           "en un fichier, image pour image, puis remplace l'original (Ctrl+Z revient)"))
             a = m.addAction(_("Illustrer ce qui est dit (vidéo de narration)…"), lambda: self.demande_menu.emit(clip["id"], "narration"))
             a.setToolTip(_("La voix est transcrite et découpée en idées ; une image animée par idée, posée sous les mots"))
             if (med or {}).get("genre") == "audio":                   # 0.9.66
