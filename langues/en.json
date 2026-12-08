@@ -11090,5 +11090,16 @@
  "↶ Revenir d'une étape": "↶ Go back one step",
  "↷ Rétablir": "↷ Redo",
  "Le son est copié pour l'écoute (quelques secondes)…": "The sound is copied for listening (a few seconds)…",
- "Voix de référence (choisie plus bas)": "Reference voice (chosen below)"
+ "Voix de référence (choisie plus bas)": "Reference voice (chosen below)",
+ "A corriger avant de payer : l'image de départ ou l'action du plan {n}.": "To fix before paying: the start image or the action of shot {n}.",
+ "Action qui partirait de cette image : « {a} »": "Action that would start from this image: “{a}”",
+ "Action reprise : relisez-la, puis fabriquez.": "Action taken: read it again, then make the shot.",
+ "Image de départ et action": "Start image and action",
+ "L'image saute d'un coup à {t} s (coupe ou personne qui change de place). Coupez avant le saut (« Fin ici ] » sous l'aperçu) ou « Une autre prise… ».": "The picture jumps suddenly at {t} s (a cut or a person changing place). Cut before the jump (“End here ]” under the preview) or “Another take…”.",
+ "Le moteur partira exactement de l'image de départ. Ici, elle ne va pas avec l'action : la vidéo risque de montrer l'image un instant puis de sauter.": "The engine will start exactly from the start image. Here it does not fit the action: the video may show the image for an instant and then jump.",
+ "Lecture en continu refusée : le son est copié pour l'écoute…": "Streaming refused: the sound is copied for listening…",
+ "Pas de flux lisible pour ce titre.": "No playable stream for this title.",
+ "Plan {n} : {p}": "Shot {n}: {p}",
+ "Prendre l'action proposée": "Take the suggested action",
+ "Vérification des images de départ (environ {p})": "Checking the start images (about {p})"
 }

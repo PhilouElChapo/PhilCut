@@ -11081,5 +11081,16 @@
  "↶ Revenir d'une étape": "↶ Torna indietro di un passo",
  "↷ Rétablir": "↷ Ripristina",
  "Le son est copié pour l'écoute (quelques secondes)…": "Il suono viene copiato per l'ascolto (qualche secondo)…",
- "Voix de référence (choisie plus bas)": "Voce di riferimento (scelta più in basso)"
+ "Voix de référence (choisie plus bas)": "Voce di riferimento (scelta più in basso)",
+ "A corriger avant de payer : l'image de départ ou l'action du plan {n}.": "Da correggere prima di pagare: l'immagine di partenza o l'azione dell'inquadratura {n}.",
+ "Action qui partirait de cette image : « {a} »": "Azione che partirebbe da questa immagine: «{a}»",
+ "Action reprise : relisez-la, puis fabriquez.": "Azione ripresa: rileggetela, poi fabbricate.",
+ "Image de départ et action": "Immagine di partenza e azione",
+ "L'image saute d'un coup à {t} s (coupe ou personne qui change de place). Coupez avant le saut (« Fin ici ] » sous l'aperçu) ou « Une autre prise… ».": "L'immagine salta di colpo a {t} s (taglio o persona che cambia posto). Tagliate prima del salto («Fine qui ]» sotto l'anteprima) o «Un'altra ripresa…».",
+ "Le moteur partira exactement de l'image de départ. Ici, elle ne va pas avec l'action : la vidéo risque de montrer l'image un instant puis de sauter.": "Il motore partirà esattamente dall'immagine di partenza. Qui non va con l'azione: il video rischia di mostrare l'immagine un istante e poi saltare.",
+ "Lecture en continu refusée : le son est copié pour l'écoute…": "Streaming rifiutato: il suono viene copiato per l'ascolto…",
+ "Pas de flux lisible pour ce titre.": "Nessun flusso leggibile per questo titolo.",
+ "Plan {n} : {p}": "Inquadratura {n}: {p}",
+ "Prendre l'action proposée": "Prendere l'azione proposta",
+ "Vérification des images de départ (environ {p})": "Verifica delle immagini di partenza (circa {p})"
 }

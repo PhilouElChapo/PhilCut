@@ -1596,7 +1596,7 @@ class DialogueMusiqueEnLigne(QDialog):
             self.lecteur.positionChanged.connect(self._avance)
             self.lecteur.playbackStateChanged.connect(
                 lambda e: self.b_ecouter.setText(("⏸ " + _("Pause")) if e == QMediaPlayer.PlayingState else ("▶ " + _("Écouter"))))
-            self.lecteur.errorOccurred.connect(lambda _e, txt: self.info.setText(_("✕ Ecoute impossible : {e}", e=txt or "?")))
+            self.lecteur.errorOccurred.connect(self._erreur_lecture)
         if getattr(self, "_ecoute", None) == x.get("page") and self.lecteur.source().isValid():
             if self.lecteur.playbackState() == QMediaPlayer.PlayingState:
                 self.lecteur.pause()
@@ -1610,10 +1610,14 @@ class DialogueMusiqueEnLigne(QDialog):
                 return self.ML._fichier_archive(x["id"])[0]
             if x.get("source") == "audionautix":
                 return x["id"]
-            # 1.4.69 (Philippe, 08/12 23h24 : « on ne peut pas entendre ce qui est trouvé ») : YouTube refuse désormais la
-            # lecture directe de ses adresses (0:00 / 0:00, sans erreur) ; le son est donc d'abord copié dans un dossier
-            # d'écoute temporaire de ce poste, puis lu ici
+            # 1.4.71 (Philippe, 09/12 : « à la méthode SmartTube… streamer ») : lecture en continu par le relais local ;
+            # si le flux ne se lit pas, copie du son pour l'écoute (1.4.69), effacée à la fermeture
             from . import videos_en_ligne as VL
+            if not getattr(self, "_copie_plutot", False):
+                try:
+                    return VL.flux(x["page"], video=False)
+                except Exception:      # noqa: BLE001
+                    pass
             t.avancer(0.05, _("Le son est copié pour l'écoute (quelques secondes)…"))
             return VL.copie_lecture(x["page"], False, t.avancer, lambda: t.arret)
 
@@ -1626,6 +1630,16 @@ class DialogueMusiqueEnLigne(QDialog):
             self.lu.setText(_("Lecture : {t} — {a}. Glissez le curseur pour aller au passage voulu.", t=x.get("titre", ""),
                               a=x.get("artiste", "") or _("artiste inconnu")))
         self._lancer(adresse, _("Ecoute"), _("Préparation de l'écoute"), fin)
+
+    def _erreur_lecture(self, _e, txt=""):
+        """Le flux continu ne se lit pas : une fois, on repasse par la copie du son pour l'écoute."""
+        if str(self.lecteur.source().toString()).startswith("http://127.0.0.1") and not getattr(self, "_copie_plutot", False):
+            self._copie_plutot = True
+            self._ecoute = None
+            self.info.setText(_("Lecture en continu refusée : le son est copié pour l'écoute…"))
+            self.ecouter()
+            return
+        self.info.setText(_("✕ Ecoute impossible : {e}", e=txt or "?"))
 
     def _avance(self, ms):
         if not self.position.isSliderDown():

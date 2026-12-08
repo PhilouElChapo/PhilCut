@@ -287,6 +287,25 @@ def flux_lecture(url):
     raise RuntimeError(_("Pas de version lisible de cette vidéo."))
 
 
+def flux(url, video=True):
+    """1.4.71 : lecture en continu, sans téléchargement (comme SmartTube) : yt-dlp donne l'adresse du flux et ses en-têtes,
+    le relais local (flux_local) les présente au serveur. Renvoie l'adresse locale à donner au lecteur."""
+    import json
+    fmt = ("18/b[ext=mp4][vcodec!=none][acodec!=none][height<=480]/b[vcodec!=none][acodec!=none][height<=720]" if video
+           else "bestaudio[ext=m4a]/bestaudio[acodec^=mp4a]/bestaudio")
+    lignes = _lancer_ytdlp(["-j", "--no-playlist", "-f", fmt, url], delai=120)
+    for l in lignes:
+        if l.startswith("{"):
+            d = json.loads(l)
+            f = d
+            if not d.get("url") and d.get("requested_formats"):
+                f = d["requested_formats"][0]
+            if f.get("url"):
+                from . import flux_local
+                return flux_local.ouvrir(f["url"], f.get("http_headers") or d.get("http_headers") or {})
+    raise RuntimeError(_("Pas de flux lisible pour ce titre."))
+
+
 def copie_lecture(url, video=True, progression=None, arret=lambda: False):
     """1.4.69 : YouTube refuse désormais la lecture directe de ses adresses par un lecteur extérieur (rien ne se lit, 0:00) :
     une version légère (vidéo 480p au plus, ou le son seul) est copiée dans un dossier d'écoute temporaire de ce poste, et

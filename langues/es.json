@@ -11081,5 +11081,16 @@
  "↶ Revenir d'une étape": "↶ Volver un paso",
  "↷ Rétablir": "↷ Rehacer",
  "Le son est copié pour l'écoute (quelques secondes)…": "El sonido se copia para escucharlo (unos segundos)…",
- "Voix de référence (choisie plus bas)": "Voz de referencia (elegida más abajo)"
+ "Voix de référence (choisie plus bas)": "Voz de referencia (elegida más abajo)",
+ "A corriger avant de payer : l'image de départ ou l'action du plan {n}.": "A corregir antes de pagar: la imagen de partida o la acción del plano {n}.",
+ "Action qui partirait de cette image : « {a} »": "Acción que partiría de esta imagen: «{a}»",
+ "Action reprise : relisez-la, puis fabriquez.": "Acción retomada: reléala y luego fabrique.",
+ "Image de départ et action": "Imagen de partida y acción",
+ "L'image saute d'un coup à {t} s (coupe ou personne qui change de place). Coupez avant le saut (« Fin ici ] » sous l'aperçu) ou « Une autre prise… ».": "La imagen salta de golpe a los {t} s (corte o persona que cambia de sitio). Corte antes del salto («Fin aquí ]» bajo la vista previa) o «Otra toma…».",
+ "Le moteur partira exactement de l'image de départ. Ici, elle ne va pas avec l'action : la vidéo risque de montrer l'image un instant puis de sauter.": "El motor partirá exactamente de la imagen de partida. Aquí no encaja con la acción: el vídeo podría mostrar la imagen un instante y luego saltar.",
+ "Lecture en continu refusée : le son est copié pour l'écoute…": "Lectura continua rechazada: el sonido se copia para escucharlo…",
+ "Pas de flux lisible pour ce titre.": "No hay flujo legible para este título.",
+ "Plan {n} : {p}": "Plano {n}: {p}",
+ "Prendre l'action proposée": "Tomar la acción propuesta",
+ "Vérification des images de départ (environ {p})": "Verificación de las imágenes de partida (unos {p})"
 }

@@ -4299,6 +4299,81 @@ class DialogueAssistant(QDialog):
             return False
         return True
 
+    def _plans_a_fabriquer(self):
+        file = [i for i, pl in enumerate(self.seq["plans"]) if not (pl.get("fichier") and os.path.exists(pl["fichier"]))]
+        if PAP.actif(self.seq):
+            e = PAP.etape(self.seq)
+            file = [e["plan"]] if e["quoi"] == "fabriquer" else []
+        return file
+
+    def _depart_coherent(self):
+        """1.4.71 (Philippe, 09/12 : plan Phimax : l'image de départ la montre au bureau, l'action la fait entrer) : avant de
+        payer, l'IA regarde l'image de départ de chaque plan à fabriquer et son action ; si elles ne vont pas ensemble, on le
+        dit (avec une action réécrite proposée) au lieu de payer un plan qui saute. True : on peut fabriquer."""
+        if getattr(self, "_test_depart", None) is not None:
+            return self._test_depart
+        if os.environ.get("PHILCUT_TESTS") and not getattr(self, "_test_depart_ia", False):
+            return True
+        a_voir = []
+        deja = getattr(self, "_departs_vus", set())
+        for i in self._plans_a_fabriquer():
+            pl = self.seq["plans"][i]
+            img = pl.get("image") or Q.depart_prevu(self.seq, i)
+            cle = (i, img or "", pl.get("action") or "")
+            if img and os.path.exists(img) and (pl.get("action") or "").strip() and cle not in deja:
+                a_voir.append((i, img, pl["action"], cle))
+        if not a_voir or not self._cloud():
+            return True
+        params = self.params
+
+        def travail(t):
+            out = []
+            for k, (i, img, action, cle) in enumerate(a_voir):
+                t.avancer(k / max(1, len(a_voir)), _("Image de départ du plan {n}", n=i + 1))
+                out.append((i, cle, Q.depart_et_action(params, img, action)))
+            return out
+
+        def fin(r, e):
+            self._departs_vus = getattr(self, "_departs_vus", set())
+            if e or not r:
+                for i, img, action, cle in a_voir:
+                    self._departs_vus.add(cle)       # la vérification est un plus : on n'empêche pas de fabriquer
+                return self.fabriquer()
+            soucis = [(i, v) for i, cle, v in r if v and not v.get("ok")]
+            for i, cle, v in r:
+                self._departs_vus.add(cle)
+            A.depenser(self.seq, _("Relecture"), A.PRIX_LECTURE * len(r))
+            if soucis:
+                m = QMessageBox(self)
+                m.setWindowTitle(_("Image de départ et action"))
+                lignes = []
+                for i, v in soucis:
+                    lignes.append(_("Plan {n} : {p}", n=i + 1, p=v.get("pourquoi", "")))
+                    if v.get("action_proposee"):
+                        lignes.append(_("Action qui partirait de cette image : « {a} »", a=v["action_proposee"]))
+                m.setText(_("Le moteur partira exactement de l'image de départ. Ici, elle ne va pas avec l'action : la vidéo risque de "
+                            "montrer l'image un instant puis de sauter.") + "\n\n" + "\n".join(lignes))
+                b_prendre = m.addButton(_("Prendre l'action proposée"), QMessageBox.AcceptRole) if any(v.get("action_proposee") for _i, v in soucis) else None
+                b_corr = m.addButton(_("Corriger d'abord"), QMessageBox.RejectRole)
+                m.addButton(_("Fabriquer quand même"), QMessageBox.DestructiveRole)
+                m.setDefaultButton(b_corr)
+                m.exec()
+                if b_prendre is not None and m.clickedButton() is b_prendre:
+                    for i, v in soucis:
+                        if v.get("action_proposee"):
+                            self.seq["plans"][i]["action"] = v["action_proposee"]
+                            self.seq["plans"][i].pop("consigne", None)
+                    Q.enregistrer(self.seq)
+                    self._remplir_video()
+                    self.etat.setText(_("Action reprise : relisez-la, puis fabriquez."))
+                    return
+                if m.clickedButton() is b_corr:
+                    self.etat.setText(_("A corriger avant de payer : l'image de départ ou l'action du plan {n}.", n=soucis[0][0] + 1))
+                    return
+            self.fabriquer()
+        self._lancer(travail, _("Vérification des images de départ (environ {p})", p=A.argent(A.PRIX_LECTURE * len(a_voir))), fin)
+        return False
+
     def fabriquer(self):
         manquent = Q.personnes_sans_fiche(self.seq)
         if manquent and not getattr(self, "_test_sans_fiche", False):      # 1.4.51 : la page 5 s'atteint sans « Tout me convient »
@@ -4314,6 +4389,8 @@ class DialogueAssistant(QDialog):
         if self._comparer_fiches():
             return
         if not self.controle_avant_paiement():
+            return
+        if not self._depart_coherent():
             return
         self.file = [i for i, pl in enumerate(self.seq["plans"]) if not (pl.get("fichier") and os.path.exists(pl["fichier"]))]
         restent = len(self.file)
@@ -4383,6 +4460,7 @@ class DialogueAssistant(QDialog):
                 seq["plans"][j]["fichier"] = f
                 t.avancer(0.86 + 0.13 * k / len(groupe), _("relecture du plan {i}", i=j + 1))
                 verdict = None
+                PAP.normaliser(f)                        # 1.4.71 : le lecteur de Windows voit bien la première image
                 if PAP.actif(seq):                       # 1.4.30 : le moteur est-il bien parti de l'image de départ ?
                     sauts[j] = PAP.saut_au_debut(f)
                 if seq.get("relire"):
@@ -4392,6 +4470,14 @@ class DialogueAssistant(QDialog):
                         verdict = seq["plans"][j].get("verdict")
                     except Exception:      # noqa: BLE001 : la relecture est un plus, jamais un blocage
                         verdict = None
+                # 1.4.71 (Philippe, 09/12) : un saut brusque plus loin dans le plan (personne qui se téléporte, coupe)
+                import uuid
+                for ts in [x for x in PAP.sauts(f) if x > 1.0]:
+                    seq.setdefault("defauts", []).append({
+                        "id": "s" + uuid.uuid4().hex[:9], "plan": j, "t": ts, "t_seq": ts, "quoi": "continuite", "element": "",
+                        "texte": _("L'image saute d'un coup à {t} s (coupe ou personne qui change de place). Coupez avant le saut "
+                                   "(« Fin ici ] » sous l'aperçu) ou « Une autre prise… ».", t=f"{ts:.2f}".replace(".", ",")),
+                        "source": "ia", "fait": False})
                 out.append((j, f, verdict, seq["plans"][j].get("groupe", ""),
                             [d for d in seq.get("defauts") or [] if d["plan"] == j and d["source"] == "ia"]))
             return out

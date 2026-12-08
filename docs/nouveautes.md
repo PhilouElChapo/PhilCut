@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.70 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.71 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.71 (lecture en continu, plans IA plus surs)
+- Musique et videos en ligne : lecture en continu, sans telechargement (comme SmartTube). yt-dlp donne l'adresse du flux et ses en-tetes ; un petit relais sur ce poste (127.0.0.1) les presente au serveur et ne demande que ce qui est ecoute. On peut glisser le curseur. Si le flux est refuse, PhilCut copie le son pour l'ecoute, efface a la fermeture.
+- Assistant de creation : avant de payer, l'IA verifie que l'image de depart de chaque plan va avec son action (environ 0,01 $ par plan). Sinon, elle le dit et propose une action qui part de cette image (« Prendre l'action proposee », « Corriger d'abord » ou « Fabriquer quand meme »).
+- Plans fabriques : les sauts brusques (coupe, personne qui change de place dans le meme decor) sont reperes, au debut comme plus loin, et notes dans les defauts du plan avec leur instant.
+- Plans fabriques : la video est reecrite sans reencodage pour que ses temps partent de 0 ; le lecteur de Windows sautait ses premieres images.
 
 ### 1.4.70 (voix de reference, menage des ecoutes)
 - Fabrique musique : avec une voix de reference, la ligne « Voix » affiche « Voix de reference (choisie plus bas) » et « Sans paroles » se decoche : il n'y a rien d'autre a choisir.

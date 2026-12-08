@@ -11,6 +11,7 @@ vidéo n'avait jamais « vu » ces images (faux lieux, objets disparus, personne
   - refaire un plan défait ceux d'après (leurs vidéos restent dans les prises) : ils repartiront de sa nouvelle fin.
 Rien n'est payé sans clic : chaque plan a son bouton, avec son prix."""
 import os
+import subprocess
 import re
 import shutil
 import time
@@ -218,6 +219,67 @@ def ce_qu_on_cherche(seq, i):
 
 
 # ------------------------------------------------------------------ garder un plan, refaire un plan
+def sauts(video, largeur=64, hauteur=36):
+    """1.4.71 (Philippe, 09/12 : plan Phimax qui « part de l'image du milieu ») : les instants (s) où l'image saute d'un coup
+    (une coupe, ou une personne qui se téléporte dans le même décor : le score de scène de FFmpeg ne la voit pas). Ecart moyen
+    entre deux images, en petit, comparé à l'écart habituel de la vidéo."""
+    import numpy as np
+    from . import moteur
+    try:
+        fiche = moteur.sonder(video)
+        cad = float(((fiche or {}).get("video") or {}).get("cadence") or 25.0)
+        r = subprocess.run([moteur.ffmpeg(), "-v", "error", "-i", video, "-an", "-vf", f"scale={largeur}:{hauteur},format=gray",
+                            "-f", "rawvideo", "-"], capture_output=True, timeout=300, **_options_processus())
+        im = np.frombuffer(r.stdout, np.uint8)
+        n = len(im) // (largeur * hauteur)
+        if n < 3:
+            return []
+        im = im[: n * largeur * hauteur].reshape(n, hauteur, largeur).astype(np.int16)
+    except Exception:      # noqa: BLE001
+        return []
+    d = np.abs(np.diff(im, axis=0)).mean(axis=(1, 2))
+    med = float(np.median(d)) if len(d) else 0.0
+    out = []
+    for k in range(len(d)):
+        voisins = [d[j] for j in (k - 1, k + 1) if 0 <= j < len(d)]
+        if d[k] > max(8.0, 5.0 * med) and d[k] > 3.0 * max(voisins or [0.0]):
+            out.append(round((k + 1) / cad, 2))
+    return out
+
+
+def _options_processus():
+    try:
+        from .packs_ia import _options_processus as o
+        return o()
+    except Exception:      # noqa: BLE001
+        return {}
+
+
+def normaliser(video):
+    """1.4.71 : la vidéo d'un moteur d'IA est réécrite sans réencodage pour que ses temps partent de 0 sans décalage (liste
+    de montage « edit list ») : le lecteur de Windows sautait ses premières images. Rien ne change si la vidéo a des images
+    B (les temps ne peuvent alors pas être égalisés) ou si la réécriture perd une image. Renvoie True si elle a été réécrite."""
+    from . import moteur
+    if not video or not os.path.exists(video):
+        return False
+    tmp = video + ".norm.mp4"
+    try:
+        avant = int((((moteur.sonder(video) or {}).get("video")) or {}).get("images") or 0)
+        moteur.lancer(["-y", "-i", video, "-map", "0", "-c", "copy", "-bsf:v", "setts=pts=PTS-STARTPTS:dts=PTS-STARTPTS",
+                       "-movflags", "+faststart", tmp], delai=300)
+        apres = int((((moteur.sonder(tmp) or {}).get("video")) or {}).get("images") or 0)
+        if not os.path.exists(tmp) or (avant and apres != avant):
+            raise ValueError("images")
+        os.replace(tmp, video)
+        return True
+    except Exception:      # noqa: BLE001
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        return False
+
+
 def saut_au_debut(video, fenetre=1.0, seuil=0.25):
     """1.4.30 (Philippe, 01/12 : « il aurait été mieux de couper en automatique ou de le signaler ») : l'instant où la
     vidéo saute dans sa première seconde, quand le moteur n'est pas parti de l'image de départ ; 0 s'il n'y a pas de saut."""
@@ -229,6 +291,7 @@ def saut_au_debut(video, fenetre=1.0, seuil=0.25):
     except Exception as e:                           # noqa: BLE001
         txt = str(e)
     ts = [float(x) for x in re.findall(r"pts_time:\s*([\d.]+)", txt or "")]
+    ts += sauts(video)                               # 1.4.71 : aussi les sauts dans le même décor
     ts = [t for t in ts if 0.02 < t <= fenetre]
     return round(max(ts), 2) if ts else 0.0
 

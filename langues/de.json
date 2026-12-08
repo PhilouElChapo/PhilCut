@@ -11081,5 +11081,16 @@
  "↶ Revenir d'une étape": "↶ Einen Schritt zurück",
  "↷ Rétablir": "↷ Wiederherstellen",
  "Le son est copié pour l'écoute (quelques secondes)…": "Der Ton wird zum Anhören kopiert (einige Sekunden)…",
- "Voix de référence (choisie plus bas)": "Referenzstimme (unten gewählt)"
+ "Voix de référence (choisie plus bas)": "Referenzstimme (unten gewählt)",
+ "A corriger avant de payer : l'image de départ ou l'action du plan {n}.": "Vor dem Bezahlen zu korrigieren: das Startbild oder die Aktion von Einstellung {n}.",
+ "Action qui partirait de cette image : « {a} »": "Aktion, die von diesem Bild ausginge: „{a}“",
+ "Action reprise : relisez-la, puis fabriquez.": "Aktion übernommen: nochmals lesen, dann herstellen.",
+ "Image de départ et action": "Startbild und Aktion",
+ "L'image saute d'un coup à {t} s (coupe ou personne qui change de place). Coupez avant le saut (« Fin ici ] » sous l'aperçu) ou « Une autre prise… ».": "Das Bild springt plötzlich bei {t} s (Schnitt oder Person, die den Platz wechselt). Vor dem Sprung schneiden („Ende hier ]“ unter der Vorschau) oder „Eine andere Aufnahme…“.",
+ "Le moteur partira exactement de l'image de départ. Ici, elle ne va pas avec l'action : la vidéo risque de montrer l'image un instant puis de sauter.": "Die Engine startet genau vom Startbild. Hier passt es nicht zur Aktion: das Video könnte das Bild kurz zeigen und dann springen.",
+ "Lecture en continu refusée : le son est copié pour l'écoute…": "Streaming abgelehnt: der Ton wird zum Anhören kopiert…",
+ "Pas de flux lisible pour ce titre.": "Kein abspielbarer Stream für diesen Titel.",
+ "Plan {n} : {p}": "Einstellung {n}: {p}",
+ "Prendre l'action proposée": "Vorgeschlagene Aktion übernehmen",
+ "Vérification des images de départ (environ {p})": "Prüfung der Startbilder (etwa {p})"
 }

@@ -1477,3 +1477,25 @@ def monter(projet, seq, t):
         t = fin_clip(ci)
         n += 1
     return n, t - debut
+
+
+CONSIGNE_DEPART = (
+    "Tu vérifies un plan vidéo avant qu'on paie sa fabrication. L'image jointe est la PREMIÈRE image du plan : le moteur vidéo "
+    "partira exactement d'elle, puis fera l'action. Action du plan : « {action} ». La vidéo peut-elle commencer par cette image "
+    "et faire l'action de façon continue, sans saut ni coupe ? Exemple d'erreur : l'action commence par « entre dans la pièce » "
+    "alors que l'image montre déjà la personne au fond de la pièce, à son bureau. Sois exigeant sur la position de départ des "
+    "personnes et des objets, pas sur les détails. Réponds seulement en JSON : {{\"ok\": true/false, \"pourquoi\": \"une "
+    "phrase courte en français, vide si ok\", \"action_proposee\": \"l'action réécrite en français pour partir de cette "
+    "image (même intention), vide si ok\"}}")
+
+
+def depart_et_action(params, image, action):
+    """1.4.71 : {ok, pourquoi, action_proposee} : l'image de départ et l'action vont-elles ensemble ? (une lecture par l'IA)"""
+    from . import ia
+    r = ia.demander(params, CONSIGNE_DEPART.format(action=action.strip()), "Voici l'image de départ.", images=[image],
+                    json_attendu=True, max_jetons=400)
+    if isinstance(r, str):
+        r = ia.lire_json(r)
+    r = r if isinstance(r, dict) else {}
+    return {"ok": bool(r.get("ok", True)), "pourquoi": str(r.get("pourquoi") or "")[:300],
+            "action_proposee": str(r.get("action_proposee") or "")[:400]}

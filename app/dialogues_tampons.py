@@ -1283,7 +1283,10 @@ class DialogueTampons(QDialog):
         def adresse(t):
             if r["source"] == "archive":
                 return VL.fichier_archive(r["ident"])[0]
-            return VL.copie_lecture(r["page"], True, t.avancer, lambda: t.arret)     # 1.4.69 : la lecture directe est refusée
+            try:
+                return VL.flux(r["page"], video=True)              # 1.4.71 : en continu, sans téléchargement
+            except Exception:      # noqa: BLE001
+                return VL.copie_lecture(r["page"], True, t.avancer, lambda: t.arret)     # 1.4.69 : sinon une copie
 
         def fin(url, err):
             if err or not url:
