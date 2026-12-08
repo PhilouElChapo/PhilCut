@@ -2163,6 +2163,8 @@ class Editeur(QWidget):
             self.aplatir_plan(ident)
         elif quoi == "atelier_image":
             self.atelier_image(ident)
+        elif quoi == "decor":
+            self.poser_decor(ident)
         elif quoi == "tampon_raccord":
             c = self.projet.clip(ident)
             if c:
@@ -3840,6 +3842,78 @@ class Editeur(QWidget):
         h.garder = garder
         DialogueAtelierImage(self, source, h, self.params).exec()
 
+    def poser_decor(self, cid, chemin=None):
+        """1.4.66 (Philippe, 08/12 : « on a un fond vert, comment je mets le nouveau paysage derrière ») : le décor choisi se
+        pose sous le plan, sur toute sa durée ; le plan monte d'une piste s'il était sur la piste 1 ; son fond devient
+        transparent (couleur du fond repérée sur les bords de l'image, ou la personne détourée s'il n'y a pas de fond uni)."""
+        from .projet import fin_clip
+        from .widgets import ouvrir_fichier
+        c = self.projet.clip(cid)
+        if not c or not str(c.get("piste", "")).startswith("video"):
+            return None
+        chemin = chemin or ouvrir_fichier(self, _("Nouveau décor (image ou vidéo)"),
+                                          _("Images et vidéos (*.png *.jpg *.jpeg *.webp *.mp4 *.mov *.mkv *.avi *.webm)"), "images", self.params)
+        if not chemin:
+            return None
+        P = self.projet
+        P.marquer()
+        a, b = c["debut"], fin_clip(c)
+
+        def libre(piste):
+            return all(fin_clip(x) <= a + 1e-3 or x["debut"] >= b - 1e-3 for x in P.clips_piste(piste) if x["id"] != c["id"])
+        pv = P.pistes_video()
+        i = pv.index(c["piste"]) if c["piste"] in pv else 0
+        dessous = next((p for p in reversed(pv[:i]) if libre(p)), None)
+        if dessous is None:                       # pas de place dessous : le plan monte au-dessus, le décor prend sa place
+            dessous = c["piste"]
+            dessus = next((p for p in pv[i + 1:] if libre(p)), None) or P.ajouter_piste("video")
+            c["piste"] = dessus
+        nm = P.ajouter_media(chemin, moteur.sonder(chemin))
+        nm["nom"] = os.path.basename(chemin)
+        duree_m = float((nm.get("fiche") or {}).get("duree") or 0)
+        src_fin = (b - a) if nm["genre"] == "image" or duree_m <= 0 else min(duree_m, b - a)
+        d = P.ajouter_clip(nm["id"], dessous, a, 0.0, src_fin)
+        d["nom"] = _("Décor")
+        if dessous != P.pistes_video()[0]:
+            d["incrust"] = {"echelle": 1.0, "x": 0.5, "y": 0.5, "opacite": 1.0}
+        inc = c.setdefault("incrust", {"echelle": 1.0, "x": 0.5, "y": 0.5, "opacite": 1.0})
+        if not (inc.get("transparence") or {}).get("mode"):
+            inc["transparence"] = self._fond_uni(c) or {"mode": "personne"}
+        self.biblio.remplir(P)
+        self.rafraichir()
+        tr = inc["transparence"]
+        self.encart.message(_("Décor posé dessous. Fond rendu transparent : {m}. Réglage dans l'inspecteur › Transformer (Ctrl+Z "
+                              "revient).", m=_("la couleur {c}", c=tr.get("couleur")) if tr.get("mode") == "couleur" else
+                              _("la personne gardée (détourage IA de ce poste)")), 10000)
+        return d
+
+    def _fond_uni(self, c):
+        """{"mode": "couleur", "couleur": "#rrggbb", "tolerance": 0.3} si les bords de l'image sont d'une couleur unie et vive
+        (fond vert, fond bleu…), sinon None."""
+        try:
+            import numpy as np
+            from . import suivi
+            m = self.projet.media(c["media"]) or {}
+            if m.get("genre") == "image":
+                import cv2
+                img = cv2.imread(m["chemin"])
+            else:
+                img = suivi.image_a(suivi._source(self.projet, m), c["src_debut"] + 0.1)
+            if img is None:
+                return None
+            h, w = img.shape[:2]
+            e = max(2, min(h, w) // 12)
+            bords = np.concatenate([img[:e].reshape(-1, 3), img[-e:].reshape(-1, 3), img[:, :e].reshape(-1, 3), img[:, -e:].reshape(-1, 3)])
+            med = np.median(bords, axis=0)
+            ecart = float(np.median(np.abs(bords.astype(np.float32) - med).sum(axis=1)))
+            bb, gg, rr = (int(x) for x in med)
+            vif = max(rr, gg, bb) - min(rr, gg, bb) > 60
+            if ecart < 60 and vif:
+                return {"mode": "couleur", "couleur": f"#{rr:02x}{gg:02x}{bb:02x}", "tolerance": 0.3}
+        except Exception:      # noqa: BLE001
+            pass
+        return None
+
     def shorts(self):
         """1.4.66 : une longue vidéo devient plusieurs Shorts, ou un résumé pour YouTube."""
         from .dialogues_shorts import DialogueShorts
@@ -3906,14 +3980,16 @@ class Editeur(QWidget):
 
     def lire_rendu(self, duree_max=15.0):
         """Lecture avec effets : le passage à venir est rendu en arrière-plan (720p) puis joué dans l'aperçu ; pendant
-        qu'il se joue, le passage suivant se prépare, pour enchaîner sans arrêt."""
+        qu'il se joue, le passage suivant se prépare, pour enchaîner sans arrêt. 1.4.66 (Philippe, 08/12 : « trop de temps de
+        latence ») : le premier passage ne fait que 3 s, la lecture démarre donc vite ; les suivants font 15 s."""
         debut = self.timeline.position
         if self.projet.duree() - debut < 0.2:
             self.encart.message(_("Placez le curseur avant la fin du montage."))
             return
-        self._preparer_segment(debut, duree_max, jouer=True)
+        self._preparer_segment(debut, min(3.0, duree_max), jouer=True, suite=duree_max)
 
-    def _preparer_segment(self, debut, duree_max=15.0, jouer=False):
+    def _preparer_segment(self, debut, duree_max=15.0, jouer=False, suite=None):
+        suite = suite or duree_max
         from . import export
         import copy, tempfile
         fin = min(self.projet.duree(), debut + duree_max)
@@ -3924,7 +4000,7 @@ class Editeur(QWidget):
         if cle in cache and os.path.exists(cache[cle]):          # déjà prêt pour cet état du montage
             if jouer:
                 self.apercu.jouer_segment(debut, fin, cache[cle])
-                self._preparer_segment(fin, duree_max)
+                self._preparer_segment(fin, suite)
             return
         en_cours = getattr(self, "_segments_en_cours", set())
         if cle in en_cours:
@@ -3958,14 +4034,14 @@ class Editeur(QWidget):
             self._segments_rendus = cache
             if jouer:
                 self.apercu.jouer_segment(debut, fin, r)
-                self._preparer_segment(fin, duree_max)
+                self._preparer_segment(fin, suite)
             elif self.apercu.en_lecture and self.apercu.segment is None and debut - 0.05 <= self.apercu.t < fin - 0.3:
                 # la suite arrive en retard (poste lent) : la lecture, repartie sur les rushes, la rejoint sans revenir en arrière
                 self.apercu.segment = (debut, fin, r)
                 self.apercu.clip = None
                 self.apercu._source = None
                 self.apercu.aller_a(self.apercu.t, forcer=True)
-                self._preparer_segment(fin, duree_max)
+                self._preparer_segment(fin, suite)
         t.fini.connect(fini)
         t.start()
 
@@ -3976,7 +4052,7 @@ class Editeur(QWidget):
                 self.apercu.segment = (d, f, chemin)
                 self.apercu.clip = None
                 self.apercu._source = None
-                self._preparer_segment(f, f - d)
+                self._preparer_segment(f, max(15.0, f - d))
                 return
 
     def apercu_rendu(self):

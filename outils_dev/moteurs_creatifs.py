@@ -77,6 +77,16 @@ MODELES = {
     "profondeur": ("Profondeur (Depth Anything V2 small)", "profondeur",
                    [("modele", "onnx-community/depth-anything-v2-small", ["onnx/model.onnx", "onnx/model_fp16.onnx"])],
                    {"qualite": 4, "memoire_go": 2, "note": "Photo 3D, flou d'arrière-plan, brume : sur le processeur, rapide (Apache 2.0)."}),
+    # 1.4.66 : Atelier image (Philippe, 08/12 : « dans Préférences et les télécharger, c'est commun à tous nos logiciels »)
+    "objet_sam2": ("Choisir un objet d'un clic (SAM 2 tiny)", "masque",
+                   [("encodeur", "vietanhdev/segment-anything-2-onnx-models", ["sam2_hiera_tiny.encoder.onnx"]),
+                    ("decodeur", "vietanhdev/segment-anything-2-onnx-models", ["sam2_hiera_tiny.decoder.onnx"])],
+                   {"qualite": 4, "memoire_go": 2, "note": "Un clic sur un objet ou une personne donne son contour précis (Meta, "
+                                                           "Apache 2.0) ; sur le processeur ou la carte graphique. Environ 150 Mo."}),
+    "effacer_lama": ("Effacer et remplir (LaMa)", "effacer",
+                     [("modele", "Carve/LaMa-ONNX", ["lama_fp32.onnx"])],
+                     {"qualite": 4, "memoire_go": 2, "note": "Remplit naturellement une zone effacée, même grande (Apache 2.0). "
+                                                             "Environ 210 Mo."}),
 }
 ANIMEGAN = {"anime_hayao": ("Dessin animé, style Hayao", "Hayao"), "anime_shinkai": ("Dessin animé, style Shinkai (ciels lumineux)", "Shinkai"),
             "anime_portrait": ("Dessin animé, modèle H40 (visages)", "H40")}

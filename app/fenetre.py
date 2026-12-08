@@ -225,7 +225,7 @@ class Fenetre(QMainWindow):
         a.addAction(_("Tout voir dans la timeline"), lambda: self._ed(lambda ed: ed.timeline.ajuster()), "Ctrl+0")
         a.addAction(_("Zoom avant"), lambda: self._ed(lambda ed: ed.timeline.zoomer(1.3)), "Ctrl++")
         a.addAction(_("Zoom arrière"), lambda: self._ed(lambda ed: ed.timeline.zoomer(1 / 1.3)), "Ctrl+-")
-        a.addAction(_("Lire avec les effets (▶✦ : 15 s préparées puis lues ici)"), lambda: self._ed(lambda ed: ed.lire_rendu()), "Shift+Space")
+        a.addAction(_("Lire avec les effets (▶✦ : 3 s préparées, la suite pendant la lecture)"), lambda: self._ed(lambda ed: ed.lire_rendu()), "Shift+Space")
         af = a.addAction(_("Image fidèle à l'arrêt (effets, transitions, textes rendus)"))
         af.setCheckable(True)
         af.setChecked(bool(self.params.get("apercu_fidele", True)))

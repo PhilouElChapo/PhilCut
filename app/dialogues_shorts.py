@@ -118,7 +118,10 @@ class DialogueShorts(QDialog):
                 t.avancer(0.75, _("L'IA choisit les passages…"))
                 ps = SH.par_ia(projet, params, ph, prof, "shorts" if shorts else "resume", n, cible)
             elif shorts:
-                ps = SH.choisir(SH.candidats(projet, ph, prof, paroles=paroles or not act, act=act), n)
+                t.avancer(0.8, _("Les plans nets…"))
+                cands = SH.avec_nettete(projet, SH.candidats(projet, ph, prof, paroles=paroles or not act, act=act), 4 * n,
+                                        arret=lambda: t.arret)
+                ps = SH.choisir(cands, n)
             else:
                 ps = SH.pour_resume(projet, ph, prof, cible)
             return ph, ps
@@ -201,7 +204,10 @@ class DialogueShorts(QDialog):
             else:
                 msg = _("{n} Short(s) créé(s), chacun dans un nouvel onglet.", n=len(projets))
             ed = f.editeur_courant() if hasattr(f, "editeur_courant") else None
-            (ed or self.ed).encart.message(msg, 12000)
+            if hasattr(f, "publier"):
+                (ed or self.ed).encart.suivre_message(msg, (_("Publier sur YouTube…"), lambda: f.publier()), 60000)
+            else:
+                (ed or self.ed).encart.message(msg, 12000)
             self.accept()
         self._tache(faire, _("Shorts ou résumé"), fin)
 

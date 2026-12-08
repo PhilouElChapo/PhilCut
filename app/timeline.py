@@ -1889,6 +1889,8 @@ class Timeline(QGraphicsView):
             a = m.addAction(_("Retoucher l'image (effacer, ajouter, lumière)…"), lambda: self.demande_menu.emit(clip["id"], "atelier_image"))
             a.setToolTip(_("L'image de la ligne rouge (ou la photo) : effacer un objet, en ajouter un, harmoniser la lumière ; sur ce poste "
                            "ou en cloud"))
+            a = m.addAction(_("Fond vert : poser un décor dessous…"), lambda: self.demande_menu.emit(clip["id"], "decor"))
+            a.setToolTip(_("Une image ou une vidéo (paysage…) se pose sous ce plan ; son fond uni devient transparent"))
             a = m.addAction(_("Aplatir ce plan (le refaire en un seul fichier)…"), lambda: self.demande_menu.emit(clip["id"], "aplatir"))
             a.setToolTip(_("Secours si la lecture ne montre pas les mêmes images que l'export : le plan, avec ses effets, est refait "
                            "en un fichier, image pour image, puis remplace l'original (Ctrl+Z revient)"))

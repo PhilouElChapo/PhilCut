@@ -4,7 +4,16 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.65 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.66 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.66 (atelier image complet, lumiere, decor sous un fond vert, Shorts plus soignes)
+- Fond vert : clic droit sur le plan › « Fond vert : poser un decor dessous… » (ou le bouton de l'inspecteur › Transformer). L'image ou la video choisie se pose sous le plan, sur toute sa duree ; le plan monte d'une piste s'il etait sur la piste 1 ; la couleur du fond est reperee sur les bords et devient transparente (sans fond uni : la personne est gardee par le detourage IA du poste).
+- Atelier image : choisir la zone au pinceau, au lasso ou d'un clic sur l'objet (clic droit : retirer). Effacer sur ce poste (LaMa s'il est installe, sinon OpenCV) ou en cloud. « Par une phrase » : « enleve les fils electriques et les oiseaux », « ajoute un nuage dans la zone » (Gemini ou Grok, environ 0,04 $, toute l'image ou seulement la zone choisie).
+- Atelier image › Lumiere : d'ou elle vient (8 directions ou de face), sa couleur, sa force ; sur l'objet ajoute, la zone choisie ou toute l'image ; le relief vient du modele « Profondeur » s'il est installe. Les objets ajoutes peuvent etre des dessins SVG : toujours nets, a toutes les tailles ; une image est recalculee depuis son original au moment de la poser.
+- Nouvel effet video « Lumiere » (Effets › Look et couleur) : memes reglages, sur tout un plan.
+- Preferences › IA locale : deux modeles a telecharger, dans le dossier commun a tous les logiciels : « Choisir un objet d'un clic (SAM 2) » et « Effacer et remplir (LaMa) ».
+- Shorts : les plans nets sont preferes ; sous-titres animes mot a mot ; titre d'accroche pendant les 2 premieres secondes ; « Publier sur YouTube… » propose apres la creation.
+- Lecture avec les effets (▶✦) : elle demarre apres 3 s preparees au lieu de 15 ; la suite se prepare pendant la lecture.
 
 ### 1.4.65 (ambiance sonore, Shorts et resume, atelier image)
 - Montage › Son › « Ambiance sonore d'apres l'image… » : PhilCut decoupe le film en scenes et propose pour chacune un fond (mer, foret, vent, pluie, ville, cabine, foule, interieur, campagne) et des bruitages ponctuels ; l'IA cloud peut les choisir en regardant une image par scene (cout montre avant). On ecoute avant / apres, puis tout se pose sur une piste « Ambiance » (une seule annulation).

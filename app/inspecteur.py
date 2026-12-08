@@ -447,6 +447,11 @@ class Inspecteur(QWidget):
         f.addRow(zm)
         if not dessus:
             curseur(_("Opacité"), 0, 100, v["opacite"] * 100, " %", lambda x: regler("opacite", x / 100))
+            bd0 = QPushButton(_("Fond vert : poser un décor dessous…"))
+            bd0.setToolTip(_("Le plan monte d'une piste, l'image ou la vidéo choisie (paysage…) se pose dessous, et le fond uni "
+                             "devient transparent (ou la personne est gardée s'il n'y a pas de fond uni)"))
+            bd0.clicked.connect(lambda: self.ed.poser_decor(ident))
+            f.addRow(bd0)
         else:
             cf = QComboBox()
             for k, lib in TF.FUSIONS:
@@ -462,6 +467,10 @@ class Inspecteur(QWidget):
             ct.setCurrentIndex(max(0, ct.findData(tr.get("mode") or "")))
             f.addRow(_("Fond rendu transparent"), ct)
             hc = QHBoxLayout()
+            bd = QPushButton(_("Poser un décor dessous…"))
+            bd.setToolTip(_("Une image ou une vidéo (paysage…) se pose sous ce plan, sur toute sa durée"))
+            bd.clicked.connect(lambda: self.ed.poser_decor(ident))
+            f.addRow(bd)
             bc = QPushButton(tr.get("couleur") or "#00ff00")
             bc.setStyleSheet(f"background:{tr.get('couleur') or '#00ff00'};color:#000;padding:3px 10px")
             sl_t = QSlider(Qt.Horizontal)

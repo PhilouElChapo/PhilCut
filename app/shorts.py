@@ -1,5 +1,6 @@
 """Shorts et résumé (1.4.66, Philippe, 08/12 : passages choisis par les paroles, l'action et l'IA).
 
+- Les plans nets sont préférés (netteté mesurée sur quelques images des meilleurs passages).
 - Les paroles : ce qui est dit (transcription sur ce poste, gardée dans le projet) ; un passage commence et finit sur une phrase
   entière ; une phrase qui s'exclame ou interroge compte plus.
 - L'action : le niveau du son des plans, les coupes rapprochées et les mouvements forts mesurés par le tri des rushes.
@@ -137,6 +138,61 @@ def pour_resume(projet, ph, prof, duree_cible):
     return sorted(pris, key=lambda x: x["debut"])
 
 
+def _image_timeline(projet, t, largeur=320):
+    """Image (gris, petite) du plan vidéo visible à l'instant t de la timeline, ou None."""
+    from . import suivi
+    for piste in reversed(projet.pistes_video()):
+        for c in projet.clips_piste(piste):
+            if c["debut"] <= t < fin_clip(c):
+                m = projet.media(c["media"]) or {}
+                if m.get("genre") != "video":
+                    continue
+                try:
+                    img = suivi.image_a(suivi._source(projet, m), c["src_debut"] + (t - c["debut"]) * float(c.get("vitesse", 1.0)))
+                except Exception:      # noqa: BLE001
+                    return None
+                if img is None:
+                    return None
+                import cv2
+                h, w = img.shape[:2]
+                return cv2.cvtColor(cv2.resize(img, (largeur, max(2, int(largeur * h / max(1, w))))), cv2.COLOR_BGR2GRAY)
+    return None
+
+
+def nettete(projet, a, b, n=3):
+    """Netteté d'un passage (variance du laplacien, moyenne de n images) ; None si aucune image lisible."""
+    import cv2
+    vals = []
+    for k in range(n):
+        img = _image_timeline(projet, a + (b - a) * (k + 0.5) / n)
+        if img is not None and float(img.std()) >= 6:
+            vals.append(float(cv2.Laplacian(img, cv2.CV_64F).var()))
+    return sum(vals) / len(vals) if vals else None
+
+
+def avec_nettete(projet, cands, garder=12, arret=lambda: False):
+    """Les meilleurs candidats reçoivent un bonus de netteté (plans nets préférés aux plans flous ou bougés) ; les autres
+    gardent leur score. Mesure sur `garder` passages au plus (quelques images chacun)."""
+    tete = sorted(cands, key=lambda x: -x["score"])[:garder]
+    mes = {}
+    for c in tete:
+        if arret():
+            break
+        v = nettete(projet, c["debut"], c["fin"])
+        if v is not None:
+            mes[id(c)] = v
+    if not mes:
+        return cands
+    ma = max(mes.values()) or 1.0
+    for c in tete:
+        if id(c) in mes:
+            r = mes[id(c)] / ma
+            c["score"] = round(c["score"] + 0.35 * r, 3)
+            if r > 0.6:
+                c["raison"] = c.get("raison", "") + " + " + _("net")
+    return cands
+
+
 # ------------------------------------------------------------------ l'IA choisit
 CONSIGNE_IA = ("Tu es monteur. D'après ce qui est dit dans un film (phrases datées en secondes) et son profil d'action, choisis "
                "les meilleurs passages. Un passage commence et finit sur une phrase entière. Réponds en JSON : "
@@ -168,12 +224,29 @@ def par_ia(projet, params, ph, prof, mode="shorts", n=3, duree_cible=120.0):
 
 
 # ------------------------------------------------------------------ les nouveaux projets
-def _sous_titres(ph, a, b):
+def _sous_titres(ph, a, b, animes=False):
+    """Sous-titres du passage (temps du nouveau projet). Animés : chaque mot se colore quand il est dit (karaoké) ; sans les
+    temps exacts des mots, ils sont répartis d'après leur longueur."""
     from . import sous_titres as ST
     out = []
     for x, y, t in ph:
         if y > a and x < b:
-            out.extend(ST._decouper(max(0.0, x - a), min(b, y) - a, t, 32))
+            for d, f, txt, *_r in ST._decouper(max(0.0, x - a), min(b, y) - a, t, 22 if animes else 32):
+                out.append((d, f, txt, mots_estimes(d, f, txt)) if animes else (d, f, txt))
+    return out
+
+
+def mots_estimes(d, f, texte):
+    """[(début, fin, mot)] : la durée de la ligne répartie selon la longueur des mots."""
+    mots = str(texte).split()
+    if not mots:
+        return []
+    poids = [len(m) + 2 for m in mots]
+    tot, t, out = float(sum(poids)), d, []
+    for m, p in zip(mots, poids):
+        u = (f - d) * p / tot
+        out.append((round(t, 3), round(t + u, 3), m))
+        t += u
     return out
 
 
@@ -186,7 +259,7 @@ def projet_short(projet, passage, ph, nom, recadrer=True, progression=None, arre
     p.d["nom"] = nom
     p.d["format"] = "9:16"
     p.chemin = None
-    p.d["sous_titres"] = _sous_titres(ph, a, b)
+    p.d["sous_titres"] = _sous_titres(ph, a, b, animes=True)
     p.d.pop("_phrases_shorts", None)
     for c in p.clips:
         c.pop("_avance", None)
@@ -202,7 +275,7 @@ def projet_short(projet, passage, ph, nom, recadrer=True, progression=None, arre
         t = MT.nouveau("grand_titre", passage["titre"])
         t.update(y=0.22, taille=0.8, debord="ligne")
         texte = t.pop("texte")
-        p.ajouter_titre(texte, 0.0, min(2.5, b - a), **t)
+        p.ajouter_titre(texte, 0.0, min(2.0, b - a), **t)
     return p
 
 

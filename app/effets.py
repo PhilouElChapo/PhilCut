@@ -37,6 +37,13 @@ CATALOGUE = {
                                                "tons moyens, hautes lumières) ; avant / après, auto, accorder sur un autre plan."),
                    [(k, k, "float", 0.0, -1.0, 1.0) for k in ("exposition", "contraste", "saturation", "temperature", "teinte", "ombres_x",
                                                                "ombres_y", "moyens_x", "moyens_y", "hautes_x", "hautes_y")], None),
+    "lumiere": ("look", _("Lumière"), _("Une lumière qui vient d'une direction, avec sa couleur : le côté de la source s'éclaire, "
+                                         "l'autre s'assombrit (comme la lumière de l'Atelier image)."),
+                [("direction", _("D'où vient la lumière"), "choix", "haut_gauche",
+                  [("gauche", _("De la gauche")), ("haut_gauche", _("D'en haut à gauche")), ("haut", _("D'en haut")),
+                   ("haut_droite", _("D'en haut à droite")), ("droite", _("De la droite")), ("bas_droite", _("D'en bas à droite")),
+                   ("bas", _("D'en bas")), ("bas_gauche", _("D'en bas à gauche")), ("face", _("De face"))], 0),
+                 ("couleur", _("Couleur"), "couleur", "#ffd9a0", 0, 0), ("force", _("Force"), "float", 0.6, 0.1, 1.0)], None),
     "vintage": ("look", _("Vintage"), _("Couleurs passées, vignettage, un peu de grain."), [], None),
     "noir_blanc": ("look", _("Noir et blanc"), _("Noir et blanc contrasté."), [], None),
     "y2k": ("look", _("Y2K"), _("Saturé, lumineux, légère aberration colorée : le style des années 2000."), [], None),
@@ -265,6 +272,27 @@ def _p(effet, cle):
     return d.get(cle)
 
 
+SOURCES_LUMIERE = {"gauche": ("0", "h/2"), "haut_gauche": ("0", "0"), "haut": ("w/2", "0"), "haut_droite": ("w", "0"),
+                   "droite": ("w", "h/2"), "bas_droite": ("w", "h"), "bas": ("w/2", "h"), "bas_gauche": ("0", "h"), "face": ("w/2", "h/2")}
+
+
+def filtre_lumiere(direction, couleur, force):
+    """Lumière d'une direction : un vignettage centré sur la source (le côté opposé s'assombrit), un peu de clarté et la couleur
+    de la lumière dans les tons moyens et clairs."""
+    x0, y0 = SOURCES_LUMIERE.get(direction or "", SOURCES_LUMIERE["haut_gauche"])
+    force = max(0.0, min(1.0, float(force)))
+    c = str(couleur or "#ffd9a0").lstrip("#")
+    try:
+        r, g, b = (int(c[k:k + 2], 16) / 255.0 for k in (0, 2, 4))
+    except ValueError:
+        r, g, b = 1.0, 0.85, 0.63
+    moy = (r + g + b) / 3
+    d = [max(-1.0, min(1.0, (x - moy) * force * 0.9)) for x in (r, g, b)]
+    angle = 0.25 + 0.6 * force if direction != "face" else 0.15 + 0.3 * force
+    return (f"vignette=angle={angle:.3f}:x0={x0}:y0={y0},eq=brightness={0.04 * force:.3f}:contrast={1 + 0.06 * force:.3f},"
+            f"colorbalance=rm={d[0] * 0.5:.3f}:gm={d[1] * 0.5:.3f}:bm={d[2] * 0.5:.3f}:rh={d[0]:.3f}:gh={d[1]:.3f}:bh={d[2]:.3f}")
+
+
 def filtre(effet, ctx=None):
     """Chaine de filtres FFmpeg pour un effet « simple » (applique dans la chaine du clip). None pour un calque genere.
     ctx : {"cadence": 30, "largeur": .., "hauteur": .., "duree": duree du clip, "debut": position timeline}"""
@@ -289,6 +317,8 @@ def filtre(effet, ctx=None):
         return ",".join(out)
     if i == "vintage":
         return "curves=preset=vintage,vignette=PI/4,noise=alls=8:allf=t"
+    if i == "lumiere":
+        return filtre_lumiere(_p(effet, "direction"), _p(effet, "couleur"), f("force"))
     if i == "noir_blanc":
         return "hue=s=0,eq=contrast=1.15"
     if i == "y2k":
