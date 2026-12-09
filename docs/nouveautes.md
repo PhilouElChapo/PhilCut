@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.82 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.83 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.83 (objet 3D sur ce poste, deflouter)
+- Objet 3D fait sur ce poste (TripoSR) : il arrive de face (il arrivait de dos) ; essai reel reussi, environ 10 s sur le processeur.
+- Deflouter (NAFNet) : marche sur toutes les tailles d'image (les petites images faisaient une erreur) ; gain reel mais modeste sur une photo bougee, rien sur du texte net.
+- Export › « Exporter aussi en » : les formats vont a la ligne, aucun nom coupe.
 
 ### 1.4.82 (personnages, ecran dans l'image, reflets, fenetres revues)
 - Clic droit sur un plan › Personnages :
