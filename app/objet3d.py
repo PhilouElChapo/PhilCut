@@ -407,8 +407,9 @@ def depuis_champ(dec, codes, res=160, n_points=350000, progression=None, arret=l
     pts -= nr * ((pts - np.repeat(base, par_case, 0)) * nr).sum(1, keepdims=True)    # dans le plan de la surface
     progression and progression(0.8, _("Couleurs de l'objet…"))
     _d, col = _champ(dec, codes, pts)
-    # TripoSR n'a pas « y vers le haut » : -90° autour de x puis +90° autour de y (objet debout, de face)
-    R = rotation(90.0, 0.0, 0.0) @ np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], np.float32)
+    # TripoSR n'a pas « y vers le haut » : -90° autour de x, puis tourné vers la caméra (essai réel du 09/12 : de face à 180°
+    # de plus que la rotation donnée par QtMeshEditor, pour notre caméra qui regarde vers -z)
+    R = rotation(-90.0, 0.0, 0.0) @ np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], np.float32)
     pts, nr = pts @ R.T, nr @ R.T
     bgr = np.clip(col[:, ::-1] * 255, 0, 255).astype(np.uint8)
     return Objet3D(pts.astype(np.float32), bgr, nr.astype(np.float32))

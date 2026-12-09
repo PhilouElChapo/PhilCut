@@ -104,6 +104,8 @@ def main(d):
 
     def psnr2(a):
         return 10 * np.log10(255.0 ** 2 / max(1e-6, float(((a.astype(np.float32) - nette.astype(np.float32)) ** 2).mean())))
+    from app import journal
+    journal.ecrire = lambda *a, **k: print("journal :", *a)          # l'erreur éventuelle de NAFNet, lisible dans l'essai
     t = time.time()
     r, meth = AI.deflouter(np.dstack([floue, alpha]), 1.0)
     duree = time.time() - t
