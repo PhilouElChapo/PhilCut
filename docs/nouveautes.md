@@ -4,16 +4,16 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.79 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.80 (comprend tout ce qui est sorti depuis la 0.4.4)
 
-### 1.4.79 (1.4.78 corrigee : FFmpeg ancien sous Linux ; effets qui suivent un objet, mise au point, recherche dans les rushes, camera, vitesse)
+### 1.4.80 (effets qui suivent un objet, mise au point, recherche dans les rushes, camera, vitesse)
 - Clic droit sur un plan video › « Effet sur un objet qui bouge » : un clic sur l'objet, il est suivi (SAM 2, sur ce poste) ; flou, pixels, noir et blanc, eclaircir, assombrir, couleurs vives, tons chauds ou froids, cacher : sur l'objet ou autour. « Voir sur cette image » avant d'appliquer, puis « Remplacer le plan » (Annuler pour revenir).
 - « Mise au point apres coup » : un clic sur ce qui doit etre net, le reste se floute selon la distance (modele Profondeur). Deux clics a deux moments : bascule de point.
 - Outil « Chercher dans les rushes » (Assistant) : un mot dit (paroles lues par Whisper, gratuit) ou une chose vue (images decrites par l'IA cloud, cout affiche) ; les instants trouves avec leur image, un clic y va ou pose le passage dans le montage.
 - Effet « Mouvement de camera » : zoom cinema, recul, travelling, panoramique, diagonale, avec une courbe douce, reguliere, qui accelere ou qui freine.
 - Effets IA › Video : relief 2,5D (travelling lateral, la camera monte, recule, petite orbite, effet vertigo) grace a la carte de profondeur.
 - Vitesse : courbes de vitesse (heros, bullet, montage, saut, entree et sortie flash, personnalisee en 5 points) ; la duree obtenue est affichee, la suite du montage suit.
-- Barre du bas selon le plan choisi : couper, vitesse, camera, effets, sur un objet, mise au point, effacer, cadrage, stabiliser, supprimer (relief et atelier image pour une photo, atelier son pour un son).
+- Barre d'outils de la timeline selon le plan choisi (sur la ligne des outils, a droite) : couper, vitesse, camera, effets, sur un objet, mise au point, effacer, cadrage, stabiliser, supprimer (relief et atelier image pour une photo, atelier son pour un son).
 - Effet « Masque par couleur » : garder une seule couleur (le reste en noir et blanc), l'enlever, changer sa teinte ou la renforcer ; la pipette du selecteur prend une couleur a l'ecran.
 - Effet « Retouche de peau » : seules les zones couleur peau sont lissees, le grain est garde.
 - Nettete : methode adaptative sans halo (par defaut), details fins ou classique.

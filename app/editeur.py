@@ -840,20 +840,21 @@ class Editeur(QWidget):
         self.info_tl = QLabel("")
         self.info_tl.setStyleSheet(f"color:{theme.COULEURS['texte2']}")
         barre_tl.addSpacing(10)
-        barre_tl.addWidget(self.info_tl, 1)
-        vb.addLayout(barre_tl)
-        vb.addWidget(self.timeline, 1)
-        # 1.4.78 : barre d'outils du bas selon ce qui est choisi (façon CapCut) : les gestes utiles pour ce plan, sans menu
+        # 1.4.78 : barre d'outils de la timeline selon ce qui est choisi (façon CapCut, sur la ligne des outils pour ne rien prendre en hauteur) : les gestes utiles pour ce plan, sans menu
         self.barre_ctx = QWidget()
         self.barre_ctx.setObjectName("barre_ctx")
-        self.barre_ctx.setStyleSheet("#barre_ctx{border-top:1px solid rgba(128,128,128,0.35)}"
+        self.barre_ctx.setStyleSheet("#barre_ctx{border-left:1px solid rgba(128,128,128,0.35)}"
                                      "#barre_ctx QToolButton{padding:3px 9px;border-radius:9px}"
                                      "#barre_ctx QToolButton:hover{background:rgba(120,140,255,0.22)}")
         self._lay_ctx = QHBoxLayout(self.barre_ctx)
-        self._lay_ctx.setContentsMargins(4, 2, 4, 2)
+        self._lay_ctx.setContentsMargins(4, 0, 4, 0)
+        self.barre_ctx.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)   # ne force ni largeur ni hauteur
         self._lay_ctx.setSpacing(2)
-        vb.addWidget(self.barre_ctx)
+        barre_tl.addWidget(self.barre_ctx, 3)
         self.barre_ctx.hide()
+        barre_tl.addWidget(self.info_tl, 1)
+        vb.addLayout(barre_tl)
+        vb.addWidget(self.timeline, 1)
         self.split_v.addWidget(bas)
         self.split_v.setSizes([620, 260])
         # la part lecteur / timeline et les largeurs des volets sont mémorisées sur ce poste
