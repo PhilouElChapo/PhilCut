@@ -11101,5 +11101,10 @@
  "Pas de flux lisible pour ce titre.": "No playable stream for this title.",
  "Plan {n} : {p}": "Shot {n}: {p}",
  "Prendre l'action proposée": "Take the suggested action",
- "Vérification des images de départ (environ {p})": "Checking the start images (about {p})"
+ "Vérification des images de départ (environ {p})": "Checking the start images (about {p})",
+ "4. Couleur de voix (facultatif)": "4. Voice colour (optional)",
+ "Couleur de voix (choisie plus bas, proche mais pas identique)": "Voice colour (chosen below, close but not identical)",
+ "Couleur de voix prise de : {f}": "Voice colour taken from: {f}",
+ "Faire dire (parler, pas chanter) une nouvelle phrase avec la voix de ce plan (la vôtre, ou celle d'une personne d'accord)": "Have a new sentence said (spoken, not sung) with this shot's voice (yours, or that of a person who agrees)",
+ "Un enregistrement de votre voix, ou de celle d'une personne d'accord. Le moteur n'en prend qu'une couleur de timbre : la voix chantée sera proche, mais ce ne sera ni cette voix ni sa façon de chanter, et elle change à chaque création. Jamais la voix d'un chanteur ou d'une personne connue.": "A recording of your voice, or of a person who agrees. The engine only takes a colour of timbre from it: the sung voice will be close, but it will be neither this voice nor its way of singing, and it changes with each creation. Never the voice of a singer or a famous person."
 }

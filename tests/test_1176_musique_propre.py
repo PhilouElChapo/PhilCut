@@ -90,7 +90,7 @@ class TestVoixEtMenage(unittest.TestCase):
         d = DialogueFabriqueMusique(None, {})
         d.reference = "/tmp/ma_voix.wav"
         d._maj()
-        self.assertEqual(d.voix.currentData(), "__reference__", "la ligne Voix dit que la voix de référence est prise")
+        self.assertEqual(d.voix.currentData(), "__reference__", "la ligne Voix dit que la couleur de voix est prise")
         self.assertFalse(d.instrumental.isChecked(), "une voix de référence demande des paroles")
         self.assertFalse(d.voix.isEnabled())
         d.reference = None

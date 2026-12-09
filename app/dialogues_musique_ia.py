@@ -278,10 +278,12 @@ class DialogueFabriqueMusique(QDialog):
         vi.addWidget(self.boite_partir)
         vc.insertWidget(0, g)
         # --- voix de référence
-        g = QGroupBox(_("4. Voix de référence (facultatif)"))
+        g = QGroupBox(_("4. Couleur de voix (facultatif)"))
         vr = QVBoxLayout(g)
-        t = QLabel(_("Un enregistrement de votre voix, ou de celle d'une personne qui est d'accord : le moteur s'en sert comme timbre. "
-                     "Jamais la voix d'un chanteur ou d'une personne connue."))
+        # 1.4.72 (Philippe, 09/12 : « c'est trompeur ») : dire d'emblée ce que fait le moteur
+        t = QLabel(_("Un enregistrement de votre voix, ou de celle d'une personne d'accord. Le moteur n'en prend qu'une couleur de "
+                     "timbre : la voix chantée sera proche, mais ce ne sera ni cette voix ni sa façon de chanter, et elle change à "
+                     "chaque création. Jamais la voix d'un chanteur ou d'une personne connue."))
         t.setWordWrap(True)
         vr.addWidget(t)
         hr = QHBoxLayout()
@@ -521,7 +523,7 @@ class DialogueFabriqueMusique(QDialog):
         self.style_info.setVisible(bool(lignes))
         self.boite_partir.setEnabled(self.partir.isChecked())
         if self.reference:
-            self.ref_info.setText(_("Voix de référence : {f}", f=os.path.basename(self.reference)))
+            self.ref_info.setText(_("Couleur de voix prise de : {f}", f=os.path.basename(self.reference)))
         else:
             self.ref_info.setText(_("Aucune : le moteur choisit la voix décrite par la fiche."))
         self.b_sans_ref.setVisible(bool(self.reference))
@@ -531,7 +533,7 @@ class DialogueFabriqueMusique(QDialog):
         if self.reference:
             if k < 0:
                 self.voix.blockSignals(True)
-                self.voix.insertItem(0, _("Voix de référence (choisie plus bas)"), "__reference__")
+                self.voix.insertItem(0, _("Couleur de voix (choisie plus bas, proche mais pas identique)"), "__reference__")
                 self.voix.blockSignals(False)
                 k = 0
             if self.voix.currentIndex() != k:
@@ -575,7 +577,7 @@ class DialogueFabriqueMusique(QDialog):
         self._poser_voix_decrite(dict(c["voix_decrite"], fichier=c["nom"]))
         if c.get("reference"):
             self.reference = c["reference"]
-            self.ref_info.setText(_("Voix de référence : {f}", f=c["nom"]))
+            self.ref_info.setText(_("Couleur de voix prise de : {f}", f=c["nom"]))
             self.b_sans_ref.setVisible(True)
         self.info.setText(_("✓ Voix « {n} ».", n=c["nom"]))
 
@@ -1066,7 +1068,7 @@ class DialogueFabriqueMusique(QDialog):
             self._poser_voix_decrite({"fr": e["description"], "en": "", "fichier": e["nom"]})
         if f.get("voix_seule") and d.get("accord"):
             self.reference = f["voix_seule"]
-            self.ref_info.setText(_("Voix de référence : {f}", f=e["nom"]))
+            self.ref_info.setText(_("Couleur de voix prise de : {f}", f=e["nom"]))
         self.info.setText(_("✓ Voix « {n} » reprise de votre bibliothèque.", n=e["nom"]))
         self._maj()
 

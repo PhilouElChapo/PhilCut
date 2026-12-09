@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.71 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.72 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.72 (voix : dire ce qui se passe vraiment)
+- Fabrique musique : « Voix de reference » devient « Couleur de voix » ; l'aide dit d'emblee que le moteur n'en prend qu'une couleur de timbre (voix proche, ni cette voix ni sa facon de chanter, differente a chaque creation).
+- « Continuer avec cette voix… » : l'aide precise que la voix parle, elle ne chante pas.
 
 ### 1.4.71 (lecture en continu, plans IA plus surs)
 - Musique et videos en ligne : lecture en continu, sans telechargement (comme SmartTube). yt-dlp donne l'adresse du flux et ses en-tetes ; un petit relais sur ce poste (127.0.0.1) les presente au serveur et ne demande que ce qui est ecoute. On peut glisser le curseur. Si le flux est refuse, PhilCut copie le son pour l'ecoute, efface a la fermeture.

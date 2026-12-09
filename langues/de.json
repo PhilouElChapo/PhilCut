@@ -11092,5 +11092,10 @@
  "Pas de flux lisible pour ce titre.": "Kein abspielbarer Stream für diesen Titel.",
  "Plan {n} : {p}": "Einstellung {n}: {p}",
  "Prendre l'action proposée": "Vorgeschlagene Aktion übernehmen",
- "Vérification des images de départ (environ {p})": "Prüfung der Startbilder (etwa {p})"
+ "Vérification des images de départ (environ {p})": "Prüfung der Startbilder (etwa {p})",
+ "4. Couleur de voix (facultatif)": "4. Stimmfarbe (optional)",
+ "Couleur de voix (choisie plus bas, proche mais pas identique)": "Stimmfarbe (unten gewählt, ähnlich, aber nicht identisch)",
+ "Couleur de voix prise de : {f}": "Stimmfarbe übernommen von: {f}",
+ "Faire dire (parler, pas chanter) une nouvelle phrase avec la voix de ce plan (la vôtre, ou celle d'une personne d'accord)": "Einen neuen Satz mit der Stimme dieser Einstellung sagen lassen (gesprochen, nicht gesungen; Ihre oder die einer einverstandenen Person)",
+ "Un enregistrement de votre voix, ou de celle d'une personne d'accord. Le moteur n'en prend qu'une couleur de timbre : la voix chantée sera proche, mais ce ne sera ni cette voix ni sa façon de chanter, et elle change à chaque création. Jamais la voix d'un chanteur ou d'une personne connue.": "Eine Aufnahme Ihrer Stimme oder der einer einverstandenen Person. Die Engine übernimmt nur eine Klangfarbe: die gesungene Stimme wird ähnlich, aber weder diese Stimme noch ihre Art zu singen, und sie ändert sich bei jeder Erstellung. Nie die Stimme eines Sängers oder einer bekannten Person."
 }

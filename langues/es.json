@@ -11092,5 +11092,10 @@
  "Pas de flux lisible pour ce titre.": "No hay flujo legible para este título.",
  "Plan {n} : {p}": "Plano {n}: {p}",
  "Prendre l'action proposée": "Tomar la acción propuesta",
- "Vérification des images de départ (environ {p})": "Verificación de las imágenes de partida (unos {p})"
+ "Vérification des images de départ (environ {p})": "Verificación de las imágenes de partida (unos {p})",
+ "4. Couleur de voix (facultatif)": "4. Color de voz (opcional)",
+ "Couleur de voix (choisie plus bas, proche mais pas identique)": "Color de voz (elegido más abajo, parecido pero no idéntico)",
+ "Couleur de voix prise de : {f}": "Color de voz tomado de: {f}",
+ "Faire dire (parler, pas chanter) une nouvelle phrase avec la voix de ce plan (la vôtre, ou celle d'une personne d'accord)": "Hacer decir (hablado, no cantado) una nueva frase con la voz de este plano (la suya, o la de una persona de acuerdo)",
+ "Un enregistrement de votre voix, ou de celle d'une personne d'accord. Le moteur n'en prend qu'une couleur de timbre : la voix chantée sera proche, mais ce ne sera ni cette voix ni sa façon de chanter, et elle change à chaque création. Jamais la voix d'un chanteur ou d'une personne connue.": "Una grabación de su voz, o de una persona de acuerdo. El motor solo toma de ella un color de timbre: la voz cantada será parecida, pero no será ni esa voz ni su manera de cantar, y cambia en cada creación. Nunca la voz de un cantante o de una persona conocida."
 }

@@ -1912,7 +1912,7 @@ class Timeline(QGraphicsView):
                 a = m.addAction(_("Créer le clip du groupe d'après ce morceau…"), lambda: self.demande_menu.emit(clip["id"], "clip_groupe"))
                 a.setToolTip(_("PhilCut écoute le morceau, invente le groupe et découpe les plans sur les mesures"))
             a = m.addAction(_("Continuer avec cette voix…"), lambda: self.demande_menu.emit(clip["id"], "voix_suite"))
-            a.setToolTip(_("Faire dire une nouvelle phrase avec la voix de ce plan (la vôtre, ou celle d'une personne d'accord)"))
+            a.setToolTip(_("Faire dire (parler, pas chanter) une nouvelle phrase avec la voix de ce plan (la vôtre, ou celle d'une personne d'accord)"))
         m.addSeparator()
         m.addAction(_("Effets et transition sur tout le plan…"), lambda: self.demande_menu.emit(clip["id"], "effets"))
         if clip.get("effets"):
