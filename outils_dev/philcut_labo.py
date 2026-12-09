@@ -217,7 +217,7 @@ def lumiere(a):
                     import shutil
                     shutil.copyfile(src, cible)
         return d
-    tok = CLIPTokenizer(vocab_file=_fichier(r, "vocab"), merges_file=_fichier(r, "merges"))
+    tok = CLIPTokenizer(vocab_file=_fichier(r, "vocab"), merges_file=_fichier(r, "merges"), model_max_length=77)
     te = CLIPTextModel.from_pretrained(dossier("text_encoder", "te_config", "te",
                                                "model" if _fichier(r, "te").endswith(".safetensors") else "pytorch_model"))
     vae = AutoencoderKL.from_pretrained(dossier("vae", "vae_config", "vae", "diffusion_pytorch_model"))
