@@ -4,9 +4,9 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.80 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.81 (comprend tout ce qui est sorti depuis la 0.4.4)
 
-### 1.4.80 (effets qui suivent un objet, mise au point, recherche dans les rushes, camera, vitesse)
+### 1.4.81 (effets qui suivent un objet, mise au point, recherche dans les rushes, camera, vitesse)
 - Clic droit sur un plan video › « Effet sur un objet qui bouge » : un clic sur l'objet, il est suivi (SAM 2, sur ce poste) ; flou, pixels, noir et blanc, eclaircir, assombrir, couleurs vives, tons chauds ou froids, cacher : sur l'objet ou autour. « Voir sur cette image » avant d'appliquer, puis « Remplacer le plan » (Annuler pour revenir).
 - « Mise au point apres coup » : un clic sur ce qui doit etre net, le reste se floute selon la distance (modele Profondeur). Deux clics a deux moments : bascule de point.
 - Outil « Chercher dans les rushes » (Assistant) : un mot dit (paroles lues par Whisper, gratuit) ou une chose vue (images decrites par l'IA cloud, cout affiche) ; les instants trouves avec leur image, un clic y va ou pose le passage dans le montage.

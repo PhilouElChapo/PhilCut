@@ -240,12 +240,16 @@ TRANSFERTS_LOG = ("log", "arib-std-b67-log")
 
 
 def mesure_log(img_bgr):
-    """(noirs, blancs, saturation) d'une image : 1er et 99e centiles de luminosité, saturation moyenne (0..255)."""
+    """(noirs, blancs, saturation) d'une image : 1er et 99e centiles de luminosité, saturation moyenne (0..255).
+    Par histogramme (OpenCV) : très peu d'objets Python, car ce calcul tourne pendant l'import, hors de l'interface."""
     import cv2
-    import numpy as np
     g = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
-    s = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2HSV)[..., 1]
-    return float(np.percentile(g, 1)), float(np.percentile(g, 99)), float(s.mean())
+    h = cv2.calcHist([g], [0], None, [256], [0, 256]).ravel().cumsum()
+    n = float(h[-1]) or 1.0
+    noirs = float((h < 0.01 * n).sum())
+    blancs = float((h < 0.99 * n).sum())
+    s = float(cv2.mean(cv2.cvtColor(img_bgr, cv2.COLOR_BGR2HSV))[1])
+    return noirs, blancs, s
 
 
 def ressemble_log(noirs, blancs, saturation):
@@ -262,6 +266,9 @@ def mode_couleur(chemin, fiche):
         return "log"
     if fiche.get("genre") != "video":
         return ""
+    import gc
+    reprendre = gc.isenabled()
+    gc.disable()           # pas de ramasse-miettes dans ce fil (il ne doit jamais détruire d'objets Qt)
     try:
         import cv2
         import numpy as np
@@ -275,6 +282,9 @@ def mode_couleur(chemin, fiche):
         return "log" if votes >= 2 else ""
     except Exception:      # noqa: BLE001 : la mesure est un plus
         return ""
+    finally:
+        if reprendre:
+            gc.enable()
 
 
 def avertissement_mode(nom, mode):

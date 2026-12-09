@@ -852,6 +852,9 @@ class Editeur(QWidget):
         self._lay_ctx.setSpacing(2)
         barre_tl.addWidget(self.barre_ctx, 3)
         self.barre_ctx.hide()
+        self._minuterie_ctx = QTimer(self)                 # enfant de l'éditeur : disparaît avec lui (jamais d'appel orphelin)
+        self._minuterie_ctx.setSingleShot(True)
+        self._minuterie_ctx.timeout.connect(self._maj_barre_ctx_differee)
         barre_tl.addWidget(self.info_tl, 1)
         vb.addLayout(barre_tl)
         vb.addWidget(self.timeline, 1)
@@ -1406,10 +1409,10 @@ class Editeur(QWidget):
 
     def _selection(self, ids):
         self.inspecteur.montrer_selection(ids)
-        self._ids_ctx = list(ids or [])                    # barre du bas : refaite après coup, hors du signal en cours
-        if not getattr(self, "_ctx_prevu", False):
-            self._ctx_prevu = True
-            QTimer.singleShot(0, self._maj_barre_ctx_differee)
+        self._ids_ctx = list(ids or [])                    # barre des outils : refaite après coup, hors du signal en cours
+        m = getattr(self, "_minuterie_ctx", None)
+        if m is not None:
+            m.start(0)
         # 1.4.62 : le plan vidéo choisi a son cadre dans l'aperçu (déplacer, taille, rotation)
         cs = [self.projet.clip(i) for i in ids or []]
         cs = [c for c in cs if c and c["piste"].startswith("video")]
@@ -1455,7 +1458,6 @@ class Editeur(QWidget):
         return com + [(_("Supprimer"), _("Retirer le plan"), lambda: self.outil("supprimer"))]
 
     def _maj_barre_ctx_differee(self):
-        self._ctx_prevu = False
         try:
             self._maj_barre_ctx(getattr(self, "_ids_ctx", []))
         except (RuntimeError, Exception):      # noqa: BLE001 : la barre est un raccourci, jamais bloquante
