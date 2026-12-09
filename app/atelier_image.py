@@ -355,7 +355,8 @@ def harmoniser_local(fond, calque, cx, cy, echelle=1.0, angle=0.0, force=0.8, om
 
 
 def _scunet(rgb01, s, tuile=512, marge=32):
-    """SCUNet (ONNX, entrée [1, 3, H, W] en 0..1, H et W multiples de 8) par tuiles qui se chevauchent."""
+    """SCUNet (ONNX, entrée [1, 3, H, W] en 0..1) par tuiles qui se chevauchent ; chaque tuile est complétée (miroir) à un
+    multiple de 64 : les fenêtres du Swin ne passent pas autrement (essai réel du 09/12 : « Reshape » refusé à 8)."""
     H, W = rgb01.shape[:2]
     nom_e, nom_s = s.get_inputs()[0].name, s.get_outputs()[0].name
     out = np.zeros_like(rgb01)
@@ -366,7 +367,7 @@ def _scunet(rgb01, s, tuile=512, marge=32):
             ya, xa = max(0, y - marge), max(0, x - marge)
             yb, xb = min(H, y + pas + marge), min(W, x + pas + marge)
             t = rgb01[ya:yb, xa:xb]
-            ph, pw = (-t.shape[0]) % 8, (-t.shape[1]) % 8
+            ph, pw = (-t.shape[0]) % 64, (-t.shape[1]) % 64
             tp = np.pad(t, ((0, ph), (0, pw), (0, 0)), mode="reflect") if (ph or pw) else t
             r = s.run([nom_s], {nom_e: tp.transpose(2, 0, 1)[None].astype(np.float32)})[0][0].transpose(1, 2, 0)
             r = r[:t.shape[0], :t.shape[1]]

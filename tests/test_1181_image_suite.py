@@ -168,7 +168,7 @@ class Fonctions(unittest.TestCase):
 
             def run(self, noms, d):
                 x = d["image"]
-                assert x.shape[2] % 8 == 0 and x.shape[3] % 8 == 0
+                assert x.shape[2] % 64 == 0 and x.shape[3] % 64 == 0
                 return [x]
         a = np.random.default_rng(3).random((700, 1100, 3)).astype(np.float32)
         r = AI._scunet(a, S())
