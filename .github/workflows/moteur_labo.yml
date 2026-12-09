@@ -1,0 +1,82 @@
+# 1.4.73 : moteur « Labo sur ce poste » (Seed-VC pour chanter avec sa voix, IC-Light pour refaire la lumière d'un objet).
+# Petit complément du moteur « levres » (même Python portable, même PyTorch CUDA 12.1) : code de Seed-VC, torchaudio pour
+# Windows, munch, deux fichiers de descript-audio-codec, outils_dev/philcut_labo.py. Essai réel sur le processeur (mêmes
+# versions de bibliothèques que le moteur « levres ») puis, s'il réussit, publication dans la release « moteurs-ia ».
+name: Moteur labo
+
+on:
+  push:
+    paths:
+      - .github/workflows/moteur_labo.yml
+      - outils_dev/philcut_labo.py
+      - outils_dev/moteur_labo.py
+      - outils_dev/essai_labo.py
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10.11"
+      - name: Place sur le disque
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Code de Seed-VC et roues
+        run: |
+          git clone -q https://github.com/Plachtaa/seed-vc.git seedvc
+          git -C seedvc checkout -q 51383ef
+          pip download -q --no-deps -d roues_communes "munch==4.0.0" "descript-audio-codec==1.0.0"
+          pip download -q --no-deps -d roues_windows "torchaudio==2.5.1" --index-url https://download.pytorch.org/whl/cu121 \
+            --platform win_amd64 --python-version 3.10 --only-binary=:all:
+          ls roues_communes roues_windows
+          python outils_dev/moteur_labo.py assembler seedvc roues_communes moteur_essai
+          python outils_dev/moteur_labo.py assembler seedvc roues_communes,roues_windows moteur
+      - name: Bibliothèques (versions du moteur levres, PyTorch processeur)
+        run: |
+          pip install -q "torch==2.5.1" "torchaudio==2.5.1" --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "numpy==1.26.4" "diffusers==0.32.2" "transformers==4.48.0" "accelerate==0.26.1" "einops==0.7.0" \
+            "librosa==0.10.1" "huggingface-hub==0.30.2" "omegaconf==2.3.0" scipy soundfile pyyaml pillow safetensors tqdm matplotlib
+          pip list | grep -i -E "torch|diffusers|transformers|librosa"
+      - name: Catalogue (fichiers des modèles)
+        run: python outils_dev/moteur_labo.py catalogue dist
+      - name: Essai réel
+        run: python outils_dev/essai_labo.py moteur_essai dist/labo.json modeles essai_labo seedvc/examples
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: essai-labo
+          path: essai_labo/*
+      - name: Archive
+        run: |
+          (cd moteur && zip -qr ../dist/philcut-labo-windows-x64.zip .)
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moteur-labo
+          path: dist/*
+
+  publication:
+    needs: essai
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: moteur-labo
+          path: dist
+      - name: Catalogue et publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download moteurs-ia -p moteurs-creatifs.json -D dist --clobber
+          python outils_dev/moteur_labo.py fusion dist
+          gh release upload moteurs-ia dist/philcut-labo-windows-x64.zip --clobber
+          gh release upload moteurs-ia dist/moteurs-creatifs.json --clobber

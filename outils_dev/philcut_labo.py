@@ -1,0 +1,398 @@
+"""Moteur « Labo sur ce poste » (1.4.73) : lancé par PhilCut avec le Python portable du moteur « levres ».
+
+  python philcut_labo.py --verifier
+  python philcut_labo.py voix --source chant.wav --reference ma_voix.wav --sortie sortie.wav
+         --modele role=chemin … [--pas 30] [--ressemblance 0.7] [--demi-tons 0]
+  python philcut_labo.py lumiere --image objet.png --sortie sortie.png --modele role=chemin …
+         [--direction gauche|droite|haut|bas|aucune] [--consigne "warm sunset light"] [--pas 25] [--graine 12345]
+
+- voix : conversion de voix chantée (Seed-VC, GPL-3.0, modèle « f0 44 kHz » fait pour le chant). La mélodie et les paroles
+  de la source sont gardées, le timbre devient celui de la référence. « ressemblance » = force du guidage vers la voix de
+  référence (inference_cfg_rate de Seed-VC, 0 à 1) ; « demi-tons » décale la hauteur (0 ou ±12 pour rester dans la tonalité).
+- lumiere : IC-Light (lllyasviel, Apache 2.0, modèle « fc ») sur Stable Diffusion 1.5 Realistic Vision 5.1 : refait la
+  lumière d'un objet détouré (PNG avec transparence) selon une direction et une phrase ; le contour d'origine est gardé.
+
+Tous les modèles sont des fichiers déjà téléchargés par PhilCut (Préférences › IA locale) : rien n'est téléchargé ici.
+Progression sur la sortie : « PHILCUT 0.250 texte » ; erreur : « PHILCUT_ERREUR texte ».
+"""
+import argparse, importlib.util, json, math, os, sys, time, types
+
+ICI = os.path.dirname(os.path.abspath(__file__))
+for d in (os.path.join(ICI, "site"), os.path.join(ICI, "seedvc")):
+    if os.path.isdir(d) and d not in sys.path:
+        sys.path.insert(0, d)
+os.environ.setdefault("HF_HUB_OFFLINE", "1")
+os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
+
+
+def dire(f, texte=""):
+    print(f"PHILCUT {max(0.0, min(1.0, f)):.3f} {texte}", flush=True)
+
+
+def erreur(texte):
+    print(f"PHILCUT_ERREUR {texte}", flush=True)
+
+
+def roles(liste):
+    r = {}
+    for x in liste or []:
+        k, _, v = x.partition("=")
+        r[k.strip()] = v.strip()
+    return r
+
+
+def _fichier(r, role):
+    p = r.get(role, "")
+    if not p or not os.path.isfile(p):
+        raise FileNotFoundError(f"modèle « {role} » introuvable : {p or '(non donné)'}")
+    return p
+
+
+def _dac_sans_audiotools():
+    """Seed-VC n'utilise de descript-audio-codec que VectorQuantize : on charge ces deux fichiers seuls (le paquet complet
+    tire audiotools et des dizaines d'autres bibliothèques)."""
+    if "dac.nn.quantize" in sys.modules:
+        return
+    racine = os.path.join(ICI, "site", "dac_min")
+    if not os.path.isdir(racine):
+        import dac.nn.quantize  # noqa: F401  (paquet complet installé : essai sous Linux)
+        return
+    dac = types.ModuleType("dac")
+    dac.__path__ = []
+    nn = types.ModuleType("dac.nn")
+    nn.__path__ = []
+    sys.modules["dac"], sys.modules["dac.nn"] = dac, nn
+    for nom in ("layers", "quantize"):
+        spec = importlib.util.spec_from_file_location(f"dac.nn.{nom}", os.path.join(racine, f"{nom}.py"))
+        m = importlib.util.module_from_spec(spec)
+        sys.modules[f"dac.nn.{nom}"] = m
+        spec.loader.exec_module(m)
+        setattr(nn, nom, m)
+
+
+def _appareil():
+    import torch
+    return torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
+
+
+# ---------------------------------------------------------------------------------------------------------------- voix
+
+def voix(a):
+    import torch
+    _dac_sans_audiotools()
+    r = roles(a.modele)
+    dire(0.02, "Chargement de la conversion de voix…")
+    cwd = os.getcwd()
+    os.chdir(os.path.join(ICI, "seedvc"))           # Seed-VC lit quelques fichiers par chemin relatif
+    try:
+        import inference as I
+    finally:
+        os.chdir(cwd)
+    import yaml
+    from modules.commons import recursive_munch, build_model, load_checkpoint
+
+    def charger(args):
+        I.fp16 = bool(args.fp16) and I.device.type == "cuda"
+        config = yaml.safe_load(open(_fichier(r, "dit_config"), encoding="utf-8"))
+        mp = recursive_munch(config["model_params"])
+        mp.dit_type = "DiT"
+        model = build_model(mp, stage="DiT")
+        model, _, _, _ = load_checkpoint(model, None, _fichier(r, "dit"), load_only_params=True, ignore_modules=[],
+                                         is_distributed=False)
+        for k in model:
+            model[k].eval()
+            model[k].to(I.device)
+        model.cfm.estimator.setup_caches(max_batch_size=1, max_seq_length=8192)
+        dire(0.12, "Hauteur des notes…")
+        from modules.rmvpe import RMVPE
+        f0 = RMVPE(_fichier(r, "rmvpe"), is_half=False, device=I.device)
+        from modules.campplus.DTDNN import CAMPPlus
+        camp = CAMPPlus(feat_dim=80, embedding_size=192)
+        camp.load_state_dict(torch.load(_fichier(r, "campplus"), map_location="cpu"))
+        camp.eval().to(I.device)
+        dire(0.18, "Voix de synthèse (BigVGAN)…")
+        from modules.bigvgan import bigvgan
+        from modules.bigvgan.env import AttrDict
+        h = AttrDict(json.load(open(_fichier(r, "bigvgan_config"), encoding="utf-8")))
+        voc = bigvgan.BigVGAN(h, use_cuda_kernel=False)
+        etat = torch.load(_fichier(r, "bigvgan"), map_location="cpu")
+        voc.load_state_dict(etat.get("generator", etat))
+        voc.remove_weight_norm()
+        voc = voc.eval().to(I.device)
+        dire(0.24, "Ecoute des paroles (Whisper)…")
+        from transformers import WhisperConfig, WhisperModel, WhisperFeatureExtractor
+        from safetensors.torch import load_file
+        wm = WhisperModel(WhisperConfig.from_json_file(_fichier(r, "whisper_config")))
+        sd = load_file(_fichier(r, "whisper"))
+        sd = {(k[6:] if k.startswith("model.") else k): v for k, v in sd.items() if not k.startswith("proj_out")}
+        manque = [k for k in wm.load_state_dict(sd, strict=False).missing_keys if k.startswith("encoder.")]
+        if manque:
+            raise RuntimeError(f"Whisper : poids manquants ({', '.join(manque[:3])}…)")
+        wm = wm.to(I.device, dtype=torch.float16 if I.device.type == "cuda" else torch.float32)
+        del wm.decoder
+        fe = WhisperFeatureExtractor.from_json_file(_fichier(r, "whisper_pre"))
+
+        def semantic_fn(w16):
+            e = fe([w16.squeeze(0).cpu().numpy()], return_tensors="pt", return_attention_mask=True)
+            x = wm._mask_input_features(e.input_features, attention_mask=e.attention_mask).to(I.device)
+            with torch.no_grad():
+                o = wm.encoder(x.to(wm.encoder.dtype), head_mask=None, output_attentions=False, output_hidden_states=False,
+                               return_dict=True)
+            s = o.last_hidden_state.to(torch.float32)
+            return s[:, :w16.size(-1) // 320 + 1]
+
+        sp = config["preprocess_params"]["spect_params"]
+        sr = config["preprocess_params"]["sr"]
+        mel_args = {"n_fft": sp["n_fft"], "win_size": sp["win_length"], "hop_size": sp["hop_length"], "num_mels": sp["n_mels"],
+                    "sampling_rate": sr, "fmin": sp.get("fmin", 0),
+                    "fmax": None if sp.get("fmax", "None") == "None" else 8000, "center": False}
+        from modules.audio import mel_spectrogram
+        # progression : un pas par morceau calculé (Seed-VC découpe la source en fenêtres de quelques secondes)
+        import librosa
+        duree = librosa.get_duration(path=a.source)
+        dref = min(25.0, librosa.get_duration(path=a.reference))
+        fen = max(1, int(sr // 512 * 30 - dref * sr / 512) - 16)
+        total = max(1, math.ceil(duree * sr / 512 / fen))
+        compte = [0]
+        inf = model.cfm.inference
+
+        def suivi(*x, **k):
+            compte[0] += 1
+            dire(0.3 + 0.65 * min(1.0, (compte[0] - 0.5) / total), f"Voix : morceau {compte[0]} sur {total}…")
+            return inf(*x, **k)
+        model.cfm.inference = suivi
+        dire(0.3, "Conversion…")
+        return model, semantic_fn, f0.infer_from_audio, voc, camp, (lambda x: mel_spectrogram(x, **mel_args)), mel_args
+
+    I.load_models = charger
+    sortie_dir = os.path.join(os.path.dirname(os.path.abspath(a.sortie)) or ".", f"labo_{os.getpid()}")
+    args = argparse.Namespace(source=a.source, target=a.reference, output=sortie_dir, diffusion_steps=int(a.pas),
+                              length_adjust=1.0, inference_cfg_rate=float(a.ressemblance), f0_condition=True,
+                              auto_f0_adjust=False, semi_tone_shift=int(a.demi_tons), checkpoint=None, config=None, fp16=True)
+    I.main(args)
+    faits = [os.path.join(sortie_dir, f) for f in os.listdir(sortie_dir) if f.endswith(".wav")]
+    if not faits:
+        raise RuntimeError("aucun fichier produit")
+    os.replace(faits[0], a.sortie)
+    for f in os.listdir(sortie_dir):
+        os.remove(os.path.join(sortie_dir, f))
+    os.rmdir(sortie_dir)
+    dire(1.0, "Voix convertie")
+    return True
+
+
+# ------------------------------------------------------------------------------------------------------------- lumière
+
+DIRECTIONS = {"gauche": "LEFT", "droite": "RIGHT", "haut": "TOP", "bas": "BOTTOM", "aucune": "NONE"}
+
+
+def lumiere(a):
+    import numpy as np
+    import torch
+    from PIL import Image
+    import safetensors.torch as sf
+    from diffusers import (AutoencoderKL, UNet2DConditionModel, DPMSolverMultistepScheduler, StableDiffusionPipeline,
+                           StableDiffusionImg2ImgPipeline)
+    from transformers import CLIPTextModel, CLIPTokenizer
+    r = roles(a.modele)
+    dev = _appareil()
+    gpu = dev.type == "cuda"
+    dire(0.02, "Chargement de Stable Diffusion…")
+
+    def dossier(nom, role_cfg, role_poids, canon):
+        """Dossier au format diffusers / transformers (liens vers les fichiers téléchargés, faits une fois) : from_pretrained
+        y convertit au besoin les anciens noms de poids, ce qu'un simple load_state_dict ne fait pas."""
+        poids = _fichier(r, role_poids)
+        d = os.path.join(os.path.dirname(poids), "_dossiers", nom)
+        os.makedirs(d, exist_ok=True)
+        ext = ".safetensors" if poids.endswith(".safetensors") else ".bin"
+        for src, dst in ((_fichier(r, role_cfg), "config.json"), (poids, canon + ext)):
+            cible = os.path.join(d, dst)
+            if not (os.path.exists(cible) and os.path.getsize(cible) == os.path.getsize(src)):
+                if os.path.exists(cible):
+                    os.remove(cible)
+                try:
+                    os.link(src, cible)
+                except OSError:
+                    import shutil
+                    shutil.copyfile(src, cible)
+        return d
+    tok = CLIPTokenizer(vocab_file=_fichier(r, "vocab"), merges_file=_fichier(r, "merges"))
+    te = CLIPTextModel.from_pretrained(dossier("text_encoder", "te_config", "te",
+                                               "model" if _fichier(r, "te").endswith(".safetensors") else "pytorch_model"))
+    vae = AutoencoderKL.from_pretrained(dossier("vae", "vae_config", "vae", "diffusion_pytorch_model"))
+    unet = UNet2DConditionModel.from_pretrained(dossier("unet", "unet_config", "unet", "diffusion_pytorch_model"))
+    dire(0.15, "Chargement d'IC-Light…")
+    with torch.no_grad():
+        c = torch.nn.Conv2d(8, unet.conv_in.out_channels, unet.conv_in.kernel_size, unet.conv_in.stride, unet.conv_in.padding)
+        c.weight.zero_()
+        c.weight[:, :4, :, :].copy_(unet.conv_in.weight)
+        c.bias = unet.conv_in.bias
+        unet.conv_in = c
+    origine = unet.forward
+
+    def accroche(sample, timestep, encoder_hidden_states, **kw):
+        cc = kw["cross_attention_kwargs"]["concat_conds"].to(sample)
+        cc = torch.cat([cc] * (sample.shape[0] // cc.shape[0]), dim=0)
+        kw["cross_attention_kwargs"] = {}
+        return origine(torch.cat([sample, cc], dim=1), timestep, encoder_hidden_states, **kw)
+    unet.forward = accroche
+    dec = sf.load_file(_fichier(r, "iclight"))
+    base = unet.state_dict()
+    unet.load_state_dict({k: base[k] + dec[k] for k in base}, strict=True)
+    del dec, base
+    t16 = torch.float16 if gpu else torch.float32
+    te = te.to(dev, dtype=t16)
+    vae = vae.to(dev, dtype=torch.bfloat16 if gpu else torch.float32)
+    unet = unet.to(dev, dtype=t16)
+    try:
+        from diffusers.models.attention_processor import AttnProcessor2_0
+        unet.set_attn_processor(AttnProcessor2_0())
+        vae.set_attn_processor(AttnProcessor2_0())
+    except Exception:       # noqa: BLE001
+        pass
+    sched = DPMSolverMultistepScheduler(num_train_timesteps=1000, beta_start=0.00085, beta_end=0.012,
+                                        algorithm_type="sde-dpmsolver++", use_karras_sigmas=True, steps_offset=1)
+    kw = dict(vae=vae, text_encoder=te, tokenizer=tok, unet=unet, scheduler=sched, safety_checker=None,
+              requires_safety_checker=False, feature_extractor=None, image_encoder=None)
+    t2i, i2i = StableDiffusionPipeline(**kw), StableDiffusionImg2ImgPipeline(**kw)
+
+    @torch.inference_mode()
+    def coder(txt):
+        n, morceau = tok.model_max_length, tok.model_max_length - 2
+        ids = tok(txt, truncation=False, add_special_tokens=False)["input_ids"]
+        blocs = [[tok.bos_token_id] + ids[i:i + morceau] + [tok.eos_token_id] for i in range(0, len(ids), morceau)] or \
+                [[tok.bos_token_id, tok.eos_token_id]]
+        blocs = [b[:n] if len(b) >= n else b + [tok.eos_token_id] * (n - len(b)) for b in blocs]
+        return te(torch.tensor(blocs).to(dev, dtype=torch.int64)).last_hidden_state
+
+    @torch.inference_mode()
+    def paire(p, n):
+        c, u = coder(p), coder(n)
+        m = max(len(c), len(u))
+        c = torch.cat([c] * int(math.ceil(m / len(c))), 0)[:m]
+        u = torch.cat([u] * int(math.ceil(m / len(u))), 0)[:m]
+        return torch.cat([x[None] for x in c], 1), torch.cat([x[None] for x in u], 1)
+
+    def vers_t(imgs):
+        return torch.from_numpy(np.stack(imgs, 0)).float().div(127.0).sub(1.0).movedim(-1, 1)
+
+    def vers_np(x):
+        return [(y.movedim(0, -1) * 127.5 + 127.5).detach().float().cpu().numpy().clip(0, 255).astype(np.uint8) for y in x]
+
+    def taille(img, w, h):
+        return np.array(Image.fromarray(img).resize((w, h), Image.LANCZOS))
+
+    src = Image.open(a.image).convert("RGBA")
+    W0, H0 = src.size
+    rgba = np.array(src).astype(np.float32)
+    alpha = rgba[..., 3:4] / 255.0
+    fg_plein = (127 + (rgba[..., :3] - 127) * alpha).clip(0, 255).astype(np.uint8)   # l'objet sur gris neutre, comme IC-Light
+    k = math.sqrt(float(a.cote) ** 2 / float(W0 * H0))
+    W, H = max(256, int(round(W0 * k / 64)) * 64), max(256, int(round(H0 * k / 64)) * 64)
+    fg = taille(fg_plein, W, H)
+    pas = int(a.pas)
+    fait = [0]
+    total = [1]
+
+    def etape(pipe, i, t, cb):
+        fait[0] += 1
+        dire(0.25 + 0.7 * min(1.0, fait[0] / total[0]), "Lumière : calcul…")
+        return cb
+    lo, hi_den, hi_ech = 0.9, 0.5, 1.5
+    d = DIRECTIONS.get(a.direction, "LEFT")
+    total[0] = (pas if d == "NONE" else int(round(pas / lo * lo))) + int(round(pas / hi_den * hi_den))
+    gen = torch.Generator(device=dev).manual_seed(int(a.graine))
+    with torch.inference_mode():
+        cc = vae.encode(vers_t([fg]).to(vae.device, dtype=vae.dtype)).latent_dist.mode() * vae.config.scaling_factor
+        c, u = paire((a.consigne or "natural lighting") + ", best quality",
+                     "lowres, bad anatomy, bad hands, cropped, worst quality")
+        commun = dict(prompt_embeds=c, negative_prompt_embeds=u, width=W, height=H, generator=gen, output_type="latent",
+                      guidance_scale=2.0, cross_attention_kwargs={"concat_conds": cc}, callback_on_step_end=etape)
+        if d == "NONE":
+            lat = t2i(num_inference_steps=pas, **commun).images
+        else:
+            g = np.linspace(255, 0, W) if d == "LEFT" else np.linspace(0, 255, W) if d == "RIGHT" else None
+            if g is not None:
+                fond = np.tile(g, (H, 1))
+            else:
+                g = np.linspace(255, 0, H) if d == "TOP" else np.linspace(0, 255, H)
+                fond = np.tile(g[:, None], (1, W))
+            fond = np.stack((fond,) * 3, -1).astype(np.uint8)
+            bl = vae.encode(vers_t([fond]).to(vae.device, dtype=vae.dtype)).latent_dist.mode() * vae.config.scaling_factor
+            lat = i2i(image=bl, strength=lo, num_inference_steps=int(round(pas / lo)), **commun).images
+        lat = lat.to(vae.dtype) / vae.config.scaling_factor
+        px = vers_np(vae.decode(lat).sample)
+        W2, H2 = int(round(W * hi_ech / 64.0) * 64), int(round(H * hi_ech / 64.0) * 64)
+        px = [taille(p, W2, H2) for p in px]
+        lat = vae.encode(vers_t(px).to(vae.device, dtype=vae.dtype)).latent_dist.mode() * vae.config.scaling_factor
+        lat = lat.to(unet.device, dtype=unet.dtype)
+        fg2 = taille(fg_plein, W2, H2)
+        cc2 = vae.encode(vers_t([fg2]).to(vae.device, dtype=vae.dtype)).latent_dist.mode() * vae.config.scaling_factor
+        commun.update(width=W2, height=H2, cross_attention_kwargs={"concat_conds": cc2})
+        lat = i2i(image=lat, strength=hi_den, num_inference_steps=int(round(pas / hi_den)), **commun).images
+        lat = lat.to(vae.dtype) / vae.config.scaling_factor
+        res = vers_np(vae.decode(lat).sample)[0]
+    res = taille(res, W0, H0)
+    sortie = np.concatenate([res, rgba[..., 3:4].astype(np.uint8)], -1)     # le contour d'origine est gardé
+    Image.fromarray(sortie, "RGBA").save(a.sortie)
+    dire(1.0, "Lumière refaite")
+    return True
+
+
+def verifier():
+    import torch, torchaudio, librosa, yaml, munch, einops, diffusers, transformers, safetensors  # noqa: F401
+    _dac_sans_audiotools()
+    sys.path.insert(0, os.path.join(ICI, "seedvc"))
+    from modules.commons import build_model  # noqa: F401
+    from modules.rmvpe import RMVPE  # noqa: F401
+    from modules.bigvgan import bigvgan  # noqa: F401
+    from modules.campplus.DTDNN import CAMPPlus  # noqa: F401
+    from modules.length_regulator import InterpolateRegulator  # noqa: F401
+    print("torch", torch.__version__, "torchaudio", torchaudio.__version__, "diffusers", diffusers.__version__,
+          "transformers", transformers.__version__, "cuda", torch.cuda.is_available())
+    print("PHILCUT 1.000 vérifié", flush=True)
+    return True
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser()
+    p.add_argument("quoi", nargs="?", default="")
+    p.add_argument("--verifier", action="store_true")
+    p.add_argument("--modele", action="append", default=[])
+    p.add_argument("--source")
+    p.add_argument("--reference")
+    p.add_argument("--image")
+    p.add_argument("--sortie")
+    p.add_argument("--pas", type=int, default=0)
+    p.add_argument("--ressemblance", type=float, default=0.7)
+    p.add_argument("--demi-tons", dest="demi_tons", type=int, default=0)
+    p.add_argument("--direction", default="gauche")
+    p.add_argument("--consigne", default="")
+    p.add_argument("--graine", type=int, default=12345)
+    p.add_argument("--cote", type=int, default=640)
+    a = p.parse_args(argv)
+    t = time.time()
+    try:
+        if a.verifier:
+            verifier()
+        elif a.quoi == "voix":
+            a.pas = a.pas or 30
+            voix(a)
+        elif a.quoi == "lumiere":
+            a.pas = a.pas or 25
+            lumiere(a)
+        else:
+            erreur("commande inconnue")
+            return 2
+    except Exception as e:      # noqa: BLE001
+        import traceback
+        traceback.print_exc()
+        erreur(f"{type(e).__name__} : {e}")
+        return 1
+    print(f"durée {time.time() - t:.1f} s", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
