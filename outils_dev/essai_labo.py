@@ -76,6 +76,7 @@ def essai_lumiere(moteur, labo, modeles, sortie):
 
 
 def main(moteur, labo, modeles, sortie, exemples):
+    moteur, labo, modeles, sortie, exemples = (os.path.abspath(x) for x in (moteur, labo, modeles, sortie, exemples))
     os.makedirs(sortie, exist_ok=True)
     lancer(moteur, ["--verifier"])
     essai_voix(moteur, labo, modeles, sortie, exemples)
