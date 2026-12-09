@@ -101,8 +101,9 @@ def main():
     from PySide6.QtWidgets import QApplication
     QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
     app = QApplication(sys.argv)
-    from app.widgets import installer_infobulles
+    from app.widgets import installer_infobulles, installer_menus_au_survol
     installer_infobulles(app)
+    installer_menus_au_survol(app)                # 1.4.75 : les boutons-menus s'ouvrent au survol
     app.setApplicationName("PhilCut")
     app.setOrganizationName("PhilouElChapo")
     from app.config import VERSION

@@ -4,7 +4,14 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.74 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.75 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.75 (images : avant / apres, harmoniser, debruiter ; interface)
+- Atelier image : « Avant / apres » en bas : l'image d'origine (ou l'etape d'avant) d'un cote d'une barre a glisser, gauche | droite ou haut | bas, ou en bascule d'un clic.
+- Objets : « Harmoniser (IC-Light, sur ce poste) » : l'objet pose reprend la lumiere du decor qui l'entoure, avec une ombre de contact (complement d'environ 1,7 Go du modele « Refaire la lumiere », demande au premier usage). L'ancien devient « Harmoniser vite (couleurs et ombre) ». Nouveau : « Fusionner les objets dans l'image ».
+- Effacer : « Avec son ombre et son reflet » pour l'effacement en cloud (ombre portee, reflet dans l'eau ou une vitre, traces). « Debruiter » (force reglable, zone choisie ou toute l'image) : SCUNet sur ce poste (Preferences › IA locale, environ 70 Mo), sinon OpenCV.
+- Interface : barres de defilement bien plus visibles, onglets aux coins arrondis, boutons-menus (« Ajouter… » et autres) qui s'ouvrent au survol de la souris.
+
 
 ### 1.4.74 (effacer un objet dans une video, projecteur)
 - Menu d'un plan video : « Effacer un objet de ce plan… ». Un clic sur l'objet (clic droit : ce qui n'en fait pas partie), « Suivre l'objet » (SAM 2.1 le repere sur tout le passage, en rouge, a verifier au curseur), puis « Effacer » : Rapide (LaMa image par image, lisse dans le temps, pour un plan fixe) ou Soigne (MiniMax-Remover, meme quand la camera bouge ; poids sous licence non commerciale). On regarde, puis « Remplacer le plan » (Annuler pour revenir). 20 s au plus a la fois.

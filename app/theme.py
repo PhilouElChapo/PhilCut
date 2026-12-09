@@ -24,7 +24,7 @@ PALETTES = {
         "alterne": "%(alterne)s",
         "bord_bas": "#b9b9b9",
         "glissiere": "#c4c4c4",
-        "ascenseur": "#9a9a9a",
+        "ascenseur": "#6f6f78",
         "appui_fort": "#e0e0e0",
         "trait_fleche": "#616161",
     },
@@ -45,7 +45,7 @@ PALETTES = {
         "alterne": "#262626",
         "bord_bas": "#4a4a4a",
         "glissiere": "#4a4a4a",
-        "ascenseur": "#7c7c86",
+        "ascenseur": "#a9a9b6",
         "appui_fort": "#454545",
         "trait_fleche": "#a8a8a8",
     },
@@ -182,11 +182,11 @@ QTableCornerButton::section { background: %(surface)s; border: none; }
 /* ---------- onglets de dialogue */
 QTabWidget::pane { border: 1px solid %(bord_leger)s; border-radius: 6px; background: %(surface)s; top: -1px; }
 QTabBar::tab {
-    background: transparent; border: none; padding: 7px 14px; margin-right: 2px; color: %(texte2)s;
-    border-bottom: 3px solid transparent;
+    background: %(appui)s; border: 1px solid %(bord_leger)s; border-bottom: none; padding: 7px 14px; margin-right: 3px;
+    color: %(texte2)s; border-top-left-radius: 9px; border-top-right-radius: 9px;
 }
-QTabBar::tab:hover { color: %(texte)s; background: %(appui)s; border-top-left-radius: 4px; border-top-right-radius: 4px; }
-QTabBar::tab:selected { color: %(texte)s; font-weight: 600; border-bottom: 3px solid %(accent)s; }
+QTabBar::tab:hover { color: %(texte)s; background: %(appui_fort)s; }
+QTabBar::tab:selected { color: %(texte)s; font-weight: 600; background: %(surface)s; border-top: 3px solid %(accent)s; }
 QTabBar::close-button { image: url(%(croix)s); subcontrol-position: right; margin: 2px; border-radius: 4px; }
 QTabBar::close-button:hover { background: %(appui_fort)s; }
 
@@ -204,11 +204,11 @@ QSplitter::handle { background: %(bord_leger)s; }
 QSplitter::handle:vertical { height: 6px; }
 QSplitter::handle:hover { background: %(bord)s; }
 
-/* ---------- barres de defilement fines */
-QScrollBar:vertical { background: rgba(127,127,127,0.12); width: 14px; margin: 2px; border-radius: 6px; }
-QScrollBar:horizontal { background: rgba(127,127,127,0.12); height: 14px; margin: 2px; border-radius: 6px; }
-QScrollBar::handle:vertical { background: %(ascenseur)s; border-radius: 5px; min-height: 36px; margin: 1px 2px; }
-QScrollBar::handle:horizontal { background: %(ascenseur)s; border-radius: 5px; min-width: 36px; margin: 2px 1px; }
+/* ---------- barres de defilement bien visibles (1.4.75 : « on les voit peu ») */
+QScrollBar:vertical { background: rgba(127,127,127,0.24); width: 16px; margin: 1px; border-radius: 7px; border: 1px solid %(bord_leger)s; }
+QScrollBar:horizontal { background: rgba(127,127,127,0.24); height: 16px; margin: 1px; border-radius: 7px; border: 1px solid %(bord_leger)s; }
+QScrollBar::handle:vertical { background: %(ascenseur)s; border-radius: 6px; min-height: 40px; margin: 2px; }
+QScrollBar::handle:horizontal { background: %(ascenseur)s; border-radius: 6px; min-width: 40px; margin: 2px; }
 QScrollBar::handle:hover { background: %(accent)s; }
 QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
 QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }

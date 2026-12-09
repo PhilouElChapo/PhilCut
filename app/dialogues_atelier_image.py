@@ -168,6 +168,11 @@ class Toile(QGraphicsView):
         self.scene_.addItem(self.fond)
         self.scene_.addItem(self.voile)
         self.scene_.addItem(self.trace)
+        from .avant_apres import Comparaison
+        self.compare = Comparaison()                # 1.4.75 : avant / après
+        self.compare.hide()
+        self.scene_.addItem(self.compare)
+        self._compare_glisse = False
         self.masque = None
         self._peint = False
         self._lasso = None
@@ -273,6 +278,13 @@ class Toile(QGraphicsView):
             self._glisse = e.position().toPoint()
             self.setCursor(Qt.ClosedHandCursor)
             return
+        if self.compare.isVisible() and e.button() == Qt.LeftButton:     # avant / après : la barre suit la souris
+            if self.compare.mode == "bascule":
+                self.compare.basculer()
+            else:
+                self._compare_glisse = True
+                self.compare.glisser(pos)
+            return
         it = self.itemAt(e.position().toPoint())
         role = it.data(1) if it is not None else None
         if role in ("coin", "angle", "suppr"):
@@ -307,6 +319,9 @@ class Toile(QGraphicsView):
             self.verticalScrollBar().setValue(self.verticalScrollBar().value() - d.y())
             return
         pos = self.mapToScene(e.position().toPoint())
+        if self._compare_glisse:
+            self.compare.glisser(pos)
+            return
         if self._poignee:
             self.dlg.poignee_tiree(self._poignee, pos)
             return
@@ -324,6 +339,9 @@ class Toile(QGraphicsView):
         if self._glisse is not None:
             self._glisse = None
             self.unsetCursor()
+            return
+        if self._compare_glisse:
+            self._compare_glisse = False
             return
         if self._poignee:
             self._poignee = None
@@ -367,6 +385,7 @@ class DialogueAtelierImage(QDialog):
         self.resize(min(1280, ecran.width() - 40) if ecran else 1280, min(860, ecran.height() - 60) if ecran else 860)
         self.taches = []
         self.img = AI.lire(chemin)
+        self.img0 = self.img
         self.historique, self.refaire = [], []
         self.calques, self.projecteurs = [], []
         self.poignees = []
@@ -443,6 +462,11 @@ class DialogueAtelierImage(QDialog):
         b_ec = QPushButton(_("Effacer en cloud (environ {p} $)", p=prix))
         b_ec.clicked.connect(self.effacer_cloud)
         ve.addWidget(b_ec)
+        self.avec_ombre = QCheckBox(_("Avec son ombre et son reflet (cloud)"))
+        self.avec_ombre.setChecked(True)
+        self.avec_ombre.setToolTip(_("L'IA cloud efface aussi l'ombre portée, le reflet (eau, vitre) et les traces de l'objet "
+                                     "choisi ; inutile de les peindre"))
+        ve.addWidget(self.avec_ombre)
         ve.addSpacing(6)
         ve.addWidget(QLabel("<b>" + _("Par une phrase (IA générative)") + "</b>"))
         self.phrase = QLineEdit()
@@ -453,6 +477,21 @@ class DialogueAtelierImage(QDialog):
         b_ph = QPushButton(_("Retoucher en cloud (environ {p} $)", p=prix))
         b_ph.clicked.connect(self.retoucher_phrase)
         ve.addWidget(b_ph)
+        ve.addSpacing(6)                                   # 1.4.75 : débruiter (SCUNet sur ce poste)
+        ve.addWidget(QLabel("<b>" + _("Débruiter (sur ce poste, gratuit)") + "</b>"))
+        hd = QHBoxLayout()
+        hd.addWidget(QLabel(_("Force")))
+        self.s_debruit = QSlider(Qt.Horizontal)
+        self.s_debruit.setRange(10, 100)
+        self.s_debruit.setValue(80)
+        self.s_debruit.setToolTip(_("A 100 %, tout le bruit retiré ; moins, un peu de grain naturel gardé"))
+        hd.addWidget(self.s_debruit, 1)
+        b_db = QPushButton(_("Débruiter"))
+        b_db.setToolTip(_("Grain et bruit réduits (photo de nuit, JPEG compressé). Avec une zone choisie, seulement la zone ; "
+                          "sinon toute l'image. SCUNet s'il est sur ce poste (Préférences › IA locale), sinon OpenCV"))
+        b_db.clicked.connect(self.debruiter)
+        hd.addWidget(b_db)
+        ve.addLayout(hd)
         ve.addStretch(1)
         self.onglets.addTab(we, _("Effacer"))
         # ---- objets
@@ -491,6 +530,10 @@ class DialogueAtelierImage(QDialog):
         b_suppr.clicked.connect(self.retirer_calque_choisi)
         hb2.addWidget(b_suppr)
         va.addLayout(hb2)
+        b_fus = QPushButton(_("Fusionner les objets dans l'image"))        # 1.4.75 : « calques : les fusionner, faire simple »
+        b_fus.setToolTip(_("Les objets posés deviennent partie de l'image (une seule étape, « Revenir » pour les retrouver)"))
+        b_fus.clicked.connect(self.fusionner)
+        va.addWidget(b_fus)
         va.addWidget(QLabel(_("Le montrer d'un autre angle (IA cloud)")))
         hn = QHBoxLayout()
         self.c_angle = QComboBox()
@@ -502,7 +545,14 @@ class DialogueAtelierImage(QDialog):
         b_ang.clicked.connect(self.nouvel_angle)
         hn.addWidget(b_ang)
         va.addLayout(hn)
-        b_hl = QPushButton(_("Harmoniser la lumière sur ce poste"))
+        va.addWidget(QLabel("<b>" + _("Harmoniser avec le décor") + "</b>"))
+        b_hi = QPushButton(_("Harmoniser (IC-Light, sur ce poste)"))
+        b_hi.setToolTip(_("L'objet reprend la lumière du décor qui l'entoure (direction, couleur, reflets), avec une ombre de "
+                          "contact. Gratuit ; carte NVIDIA conseillée"))
+        b_hi.clicked.connect(self.harmoniser_ic)
+        va.addWidget(b_hi)
+        b_hl = QPushButton(_("Harmoniser vite (couleurs et ombre)"))
+        b_hl.setToolTip(_("Accord des couleurs et ombre de contact, en un instant ; ne refait pas la lumière"))
         b_hl.clicked.connect(self.harmoniser_local)
         va.addWidget(b_hl)
         b_hc = QPushButton(_("En cloud : 3 variantes (environ {p} $)", p=f"{3 * AI.PRIX_CLOUD:.2f}".replace(".", ",")))
@@ -669,6 +719,22 @@ class DialogueAtelierImage(QDialog):
         self.b_refaire.setToolTip("Ctrl+Y")
         self.b_refaire.clicked.connect(self.retablir)
         hb.addWidget(self.b_refaire)
+        from .avant_apres import MODES
+        self.b_compare = QPushButton(_("Avant / après"))
+        self.b_compare.setCheckable(True)
+        self.b_compare.setToolTip(_("Montre l'image d'origine d'un côté d'une barre à glisser (ou en bascule d'un clic)"))
+        self.b_compare.toggled.connect(self.comparer)
+        hb.addWidget(self.b_compare)
+        self.c_compare = QComboBox()
+        for k, lib in MODES:
+            self.c_compare.addItem(lib, k)
+        self.c_compare.currentIndexChanged.connect(lambda _i: self.comparer(self.b_compare.isChecked()))
+        hb.addWidget(self.c_compare)
+        self.c_ref = QComboBox()
+        self.c_ref.addItem(_("avec l'image d'ouverture"), "ouverture")
+        self.c_ref.addItem(_("avec l'étape d'avant"), "etape")
+        self.c_ref.currentIndexChanged.connect(lambda _i: self.comparer(self.b_compare.isChecked()))
+        hb.addWidget(self.c_ref)
         hb.addStretch(1)
         b_f = QPushButton(_("Fermer sans garder"))
         b_f.clicked.connect(self.reject)
@@ -736,6 +802,20 @@ class DialogueAtelierImage(QDialog):
     def _maj_boutons(self):
         self.b_annuler.setEnabled(bool(self.historique))
         self.b_refaire.setEnabled(bool(self.refaire))
+        if self.b_compare.isChecked():
+            self.comparer(True)
+
+    def comparer(self, on):
+        """Avant / après : l'image d'ouverture (ou l'étape d'avant) d'un côté de la barre."""
+        t = self.toile
+        if not on:
+            t.compare.hide()
+            return
+        ref = self.img0 if self.c_ref.currentData() == "ouverture" or not self.historique else self.historique[-1]
+        t.compare.regler(_qpix(ref), self.c_compare.currentData())
+        t.compare.montrer_avant = True
+        t.compare.show()
+        self.etat.setText(_("Avant / après : glissez la barre sur l'image (en bascule : un clic). Rien n'est modifié."))
 
     def _tache(self, f, titre, fin):
         t = Tache(f, titre)
@@ -779,11 +859,44 @@ class DialogueAtelierImage(QDialog):
                                                                      o=objet, n=n, m=self.moteur.currentText(),
                                                                      p=f"{n * AI.PRIX_CLOUD:.2f}".replace(".", ","))) == QMessageBox.Yes
 
+    def debruiter(self):
+        m = self._masque(obligatoire=False)
+        img, params, force = self.img, self.params, self.s_debruit.value() / 100.0
+
+        def fin(r):
+            out, meth = r
+            if m is not None:                       # seulement la zone choisie
+                a = (m.astype("float32") / 255.0)[..., None]
+                out = out.copy()
+                out[:, :, :3] = (out[:, :, :3] * a + img[:, :, :3] * (1 - a)).astype("uint8")
+            self._changer(out)
+            self.etat.setText((_("Débruité par SCUNet sur ce poste.") if meth == "scunet" else
+                               _("Débruité par OpenCV (SCUNet, plus fin, s'installe dans Préférences › IA locale).")) + " " +
+                              _("« Avant / après » pour comparer."))
+        self._tache(lambda t: AI.debruiter(img, force, params), _("Débruitage…"), fin)
+
+    def fusionner(self):
+        if not self.calques:
+            self.etat.setText(_("Aucun objet posé à fusionner."))
+            return
+        img = self.img
+        for c in list(self.calques):
+            img, _m = self._poser(img, c)
+        for c in list(self.calques):
+            self._retirer_calque(c)
+        self._changer(img)
+        self.etat.setText(_("Objets fusionnés dans l'image (« Revenir d'une étape » pour les retrouver séparés)."))
+
     def effacer_cloud(self):
         m = self._masque()
         if m is None or not self._confirmer(1, _("Effacer la zone peinte")):
             return
         img, params, mot = self.img, self.params, self.moteur.currentData()
+        if self.avec_ombre.isChecked():             # 1.4.75 : l'ombre portée, le reflet et les traces partent avec l'objet
+            self._tache(lambda t: AI.effacer_cloud(params, img, m, mot, avec_effets=True), _("Effacement en cloud…"),
+                        lambda r: (self._changer(r), self.etat.setText(_("Effacé par {m}, avec ombre et reflet.",
+                                                                         m=self.moteur.currentText()))))
+            return
         self._tache(lambda t: AI.effacer_cloud(params, img, m, mot), _("Effacement en cloud…"),
                     lambda r: (self._changer(r), self.etat.setText(_("Effacé par {m}.", m=self.moteur.currentText()))))
 
@@ -1017,6 +1130,41 @@ class DialogueAtelierImage(QDialog):
         self._changer(AI.harmoniser_compo(self.img, compo, masque))
         self._retirer_calque(c)
         self.etat.setText(_("Lumière harmonisée sur ce poste. Pas assez naturel ? « Revenir d'une étape » puis « En cloud »."))
+
+    def harmoniser_ic(self):
+        """1.4.75 : IC-Light « fbc » : l'objet prend la lumière du décor, puis ombre de contact (sur ce poste)."""
+        from . import labo_local as LL
+        c = self._calque()
+        if c is None:
+            return
+        m = LL.manque("lumiere")
+        if m:
+            self.etat.setText("✕ " + m)
+            return
+        manque_fbc = LL.a_completer("lumiere", "iclight_fbc")
+        if manque_fbc:
+            if QMessageBox.question(self, _("Harmoniser"), _("Harmoniser demande un complément du modèle « Refaire la lumière » : "
+                                                             "environ {t} Mo à télécharger une fois. Télécharger maintenant ?",
+                                                             t=max(1, manque_fbc // 1_000_000))) != QMessageBox.Yes:
+                return
+            self._tache(lambda t: LL.completer("lumiere", t.avancer, lambda: t.arret), _("Téléchargement du complément…"),
+                        lambda _r: self.harmoniser_ic())
+            return
+        lent = LL.lent()
+        if lent and QMessageBox.question(self, _("Harmoniser"), lent + "\n\n" + _("Lancer quand même ?")) != QMessageBox.Yes:
+            return
+        compo, masque = self._poser(self.img, c)
+        fond = self.img
+        self._graine = getattr(self, "_graine", 12345) + 1
+        graine = self._graine
+
+        def fin(r):
+            self._changer(r)
+            self._retirer_calque(c)
+            self.etat.setText(_("Objet harmonisé avec le décor (IC-Light). Pas comme voulu ? « Revenir d'une étape » et relancez : "
+                                "chaque essai diffère. « Avant / après » pour comparer."))
+        self._tache(lambda t: LL.harmoniser(fond, compo, masque, "", graine, progression=t.avancer, arret=lambda: t.arret),
+                    _("IC-Light harmonise l'objet avec le décor…"), fin)
 
     def harmoniser_cloud(self):
         c = self._calque()

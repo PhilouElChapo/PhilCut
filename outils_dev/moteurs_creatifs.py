@@ -87,6 +87,12 @@ MODELES = {
                      [("modele", "Carve/LaMa-ONNX", ["lama_fp32.onnx"])],
                      {"qualite": 4, "memoire_go": 2, "note": "Remplit naturellement une zone effacée, même grande (Apache 2.0). "
                                                              "Environ 210 Mo."}),
+    # 1.4.75 (Philippe, 09/12 : « débruiter oui »)
+    "debruiter_scunet": ("Débruiter une photo (SCUNet)", "debruiter",
+                         [("modele", "Heliosoph/scunet-onnx", ["scunet_color_real_psnr.onnx"]),
+                          ("donnees", "Heliosoph/scunet-onnx", ["scunet_color_real_psnr.onnx.data"])],
+                         {"qualite": 4, "memoire_go": 2, "note": "Réduit le bruit et le grain d'une photo (nuit, JPEG compressé) sans "
+                                                                 "la rendre floue (Kai Zhang et al., Apache 2.0). Environ 70 Mo."}),
 }
 ANIMEGAN = {"anime_hayao": ("Dessin animé, style Hayao", "Hayao"), "anime_shinkai": ("Dessin animé, style Shinkai (ciels lumineux)", "Shinkai"),
             "anime_portrait": ("Dessin animé, modèle H40 (visages)", "H40")}

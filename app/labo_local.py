@@ -40,6 +40,27 @@ def manque(genre):
     return ""
 
 
+def a_completer(cle_genre, role):
+    """1.4.75 : un modèle déjà installé auquel le catalogue a ajouté un fichier (ex. IC-Light « fbc » pour Harmoniser).
+    Renvoie la taille à télécharger (octets), ou 0."""
+    if os.environ.get("PHILCUT_LABO_MODELES"):
+        return 0
+    from . import packs_ia as P
+    cle = MODELES[cle_genre]
+    if not P.installe(cle):
+        return 0
+    if role in ((P.etat().get(cle) or {}).get("roles") or {}):
+        return 0
+    m = P.modeles(avec_essai=True).get(cle) or {}
+    return sum(f.get("taille", 0) for f in m.get("fichiers", []) if f.get("role") == role) or 1
+
+
+def completer(cle_genre, progression=None, arret=lambda: False):
+    """Télécharge seulement les fichiers qui manquent (les autres sont gardés)."""
+    from . import packs_ia as P
+    return P.installer(MODELES[cle_genre], progression, arret)
+
+
 def lent():
     """Phrase d'avertissement quand il n'y a pas de carte NVIDIA (le calcul marche, mais sur le processeur), sinon ""."""
     from . import packs_ia as P
@@ -174,6 +195,36 @@ def dossier_sorties():
 
 DIRECTIONS = (("gauche", _("De la gauche")), ("droite", _("De la droite")), ("haut", _("D'en haut")), ("bas", _("D'en bas")),
               ("aucune", _("Sans direction (la phrase seule)")))
+
+
+def harmoniser(fond, compo, masque, consigne="", graine=12345, pas=20, progression=None, arret=lambda: False):
+    """1.4.75 : IC-Light « fbc » : l'objet collé (masque) reprend la lumière du décor qui l'entoure ; puis une ombre de
+    contact et un léger accord des couleurs. fond : l'image sans l'objet ; compo : l'image avec l'objet. Renvoie la compo."""
+    import cv2
+    import numpy as np
+    from . import atelier_image as AI
+    ys, xs = np.nonzero(masque > 30)
+    if not len(xs):
+        return compo
+    h, w = masque.shape[:2]
+    bw, bh = xs.max() - xs.min() + 1, ys.max() - ys.min() + 1
+    mx, my = int(bw * 0.6) + 16, int(bh * 0.6) + 16
+    x0, y0, x1, y1 = max(0, xs.min() - mx), max(0, ys.min() - my), min(w, xs.max() + 1 + mx), min(h, ys.max() + 1 + my)
+    tmp = tempfile.mkdtemp(prefix="philcut-harmoniser-")
+    obj = np.dstack([compo[y0:y1, x0:x1, :3], masque[y0:y1, x0:x1]])
+    e, f, s_ = (os.path.join(tmp, n) for n in ("objet.png", "decor.png", "sortie.png"))
+    cv2.imwrite(e, obj)
+    cv2.imwrite(f, fond[y0:y1, x0:x1, :3])
+    lancer("lumiere", ["--image", e, "--fond", f, "--sortie", s_, "--consigne", consigne or "", "--graine", str(int(graine)),
+                       "--pas", str(int(pas))], progression, arret, 0.0, 0.95)
+    relit = cv2.imread(s_, cv2.IMREAD_UNCHANGED)
+    if relit is None:
+        raise RuntimeError(_("Aucune image n'a été produite."))
+    out = compo.copy()
+    a = masque[y0:y1, x0:x1].astype(np.float32)[..., None] / 255.0
+    out[y0:y1, x0:x1, :3] = (relit[..., :3].astype(np.float32) * a + out[y0:y1, x0:x1, :3].astype(np.float32) * (1 - a)).astype(np.uint8)
+    progression and progression(0.97, _("Ombre de contact…"))
+    return AI.harmoniser_compo(fond, out, masque, force=0.25, ombre=True)
 
 
 def refaire_lumiere(img, direction="gauche", consigne="", graine=12345, pas=25, progression=None, arret=lambda: False):

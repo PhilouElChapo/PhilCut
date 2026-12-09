@@ -269,17 +269,23 @@ CONSIGNE_EFFACER = ("The second image shows the same picture with an area painte
                     "Keep everything else exactly identical. Same framing, same size.")
 
 
-def effacer_cloud(params, img, masque, moteur="gemini", dossier=None):
-    """L'objet effacé par Gemini ou Grok (clef de l'utilisateur, coût montré avant par la fenêtre)."""
+CONSIGNE_EFFETS = (" Also remove everything the object causes in the scene: its cast shadow, its reflection (in water, glass or "
+                   "shiny surfaces), footprints, tracks, smoke or ripples, even outside the red area.")
+
+
+def effacer_cloud(params, img, masque, moteur="gemini", dossier=None, avec_effets=False):
+    """L'objet effacé par Gemini ou Grok (clef de l'utilisateur, coût montré avant par la fenêtre) ; avec_effets (1.4.75) :
+    son ombre, son reflet et ses traces aussi."""
     from . import ia
+    consigne = CONSIGNE_EFFACER + (CONSIGNE_EFFETS if avec_effets else "")
     if moteur == "grok":
         import tempfile
         d = dossier or tempfile.mkdtemp(prefix="atelier-image-")
         a, b = ecrire(img, os.path.join(d, "image.png")), ecrire(zone_rouge(img, masque), os.path.join(d, "zone.png"))
-        r = ia.generer_image_refs_grok(params, "<IMAGE_0> is the picture to edit. " + CONSIGNE_EFFACER, [a, b],
+        r = ia.generer_image_refs_grok(params, "<IMAGE_0> is the picture to edit. " + consigne, [a, b],
                                        legendes=["the picture to edit", "the same picture, the area to remove painted in red"])
     else:
-        r = ia.retoucher_image(params, png(img), CONSIGNE_EFFACER, png(zone_rouge(img, masque)))
+        r = ia.retoucher_image(params, png(img), consigne, png(zone_rouge(img, masque)))
     return _a_la_taille(decoder(r), img)
 
 
@@ -346,6 +352,61 @@ def harmoniser_local(fond, calque, cx, cy, echelle=1.0, angle=0.0, force=0.8, om
     """Le calque prend la lumière de la scène autour de lui (transfert de couleur en Lab, dosé), avec une ombre douce."""
     compo, masque = poser_calque(fond, calque, cx, cy, echelle, angle)
     return harmoniser_compo(fond, compo, masque, force, ombre)
+
+
+def _scunet(rgb01, s, tuile=512, marge=32):
+    """SCUNet (ONNX, entrée [1, 3, H, W] en 0..1, H et W multiples de 8) par tuiles qui se chevauchent."""
+    H, W = rgb01.shape[:2]
+    nom_e, nom_s = s.get_inputs()[0].name, s.get_outputs()[0].name
+    out = np.zeros_like(rgb01)
+    poids = np.zeros((H, W, 1), np.float32)
+    pas = tuile - 2 * marge
+    for y in range(0, H, pas):
+        for x in range(0, W, pas):
+            ya, xa = max(0, y - marge), max(0, x - marge)
+            yb, xb = min(H, y + pas + marge), min(W, x + pas + marge)
+            t = rgb01[ya:yb, xa:xb]
+            ph, pw = (-t.shape[0]) % 8, (-t.shape[1]) % 8
+            tp = np.pad(t, ((0, ph), (0, pw), (0, 0)), mode="reflect") if (ph or pw) else t
+            r = s.run([nom_s], {nom_e: tp.transpose(2, 0, 1)[None].astype(np.float32)})[0][0].transpose(1, 2, 0)
+            r = r[:t.shape[0], :t.shape[1]]
+            def rampe(n, bord_a, bord_b):
+                v = np.ones(n, np.float32)
+                k = min(marge, n // 2)
+                if k > 0 and not bord_a:
+                    v[:k] = np.linspace(0.05, 1, k)
+                if k > 0 and not bord_b:
+                    v[n - k:] = np.minimum(v[n - k:], np.linspace(1, 0.05, k))
+                return v
+            w_ = (rampe(t.shape[0], ya == 0, yb == H)[:, None] * rampe(t.shape[1], xa == 0, xb == W)[None, :])[..., None]
+            out[ya:yb, xa:xb] += r * w_
+            poids[ya:yb, xa:xb] += w_
+    return out / np.maximum(poids, 1e-6)
+
+
+def debruiter(img, force=1.0, params=None):
+    """1.4.75 : bruit et grain (photo de nuit, JPEG compressé) réduits ; SCUNet (Apache 2.0) s'il est sur ce poste, sinon OpenCV.
+    force (0 à 1) : mélange avec l'image d'origine. Renvoie (image, « scunet » | « opencv »)."""
+    import cv2
+    bgr = img[:, :, :3]
+    cle = modele_labo("debruiter", params)
+    if cle:
+        try:
+            rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
+            d = _scunet(rgb, _session(cle, "modele", params))
+            d = cv2.cvtColor((np.clip(d, 0, 1) * 255).round().astype(np.uint8), cv2.COLOR_RGB2BGR)
+            meth = "scunet"
+        except Exception as e:      # noqa: BLE001
+            from .journal import ecrire
+            ecrire("atelier image", f"SCUNet : {e}")
+            cle = None
+    if not cle:
+        d = cv2.fastNlMeansDenoisingColored(bgr, None, 7, 7, 7, 21)
+        meth = "opencv"
+    f = max(0.0, min(1.0, float(force)))
+    out = img.copy()
+    out[:, :, :3] = (d.astype(np.float32) * f + bgr.astype(np.float32) * (1 - f)).round().astype(np.uint8)
+    return out, meth
 
 
 def harmoniser_compo(fond, compo, masque, force=0.8, ombre=True):
@@ -598,6 +659,8 @@ def _detourer_gris(img):
 LABO = (("masque", _("SAM 2 : choisir un objet d'un clic"), _("Masque précis d'un objet ou d'une personne en un clic (Meta, licence "
                                                                   "Apache 2.0). Sans lui, le clic donne un découpage approximatif.")),
         ("effacer", _("LaMa : effacer et remplir"), _("Remplissage bien plus naturel qu'OpenCV sur une grande zone (licence Apache 2.0).")),
+        ("debruiter", _("SCUNet : débruiter une photo"), _("Onglet Effacer : bruit et grain réduits sans flou (Apache 2.0, environ "
+                                                          "70 Mo). Sans lui, un débruitage OpenCV plus simple.")),
         ("profondeur", _("Profondeur : relief pour la lumière"), _("La lumière suit le relief de la scène (Depth Anything V2, "
                                                                   "Apache 2.0). Sans lui, le relief vient de la luminosité.")),
         ("lumiere", _("IC-Light : refaire la lumière d'un objet"), _("Onglet Objets : l'objet ajouté reçoit une nouvelle lumière "

@@ -941,3 +941,80 @@ def installer_infobulles(app):
     app.installEventFilter(app._infobulles)
     app._boites = _BoitesMessages(app)
     app.installEventFilter(app._boites)
+
+
+
+# ------------------------------------------------------------------ 1.4.75 : groupes d'outils qui s'ouvrent au survol
+class _MenusAuSurvol:
+    """Un bouton qui n'est qu'un menu (« Ajouter… », listes déroulantes de boutons) s'ouvre quand la souris s'y pose un
+    instant, sans clic (façon Photoshop 2027). Le menu ouvert ainsi se referme quand la souris s'en éloigne."""
+    DELAI, DEPART = 420, 650
+
+    def __init__(self, app):
+        from PySide6.QtCore import QObject, QTimer
+
+        class Filtre(QObject):
+            def eventFilter(s, obj, ev):
+                self.evenement(obj, ev)
+                return False
+        self.filtre = Filtre(app)
+        self.minuteur = QTimer()
+        self.minuteur.setSingleShot(True)
+        self.minuteur.timeout.connect(self.ouvrir)
+        self.garde = QTimer()
+        self.garde.setInterval(150)
+        self.garde.timeout.connect(self.surveiller)
+        self.bouton, self.ouvert, self.dehors = None, None, 0
+        app.installEventFilter(self.filtre)
+
+    @staticmethod
+    def _menu_seul(w):
+        from PySide6.QtWidgets import QPushButton, QToolButton
+        if isinstance(w, QPushButton):
+            return w.menu() is not None
+        if isinstance(w, QToolButton):
+            return w.menu() is not None and w.popupMode() == QToolButton.InstantPopup
+        return False
+
+    def evenement(self, obj, ev):
+        from PySide6.QtCore import QEvent
+        t = ev.type()
+        if t == QEvent.Enter and self._menu_seul(obj) and obj.isEnabled() and not obj.property("sans_survol"):
+            self.bouton = obj
+            self.minuteur.start(self.DELAI)
+        elif t == QEvent.Leave and obj is self.bouton and self.ouvert is None:
+            self.minuteur.stop()
+            self.bouton = None
+
+    def ouvrir(self):
+        from PySide6.QtGui import QCursor
+        b = self.bouton
+        if b is None or not b.isVisible() or not b.rect().contains(b.mapFromGlobal(QCursor.pos())):
+            return
+        m = b.menu()
+        if m is None or m.isVisible():
+            return
+        self.ouvert, self.dehors = m, 0
+        self.garde.start()
+        b.showMenu()                    # bloque jusqu'à la fermeture du menu
+        self.garde.stop()
+        self.ouvert, self.bouton = None, None
+
+    def surveiller(self):
+        from PySide6.QtGui import QCursor
+        m, b = self.ouvert, self.bouton
+        if m is None or b is None:
+            return
+        p = QCursor.pos()
+        dedans = m.geometry().contains(p) or b.rect().contains(b.mapFromGlobal(p)) or any(
+            a.menu() is not None and a.menu().isVisible() and a.menu().geometry().contains(p) for a in m.actions())
+        self.dehors = 0 if dedans else self.dehors + 150
+        if self.dehors >= self.DEPART:
+            m.close()
+
+
+def installer_menus_au_survol(app):
+    """A appeler une fois au démarrage (PhilCut et futurs logiciels PhilFactory)."""
+    if getattr(app, "_menus_au_survol", None) is None:
+        app._menus_au_survol = _MenusAuSurvol(app)
+    return app._menus_au_survol

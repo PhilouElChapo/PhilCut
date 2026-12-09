@@ -23,6 +23,7 @@ GENRES = {"vision": _("Vision (idées de montage)"), "whisper": _("Voix (sous-ti
           "video": _("Vidéo IA (animer une image, expérimental)"), "musique": _("Musique IA (morceau selon un style)"),
           "anime": _("Effet dessin animé (vidéo)"), "profondeur": _("Profondeur (photo 3D, flou d'arrière-plan, lumière de l'Atelier image)"),
           "masque": _("Atelier image : choisir un objet d'un clic"), "effacer": _("Atelier image : effacer et remplir"),
+          "debruiter": _("Atelier image : débruiter une photo"),
           "upscale": _("Agrandissement IA (vidéo, image)"), "interpolation": _("Ralenti fluide IA"),
           "separation": _("Voix seule d'un morceau (voix de référence de la musique, expérimental)"),
           "stems": _("Séparer voix, musique et bruits"), "voix_clone": _("Continuer avec ma voix"),

@@ -41,7 +41,7 @@ jobs:
         run: |
           mkdir -p dist
           gh release download moteurs-ia -p moteurs-creatifs.json -D dist
-          python outils_dev/moteurs_creatifs.py maj_modeles dist objet_sam2 effacer_lama
+          python outils_dev/moteurs_creatifs.py maj_modeles dist objet_sam2 effacer_lama debruiter_scunet
       - name: Publication
         env:
           GH_TOKEN: ${{ github.token }}
