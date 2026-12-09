@@ -7,7 +7,8 @@
                                                                                        dist/moteurs-creatifs.json
   python outils_dev/moteur_labo.py telecharger dist/labo.json CLE DOSSIER         -> fichiers d'un modèle (pour l'essai)
 
-Contenu du moteur : Seed-VC (commit 51383ef, GPL-3.0 : le code est livré tel quel avec sa licence), torchaudio 2.5.1
+Contenu du moteur : Seed-VC (commit 51383ef, GPL-3.0 : le code est livré tel quel avec sa licence), SAM 2 (Apache 2.0),
+diffusers 0.33.1 et hydra-core (Wan pour MiniMax-Remover), torchaudio 2.5.1
 CUDA 12.1 pour Windows, munch, deux fichiers de descript-audio-codec (VectorQuantize, MIT), outils_dev/philcut_labo.py.
 """
 import json, os, shutil, sys, time, urllib.request, zipfile
@@ -20,6 +21,9 @@ ICLIGHT = "bcf3f29"
 RELEASE = "https://github.com/PhilouElChapo/PhilCut/releases/download/moteurs-ia/"
 ZIP = "philcut-labo-windows-x64.zip"
 SD = "stablediffusionapi/realistic-vision-v51"
+SAM2 = "2b90b9f5ceec907a1c18123530e92e794ad901a4"          # facebookresearch/sam2 (Apache 2.0), code livré dans le moteur
+MINIMAX = "28e12b450d8a72a7547b86940a4985e6ad90d75b"       # zibojia/MiniMax-Remover : son fichier de modèle est téléchargé
+MM = "zibojia/minimax-remover"
 
 # (rôle, dépôt, fichiers possibles, nom sur le disque : unique dans le dossier du modèle)
 MODELES = {
@@ -55,10 +59,29 @@ MODELES = {
             ("vocab", SD, ["tokenizer/vocab.json"], "sd15_vocab.json"),
             ("merges", SD, ["tokenizer/merges.txt"], "sd15_merges.txt"),
         ]},
+    # 1.4.74 (Philippe, 09/12 : effacer un objet dans une vidéo ; « MiniMax-Remover : oui, à mettre » ; usage privé)
+    "suivi_sam2_local": {
+        "nom": "Suivre un objet sur tout un plan (SAM 2.1, sur ce poste)", "genre": "masques_video", "qualite": 4, "memoire_go": 4,
+        "source": "facebook/sam2.1-hiera-tiny",
+        "note": "Suit dans tout un plan l'objet ou la personne désignés d'un clic : un contour par image (Meta, Apache 2.0). "
+                "Sert à effacer un objet d'une vidéo.",
+        "fichiers": [("sam2", "facebook/sam2.1-hiera-tiny", ["sam2.1_hiera_tiny.pt"], "sam2.1_hiera_tiny.pt")]},
+    "effacer_video_local": {
+        "nom": "Effacer un objet dans une vidéo (MiniMax-Remover, sur ce poste)", "genre": "effacer_video", "qualite": 4,
+        "memoire_go": 8, "source": MM + ", github.com/zibojia/MiniMax-Remover",
+        "note": "Remplit la place d'un objet effacé sur tout un plan, même quand la caméra bouge. Poids sous licence CC BY-NC 4.0 : "
+                "usage non commercial seulement. Carte NVIDIA conseillée.",
+        "fichiers": [("transformer", MM, ["transformer/diffusion_pytorch_model.safetensors"], "mm_transformer.safetensors"),
+                     ("transformer_config", MM, ["transformer/config.json"], "mm_transformer_config.json"),
+                     ("vae", MM, ["vae/diffusion_pytorch_model.safetensors"], "mm_vae.safetensors"),
+                     ("vae_config", MM, ["vae/config.json"], "mm_vae_config.json"),
+                     ("scheduler", MM, ["scheduler/scheduler_config.json"], "mm_scheduler_config.json"),
+                     ("code", "url", ["https://raw.githubusercontent.com/zibojia/MiniMax-Remover/" + MINIMAX
+                                      + "/transformer_minimax_remover.py"], "transformer_minimax_remover.py")]},
 }
 
 
-def assembler(seedvc, roues, sortie):
+def assembler(seedvc, roues, sortie, sam2=None):
     os.makedirs(sortie, exist_ok=True)
     d = os.path.join(sortie, "seedvc")
     shutil.rmtree(d, ignore_errors=True)
@@ -83,6 +106,10 @@ def assembler(seedvc, roues, sortie):
                 open(os.path.join(site, "dac_min", "LICENSE"), "wb").write(z.read(lic[0]))
         else:
             z.extractall(site)
+    if sam2:                                            # 1.4.74 : code de SAM 2 (Apache 2.0), sans la partie à compiler
+        shutil.rmtree(os.path.join(site, "sam2"), ignore_errors=True)
+        shutil.copytree(os.path.join(sam2, "sam2"), os.path.join(site, "sam2"), ignore=shutil.ignore_patterns("__pycache__", "csrc"))
+        shutil.copy(os.path.join(sam2, "LICENSE"), os.path.join(sortie, "LICENSE-SAM2.txt"))
     here = os.path.dirname(os.path.abspath(__file__))
     shutil.copy(os.path.join(here, "philcut_labo.py"), os.path.join(sortie, "philcut_labo.py"))
     for f in sorted(os.listdir(site)):
@@ -96,6 +123,12 @@ def catalogue(dist):
     for cle, m in MODELES.items():
         liste = []
         for role, depot, voeux, nom in m["fichiers"]:
+            if depot == "url":                          # fichier hors Hugging Face : téléchargé ici pour sa taille et son empreinte
+                import tempfile
+                tmp = os.path.join(tempfile.mkdtemp(), nom)
+                urllib.request.urlretrieve(voeux[0], tmp)
+                liste.append({"nom": nom, "role": role, "url": voeux[0], "taille": os.path.getsize(tmp), "sha256": empreinte(tmp)})
+                continue
             fichiers = caches.get(depot) or _hf_fichiers(depot)
             caches[depot] = fichiers
             f = next((v for v in voeux if v in fichiers), None)
@@ -136,8 +169,9 @@ def fusion(dist):
     p = os.path.join(dist, "moteurs-creatifs.json")
     man = json.load(open(p, encoding="utf-8"))
     z = os.path.join(dist, ZIP)
-    man["moteurs"]["labo"] = {"nom": "Labo sur ce poste (Seed-VC, IC-Light ; Python du moteur « levres »)",
-                              "version": f"Seed-VC {SEEDVC}, IC-Light {ICLIGHT}", "licence": "GPL-3.0 (Seed-VC), Apache 2.0",
+    man["moteurs"]["labo"] = {"nom": "Labo sur ce poste (Seed-VC, IC-Light, SAM 2, MiniMax-Remover ; Python du moteur « levres »)",
+                              "version": f"Seed-VC {SEEDVC}, IC-Light {ICLIGHT}, SAM 2 {SAM2[:7]}, diffusers 0.33.1",
+                              "licence": "GPL-3.0 (Seed-VC), Apache 2.0",
                               "requiert": "levres",
                               "windows": {"fichier": ZIP, "url": RELEASE + ZIP, "taille": os.path.getsize(z), "sha256": empreinte(z)}}
     man.setdefault("modeles", {}).update(json.load(open(os.path.join(dist, "labo.json"), encoding="utf-8")))
@@ -150,7 +184,7 @@ def fusion(dist):
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "assembler":
-        sys.exit(assembler(*sys.argv[2:5]))
+        sys.exit(assembler(*sys.argv[2:6]))
     if cmd == "catalogue":
         sys.exit(catalogue(sys.argv[2]))
     if cmd == "telecharger":

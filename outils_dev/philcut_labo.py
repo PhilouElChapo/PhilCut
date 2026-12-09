@@ -3,6 +3,8 @@
   python philcut_labo.py --verifier
   python philcut_labo.py voix --source chant.wav --reference ma_voix.wav --sortie sortie.wav
          --modele role=chemin … [--pas 30] [--ressemblance 0.7] [--demi-tons 0]
+  python philcut_labo.py masques --images DOSSIER --clics "0.5,0.4,1;0.2,0.2,0" --depart 0 --sortie DOSSIER --modele sam2=…
+  python philcut_labo.py effacer --images DOSSIER --masques DOSSIER --sortie DOSSIER --modele … [--pas 6] [--morceau 81]
   python philcut_labo.py lumiere --image objet.png --sortie sortie.png --modele role=chemin …
          [--direction gauche|droite|haut|bas|aucune] [--consigne "warm sunset light"] [--pas 25] [--graine 12345]
 
@@ -11,6 +13,9 @@
   référence (inference_cfg_rate de Seed-VC, 0 à 1) ; « demi-tons » décale la hauteur (0 ou ±12 pour rester dans la tonalité).
 - lumiere : IC-Light (lllyasviel, Apache 2.0, modèle « fc ») sur Stable Diffusion 1.5 Realistic Vision 5.1 : refait la
   lumière d'un objet détouré (PNG avec transparence) selon une direction et une phrase ; le contour d'origine est gardé.
+
+- masques (1.4.74) : SAM 2.1 tiny (Meta, Apache 2.0) suit dans tout un plan l'objet désigné d'un ou plusieurs clics ;
+- effacer (1.4.74) : MiniMax-Remover (poids CC BY-NC 4.0 : usage non commercial) remplit la zone des masques sur tout le plan.
 
 Tous les modèles sont des fichiers déjà téléchargés par PhilCut (Préférences › IA locale) : rien n'est téléchargé ici.
 Progression sur la sortie : « PHILCUT 0.250 texte » ; erreur : « PHILCUT_ERREUR texte ».
@@ -340,6 +345,188 @@ def lumiere(a):
     return True
 
 
+# -------------------------------------------------------------------------------------- 1.4.74 : vidéo (SAM 2, MiniMax)
+
+def _iopath_minimal():
+    """SAM 2 importe iopath pour ouvrir un fichier de poids qu'on ne lui donne jamais : un remplaçant d'une ligne évite
+    iopath et portalocker (qui demande pywin32 sous Windows)."""
+    if "iopath.common.file_io" in sys.modules:
+        return
+    try:
+        import iopath.common.file_io  # noqa: F401
+        return
+    except ImportError:
+        pass
+    io_ = types.ModuleType("iopath.common.file_io")
+    io_.g_pathmgr = types.SimpleNamespace(open=open, exists=os.path.exists)
+    for nom in ("iopath", "iopath.common"):
+        m = types.ModuleType(nom)
+        m.__path__ = []
+        sys.modules[nom] = m
+    sys.modules["iopath.common.file_io"] = io_
+
+
+def _images(dossier):
+    return sorted(f for f in os.listdir(dossier) if f.lower().endswith((".jpg", ".jpeg")))
+
+
+def masques(a):
+    """Suit l'objet désigné par des clics (sur l'image --image) dans toutes les images du dossier, en avant et en arrière.
+    Ecrit un masque PNG (0 / 255) par image, et boites.json : [cx, cy, l, h] normalisés par image (null si absent)."""
+    import numpy as np
+    import torch
+    import cv2
+    _iopath_minimal()
+    r = roles(a.modele)
+    dev = _appareil()
+    noms = _images(a.images)
+    if not noms:
+        raise RuntimeError("aucune image")
+    h0, w0 = cv2.imread(os.path.join(a.images, noms[0])).shape[:2]
+    pts, lab = [], []
+    for x in (a.clics or "").split(";"):
+        if x.strip():
+            px, py, l = (x.split(",") + ["1"])[:3]
+            pts.append([float(px) * w0, float(py) * h0])
+            lab.append(int(float(l)))
+    if not pts:
+        raise RuntimeError("aucun clic")
+    dire(0.02, "Chargement de SAM 2…")
+    from sam2.build_sam import build_sam2_video_predictor
+    pred = build_sam2_video_predictor("configs/sam2.1/sam2.1_hiera_t.yaml", _fichier(r, "sam2"), device=dev)
+    os.makedirs(a.sortie, exist_ok=True)
+    n = len(noms)
+    k = max(0, min(n - 1, int(a.depart)))
+    fait = set()
+    boites = [None] * n
+    ctx = torch.autocast("cuda", dtype=torch.bfloat16) if dev.type == "cuda" else torch.autocast("cpu", enabled=False)
+    with torch.inference_mode(), ctx:
+        etat = pred.init_state(a.images, offload_video_to_cpu=True, offload_state_to_cpu=dev.type != "cuda")
+        pred.add_new_points_or_box(etat, frame_idx=k, obj_id=1, points=np.array(pts, np.float32), labels=np.array(lab, np.int32))
+        for sens in (False, True):
+            for idx, _ids, logits in pred.propagate_in_video(etat, start_frame_idx=k, reverse=sens):
+                if idx in fait:
+                    continue
+                m = (logits[0, 0] > 0).cpu().numpy().astype(np.uint8) * 255
+                cv2.imwrite(os.path.join(a.sortie, os.path.splitext(noms[idx])[0] + ".png"), m)
+                ys, xs = np.nonzero(m)
+                if len(xs):
+                    boites[idx] = [round((xs.min() + xs.max()) / 2 / w0, 4), round((ys.min() + ys.max()) / 2 / h0, 4),
+                                   round((xs.max() - xs.min() + 1) / w0, 4), round((ys.max() - ys.min() + 1) / h0, 4)]
+                fait.add(idx)
+                dire(0.1 + 0.88 * len(fait) / n, f"Suivi : image {len(fait)} sur {n}…")
+    json.dump(boites, open(os.path.join(a.sortie, "boites.json"), "w"))
+    dire(1.0, "Objet suivi")
+    return True
+
+
+def _dossier_hf(r, nom, fichiers):
+    """Dossier au format diffusers fait de liens vers les fichiers téléchargés : [(role, nom canonique)]."""
+    d = os.path.join(os.path.dirname(_fichier(r, fichiers[0][0])), "_dossiers", nom)
+    os.makedirs(d, exist_ok=True)
+    for role, canon in fichiers:
+        src = _fichier(r, role)
+        cible = os.path.join(d, canon)
+        if not (os.path.exists(cible) and os.path.getsize(cible) == os.path.getsize(src)):
+            if os.path.exists(cible):
+                os.remove(cible)
+            try:
+                os.link(src, cible)
+            except OSError:
+                import shutil
+                shutil.copyfile(src, cible)
+    return d
+
+
+def effacer(a):
+    """Efface l'objet des masques dans les images (MiniMax-Remover, par morceaux de 81 images au plus), puis recolle la zone
+    refaite dans les images d'origine (le reste de l'image n'est pas retouché)."""
+    import numpy as np
+    import torch
+    import cv2
+    r = roles(a.modele)
+    dev = _appareil()
+    gpu = dev.type == "cuda"
+    dt = torch.float16 if gpu else torch.float32
+    dire(0.02, "Chargement de MiniMax-Remover…")
+    spec = importlib.util.spec_from_file_location("transformer_minimax_remover", _fichier(r, "code"))
+    tm = importlib.util.module_from_spec(spec)
+    sys.modules["transformer_minimax_remover"] = tm
+    spec.loader.exec_module(tm)
+    from diffusers.models import AutoencoderKLWan
+    from diffusers.schedulers import UniPCMultistepScheduler
+    tr = tm.Transformer3DModel.from_pretrained(_dossier_hf(r, "mm_transformer", [("transformer", "diffusion_pytorch_model.safetensors"),
+                                                                                  ("transformer_config", "config.json")]), torch_dtype=dt).to(dev)
+    vae = AutoencoderKLWan.from_pretrained(_dossier_hf(r, "mm_vae", [("vae", "diffusion_pytorch_model.safetensors"),
+                                                                     ("vae_config", "config.json")]), torch_dtype=dt).to(dev)
+    sched = UniPCMultistepScheduler.from_config(UniPCMultistepScheduler.load_config(_fichier(r, "scheduler")))
+    noms = _images(a.images)
+    n = len(noms)
+    if not n:
+        raise RuntimeError("aucune image")
+    h0, w0 = cv2.imread(os.path.join(a.images, noms[0])).shape[:2]
+    cote = int(a.cote)
+    k = math.sqrt(cote * cote * 480 / 832 / float(w0 * h0))
+    W, H = max(64, int(round(w0 * k / 16)) * 16), max(64, int(round(h0 * k / 16)) * 16)
+    st = 2 ** len(vae.temperal_downsample)
+    tt = 2 ** sum(vae.temperal_downsample)
+    moy = torch.tensor(vae.config.latents_mean).view(1, vae.config.z_dim, 1, 1, 1).to(dev, dt)
+    inv = 1.0 / torch.tensor(vae.config.latents_std).view(1, vae.config.z_dim, 1, 1, 1).to(dev, dt)
+    noyau = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
+    os.makedirs(a.sortie, exist_ok=True)
+    morceau = int(a.morceau)
+    debuts = list(range(0, n, morceau))
+    for ci, d0 in enumerate(debuts):
+        lot = noms[d0:d0 + morceau]
+        m_ = len(lot)
+        m4 = ((m_ - 1 + tt - 1) // tt) * tt + 1             # 4n + 1 images : la dernière est répétée
+        imgs, msks, origs, mo = [], [], [], []
+        for nm in lot:
+            im = cv2.imread(os.path.join(a.images, nm))
+            mk = cv2.imread(os.path.join(a.masques, os.path.splitext(nm)[0] + ".png"), cv2.IMREAD_GRAYSCALE)
+            mk = np.zeros(im.shape[:2], np.uint8) if mk is None else mk
+            origs.append(im)
+            mo.append(mk)
+            imgs.append(cv2.resize(cv2.cvtColor(im, cv2.COLOR_BGR2RGB), (W, H), interpolation=cv2.INTER_AREA))
+            md = cv2.dilate((cv2.resize(mk, (W, H)) > 20).astype(np.uint8), noyau, iterations=int(a.dilatation))
+            msks.append(md)
+        while len(imgs) < m4:
+            imgs.append(imgs[-1])
+            msks.append(msks[-1])
+        x = torch.from_numpy(np.stack(imgs)).float().div(127.5).sub(1.0)           # f h w c
+        mm = torch.from_numpy(np.stack(msks)).float()[..., None].repeat(1, 1, 1, 3)
+        x = x.permute(3, 0, 1, 2)[None].to(dev, dt)
+        mm = mm.permute(3, 0, 1, 2)[None].to(dev, dt)
+        base = 0.04 + 0.94 * ci / len(debuts)
+        part = 0.94 / len(debuts)
+        dire(base, f"Morceau {ci + 1} sur {len(debuts)} : préparation…")
+        with torch.no_grad():
+            ml = (vae.encode(x * (1 - mm)).latent_dist.mode() - moy) * inv
+            kl = (vae.encode(2 * mm - 1.0).latent_dist.mode() - moy) * inv
+            g = torch.Generator(device="cpu").manual_seed(int(a.graine))
+            lat = torch.randn((1, 16, (m4 - 1) // tt + 1, H // st, W // st), generator=g, dtype=torch.float32).to(dev, dt)
+            sched.set_timesteps(int(a.pas), device=dev)
+            ts = sched.timesteps
+            for i, t in enumerate(ts):
+                entree = torch.cat([lat, ml, kl], dim=1).to(dt)
+                bruit = tr(hidden_states=entree, timestep=t.expand(1).to(dev))[0]
+                lat = sched.step(bruit, t, lat, return_dict=False)[0]
+                dire(base + part * 0.1 + part * 0.75 * (i + 1) / len(ts), f"Morceau {ci + 1} sur {len(debuts)} : étape {i + 1} sur {len(ts)}")
+            vid = vae.decode((lat.to(dt) / inv + moy), return_dict=False)[0]
+        vid = ((vid[0].float().clamp(-1, 1) + 1) * 127.5).permute(1, 2, 3, 0).cpu().numpy().astype(np.uint8)   # f h w c
+        for j, nm in enumerate(lot):
+            o, mk = origs[j], mo[j]
+            refait = cv2.resize(cv2.cvtColor(vid[j], cv2.COLOR_RGB2BGR), (w0, h0), interpolation=cv2.INTER_CUBIC)
+            r_ = max(3, int(round(int(a.dilatation) * w0 / float(W))))
+            zone = cv2.dilate((mk > 20).astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r_ + 1, 2 * r_ + 1)))
+            alpha = cv2.GaussianBlur(zone.astype(np.float32), (0, 0), max(1.0, r_ / 2.0))[..., None]
+            sortie = (o.astype(np.float32) * (1 - alpha) + refait.astype(np.float32) * alpha).clip(0, 255).astype(np.uint8)
+            cv2.imwrite(os.path.join(a.sortie, nm), sortie, [cv2.IMWRITE_JPEG_QUALITY, 95])
+        dire(base + part, f"Morceau {ci + 1} sur {len(debuts)} fait")
+    dire(1.0, "Objet effacé")
+    return True
+
+
 def verifier():
     import torch, torchaudio, librosa, yaml, munch, einops, diffusers, transformers, safetensors  # noqa: F401
     _dac_sans_audiotools()
@@ -349,6 +536,9 @@ def verifier():
     from modules.bigvgan import bigvgan  # noqa: F401
     from modules.campplus.DTDNN import CAMPPlus  # noqa: F401
     from modules.length_regulator import InterpolateRegulator  # noqa: F401
+    _iopath_minimal()
+    from sam2.build_sam import build_sam2_video_predictor  # noqa: F401
+    from diffusers.models import AutoencoderKLWan  # noqa: F401
     print("torch", torch.__version__, "torchaudio", torchaudio.__version__, "diffusers", diffusers.__version__,
           "transformers", transformers.__version__, "cuda", torch.cuda.is_available())
     print("PHILCUT 1.000 vérifié", flush=True)
@@ -371,6 +561,12 @@ def main(argv=None):
     p.add_argument("--consigne", default="")
     p.add_argument("--graine", type=int, default=12345)
     p.add_argument("--cote", type=int, default=640)
+    p.add_argument("--images")
+    p.add_argument("--masques")
+    p.add_argument("--clics", default="")
+    p.add_argument("--depart", type=int, default=0)
+    p.add_argument("--dilatation", type=int, default=6)
+    p.add_argument("--morceau", type=int, default=81)
     a = p.parse_args(argv)
     t = time.time()
     try:
@@ -382,6 +578,12 @@ def main(argv=None):
         elif a.quoi == "lumiere":
             a.pas = a.pas or 25
             lumiere(a)
+        elif a.quoi == "masques":
+            masques(a)
+        elif a.quoi == "effacer":
+            a.pas = a.pas or 6
+            a.cote = a.cote if a.cote != 640 else 832
+            effacer(a)
         else:
             erreur("commande inconnue")
             return 2

@@ -1,4 +1,5 @@
-# 1.4.73 : moteur « Labo sur ce poste » (Seed-VC pour chanter avec sa voix, IC-Light pour refaire la lumière d'un objet).
+# 1.4.73 : moteur « Labo sur ce poste » (Seed-VC pour chanter avec sa voix, IC-Light pour refaire la lumière d'un objet) ;
+# 1.4.74 : SAM 2.1 (suivre un objet sur un plan) et MiniMax-Remover (l'effacer), diffusers 0.33.1 livré dans le moteur.
 # Petit complément du moteur « levres » (même Python portable, même PyTorch CUDA 12.1) : code de Seed-VC, torchaudio pour
 # Windows, munch, deux fichiers de descript-audio-codec, outils_dev/philcut_labo.py. Essai réel sur le processeur (mêmes
 # versions de bibliothèques que le moteur « levres ») puis, s'il réussit, publication dans la release « moteurs-ia ».
@@ -33,12 +34,14 @@ jobs:
         run: |
           git clone -q https://github.com/Plachtaa/seed-vc.git seedvc
           git -C seedvc checkout -q 51383ef
-          pip download -q --no-deps -d roues_communes "munch==4.0.0" "descript-audio-codec==1.0.0"
+          git clone -q https://github.com/facebookresearch/sam2.git sam2src
+          git -C sam2src checkout -q 2b90b9f5ceec907a1c18123530e92e794ad901a4
+          pip download -q --no-deps -d roues_communes "munch==4.0.0" "descript-audio-codec==1.0.0" "diffusers==0.33.1" "hydra-core==1.3.2"
           pip download -q --no-deps -d roues_windows "torchaudio==2.5.1" --index-url https://download.pytorch.org/whl/cu121 \
             --platform win_amd64 --python-version 3.10 --only-binary=:all:
           ls roues_communes roues_windows
-          python outils_dev/moteur_labo.py assembler seedvc roues_communes moteur_essai
-          python outils_dev/moteur_labo.py assembler seedvc roues_communes,roues_windows moteur
+          python outils_dev/moteur_labo.py assembler seedvc roues_communes moteur_essai sam2src
+          python outils_dev/moteur_labo.py assembler seedvc roues_communes,roues_windows moteur sam2src
       - name: Bibliothèques (versions du moteur levres, PyTorch processeur)
         run: |
           pip install -q "torch==2.5.1" "torchaudio==2.5.1" --index-url https://download.pytorch.org/whl/cpu
