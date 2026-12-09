@@ -44,6 +44,19 @@ CATALOGUE = {
                    ("haut_droite", _("D'en haut à droite")), ("droite", _("De la droite")), ("bas_droite", _("D'en bas à droite")),
                    ("bas", _("D'en bas")), ("bas_gauche", _("D'en bas à gauche")), ("face", _("De face"))], 0),
                  ("couleur", _("Couleur"), "couleur", "#ffd9a0", 0, 0), ("force", _("Force"), "float", 0.6, 0.1, 1.0)], None),
+    # 1.4.74 (Philippe, 09/12 : « un projecteur sur une vidéo… cône comme dans la fumée », qui suit une personne)
+    "projecteur": ("look", _("Projecteur"), _("Un faisceau de lumière d'une source vers une cible : tache lumineuse, cône visible "
+                                               "comme dans la fumée, reste de l'image assombri. Fixe, en balayage, ou qui suit une "
+                                               "personne ou un objet (bouton « Suivre… » dans l'Inspecteur)."),
+                   [("couleur", _("Couleur"), "couleur", "#fff2d0", 0, 0), ("force", _("Force"), "float", 0.8, 0.1, 1.0),
+                    ("largeur", _("Largeur du faisceau"), "float", 0.18, 0.03, 0.6),
+                    ("fumee", _("Cône visible (fumée)"), "float", 0.6, 0.0, 1.0),
+                    ("assombrir", _("Assombrir le reste"), "float", 0.35, 0.0, 0.9),
+                    ("mouvement", _("Mouvement"), "choix", "fixe", [("fixe", _("Fixe")), ("balayage", _("Balayage de la cible 1 à la cible 2")),
+                                                                    ("suivi", _("Suit une personne ou un objet"))], 0),
+                    ("source_x", _("Source : x"), "float", 0.15, -0.3, 1.3), ("source_y", _("Source : y"), "float", -0.1, -0.3, 1.3),
+                    ("cible_x", _("Cible : x"), "float", 0.5, 0.0, 1.0), ("cible_y", _("Cible : y"), "float", 0.65, 0.0, 1.0),
+                    ("cible2_x", _("Cible 2 : x"), "float", 0.75, 0.0, 1.0), ("cible2_y", _("Cible 2 : y"), "float", 0.65, 0.0, 1.0)], None),
     "vintage": ("look", _("Vintage"), _("Couleurs passées, vignettage, un peu de grain."), [], None),
     "noir_blanc": ("look", _("Noir et blanc"), _("Noir et blanc contrasté."), [], None),
     "y2k": ("look", _("Y2K"), _("Saturé, lumineux, légère aberration colorée : le style des années 2000."), [], None),
@@ -170,7 +183,7 @@ PACKS = {
               "pip": ["opencv-contrib-python-headless"]},
 }
 
-GENERES = {"feu_artifice", "eclairs", "fuite_lumiere", "t_puzzle", "t_explosion", "t_page", "t_glitch", "t_balayage", "t_code",
+GENERES = {"projecteur", "feu_artifice", "eclairs", "fuite_lumiere", "t_puzzle", "t_explosion", "t_page", "t_glitch", "t_balayage", "t_code",
            "pluie_code", "halo", "feu_artifice_derriere", "code_personne", "detourage"}
 
 
@@ -291,6 +304,30 @@ def filtre_lumiere(direction, couleur, force):
     angle = 0.25 + 0.6 * force if direction != "face" else 0.15 + 0.3 * force
     return (f"vignette=angle={angle:.3f}:x0={x0}:y0={y0},eq=brightness={0.04 * force:.3f}:contrast={1 + 0.06 * force:.3f},"
             f"colorbalance=rm={d[0] * 0.5:.3f}:gm={d[1] * 0.5:.3f}:bm={d[2] * 0.5:.3f}:rh={d[0]:.3f}:gh={d[1]:.3f}:bh={d[2]:.3f}")
+
+
+def positions_projecteur(p, duree):
+    """t (secondes depuis le début du plan) -> (sx, sy, cx, cy) normalisés, selon le mouvement choisi."""
+    g = lambda k, d: float(p.get(k, d) if p.get(k) is not None else d)
+    sx, sy, cx, cy = g("source_x", 0.15), g("source_y", -0.1), g("cible_x", 0.5), g("cible_y", 0.65)
+    mvt = p.get("mouvement") or "fixe"
+    pts = sorted((tuple(x) for x in (p.get("suivi") or []) if len(x) >= 3), key=lambda x: x[0])
+
+    def f(t):
+        if mvt == "balayage" and duree > 0:
+            u = max(0.0, min(1.0, t / duree))
+            u = u * u * (3 - 2 * u)
+            return sx, sy, cx + (g("cible2_x", 0.75) - cx) * u, cy + (g("cible2_y", 0.65) - cy) * u
+        if mvt == "suivi" and pts:
+            if t <= pts[0][0]:
+                return sx, sy, pts[0][1], pts[0][2]
+            for a, b in zip(pts, pts[1:]):
+                if a[0] <= t <= b[0]:
+                    k = (t - a[0]) / max(1e-6, b[0] - a[0])
+                    return sx, sy, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k
+            return sx, sy, pts[-1][1], pts[-1][2]
+        return sx, sy, cx, cy
+    return f
 
 
 def filtre(effet, ctx=None):

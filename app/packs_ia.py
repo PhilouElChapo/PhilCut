@@ -29,6 +29,8 @@ GENRES = {"vision": _("Vision (idées de montage)"), "whisper": _("Voix (sous-ti
           "levres": _("Lèvres synchronisées sur ce poste (carte NVIDIA)"),
           "voixchant": _("Chanter avec ma voix (sur ce poste)"),
           "lumiere": _("Atelier image : refaire la lumière d'un objet (sur ce poste)"),
+          "masques_video": _("Suivre un objet sur tout un plan (pour l'effacer)"),
+          "effacer_video": _("Effacer un objet dans une vidéo (soigné, usage non commercial)"),
           "motion": _("Animations HyperFrames et Remotion (motion design)"),
           "bouches": _("Bouches des personnages animés (synchro sur la voix)")}
 DEFAUT = {"vision": "vision_leger", "whisper": "whisper_leger", "detourage": "detourage_leger", "voix": "voix_fr_femme"}
@@ -499,8 +501,16 @@ def empreinte(chemin):
     return h.hexdigest()
 
 
-def installer_moteur(genre, progression=None, arret=lambda: False):
-    if genre == "detourage" or moteur_installe(genre):
+def moteur_perime(genre):
+    """1.4.74 : le moteur installé est plus ancien que celui du catalogue (version différente)."""
+    if not moteur_installe(genre):
+        return False
+    v = (manifeste().get("moteurs", {}).get(genre) or {}).get("version")
+    return bool(v) and (etat().get(f"moteur_{genre}") or {}).get("version") != v
+
+
+def installer_moteur(genre, progression=None, arret=lambda: False, forcer=False):
+    if genre == "detourage" or (moteur_installe(genre) and not forcer):
         return True
     info = moteur_info(genre)
     if not info:

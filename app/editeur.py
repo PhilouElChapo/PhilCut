@@ -2138,6 +2138,8 @@ class Editeur(QWidget):
             self.plan_liaison(self.projet.clip(ident))
         elif quoi == "voix_suite":
             self.continuer_voix(self.projet.clip(ident))
+        elif quoi == "effacer_objet":
+            self.effacer_objet_video(self.projet.clip(ident))
         elif quoi == "chanter":
             self.chanter_avec_ma_voix(self.projet.clip(ident))
         elif quoi == "assistant":
@@ -2277,6 +2279,72 @@ class Editeur(QWidget):
         self.taches.append(tache)
         self.encart.suivre(tache, _("Correction du suivi à partir de {t}", t=moteur.duree_texte(t)))
         tache.fini.connect(lambda r, e: self.rafraichir())
+        tache.start()
+
+    # ---------------------------------------------------------------- 1.4.74 : projecteur (effet)
+    def _t_source_plan(self, clip):
+        t = self.timeline.position
+        if not (clip["debut"] <= t < fin_clip(clip)):
+            t = clip["debut"]
+        return t, clip["src_debut"] + (t - clip["debut"]) * clip.get("vitesse", 1.0)
+
+    def projecteur_placer(self, clip, effet):
+        """Source et cible glissées sur une image du plan (celle de la ligne rouge si elle est dans le plan)."""
+        from .dialogues_projecteur import DialoguePlacerProjecteur
+        from . import effets as E
+        m = self.projet.media(clip["media"]) or {}
+        _t, t_src = self._t_source_plan(clip)
+        try:
+            img = suivi.image_a(m.get("proxy") or m["chemin"], t_src, largeur=960)
+        except Exception as e:      # noqa: BLE001
+            self.encart.message(_("Image du plan illisible : {e}", e=e))
+            return
+        p = dict(E.defauts("projecteur"))
+        p.update(effet.get("params") or {})
+        d = DialoguePlacerProjecteur(self, img, p)
+        if d.exec() != QDialog.Accepted:
+            return
+        self.projet.marquer()
+        effet.setdefault("params", {}).update(d.resultat())
+        self.rafraichir()
+
+    def projecteur_suivre(self, clip, effet):
+        """La cible du projecteur suit une personne ou un objet du plan (suivi OpenCV, sur ce poste)."""
+        from .dialogues_suivi import DialogueSuivi
+        m = self.projet.media(clip["media"]) or {}
+        if m.get("genre") != "video":
+            self.encart.message(_("Le suivi demande un plan vidéo."))
+            return
+        t_src = clip["src_debut"]
+        d = DialogueSuivi(self, m, t_src, recadrage=False)
+        d.setWindowTitle(_("Le projecteur suit…"))
+        if getattr(d, "cloud", None) is not None:
+            d.cloud.hide()
+        if d.exec() != QDialog.Accepted:
+            return
+        boite, _z, lissage = d.resultat()
+        v = float(clip.get("vitesse", 1.0) or 1.0)
+        projet = self.projet
+
+        def faire(tache):
+            brut = suivi.suivre(suivi._source(projet, m), clip["src_debut"], clip["src_fin"], boite,
+                                progression=lambda f: tache.avancer(f), arret=lambda: tache.arret)
+            pts = suivi.alleger(suivi.lisser(brut, suivi.LISSAGES.get(lissage, 0.6)), 0.1)
+            return [[round((x[0] - clip["src_debut"]) / v, 3), round(x[1], 4), round(x[2], 4)] for x in pts]
+
+        def fin(r, err):
+            from .taches import texte_erreur
+            if err:
+                self.encart.message(_("Suivi impossible : {e}", e=texte_erreur(err)))
+                return
+            self.projet.marquer()
+            effet.setdefault("params", {}).update(suivi=r, mouvement="suivi")
+            self.rafraichir()
+            self.encart.message(_("Le projecteur suit l'objet choisi ({n} positions). Lecture pour vérifier.", n=len(r)), 7000)
+        tache = Tache(faire, _("Suivi pour le projecteur"))
+        self.taches.append(tache)
+        self.encart.suivre(tache, _("Suivi pour le projecteur"))
+        tache.fini.connect(fin)
         tache.start()
 
     def accrocher(self, element):
@@ -3350,6 +3418,16 @@ class Editeur(QWidget):
         cle = ("voix_suite", (clip or {}).get("id"), (sur_liaison or {}).get("id") if isinstance(sur_liaison, dict) else sur_liaison)
         return non_bloquante(self, cle, lambda: DialogueVoixSuite(self, clip, debut, sur_liaison))
 
+    def effacer_objet_video(self, clip):
+        """1.4.74 : un objet suivi sur le plan puis effacé (SAM 2 ; LaMa ou MiniMax-Remover), sur ce poste."""
+        from .dialogues_effacer_video import DialogueEffacerVideo
+        from .widgets import non_bloquante
+        m = self.projet.media((clip or {}).get("media")) or {}
+        if not clip or m.get("genre") != "video":
+            self.encart.message(_("Effacer un objet demande un plan vidéo."))
+            return None
+        return non_bloquante(self, ("effacer_objet", clip["id"]), lambda: DialogueEffacerVideo(self, clip))
+
     def chanter_avec_ma_voix(self, clip):
         """1.4.73 : la voix chantée du morceau de ce plan prend le timbre de votre enregistrement ; le plan garde sa place."""
         from .dialogues_chant import DialogueChanter
@@ -3537,12 +3615,13 @@ class Editeur(QWidget):
         d.reprendre(rec, c["id"] if c else None)
         self._ouvrir_atelier(d)
 
-    def remplacer_media_clip(self, clip_id, chemin, reglages=None):
+    def remplacer_media_clip(self, clip_id, chemin, reglages=None, marquer=True):
         """Le plan garde sa place et ses réglages ; il utilise le nouveau fichier (le morceau gardé dans l'aperçu). Annulable."""
         c = self.projet.clip(clip_id)
         if not c or not chemin:
             return False
-        self.projet.marquer()
+        if marquer:
+            self.projet.marquer()
         nm = self.projet.ajouter_media(chemin, moteur.sonder(chemin))
         c["media"] = nm["id"]
         c["nom"] = nm["nom"]

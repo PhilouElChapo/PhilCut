@@ -4,18 +4,24 @@
   référence (Seed-VC, modèle fait pour le chant : mélodie et paroles gardées), puis remise sur la musique ;
 - refaire_lumiere : IC-Light refait l'éclairage d'un objet détouré (son contour est gardé).
 
-Rien n'est téléchargé pendant un calcul : moteur et modèles s'installent dans Préférences › IA locale (dossier commun à tous
-les logiciels PhilFactory). Un calcul n'est jamais lancé tout seul : toujours par un clic.
+Les modèles s'installent dans Préférences › IA locale (dossier commun à tous les logiciels PhilFactory) ; seul le petit
+moteur Labo (quelques Mo) se met à jour au clic qui lance un calcul. Un calcul n'est jamais lancé tout seul.
 """
 import os, subprocess, sys, tempfile
 
 from .langue import _
 
-MODELES = {"voixchant": "voixchant_local", "lumiere": "lumiere_local"}
+MODELES = {"voixchant": "voixchant_local", "lumiere": "lumiere_local", "masques_video": "suivi_sam2_local",
+           "effacer_video": "effacer_video_local"}
+COMMANDES = {"voixchant": "voix", "lumiere": "lumiere", "masques_video": "masques", "effacer_video": "effacer"}
 NOMS = {"voixchant": _("Chanter avec ma voix (sur ce poste)"),
-        "lumiere": _("Refaire la lumière d'un objet (sur ce poste)")}
+        "lumiere": _("Refaire la lumière d'un objet (sur ce poste)"),
+        "masques_video": _("Suivre un objet sur tout un plan (SAM 2.1, sur ce poste)"),
+        "effacer_video": _("Effacer un objet dans une vidéo (MiniMax-Remover, sur ce poste)")}
 TAILLES = {"voixchant": _("environ 2,5 Go, plus le moteur « Lèvres » s'il n'est pas déjà là"),
-           "lumiere": _("environ 4 Go, plus le moteur « Lèvres » s'il n'est pas déjà là")}
+           "lumiere": _("environ 4 Go, plus le moteur « Lèvres » s'il n'est pas déjà là"),
+           "masques_video": _("environ 160 Mo, plus le moteur « Lèvres » s'il n'est pas déjà là"),
+           "effacer_video": _("environ 3 Go, plus le moteur « Lèvres » s'il n'est pas déjà là")}
 # ressemblance : de « libre » à « très proche » (force du guidage de Seed-VC vers la voix de référence)
 RESSEMBLANCE = {"libre": 0.3, "proche": 0.7, "tres_proche": 1.0}
 
@@ -59,7 +65,7 @@ def _commande(genre, arguments):
         for x in os.environ["PHILCUT_LABO_MODELES"].split(";"):
             if x:
                 mod += ["--modele", x]
-    return [exe, script, "voix" if genre == "voixchant" else "lumiere"] + arguments + mod
+    return [exe, script, COMMANDES[genre]] + arguments + mod
 
 
 def lire_ligne(ligne):
@@ -73,6 +79,15 @@ def lancer(genre, arguments, progression=None, arret=lambda: False, debut=0.0, f
     m = manque(genre)
     if m:
         raise RuntimeError(m)
+    if not os.environ.get("PHILCUT_LABO_SCRIPT"):
+        from . import packs_ia as P
+        try:
+            perime = P.moteur_perime("labo")
+        except Exception:      # noqa: BLE001
+            perime = False
+        if perime:              # petit moteur (quelques Mo) : mis à jour au clic qui lance le calcul, annoncé
+            progression and progression(debut, _("Mise à jour du moteur Labo (quelques Mo)…"))
+            P.installer_moteur("labo", None, arret, forcer=True)
     cmd = _commande(genre, arguments)
     env = dict(os.environ)
     env["PYTHONUNBUFFERED"] = "1"

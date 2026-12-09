@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.73 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.74 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.74 (effacer un objet dans une video, projecteur)
+- Menu d'un plan video : « Effacer un objet de ce plan… ». Un clic sur l'objet (clic droit : ce qui n'en fait pas partie), « Suivre l'objet » (SAM 2.1 le repere sur tout le passage, en rouge, a verifier au curseur), puis « Effacer » : Rapide (LaMa image par image, lisse dans le temps, pour un plan fixe) ou Soigne (MiniMax-Remover, meme quand la camera bouge ; poids sous licence non commerciale). On regarde, puis « Remplacer le plan » (Annuler pour revenir). 20 s au plus a la fois.
+- Effet « Projecteur » (Look et couleur) : faisceau d'une source vers une cible, tache lumineuse, cone visible comme dans la fumee, reste de l'image assombri. Fixe, en balayage (cible 1 vers cible 2) ou qui suit une personne ou un objet. Dans l'Inspecteur : « Placer sur l'image… » (glisser source et cibles, apercu du faisceau) et « Suivre… ».
+- A installer une fois : Preferences › IA locale, « Suivre un objet sur tout un plan » (environ 160 Mo) et, pour la methode soignee, « Effacer un objet dans une video » (environ 3 Go). Le petit moteur Labo se met a jour tout seul au premier calcul (quelques Mo).
+
 
 ### 1.4.73 (chanter avec sa voix, refaire la lumiere d'un objet : sur ce poste, gratuit)
 - « Chanter avec ma voix… » (Fabrique musique, une fois le morceau cree ; menu d'un morceau sur la timeline) : la voix du morceau est separee de la musique, prend le timbre de votre enregistrement (Seed-VC, fait pour le chant : melodie et paroles gardees), puis est remise sur la musique. Reglages : Ressemblance (plus libre / plus proche), un peu de la voix d'origine, octave plus bas ou plus haut, qualite. Essai sur 20 s avant tout le morceau. Case d'accord obligatoire (votre voix ou celle d'une personne d'accord).

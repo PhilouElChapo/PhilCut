@@ -548,6 +548,8 @@ class Exportateur:
             motif, n = G.eclairs(dossier, L, H, cad, d, int(p.get("quantite", 4)))
         elif i == "fuite_lumiere":
             motif, n = G.fuite_lumiere(dossier, L, H, cad, d, float(p.get("force", 0.6)))
+        elif i == "projecteur":                     # 1.4.74
+            motif, n = G.projecteur(dossier, L, H, cad, d, p, E.positions_projecteur(p, d))
         elif i == "pluie_code":
             motif, n = G.pluie_code(dossier, L, H, cad, d, float(p.get("densite", 1.0)), float(p.get("opacite", 0.7)))
         elif i == "halo":

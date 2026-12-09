@@ -1080,6 +1080,17 @@ class Inspecteur(QWidget):
                 v.addLayout(f)
                 if e["id"] == "detourage":
                     self._detourage_cloud(v, c, e)
+                elif e["id"] == "projecteur":                  # 1.4.74
+                    hp = QHBoxLayout()
+                    b1 = QPushButton(_("Placer sur l'image…"))
+                    b1.setToolTip(_("Glisser la source et la cible du faisceau sur une image du plan"))
+                    b1.clicked.connect(lambda: (self.ed.projecteur_placer(c, e), self.montrer_clip(c["id"])))
+                    hp.addWidget(b1)
+                    b2 = QPushButton(_("Suivre…"))
+                    b2.setToolTip(_("La cible suit une personne ou un objet du plan (sur ce poste)"))
+                    b2.clicked.connect(lambda: self.ed.projecteur_suivre(c, e))
+                    hp.addWidget(b2)
+                    v.addLayout(hp)
             else:
                 v.addWidget(QLabel(f"<span style='color:{theme.COULEURS['texte2']}'>" + _("Cet effet n'a pas de réglage.") + "</span>"))
             # étendue : tout le plan, ou une partie (de … à …, en secondes depuis le début du plan)

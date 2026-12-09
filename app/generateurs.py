@@ -397,3 +397,69 @@ def image_fixe(chemin, t, L, H):
     if not ok:
         return np.zeros((H, L, 3), dtype=np.uint8)
     return cv2.resize(fr, (L, H), interpolation=cv2.INTER_AREA)
+
+
+# ------------------------------------------------------------------ 1.4.74 : projecteur (faisceau, cône dans la fumée)
+def _bruit_fumee(L, H, graine):
+    """Volutes de fumée : bruit doux (trois échelles), entre 0 et 1, deux fois plus large que l'image pour dériver."""
+    rng = np.random.default_rng(graine)
+    acc = np.zeros((H, 2 * L), np.float32)
+    for k, poids in ((6, 0.5), (14, 0.3), (32, 0.2)):
+        petit = rng.random((k, 2 * k)).astype(np.float32)
+        acc += poids * cv2.resize(petit, (2 * L, H), interpolation=cv2.INTER_CUBIC)
+    acc -= acc.min()
+    return acc / max(1e-6, acc.max())
+
+
+def projecteur_image(L, H, sx, sy, cx, cy, couleur=(255, 242, 208), force=0.8, largeur=0.18, fumee=0.6, assombrir=0.35,
+                     bruit=None, decalage=0):
+    """Une image RGBA (BGRA pour OpenCV) du projecteur : source (sx, sy) et cible (cx, cy) en pixels. Le cône va de la source à
+    la cible en s'élargissant ; « fumee » rend le cône visible ; la tache sur la cible est la plus lumineuse ; « assombrir »
+    baisse le reste de l'image (scène de théâtre)."""
+    yy, xx = np.mgrid[0:H, 0:L].astype(np.float32)
+    ax, ay = cx - sx, cy - sy
+    long_ = max(1.0, math.hypot(ax, ay))
+    ux, uy = ax / long_, ay / long_
+    px, py = xx - sx, yy - sy
+    u = (px * ux + py * uy) / long_                         # 0 à la source, 1 sur la cible
+    perp = np.abs(px * uy - py * ux)
+    r_cible = max(4.0, largeur * H)
+    r = 0.08 * r_cible + (r_cible - 0.08 * r_cible) * np.clip(u, 0, None)
+    dedans = np.clip(1.0 - perp / np.maximum(r, 1.0), 0, 1)
+    dedans = dedans * dedans * (3 - 2 * dedans)               # bord doux
+    cone = dedans * (u > 0) * np.clip(1.25 - u * 0.25, 0, 1) * np.clip((1.15 - u) / 0.15, 0, 1)
+    if bruit is not None and fumee > 0:
+        b = bruit[:, decalage % L: decalage % L + L]
+        cone = cone * (0.25 + 1.5 * b * b)
+    cone *= 0.45 * fumee
+    d2 = ((xx - cx) ** 2 + ((yy - cy) * 1.6) ** 2) / (r_cible ** 2)    # tache un peu écrasée (vue en perspective)
+    tache = np.exp(-d2 * 1.2) * 0.7
+    lum = np.clip((cone + tache) * force, 0, 0.85)
+    sombre = assombrir * (1 - np.clip(lum * 2.5, 0, 1))
+    a = 1 - (1 - sombre) * (1 - lum)
+    img = np.zeros((H, L, 4), np.uint8)
+    poids = np.where(a > 1e-4, lum / np.maximum(a, 1e-4), 0)
+    for k, v in enumerate(couleur[::-1]):                     # BGR
+        img[..., k] = np.clip(v * poids, 0, 255).astype(np.uint8)
+    img[..., 3] = np.clip(a * 255, 0, 255).astype(np.uint8)
+    return img
+
+
+def projecteur(dossier, L, H, cadence, duree, p, positions):
+    """Suite d'images du projecteur ; positions(t) -> (sx, sy, cx, cy) normalisés (0..1, la source peut sortir de l'image).
+    Calcul à demi-taille (la lumière est douce), agrandi à la taille du film."""
+    n = max(1, int(duree * cadence))
+    l, h = max(16, L // 2), max(16, H // 2)
+    c = str(p.get("couleur") or "#fff2d0").lstrip("#")
+    try:
+        coul = tuple(int(c[k:k + 2], 16) for k in (0, 2, 4))
+    except ValueError:
+        coul = (255, 242, 208)
+    bruit = _bruit_fumee(l, h, 11) if float(p.get("fumee", 0.6)) > 0 else None
+    for i in range(n):
+        t = i / float(cadence)
+        sx, sy, cx, cy = positions(t)
+        img = projecteur_image(l, h, sx * l, sy * h, cx * l, cy * h, coul, float(p.get("force", 0.8)), float(p.get("largeur", 0.18)),
+                               float(p.get("fumee", 0.6)), float(p.get("assombrir", 0.35)), bruit, int(t * l * 0.04))
+        _ecrire(dossier, i, cv2.resize(img, (L, H), interpolation=cv2.INTER_LINEAR))
+    return os.path.join(dossier, "%05d.png"), n

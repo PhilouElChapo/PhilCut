@@ -1869,6 +1869,8 @@ class Timeline(QGraphicsView):
                             lambda: self.demande_menu.emit(clip["id"], "remplacer"))
             a.setToolTip(_("Un avion, une voiture, un objet de l'image remplacé par un élément de votre bibliothèque ; le reste ne "
                            "change pas (Gemini, environ 0,04 $)"))                                      # 1.0.5
+            a = m.addAction(_("Effacer un objet de ce plan…"), lambda: self.demande_menu.emit(clip["id"], "effacer_objet"))
+            a.setToolTip(_("Un clic sur l'objet : il est suivi sur tout le plan puis effacé (sur ce poste, gratuit)"))    # 1.4.74
             a = m.addAction(_("Faire parler ce plan sur le son dessous…"), lambda: self.demande_menu.emit(clip["id"], "levres"))
             a.setToolTip(_("Les lèvres du personnage suivent la voix ou la chanson posée sous ce plan"))
             a = m.addAction(_("Prolonger ce plan (image tenue, ralenti ou IA)…"), lambda: self.demande_menu.emit(clip["id"], "prolonger"))
