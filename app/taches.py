@@ -147,6 +147,11 @@ def importer_media(tache, chemin, params, avec_proxy=True):
     os.makedirs(d, exist_ok=True)
     cle = os.path.basename(moteur.chemin_proxy(chemin, params))[:-4]
     if genre == "video":
+        try:                                   # 1.4.78 : HDR ou Log, pour prévenir à l'import
+            from .fiche import mode_couleur
+            fiche["mode_couleur"] = mode_couleur(chemin, fiche)
+        except Exception:      # noqa: BLE001
+            pass
         try:
             png = moteur.vignettes(chemin, n=24, hauteur=60, duree=fiche.get("duree") or 1)
             vp = os.path.join(d, cle + ".png")

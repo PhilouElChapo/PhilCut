@@ -537,11 +537,27 @@ def photo_3d(img_bgr, sortie, secondes=3.0, ips=30, mouvement="avance", amplitud
             dx = (e - 0.5) * amplitude * L * prof
             mx, my = xx + dx, yy
             zoom = 1.06
+        elif mouvement == "monte":                                     # 1.4.78 : relief 2,5D, la caméra monte
+            dy = (0.5 - e) * amplitude * H * prof
+            mx, my = xx, yy + dy
+            zoom = 1.06
+        elif mouvement == "orbite":                                    # va-et-vient latéral, le proche tourne autour
+            a = np.sin(e * 2 * np.pi) * amplitude
+            mx, my = xx + a * L * (prof - 0.5), yy + 0.25 * a * H * (prof - 0.5)
+            zoom = 1.08
+        elif mouvement in ("recul", "vertigo"):
+            # recul : le proche rapetisse plus vite ; vertigo : le sujet (proche) garde sa taille, le fond s'éloigne
+            if mouvement == "recul":
+                s = 1 + amplitude * 1.6 * (1 - e) * (0.35 + prof)
+            else:
+                s = 1 + amplitude * 2.2 * e * (1 - prof) - amplitude * 0.6 * e
+            mx, my = cx + (xx - cx) / s, cy + (yy - cy) / s
+            zoom = 1.04
         else:
             s = 1 + amplitude * 1.6 * e * (0.35 + prof)                 # le proche grossit plus vite que le lointain
             mx, my = cx + (xx - cx) / s, cy + (yy - cy) / s
             zoom = 1.02
-        img = cv2.remap(img_bgr, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+        img = cv2.remap(img_bgr, np.asarray(mx, np.float32), np.asarray(my, np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
         img = cv2.resize(img, None, fx=zoom, fy=zoom)[int((H * zoom - H) / 2):int((H * zoom - H) / 2) + H, int((L * zoom - L) / 2):int((L * zoom - L) / 2) + L]
         cv2.imwrite(os.path.join(d, f"{i:05d}.png"), img)
         progression and progression(0.9 * (i + 1) / n)

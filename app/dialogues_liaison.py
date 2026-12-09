@@ -13,7 +13,7 @@ from . import liaison as L
 from .langue import _
 from .taches import Tache, texte_erreur
 
-MODES = ("3d", "locale", "omni")
+MODES = ("3d", "locale", "omni", "grok")
 
 
 def libelle_mode(mode, duree=5, params=None):
@@ -21,6 +21,8 @@ def libelle_mode(mode, duree=5, params=None):
         return _("Transition 3D (gratuite)")
     if mode == "locale":
         return _("IA vidéo de ce poste (gratuite)")
+    if mode == "grok":
+        return _("Grok Imagine (environ {p} $)", p=f"{L.prix_grok(duree, params):.2f}".replace(".", ","))
     return _("Gemini Omni (au plus {p} $)", p=f"{L.prix_omni(duree, params):.2f}".replace(".", ","))
 
 
@@ -31,6 +33,9 @@ def explication_mode(mode):
     if mode == "locale":
         return _("Calculée sur ce poste, rien n'est envoyé, mais lente sans carte graphique. L'IA part de l'image A et suit la "
                  "consigne, puis rejoint l'image B par un fondu (elle ne sait pas viser une image d'arrivée).")
+    if mode == "grok":
+        return _("Votre clef xAI, prix affiché et demandé avant. Grok part de l'image A et arrive sur l'image B (dernière image "
+                 "imposée), en suivant la consigne (2 à 15 s, 720p).")
     return _("Votre clef Google, prix affiché et demandé avant. Le plan part exactement de l'image A et arrive exactement sur "
              "l'image B, en suivant la consigne (3 à 10 s).")
 
@@ -202,7 +207,7 @@ class DialogueLiaison(QDialog):
             return
         m = self.mode.currentData()
         manque = L.manque(m, self.ed.params)
-        ia = m in ("locale", "omni")
+        ia = m in ("locale", "omni", "grok")
         self.accord.setVisible(ia)
         self.duree.setEnabled(m != "3d")
         self.expl_mode.setText(explication_mode(m))
@@ -311,6 +316,14 @@ class DialogueLiaison(QDialog):
             if QMessageBox.question(self, _("Gemini Omni (payant)"),
                                     _("Les deux images et la consigne partent chez Google, qui fabrique le plan.\n"
                                       "Coût : au plus {p} $, facturé sur votre clef (la console Google fait foi).\n\nFabriquer ?", p=prix),
+                                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+                return
+        if mode == "grok":
+            prix = f"{L.prix_grok(duree, params):.2f}".replace(".", ",")
+            if QMessageBox.question(self, _("Grok Imagine (payant)"),
+                                    _("Les deux images et la consigne partent chez xAI, qui fabrique le plan de la première image à "
+                                      "la dernière.\nCoût : environ {p} $, facturé sur votre clef (la console xAI fait foi).\n\n"
+                                      "Fabriquer ?", p=prix),
                                     QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
                 return
         sortie = os.path.join(L.dossier_sorties(), f"liaison_{os.getpid()}_{id(self) % 10000}_{mode}_{len(os.listdir(L.dossier_sorties()))}.mp4")

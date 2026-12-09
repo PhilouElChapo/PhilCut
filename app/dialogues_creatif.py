@@ -735,7 +735,8 @@ class DialogueAtelierIA(QDialog):
                 src = self.source
                 if m == "photo3d":
                     import cv2
-                    travail = lambda t: C.photo_3d(cv2.imread(src), sortie, 3.0, projet.cadence, amplitude=force, params=params, progression=t.avancer)
+                    mvt = e.get("mouvement") or "avance"
+                    travail = lambda t: C.photo_3d(cv2.imread(src), sortie, 3.0, projet.cadence, mouvement=mvt, amplitude=force, params=params, progression=t.avancer)
                 else:
                     travail = lambda t: C.video(ph["en"], sortie, params, init=src, secondes=force, progression=t.avancer, arret=t.arret_demande)
             else:

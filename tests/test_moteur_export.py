@@ -139,7 +139,7 @@ class TestMoteur(unittest.TestCase):
             f = effets.filtre(e, ctx)
             if k in effets.GENERES or k in effets.XFADE or k in effets.GL:     # GL : rendu par moteur_gl, pas par un filtre
                 self.assertIsNone(f, k)
-            elif k not in ("double_exposition", "chroma_key", "detourage", "avant_apres", "lut"):     # second média ou fichier à choisir
+            elif k not in ("double_exposition", "chroma_key", "detourage", "avant_apres", "lut", "peau"):     # second média, fichier à choisir ou graphe à part
                 self.assertTrue(f, k)
 
     def test_ass(self):

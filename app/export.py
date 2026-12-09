@@ -9,6 +9,7 @@ import os, shutil, tempfile
 from . import effets as E, generateurs as G, goodies as GO, moteur, moteur_gl, titres as T
 from . import mixage as MX, transfo as TF
 from .projet import duree_clip, fin_clip
+from .langue import _
 
 # effets audio d'un plan (menu Voix et son)
 _NARRATION_FIN = ("deesser=i=0.45,equalizer=f=280:t=q:w=1.2:g=-3,equalizer=f=3200:t=q:w=1:g=2.5,treble=g=2:f=9000,"
@@ -317,6 +318,8 @@ class Exportateur:
                 chaine = self._detourage(chaine, e, c, d)
             elif e["id"] in ("double_exposition", "chroma_key", "avant_apres"):
                 chaine = self._avec_second_media(chaine, e, c, d)
+            elif e["id"] == "peau":
+                chaine = self._peau(chaine, e)
         if avance > 0:
             chaine.append("setpts=PTS-STARTPTS")
         # transition du clip suivant : sortie de celui-ci
@@ -460,6 +463,22 @@ class Exportateur:
             self.filtres.append(f"[{km}:v]format=gray,scale={self.L}:{self.H}{flou}[{mk}]")
         self.filtres.append(f"[{a1}][{mk}]alphamerge[{fg}]")
         self.filtres.append(f"[{bg}][{fg}]overlay=0:0:format=auto,format=yuv420p[{out}]")
+        return [f"[{out}]null"]
+
+    def _peau(self, chaine, e):
+        """1.4.78 : retouche de peau. L'image lissée (bilatéral : bords gardés) ne remplace que les zones couleur peau
+        (hsvkey rend la peau transparente sur l'original, posé par-dessus) ; une part de l'original revient (grain)."""
+        p = dict(E.defauts("peau"))
+        p.update(e.get("params") or {})
+        force = max(0.05, min(1.0, float(p.get("force", 0.5))))
+        grain = max(0.0, min(1.0, float(p.get("texture", 0.4))))
+        o, s_, o2, l, k, m, out = (self._nom(x) for x in ("po", "ps", "po2", "pl", "pk", "pm", "peau"))
+        self.filtres.append(",".join(chaine) + f",format=yuv420p,split=3[{o}][{s_}][{o2}]")
+        sig = 2 + 8 * force * self.H / 1080
+        self.filtres.append(f"[{s_}]bilateral=sigmaS={sig:.1f}:sigmaR={0.05 + 0.1 * force:.3f}[{l}]")
+        self.filtres.append(f"[{o}]format=yuva420p,hsvkey=hue=22:sat=0.35:val=0.62:similarity=0.28:blend=0.25[{k}]")
+        self.filtres.append(f"[{l}][{k}]overlay=format=auto,format=yuv420p[{m}]")
+        self.filtres.append(f"[{m}][{o2}]blend=all_mode=normal:all_opacity={1 - 0.6 * grain:.2f},format=yuv420p[{out}]")
         return [f"[{out}]null"]
 
     def _avec_second_media(self, chaine, e, c, d):
@@ -1122,3 +1141,33 @@ def exporter(projet, sortie, destination="youtube", params=None, progression=Non
     finally:
         if not garder_tmp:
             ex.nettoyer()
+
+
+# ------------------------------------------------------------------ 1.4.78 : noms de fichiers d'export automatiques
+MODELES_NOM = (("projet", _("Nom du projet")), ("projet_date", _("Projet + date")),
+               ("projet_format_date", _("Projet + format + date")), ("projet_version", _("Projet + version (v1, v2…)")))
+
+
+def nom_auto(nom_projet, modele, dest, dossier, ext=".mp4", maintenant=None):
+    """Chemin du fichier d'export selon le modèle de nom ; jamais un fichier existant écrasé (version suivante ou « (2) »)."""
+    import re
+    import time
+    base = re.sub(r'[\\/:*?"<>|]+', "-", (nom_projet or "video").strip()) or "video"
+    quand = time.strftime("%Y-%m-%d %Hh%M", time.localtime(maintenant or time.time()))
+    if modele == "projet_date":
+        nom = f"{base} {quand}"
+    elif modele == "projet_format_date":
+        nom = f"{base} {dest or 'video'} {quand}"
+    elif modele == "projet_version":
+        k = 1
+        while os.path.exists(os.path.join(dossier, f"{base} v{k}{ext}")):
+            k += 1
+        return os.path.join(dossier, f"{base} v{k}{ext}")
+    else:
+        nom = base
+    chemin = os.path.join(dossier, nom + ext)
+    k = 2
+    while os.path.exists(chemin):
+        chemin = os.path.join(dossier, f"{nom} ({k}){ext}")
+        k += 1
+    return chemin

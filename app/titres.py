@@ -102,6 +102,50 @@ def tags_effet(t, fs, duree_ms):
     return ""
 
 
+RTL = re.compile("[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]")
+
+
+def droite_a_gauche(texte):
+    """1.4.78 : texte en arabe, hébreu, persan… (écrit de droite à gauche) ; libass le remet dans le bon ordre."""
+    return bool(RTL.search(texte or ""))
+
+
+def police_pour(texte, police):
+    """Nunito n'a pas les lettres arabes ni hébraïques : une police du système qui les a."""
+    if droite_a_gauche(texte) and (police or POLICE_DEFAUT) == POLICE_DEFAUT:
+        return "Arial"
+    return police or POLICE_DEFAUT
+
+
+def couleur_lettre(t, i):
+    """Couleur de la lettre n° i (1.4.78 : couleur par lettre), ou None (couleur du titre)."""
+    for a, b, c in t.get("couleurs_lettres") or []:
+        if int(a) <= i < int(b):
+            return c
+    return None
+
+
+def texte_colore(t, brut=None):
+    """Le texte échappé pour ASS, avec un changement de couleur là où des lettres ont la leur."""
+    brut = t.get("texte", "") if brut is None else brut
+    if not t.get("couleurs_lettres"):
+        return _echapper(brut)
+    base = _ass_couleur(t.get("couleur"))
+    out, courante, morceau = [], None, ""
+    for i, ch in enumerate(brut):
+        c = couleur_lettre(t, i)
+        if c != courante:
+            if morceau:
+                out.append(_echapper(morceau))
+                morceau = ""
+            out.append("{\\c" + (_ass_couleur(c) if c else base) + "}")
+            courante = c
+        morceau += ch
+    if morceau:
+        out.append(_echapper(morceau))
+    return "".join(out)
+
+
 def _evenements(t, L, H, cadence):
     if t.get("modele") and not t.get("cles") and not t.get("suivi"):      # 1.4.61 : titre posé d'après un modèle
         from . import modeles_titres as MT
@@ -109,11 +153,11 @@ def _evenements(t, L, H, cadence):
     x, y = int(float(t.get("x", 0.5)) * L), int(float(t.get("y", 0.85)) * H)
     taille = float(t.get("taille") or 1.0)
     coul = _ass_couleur(t.get("couleur"))
-    police = t.get("police") or POLICE_DEFAUT
+    police = police_pour(t.get("texte", ""), t.get("police"))
     fs = int(H * 0.055 * taille)
     anim = t.get("animation") or "fondu"
     style_nom = "Etiquette" if t.get("style") == "etiquette" else "Titre"
-    texte = _echapper(t.get("texte", ""))
+    texte = texte_colore(t)
     d, f = float(t["debut"]), float(t["fin"])
     duree_ms = max(1, int((f - d) * 1000))
     fx = tags_effet(t, fs, duree_ms)
@@ -169,7 +213,9 @@ def _evenements(t, L, H, cadence):
         pas = min(90, duree_ms * 0.5 / n)
         morceaux = []
         for i, ch in enumerate(brut):
-            morceaux.append(f"{{\\alpha&HFF&\\t({int(i * pas)},{int(i * pas + 1)},\\alpha&H00&)}}{_echapper(ch)}")
+            cl = couleur_lettre(t, i)
+            cc = f"\\c{_ass_couleur(cl)}" if cl else (f"\\c{coul}" if t.get("couleurs_lettres") else "")
+            morceaux.append(f"{{{cc}\\alpha&HFF&\\t({int(i * pas)},{int(i * pas + 1)},\\alpha&H00&)}}{_echapper(ch)}")
         return [f"Dialogue: 1,{_t(d)},{_t(f)},{style_nom},,0,0,0,,{{{base}\\fad(0,250)}}" + "".join(morceaux)]
     elif anim == "cinetique":
         mots = t.get("texte", "").split()

@@ -116,6 +116,12 @@ class DialoguePreferences(QDialog):
         self.ajout_auto = QCheckBox(_("Poser automatiquement le premier rush importé dans la timeline"))
         self.ajout_auto.setChecked(self.params.get("ajout_auto", True))
         f.addRow(self.ajout_auto)
+        self.prevenir_modes = QCheckBox(_("Prévenir quand une vidéo importée est en HDR ou filmée en mode Log"))
+        self.prevenir_modes.setChecked(self.params.get("prevenir_modes", True))
+        f.addRow(self.prevenir_modes)
+        self.barre_contexte = QCheckBox(_("Barre d'outils du bas selon le plan choisi"))
+        self.barre_contexte.setChecked(self.params.get("barre_contexte", True) is not False)
+        f.addRow(self.barre_contexte)
         self.tri_import = QComboBox()                  # 0.9.49 : tri des rushes à l'import
         for k, lib in (("proposer", _("Le proposer après chaque import")), ("toujours", _("Le faire tout seul après chaque import")),
                        ("jamais", _("Ne pas le proposer (clic droit sur les médias › Trier)"))):
@@ -1307,6 +1313,8 @@ class DialoguePreferences(QDialog):
         p["proxys"] = self.proxys.isChecked()
         p["dossier_proxys"] = self.dossier_proxys.text().strip()
         p["ajout_auto"] = self.ajout_auto.isChecked()
+        p["prevenir_modes"] = self.prevenir_modes.isChecked()
+        p["barre_contexte"] = self.barre_contexte.isChecked()
         p["tri_import"] = self.tri_import.currentData()
         if self.assoc.isChecked() != p.get("association_video", False):
             from .config import associer_projets

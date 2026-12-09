@@ -45,6 +45,12 @@ EFFETS = [
     {"id": "v_anime", "famille": "video", "moteur": "anime", "nom": _("Dessin animé (vidéo)"), "prompt": "", "force": 1.0},
     {"id": "v_flou_fond", "famille": "video", "moteur": "profondeur", "nom": _("Flou d'arrière-plan (effet portrait)"), "prompt": "", "force": 12},
     {"id": "v_photo3d", "famille": "video", "moteur": "photo3d", "nom": _("Photo 3D à partir de l'image (3 s)"), "prompt": "", "force": 0.06},
+    # 1.4.78 : relief 2,5D d'un geste (la profondeur fait bouger le proche plus que le lointain)
+    {"id": "v_relief_travelling", "famille": "video", "moteur": "photo3d", "mouvement": "glisse", "nom": _("Relief 2,5D : travelling latéral (3 s)"), "prompt": "", "force": 0.06},
+    {"id": "v_relief_monte", "famille": "video", "moteur": "photo3d", "mouvement": "monte", "nom": _("Relief 2,5D : la caméra monte (3 s)"), "prompt": "", "force": 0.06},
+    {"id": "v_relief_recul", "famille": "video", "moteur": "photo3d", "mouvement": "recul", "nom": _("Relief 2,5D : la caméra recule (3 s)"), "prompt": "", "force": 0.06},
+    {"id": "v_relief_orbite", "famille": "video", "moteur": "photo3d", "mouvement": "orbite", "nom": _("Relief 2,5D : petite orbite (3 s)"), "prompt": "", "force": 0.06},
+    {"id": "v_relief_vertigo", "famille": "video", "moteur": "photo3d", "mouvement": "vertigo", "nom": _("Relief 2,5D : effet vertigo (3 s)"), "prompt": "", "force": 0.06},
     {"id": "v_agrandir", "famille": "video", "moteur": "upscale", "nom": _("Agrandir ×2 (netteté IA)"), "prompt": "", "force": 2},
     {"id": "v_ralenti", "famille": "video", "moteur": "interpolation", "nom": _("Ralenti fluide ×4"), "prompt": "", "force": 4},
     {"id": "v_transition", "famille": "video", "moteur": "transition3d", "nom": _("Transition 3D entre deux plans (raccord le plus proche)"),

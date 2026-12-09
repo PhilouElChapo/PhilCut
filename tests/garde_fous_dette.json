@@ -63,7 +63,8 @@
    "ia_maj_derniere",
    "ia_maj_nombre",
    "chartes",
-   "charte_active"
+   "charte_active",
+   "export_nom"
   ]
  },
  "G8_reglages_a_mettre_dans_preferences": [

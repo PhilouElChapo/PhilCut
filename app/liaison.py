@@ -18,7 +18,8 @@ import json, os, tempfile
 
 from .langue import _
 
-MODELE_OMNI = "omni-720p"       # generateurs_video : Omni 1.2 Flash 720p (1.4.52), repli 1.1 si la clef n'y a pas accès
+MODELE_OMNI = "omni-720p"
+MODELE_GROK = "grok-15-ref"     # 1.4.78 : Grok Imagine 1.5, première et dernière images imposées (« last_frame »)       # generateurs_video : Omni 1.2 Flash 720p (1.4.52), repli 1.1 si la clef n'y a pas accès
 
 
 class ErreurLiaison(Exception):
@@ -215,6 +216,12 @@ def prix_omni(duree, params=None):
     return V.prix(V.modele(MODELE_OMNI, params), duree)
 
 
+def prix_grok(duree, params=None):
+    """Prix estimé en $ : la durée demandée et les deux images envoyées."""
+    from . import generateurs_video as V
+    return V.prix(V.modele(MODELE_GROK, params), max(2, min(15, int(duree))), images=2)
+
+
 def texte_omni(consigne, duree):
     """Méthode de Google pour Omni 1.2 : la première et la dernière images se désignent par leur ordre et par cette phrase
     (plus de balises)."""
@@ -256,6 +263,16 @@ def fabriquer(mode, img_a, img_b, consigne, sortie, duree, params, format_="16:9
         return omni_premiere_derniere(clef, img_a, img_b, consigne, sortie, duree, format_,
                                       progression=(lambda f: progression(f, _("Gemini Omni fabrique le plan…"))) if progression else None,
                                       arret=arret, params=params)
+    if mode == "grok":
+        from . import generateurs_video as V
+        if not V.clef(params, "xai"):
+            raise ErreurLiaison(manque("grok", params))
+        consigne_en = (consigne.strip().rstrip(".") + ". Smooth continuous camera move from the first frame to the given last "
+                       "frame, no cut, no text.")
+        return V.generer(params, MODELE_GROK, consigne_en, sortie, max(2, min(15, int(duree))), format_, image=img_a,
+                         image_fin=img_b,
+                         progression=(lambda f, *_r: progression(f, _("Grok fabrique le plan…"))) if progression else None,
+                         arret=arret)
     if mode == "locale":
         d = tempfile.mkdtemp(prefix="philcut-liaison-")
         brut = os.path.join(d, "ia.mp4")
@@ -285,6 +302,10 @@ def manque(mode, params):
         from . import generateurs_video as V
         if not V.clef(params, "google"):
             return _("Clef Google (Gemini) à saisir : Préférences › IA › Connecter une IA.")
+    if mode == "grok":
+        from . import generateurs_video as V
+        if not V.clef(params, "xai"):
+            return _("Clef xAI (Grok) à saisir : Préférences › IA › Connecter une IA.")
     return None
 
 

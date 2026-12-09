@@ -96,6 +96,18 @@ CATALOGUE = {
                    [("facteur", _("Facteur"), "int", 8, 2, 32)], None),
     "zoom_lent": ("mouvement", _("Zoom lent (Ken Burns)"), _("L'image avance doucement vers le centre pendant tout le plan : photo, image figée, paysage."),
                   [("force", _("Grossissement"), "float", 0.15, 0.03, 0.6), ("sens", _("Sens"), "choix", "avant", [("avant", _("Vers l'avant")), ("arriere", _("Vers l'arrière"))], 0)], None),
+    # 1.4.78 (Philippe, 09/12 : « Mouvement de caméra d'un geste (travelling, panoramique, zoom cinéma) »)
+    "camera": ("mouvement", _("Mouvement de caméra"), _("Un mouvement de caméra d'un geste sur tout le plan : travelling, panoramique, "
+                                                         "zoom cinéma ou recul, avec un départ et une arrivée en douceur."),
+               [("geste", _("Geste"), "choix", "zoom_cinema", [("zoom_cinema", _("Zoom cinéma (on avance)")), ("recul", _("Recul")),
+                                                             ("travelling_d", _("Travelling vers la droite")),
+                                                             ("travelling_g", _("Travelling vers la gauche")),
+                                                             ("pano_haut", _("Panoramique vers le haut")),
+                                                             ("pano_bas", _("Panoramique vers le bas")),
+                                                             ("diagonale", _("Diagonale (zoom et glissé)"))], 0),
+                ("amplitude", _("Amplitude"), "float", 0.2, 0.05, 0.6),
+                ("courbe", _("Courbe"), "choix", "douce", [("douce", _("Douce (départ et arrivée lents)")), ("lineaire", _("Régulière")),
+                                                          ("acceleree", _("Accélère")), ("freinee", _("Freine"))], 0)], None),
     "orbite": ("mouvement", _("Orbite (bullet time)"), _("La caméra semble tourner autour de la scène : à poser sur une image figée pour un bullet time."),
                [("amplitude", _("Amplitude"), "float", 1.0, 0.2, 2.0), ("vitesse", _("Vitesse"), "float", 1.0, 0.3, 3.0)], None),
     "tremblement": ("mouvement", _("Tremblement (secousse)"), _("La caméra tremble : choc, turbulence, explosion, moteur qui démarre. Peut s'amortir."),
@@ -103,8 +115,22 @@ CATALOGUE = {
                      ("amorti", _("S'amortit (choc)"), "bool", False, 0, 1)], None),
     # ---- corrections
     "debruiter": ("correction", _("Débruiter"), _("Réduit le grain des vidéos sombres."), [("force", _("Force"), "float", 1.0, 0.2, 3.0)], None),
+    # 1.4.78 : masque par couleur (garder une seule couleur, l'enlever, la changer) et retouche de peau
+    "masque_couleur": ("look", _("Masque par couleur"), _("Une couleur choisie (la pipette du sélecteur prend une couleur à l'écran) : la "
+                                                           "garder seule (le reste en noir et blanc), l'enlever, la changer ou la renforcer."),
+                       [("couleur", _("Couleur"), "couleur", "#d02020", 0, 0),
+                        ("mode", _("Que faire"), "choix", "garder", [("garder", _("La garder seule (reste en noir et blanc)")),
+                                                                   ("enlever", _("L'enlever (en gris)")), ("changer", _("Changer sa teinte")),
+                                                                   ("renforcer", _("La rendre plus vive"))], 0),
+                        ("tolerance", _("Tolérance"), "float", 0.3, 0.05, 0.8), ("teinte", _("Nouvelle teinte (°)"), "float", 120.0, -180.0, 180.0)], None),
+    "peau": ("correction", _("Retouche de peau"), _("Adoucit la peau (rougeurs, petites marques) en gardant le grain : seules les zones "
+                                                     "couleur peau sont lissées, les yeux, cheveux et le décor restent nets."),
+             [("force", _("Lissage"), "float", 0.5, 0.1, 1.0), ("texture", _("Grain gardé"), "float", 0.4, 0.0, 1.0)], None),
     "eclaircir": ("correction", _("Eclaircir"), _("Remonte les basses lumières sans brûler les hautes."), [("force", _("Force"), "float", 1.0, 0.2, 2.0)], None),
-    "nettete": ("correction", _("Netteté"), _("Accentue les détails d'un clip un peu mou (clips IA, proxys)."), [("force", _("Force"), "float", 0.8, 0.2, 2.0)], None),
+    "nettete": ("correction", _("Netteté"), _("Accentue les détails d'un clip un peu mou (clips IA, proxys)."), [("force", _("Force"), "float", 0.8, 0.2, 2.0),
+                 ("methode", _("Méthode"), "choix", "adaptative", [("adaptative", _("Adaptative : sans halo (conseillée)")),
+                                                                  ("fine", _("Détails fins (textures, cheveux)")),
+                                                                  ("classique", _("Classique (plus forte)"))], 0)], None),
     "horizon": ("correction", _("Redresser l'horizon"), _("Pivote légèrement l'image."), [("angle", _("Angle (°)"), "float", 0.0, -15.0, 15.0)], None),
     # ---- transitions (posees sur le clip qui ARRIVE ; sans changement de duree)
     "t_fondu_noir": ("transition", _("Fondu au noir"), _("Sortie au noir puis entrée du plan suivant."), [("duree", _("Durée (s)"), "float", 0.6, 0.2, 2.0)], None),
@@ -306,6 +332,58 @@ def filtre_lumiere(direction, couleur, force):
             f"colorbalance=rm={d[0] * 0.5:.3f}:gm={d[1] * 0.5:.3f}:bm={d[2] * 0.5:.3f}:rh={d[0]:.3f}:gh={d[1]:.3f}:bh={d[2]:.3f}")
 
 
+def famille_couleur(hexa):
+    """r, y, g, c, b ou m : la famille de teinte de la couleur (pour huesaturation)."""
+    import colorsys
+    h = (hexa or "#ff0000").lstrip("#")
+    r, g, b = (int(h[k:k + 2], 16) / 255 for k in (0, 2, 4))
+    t, _l, s = colorsys.rgb_to_hls(r, g, b)
+    return "rygcbm"[int(((t * 360 + 30) % 360) // 60)]
+
+
+def filtre_masque_couleur(couleur, mode, tolerance, teinte):
+    hexa = (couleur or "#d02020").lstrip("#")
+    tol = max(0.02, min(0.9, float(tolerance)))
+    if mode == "garder":
+        return f"colorhold=color=0x{hexa}:similarity={tol:.3f}:blend={min(0.3, tol / 2):.3f}"
+    fam = famille_couleur("#" + hexa)
+    force = 1 + 4 * tol
+    if mode == "enlever":
+        return f"huesaturation=saturation=-1:colors={fam}:strength={force:.2f}"
+    if mode == "renforcer":
+        return f"huesaturation=saturation=0.6:colors={fam}:strength={force:.2f}"
+    return f"huesaturation=hue={float(teinte):.1f}:colors={fam}:strength={force:.2f}"
+
+
+COURBES_CAMERA = {"douce": "({p})*({p})*(3-2*({p}))", "lineaire": "({p})", "acceleree": "({p})*({p})",
+                  "freinee": "(1-(1-({p}))*(1-({p})))"}
+
+
+def filtre_camera(geste, amplitude, courbe, ctx):
+    """1.4.78 : mouvement de caméra (zoompan, image par image) : zoom et position suivent la courbe choisie."""
+    L, H = int(ctx.get("largeur") or 1920), int(ctx.get("hauteur") or 1080)
+    cad = int(ctx.get("cadence") or 30)
+    n = max(1, int(float(ctx.get("duree") or 5) * cad) - 1)
+    a = max(0.02, min(0.8, float(amplitude)))
+    e = COURBES_CAMERA.get(courbe or "douce", COURBES_CAMERA["douce"]).format(p=f"min(1,on/{n})")
+    cx, cy = "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
+    if geste == "recul":
+        z, x, y = f"{1 + a:.3f}-{a:.3f}*{e}", cx, cy
+    elif geste in ("travelling_d", "travelling_g", "pano_haut", "pano_bas"):
+        z = f"{1 + a:.3f}"
+        sens = e if geste in ("travelling_d", "pano_bas") else f"(1-{e})"
+        if geste.startswith("travelling"):
+            x, y = f"(iw-iw/zoom)*{sens}", cy
+        else:
+            x, y = cx, f"(ih-ih/zoom)*{sens}"
+    elif geste == "diagonale":
+        z = f"1+{a:.3f}*{e}"
+        x, y = f"(iw-iw/zoom)*(0.5+0.5*{e})", f"(ih-ih/zoom)*(0.5-0.3*{e})"
+    else:                                                     # zoom cinéma
+        z, x, y = f"1+{a:.3f}*{e}", cx, cy
+    return f"scale={L * 2}:{H * 2},zoompan=z='{z}':d=1:x='{x}':y='{y}':s={L}x{H}:fps={cad}"
+
+
 def positions_projecteur(p, duree):
     """t (secondes depuis le début du plan) -> (sx, sy, cx, cy) normalisés, selon le mouvement choisi."""
     g = lambda k, d: float(p.get(k, d) if p.get(k) is not None else d)
@@ -393,6 +471,11 @@ def filtre(effet, ctx=None):
         return f"eq=gamma={1 + 0.35 * s:.3f}:brightness={0.04 * s:.3f}"
     if i == "nettete":
         s = f("force")
+        m = _p(effet, "methode") or "adaptative"
+        if m == "adaptative":                     # 1.4.78 : CAS (AMD) accentue selon le contraste local : pas de halo
+            return f"cas=strength={min(1.0, 0.35 + 0.4 * s):.2f}"
+        if m == "fine":
+            return f"unsharp=3:3:{0.9 * s:.2f}:3:3:0"
         return f"unsharp=5:5:{0.8 * s:.2f}:5:5:0"
     if i == "horizon":
         a = f("angle")
@@ -420,6 +503,12 @@ def filtre(effet, ctx=None):
         k = f("force")
         z = f"1+{k:.3f}*on/{n}" if _p(effet, "sens") != "arriere" else f"{1 + k:.3f}-{k:.3f}*on/{n}"
         return f"scale={L * 2}:{H * 2},zoompan=z='{z}':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={L}x{H}:fps={cad}"
+    if i == "masque_couleur":
+        return filtre_masque_couleur(_p(effet, "couleur"), _p(effet, "mode"), f("tolerance"), f("teinte"))
+    if i == "peau":
+        return None                                           # graphe à part (export._peau)
+    if i == "camera":
+        return filtre_camera(_p(effet, "geste"), f("amplitude"), _p(effet, "courbe"), ctx)
     if i == "orbite":
         L, H = int(ctx.get("largeur") or 1920), int(ctx.get("hauteur") or 1080)
         cad = int(ctx.get("cadence") or 30)

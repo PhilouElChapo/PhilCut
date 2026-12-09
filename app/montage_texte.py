@@ -30,10 +30,11 @@ def rushes_a_transcrire(projet, piste="video"):
     return ids
 
 
-def transcrire(projet, params=None, langue=None, progression=None, arret=lambda: False, piste="video"):
-    """Transcrit chaque rush de la piste (une fois) : media["mots"] = [[debut, fin, mot], ...] en temps du rush."""
+def transcrire(projet, params=None, langue=None, progression=None, arret=lambda: False, piste="video", ids=None):
+    """Transcrit chaque rush de la piste (une fois) : media["mots"] = [[debut, fin, mot], ...] en temps du rush.
+    ids (1.4.78) : ces médias-là (tous les rushes, pour la recherche), qu'ils soient dans le montage ou non."""
     from . import sous_titres as ST
-    ids = rushes_a_transcrire(projet, piste)
+    ids = rushes_a_transcrire(projet, piste) if ids is None else list(ids)
     for i, ident in enumerate(ids):
         if arret():
             raise InterruptedError()

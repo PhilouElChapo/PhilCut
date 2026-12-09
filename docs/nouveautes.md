@@ -4,7 +4,23 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.77 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.78 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.78 (effets qui suivent un objet, mise au point, recherche dans les rushes, camera, vitesse)
+- Clic droit sur un plan video › « Effet sur un objet qui bouge » : un clic sur l'objet, il est suivi (SAM 2, sur ce poste) ; flou, pixels, noir et blanc, eclaircir, assombrir, couleurs vives, tons chauds ou froids, cacher : sur l'objet ou autour. « Voir sur cette image » avant d'appliquer, puis « Remplacer le plan » (Annuler pour revenir).
+- « Mise au point apres coup » : un clic sur ce qui doit etre net, le reste se floute selon la distance (modele Profondeur). Deux clics a deux moments : bascule de point.
+- Outil « Chercher dans les rushes » (Assistant) : un mot dit (paroles lues par Whisper, gratuit) ou une chose vue (images decrites par l'IA cloud, cout affiche) ; les instants trouves avec leur image, un clic y va ou pose le passage dans le montage.
+- Effet « Mouvement de camera » : zoom cinema, recul, travelling, panoramique, diagonale, avec une courbe douce, reguliere, qui accelere ou qui freine.
+- Effets IA › Video : relief 2,5D (travelling lateral, la camera monte, recule, petite orbite, effet vertigo) grace a la carte de profondeur.
+- Vitesse : courbes de vitesse (heros, bullet, montage, saut, entree et sortie flash, personnalisee en 5 points) ; la duree obtenue est affichee, la suite du montage suit.
+- Barre du bas selon le plan choisi : couper, vitesse, camera, effets, sur un objet, mise au point, effacer, cadrage, stabiliser, supprimer (relief et atelier image pour une photo, atelier son pour un son).
+- Effet « Masque par couleur » : garder une seule couleur (le reste en noir et blanc), l'enlever, changer sa teinte ou la renforcer ; la pipette du selecteur prend une couleur a l'ecran.
+- Effet « Retouche de peau » : seules les zones couleur peau sont lissees, le grain est garde.
+- Nettete : methode adaptative sans halo (par defaut), details fins ou classique.
+- Import : une video HDR ou filmee en mode Log est signalee, avec ce qu'il faut faire.
+- Texte : couleur par lettre (selection + couleur, arc-en-ciel) ; l'arabe et l'hebreu s'ecrivent de droite a gauche avec une police qui a leurs lettres.
+- Export : nom du fichier fait tout seul (projet, date, format, version v1 v2…), jamais un fichier existant ecrase.
+- Plan de liaison : Grok Imagine part de la derniere image du plan A et arrive sur la premiere du plan B (prix affiche et demande avant).
 
 ### 1.4.77 (distractions, ombre et reflet)
 - Atelier image, onglet Effacer : « Reperer les distractions » (cloud, environ 0,01 $) : l'IA liste ce qui encombre la photo (passants, voitures, poubelles, panneaux, fils, cones, taches…), jamais le sujet principal. Chaque trouvaille est entouree, avec une case. « Effacer les distractions cochees » : sur ce poste et gratuit (SAM 2 + LaMa) ; les fils et cables coches partent en cloud.

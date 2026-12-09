@@ -233,3 +233,56 @@ def depuis_media(m, params=None, progression=None):
     f = analyser(m["chemin"], params, progression)
     m["analyse"] = {k: v for k, v in f.items() if k != "vignettes"}
     return f
+
+
+# ------------------------------------------------------------------ 1.4.78 : modes Log et HDR, prévenus à l'import
+TRANSFERTS_LOG = ("log", "arib-std-b67-log")
+
+
+def mesure_log(img_bgr):
+    """(noirs, blancs, saturation) d'une image : 1er et 99e centiles de luminosité, saturation moyenne (0..255)."""
+    import cv2
+    import numpy as np
+    g = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
+    s = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2HSV)[..., 1]
+    return float(np.percentile(g, 1)), float(np.percentile(g, 99)), float(s.mean())
+
+
+def ressemble_log(noirs, blancs, saturation):
+    """Image « Log » : noirs relevés, blancs tassés et couleurs ternes, les trois à la fois."""
+    return noirs > 28 and blancs < 222 and (blancs - noirs) < 170 and saturation < 70
+
+
+def mode_couleur(chemin, fiche):
+    """« hdr », « log » ou "" (vidéo normale). Le HDR se lit dans le fichier ; le Log se devine sur trois images."""
+    v = fiche.get("video") or {}
+    if v.get("hdr"):
+        return "hdr"
+    if (v.get("transfert") or "").lower() in TRANSFERTS_LOG:
+        return "log"
+    if fiche.get("genre") != "video":
+        return ""
+    try:
+        import cv2
+        import numpy as np
+        d = float(fiche.get("duree") or 1)
+        votes = 0
+        for t in (d * 0.2, d * 0.5, d * 0.8):
+            png = moteur.image(chemin, t, 320)
+            img = cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_COLOR)
+            if img is not None and ressemble_log(*mesure_log(img)):
+                votes += 1
+        return "log" if votes >= 2 else ""
+    except Exception:      # noqa: BLE001 : la mesure est un plus
+        return ""
+
+
+def avertissement_mode(nom, mode):
+    from .langue import _
+    if mode == "hdr":
+        return _("« {n} » est en HDR : PhilCut le convertit en couleurs normales (SDR) à l'export. Les couleurs peuvent paraître "
+                 "un peu différentes de celles du téléphone.", n=nom)
+    if mode == "log":
+        return _("« {n} » semble filmé en mode Log (image grise et terne) : posez l'effet « Mon look (fichier LUT) » avec la LUT "
+                 "de votre caméra, ou « Étalonnage › Auto », pour retrouver contraste et couleurs.", n=nom)
+    return ""

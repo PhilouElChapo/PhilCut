@@ -843,6 +843,17 @@ class Editeur(QWidget):
         barre_tl.addWidget(self.info_tl, 1)
         vb.addLayout(barre_tl)
         vb.addWidget(self.timeline, 1)
+        # 1.4.78 : barre d'outils du bas selon ce qui est choisi (façon CapCut) : les gestes utiles pour ce plan, sans menu
+        self.barre_ctx = QWidget()
+        self.barre_ctx.setObjectName("barre_ctx")
+        self.barre_ctx.setStyleSheet("#barre_ctx{border-top:1px solid rgba(128,128,128,0.35)}"
+                                     "#barre_ctx QToolButton{padding:3px 9px;border-radius:9px}"
+                                     "#barre_ctx QToolButton:hover{background:rgba(120,140,255,0.22)}")
+        self._lay_ctx = QHBoxLayout(self.barre_ctx)
+        self._lay_ctx.setContentsMargins(4, 2, 4, 2)
+        self._lay_ctx.setSpacing(2)
+        vb.addWidget(self.barre_ctx)
+        self.barre_ctx.hide()
         self.split_v.addWidget(bas)
         self.split_v.setSizes([620, 260])
         # la part lecteur / timeline et les largeurs des volets sont mémorisées sur ce poste
@@ -1394,6 +1405,10 @@ class Editeur(QWidget):
 
     def _selection(self, ids):
         self.inspecteur.montrer_selection(ids)
+        try:
+            self._maj_barre_ctx(ids)
+        except Exception:      # noqa: BLE001 : la barre est un raccourci, jamais bloquante
+            pass
         # 1.4.62 : le plan vidéo choisi a son cadre dans l'aperçu (déplacer, taille, rotation)
         cs = [self.projet.clip(i) for i in ids or []]
         cs = [c for c in cs if c and c["piste"].startswith("video")]
@@ -1402,6 +1417,60 @@ class Editeur(QWidget):
             self.apercu._dessiner_calques()
         except Exception:      # noqa: BLE001 : l'aperçu se redessinera au prochain rendu
             pass
+
+    def actions_contexte(self, ids):
+        """1.4.78 : [(libellé, bulle, fonction)] des gestes proposés en bas pour la sélection."""
+        cs = [self.projet.clip(i) for i in ids or []]
+        cs = [c for c in cs if c]
+        if len(cs) != 1:
+            return [(_("Supprimer"), _("Retirer la sélection"), lambda: self.outil("supprimer"))] if cs else []
+        c = cs[0]
+        cid = c["id"]
+        genre = (self.projet.media(c.get("media")) or {}).get("genre")
+        com = [(_("Couper"), _("Couper au curseur (C)"), lambda: self.outil("couper"))]
+        if genre == "video":
+            return com + [
+                (_("Vitesse"), _("Ralenti, accéléré, courbes de vitesse"), lambda: self.outil("vitesse")),
+                (_("Caméra"), _("Mouvement de caméra d'un geste (travelling, panoramique, zoom cinéma)"), lambda: self.poser_effet(cid, "camera")),
+                (_("Effets"), _("Les effets du plan"), lambda: self.outil("effets")),
+                (_("Sur un objet…"), _("Un effet qui suit un objet (flou, pixels, lumière…)"), lambda: self.effet_sur_objet(self.projet.clip(cid))),
+                (_("Mise au point…"), _("Choisir après coup ce qui est net"), lambda: self.mise_au_point(self.projet.clip(cid))),
+                (_("Effacer un objet…"), _("Un objet suivi et effacé du plan"), lambda: self.effacer_objet_video(self.projet.clip(cid))),
+                (_("Cadrage"), _("Remplir, bandes, fond flou, suivre"), lambda: self.outil("recadrer")),
+                (_("Stabiliser"), _("Plan filmé à la main"), lambda: self.outil("stabiliser")),
+                (_("Supprimer"), _("Retirer le plan et refermer le trou"), lambda: self.outil("supprimer"))]
+        if genre == "image":
+            return com + [
+                (_("Caméra"), _("Mouvement de caméra d'un geste (travelling, panoramique, zoom cinéma)"), lambda: self.poser_effet(cid, "camera")),
+                (_("Relief 2,5D…"), _("La photo bouge comme en 3D grâce à sa carte de profondeur (Effets IA › Vidéo)"),
+                 lambda: self.atelier_ia("video")),
+                (_("Effets"), _("Les effets du plan"), lambda: self.outil("effets")),
+                (_("Atelier image…"), _("Retoucher l'image"), lambda: self.atelier_image(cid)),
+                (_("Supprimer"), _("Retirer le plan et refermer le trou"), lambda: self.outil("supprimer"))]
+        if genre == "audio":
+            return com + [(_("Voix et son"), _("Embellir, débruiter, volume"), lambda: self.outil("voix")),
+                          (_("Atelier son…"), _("Retoucher le son"), lambda: self.atelier_son(cid)),
+                          (_("Supprimer"), _("Retirer le plan"), lambda: self.outil("supprimer"))]
+        return com + [(_("Supprimer"), _("Retirer le plan"), lambda: self.outil("supprimer"))]
+
+    def _maj_barre_ctx(self, ids):
+        from PySide6.QtWidgets import QToolButton
+        if not hasattr(self, "barre_ctx") or self.params.get("barre_contexte", True) is False:
+            return
+        while self._lay_ctx.count():
+            it = self._lay_ctx.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        actions = self.actions_contexte(ids)
+        for lib, bulle, f in actions:
+            b = QToolButton()
+            b.setText(lib)
+            b.setToolTip(bulle)
+            b.setAutoRaise(True)
+            b.clicked.connect(lambda _c=False, f=f: f())
+            self._lay_ctx.addWidget(b)
+        self._lay_ctx.addStretch(1)
+        self.barre_ctx.setVisible(bool(actions))
 
     def _plan_transforme(self, c, **v):
         """1.4.62 : un plan déplacé, agrandi ou tourné dans l'aperçu."""
@@ -1730,6 +1799,10 @@ class Editeur(QWidget):
             m.update(proxy=r.get("proxy", ""), vignettes=r.get("vignettes", ""), onde=r.get("onde") or [], niveaux=r.get("niveaux"))
             if m.get("genre") in ("video", "image", "audio"):
                 self.__dict__.setdefault("_importes", []).append(m["id"])
+            mode = (r["fiche"] or {}).get("mode_couleur")
+            if mode and self.params.get("prevenir_modes", True):          # 1.4.78 : HDR ou Log prévenus
+                from .fiche import avertissement_mode
+                self.encart.message(avertissement_mode(m.get("nom") or os.path.basename(chemin), mode), 12000)
             self.biblio.remplir(self.projet)
             depot = getattr(self, "_piste_depot", None)
             self._piste_depot = None
@@ -1959,6 +2032,8 @@ class Editeur(QWidget):
             self.stabiliser()
         elif oid == "assistant":
             self._ouvrir_volet(0)
+        elif oid == "chercher":
+            self.chercher_rushes()
         elif oid == "fiche":
             ids = self.timeline.selection()
             c = self.projet.clip(ids[0]) if ids else None
@@ -2004,19 +2079,11 @@ class Editeur(QWidget):
         if d.exec() != QDialog.Accepted:
             return
         self.projet.marquer()
-        if d.ramp.isChecked():
-            # lent, rapide, lent : trois morceaux
-            a, b = c["src_debut"], c["src_fin"]
-            tiers = (b - a) / 3
-            c2 = self.projet.couper(c["id"], c["debut"] + tiers / c.get("vitesse", 1.0))
-            if c2:
-                c3 = self.projet.couper(c2["id"], c2["debut"] + tiers / c2.get("vitesse", 1.0))
-                self.projet.vitesse(c["id"], 0.5)
-                self.projet.vitesse(c2["id"], d.v.value() if d.v.value() > 1 else 3.0)
-                if c3:
-                    self.projet.vitesse(c3["id"], 0.5)
-                    for x in (c, c3):
-                        x["effets"] = [e for e in x.get("effets") or [] if e["id"] != "ralenti_fluide"] + ([{"id": "ralenti_fluide", "params": {}}] if d.fluide.isChecked() else [])
+        k = d.courbe.currentData()
+        if k:                                    # 1.4.78 : courbe de vitesse (l'ancien « lent · rapide · lent » en est une)
+            from . import courbes_vitesse as CV
+            base = 1.0 if k == "lent_rapide_lent" else d.v.value()
+            CV.appliquer(self.projet, c, d.valeurs_courbe(), base, d.fluide.isChecked())
         else:
             self.projet.vitesse(c["id"], d.v.value())
             c["effets"] = [e for e in c.get("effets") or [] if e["id"] != "ralenti_fluide"]
@@ -2140,6 +2207,10 @@ class Editeur(QWidget):
             self.continuer_voix(self.projet.clip(ident))
         elif quoi == "effacer_objet":
             self.effacer_objet_video(self.projet.clip(ident))
+        elif quoi == "effet_objet":
+            self.effet_sur_objet(self.projet.clip(ident))
+        elif quoi == "mise_au_point":
+            self.mise_au_point(self.projet.clip(ident))
         elif quoi == "chanter":
             self.chanter_avec_ma_voix(self.projet.clip(ident))
         elif quoi == "assistant":
@@ -3427,6 +3498,37 @@ class Editeur(QWidget):
             self.encart.message(_("Effacer un objet demande un plan vidéo."))
             return None
         return non_bloquante(self, ("effacer_objet", clip["id"]), lambda: DialogueEffacerVideo(self, clip))
+
+    def chercher_rushes(self):
+        """1.4.78 : chercher un mot dit ou une chose vue dans tous les rushes du projet."""
+        from .dialogues_recherche_rushes import DialogueRechercheRushes
+        from .widgets import non_bloquante
+        return non_bloquante(self, ("chercher_rushes",), lambda: DialogueRechercheRushes(self))
+
+    def _plan_video(self, clip, quoi):
+        m = self.projet.media((clip or {}).get("media")) or {}
+        if not clip or m.get("genre") != "video":
+            self.encart.message(_("{q} demande un plan vidéo.", q=quoi))
+            return False
+        return True
+
+    def effet_sur_objet(self, clip=None):
+        """1.4.78 : un effet posé sur un objet suivi (ou autour), sur ce poste."""
+        from .dialogues_plan_ia import DialogueEffetObjet
+        from .widgets import non_bloquante
+        clip = clip or self._clip_selectionne()
+        if not self._plan_video(clip, _("Effet sur un objet")):
+            return None
+        return non_bloquante(self, ("effet_objet", clip["id"]), lambda: DialogueEffetObjet(self, clip))
+
+    def mise_au_point(self, clip=None):
+        """1.4.78 : la netteté choisie après coup, d'après la profondeur de chaque image."""
+        from .dialogues_plan_ia import DialogueMiseAuPoint
+        from .widgets import non_bloquante
+        clip = clip or self._clip_selectionne()
+        if not self._plan_video(clip, _("La mise au point")):
+            return None
+        return non_bloquante(self, ("mise_au_point", clip["id"]), lambda: DialogueMiseAuPoint(self, clip))
 
     def chanter_avec_ma_voix(self, clip):
         """1.4.73 : la voix chantée du morceau de ce plan prend le timbre de votre enregistrement ; le plan garde sa place."""

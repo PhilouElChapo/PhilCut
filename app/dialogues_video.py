@@ -27,6 +27,23 @@ class DialogueTitre(QDialog):
         self.texte = QPlainTextEdit(t.get("texte", ""))
         self.texte.setMaximumHeight(70)
         f.addRow(_("Texte"), self.texte)
+        # 1.4.78 : couleur par lettre (sélectionner des lettres, leur donner une couleur) ; arabe, hébreu : écrits de droite à gauche
+        self.couleurs_lettres = [list(x) for x in t.get("couleurs_lettres") or []]
+        hl = QHBoxLayout()
+        b = QPushButton(_("Colorer les lettres choisies…"))
+        b.setToolTip(_("Sélectionnez des lettres ou des mots dans le texte, puis choisissez leur couleur"))
+        b.clicked.connect(self._colorer_selection)
+        hl.addWidget(b)
+        b = QPushButton(_("Arc-en-ciel"))
+        b.clicked.connect(self._arc_en_ciel)
+        hl.addWidget(b)
+        b = QPushButton(_("Une seule couleur"))
+        b.clicked.connect(lambda: (self.couleurs_lettres.clear(), self._montrer_couleurs()))
+        hl.addWidget(b)
+        hl.addStretch(1)
+        f.addRow("", hl)
+        self.texte.textChanged.connect(self._montrer_couleurs)
+        self._montrer_couleurs()
         self.style = QComboBox()
         self.style.addItem(_("Titre"), "titre")
         self.style.addItem(_("Etiquette (accrochée)"), "etiquette")
@@ -143,12 +160,52 @@ class DialogueTitre(QDialog):
             self.couleur2 = c.name()
             self._coul2()
 
+    def _decalage(self):
+        brut = self.texte.toPlainText()
+        return len(brut) - len(brut.lstrip())
+
+    def _colorer_selection(self):
+        cur = self.texte.textCursor()
+        a, b = cur.selectionStart(), cur.selectionEnd()
+        if a == b:
+            QMessageBox.information(self, _("Couleur par lettre"), _("Sélectionnez d'abord des lettres dans le texte."))
+            return
+        c = QColorDialog.getColor(QColor(self.couleur), self, _("Couleur de ces lettres"))
+        if c.isValid():
+            k = self._decalage()
+            self.couleurs_lettres.insert(0, [max(0, a - k), max(0, b - k), c.name()])
+            self._montrer_couleurs()
+
+    def _arc_en_ciel(self):
+        brut = self.texte.toPlainText().strip()
+        lettres = [i for i, ch in enumerate(brut) if not ch.isspace()]
+        self.couleurs_lettres = [[i, i + 1, QColor.fromHsv(int(330 * k / max(1, len(lettres) - 1)), 210, 255).name()]
+                                 for k, i in enumerate(lettres)]
+        self._montrer_couleurs()
+
+    def _montrer_couleurs(self):
+        from PySide6.QtGui import QTextCursor
+        from PySide6.QtWidgets import QTextEdit
+        k = self._decalage()
+        sels = []
+        for a, b, c in reversed(self.couleurs_lettres):
+            sel = QTextEdit.ExtraSelection()
+            cur = self.texte.textCursor()
+            cur.setPosition(min(len(self.texte.toPlainText()), a + k))
+            cur.setPosition(min(len(self.texte.toPlainText()), b + k), QTextCursor.KeepAnchor)
+            sel.cursor = cur
+            sel.format.setForeground(QColor(c))
+            sels.append(sel)
+        self.texte.setExtraSelections(sels)
+
     def resultat(self):
         t = dict(self.t)
         t.update(texte=self.texte.toPlainText().strip(), style=self.style.currentData(), animation=self.anim.currentData(),
                  debut=self.debut.value(), fin=max(self.debut.value() + 0.3, self.fin.value()), x=self.x.value() / 100, y=self.y.value() / 100,
                  taille=self.taille.value(), couleur=self.couleur, effet_texte=self.effet.currentData(), couleur2=self.couleur2,
-                 police=self.police.currentFont().family())
+                 police=self.police.currentFont().family(), couleurs_lettres=[list(x) for x in self.couleurs_lettres])
+        if not t["couleurs_lettres"]:
+            t.pop("couleurs_lettres")
         s = self.suivre.currentData()
         if s:
             t["suivi"] = {"media": s[0], "boite": s[1], "positions": []}
@@ -806,12 +863,58 @@ class DialogueVitesse(QDialog):
         self.fluide = QCheckBox(_("Ralenti fluide (images intermédiaires calculées, export plus lent)"))
         self.fluide.setChecked(any(e["id"] == "ralenti_fluide" for e in clip.get("effets") or []))
         f.addRow(self.fluide)
-        self.ramp = QCheckBox(_("Speed ramp : couper le plan en trois (lent · rapide · lent)"))
-        f.addRow(self.ramp)
+        # 1.4.78 : courbes de vitesse (le plan est découpé, chaque morceau à sa vitesse)
+        from . import courbes_vitesse as CV
+        self.courbe = QComboBox()
+        self.courbe.addItem(_("Aucune : vitesse fixe"), "")
+        for k in CV.COURBES:
+            self.courbe.addItem(CV.nom(k), k)
+        self.courbe.addItem(_("Personnalisée…"), "perso")
+        f.addRow(_("Courbe de vitesse"), self.courbe)
+        self.perso = []
+        hp = QHBoxLayout()
+        for _i in range(CV.POINTS_PERSO):
+            sp = QDoubleSpinBox()
+            sp.setRange(0.1, 8.0)
+            sp.setSingleStep(0.25)
+            sp.setValue(1.0)
+            sp.setToolTip(_("Vitesse de ce morceau du plan (du début à la fin)"))
+            self.perso.append(sp)
+            hp.addWidget(sp)
+        self.l_perso = QLabel(_("Début → fin"))
+        f.addRow(self.l_perso, hp)
+        self.l_courbe = QLabel()
+        self.l_courbe.setStyleSheet("color:#9ab")
+        f.addRow(self.l_courbe)
+        self.clip = clip
+
+        def maj(*_a):
+            k = self.courbe.currentData()
+            for sp in self.perso:
+                sp.setVisible(k == "perso")
+            self.l_perso.setVisible(k == "perso")
+            if k:
+                base = 1.0 if k == "lent_rapide_lent" else self.v.value()
+                d = CV.duree_apres(clip, self.valeurs_courbe(), base)
+                self.l_courbe.setText(_("Durée du plan après : {d} s", d=f"{d:.1f}".replace(".", ",")))
+            else:
+                self.l_courbe.setText("")
+        self.courbe.currentIndexChanged.connect(maj)
+        self.v.valueChanged.connect(maj)
+        for sp in self.perso:
+            sp.valueChanged.connect(maj)
+        maj()
         bb = boutons_fr(QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel))
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
         f.addRow(bb)
+
+    def valeurs_courbe(self):
+        from . import courbes_vitesse as CV
+        k = self.courbe.currentData()
+        if not k:
+            return []
+        return CV.valeurs(k, [sp.value() for sp in self.perso])
 
 
 def image_projet(projet, t, largeur=320):
@@ -855,10 +958,23 @@ class DialogueExport(QDialog):
         self.qualite.setCurrentIndex(1)
         f.addRow(_("Qualité"), self.qualite)
         h = QHBoxLayout()
-        nom = (projet.nom or "video").replace("/", "-") + ".mp4"
         from .session import dossier_systeme
+        from . import export as EX
         dossier = params.get("dernier_dossier_export") or dossier_systeme("videos")
-        self.chemin = QLineEdit(os.path.join(dossier, nom))
+        # 1.4.78 : nom du fichier fait tout seul (date, format, version), jamais un fichier existant écrasé
+        self.modele_nom = QComboBox()
+        for k, lib in EX.MODELES_NOM:
+            self.modele_nom.addItem(lib, k)
+        self.modele_nom.setCurrentIndex(max(0, self.modele_nom.findData(params.get("export_nom") or "projet")))
+        f.addRow(_("Nom du fichier"), self.modele_nom)
+        self.chemin = QLineEdit(EX.nom_auto(projet.nom, self.modele_nom.currentData(), self.dest.currentData(), dossier))
+
+        def renommer(*_a):
+            d0 = os.path.dirname(self.chemin.text().strip()) or dossier
+            self.chemin.setText(EX.nom_auto(projet.nom, self.modele_nom.currentData(), self.dest.currentData(), d0))
+            params["export_nom"] = self.modele_nom.currentData()
+        self.modele_nom.currentIndexChanged.connect(renommer)
+        self.dest.currentIndexChanged.connect(renommer)
         b = QPushButton(_("Parcourir…"))
         b.clicked.connect(self._parcourir)
         h.addWidget(self.chemin, 1)
