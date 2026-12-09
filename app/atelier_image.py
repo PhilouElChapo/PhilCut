@@ -180,7 +180,39 @@ def _grabcut(img, x, y):
 _ENC = {}
 
 
-def _sam2(img, x, y, cle, params=None):
+def masque_boite(img, boite, params=None):
+    """1.4.77 : masque de l'objet dans une boîte (x0, y0, x1, y1 en pixels) : SAM 2 avec la boîte, sinon GrabCut dans la
+    boîte ; pour un objet très fin (fil, câble) la boîte elle-même, un peu resserrée, sert de zone."""
+    import cv2
+    H, L = img.shape[:2]
+    x0, y0, x1, y1 = (int(round(v)) for v in boite)
+    x0, y0, x1, y1 = max(0, x0), max(0, y0), min(L, x1), min(H, y1)
+    if x1 - x0 < 3 or y1 - y0 < 3:
+        return np.zeros((H, L), np.uint8)
+    cle = modele_labo("masque", params)
+    if cle:
+        try:
+            m = _sam2(img, (x0 + x1) / 2, (y0 + y1) / 2, cle, params, boite=(x0, y0, x1, y1))
+            m[:y0], m[y1:], m[:, :x0], m[:, x1:] = 0, 0, 0, 0
+            if (m > 127).sum() > 0.03 * (x1 - x0) * (y1 - y0):
+                return m
+        except Exception:      # noqa: BLE001
+            pass
+    try:
+        m = np.zeros((H, L), np.uint8)
+        bg, fg = np.zeros((1, 65), np.float64), np.zeros((1, 65), np.float64)
+        cv2.grabCut(img[:, :, :3].copy(), m, (x0, y0, x1 - x0, y1 - y0), bg, fg, 3, cv2.GC_INIT_WITH_RECT)
+        out = np.where((m == cv2.GC_FGD) | (m == cv2.GC_PR_FGD), 255, 0).astype(np.uint8)
+        if (out > 0).sum() > 0.03 * (x1 - x0) * (y1 - y0):
+            return out
+    except cv2.error:
+        pass
+    out = np.zeros((H, L), np.uint8)
+    out[y0:y1, x0:x1] = 255
+    return out
+
+
+def _sam2(img, x, y, cle, params=None, boite=None):
     """SAM 2 (Meta, Apache 2.0, export ONNX de samexporter) : l'encodeur tourne une fois par image, le décodeur à chaque clic."""
     import cv2
     H, L = img.shape[:2]
@@ -193,8 +225,13 @@ def _sam2(img, x, y, cle, params=None):
         _ENC.clear()
         _ENC[clef] = {o.name: v for o, v in zip(enc.get_outputs(), sorties)}
     feats = _ENC[clef]
-    pts = np.array([[[x * 1024.0 / L, y * 1024.0 / H], [0.0, 0.0]]], np.float32)
-    labels = np.array([[1, -1]], np.float32)
+    if boite is not None:                       # deux coins : étiquettes 2 et 3 (convention SAM)
+        bx0, by0, bx1, by1 = boite
+        pts = np.array([[[bx0 * 1024.0 / L, by0 * 1024.0 / H], [bx1 * 1024.0 / L, by1 * 1024.0 / H]]], np.float32)
+        labels = np.array([[2, 3]], np.float32)
+    else:
+        pts = np.array([[[x * 1024.0 / L, y * 1024.0 / H], [0.0, 0.0]]], np.float32)
+        labels = np.array([[1, -1]], np.float32)
     ent = {}
     for e in dec.get_inputs():
         n = e.name
@@ -383,6 +420,166 @@ def _scunet(rgb01, s, tuile=512, marge=32):
             out[ya:yb, xa:xb] += r * w_
             poids[ya:yb, xa:xb] += w_
     return out / np.maximum(poids, 1e-6)
+
+
+# ------------------------------------------------------------------ 1.4.77 : distractions (repérées par le cloud)
+PRIX_REPERAGE = 0.01             # une image envoyée, une courte réponse en texte (indicatif)
+TYPES_DISTRACTIONS = ("personne", "vehicule", "fil", "panneau", "poubelle", "poteau", "cone", "tache", "animal", "objet")
+CONSIGNE_DISTRACTIONS = (
+    "You are a photo retoucher. List the distracting elements a photographer would remove from this photo to clean it up: "
+    "people in the background (never the main subject), parked or passing vehicles, power lines, cables and wires, poles, "
+    "signs, trash bins, traffic cones, litter, sensor dust spots, stray birds or animals, and any other clutter. "
+    "Never list the main subject. Answer with JSON: {\"elements\": [{\"nom\": short name in French, \"type\": one of "
+    "[personne, vehicule, fil, panneau, poubelle, poteau, cone, tache, animal, objet], \"box_2d\": [ymin, xmin, ymax, xmax] "
+    "normalized 0-1000}]}. At most 20 elements; an empty list if the photo is clean.")
+
+
+def reperer_distractions(params, img):
+    """La photo est envoyée à l'IA (Gemini de préférence : ses boîtes sont précises), qui renvoie les distractions et leur
+    boîte. Renvoie [{"nom", "type", "boite": (x0, y0, x1, y1) en pixels}]."""
+    from . import ia
+    H, L = img.shape[:2]
+    ms = [m for m in ia.moteurs(params) if m[0] == "gemini"] or None
+    r = ia.demander(params, CONSIGNE_DISTRACTIONS, "Photo to clean up.", [png(img)], json_attendu=True, max_jetons=3000,
+                    moteurs_choisis=ms)
+    out = []
+    for e in (r or {}).get("elements", [])[:20]:
+        try:
+            y0, x0, y1, x1 = (float(v) for v in e.get("box_2d", [])[:4])
+        except (TypeError, ValueError):
+            continue
+        b = (min(x0, x1) * L / 1000.0, min(y0, y1) * H / 1000.0, max(x0, x1) * L / 1000.0, max(y0, y1) * H / 1000.0)
+        if b[2] - b[0] < 2 or b[3] - b[1] < 2:
+            continue
+        t = str(e.get("type") or "objet").lower()
+        out.append({"nom": str(e.get("nom") or t)[:40], "type": t if t in TYPES_DISTRACTIONS else "objet", "boite": b})
+    return out
+
+
+def masque_distractions(img, elements, params=None, marge=6):
+    """Masque de l'ensemble des distractions cochées (hors fils), prêt pour effacer sur ce poste."""
+    import cv2
+    H, L = img.shape[:2]
+    tout = np.zeros((H, L), np.uint8)
+    for e in elements:
+        if e.get("type") == "fil":
+            continue
+        tout = np.maximum(tout, masque_boite(img, e["boite"], params))
+    if marge and tout.any():
+        tout = cv2.dilate(tout, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * marge + 1, 2 * marge + 1)))
+    return tout
+
+
+def masque_fils(img, elements, marge=4):
+    """Zone des fils et câbles cochés (leurs boîtes), pour l'effacement en cloud."""
+    H, L = img.shape[:2]
+    m = np.zeros((H, L), np.uint8)
+    for e in elements:
+        if e.get("type") == "fil":
+            x0, y0, x1, y1 = (int(round(v)) for v in e["boite"])
+            m[max(0, y0 - marge):min(H, y1 + marge), max(0, x0 - marge):min(L, x1 + marge)] = 255
+    return m
+
+
+CONSIGNE_FILS = ("Remove the power lines, cables and wires inside the red area, and fill naturally (sky, walls, trees behind). "
+                 "Keep everything else identical.")
+
+
+# ------------------------------------------------------------------ 1.4.77 : ombre et reflet d'un objet (sans modèle)
+def trouver_reflet(img, masque, seuil=0.5):
+    """Le reflet (eau calme, vitre, sol brillant) est l'objet retourné, juste sous sa base : on cherche l'objet retourné
+    dans la bande sous lui (corrélation normalisée, qui ignore l'assombrissement du reflet). Renvoie un masque, ou None."""
+    import cv2
+    ys, xs = np.nonzero(masque > 127)
+    if len(xs) < 30:
+        return None
+    H, W = masque.shape[:2]
+    x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+    w, h = x1 - x0, y1 - y0
+    if h < 8 or w < 8:
+        return None
+    gris = cv2.cvtColor(img[:, :, :3], cv2.COLOR_BGR2GRAY).astype(np.float32)
+    modele = cv2.flip(gris[y0:y1, x0:x1], 0)
+    m_modele = cv2.flip((masque[y0:y1, x0:x1] > 127).astype(np.uint8), 0)
+    if float(modele[m_modele > 0].std()) < 4:        # objet uni : un reflet ne se distingue pas d'une tache
+        return None
+    za, zb = max(0, x0 - w // 3), min(W, x1 + w // 3)
+    ya, yb = y1 - max(2, h // 10), min(H, y1 + int(h * 1.35))
+    if yb - ya < h or zb - za < w:
+        return None
+    zone = gris[ya:yb, za:zb]
+    try:
+        r = cv2.matchTemplate(zone, modele, cv2.TM_CCORR_NORMED, mask=m_modele.astype(np.float32))
+        r2 = cv2.matchTemplate(zone - zone.mean(), modele - modele.mean(), cv2.TM_CCOEFF_NORMED)
+    except cv2.error:
+        return None
+    r = np.nan_to_num(r2, nan=-1.0)
+    _mn, sc, _l, (dx, dy) = cv2.minMaxLoc(r)
+    gy, gx = ya + dy, za + dx
+    if sc < seuil or gy - y1 > h * 0.3 or abs(gx - x0) > w * 0.25:
+        return None
+    out = np.zeros((H, W), np.uint8)
+    hh, ww = min(h, H - gy), min(w, W - gx)
+    out[gy:gy + hh, gx:gx + ww] = m_modele[:hh, :ww] * 255
+    out = cv2.dilate(out, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9)))
+    out[masque > 127] = 0
+    return out if (out > 0).sum() > 0.1 * (masque > 127).sum() else None
+
+
+def trouver_ombre(img, masque):
+    """L'ombre portée : une zone plus sombre que le sol autour, de même couleur, collée à l'objet (surtout à son pied).
+    Marche sur une ombre nette (soleil) ; une ombre très douce passe souvent inaperçue. Renvoie un masque, ou None."""
+    import cv2
+    sel = masque > 127
+    ys, xs = np.nonzero(sel)
+    if len(xs) < 30:
+        return None
+    H, W = masque.shape[:2]
+    taille = max(xs.max() - xs.min(), ys.max() - ys.min()) + 1
+    k = int(taille * 1.2) | 1
+    autour = cv2.dilate(sel.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))) > 0
+    autour &= ~sel
+    pied = ys.max()
+    autour[: max(0, int(pied - 0.15 * (pied - ys.min()))), :] = False       # le sol, au niveau du pied (pas le mur derrière)
+    if autour.sum() < 50:
+        return None
+    lab = cv2.cvtColor(img[:, :, :3], cv2.COLOR_BGR2LAB).astype(np.float32)
+    L, A, B = lab[..., 0], lab[..., 1], lab[..., 2]
+    ref_l = np.percentile(L[autour], 60)
+    clair = autour & (L >= ref_l * 0.9)
+    if clair.sum() < 30:
+        return None
+    ra, rb = np.median(A[clair]), np.median(B[clair])
+    cand = autour & (L < ref_l * 0.78) & (L > ref_l * 0.12) & (np.abs(A - ra) < 16) & (np.abs(B - rb) < 20)
+    cand = cv2.morphologyEx(cand.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    cand = cv2.morphologyEx(cand, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
+    bord = cv2.dilate(sel.astype(np.uint8), np.ones((7, 7), np.uint8)) > 0
+    bas = np.zeros_like(bord)
+    bas[int(ys.min() + 0.5 * (ys.max() - ys.min())):, :] = True           # collée à la moitié basse de l'objet
+    n, lab_cc, stats, _c = cv2.connectedComponentsWithStats(cand, connectivity=8)
+    out = np.zeros((H, W), np.uint8)
+    for i in range(1, n):
+        comp = lab_cc == i
+        if stats[i, cv2.CC_STAT_AREA] < 0.05 * sel.sum():
+            continue
+        if (comp & bord & bas).any():
+            out[comp] = 255
+    if not out.any():
+        return None
+    return cv2.dilate(out, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7)))
+
+
+def trouver_effets(img, masque):
+    """{« ombre »: masque | None, « reflet »: masque | None} pour l'objet du masque."""
+    try:
+        reflet = trouver_reflet(img, masque)
+    except Exception:      # noqa: BLE001
+        reflet = None
+    try:
+        ombre = trouver_ombre(img, masque if reflet is None else np.maximum(masque, reflet))
+    except Exception:      # noqa: BLE001
+        ombre = None
+    return {"ombre": ombre, "reflet": reflet}
 
 
 def debruiter(img, force=1.0, params=None):

@@ -462,6 +462,21 @@ class DialogueAtelierImage(QDialog):
         b_ec = QPushButton(_("Effacer en cloud (environ {p} $)", p=prix))
         b_ec.clicked.connect(self.effacer_cloud)
         ve.addWidget(b_ec)
+        # 1.4.77 : l'ombre et le reflet repérés sur ce poste, ajoutés à la zone (cases pour les garder ou non)
+        b_ef = QPushButton(_("Chercher son ombre et son reflet (gratuit)"))
+        b_ef.setToolTip(_("Après avoir choisi l'objet : l'ombre portée (nette) et le reflet (eau calme, vitre, sol brillant) sont "
+                          "cherchés et ajoutés à la zone, en rouge. Une ombre très douce peut passer inaperçue : un clic dessus "
+                          "avec « Un clic sur l'objet » l'ajoute"))
+        b_ef.clicked.connect(self.chercher_effets)
+        ve.addWidget(b_ef)
+        he = QHBoxLayout()
+        self.c_ombre, self.c_reflet = QCheckBox(_("Ombre trouvée")), QCheckBox(_("Reflet trouvé"))
+        for c_ in (self.c_ombre, self.c_reflet):
+            c_.hide()
+            c_.toggled.connect(self._appliquer_effets)
+            he.addWidget(c_)
+        he.addStretch(1)
+        ve.addLayout(he)
         self.avec_ombre = QCheckBox(_("Avec son ombre et son reflet (cloud)"))
         self.avec_ombre.setChecked(True)
         self.avec_ombre.setToolTip(_("L'IA cloud efface aussi l'ombre portée, le reflet (eau, vitre) et les traces de l'objet "
@@ -477,6 +492,24 @@ class DialogueAtelierImage(QDialog):
         b_ph = QPushButton(_("Retoucher en cloud (environ {p} $)", p=prix))
         b_ph.clicked.connect(self.retoucher_phrase)
         ve.addWidget(b_ph)
+        ve.addSpacing(6)                                   # 1.4.77 : distractions repérées par le cloud, effacées ici
+        ve.addWidget(QLabel("<b>" + _("Distractions") + "</b>"))
+        b_rep = QPushButton(_("Repérer les distractions (cloud, environ {p} $)", p=f"{AI.PRIX_REPERAGE:.2f}".replace(".", ",")))
+        b_rep.setToolTip(_("L'IA cloud liste ce qui encombre la photo (passants, voitures, poubelles, panneaux, fils, cônes, "
+                           "taches…), jamais le sujet principal. Chaque trouvaille est entourée ; vous cochez ce qui part"))
+        b_rep.clicked.connect(self.reperer)
+        ve.addWidget(b_rep)
+        self.l_distr = QListWidget()
+        self.l_distr.setMaximumHeight(150)
+        self.l_distr.itemChanged.connect(lambda _it: self._maj_cadres())
+        self.l_distr.hide()
+        ve.addWidget(self.l_distr)
+        self.b_eff_distr = QPushButton(_("Effacer les distractions cochées"))
+        self.b_eff_distr.setToolTip(_("Sur ce poste et gratuit (SAM 2 + LaMa) ; les fils et câbles cochés partent en cloud"))
+        self.b_eff_distr.clicked.connect(self.effacer_distractions)
+        self.b_eff_distr.hide()
+        ve.addWidget(self.b_eff_distr)
+        self.distractions, self.cadres = [], []
         ve.addSpacing(6)                                   # 1.4.75 : débruiter (SCUNet sur ce poste)
         ve.addWidget(QLabel("<b>" + _("Débruiter (sur ce poste, gratuit)") + "</b>"))
         hd = QHBoxLayout()
@@ -852,12 +885,123 @@ class DialogueAtelierImage(QDialog):
             self.etat.setText((_("Effacé par LaMa sur ce poste.") if meth == "lama" else _("Effacé sur ce poste.")) + " " +
                               _("Pas assez naturel ? « Revenir d'une étape » puis « Effacer en cloud »."))
 
-    def _confirmer(self, n, objet):
+    def _confirmer(self, n, objet, prix=None):
         if self.params.get("ia_confirmer_cout", True) is False:
             return True
+        if prix is not None:
+            return QMessageBox.question(self, _("Envoi à l'IA cloud"), _("{o}\n{n} image(s) envoyée(s), environ {p} $ (facturé sur votre clef). Envoyer ?",
+                                                                         o=objet, n=n, p=f"{prix:.2f}".replace(".", ","))) == QMessageBox.Yes
         return QMessageBox.question(self, _("Envoi à l'IA cloud"), _("{o}\n{n} image(s) envoyée(s) à {m}, environ {p} $ (facturé sur votre clef). Envoyer ?",
                                                                      o=objet, n=n, m=self.moteur.currentText(),
                                                                      p=f"{n * AI.PRIX_CLOUD:.2f}".replace(".", ","))) == QMessageBox.Yes
+
+    # ---------------------------------------------------------------- 1.4.77 : ombre et reflet, distractions
+    def chercher_effets(self):
+        m = self._masque()
+        if m is None:
+            return
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            self._effets = AI.trouver_effets(self.img, m)
+        finally:
+            QApplication.restoreOverrideCursor()
+        self._base_effets = m
+        trouve = []
+        for c_, k, nom in ((self.c_ombre, "ombre", _("ombre")), (self.c_reflet, "reflet", _("reflet"))):
+            c_.blockSignals(True)
+            c_.setChecked(self._effets.get(k) is not None)
+            c_.setVisible(self._effets.get(k) is not None)
+            c_.blockSignals(False)
+            if self._effets.get(k) is not None:
+                trouve.append(nom)
+        self._appliquer_effets()
+        self.etat.setText(_("Ajouté à la zone : {t}. Décochez ce qui n'en fait pas partie, puis effacez.", t=", ".join(trouve)) if trouve
+                          else _("Ni ombre nette ni reflet trouvés. Si l'ombre est douce, un clic dessus avec « Un clic sur l'objet » "
+                                 "l'ajoute."))
+
+    def _appliquer_effets(self, *_a):
+        import numpy as np
+        if getattr(self, "_base_effets", None) is None:
+            return
+        m = self._base_effets.copy()
+        for c_, k in ((self.c_ombre, "ombre"), (self.c_reflet, "reflet")):
+            if c_.isChecked() and self._effets.get(k) is not None:
+                m = np.maximum(m, self._effets[k])
+        self.toile.poser_masque(m)
+
+    def reperer(self):
+        if not self._confirmer(1, _("Repérer les distractions"), AI.PRIX_REPERAGE):
+            return
+        img, params = self.img, self.params
+
+        def fin(liste):
+            from PySide6.QtWidgets import QListWidgetItem
+            self.distractions = liste
+            self.l_distr.blockSignals(True)
+            self.l_distr.clear()
+            for e in liste:
+                it = QListWidgetItem(f"{e['nom']}" + (" — " + _("en cloud") if e["type"] == "fil" else ""))
+                it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
+                it.setCheckState(Qt.Checked)
+                self.l_distr.addItem(it)
+            self.l_distr.blockSignals(False)
+            self.l_distr.setVisible(bool(liste))
+            self.b_eff_distr.setVisible(bool(liste))
+            self._maj_cadres()
+            self.etat.setText(_("{n} distraction(s) trouvée(s), entourées sur l'image. Décochez ce qu'il faut garder.", n=len(liste))
+                              if liste else _("Aucune distraction trouvée : la photo est propre."))
+        self._tache(lambda t: AI.reperer_distractions(params, img), _("Repérage des distractions…"), fin)
+
+    def _cochees(self):
+        return [e for i, e in enumerate(self.distractions) if self.l_distr.item(i) and self.l_distr.item(i).checkState() == Qt.Checked]
+
+    def _maj_cadres(self):
+        for c in self.cadres:
+            self.toile.scene_.removeItem(c)
+        self.cadres = []
+        for i, e in enumerate(self.distractions):
+            oui = self.l_distr.item(i) is not None and self.l_distr.item(i).checkState() == Qt.Checked
+            x0, y0, x1, y1 = e["boite"]
+            r = QGraphicsRectItem(x0, y0, x1 - x0, y1 - y0)
+            pen = QPen(QColor("#40e070") if oui else QColor("#a0a0a0"), 0, Qt.DashLine)
+            pen.setCosmetic(True)
+            pen.setWidth(2)
+            r.setPen(pen)
+            r.setZValue(25)
+            self.toile.scene_.addItem(r)
+            self.cadres.append(r)
+
+    def effacer_distractions(self):
+        el = self._cochees()
+        if not el:
+            self.etat.setText(_("Aucune distraction cochée."))
+            return
+        fils = [e for e in el if e["type"] == "fil"]
+        if fils and not self._confirmer(1, _("Effacer les fils et câbles")):
+            return
+        img, params, mot = self.img, self.params, self.moteur.currentData()
+
+        def faire(t):
+            r = img
+            m = AI.masque_distractions(r, el, params)
+            if m.any():
+                t.avancer(0.2, _("Effacement sur ce poste…"))
+                r, _m = AI.effacer_local_methode(r, m, params=params)
+            if fils:
+                t.avancer(0.6, _("Fils et câbles en cloud…"))
+                r = AI.retoucher_phrase(params, r, AI.masque_fils(r, fils), AI.CONSIGNE_FILS, mot)
+            return r
+
+        def fin(r):
+            self._changer(r)
+            self.distractions = []
+            self.l_distr.clear()
+            self.l_distr.hide()
+            self.b_eff_distr.hide()
+            self._maj_cadres()
+            self.etat.setText(_("{n} distraction(s) effacée(s). « Avant / après » pour comparer ; « Revenir d'une étape » pour "
+                                "annuler.", n=len(el)))
+        self._tache(faire, _("Effacement des distractions…"), fin)
 
     def debruiter(self):
         m = self._masque(obligatoire=False)

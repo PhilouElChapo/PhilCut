@@ -119,7 +119,15 @@ class DialogueEffacerVideo(QDialog):
         self.lisser = QCheckBox(_("Lisser dans le temps"))
         self.lisser.setChecked(True)
         self.lisser.setToolTip(_("Atténue le scintillement de la méthode rapide (plan fixe) ; à décocher si la caméra bouge"))
+        v.addLayout(h)
+        h = QHBoxLayout()
         h.addWidget(self.lisser)
+        self.effets = QCheckBox(_("Avec son ombre et son reflet"))
+        self.effets.setChecked(True)
+        self.effets.setToolTip(_("L'ombre portée (nette) et le reflet (eau calme, vitre) de l'objet sont repérés sur chaque image "
+                                 "et effacés avec lui (sur ce poste)"))
+        h.addWidget(self.effets)
+        h.addStretch(1)
         self.b_effacer = QPushButton(_("Effacer"))
         self.b_effacer.clicked.connect(self.effacer)
         h.addWidget(self.b_effacer)
@@ -272,6 +280,7 @@ class DialogueEffacerVideo(QDialog):
         base = os.path.splitext(os.path.basename(self.video))[0][:40]
         sortie = os.path.join(EV.dossier_sorties(), f"{base} sans objet {int(time.time())}.mp4")
         a, b, ips, lisser, params = self.debut, self.fin, self.ips, self.lisser.isChecked(), self.params
+        effets = self.effets.isChecked()
 
         def fin(r):
             self.resultat = r
@@ -280,7 +289,7 @@ class DialogueEffacerVideo(QDialog):
             self.b_remplacer.setEnabled(True)
             self.etat.setText(_("Regardez le résultat. Pas assez propre ? Essayez l'autre méthode, ou ajoutez des clics."))
         self._lancer(lambda t: EV.effacer(self.travail, methode, sortie, self.video, a, b, ips, params, t.avancer, lambda: t.arret,
-                                          lisser=lisser), _("Effacement…"), fin)
+                                          lisser=lisser, effets=effets), _("Effacement…"), fin)
 
     def remplacer(self):
         """Le passage traité devient le plan (coupé avant et après s'il ne couvrait pas tout le plan). Annulable."""

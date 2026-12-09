@@ -137,15 +137,57 @@ def dossier_sorties():
     return d
 
 
-def effacer(travail, methode, sortie, video, debut, fin, ips, params=None, progression=None, arret=lambda: False, pas=6, lisser=True):
-    """Avec les images et masques déjà faits dans `travail` (dossiers « images » et « masques ») : remplit puis remonte."""
+def ajouter_effets(images, masques, sortie, progression=None, arret=lambda: False, debut=0.0, fin=1.0):
+    """1.4.77 : l'ombre portée et le reflet de l'objet, repérés image par image (sans modèle), ajoutés à ses masques ; une
+    image voisine sur deux est réunie à la courante pour que la zone ne clignote pas. Renvoie le nombre d'images où
+    quelque chose a été trouvé."""
+    import cv2
+    from . import atelier_image as AI
+    os.makedirs(sortie, exist_ok=True)
+    noms = sorted(x for x in os.listdir(images) if x.endswith(".jpg"))
+    trouves, ajouts = 0, []
+    for k, nom in enumerate(noms):
+        if arret():
+            raise InterruptedError
+        m = masque(masques, nom)
+        if m is None:
+            m = np.zeros(cv2.imread(os.path.join(images, nom)).shape[:2], np.uint8)
+        a = np.zeros_like(m)
+        if (m > 127).any():
+            img = cv2.cvtColor(cv2.imread(os.path.join(images, nom)), cv2.COLOR_BGR2BGRA)
+            e = AI.trouver_effets(img, m)
+            for v in e.values():
+                if v is not None:
+                    a = np.maximum(a, v)
+            trouves += bool(a.any())
+        ajouts.append((m, a))
+        progression and progression(debut + (fin - debut) * (k + 1) / len(noms), _("Ombre et reflet : image {i} sur {n}", i=k + 1, n=len(noms)))
+    for k, nom in enumerate(noms):
+        m, a = ajouts[k]
+        for j in (k - 1, k + 1):
+            if 0 <= j < len(ajouts):
+                a = np.maximum(a, ajouts[j][1])
+        cv2.imwrite(os.path.join(sortie, os.path.splitext(nom)[0] + ".png"), np.maximum(m, a))
+    return trouves
+
+
+def effacer(travail, methode, sortie, video, debut, fin, ips, params=None, progression=None, arret=lambda: False, pas=6, lisser=True,
+            effets=False):
+    """Avec les images et masques déjà faits dans `travail` (dossiers « images » et « masques ») : remplit puis remonte.
+    effets (1.4.77) : l'ombre et le reflet de l'objet sont aussi effacés."""
     im, mk = os.path.join(travail, "images"), os.path.join(travail, "masques")
     out = os.path.join(travail, "efface_" + methode)
     shutil.rmtree(out, ignore_errors=True)
+    a = 0.0
+    if effets:
+        mk2 = os.path.join(travail, "masques_effets")
+        shutil.rmtree(mk2, ignore_errors=True)
+        ajouter_effets(im, mk, mk2, progression, arret, 0.0, 0.1)
+        mk, a = mk2, 0.1
     if methode == "soigne":
-        remplir_soigne(im, mk, out, pas, progression, arret, 0.0, 0.9)
+        remplir_soigne(im, mk, out, pas, progression, arret, a, 0.9)
     else:
-        remplir_rapide(im, mk, out, lisser, params, progression, arret, 0.0, 0.9)
+        remplir_rapide(im, mk, out, lisser, params, progression, arret, a, 0.9)
     progression and progression(0.92, _("Montage de la vidéo…"))
     remonter(out, ips, video, debut, fin, sortie)
     progression and progression(1.0, _("Terminé"))

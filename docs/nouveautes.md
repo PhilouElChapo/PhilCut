@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.76 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.77 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.77 (distractions, ombre et reflet)
+- Atelier image, onglet Effacer : « Reperer les distractions » (cloud, environ 0,01 $) : l'IA liste ce qui encombre la photo (passants, voitures, poubelles, panneaux, fils, cones, taches…), jamais le sujet principal. Chaque trouvaille est entouree, avec une case. « Effacer les distractions cochees » : sur ce poste et gratuit (SAM 2 + LaMa) ; les fils et cables coches partent en cloud.
+- « Chercher son ombre et son reflet (gratuit) » : une fois l'objet choisi, son ombre portee nette et son reflet (eau calme, vitre, sol brillant) sont trouves et ajoutes a la zone, chacun avec sa case. Une ombre tres douce peut passer inapercue : un clic dessus l'ajoute.
+- Video, « Effacer un objet de ce plan » : case « Avec son ombre et son reflet » (reperes image par image).
+
 
 ### 1.4.76 (correctif)
 - Debruiter : SCUNet marche reellement (essai reel : 22,5 dB avant, 41,8 dB apres) ; en 1.4.75 il passait a OpenCV sans le dire clairement.
