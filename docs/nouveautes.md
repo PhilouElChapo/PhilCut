@@ -4,7 +4,14 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.72 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.73 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.73 (chanter avec sa voix, refaire la lumiere d'un objet : sur ce poste, gratuit)
+- « Chanter avec ma voix… » (Fabrique musique, une fois le morceau cree ; menu d'un morceau sur la timeline) : la voix du morceau est separee de la musique, prend le timbre de votre enregistrement (Seed-VC, fait pour le chant : melodie et paroles gardees), puis est remise sur la musique. Reglages : Ressemblance (plus libre / plus proche), un peu de la voix d'origine, octave plus bas ou plus haut, qualite. Essai sur 20 s avant tout le morceau. Case d'accord obligatoire (votre voix ou celle d'une personne d'accord).
+- Atelier image, onglet Objets : « Refaire la lumiere de l'objet » (IC-Light) : direction (gauche, droite, haut, bas) et ambiance (soleil couchant, studio, neon…) ou une phrase ; le contour de l'objet ne change pas.
+- A installer une fois : Preferences › IA locale (« Chanter avec ma voix », environ 2,5 Go ; « Refaire la lumiere d'un objet », environ 4 Go ; plus le moteur « Levres » s'il manque). Windows ; carte NVIDIA conseillee (sans elle, calcul bien plus lent).
+- « Couleur de voix » de la Fabrique : l'aide renvoie vers « Chanter avec ma voix… » pour une vraie voix a soi.
+
 
 ### 1.4.72 (voix : dire ce qui se passe vraiment)
 - Fabrique musique : « Voix de reference » devient « Couleur de voix » ; l'aide dit d'emblee que le moteur n'en prend qu'une couleur de timbre (voix proche, ni cette voix ni sa facon de chanter, differente a chaque creation).

@@ -283,7 +283,8 @@ class DialogueFabriqueMusique(QDialog):
         # 1.4.72 (Philippe, 09/12 : « c'est trompeur ») : dire d'emblée ce que fait le moteur
         t = QLabel(_("Un enregistrement de votre voix, ou de celle d'une personne d'accord. Le moteur n'en prend qu'une couleur de "
                      "timbre : la voix chantée sera proche, mais ce ne sera ni cette voix ni sa façon de chanter, et elle change à "
-                     "chaque création. Jamais la voix d'un chanteur ou d'une personne connue."))
+                     "chaque création. Jamais la voix d'un chanteur ou d'une personne connue. Pour que le morceau soit chanté "
+                     "avec votre voix, une fois créé : « Chanter avec ma voix… » (sur ce poste, gratuit)."))
         t.setWordWrap(True)
         vr.addWidget(t)
         hr = QHBoxLayout()
@@ -1046,7 +1047,22 @@ class DialogueFabriqueMusique(QDialog):
                                                                       self.info.setText(_("✓ Remplacé (Annuler pour revenir à l'ancien)."))))
         self._action(_("Enregistrer sous…"), self._enregistrer_sous)
         self._action(_("☆ Garder dans ma bibliothèque"), lambda: self._garder_biblio(fiche))
+        self._action(_("Chanter avec ma voix…"), self._chanter)            # 1.4.73 : vraie conversion, sur ce poste
         self._action(_("Recréer"), self.creer)
+
+    def _chanter(self):
+        """1.4.73 : la voix du morceau créé prend le timbre de votre enregistrement (Seed-VC, sur ce poste) ; le morceau
+        converti remplace celui de l'aperçu, et les boutons « Poser » le posent."""
+        from .dialogues_chant import DialogueChanter
+        self.apercu.arreter()
+
+        def utiliser(chemin):
+            self.resultat = chemin
+            self.apercu.charger(chemin, video=False)
+            self.info.setText(_("Morceau avec votre voix dans l'aperçu : écoutez-le, puis posez-le."))
+        ref = getattr(self, "reference", None)
+        DialogueChanter(self, self.params, self.resultat, ref if ref and os.path.exists(ref) else None, utiliser,
+                        _("Le mettre dans l'aperçu")).exec()
 
     def _poser(self, a_la_ligne):
         r = self.apercu.reglages()

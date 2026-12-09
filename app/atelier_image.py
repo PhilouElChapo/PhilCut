@@ -599,11 +599,13 @@ LABO = (("masque", _("SAM 2 : choisir un objet d'un clic"), _("Masque précis d'
                                                                   "Apache 2.0). Sans lui, le clic donne un découpage approximatif.")),
         ("effacer", _("LaMa : effacer et remplir"), _("Remplissage bien plus naturel qu'OpenCV sur une grande zone (licence Apache 2.0).")),
         ("profondeur", _("Profondeur : relief pour la lumière"), _("La lumière suit le relief de la scène (Depth Anything V2, "
-                                                                  "Apache 2.0). Sans lui, le relief vient de la luminosité.")))
-A_VENIR = ((_("IC-Light : refaire la lumière d'un objet"), _("Demande un moteur d'images complet sur la carte graphique ; en attendant, "
-                                                            "« Harmoniser » sur ce poste et la lumière d'une direction.")),
-           (_("MiniMax-Remover : effacer dans une vidéo"), _("Objet effacé sur tout un plan ; licence à vérifier, lourd pour 8 Go de "
-                                                            "mémoire vidéo.")))
+                                                                  "Apache 2.0). Sans lui, le relief vient de la luminosité.")),
+        ("lumiere", _("IC-Light : refaire la lumière d'un objet"), _("Onglet Objets : l'objet ajouté reçoit une nouvelle lumière "
+                                                                    "(direction et ambiance), son contour gardé (Apache 2.0, environ 4 Go, "
+                                                                    "carte NVIDIA conseillée).")))
+# 1.4.73 : la lumière par IC-Light est entrée au Labo ; reste à venir :
+A_VENIR = ((_("MiniMax-Remover : effacer dans une vidéo"), _("Objet effacé sur tout un plan ; licence à vérifier, lourd pour 8 Go de "
+                                                            "mémoire vidéo.")),)
 
 
 def etat_labo(params=None):

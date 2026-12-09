@@ -1911,6 +1911,9 @@ class Timeline(QGraphicsView):
             if (med or {}).get("genre") == "audio":                   # 0.9.66
                 a = m.addAction(_("Créer le clip du groupe d'après ce morceau…"), lambda: self.demande_menu.emit(clip["id"], "clip_groupe"))
                 a.setToolTip(_("PhilCut écoute le morceau, invente le groupe et découpe les plans sur les mesures"))
+            if (med or {}).get("genre") == "audio":                   # 1.4.73
+                a = m.addAction(_("Chanter avec ma voix…"), lambda: self.demande_menu.emit(clip["id"], "chanter"))
+                a.setToolTip(_("La voix chantée de ce morceau prend le timbre de votre enregistrement (sur ce poste, gratuit)"))
             a = m.addAction(_("Continuer avec cette voix…"), lambda: self.demande_menu.emit(clip["id"], "voix_suite"))
             a.setToolTip(_("Faire dire (parler, pas chanter) une nouvelle phrase avec la voix de ce plan (la vôtre, ou celle d'une personne d'accord)"))
         m.addSeparator()

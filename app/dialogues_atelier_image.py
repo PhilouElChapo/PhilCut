@@ -24,6 +24,14 @@ class Hote:
     titre = ""
 
 
+# 1.4.73 : ambiances d'IC-Light (la phrase envoyée au moteur, en anglais, n'est pas traduite)
+AMBIANCES_LUMIERE = ((_("Lumière naturelle douce"), "soft natural lighting"), (_("Soleil couchant, chaud"), "warm sunset light"),
+                     (_("Soleil de midi"), "bright sunlight, hard shadows"), (_("Studio"), "studio lighting, softbox"),
+                     (_("Fenêtre"), "light from a window"), (_("Nuit, clair de lune"), "moonlight, night, cold blue light"),
+                     (_("Bougie, feu"), "candlelight, warm orange glow"), (_("Néon bleu et rose"), "neon light, blue and pink"),
+                     (_("Ciel gris"), "overcast, diffuse grey light"))
+
+
 def _qpix(img):
     import cv2
     rgba = cv2.cvtColor(img, cv2.COLOR_BGRA2RGBA)
@@ -501,6 +509,29 @@ class DialogueAtelierImage(QDialog):
         b_hc.setToolTip(_("Harmoniser la lumière par l'IA cloud : 3 variantes au choix"))
         b_hc.clicked.connect(self.harmoniser_cloud)
         va.addWidget(b_hc)
+        # 1.4.73 : IC-Light, sur ce poste (Philippe, 09/12 : « IC-Light, à faire et code maintenant »)
+        va.addWidget(QLabel(_("Refaire sa lumière (IC-Light, sur ce poste, gratuit)")))
+        hi = QHBoxLayout()
+        self.ic_dir = QComboBox()
+        from . import labo_local as LL
+        for k, lib in LL.DIRECTIONS:
+            self.ic_dir.addItem(lib, k)
+        self.ic_dir.setToolTip(_("D'où vient la lumière"))
+        hi.addWidget(self.ic_dir, 1)
+        self.ic_amb = QComboBox()
+        for lib, en in AMBIANCES_LUMIERE:
+            self.ic_amb.addItem(lib, en)
+        self.ic_amb.setToolTip(_("L'ambiance de la nouvelle lumière"))
+        hi.addWidget(self.ic_amb, 1)
+        va.addLayout(hi)
+        self.ic_autre = QLineEdit()
+        self.ic_autre.setPlaceholderText(_("Ou décrivez-la (en anglais de préférence), ex. : soft blue light from a window"))
+        va.addWidget(self.ic_autre)
+        b_ic = QPushButton(_("Refaire la lumière de l'objet"))
+        b_ic.setToolTip(_("L'objet ajouté (ou choisi) est rééclairé ; son contour ne change pas. Plusieurs essais donnent des "
+                          "résultats différents."))
+        b_ic.clicked.connect(self.refaire_lumiere)
+        va.addWidget(b_ic)
         va.addStretch(1)
         self.onglets.addTab(wa, _("Objets"))
         # ---- lumière
@@ -1001,6 +1032,38 @@ class DialogueAtelierImage(QDialog):
                 self._retirer_calque(c)
                 self.etat.setText(_("Variante {k} gardée.", k=k + 1))
         self._tache(lambda t: AI.harmoniser_cloud(params, compo, masque, mot, 3), _("Harmonisation en cloud (3 variantes)…"), fin)
+
+    def refaire_lumiere(self):
+        """1.4.73 : IC-Light sur ce poste ; l'objet garde sa place, sa taille et son angle."""
+        from . import labo_local as LL
+        c = self._calque()
+        if c is None:
+            return
+        m = LL.manque("lumiere")
+        if m:
+            self.etat.setText("✕ " + m)
+            return
+        lent = LL.lent()
+        if lent and QMessageBox.question(self, _("Refaire la lumière"), lent + "\n\n" + _("Lancer quand même ?")) != QMessageBox.Yes:
+            return
+        import cv2
+        obj = c.img if c.img.shape[2] == 4 else cv2.cvtColor(c.img, cv2.COLOR_BGR2BGRA)
+        direction = self.ic_dir.currentData()
+        consigne = self.ic_autre.text().strip() or self.ic_amb.currentData()
+        self._graine = getattr(self, "_graine", 12345) + 1           # un nouvel essai donne une autre variante
+        graine = self._graine
+
+        def fin(nouv):
+            d = tempfile.mkdtemp(prefix="atelier-lumiere-")
+            ch = AI.ecrire(nouv, os.path.join(d, "objet.png"))
+            pos, k, rot, lacet, tangage, miroir = (c.pos().x(), c.pos().y()), c.k, c.rot, c.lacet, c.tangage, c.miroir
+            self._retirer_calque(c)
+            n = self._nouveau_calque(nouv, ch, pos, k)
+            n.rot, n.lacet, n.tangage, n.miroir = rot, lacet, tangage, miroir
+            n.appliquer()
+            self.etat.setText(_("Lumière de l'objet refaite. Pas comme voulu ? Retirez-le, ou relancez : chaque essai diffère."))
+        self._tache(lambda t: LL.refaire_lumiere(obj, direction, consigne, graine, progression=t.avancer, arret=lambda: t.arret),
+                    _("IC-Light refait la lumière de l'objet…"), fin)
 
     # ---------------------------------------------------------------- lumière : projecteurs
     def ajouter_projecteur(self):

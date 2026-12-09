@@ -2138,6 +2138,8 @@ class Editeur(QWidget):
             self.plan_liaison(self.projet.clip(ident))
         elif quoi == "voix_suite":
             self.continuer_voix(self.projet.clip(ident))
+        elif quoi == "chanter":
+            self.chanter_avec_ma_voix(self.projet.clip(ident))
         elif quoi == "assistant":
             self.assistant_creation(self.projet.clip(ident))
         elif quoi == "levres":
@@ -3347,6 +3349,18 @@ class Editeur(QWidget):
         from .widgets import non_bloquante
         cle = ("voix_suite", (clip or {}).get("id"), (sur_liaison or {}).get("id") if isinstance(sur_liaison, dict) else sur_liaison)
         return non_bloquante(self, cle, lambda: DialogueVoixSuite(self, clip, debut, sur_liaison))
+
+    def chanter_avec_ma_voix(self, clip):
+        """1.4.73 : la voix chantée du morceau de ce plan prend le timbre de votre enregistrement ; le plan garde sa place."""
+        from .dialogues_chant import DialogueChanter
+        from .widgets import non_bloquante
+        if not clip:
+            return None
+        m = self.projet.media(clip.get("media")) or {}
+        cid = clip["id"]
+        return non_bloquante(self, ("chanter", cid), lambda: DialogueChanter(
+            self, self.params, m.get("chemin"), None, lambda chemin: self.remplacer_media_clip(cid, chemin),
+            _("Remplacer le morceau du plan")))
 
     def separer_sons(self, clip=None, fichier=None):
         """Séparer voix, musique et bruits (0.9.53) d'un plan du film ou d'un fichier ; fenêtre non bloquante."""

@@ -27,6 +27,8 @@ GENRES = {"vision": _("Vision (idées de montage)"), "whisper": _("Voix (sous-ti
           "separation": _("Voix seule d'un morceau (voix de référence de la musique, expérimental)"),
           "stems": _("Séparer voix, musique et bruits"), "voix_clone": _("Continuer avec ma voix"),
           "levres": _("Lèvres synchronisées sur ce poste (carte NVIDIA)"),
+          "voixchant": _("Chanter avec ma voix (sur ce poste)"),
+          "lumiere": _("Atelier image : refaire la lumière d'un objet (sur ce poste)"),
           "motion": _("Animations HyperFrames et Remotion (motion design)"),
           "bouches": _("Bouches des personnages animés (synchro sur la voix)")}
 DEFAUT = {"vision": "vision_leger", "whisper": "whisper_leger", "detourage": "detourage_leger", "voix": "voix_fr_femme"}
@@ -63,7 +65,10 @@ def executable(genre):
             "interpolation": "rife-ncnn-vulkan",
             "levres": "python/python" if sys.platform == "win32" else "python/bin/python3",   # 0.9.92 : Python portable
             "motion": "node/node" if sys.platform == "win32" else "node/bin/node",             # 0.9.99 : Node portable
-            "bouches": "rhubarb"}                                                            # 1.3.0 : Rhubarb Lip Sync
+            "bouches": "rhubarb",                                                            # 1.3.0 : Rhubarb Lip Sync
+            "labo": "philcut_labo.py"}                         # 1.4.73 : script lancé par le Python du moteur « levres »
+    if genre == "labo":
+        return os.path.join(dossier_moteur(genre), noms[genre])
     base = os.path.join(dossier_moteur(genre), _exe(noms[genre]))
     if not os.path.exists(base) and genre in ("image", "image_gpu"):           # anciennes versions : « sd »
         ancien = os.path.join(dossier_moteur(genre), _exe("sd"))
@@ -390,6 +395,9 @@ def a_telecharger(cle):
     mg, mgpu = moteur_du_modele(m), moteur_gpu_du_modele(m)
     if mg and not moteur_installe(mg):
         total += (moteur_info(mg) or {}).get("taille", 0)
+        requis = (manifeste().get("moteurs", {}).get(mg) or {}).get("requiert")
+        if requis and not moteur_installe(requis):
+            total += (moteur_info(requis) or {}).get("taille", 0)
     if mgpu and gpu_voulu_pour(mgpu) and not moteur_installe(mgpu):
         total += (moteur_info(mgpu) or {}).get("taille", 0)
     return total
@@ -497,6 +505,9 @@ def installer_moteur(genre, progression=None, arret=lambda: False):
     info = moteur_info(genre)
     if not info:
         raise ErreurIA(_("Pas de moteur « {g} » pour ce système dans le catalogue.", g=genre))
+    requis = (manifeste().get("moteurs", {}).get(genre) or {}).get("requiert")
+    if requis and not moteur_installe(requis):      # 1.4.73 : le Labo se sert du Python portable du moteur « levres »
+        installer_moteur(requis, progression, arret)
     tmp = os.path.join(dossier(), "tmp")
     archive = os.path.join(tmp, info["fichier"])
     source = os.environ.get("PHILCUT_IA_ARCHIVES")

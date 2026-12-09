@@ -1,0 +1,178 @@
+"""1.4.73 : calculs « Labo » sur ce poste, gratuits, lancés par le Python portable du moteur « levres ».
+
+- chanter_avec_ma_voix : la voix d'un morceau est séparée de la musique (Demucs), convertie vers le timbre d'une voix de
+  référence (Seed-VC, modèle fait pour le chant : mélodie et paroles gardées), puis remise sur la musique ;
+- refaire_lumiere : IC-Light refait l'éclairage d'un objet détouré (son contour est gardé).
+
+Rien n'est téléchargé pendant un calcul : moteur et modèles s'installent dans Préférences › IA locale (dossier commun à tous
+les logiciels PhilFactory). Un calcul n'est jamais lancé tout seul : toujours par un clic.
+"""
+import os, subprocess, sys, tempfile
+
+from .langue import _
+
+MODELES = {"voixchant": "voixchant_local", "lumiere": "lumiere_local"}
+NOMS = {"voixchant": _("Chanter avec ma voix (sur ce poste)"),
+        "lumiere": _("Refaire la lumière d'un objet (sur ce poste)")}
+TAILLES = {"voixchant": _("environ 2,5 Go, plus le moteur « Lèvres » s'il n'est pas déjà là"),
+           "lumiere": _("environ 4 Go, plus le moteur « Lèvres » s'il n'est pas déjà là")}
+# ressemblance : de « libre » à « très proche » (force du guidage de Seed-VC vers la voix de référence)
+RESSEMBLANCE = {"libre": 0.3, "proche": 0.7, "tres_proche": 1.0}
+
+
+def pret(genre):
+    from . import packs_ia as P
+    return P.installe(MODELES[genre]) and P.moteur_installe("labo") and P.moteur_installe("levres")
+
+
+def manque(genre):
+    """Phrase qui dit ce qui manque pour calculer sur ce poste, ou ""."""
+    if sys.platform != "win32" and not os.environ.get("PHILCUT_LABO_PYTHON"):
+        return _("Ce calcul sur ce poste existe pour l'instant sous Windows seulement.")
+    if not os.environ.get("PHILCUT_LABO_PYTHON") and not pret(genre):
+        return _("A installer une fois : Edition › Préférences › IA locale, « {n} » ({t}).", n=NOMS[genre], t=TAILLES[genre])
+    return ""
+
+
+def lent():
+    """Phrase d'avertissement quand il n'y a pas de carte NVIDIA (le calcul marche, mais sur le processeur), sinon ""."""
+    from . import packs_ia as P
+    carte = (P.carte_graphique() or "").lower()
+    if any(x in carte for x in ("nvidia", "geforce", "rtx", "gtx", "quadro")):
+        return ""
+    return _("Pas de carte NVIDIA sur ce poste : le calcul se fera sur le processeur, beaucoup plus lentement (plusieurs "
+             "minutes, voire bien plus).")
+
+
+def _commande(genre, arguments):
+    from . import packs_ia as P
+    exe = os.environ.get("PHILCUT_LABO_PYTHON") or P.executable("levres")
+    script = os.environ.get("PHILCUT_LABO_SCRIPT") or P.executable("labo")
+    cle = MODELES[genre]
+    roles = (P.etat().get(cle) or {}).get("roles") or {}
+    d = P.dossier_modele(cle)
+    mod = []
+    for r, nom in roles.items():
+        mod += ["--modele", f"{r}={os.path.join(d, nom)}"]
+    if os.environ.get("PHILCUT_LABO_MODELES"):          # essais : rôles donnés directement
+        mod = []
+        for x in os.environ["PHILCUT_LABO_MODELES"].split(";"):
+            if x:
+                mod += ["--modele", x]
+    return [exe, script, "voix" if genre == "voixchant" else "lumiere"] + arguments + mod
+
+
+def lire_ligne(ligne):
+    from .levres import lire_ligne as L
+    return L(ligne)
+
+
+def lancer(genre, arguments, progression=None, arret=lambda: False, debut=0.0, fin=1.0):
+    """Lance le script du Labo ; la progression (0 à 1) est ramenée entre `debut` et `fin`."""
+    from .journal import ecrire
+    m = manque(genre)
+    if m:
+        raise RuntimeError(m)
+    cmd = _commande(genre, arguments)
+    env = dict(os.environ)
+    env["PYTHONUNBUFFERED"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
+    options = {"creationflags": 0x08000000} if os.name == "nt" else {}
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+                         env=env, cwd=os.path.dirname(cmd[1]), **options)
+    message, dernieres = "", []
+    try:
+        for ligne in p.stdout:
+            dernieres = (dernieres + [ligne.rstrip()])[-40:]
+            if arret():
+                p.kill()
+                raise InterruptedError
+            lu = lire_ligne(ligne)
+            if lu is None:
+                continue
+            f, texte = lu
+            if f is None:
+                message = texte
+            elif progression:
+                progression(debut + (fin - debut) * f, texte)
+        code = p.wait()
+    finally:
+        if p.poll() is None:
+            p.kill()
+        p.stdout.close()
+    if code != 0:
+        ecrire("labo", f"{genre} : " + " | ".join(dernieres[-12:]))
+        raise RuntimeError(message or _("Le calcul sur ce poste a échoué (voir le journal des plantages et erreurs)."))
+
+
+# ------------------------------------------------------------------------------------------------------ chanter
+
+def convertir_voix(source, reference, sortie, ressemblance=0.7, demi_tons=0, pas=30, progression=None, arret=lambda: False,
+                   debut=0.0, fin=1.0):
+    """La voix chantée `source` prend le timbre de `reference` ; mélodie et paroles gardées. Renvoie `sortie` (WAV)."""
+    lancer("voixchant", ["--source", source, "--reference", reference, "--sortie", sortie, "--pas", str(int(pas)),
+                         "--ressemblance", f"{float(ressemblance):.2f}", "--demi-tons", str(int(demi_tons))],
+           progression, arret, debut, fin)
+    if not os.path.exists(sortie):
+        raise RuntimeError(_("Aucune voix n'a été produite."))
+    return sortie
+
+
+def chanter_avec_ma_voix(morceau, reference, sortie, ressemblance=0.7, demi_tons=0, garder=0.0, params=None,
+                         progression=None, arret=lambda: False, separer=None, pas=30):
+    """Le morceau `morceau` chanté avec la voix de `reference` : voix séparée (Demucs), convertie (Seed-VC), remise sur la
+    musique. `garder` (0 à 0,5) laisse entendre un peu de la voix d'origine sous la nouvelle. Renvoie `sortie` (WAV)."""
+    from . import moteur
+    from . import separation as S
+    av = lambda f, t="": progression and progression(f, t)
+    tmp = tempfile.mkdtemp(prefix="philcut-chant-")
+    av(0.01, _("Séparation de la voix et de la musique…"))
+    pistes = (separer or S.separer)(morceau, tmp, params=params,
+                                    progression=lambda f, t="": av(0.01 + 0.24 * f, _("Séparation : {t}", t=t)), arret=arret)
+    ref = os.path.join(tmp, "reference.wav")
+    moteur.lancer(["-y", "-v", "error", "-i", reference, "-t", "25", "-ac", "1", "-ar", "44100", ref])
+    nouvelle = os.path.join(tmp, "voix_convertie.wav")
+    convertir_voix(pistes["voix"], ref, nouvelle, ressemblance, demi_tons, pas, progression=progression, arret=arret,
+                   debut=0.25, fin=0.95)
+    av(0.96, _("Voix remise sur la musique…"))
+    entrees = ["-i", pistes["musique"], "-i", nouvelle]
+    filtre = "[0:a][1:a]amix=inputs=2:duration=longest:normalize=0[m]"
+    g = max(0.0, min(0.5, float(garder)))
+    if g > 0:
+        entrees += ["-i", pistes["voix"]]
+        filtre = f"[2:a]volume={g:.2f}[o];[0:a][1:a][o]amix=inputs=3:duration=longest:normalize=0[m]"
+    # les « bruits » séparés (souffle, réverbération de l'ancienne voix) ne sont pas remis : la nouvelle voix reste nette
+    moteur.lancer(["-y", "-v", "error"] + entrees + ["-filter_complex", filtre + ";[m]alimiter=limit=0.95[s]", "-map", "[s]",
+                                                     "-ar", "44100", "-ac", "2", sortie])
+    av(1.0, _("Terminé"))
+    return sortie
+
+
+def dossier_sorties():
+    from .config import dossier_donnees
+    d = os.path.join(dossier_donnees(), "chants")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+# ------------------------------------------------------------------------------------------------------ lumière
+
+DIRECTIONS = (("gauche", _("De la gauche")), ("droite", _("De la droite")), ("haut", _("D'en haut")), ("bas", _("D'en bas")),
+              ("aucune", _("Sans direction (la phrase seule)")))
+
+
+def refaire_lumiere(img, direction="gauche", consigne="", graine=12345, pas=25, progression=None, arret=lambda: False):
+    """Image BGRA d'un objet détouré → même objet, lumière refaite (même contour). Renvoie l'image BGRA."""
+    import cv2
+    tmp = tempfile.mkdtemp(prefix="philcut-lumiere-")
+    e, s = os.path.join(tmp, "objet.png"), os.path.join(tmp, "lumiere.png")
+    cv2.imwrite(e, img)
+    lancer("lumiere", ["--image", e, "--sortie", s, "--direction", direction, "--consigne", consigne or "",
+                       "--graine", str(int(graine)), "--pas", str(int(pas))], progression, arret)
+    out = cv2.imread(s, cv2.IMREAD_UNCHANGED)
+    if out is None:
+        raise RuntimeError(_("Aucune image n'a été produite."))
+    if out.shape[2] == 3:
+        out = cv2.cvtColor(out, cv2.COLOR_BGR2BGRA)
+        out[..., 3] = img[..., 3] if img.shape[2] == 4 else 255
+    return out
