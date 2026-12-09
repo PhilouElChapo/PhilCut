@@ -114,7 +114,7 @@ def main(d):
     r_cv, _m = AI.deflouter(np.dstack([floue, alpha]), 1.0)
     AI.modele_labo = garde
     print(f"NAFNet : méthode {meth}, PSNR {psnr2(floue):.1f} dB flou, {psnr2(r[:, :, :3]):.1f} dB après "
-          f"(OpenCV {psnr2(r_cv[:, :, :3]):.1f} dB), en {duree:.1f} s")
+          f"(OpenCV {psnr2(r_cv[:, :, :3]):.1f} dB), en {duree:.1f} s ; tuiles d'au moins {AI._MINI_NAFNET} px")
     cv2.imwrite(os.path.join(d, "nafnet_resultat.png"), np.vstack([floue, r_cv[:, :, :3], r[:, :, :3]]))
     ok &= meth == "nafnet" and psnr2(r[:, :, :3]) > psnr2(floue) + 1.5 and psnr2(r[:, :, :3]) > psnr2(r_cv[:, :, :3])
     print("RESULTAT", "OK" if ok else "ECHEC")

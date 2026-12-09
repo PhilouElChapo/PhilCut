@@ -466,7 +466,7 @@ def _scunet(rgb01, s, tuile=512, marge=32):
     return _par_tuiles(rgb01, s, tuile, marge, 64)
 
 
-def _par_tuiles(rgb01, s, tuile=512, marge=32, multiple=64):
+def _par_tuiles(rgb01, s, tuile=512, marge=32, multiple=64, mini=0):
     """Un modèle image → image (ONNX, [1, 3, H, W] en 0..1) passé par tuiles qui se chevauchent, fondues entre elles. Si le
     modèle attend une taille fixe, chaque tuile est complétée (miroir) à cette taille."""
     fixe = getattr(s.get_inputs()[0], "shape", None) or []
@@ -487,6 +487,7 @@ def _par_tuiles(rgb01, s, tuile=512, marge=32, multiple=64):
                 ph, pw = (-t.shape[0]) % multiple, (-t.shape[1]) % multiple
             else:
                 ph, pw = tuile - t.shape[0], tuile - t.shape[1]
+            ph, pw = max(ph, mini - t.shape[0]), max(pw, mini - t.shape[1])   # taille minimale demandée par le modèle
             tp = np.pad(t, ((0, ph), (0, pw), (0, 0)), mode="reflect") if (ph or pw) else t
             r = s.run([nom_s], {nom_e: tp.transpose(2, 0, 1)[None].astype(np.float32)})[0][0].transpose(1, 2, 0)
             r = r[:t.shape[0], :t.shape[1]]
@@ -693,6 +694,28 @@ def debruiter(img, force=1.0, params=None):
     return out, meth
 
 
+_MINI_NAFNET = []
+
+
+def _nafnet(rgb01, s):
+    """NAFNet par tuiles. L'export ONNX garde la taille de moyenne de ses « attentions » fixée à l'export : une tuile trop
+    petite casse (« Pad … dimension 0 », essai réel du 09/12) ; on agrandit alors les tuiles (complétées en miroir), et la
+    taille qui passe est retenue pour la suite."""
+    essais = _MINI_NAFNET[:1] or [0, 768, 1024, 1536, 2048]
+    derniere = None
+    for mini in essais:
+        try:
+            d = _par_tuiles(rgb01, s, max(512, mini), 32, 32, mini)
+            if not _MINI_NAFNET:
+                _MINI_NAFNET.append(mini)
+            return d
+        except Exception as e:      # noqa: BLE001
+            if "Pad" not in str(e) and "dimension" not in str(e):
+                raise
+            derniere = e
+    raise derniere
+
+
 def deflouter(img, force=1.0, params=None):
     """1.4.82 : flou de bougé ou de mise au point réduit ; NAFNet (MIT, export ONNX d'OpenCV) s'il est sur ce poste, sinon
     OpenCV (accentuation des détails, plus modeste). force (0 à 1) : mélange avec l'image d'origine.
@@ -703,7 +726,7 @@ def deflouter(img, force=1.0, params=None):
     if cle:
         try:
             rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
-            d = _par_tuiles(rgb, _session(cle, "modele", params), 512, 32, 32)
+            d = _nafnet(rgb, _session(cle, "modele", params))
             d = cv2.cvtColor((np.clip(d, 0, 1) * 255).round().astype(np.uint8), cv2.COLOR_RGB2BGR)
             meth = "nafnet"
         except Exception as e:      # noqa: BLE001
