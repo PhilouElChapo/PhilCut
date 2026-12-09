@@ -11,6 +11,8 @@
 - voix : conversion de voix chantée (Seed-VC, GPL-3.0, modèle « f0 44 kHz » fait pour le chant). La mélodie et les paroles
   de la source sont gardées, le timbre devient celui de la référence. « ressemblance » = force du guidage vers la voix de
   référence (inference_cfg_rate de Seed-VC, 0 à 1) ; « demi-tons » décale la hauteur (0 ou ±12 pour rester dans la tonalité).
+- lumiere --fond decor.png (1.4.75, « harmoniser ») : IC-Light « fbc » : la lumière de l'objet est refaite d'après le décor
+  placé derrière lui (même taille que l'objet) ;
 - lumiere : IC-Light (lllyasviel, Apache 2.0, modèle « fc ») sur Stable Diffusion 1.5 Realistic Vision 5.1 : refait la
   lumière d'un objet détouré (PNG avec transparence) selon une direction et une phrase ; le contour d'origine est gardé.
 
@@ -229,7 +231,8 @@ def lumiere(a):
     unet = UNet2DConditionModel.from_pretrained(dossier("unet", "unet_config", "unet", "diffusion_pytorch_model"))
     dire(0.15, "Chargement d'IC-Light…")
     with torch.no_grad():
-        c = torch.nn.Conv2d(8, unet.conv_in.out_channels, unet.conv_in.kernel_size, unet.conv_in.stride, unet.conv_in.padding)
+        canaux = 12 if a.fond else 8          # « fbc » (1.4.75) : l'objet ET le décor derrière lui guident la lumière
+        c = torch.nn.Conv2d(canaux, unet.conv_in.out_channels, unet.conv_in.kernel_size, unet.conv_in.stride, unet.conv_in.padding)
         c.weight.zero_()
         c.weight[:, :4, :, :].copy_(unet.conv_in.weight)
         c.bias = unet.conv_in.bias
@@ -242,7 +245,7 @@ def lumiere(a):
         kw["cross_attention_kwargs"] = {}
         return origine(torch.cat([sample, cc], dim=1), timestep, encoder_hidden_states, **kw)
     unet.forward = accroche
-    dec = sf.load_file(_fichier(r, "iclight"))
+    dec = sf.load_file(_fichier(r, "iclight_fbc" if a.fond else "iclight"))
     base = unet.state_dict()
     unet.load_state_dict({k: base[k] + dec[k] for k in base}, strict=True)
     del dec, base
@@ -295,7 +298,9 @@ def lumiere(a):
     fg_plein = (127 + (rgba[..., :3] - 127) * alpha).clip(0, 255).astype(np.uint8)   # l'objet sur gris neutre, comme IC-Light
     k = math.sqrt(float(a.cote) ** 2 / float(W0 * H0))
     W, H = max(256, int(round(W0 * k / 64)) * 64), max(256, int(round(H0 * k / 64)) * 64)
-    fg = taille(fg_plein, W, H)
+    decor = None
+    if a.fond:
+        decor = np.array(Image.open(a.fond).convert("RGB").resize((W0, H0), Image.LANCZOS))
     pas = int(a.pas)
     fait = [0]
     total = [1]
@@ -308,12 +313,21 @@ def lumiere(a):
     d = DIRECTIONS.get(a.direction, "LEFT")
     total[0] = (pas if d == "NONE" else int(round(pas / lo * lo))) + int(round(pas / hi_den * hi_den))
     gen = torch.Generator(device=dev).manual_seed(int(a.graine))
+    if decor is not None:
+        d = "NONE"
+        total[0] = pas + int(round(pas / hi_den * hi_den))
+
+    def conds(w, h):
+        imgs = [taille(fg_plein, w, h)] + ([taille(decor, w, h)] if decor is not None else [])
+        z = vae.encode(vers_t(imgs).to(vae.device, dtype=vae.dtype)).latent_dist.mode() * vae.config.scaling_factor
+        return torch.cat([x[None] for x in z], dim=1)
     with torch.inference_mode():
-        cc = vae.encode(vers_t([fg]).to(vae.device, dtype=vae.dtype)).latent_dist.mode() * vae.config.scaling_factor
+        cc = conds(W, H)
         c, u = paire((a.consigne or "natural lighting") + ", best quality",
                      "lowres, bad anatomy, bad hands, cropped, worst quality")
         commun = dict(prompt_embeds=c, negative_prompt_embeds=u, width=W, height=H, generator=gen, output_type="latent",
-                      guidance_scale=2.0, cross_attention_kwargs={"concat_conds": cc}, callback_on_step_end=etape)
+                      guidance_scale=7.0 if decor is not None else 2.0, cross_attention_kwargs={"concat_conds": cc},
+                      callback_on_step_end=etape)
         if d == "NONE":
             lat = t2i(num_inference_steps=pas, **commun).images
         else:
@@ -332,8 +346,7 @@ def lumiere(a):
         px = [taille(p, W2, H2) for p in px]
         lat = vae.encode(vers_t(px).to(vae.device, dtype=vae.dtype)).latent_dist.mode() * vae.config.scaling_factor
         lat = lat.to(unet.device, dtype=unet.dtype)
-        fg2 = taille(fg_plein, W2, H2)
-        cc2 = vae.encode(vers_t([fg2]).to(vae.device, dtype=vae.dtype)).latent_dist.mode() * vae.config.scaling_factor
+        cc2 = conds(W2, H2)
         commun.update(width=W2, height=H2, cross_attention_kwargs={"concat_conds": cc2})
         lat = i2i(image=lat, strength=hi_den, num_inference_steps=int(round(pas / hi_den)), **commun).images
         lat = lat.to(vae.dtype) / vae.config.scaling_factor
@@ -561,6 +574,7 @@ def main(argv=None):
     p.add_argument("--consigne", default="")
     p.add_argument("--graine", type=int, default=12345)
     p.add_argument("--cote", type=int, default=640)
+    p.add_argument("--fond", default="")
     p.add_argument("--images")
     p.add_argument("--masques")
     p.add_argument("--clics", default="")

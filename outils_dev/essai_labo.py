@@ -4,6 +4,7 @@
 
 - voixchant_local (Seed-VC, modèle chant f0 44 kHz) : une phrase d'exemple de Seed-VC (locuteur anonyme) prend le timbre
   d'un autre locuteur anonyme ; le fichier doit durer comme la source et ne pas être muet ;
+- lumiere_local en « fbc » (1.4.75, Harmoniser) : la boule sur un décor clair à gauche doit s'éclairer à gauche ;
 - suivi_sam2_local et effacer_video_local (1.4.74) : un carré rouge traverse un fond fixe ; un clic sur la première
   image doit le suivre partout, puis la zone effacée doit se rapprocher nettement du vrai fond ;
 - lumiere_local (IC-Light fc) : une boule grise détourée, éclairée « de la gauche » puis « de la droite » : son côté
@@ -75,6 +76,20 @@ def essai_lumiere(moteur, labo, modeles, sortie):
         cotes[d] = g - dr
         print(f"lumière {d} : moitié gauche {g:.1f}, moitié droite {dr:.1f}")
     assert cotes["gauche"] > cotes["droite"], "la lumière ne change pas de côté"
+    # 1.4.75 : « fbc » (Harmoniser) : un décor éclairé par la gauche (clair à gauche, sombre à droite) ; la boule doit
+    # prendre cette lumière (moitié gauche plus claire que la droite) et garder son contour
+    fond = np.tile(np.linspace(235, 25, n)[None, :, None], (n, 1, 3)).astype(np.uint8)
+    f = os.path.join(sortie, "decor.png")
+    Image.fromarray(fond).save(f)
+    out = os.path.join(sortie, "lumiere_local_fbc.png")
+    lancer(moteur, ["lumiere", "--image", e, "--fond", f, "--sortie", out, "--pas", "8", "--cote", "384"] + rr)
+    im = np.array(Image.open(out).convert("RGBA")).astype(np.float32)
+    assert (im[..., 3] == alpha).all(), "contour changé (fbc)"
+    lum = im[..., :3].mean(-1)
+    dedans = alpha > 0
+    g, dr = lum[:, : n // 2][dedans[:, : n // 2]].mean(), lum[:, n // 2:][dedans[:, n // 2:]].mean()
+    print(f"harmoniser (fbc) : moitié gauche {g:.1f}, moitié droite {dr:.1f}")
+    assert g > dr, "l'objet ne prend pas la lumière du décor"
 
 
 def _plan_synthetique(dossier, n=13, L=320, H=192):

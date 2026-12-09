@@ -46,10 +46,12 @@ MODELES = {
     "lumiere_local": {
         "nom": "Refaire la lumière d'un objet (IC-Light, sur ce poste)", "genre": "lumiere", "qualite": 4, "memoire_go": 8,
         "source": "lllyasviel/ic-light, " + SD,
-        "note": "Refait l'éclairage d'un objet détouré selon une direction et une phrase (IC-Light, Apache 2.0, sur Stable "
-                "Diffusion 1.5 Realistic Vision). Gratuit, sur ce poste ; une carte NVIDIA de 8 Go conseillée.",
+        "note": "Refait l'éclairage d'un objet détouré selon une direction et une phrase, ou d'après le décor où on le pose "
+                "(« Harmoniser ») (IC-Light, Apache 2.0, sur Stable Diffusion 1.5 Realistic Vision). Gratuit, sur ce poste ; une "
+                "carte NVIDIA de 8 Go conseillée.",
         "fichiers": [
             ("iclight", "lllyasviel/ic-light", ["iclight_sd15_fc.safetensors"], "iclight_sd15_fc.safetensors"),
+            ("iclight_fbc", "lllyasviel/ic-light", ["iclight_sd15_fbc.safetensors"], "iclight_sd15_fbc.safetensors"),   # 1.4.75
             ("unet", SD, ["unet/diffusion_pytorch_model.safetensors", "unet/diffusion_pytorch_model.bin"], "sd15_unet"),
             ("unet_config", SD, ["unet/config.json"], "sd15_unet_config.json"),
             ("vae", SD, ["vae/diffusion_pytorch_model.safetensors", "vae/diffusion_pytorch_model.bin"], "sd15_vae"),
