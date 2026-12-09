@@ -1405,10 +1405,10 @@ class Editeur(QWidget):
 
     def _selection(self, ids):
         self.inspecteur.montrer_selection(ids)
-        try:
-            self._maj_barre_ctx(ids)
-        except Exception:      # noqa: BLE001 : la barre est un raccourci, jamais bloquante
-            pass
+        self._ids_ctx = list(ids or [])                    # barre du bas : refaite après coup, hors du signal en cours
+        if not getattr(self, "_ctx_prevu", False):
+            self._ctx_prevu = True
+            QTimer.singleShot(0, self._maj_barre_ctx_differee)
         # 1.4.62 : le plan vidéo choisi a son cadre dans l'aperçu (déplacer, taille, rotation)
         cs = [self.projet.clip(i) for i in ids or []]
         cs = [c for c in cs if c and c["piste"].startswith("video")]
@@ -1453,24 +1453,40 @@ class Editeur(QWidget):
                           (_("Supprimer"), _("Retirer le plan"), lambda: self.outil("supprimer"))]
         return com + [(_("Supprimer"), _("Retirer le plan"), lambda: self.outil("supprimer"))]
 
+    def _maj_barre_ctx_differee(self):
+        self._ctx_prevu = False
+        try:
+            self._maj_barre_ctx(getattr(self, "_ids_ctx", []))
+        except (RuntimeError, Exception):      # noqa: BLE001 : la barre est un raccourci, jamais bloquante
+            pass
+
     def _maj_barre_ctx(self, ids):
         from PySide6.QtWidgets import QToolButton
         if not hasattr(self, "barre_ctx") or self.params.get("barre_contexte", True) is False:
             return
-        while self._lay_ctx.count():
-            it = self._lay_ctx.takeAt(0)
-            if it.widget():
-                it.widget().deleteLater()
         actions = self.actions_contexte(ids)
-        for lib, bulle, f in actions:
-            b = QToolButton()
-            b.setText(lib)
-            b.setToolTip(bulle)
-            b.setAutoRaise(True)
-            b.clicked.connect(lambda _c=False, f=f: f())
-            self._lay_ctx.addWidget(b)
-        self._lay_ctx.addStretch(1)
+        self._actions_ctx = [a[2] for a in actions]
+        boutons = getattr(self, "_boutons_ctx", None)
+        if boutons is None:                       # 12 boutons faits une fois, réutilisés (rien n'est détruit en cours de route)
+            boutons = self._boutons_ctx = []
+            for k in range(12):
+                b = QToolButton()
+                b.setAutoRaise(True)
+                b.clicked.connect(lambda _c=False, k=k: self._action_ctx(k))
+                self._lay_ctx.addWidget(b)
+                boutons.append(b)
+            self._lay_ctx.addStretch(1)
+        for k, b in enumerate(boutons):
+            if k < len(actions):
+                b.setText(actions[k][0])
+                b.setToolTip(actions[k][1])
+            b.setVisible(k < len(actions))
         self.barre_ctx.setVisible(bool(actions))
+
+    def _action_ctx(self, k):
+        fs = getattr(self, "_actions_ctx", [])
+        if k < len(fs):
+            fs[k]()
 
     def _plan_transforme(self, c, **v):
         """1.4.62 : un plan déplacé, agrandi ou tourné dans l'aperçu."""

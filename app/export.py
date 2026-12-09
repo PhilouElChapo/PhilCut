@@ -476,8 +476,14 @@ class Exportateur:
         self.filtres.append(",".join(chaine) + f",format=yuv420p,split=3[{o}][{s_}][{o2}]")
         sig = 2 + 8 * force * self.H / 1080
         self.filtres.append(f"[{s_}]bilateral=sigmaS={sig:.1f}:sigmaR={0.05 + 0.1 * force:.3f}[{l}]")
-        self.filtres.append(f"[{o}]format=yuva420p,hsvkey=hue=22:sat=0.35:val=0.62:similarity=0.28:blend=0.25[{k}]")
-        self.filtres.append(f"[{l}][{k}]overlay=format=auto,format=yuv420p[{m}]")
+        if not moteur.filtre_disponible("bilateral"):
+            self.filtres[-1] = f"[{s_}]smartblur=lr={1 + 2 * force:.1f}:ls=0.8:lt=-3[{l}]"
+        if moteur.filtre_disponible("hsvkey"):
+            self.filtres.append(f"[{o}]format=yuva420p,hsvkey=hue=22:sat=0.35:val=0.62:similarity=0.28:blend=0.25[{k}]")
+            self.filtres.append(f"[{l}][{k}]overlay=format=auto,format=yuv420p[{m}]")
+        else:                                  # FFmpeg ancien : toute l'image lissée, puis le grain revient
+            self.filtres.append(f"[{o}]nullsink")
+            self.filtres.append(f"[{l}]null[{m}]")
         self.filtres.append(f"[{m}][{o2}]blend=all_mode=normal:all_opacity={1 - 0.6 * grain:.2f},format=yuv420p[{out}]")
         return [f"[{out}]null"]
 

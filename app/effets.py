@@ -346,6 +346,9 @@ def filtre_masque_couleur(couleur, mode, tolerance, teinte):
     tol = max(0.02, min(0.9, float(tolerance)))
     if mode == "garder":
         return f"colorhold=color=0x{hexa}:similarity={tol:.3f}:blend={min(0.3, tol / 2):.3f}"
+    from .moteur import filtre_disponible
+    if not filtre_disponible("huesaturation"):           # FFmpeg ancien (Linux) : seul « garder » est possible
+        return None
     fam = famille_couleur("#" + hexa)
     force = 1 + 4 * tol
     if mode == "enlever":
@@ -472,7 +475,8 @@ def filtre(effet, ctx=None):
     if i == "nettete":
         s = f("force")
         m = _p(effet, "methode") or "adaptative"
-        if m == "adaptative":                     # 1.4.78 : CAS (AMD) accentue selon le contraste local : pas de halo
+        from .moteur import filtre_disponible
+        if m == "adaptative" and filtre_disponible("cas"):   # 1.4.78 : CAS (AMD) accentue selon le contraste local : pas de halo
             return f"cas=strength={min(1.0, 0.35 + 0.4 * s):.2f}"
         if m == "fine":
             return f"unsharp=3:3:{0.9 * s:.2f}:3:3:0"

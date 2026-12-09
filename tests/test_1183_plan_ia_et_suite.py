@@ -117,7 +117,11 @@ class Filtres(unittest.TestCase):
 
     def test_masque_couleur_et_nettete(self):
         for mode in ("garder", "enlever", "changer", "renforcer"):
-            self._passe(E.filtre({"id": "masque_couleur", "params": {"mode": mode, "couleur": "#20c040"}}, {}))
+            f = E.filtre({"id": "masque_couleur", "params": {"mode": mode, "couleur": "#20c040"}}, {})
+            if f is None:                                    # FFmpeg sans huesaturation (Linux ancien)
+                self.assertFalse(moteur.filtre_disponible("huesaturation"))
+                continue
+            self._passe(f)
         for m in ("adaptative", "fine", "classique"):
             self._passe(E.filtre({"id": "nettete", "params": {"methode": m}}, {}))
         self.assertEqual(E.famille_couleur("#ff0000"), "r")
