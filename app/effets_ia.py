@@ -43,6 +43,24 @@ EFFETS = [
     {"id": "fond_intro", "famille": "logo", "moteur": "image", "nom": _("Fond d'intro (à partir d'une phrase)"),
      "prompt": "abstract gradient background, soft light, bokeh, modern, clean", "force": 1.0, "sans_source": True, "action": "fond"},
     {"id": "v_anime", "famille": "video", "moteur": "anime", "nom": _("Dessin animé (vidéo)"), "prompt": "", "force": 1.0},
+    # 1.4.82 (Philippe, 09/12 : « l'IA en envoyant l'image à Grok et l'effet, on refait comme CapCut ») : la partie en jaune
+    # envoyée à Grok avec l'effet, refaite dans ce style (mouvements et visages gardés) ; prix affiché et demandé
+    {"id": "g_anime", "famille": "video", "moteur": "grok_video", "nom": _("Grok : anime japonais (partie en jaune)"),
+     "prompt": "Turn the whole video into a hand-drawn Japanese anime, cel shading, vivid colors", "force": 1.0},
+    {"id": "g_3d", "famille": "video", "moteur": "grok_video", "nom": _("Grok : film d'animation 3D (partie en jaune)"),
+     "prompt": "Turn the whole video into a 3D animated movie, soft lighting, stylized characters", "force": 1.0},
+    {"id": "g_argile", "famille": "video", "moteur": "grok_video", "nom": _("Grok : pâte à modeler (partie en jaune)"),
+     "prompt": "Turn the whole video into claymation, plasticine textures, stop-motion look", "force": 1.0},
+    {"id": "g_crayon", "famille": "video", "moteur": "grok_video", "nom": _("Grok : dessin au crayon (partie en jaune)"),
+     "prompt": "Turn the whole video into a pencil sketch drawing on white paper, graphite lines", "force": 1.0},
+    {"id": "g_aquarelle", "famille": "video", "moteur": "grok_video", "nom": _("Grok : aquarelle (partie en jaune)"),
+     "prompt": "Turn the whole video into a watercolor painting, soft washes, paper texture", "force": 1.0},
+    {"id": "g_cyberpunk", "famille": "video", "moteur": "grok_video", "nom": _("Grok : néon cyberpunk (partie en jaune)"),
+     "prompt": "Turn the whole video into a cyberpunk night scene with neon lights, pink and cyan glow", "force": 1.0},
+    {"id": "g_hiver", "famille": "video", "moteur": "grok_video", "nom": _("Grok : sous la neige (partie en jaune)"),
+     "prompt": "Make it a snowy winter day: snow falling, snow covering the ground and objects", "force": 1.0},
+    {"id": "g_libre", "famille": "video", "moteur": "grok_video", "nom": _("Grok : mon effet, en une phrase (partie en jaune)"),
+     "prompt": "", "force": 1.0},
     {"id": "v_flou_fond", "famille": "video", "moteur": "profondeur", "nom": _("Flou d'arrière-plan (effet portrait)"), "prompt": "", "force": 12},
     {"id": "v_photo3d", "famille": "video", "moteur": "photo3d", "nom": _("Photo 3D à partir de l'image (3 s)"), "prompt": "", "force": 0.06},
     # 1.4.78 : relief 2,5D d'un geste (la profondeur fait bouger le proche plus que le lointain)
@@ -127,6 +145,9 @@ def disponible(effet, params=None):
     m = effet["moteur"]
     if m in ("anime", "photo3d", "profondeur", "transition3d"):
         return True, ""                                   # repli OpenCV / estimation sans modèle
+    if m == "grok_video":                                 # 1.4.82 : par le cloud, la clef xAI suffit
+        from . import generateurs_video as V
+        return (True, "") if V.clef(params or {}, "xai") else (False, _("Il faut une clef xAI (Grok) : Préférences › IA › Connecter une IA."))
     genre = {"image": "image", "video": "video", "musique": "musique", "upscale": "upscale", "interpolation": "interpolation"}[m]
     if P.modele_actif(genre, params):
         return True, ""

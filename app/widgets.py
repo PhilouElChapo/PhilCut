@@ -59,9 +59,10 @@ class FluxLayout(QLayout):
     """Disposition « en flux » : les elements vont a la ligne quand la place manque (barre d'outils sur plusieurs
     lignes quand la fenetre est etroite, au lieu d'icones cachees)."""
 
-    def __init__(self, parent=None, marge=6, espace=2):
+    def __init__(self, parent=None, marge=6, espace=2, etirer=False):
         super().__init__(parent)
         self._items = []
+        self.etirer = etirer                          # 1.4.82 : la place libre d'une ligne va aux curseurs, listes et champs
         self.droite = None                            # element colle a droite (volet), hors du flux
         self.setContentsMargins(marge, 2, marge, 2)
         self.setSpacing(espace)
@@ -122,19 +123,171 @@ class FluxLayout(QLayout):
                 self.droite.setGeometry(QRect(QPoint(zone.right() - td.width() + 1, zone.y()), td))
             zone = zone.adjusted(0, 0, -(td.width() + e), 0)
             bas_droite = zone.y() + td.height()
+        ligne = []
+
+        def poser(ligne, y, haut):
+            if simuler or not ligne:
+                return
+            libre = zone.right() + 1 - (ligne[-1][1] + ligne[-1][2].width())
+            ressort = next((k for k, (it, _x, _t) in enumerate(ligne) if it.spacerItem() is not None), None)
+            if ressort is not None:                   # un ressort : ce qui le suit est poussé à droite (alignement gardé)
+                for k, (it, x0, t) in enumerate(ligne):
+                    if it.spacerItem() is None:
+                        it.setGeometry(QRect(QPoint(x0 + (max(0, libre) if k > ressort else 0), y + (haut - t.height()) // 2), t))
+                return
+            souples = [k for k, (it, _x, _t) in enumerate(ligne) if self.etirer and _souple(it)]
+            if not souples and self.etirer and len(ligne) == 1 and isinstance(ligne[0][0].widget(), _BOUTONS_PLEINS):
+                souples = [0]                         # un bouton seul sur sa ligne prend toute la largeur
+            part = libre // len(souples) if souples and libre > 0 else 0
+            decal = 0
+            for k, (it, x0, t) in enumerate(ligne):
+                largeur = t.width() + (part if k in souples else 0)
+                it.setGeometry(QRect(QPoint(x0 + decal, y + (haut - t.height()) // 2), QSize(largeur, t.height())))
+                decal += part if k in souples else 0
         for it in self._items:
             if it.widget() is not None and it.widget().isHidden():
                 continue
-            t = it.sizeHint()
+            t = QSize(0, 0) if it.spacerItem() is not None else it.sizeHint()
+            t = QSize(min(t.width(), max(zone.width(), it.minimumSize().width())), t.height())
             if x + t.width() > zone.right() + 1 and haut_ligne > 0:
+                poser(ligne, y, haut_ligne)
+                ligne = []
                 x = zone.x()
                 y += haut_ligne + e
                 haut_ligne = 0
-            if not simuler:
-                it.setGeometry(QRect(QPoint(x, y), t))
+            ligne.append((it, x, t))
             x += t.width() + e
             haut_ligne = max(haut_ligne, t.height())
+        poser(ligne, y, haut_ligne)
         return max(y + haut_ligne, bas_droite) - r.y() + m.bottom()
+
+
+def _souple(it):
+    from PySide6.QtWidgets import QComboBox, QLineEdit, QSlider, QSizePolicy, QSpinBox
+    w = it.widget()
+    if w is None:
+        return False
+    return isinstance(w, (QSlider, QComboBox, QLineEdit, QSpinBox)) or (
+        w.sizePolicy().horizontalPolicy() in (QSizePolicy.Expanding, QSizePolicy.MinimumExpanding)) and not isinstance(w, QLabel)
+
+
+try:
+    from PySide6.QtWidgets import QPushButton as _QPB
+    _BOUTONS_PLEINS = (_QPB,)
+except Exception:      # noqa: BLE001
+    _BOUTONS_PLEINS = ()
+
+
+def en_flux(conteneur):
+    """1.4.82 : chaque rangée (QHBoxLayout) du conteneur devient une rangée « en flux » : ce qui ne tient pas passe à la ligne
+    au lieu de sortir de la fenêtre ; curseurs et listes prennent la place libre. Règle de Philippe (09/12/2026)."""
+    from PySide6.QtWidgets import QBoxLayout, QHBoxLayout, QScrollArea
+    if isinstance(conteneur, QScrollArea):
+        return en_flux(conteneur.widget()) if conteneur.widget() is not None else 0
+    if isinstance(conteneur, QLabel):
+        if not conteneur.wordWrap() and len(conteneur.text()) > 60:
+            conteneur.setWordWrap(True)               # un long libellé passe à la ligne
+        return 0
+    lay = conteneur.layout() if isinstance(conteneur, QWidget) else conteneur
+    if lay is None:
+        return 0
+    n = 0
+    for i in range(lay.count() - 1, -1, -1):
+        it = lay.itemAt(i)
+        sous = it.layout()
+        if sous is None:
+            if it.widget() is not None and not isinstance(it.widget(), (CaseLongue, OngletsEnBoutons)):
+                n += en_flux(it.widget())
+            elif isinstance(it.widget(), OngletsEnBoutons):
+                for k in range(it.widget().count()):
+                    n += en_flux(it.widget().widget(k))
+            continue
+        if getattr(sous, "_garder", False):
+            continue
+        if isinstance(sous, QHBoxLayout) and isinstance(lay, QBoxLayout) and lay.direction() in (QBoxLayout.TopToBottom,
+                                                                                                    QBoxLayout.BottomToTop):
+            porteur = QWidget()
+            flux = FluxLayout(porteur, marge=0, espace=6, etirer=True)
+            while sous.count():
+                x = sous.takeAt(0)
+                if x.widget() is not None:
+                    flux.addWidget(x.widget())
+                elif x.spacerItem() is not None:
+                    flux.addItem(x)                   # le ressort garde l'alignement à droite
+                elif x.layout() is not None:          # rangée imbriquée : ses éléments rejoignent le flux
+                    while x.layout().count():
+                        y = x.layout().takeAt(0)
+                        if y.widget() is not None:
+                            flux.addWidget(y.widget())
+            porteur._ancien = (lay.takeAt(i), sous)    # gardée vide (jamais détruite deux fois)
+            lay.insertWidget(i, porteur)
+            n += 1
+        else:
+            n += en_flux(sous)
+    return n
+
+
+class OngletsEnBoutons(QWidget):
+    """1.4.82 : des onglets qui ne sont jamais coupés : leurs boutons vont à la ligne quand la place manque (même usage que
+    QTabWidget : addTab, count, tabText, widget, currentIndex, setCurrentIndex, currentChanged)."""
+    currentChanged = Signal(int)
+
+    def __init__(self, parent=None):
+        from PySide6.QtWidgets import QButtonGroup, QStackedWidget, QVBoxLayout
+        super().__init__(parent)
+        v = QVBoxLayout(self)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(4)
+        self._barre = QWidget()
+        self._flux = FluxLayout(self._barre, marge=0, espace=4)
+        v.addWidget(self._barre)
+        self._pile = QStackedWidget()
+        v.addWidget(self._pile, 1)
+        self._groupe = QButtonGroup(self)
+        self._groupe.setExclusive(True)
+        self._noms = []
+        self._groupe.idClicked.connect(self.setCurrentIndex)
+
+    def addTab(self, w, texte):
+        from PySide6.QtWidgets import QPushButton
+        b = QPushButton(texte)
+        b.setCheckable(True)
+        b.setObjectName("onglet_bouton")
+        b.setStyleSheet("QPushButton#onglet_bouton{border-radius:9px;padding:5px 12px;border:1px solid rgba(128,128,128,0.45)}"
+                        "QPushButton#onglet_bouton:checked{background:#5b5bd6;color:white;border-color:#5b5bd6}")
+        k = len(self._noms)
+        self._groupe.addButton(b, k)
+        self._flux.addWidget(b)
+        self._noms.append(texte)
+        self._pile.addWidget(w)
+        if k == 0:
+            b.setChecked(True)
+        return k
+
+    def count(self):
+        return len(self._noms)
+
+    def tabText(self, i):
+        return self._noms[i] if 0 <= i < len(self._noms) else ""
+
+    def widget(self, i):
+        return self._pile.widget(i)
+
+    def currentIndex(self):
+        return self._pile.currentIndex()
+
+    def currentWidget(self):
+        return self._pile.currentWidget()
+
+    def setCurrentIndex(self, i):
+        if 0 <= i < len(self._noms):
+            self._groupe.button(i).setChecked(True)
+            if self._pile.currentIndex() != i:
+                self._pile.setCurrentIndex(i)
+                self.currentChanged.emit(i)
+
+    def setUsesScrollButtons(self, _v):
+        pass
 
 
 def defilable(w):
@@ -340,6 +493,7 @@ class CaseLongue(QWidget):
         self.case = QCheckBox()
         self.libelle = QLabel(texte)
         self.libelle.setWordWrap(True)
+        self.libelle.setAlignment(Qt.AlignLeft | Qt.AlignTop)
         self.libelle.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         self.libelle.mousePressEvent = lambda e: self.case.isEnabled() and self.case.toggle()
         h.addWidget(self.case, 0, Qt.AlignTop)
@@ -1018,3 +1172,46 @@ def installer_menus_au_survol(app):
     if getattr(app, "_menus_au_survol", None) is None:
         app._menus_au_survol = _MenusAuSurvol(app)
     return app._menus_au_survol
+
+
+# ------------------------------------------------------------------ 1.4.82 : rien hors de la fenêtre, aucun texte coupé
+def debordements(fenetre):
+    """Boutons, cases, libellés et listes visibles qui sortent de la partie visible de la fenêtre (ou de la zone qui défile
+    qui les contient), ou dont le texte est coupé. Renvoie [(texte, raison)]. Règle de Philippe (09/12/2026) : chaque fois
+    qu'on pose des boutons, vérifier qu'on les voit tous et que ce qui est écrit n'est pas coupé."""
+    from PySide6.QtCore import QPoint, QRect
+    from PySide6.QtWidgets import (QAbstractButton, QAbstractScrollArea, QComboBox, QLabel, QScrollArea, QSlider, QTabBar)
+    out = []
+    for w in fenetre.findChildren(QWidget):
+        if not isinstance(w, (QAbstractButton, QComboBox, QLabel, QSlider)) or not w.isVisibleTo(fenetre) or w.width() <= 0:
+            continue
+        if isinstance(w, QLabel) and (not w.text().strip() or w.pixmap() is not None and not w.pixmap().isNull()):
+            continue
+        if w.parent() is not None and isinstance(w.parent(), QTabBar):
+            continue
+        texte = getattr(w, "text", lambda: "")() if not isinstance(w, QComboBox) else w.currentText()
+        # la zone qui le montre : la fenêtre, ou la vue de la zone qui défile qui le contient
+        vue, p = fenetre, w.parentWidget()
+        while p is not None and p is not fenetre:
+            if isinstance(p, QAbstractScrollArea) and p.isAncestorOf(w):
+                vue = p.viewport()
+                break
+            p = p.parentWidget()
+        hg = w.mapTo(vue, QPoint(0, 0)) if vue is not fenetre else w.mapTo(fenetre, QPoint(0, 0))
+        r = QRect(hg, w.size())
+        zone = vue.rect()
+        defile = isinstance(vue.parentWidget(), QScrollArea)
+        if defile:                              # dans une zone qui défile : seul le dépassement horizontal compte
+            if r.right() > zone.right() + 2 or r.left() < -2:
+                out.append((texte or w.objectName() or type(w).__name__, "dépasse à droite de la zone"))
+                continue
+        elif not zone.adjusted(-2, -2, 2, 2).contains(r):
+            out.append((texte or w.objectName() or type(w).__name__, "hors de la fenêtre"))
+            continue
+        if isinstance(w, QAbstractButton) and texte:
+            if w.sizeHint().width() > w.width() + 4 and "\n" not in texte:
+                out.append((texte, "texte coupé"))
+        elif isinstance(w, QLabel) and not w.wordWrap() and texte and "<" not in texte:
+            if w.fontMetrics().horizontalAdvance(texte.split("\n")[0]) > w.width() + 4:
+                out.append((texte, "texte coupé"))
+    return out

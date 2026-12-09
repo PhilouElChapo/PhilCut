@@ -462,7 +462,9 @@ class Exportateur:
         else:
             self.filtres.append(f"[{km}:v]format=gray,scale={self.L}:{self.H}{flou}[{mk}]")
         self.filtres.append(f"[{a1}][{mk}]alphamerge[{fg}]")
-        self.filtres.append(f"[{bg}][{fg}]overlay=0:0:format=auto,format=yuv420p[{out}]")
+        o2 = self._nom("mixp")
+        self._poser_sujet(bg, fg, o2, e)
+        self.filtres.append(f"[{o2}]format=yuv420p[{out}]")
         return [f"[{out}]null"]
 
     def _peau(self, chaine, e):
@@ -486,6 +488,20 @@ class Exportateur:
             self.filtres.append(f"[{l}]null[{m}]")
         self.filtres.append(f"[{m}][{o2}]blend=all_mode=normal:all_opacity={1 - 0.6 * grain:.2f},format=yuv420p[{out}]")
         return [f"[{out}]null"]
+
+    def _poser_sujet(self, fond, sujet, sortie, e):
+        """1.4.82 : le sujet détouré posé sur le nouveau décor, à sa taille et à sa place (Philippe : « déplacer ce qui n'est pas
+        le fond pour le placer ailleurs »)."""
+        p = e.get("params") or {}
+        t = max(0.1, min(3.0, float(p.get("taille", 1.0) or 1.0)))
+        dx, dy = float(p.get("decal_x", 0.0) or 0.0), float(p.get("decal_y", 0.0) or 0.0)
+        if abs(t - 1) < 1e-3 and abs(dx) < 1e-4 and abs(dy) < 1e-4:
+            self.filtres.append(f"[{fond}][{sujet}]overlay=0:0:format=auto[{sortie}]")
+            return
+        s2 = self._nom("sujet")
+        self.filtres.append(f"[{sujet}]scale=iw*{t:.4f}:ih*{t:.4f}[{s2}]")
+        self.filtres.append(f"[{fond}][{s2}]overlay=x='(main_w-overlay_w)/2+{dx:.4f}*main_w':y='(main_h-overlay_h)/2+{dy:.4f}*main_h'"
+                            f":format=auto[{sortie}]")
 
     def _avec_second_media(self, chaine, e, c, d):
         """Double exposition / fond vert / detourage : second media mis au format et combine."""
@@ -538,20 +554,20 @@ class Exportateur:
             tol = float((e.get("params") or {}).get("tolerance", 0.3))
             fg = self._nom("fg")
             self.filtres.append(f"[{a}]format=yuva420p,chromakey=0x{coul}:{tol:.2f}:0.1[{fg}]")
-            self.filtres.append(f"[{b}][{fg}]overlay=0:0:format=auto[{out}]")
+            self._poser_sujet(b, fg, out, e)
         else:   # detourage : masque du cloud (tout sujet) ou masque IA de ce poste (segmentation.py) préparé en PNG
             mk_cloud = self._masque_cloud(c, e, d)
             if mk_cloud:
                 fg = self._nom("fg")
                 self.filtres.append(f"[{a}][{mk_cloud}]alphamerge[{fg}]")
-                self.filtres.append(f"[{b}][{fg}]overlay=0:0:format=auto[{out}]")
+                self._poser_sujet(b, fg, out, e)
                 return [f"[{out}]null"]
             masque = self._masque_sequence(c)
             if masque:
                 km = self._entree("-framerate", str(self.cad), "-i", masque)
                 fg = self._nom("fg")
                 self.filtres.append(f"[{a}][{km}:v]alphamerge[{fg}]")
-                self.filtres.append(f"[{b}][{fg}]overlay=0:0:format=auto[{out}]")
+                self._poser_sujet(b, fg, out, e)
             else:
                 return chaine
         return [f"[{out}]null"]
@@ -575,6 +591,14 @@ class Exportateur:
             motif, n = G.fuite_lumiere(dossier, L, H, cad, d, float(p.get("force", 0.6)))
         elif i == "projecteur":                     # 1.4.74
             motif, n = G.projecteur(dossier, L, H, cad, d, p, E.positions_projecteur(p, d))
+        elif i == "ecran":                          # 1.4.82 : une vidéo dans une zone du plan
+            from . import ecran_image as EI
+            m2 = self.p.media(p.get("media")) if p.get("media") else None
+            if not m2:
+                self.journal.append("écran dans l'image : aucune vidéo ou image choisie")
+                return
+            masques = self._masques(c) if p.get("devant", True) else None
+            motif, n = EI.generer(dossier, L, H, cad, d, p, m2, float(c.get("_avance") or 0.0), masques)
         elif i == "pluie_code":
             motif, n = G.pluie_code(dossier, L, H, cad, d, float(p.get("densite", 1.0)), float(p.get("opacite", 0.7)))
         elif i == "halo":

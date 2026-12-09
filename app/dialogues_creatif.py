@@ -8,7 +8,8 @@ import os, time
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget,
-                               QListWidgetItem, QPlainTextEdit, QProgressBar, QPushButton, QSlider, QSplitter, QVBoxLayout, QWidget)
+                               QListWidgetItem, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSlider, QSplitter, QVBoxLayout,
+                               QWidget)
 
 from . import creatif as C, effets_ia as EI, moteur, traduction_recherche as TR
 from .langue import _
@@ -127,6 +128,19 @@ class DialogueAtelierIA(QDialog):
         self.force.valueChanged.connect(self._texte_force)
         hf.addWidget(self.val_force)
         vd.addLayout(hf)
+        # 1.4.82 (façon CapCut) : l'effet d'image fait sur ce poste ou par l'IA cloud (l'image et l'effet envoyés, prix demandé)
+        ho = QHBoxLayout()
+        self.lbl_ou = QLabel(_("Fait par"))
+        ho.addWidget(self.lbl_ou)
+        self.ou = QComboBox()
+        self.ou.addItem(_("Ce poste (gratuit)"), "local")
+        self.ou.addItem(_("Gemini (cloud, environ 0,04 $)"), "gemini")
+        self.ou.addItem(_("Grok (cloud, environ 0,04 $)"), "grok")
+        self.ou.setToolTip(_("Par le cloud : l'image et l'effet partent chez l'IA choisie, qui refait l'image dans ce style "
+                             "(personnes et cadrage gardés) ; rien ne part sans votre accord"))
+        self.ou.currentIndexChanged.connect(lambda _i: self._choisi(self.liste.currentItem()))
+        ho.addWidget(self.ou, 1)
+        vd.addLayout(ho)
         # musique
         self.boite_musique = QWidget()
         hm = QHBoxLayout(self.boite_musique)
@@ -301,10 +315,13 @@ class DialogueAtelierIA(QDialog):
         if not e:
             return
         self.titre.setText(e["nom"])
-        ok, manque = EI.disponible(e, self.ed.params)
+        cloud_possible = e["famille"] in ("image", "logo") and not e.get("sans_source") and e["moteur"] == "image"
+        for w in (self.lbl_ou, self.ou):
+            w.setVisible(cloud_possible)
+        ok, manque = self._disponible(e)
         self.etat_modele.setText(("✓ " + _("Prêt sur ce poste.")) if ok else ("⚠ " + manque))
         self.etat_modele.setStyleSheet("color:#7fd18b" if ok else "color:#ffb347")
-        avec_phrase = e["moteur"] in ("image", "video", "musique")
+        avec_phrase = e["moteur"] in ("image", "video", "musique", "grok_video")
         self.prompt.setVisible(avec_phrase)
         self.prompt_en.setVisible(avec_phrase and (e["famille"] in ("musique", "image", "logo") or e["moteur"] == "video"))
         self.lbl_prompt.setVisible(avec_phrase)
@@ -683,6 +700,23 @@ class DialogueAtelierIA(QDialog):
             return
         super().closeEvent(ev)
 
+    def _ou(self, e):
+        """« local », « gemini » ou « grok » : où l'effet d'image est fait (1.4.82)."""
+        if e["famille"] in ("image", "logo") and not e.get("sans_source") and e["moteur"] == "image":
+            return self.ou.currentData() or "local"
+        return "local"
+
+    def _disponible(self, e):
+        ou = self._ou(e)
+        if ou == "gemini":
+            return (True, "") if (self.ed.params.get("clef_gemini") or "").strip() else (
+                False, _("Il faut une clef Gemini : Préférences › IA › Connecter une IA."))
+        if ou == "grok":
+            from . import generateurs_video as V
+            return (True, "") if V.clef(self.ed.params, "xai") else (
+                False, _("Il faut une clef xAI (Grok) : Préférences › IA › Connecter une IA."))
+        return EI.disponible(e, self.ed.params)
+
     def creer(self):
         e = self.effet()
         if not e:
@@ -692,7 +726,7 @@ class DialogueAtelierIA(QDialog):
         if hasattr(self, "apercu_media"):
             self.apercu_media.arreter()
             self.apercu_media.hide()
-        ok, manque = EI.disponible(e, self.ed.params)
+        ok, manque = self._disponible(e)
         if not ok:
             self.info.setText("⚠ " + manque)
             return
@@ -717,7 +751,16 @@ class DialogueAtelierIA(QDialog):
                 return
             sortie = os.path.join(_dossier_sorties(), f"{e['id']}_{horo}.png")
             init = None if e.get("sans_source") else self.source
-            travail = lambda t: C.image(ph["en"], sortie, params, init=init, force=force, progression=t.avancer, arret=t.arret_demande)
+            ou = self._ou(e)
+            if ou != "local":                      # 1.4.82 : façon CapCut, l'image et l'effet envoyés à Gemini ou Grok
+                if QMessageBox.question(self, _("Envoi à l'IA cloud"),
+                                        _("L'image et l'effet partent chez {m}, environ 0,04 $ (facturé sur votre clef). Envoyer ?",
+                                          m=self.ou.currentText().split(" (")[0])) != QMessageBox.Yes:
+                    return
+                travail = lambda t: C.image_cloud(ph["en"], sortie, params, init, ou, force, t.avancer)
+            else:
+                travail = lambda t: C.image(ph["en"], sortie, params, init=init, force=force, progression=t.avancer,
+                                            arret=t.arret_demande)
         else:
             sortie = os.path.join(_dossier_sorties(), f"{e['id']}_{horo}.mp4")
             if m == "transition3d":
@@ -750,7 +793,19 @@ class DialogueAtelierIA(QDialog):
                 debut = float(c["src_debut"]) + (z[0] - c["debut"]) * v
                 duree = (min(z[1], fin_clip(c)) - z[0]) * v
                 chemin, ips = med["chemin"], projet.cadence
-                if m == "anime":
+                if m == "grok_video":              # 1.4.82 : la partie en jaune refaite par Grok dans ce style
+                    from . import generateurs_video as V
+                    if not prompt and not e.get("prompt"):
+                        self.info.setText(_("Ecrivez l'effet voulu dans la phrase (par exemple : en dessin animé)."))
+                        return
+                    if QMessageBox.question(self, _("Grok (payant)"),
+                                            _("La partie en jaune ({d} s) et l'effet partent chez xAI, qui refait la vidéo dans ce "
+                                              "style ; mouvements et visages gardés.\nCoût : environ {p} $ (facturé sur votre "
+                                              "clef).\n\nEnvoyer ?", d=f"{duree:.1f}".replace(".", ","),
+                                              p=f"{V.prix_retouche(duree):.2f}".replace(".", ","))) != QMessageBox.Yes:
+                        return
+                    travail = lambda t: C.video_grok(chemin, debut, duree, ph["en"], sortie, params, t.avancer, t.arret_demande)
+                elif m == "anime":
                     cle = None
                     travail = lambda t: C.traiter_video(chemin, sortie, lambda img: C.anime_image(img, cle, params), debut, duree, ips,
                                                         progression=t.avancer, arret=t.arret_demande)
@@ -766,7 +821,7 @@ class DialogueAtelierIA(QDialog):
             self._pose = self._pose_tr
         else:
             self._pose = getattr(self, "_pose", None) if e["famille"] == "video" and m not in ("photo3d", "video") else self.ed.timeline.position
-        a_traduire = bool(prompt) and (e["famille"] in ("musique", "image", "logo") or m == "video")
+        a_traduire = bool(prompt) and (e["famille"] in ("musique", "image", "logo") or m in ("video", "grok_video"))
         base = travail
 
         en_main = self.prompt_en.texte() if (a_traduire and self.prompt_en.retouche()) else ""

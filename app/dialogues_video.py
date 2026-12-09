@@ -983,22 +983,25 @@ class DialogueExport(QDialog):
         self.srt = QCheckBox(_("Ecrire aussi les sous-titres en .srt (pour YouTube)"))
         f.addRow(self.srt)
         # exports en série (0.9.25) : la même vidéo dans plusieurs formats d'un coup, un fichier par format
-        from PySide6.QtWidgets import QGridLayout, QGroupBox
+        from PySide6.QtWidgets import QGroupBox
         g = QGroupBox(_("Exporter aussi en (un fichier par format coché)"))
         g.setToolTip(_("Par exemple horizontal pour YouTube, vertical pour les Reels et carré : les plans qui suivent une personne la "
                        "suivent dans chaque format ; les autres passent en fond flou (rien n'est coupé)."))
-        gl = QGridLayout(g)
+        from .widgets import FluxLayout
+        gl = FluxLayout(g, marge=6, espace=8)            # 1.4.82 : les cases vont à la ligne, jamais coupées
         self.autres = {}
         deja = set(params.get("export_autres") or [])
         for i, (k, d) in enumerate((k, d) for k, d in moteur.DESTINATIONS.items() if k != "original"):
             cb = QCheckBox(d[0])
             cb.setChecked(k in deja)
             self.autres[k] = cb
-            gl.addWidget(cb, i // 2, i % 2)
+            cb.setMinimumWidth(cb.sizeHint().width())
+            gl.addWidget(cb)
         self.dest.currentIndexChanged.connect(self._maj_autres)
         self._maj_autres()
         f.addRow(g)
-        self.drive = QCheckBox(_("Puis l'envoyer vers un emplacement (NAS, Google Drive, pCloud, OneDrive…)"))
+        from .widgets import CaseLongue
+        self.drive = CaseLongue(_("Puis l'envoyer vers un emplacement (NAS, Google Drive, pCloud, OneDrive…)"))
         self.drive.setToolTip(_("A la fin de l'export, PhilCut demande où l'envoyer (le dernier emplacement est proposé) ; la barre "
                                 "du bas suit l'envoi"))
         self.drive.setChecked(bool(getattr(parent, "_exporter_vers", False)))

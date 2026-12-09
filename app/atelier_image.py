@@ -308,13 +308,82 @@ CONSIGNE_EFFACER = ("The second image shows the same picture with an area painte
 
 CONSIGNE_EFFETS = (" Also remove everything the object causes in the scene: its cast shadow, its reflection (in water, glass or "
                    "shiny surfaces), footprints, tracks, smoke or ripples, even outside the red area.")
+# 1.4.82 (Philippe, 09/12 : « si on enlève un spot, sa lumière aussi ») : la lumière que l'objet émet part avec lui
+CONSIGNE_LUMIERE = (" If the object is a light source (lamp, spotlight, screen, candle, headlight, neon), also remove the light it "
+                    "emits: its glow and halo, the pool of light it casts on the floor, walls and people, its light rays and lens "
+                    "flare. Relight those areas as they would be without that light, consistently with the rest of the scene.")
+
+# 1.4.82 (Philippe, 09/12 : « le retrait des reflets dans un verre, sur une vitre, sur des lunettes ») : consignes envoyées
+REFLETS = {
+    "vitre": ("Remove the reflections on the window glass (the mirrored scene, sky, lights and people reflected on it) so that "
+              "what is behind the glass is seen clearly, as if the glass were perfectly clean and anti-reflective."),
+    "lunettes": ("Remove the glare and reflections on the eyeglass lenses (bright spots, reflected windows or screens) so that the "
+                 "eyes behind the lenses are clearly visible; keep the frames and the eyes exactly as they are."),
+    "brillant": ("Remove the reflections and bright glare on the glass, bottle, metal or other shiny objects so that their real "
+                 "surface and color are visible; keep their shape and natural shading."),
+    "flare": ("Remove the lens flare, light streaks, ghosting circles and haze caused by a bright light hitting the lens; keep "
+              "the light source itself."),
+}
 
 
-def effacer_cloud(params, img, masque, moteur="gemini", dossier=None, avec_effets=False):
-    """L'objet effacé par Gemini ou Grok (clef de l'utilisateur, coût montré avant par la fenêtre) ; avec_effets (1.4.75) :
-    son ombre, son reflet et ses traces aussi."""
+def enlever_reflets(params, img, genre, masque=None, moteur="gemini", dossier=None):
+    """1.4.82 : reflets enlevés par l'IA cloud (vitre, lunettes, objet brillant, reflet d'objectif) ; avec une zone peinte,
+    seulement dans cette zone."""
     from . import ia
-    consigne = CONSIGNE_EFFACER + (CONSIGNE_EFFETS if avec_effets else "")
+    consigne = REFLETS[genre]
+    if masque is not None and masque.max() > 0:
+        consigne = ("The second image shows the same picture with an area painted in red. " + consigne +
+                    " Only change the red area; keep everything else exactly identical. Same framing, same size.")
+        zone = zone_rouge(img, masque)
+    else:
+        consigne += " Keep everything else exactly identical. Same framing, same size."
+        zone = None
+    if moteur == "grok":
+        import tempfile
+        d = dossier or tempfile.mkdtemp(prefix="atelier-image-")
+        refs = [ecrire(img, os.path.join(d, "image.png"))] + ([ecrire(zone, os.path.join(d, "zone.png"))] if zone is not None else [])
+        r = ia.generer_image_refs_grok(params, "<IMAGE_0> is the picture to edit. " + consigne, refs,
+                                       legendes=["the picture to edit", "the same picture, the area to change painted in red"][:len(refs)])
+    else:
+        r = ia.retoucher_image(params, png(img), consigne, png(zone) if zone is not None else None)
+    return _a_la_taille(decoder(r), img)
+
+
+def trouver_halo(img, masque):
+    """1.4.82 : la lumière qu'un objet lumineux répand autour de lui (halo, tache de lumière) : la zone autour de l'objet
+    nettement plus claire que le reste de son voisinage, reliée à l'objet. Renvoie un masque (0/255) ou None."""
+    import cv2
+    m = (masque > 127).astype(np.uint8)
+    if m.sum() < 20:
+        return None
+    ys, xs = np.nonzero(m)
+    taille = max(ys.max() - ys.min(), xs.max() - xs.min()) + 1
+    L = cv2.cvtColor(img[:, :, :3], cv2.COLOR_BGR2LAB)[:, :, 0].astype(np.float32)
+    proche = cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(taille * 8) | 1,) * 2)) > 0   # rayon 4 tailles
+    loin = cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(taille * 14) | 1,) * 2)) > 0
+    anneau = loin & ~proche
+    if anneau.sum() < 50:
+        anneau = ~proche                       # objet grand dans l'image : le reste de l'image sert de référence
+    if anneau.sum() < 50:
+        return None
+    fond = float(np.median(L[anneau]))
+    ecart = float(np.std(L[anneau])) + 4
+    clair = ((L > fond + max(14.0, 1.2 * ecart)) & proche & (m == 0)).astype(np.uint8)
+    clair = cv2.morphologyEx(clair, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    n, etiq = cv2.connectedComponents(np.maximum(clair, m))
+    lies = set(np.unique(etiq[m > 0])) - {0}
+    halo = (np.isin(etiq, list(lies)) & (clair > 0)).astype(np.uint8)
+    if halo.sum() < max(30, 0.05 * m.sum()):
+        return None
+    halo = cv2.dilate(halo, np.ones((5, 5), np.uint8))
+    return halo * 255
+
+
+def effacer_cloud(params, img, masque, moteur="gemini", dossier=None, avec_effets=False, avec_lumiere=False):
+    """L'objet effacé par Gemini ou Grok (clef de l'utilisateur, coût montré avant par la fenêtre) ; avec_effets (1.4.75) :
+    son ombre, son reflet et ses traces aussi ; avec_lumiere (1.4.82) : la lumière qu'il émet aussi."""
+    from . import ia
+    consigne = CONSIGNE_EFFACER + (CONSIGNE_EFFETS if avec_effets else "") + (CONSIGNE_LUMIERE if avec_lumiere else "")
     if moteur == "grok":
         import tempfile
         d = dossier or tempfile.mkdtemp(prefix="atelier-image-")
@@ -394,6 +463,16 @@ def harmoniser_local(fond, calque, cx, cy, echelle=1.0, angle=0.0, force=0.8, om
 def _scunet(rgb01, s, tuile=512, marge=32):
     """SCUNet (ONNX, entrée [1, 3, H, W] en 0..1) par tuiles qui se chevauchent ; chaque tuile est complétée (miroir) à un
     multiple de 64 : les fenêtres du Swin ne passent pas autrement (essai réel du 09/12 : « Reshape » refusé à 8)."""
+    return _par_tuiles(rgb01, s, tuile, marge, 64)
+
+
+def _par_tuiles(rgb01, s, tuile=512, marge=32, multiple=64):
+    """Un modèle image → image (ONNX, [1, 3, H, W] en 0..1) passé par tuiles qui se chevauchent, fondues entre elles. Si le
+    modèle attend une taille fixe, chaque tuile est complétée (miroir) à cette taille."""
+    fixe = getattr(s.get_inputs()[0], "shape", None) or []
+    if len(fixe) == 4 and isinstance(fixe[2], int) and isinstance(fixe[3], int) and fixe[2] > 0:
+        tuile, multiple = min(fixe[2], fixe[3]), None
+        marge = min(marge, tuile // 8)
     H, W = rgb01.shape[:2]
     nom_e, nom_s = s.get_inputs()[0].name, s.get_outputs()[0].name
     out = np.zeros_like(rgb01)
@@ -404,7 +483,10 @@ def _scunet(rgb01, s, tuile=512, marge=32):
             ya, xa = max(0, y - marge), max(0, x - marge)
             yb, xb = min(H, y + pas + marge), min(W, x + pas + marge)
             t = rgb01[ya:yb, xa:xb]
-            ph, pw = (-t.shape[0]) % 64, (-t.shape[1]) % 64
+            if multiple:
+                ph, pw = (-t.shape[0]) % multiple, (-t.shape[1]) % multiple
+            else:
+                ph, pw = tuile - t.shape[0], tuile - t.shape[1]
             tp = np.pad(t, ((0, ph), (0, pw), (0, 0)), mode="reflect") if (ph or pw) else t
             r = s.run([nom_s], {nom_e: tp.transpose(2, 0, 1)[None].astype(np.float32)})[0][0].transpose(1, 2, 0)
             r = r[:t.shape[0], :t.shape[1]]
@@ -570,7 +652,7 @@ def trouver_ombre(img, masque):
 
 
 def trouver_effets(img, masque):
-    """{« ombre »: masque | None, « reflet »: masque | None} pour l'objet du masque."""
+    """{« ombre », « reflet », « lumiere » (1.4.82) : masque | None} pour l'objet du masque."""
     try:
         reflet = trouver_reflet(img, masque)
     except Exception:      # noqa: BLE001
@@ -579,7 +661,11 @@ def trouver_effets(img, masque):
         ombre = trouver_ombre(img, masque if reflet is None else np.maximum(masque, reflet))
     except Exception:      # noqa: BLE001
         ombre = None
-    return {"ombre": ombre, "reflet": reflet}
+    try:
+        halo = trouver_halo(img, masque)
+    except Exception:      # noqa: BLE001
+        halo = None
+    return {"ombre": ombre, "reflet": reflet, "lumiere": halo}
 
 
 def debruiter(img, force=1.0, params=None):
@@ -600,6 +686,36 @@ def debruiter(img, force=1.0, params=None):
             cle = None
     if not cle:
         d = cv2.fastNlMeansDenoisingColored(bgr, None, 7, 7, 7, 21)
+        meth = "opencv"
+    f = max(0.0, min(1.0, float(force)))
+    out = img.copy()
+    out[:, :, :3] = (d.astype(np.float32) * f + bgr.astype(np.float32) * (1 - f)).round().astype(np.uint8)
+    return out, meth
+
+
+def deflouter(img, force=1.0, params=None):
+    """1.4.82 : flou de bougé ou de mise au point réduit ; NAFNet (MIT, export ONNX d'OpenCV) s'il est sur ce poste, sinon
+    OpenCV (accentuation des détails, plus modeste). force (0 à 1) : mélange avec l'image d'origine.
+    Renvoie (image, « nafnet » | « opencv »)."""
+    import cv2
+    bgr = img[:, :, :3]
+    cle = modele_labo("deflouter", params)
+    if cle:
+        try:
+            rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
+            d = _par_tuiles(rgb, _session(cle, "modele", params), 512, 32, 32)
+            d = cv2.cvtColor((np.clip(d, 0, 1) * 255).round().astype(np.uint8), cv2.COLOR_RGB2BGR)
+            meth = "nafnet"
+        except Exception as e:      # noqa: BLE001
+            from .journal import ecrire
+            ecrire("atelier image", f"NAFNet : {e}")
+            cle = None
+    if not cle:
+        f32 = bgr.astype(np.float32)
+        d = f32.copy()
+        for sigma, k in ((1.0, 1.2), (2.5, 0.6)):          # deux passes : détails fins puis contours
+            d = d + k * (d - cv2.GaussianBlur(d, (0, 0), sigma))
+        d = np.clip(d, 0, 255).astype(np.uint8)
         meth = "opencv"
     f = max(0.0, min(1.0, float(force)))
     out = img.copy()
@@ -859,6 +975,10 @@ LABO = (("masque", _("SAM 2 : choisir un objet d'un clic"), _("Masque précis d'
         ("effacer", _("LaMa : effacer et remplir"), _("Remplissage bien plus naturel qu'OpenCV sur une grande zone (licence Apache 2.0).")),
         ("debruiter", _("SCUNet : débruiter une photo"), _("Onglet Effacer : bruit et grain réduits sans flou (Apache 2.0, environ "
                                                           "70 Mo). Sans lui, un débruitage OpenCV plus simple.")),
+        ("deflouter", _("NAFNet : déflouter une photo"), _("Onglet Effacer : flou de bougé ou de mise au point défait (MIT, environ "
+                                                          "90 Mo). Sans lui, les détails sont seulement accentués.")),
+        ("objet3d", _("TripoSR : tourner un objet en 3D"), _("Onglet Objets : l'objet détaché devient un objet 3D qu'on tourne, "
+                                                             "gratuitement (MIT, environ 440 Mo). Sans lui, par le cloud (payant).")),
         ("profondeur", _("Profondeur : relief pour la lumière"), _("La lumière suit le relief de la scène (Depth Anything V2, "
                                                                   "Apache 2.0). Sans lui, le relief vient de la luminosité.")),
         ("lumiere", _("IC-Light : refaire la lumière d'un objet"), _("Onglet Objets : l'objet ajouté reçoit une nouvelle lumière "

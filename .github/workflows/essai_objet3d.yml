@@ -1,0 +1,48 @@
+# 1.4.82 : essai réel du modèle « objet3d_triposr » (TripoSR) avant de le proposer dans Préférences › IA locale.
+name: Essai objet 3D
+
+on:
+  push:
+    paths:
+      - .github/workflows/essai_objet3d.yml
+      - app/objet3d.py
+      - outils_dev/essai_objet3d.py
+  workflow_dispatch:
+
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Outils
+        run: pip install -q numpy onnxruntime opencv-python-headless
+      - name: Objet 3D
+        run: python outils_dev/essai_objet3d.py essai_objet3d
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: essai-objet3d
+          path: essai_objet3d/*.png
+
+  # l'essai réussi, le modèle entre au catalogue (Préférences › IA locale, dossier commun à tous les logiciels)
+  catalogue:
+    needs: essai
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Catalogue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist
+          gh release download moteurs-ia -p moteurs-creatifs.json -D dist
+          python outils_dev/moteurs_creatifs.py maj_modeles dist objet3d_triposr
+      - name: Publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload moteurs-ia dist/moteurs-creatifs.json --clobber

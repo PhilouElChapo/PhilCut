@@ -1080,6 +1080,17 @@ class Inspecteur(QWidget):
                 v.addLayout(f)
                 if e["id"] == "detourage":
                     self._detourage_cloud(v, c, e)
+                elif e["id"] == "ecran":                       # 1.4.82
+                    hp = QHBoxLayout()
+                    b1 = QPushButton(_("Placer l'écran…"))
+                    b1.setToolTip(_("Glisser les quatre coins de la zone qui devient un écran, sur une image du plan"))
+                    b1.clicked.connect(lambda: (self.ed.ecran_placer(c, e), self.montrer_clip(c["id"])))
+                    hp.addWidget(b1)
+                    b2 = QPushButton(_("Suivre l'écran…"))
+                    b2.setToolTip(_("L'écran reste collé à la zone quand la caméra bouge (sur ce poste)"))
+                    b2.clicked.connect(lambda: self.ed.ecran_suivre(c, e))
+                    hp.addWidget(b2)
+                    v.addLayout(hp)
                 elif e["id"] == "projecteur":                  # 1.4.74
                     hp = QHBoxLayout()
                     b1 = QPushButton(_("Placer sur l'image…"))

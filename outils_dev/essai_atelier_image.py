@@ -1,6 +1,8 @@
 """Essai réel des modèles de l'Atelier image (1.4.66), lancé par GitHub Actions (essai_atelier_image.yml) :
 - « objet_sam2 » (SAM 2 tiny, export ONNX samexporter) : un clic au centre d'un objet net donne son contour (IoU > 0,7) ;
 - « debruiter_scunet » (SCUNet, export ONNX Heliosoph, 1.4.75) : une scène bruitée (σ = 20) gagne plus de 6 dB de PSNR ;
+- « deflouter_nafnet » (NAFNet, export ONNX du zoo d'OpenCV, 1.4.82) : une scène nette (texte, damier) floutée par un bougé
+  horizontal de 9 px redevient plus nette : au moins 1,5 dB de PSNR gagnés, et mieux qu'OpenCV ;
 - « effacer_lama » (LaMa, export ONNX de Carve) : un disque rouge sur un ciel dégradé disparaît (la zone reprend la couleur du
   ciel) et le reste de l'image ne bouge pas.
 Les sessions ONNX passent par app/atelier_image.py (les mêmes fonctions que PhilCut) ; seuls les chemins des modèles sont
@@ -16,7 +18,8 @@ FICHIERS = {("objet_sam2", "encodeur"): SAM + "sam2_hiera_tiny.encoder.onnx",
             ("objet_sam2", "decodeur"): SAM + "sam2_hiera_tiny.decoder.onnx",
             ("effacer_lama", "modele"): "https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx",
             ("debruiter_scunet", "modele"): "https://huggingface.co/Heliosoph/scunet-onnx/resolve/main/scunet_color_real_psnr.onnx",
-            ("debruiter_scunet", "donnees"): "https://huggingface.co/Heliosoph/scunet-onnx/resolve/main/scunet_color_real_psnr.onnx.data"}
+            ("debruiter_scunet", "donnees"): "https://huggingface.co/Heliosoph/scunet-onnx/resolve/main/scunet_color_real_psnr.onnx.data",
+            ("deflouter_nafnet", "modele"): "https://huggingface.co/opencv/deblurring_nafnet/resolve/main/deblurring_nafnet_2025may.onnx"}
 
 
 def telecharger(d):
@@ -55,7 +58,7 @@ def main(d):
     ok = True
     # SAM 2 : un clic au centre
     AI.modele_labo = lambda genre, params=None: {"masque": "objet_sam2", "effacer": "effacer_lama",
-                                                 "debruiter": "debruiter_scunet"}.get(genre)
+                                                 "debruiter": "debruiter_scunet", "deflouter": "deflouter_nafnet"}.get(genre)
     t = time.time()
     m, meth = AI.masque_clic(img, 480, 230)
     a, b = m > 127, vrai > 127
@@ -86,6 +89,32 @@ def main(d):
     print(f"SCUNet : méthode {meth}, PSNR {psnr(bruite):.1f} dB avant, {psnr(r[:, :, :3]):.1f} dB après, en {time.time() - t:.1f} s")
     cv2.imwrite(os.path.join(d, "scunet_resultat.png"), np.hstack([bruite, r[:, :, :3]]))
     ok &= meth == "scunet" and psnr(r[:, :, :3]) > psnr(bruite) + 6
+    # NAFNet (1.4.82) : une scène nette avec du détail, floutée par un bougé horizontal
+    nette = np.full((360, 640, 3), 235, np.uint8)
+    for i in range(0, 640, 40):
+        for j in range(0, 160, 40):
+            if (i // 40 + j // 40) % 2:
+                nette[j:j + 40, i:i + 40] = (40, 60, 90)
+    for k, mot in enumerate(("PhilCut 1.4.82", "Deflouter une photo", "NAFNet MIT 0123456789")):
+        cv2.putText(nette, mot, (20, 210 + 50 * k), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (20, 20, 20), 2, cv2.LINE_AA)
+    noyau = np.zeros((9, 9), np.float32)
+    noyau[4, :] = 1 / 9
+    floue = cv2.filter2D(nette, -1, noyau, borderType=cv2.BORDER_REFLECT)
+    alpha = np.full(nette.shape[:2], 255, np.uint8)
+
+    def psnr2(a):
+        return 10 * np.log10(255.0 ** 2 / max(1e-6, float(((a.astype(np.float32) - nette.astype(np.float32)) ** 2).mean())))
+    t = time.time()
+    r, meth = AI.deflouter(np.dstack([floue, alpha]), 1.0)
+    duree = time.time() - t
+    garde = AI.modele_labo
+    AI.modele_labo = lambda genre, params=None: None
+    r_cv, _m = AI.deflouter(np.dstack([floue, alpha]), 1.0)
+    AI.modele_labo = garde
+    print(f"NAFNet : méthode {meth}, PSNR {psnr2(floue):.1f} dB flou, {psnr2(r[:, :, :3]):.1f} dB après "
+          f"(OpenCV {psnr2(r_cv[:, :, :3]):.1f} dB), en {duree:.1f} s")
+    cv2.imwrite(os.path.join(d, "nafnet_resultat.png"), np.vstack([floue, r_cv[:, :, :3], r[:, :, :3]]))
+    ok &= meth == "nafnet" and psnr2(r[:, :, :3]) > psnr2(floue) + 1.5 and psnr2(r[:, :, :3]) > psnr2(r_cv[:, :, :3])
     print("RESULTAT", "OK" if ok else "ECHEC")
     return 0 if ok else 1
 

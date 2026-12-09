@@ -449,8 +449,8 @@ class DialogueAtelierImage(QDialog):
         hm.addWidget(QLabel(_("IA cloud")))
         hm.addWidget(self.moteur, 1)
         col.addLayout(hm)
-        self.onglets = QTabWidget()
-        self.onglets.setUsesScrollButtons(False)
+        from .widgets import OngletsEnBoutons, en_flux
+        self.onglets = OngletsEnBoutons()               # 1.4.82 : onglets jamais coupés (ils vont à la ligne)
         prix = f"{AI.PRIX_CLOUD:.2f}".replace(".", ",")
         # ---- effacer
         we = QWidget()
@@ -463,7 +463,7 @@ class DialogueAtelierImage(QDialog):
         b_ec.clicked.connect(self.effacer_cloud)
         ve.addWidget(b_ec)
         # 1.4.77 : l'ombre et le reflet repérés sur ce poste, ajoutés à la zone (cases pour les garder ou non)
-        b_ef = QPushButton(_("Chercher son ombre et son reflet (gratuit)"))
+        b_ef = QPushButton(_("Chercher son ombre, son reflet et sa lumière (gratuit)"))
         b_ef.setToolTip(_("Après avoir choisi l'objet : l'ombre portée (nette) et le reflet (eau calme, vitre, sol brillant) sont "
                           "cherchés et ajoutés à la zone, en rouge. Une ombre très douce peut passer inaperçue : un clic dessus "
                           "avec « Un clic sur l'objet » l'ajoute"))
@@ -471,7 +471,8 @@ class DialogueAtelierImage(QDialog):
         ve.addWidget(b_ef)
         he = QHBoxLayout()
         self.c_ombre, self.c_reflet = QCheckBox(_("Ombre trouvée")), QCheckBox(_("Reflet trouvé"))
-        for c_ in (self.c_ombre, self.c_reflet):
+        self.c_lumiere = QCheckBox(_("Lumière trouvée"))                  # 1.4.82 : le halo d'un objet lumineux
+        for c_ in (self.c_ombre, self.c_reflet, self.c_lumiere):
             c_.hide()
             c_.toggled.connect(self._appliquer_effets)
             he.addWidget(c_)
@@ -482,6 +483,24 @@ class DialogueAtelierImage(QDialog):
         self.avec_ombre.setToolTip(_("L'IA cloud efface aussi l'ombre portée, le reflet (eau, vitre) et les traces de l'objet "
                                      "choisi ; inutile de les peindre"))
         ve.addWidget(self.avec_ombre)
+        self.avec_lumiere = QCheckBox(_("Et la lumière qu'il émet (cloud)"))
+        self.avec_lumiere.setChecked(True)
+        self.avec_lumiere.setToolTip(_("Un objet lumineux (spot, lampe, écran, phare) : son halo, la tache de lumière qu'il pose sur "
+                                       "le sol et les murs, ses rayons partent avec lui"))
+        ve.addWidget(self.avec_lumiere)
+        ve.addSpacing(6)                                   # 1.4.82 : reflets (vitre, lunettes, objet brillant, objectif)
+        ve.addWidget(QLabel("<b>" + _("Reflets") + "</b>"))
+        hr = QHBoxLayout()
+        self.c_reflets = QComboBox()
+        for k, lib in (("vitre", _("Sur une vitre")), ("lunettes", _("Sur des lunettes")),
+                       ("brillant", _("Sur un verre ou un objet brillant")), ("flare", _("Reflet d'objectif (flare)"))):
+            self.c_reflets.addItem(lib, k)
+        hr.addWidget(self.c_reflets, 1)
+        b_rf = QPushButton(_("Enlever (environ {p} $)", p=prix))
+        b_rf.setToolTip(_("L'IA cloud enlève les reflets choisis ; avec une zone peinte, seulement dans cette zone"))
+        b_rf.clicked.connect(self.enlever_reflets)
+        hr.addWidget(b_rf)
+        ve.addLayout(hr)
         ve.addSpacing(6)
         ve.addWidget(QLabel("<b>" + _("Par une phrase (IA générative)") + "</b>"))
         self.phrase = QLineEdit()
@@ -511,7 +530,7 @@ class DialogueAtelierImage(QDialog):
         ve.addWidget(self.b_eff_distr)
         self.distractions, self.cadres = [], []
         ve.addSpacing(6)                                   # 1.4.75 : débruiter (SCUNet sur ce poste)
-        ve.addWidget(QLabel("<b>" + _("Débruiter (sur ce poste, gratuit)") + "</b>"))
+        ve.addWidget(QLabel("<b>" + _("Débruiter, déflouter (sur ce poste, gratuit)") + "</b>"))
         hd = QHBoxLayout()
         hd.addWidget(QLabel(_("Force")))
         self.s_debruit = QSlider(Qt.Horizontal)
@@ -524,6 +543,11 @@ class DialogueAtelierImage(QDialog):
                           "sinon toute l'image. SCUNet s'il est sur ce poste (Préférences › IA locale), sinon OpenCV"))
         b_db.clicked.connect(self.debruiter)
         hd.addWidget(b_db)
+        b_df = QPushButton(_("Déflouter"))                  # 1.4.82 : flou de bougé ou de mise au point
+        b_df.setToolTip(_("Flou de bougé ou de mise au point réduit. Avec une zone choisie, seulement la zone ; sinon toute "
+                          "l'image. NAFNet s'il est sur ce poste (Préférences › IA locale), sinon OpenCV (plus modeste)"))
+        b_df.clicked.connect(self.deflouter)
+        hd.addWidget(b_df)
         ve.addLayout(hd)
         ve.addStretch(1)
         self.onglets.addTab(we, _("Effacer"))
@@ -578,6 +602,27 @@ class DialogueAtelierImage(QDialog):
         b_ang.clicked.connect(self.nouvel_angle)
         hn.addWidget(b_ang)
         va.addLayout(hn)
+        # 1.4.82 : un vrai objet 3D qu'on tourne à la souris (comme « Rotate Object » de Photoshop)
+        va.addWidget(QLabel("<b>" + _("Tourner en vraie 3D") + "</b>"))
+        h3 = QHBoxLayout()
+        from . import objet3d as O3
+        self.c_3d = QComboBox()
+        for k, m in O3.MODELES.items():
+            self.c_3d.addItem(m["nom"], k)
+        self.c_3d.addItem(_("Ce poste (TripoSR, gratuit, moins fin)"), "local")
+        if O3.modele_local(self.params):
+            self.c_3d.setCurrentIndex(self.c_3d.count() - 1)
+        h3.addWidget(self.c_3d, 1)
+        b_3d = QPushButton(_("Tourner en 3D…"))
+        b_3d.setToolTip(_("L'objet choisi devient un objet 3D (IA cloud, prix demandé la première fois, ou sur ce poste "
+                          "gratuitement), puis se tourne à la souris ; ensuite, le retourner ne coûte plus rien"))
+        b_3d.clicked.connect(self.tourner_3d)
+        h3.addWidget(b_3d)
+        b_glb = QPushButton(_("Ouvrir un objet 3D (.glb)…"))
+        b_glb.setToolTip(_("Un objet 3D que vous avez déjà (GLB) : il arrive dans l'image et se tourne de la même façon"))
+        b_glb.clicked.connect(self.ouvrir_glb)
+        h3.addWidget(b_glb)
+        va.addLayout(h3)
         va.addWidget(QLabel("<b>" + _("Harmoniser avec le décor") + "</b>"))
         b_hi = QPushButton(_("Harmoniser (IC-Light, sur ce poste)"))
         b_hi.setToolTip(_("L'objet reprend la lumière du décor qui l'entoure (direction, couleur, reflets), avec une ombre de "
@@ -733,11 +778,14 @@ class DialogueAtelierImage(QDialog):
             cb.setMinimumContentsLength(12)
         wc = QWidget()
         wc.setLayout(col)
+        en_flux(wc)                                     # 1.4.82 : les rangées vont à la ligne, rien ne sort du volet
         sc = QScrollArea()
         sc.setWidget(wc)
         sc.setWidgetResizable(True)
         sc.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        sc.setFixedWidth(430)
+        sc.setMinimumWidth(max(360, wc.minimumSizeHint().width() + 24))
+        sc.setMaximumWidth(560)
+        self._volet = sc
         h.addWidget(sc)
         v.addLayout(h, 1)
         self.etat = QLabel("")
@@ -907,7 +955,8 @@ class DialogueAtelierImage(QDialog):
             QApplication.restoreOverrideCursor()
         self._base_effets = m
         trouve = []
-        for c_, k, nom in ((self.c_ombre, "ombre", _("ombre")), (self.c_reflet, "reflet", _("reflet"))):
+        for c_, k, nom in ((self.c_ombre, "ombre", _("ombre")), (self.c_reflet, "reflet", _("reflet")),
+                           (self.c_lumiere, "lumiere", _("lumière"))):
             c_.blockSignals(True)
             c_.setChecked(self._effets.get(k) is not None)
             c_.setVisible(self._effets.get(k) is not None)
@@ -924,7 +973,7 @@ class DialogueAtelierImage(QDialog):
         if getattr(self, "_base_effets", None) is None:
             return
         m = self._base_effets.copy()
-        for c_, k in ((self.c_ombre, "ombre"), (self.c_reflet, "reflet")):
+        for c_, k in ((self.c_ombre, "ombre"), (self.c_reflet, "reflet"), (self.c_lumiere, "lumiere")):
             if c_.isChecked() and self._effets.get(k) is not None:
                 m = np.maximum(m, self._effets[k])
         self.toile.poser_masque(m)
@@ -1003,6 +1052,22 @@ class DialogueAtelierImage(QDialog):
                                 "annuler.", n=len(el)))
         self._tache(faire, _("Effacement des distractions…"), fin)
 
+    def deflouter(self):
+        m = self._masque(obligatoire=False)
+        img, params, force = self.img, self.params, self.s_debruit.value() / 100.0
+
+        def fin(r):
+            out, meth = r
+            if m is not None:
+                a = (m.astype("float32") / 255.0)[..., None]
+                out = out.copy()
+                out[:, :, :3] = (out[:, :, :3] * a + img[:, :, :3] * (1 - a)).astype("uint8")
+            self._changer(out)
+            self.etat.setText((_("Défloué par NAFNet sur ce poste.") if meth == "nafnet" else
+                               _("Détails accentués par OpenCV (NAFNet, qui défait vraiment le flou, s'installe dans "
+                                 "Préférences › IA locale).")) + " " + _("« Avant / après » pour comparer."))
+        self._tache(lambda t: AI.deflouter(img, force, params), _("Défloutage…"), fin)
+
     def debruiter(self):
         m = self._masque(obligatoire=False)
         img, params, force = self.img, self.params, self.s_debruit.value() / 100.0
@@ -1036,13 +1101,25 @@ class DialogueAtelierImage(QDialog):
         if m is None or not self._confirmer(1, _("Effacer la zone peinte")):
             return
         img, params, mot = self.img, self.params, self.moteur.currentData()
-        if self.avec_ombre.isChecked():             # 1.4.75 : l'ombre portée, le reflet et les traces partent avec l'objet
-            self._tache(lambda t: AI.effacer_cloud(params, img, m, mot, avec_effets=True), _("Effacement en cloud…"),
-                        lambda r: (self._changer(r), self.etat.setText(_("Effacé par {m}, avec ombre et reflet.",
+        ombre, lum = self.avec_ombre.isChecked(), self.avec_lumiere.isChecked()
+        if ombre or lum:            # 1.4.75 : ombre, reflet et traces ; 1.4.82 : la lumière émise, avec l'objet
+            self._tache(lambda t: AI.effacer_cloud(params, img, m, mot, avec_effets=ombre, avec_lumiere=lum),
+                        _("Effacement en cloud…"),
+                        lambda r: (self._changer(r), self.etat.setText(_("Effacé par {m}, avec ce qu'il laisse autour.",
                                                                          m=self.moteur.currentText()))))
             return
         self._tache(lambda t: AI.effacer_cloud(params, img, m, mot), _("Effacement en cloud…"),
                     lambda r: (self._changer(r), self.etat.setText(_("Effacé par {m}.", m=self.moteur.currentText()))))
+
+    def enlever_reflets(self):
+        genre, lib = self.c_reflets.currentData(), self.c_reflets.currentText()
+        m = self._masque(obligatoire=False)
+        if not self._confirmer(1, _("Reflets : {r}", r=lib.lower())):
+            return
+        img, params, mot = self.img, self.params, self.moteur.currentData()
+        self._tache(lambda t: AI.enlever_reflets(params, img, genre, m, mot), _("Reflets enlevés en cloud…"),
+                    lambda r: (self._changer(r), self.etat.setText(_("Reflets enlevés par {m}. Avant / après pour comparer.",
+                                                                     m=self.moteur.currentText()))))
 
     def retoucher_phrase(self):
         demande = self.phrase.text().strip()
@@ -1265,6 +1342,94 @@ class DialogueAtelierImage(QDialog):
             n.appliquer()
             self.etat.setText(_("Redessiné par {m}. Pas comme voulu ? Retirez-le et recommencez.", m=self.moteur.currentText()))
         self._tache(lambda t: AI.nouvel_angle(params, obj, angle, mot), _("L'IA redessine l'objet…"), fin)
+
+    # ---------------------------------------------------------------- 1.4.82 : objets en vraie 3D
+    @staticmethod
+    def _objet3d(source):
+        """L'objet 3D : déjà lu (fait sur ce poste) ou à lire dans son fichier GLB."""
+        from . import objet3d as O3
+        return source if isinstance(source, O3.Objet3D) else O3.Objet3D.depuis_glb(source)
+
+    def _poser_rendu3d(self, c, source, angles, glb=None):
+        """Le calque prend le rendu de son objet 3D sous ces angles (sa place et sa taille à l'écran gardées)."""
+        from . import objet3d as O3
+        obj = self._objet3d(source)
+        hauteur = int(max(c.img.shape[:2]) * 1.3)
+        rendu = O3.recadrer_bgra(O3.rendre(obj, *angles[:3], taille=max(512, min(2048, hauteur)), lumiere=angles[3]))
+        d = tempfile.mkdtemp(prefix="atelier-3d-")
+        ch = AI.ecrire(rendu, os.path.join(d, "objet3d.png"))
+        pos = (c.pos().x(), c.pos().y())
+        k = c.k * max(c.img.shape[:2]) / max(1, max(rendu.shape[:2]))
+        self._retirer_calque(c)
+        n = self._nouveau_calque(rendu, ch, pos, k)
+        n.glb = source if isinstance(source, str) else (glb or getattr(c, "glb", None))
+        n.obj3d, n.angles3d = obj, tuple(angles)
+        return n
+
+    def _tourner(self, c, source):
+        from .dialogues_objet3d import DialogueTournerObjet
+        try:
+            obj = self._objet3d(source)
+        except Exception as e:      # noqa: BLE001
+            self.etat.setText(_("✕ Objet 3D illisible : {e}", e=texte_erreur(e)))
+            return
+        d = DialogueTournerObjet(self, obj, getattr(c, "angles3d", (0.0, 0.0, 0.0, 0.35)))
+        if d.exec() != QDialog.Accepted:
+            return
+        self._poser_rendu3d(c, obj, d.angles(), glb=source if isinstance(source, str) else None)
+        self.etat.setText(_("Objet tourné. « Harmoniser » accorde sa lumière au décor ; « Tourner en 3D… » le retourne sans frais."))
+
+    def tourner_3d(self):
+        c = self._calque()
+        if c is None:
+            self.etat.setText(_("Choisissez d'abord un objet ajouté ou détaché (onglet Objets)."))
+            return
+        if getattr(c, "obj3d", None) is not None:
+            self._tourner(c, c.obj3d)                  # déjà en 3D : rien à refaire ni à repayer
+            return
+        if getattr(c, "glb", None) and os.path.exists(c.glb):
+            self._tourner(c, c.glb)
+            return
+        from . import objet3d as O3
+        modele = self.c_3d.currentData()
+        img, params = c.img, self.params
+        if modele == "local":                          # 1.4.82 : TripoSR sur ce poste, gratuit
+            m = O3.manque_local(params)
+            if m:
+                self.etat.setText("✕ " + m)
+                return
+
+            def fin_local(obj):
+                c.obj3d = obj
+                self._tourner(c, obj)
+            self._tache(lambda t: O3.fabriquer_local(img, params, progression=t.avancer, arret=lambda: t.arret),
+                        _("Fabrication de l'objet 3D sur ce poste…"), fin_local)
+            return
+        if not self._confirmer(1, _("Faire l'objet 3D ({m})", m=self.c_3d.currentText()), O3.prix(modele)):
+            return
+        sortie = os.path.join(tempfile.mkdtemp(prefix="atelier-3d-"), "objet.glb")
+
+        def fin(glb):
+            c.glb = glb
+            self._tourner(c, glb)
+        self._tache(lambda t: O3.fabriquer_cloud(params, img, sortie, modele, t.avancer, lambda: t.arret),
+                    _("Fabrication de l'objet 3D…"), fin)
+
+    def ouvrir_glb(self):
+        from . import objet3d as O3
+        from .widgets import ouvrir_fichier
+        chemin = ouvrir_fichier(self, _("Ouvrir un objet 3D"), _("Objets 3D (*.glb)"), "objets3d", self.params)
+        if not chemin:
+            return
+        try:
+            rendu = O3.recadrer_bgra(O3.rendre(O3.Objet3D.depuis_glb(chemin), 0, 0, 0, 768))
+        except Exception as e:      # noqa: BLE001
+            self.etat.setText(_("✕ Objet 3D illisible : {e}", e=texte_erreur(e)))
+            return
+        d = tempfile.mkdtemp(prefix="atelier-3d-")
+        c = self._nouveau_calque(rendu, AI.ecrire(rendu, os.path.join(d, "objet3d.png")))
+        c.glb, c.angles3d = chemin, (0.0, 0.0, 0.0, 0.35)
+        self._tourner(c, chemin)
 
     def harmoniser_local(self):
         c = self._calque()

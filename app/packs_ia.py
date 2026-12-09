@@ -24,6 +24,7 @@ GENRES = {"vision": _("Vision (idées de montage)"), "whisper": _("Voix (sous-ti
           "anime": _("Effet dessin animé (vidéo)"), "profondeur": _("Profondeur (photo 3D, flou d'arrière-plan, lumière de l'Atelier image)"),
           "masque": _("Atelier image : choisir un objet d'un clic"), "effacer": _("Atelier image : effacer et remplir"),
           "debruiter": _("Atelier image : débruiter une photo"),
+          "deflouter": _("Atelier image : déflouter une photo (bougé, mise au point)"),
           "upscale": _("Agrandissement IA (vidéo, image)"), "interpolation": _("Ralenti fluide IA"),
           "separation": _("Voix seule d'un morceau (voix de référence de la musique, expérimental)"),
           "stems": _("Séparer voix, musique et bruits"), "voix_clone": _("Continuer avec ma voix"),
@@ -34,7 +35,8 @@ GENRES = {"vision": _("Vision (idées de montage)"), "whisper": _("Voix (sous-ti
           "effacer_video": _("Effacer un objet dans une vidéo (soigné, usage non commercial)"),
           "motion": _("Animations HyperFrames et Remotion (motion design)"),
           "bouches": _("Bouches des personnages animés (synchro sur la voix)"),
-          "visages": _("Visages : plus nets, retouche beauté (personnages)")}
+          "visages": _("Visages : plus nets, retouche beauté (personnages)"),
+          "objet3d": _("Atelier image : tourner un objet en 3D (sur ce poste)")}
 DEFAUT = {"vision": "vision_leger", "whisper": "whisper_leger", "detourage": "detourage_leger", "voix": "voix_fr_femme"}
 MOTEURS_GENRE = ("vision", "whisper", "voix")          # genres qui ont un programme à télécharger
 UA = {"User-Agent": "PhilCut"}

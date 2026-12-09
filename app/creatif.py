@@ -615,3 +615,43 @@ def flou_arriere_plan(img_bgr, force=12, params=None):
     flou = cv2.GaussianBlur(img_bgr, (0, 0), force)
     m = np.clip((p - 0.45) / 0.25, 0, 1)[..., None]
     return (img_bgr * m + flou * (1 - m)).astype(np.uint8)
+
+
+# ------------------------------------------------------------------ 1.4.82 : effets façon CapCut, par l'IA cloud
+def image_cloud(prompt_en, sortie, params, init, moteur="gemini", force=0.55, progression=None):
+    """L'image de départ refaite dans le style demandé par Gemini ou Grok (l'image et l'effet envoyés) ; personnes et cadrage
+    gardés. force : de « garder l'image » (bas) à « transformer franchement » (haut)."""
+    import cv2
+    import numpy as np
+    from . import ia
+    if not init:
+        raise ErreurCreatif(_("Placez la ligne rouge sur une image du film."))
+    degre = "subtly" if force < 0.35 else ("strongly" if force > 0.7 else "clearly")
+    consigne = (f"Restyle this picture {degre} as: {prompt_en}. Keep the same people (faces, hair, clothes), the same pose, "
+                "objects, composition and framing. Same size.")
+    progression and progression(0.1, _("Envoi de l'image et de l'effet…"))
+    if moteur == "grok":
+        r = ia.generer_image_refs_grok(params, "<IMAGE_0> is the picture to restyle. " + consigne, [init],
+                                       legendes=["the picture to restyle"])
+    else:
+        with open(init, "rb") as f:
+            r = ia.retoucher_image(params, f.read(), consigne)
+    img = cv2.imdecode(np.frombuffer(r, np.uint8), cv2.IMREAD_COLOR)
+    if img is None:
+        raise ErreurCreatif(_("L'IA n'a pas renvoyé d'image."))
+    src = cv2.imread(init)
+    if src is not None and img.shape[:2] != src.shape[:2]:
+        img = cv2.resize(img, (src.shape[1], src.shape[0]), interpolation=cv2.INTER_AREA)
+    cv2.imwrite(sortie, img)
+    progression and progression(1.0, _("Image reçue."))
+    return sortie
+
+
+def video_grok(chemin, debut, duree, prompt_en, sortie, params, progression=None, arret=lambda: False):
+    """La partie de la vidéo refaite par Grok dans le style demandé (mouvements et visages gardés)."""
+    import tempfile
+    from . import generateurs_video as V, moteur
+    part = os.path.join(tempfile.mkdtemp(prefix="grok-effet-"), "partie.mp4")
+    moteur.lancer(["-y", "-v", "error", "-ss", f"{debut:.3f}", "-i", chemin, "-t", f"{duree:.3f}", "-c:v", "libx264",
+                   "-preset", "veryfast", "-crf", "18", "-an", part])
+    return V.retoucher_xai(params, part, prompt_en, sortie, progression, arret)

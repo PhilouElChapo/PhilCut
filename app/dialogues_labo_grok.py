@@ -1,4 +1,5 @@
 """1.4.53 : la fenêtre du Labo Grok (voir labo_grok.py)."""
+import html
 import os
 import time
 
@@ -37,6 +38,7 @@ class DialogueLaboGrok(QDialog):
         racine = QVBoxLayout(self)
         zone = QScrollArea()
         zone.setWidgetResizable(True)
+        zone.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)       # 1.4.82 : jamais de défilement horizontal
         w = QWidget()
         v = QVBoxLayout(w)
         zone.setWidget(w)
@@ -49,15 +51,17 @@ class DialogueLaboGrok(QDialog):
 
         # image de départ, dernière image
         self.l_depart, self.l_fin = QHBoxLayout(), QHBoxLayout()
+        self.l_depart._garder = self.l_fin._garder = True    # refaites à la volée (1.4.82 : pas de mise en flux)
         for titre, lay, quoi in ((_("Image de départ (<IMAGE_0>, épinglée)"), self.l_depart, "depart"),
                                  (_("Dernière image (facultatif)"), self.l_fin, "fin")):
-            v.addWidget(QLabel("<b>" + titre + "</b>"))
+            v.addWidget(QLabel("<b>" + html.escape(titre) + "</b>"))      # 1.4.82 : <IMAGE_0> était pris pour une balise
             v.addLayout(lay)
             self._rangee_image(quoi)
 
         # instants clés
         v.addWidget(QLabel("<b>" + _("Instants clés (4 au plus) : une image à un moment précis") + "</b>"))
         self.l_cles = QVBoxLayout()
+        self.l_cles._garder = True                    # rangées refaites à la volée : pas de mise en flux
         v.addLayout(self.l_cles)
         h = QHBoxLayout()
         for lib, fn in ((_("Ajouter une image clé…"), self._ajouter_cle), (_("Composer une image clé…"), self._composer_cle)):
@@ -68,7 +72,7 @@ class DialogueLaboGrok(QDialog):
         v.addLayout(h)
 
         # références
-        v.addWidget(QLabel("<b>" + _("Références (14 au plus) : <IMAGE_1>, <IMAGE_2>… dans cet ordre") + "</b>"))
+        v.addWidget(QLabel("<b>" + html.escape(_("Références (14 au plus) : <IMAGE_1>, <IMAGE_2>… dans cet ordre")) + "</b>"))
         self.t_refs = QTableWidget(0, 3)
         self.t_refs.setHorizontalHeaderLabels([_("Image"), _("Rôle"), _("Nom (le même pour les photos d'une personne)")])
         self.t_refs.horizontalHeader().setStretchLastSection(True)
@@ -83,7 +87,8 @@ class DialogueLaboGrok(QDialog):
             h.addWidget(b)
         h.addStretch(1)
         v.addLayout(h)
-        self.accord = QCheckBox(_("Les personnes réelles de ces images, c'est moi, ou elles m'ont donné leur accord (jamais une "
+        from .widgets import CaseLongue
+        self.accord = CaseLongue(_("Les personnes réelles de ces images, c'est moi, ou elles m'ont donné leur accord (jamais une "
                                   "personne connue)"))
         v.addWidget(self.accord)
 
@@ -168,6 +173,8 @@ class DialogueLaboGrok(QDialog):
         racine.addLayout(h)
         self.resize(980, 720)
         fenetre_de_travail(self, lambda: DialogueLaboGrok(fenetre, params).show())
+        from .widgets import en_flux
+        en_flux(self)                                 # 1.4.82 : rangées qui vont à la ligne, rien de coupé ni hors fenêtre
         self._maj_prix()
 
     # ---------------------------------------------------------------- images

@@ -75,9 +75,21 @@ CATALOGUE = {
                      ("libelles", _("Libellés AVANT / APRES"), "bool", True, 0, 1)], None),
     "double_exposition": ("wahou", _("Double exposition"), _("Superpose un autre plan ou une image en transparence."),
                           [("media", _("Image ou vidéo à superposer"), "media", "", 0, 0), ("opacite", _("Opacité"), "float", 0.5, 0.1, 0.9)], None),
+    # 1.4.82 (Philippe, 09/12 : « le B c'est encore mieux ») : une zone du plan devient un écran où passe une vidéo
+    "ecran": ("wahou", _("Écran dans l'image"), _("Un mur, une fenêtre, une télévision, un panneau du plan devient un écran : une "
+                                                   "vidéo ou une image du projet y passe en épousant la perspective, et suit la zone "
+                                                   "quand la caméra bouge ; les personnes qui passent devant restent devant."),
+              [("media", _("Vidéo ou image à poser"), "media", "", 0, 0),
+               ("ajuster", _("Ajuster"), "choix", "remplir", [("remplir", _("Remplir la zone (recadrer)")),
+                                                             ("contenir", _("Image entière (bandes)"))], 0),
+               ("bords", _("Bords adoucis"), "float", 1.0, 0.0, 4.0),
+               ("devant", _("Les personnes passent devant"), "bool", True, 0, 0)], None),
     "chroma_key": ("wahou", _("Fond vert (chroma key)"), _("Détoure sur fond uni et pose le sujet sur un autre décor."),
                    [("media", _("Nouveau décor"), "media", "", 0, 0), ("couleur", _("Couleur du fond"), "couleur", "#00ff00", 0, 0),
-                    ("tolerance", _("Tolérance"), "float", 0.3, 0.05, 0.6)], None),
+                    ("tolerance", _("Tolérance"), "float", 0.3, 0.05, 0.6),
+                    ("taille", _("Taille du sujet"), "float", 1.0, 0.2, 2.0),
+                    ("decal_x", _("Place : gauche / droite"), "float", 0.0, -0.5, 0.5),
+                    ("decal_y", _("Place : haut / bas"), "float", 0.0, -0.5, 0.5)], None),
     "fuite_lumiere": ("wahou", _("Fuite de lumière"), _("Voile lumineux chaud qui traverse l'image."),
                       [("force", _("Force"), "float", 0.6, 0.1, 1.0)], None),
     "separation_rvb": ("wahou", _("Séparation RVB"), _("Les trois couleurs se décalent puis se rejoignent."),
@@ -187,6 +199,9 @@ CATALOGUE = {
                                                                    ("couleur", _("Couleur unie"))], 0),
                    ("media", _("Image ou vidéo"), "media", "", 0, 0), ("couleur", _("Couleur"), "couleur", "#1d2b3a", 0, 0),
                    ("adoucir", _("Bords adoucis"), "float", 1.0, 0.0, 4.0),
+                   ("taille", _("Taille de la personne"), "float", 1.0, 0.2, 2.0),
+                   ("decal_x", _("Place : gauche / droite"), "float", 0.0, -0.5, 0.5),
+                   ("decal_y", _("Place : haut / bas"), "float", 0.0, -0.5, 0.5),
                    ("methode", _("Méthode"), "choix", "local", [("local", _("IA de ce poste (personnes, gratuit)")),
                                                                ("cloud", _("IA cloud, tout sujet (environ 0,05 $/s)"))], 0)], "segmentation"),
     "code_personne": ("matrix", _("Personne en code"), _("La silhouette se remplit de caractères qui défilent puis redevient réelle."),
@@ -209,7 +224,7 @@ PACKS = {
               "pip": ["opencv-contrib-python-headless"]},
 }
 
-GENERES = {"projecteur", "feu_artifice", "eclairs", "fuite_lumiere", "t_puzzle", "t_explosion", "t_page", "t_glitch", "t_balayage", "t_code",
+GENERES = {"ecran", "projecteur", "feu_artifice", "eclairs", "fuite_lumiere", "t_puzzle", "t_explosion", "t_page", "t_glitch", "t_balayage", "t_code",
            "pluie_code", "halo", "feu_artifice_derriere", "code_personne", "detourage"}
 
 

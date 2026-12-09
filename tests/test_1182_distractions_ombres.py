@@ -60,7 +60,7 @@ class Effets(unittest.TestCase):
         self.assertGreater((r["reflet"][181:282, 180:221] > 0).mean(), 0.9)
 
     def test_rien_a_trouver(self):
-        self.assertEqual(AI.trouver_effets(scene(), objet()), {"ombre": None, "reflet": None})
+        self.assertEqual(AI.trouver_effets(scene(), objet()), {"ombre": None, "reflet": None, "lumiere": None})
 
     def test_masque_boite_sans_sam(self):
         img = scene()

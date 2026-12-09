@@ -2405,6 +2405,65 @@ class Editeur(QWidget):
         effet.setdefault("params", {}).update(d.resultat())
         self.rafraichir()
 
+    def ecran_placer(self, clip, effet):
+        """1.4.82 : les quatre coins de « l'écran dans l'image » glissés sur une image du plan (celle de la ligne rouge)."""
+        from .dialogues_ecran import DialoguePlacerEcran
+        from . import ecran_image as EI, effets as E
+        m = self.projet.media(clip["media"]) or {}
+        _t, t_src = self._t_source_plan(clip)
+        try:
+            img = suivi.image_a(m.get("proxy") or m["chemin"], t_src, largeur=960)
+        except Exception as e:      # noqa: BLE001
+            self.encart.message(_("Image du plan illisible : {e}", e=e))
+            return
+        p = dict(E.defauts("ecran"))
+        p.update(effet.get("params") or {})
+        m2 = self.projet.media(p.get("media")) if p.get("media") else None
+        apercu = None
+        if m2:
+            try:
+                apercu = EI.LecteurMedia(m2["chemin"], m2.get("genre", "video")).a(0.5)
+            except Exception:      # noqa: BLE001
+                apercu = None
+        d = DialoguePlacerEcran(self, img, p, apercu)
+        if d.exec() != QDialog.Accepted:
+            return
+        self.projet.marquer()
+        effet.setdefault("params", {}).update(d.resultat())
+        effet["params"].pop("suivi", None)                    # coins déplacés : l'ancien suivi ne vaut plus
+        self.rafraichir()
+
+    def ecran_suivre(self, clip, effet):
+        """1.4.82 : la zone de l'écran suivie dans tout le plan (flux optique et homographie, sur ce poste)."""
+        from . import ecran_image as EI
+        m = self.projet.media(clip["media"]) or {}
+        if m.get("genre") != "video":
+            self.encart.message(_("Le suivi demande un plan vidéo."))
+            return
+        v = float(clip.get("vitesse", 1.0) or 1.0)
+        coins = EI.coins_de(effet.get("params") or {})
+        chemin = m.get("chemin")
+
+        def faire(tache):
+            brut = EI.suivre(chemin, clip["src_debut"], clip["src_fin"], coins, progression=lambda f: tache.avancer(f),
+                             arret=lambda: tache.arret)
+            return [[round(x[0] / v, 3)] + x[1:] for x in brut]
+
+        def fin(r, err):
+            from .taches import texte_erreur
+            if err:
+                self.encart.message(_("Suivi impossible : {e}", e=texte_erreur(err)))
+                return
+            self.projet.marquer()
+            effet.setdefault("params", {})["suivi"] = r
+            self.rafraichir()
+            self.encart.message(_("✓ L'écran suit la zone ({n} positions). Lecture pour vérifier.", n=len(r)), 7000)
+        tache = Tache(faire, _("Suivi de l'écran"))
+        self.taches.append(tache)
+        self.encart.suivre(tache, _("Suivi de l'écran"))
+        tache.fini.connect(fin)
+        tache.start()
+
     def projecteur_suivre(self, clip, effet):
         """La cible du projecteur suit une personne ou un objet du plan (suivi OpenCV, sur ce poste)."""
         from .dialogues_suivi import DialogueSuivi

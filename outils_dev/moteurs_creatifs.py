@@ -93,6 +93,11 @@ MODELES = {
                           ("donnees", "Heliosoph/scunet-onnx", ["scunet_color_real_psnr.onnx.data"])],
                          {"qualite": 4, "memoire_go": 2, "note": "Réduit le bruit et le grain d'une photo (nuit, JPEG compressé) sans "
                                                                  "la rendre floue (Kai Zhang et al., Apache 2.0). Environ 70 Mo."}),
+    # 1.4.82 : déflouer une photo (NAFNet de Megvii, licence MIT ; export ONNX du zoo d'OpenCV)
+    "deflouter_nafnet": ("Déflouter une photo (NAFNet)", "deflouter",
+                         [("modele", "opencv/deblurring_nafnet", ["deblurring_nafnet_2025may.onnx"])],
+                         {"qualite": 4, "memoire_go": 2, "note": "Défait le flou de bougé ou de mise au point d'une photo "
+                                                                 "(Megvii, licence MIT). Environ 90 Mo."}),
     # 1.4.82 (Philippe, 09/12 : « améliorer les personnages », « les 4 sont à faire ») : visages plus nets (GFPGAN 1.4, Apache 2.0),
     # repérage (YuNet d'OpenCV, MIT) et 68 repères (2DFAN4, BSD-3) ; exports ONNX de facefusion-assets et d'opencv_zoo
     "visages": ("Visages : plus nets, retouche beauté (GFPGAN, 2DFAN4, YuNet)", "visages",
@@ -105,6 +110,14 @@ MODELES = {
                   {"taille": 340299087, "sha256": "accc4757b26bdb89b32b4d3500d4f79c9dff97c1dd7c7104bf9dcb95e3311385"})],
                 {"qualite": 4, "memoire_go": 2, "note": "Visages flous refaits nets, yeux, dents, maquillage léger ; sur le processeur "
                                                         "ou la carte graphique (licences Apache 2.0, BSD, MIT). Environ 440 Mo."}),
+    # 1.4.82 (Philippe, 09/12 : « 3D rotate, on fait les deux, choix C ») : TripoSR (Tripo AI et Stability AI, licence MIT),
+    # export ONNX de QtMeshEditor : encodeur int8 (image → triplan) et décodeur (densité et couleur en chaque point)
+    "objet3d_triposr": ("Objet 3D à partir d'une image (TripoSR)", "objet3d",
+                        [("encodeur", "fernandotonon/QtMeshEditor-triposr-onnx", ["triposr_encoder_int8.onnx"]),
+                         ("decodeur", "fernandotonon/QtMeshEditor-triposr-onnx", ["triposr_decoder.onnx"])],
+                        {"qualite": 3, "memoire_go": 3, "note": "Atelier image : l'objet détaché devient un objet 3D qu'on tourne, "
+                                                                "sur ce poste, gratuitement ; le dos est deviné (licence MIT). "
+                                                                "Environ 440 Mo."}),
 }
 ANIMEGAN = {"anime_hayao": ("Dessin animé, style Hayao", "Hayao"), "anime_shinkai": ("Dessin animé, style Shinkai (ciels lumineux)", "Shinkai"),
             "anime_portrait": ("Dessin animé, modèle H40 (visages)", "H40")}

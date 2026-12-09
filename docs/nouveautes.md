@@ -6,7 +6,7 @@ Guide de test : docs/guideline-tests.md
 
 ## Nouveautes de 1.4.82 (comprend tout ce qui est sorti depuis la 0.4.4)
 
-### 1.4.82 (ameliorer les personnages)
+### 1.4.82 (personnages, ecran dans l'image, reflets, fenetres revues)
 - Clic droit sur un plan › Personnages :
   - « Mettre en valeur un personnage » : un clic sur la personne, elle est suivie ; elle est eclairee, le fond attenue (aussi dans « Effet sur un objet qui bouge »).
   - « Visages plus nets » : chaque visage est repere, refait net (GFPGAN) puis recolle, sur tout le plan ; « Force » garde la ressemblance.
@@ -16,6 +16,14 @@ Guide de test : docs/guideline-tests.md
 - Une photo dans la timeline : la retouche remplace l'image du plan (Annuler pour revenir).
 - Preferences › IA locale : modele « Visages » (YuNet, 2DFAN4, GFPGAN 1.4 ; environ 440 Mo), essaye avant d'etre propose.
 - Barre d'outils de la timeline : « Visages nets » pour une video ; « Beaute » et « Silhouette » pour une photo.
+- Effet « Ecran dans l'image » (Effets › Wahou) : un mur, une fenetre, une television, un panneau du plan devient un ecran ou passe une video ou une image du projet, en perspective ; Inspecteur › « Placer l'ecran… » (quatre coins a glisser, apercu de la video) et « Suivre l'ecran… » (la zone suivie quand la camera bouge) ; les personnes qui passent devant restent devant.
+- « Changer le fond (detourage) » et « Fond vert » : la personne (ou le sujet) se place ou l'on veut sur le nouveau decor, a la taille voulue.
+- Atelier image › Effacer : « Reflets » (sur une vitre, des lunettes, un verre ou un objet brillant, reflet d'objectif), par l'IA cloud, toute l'image ou la zone peinte.
+- Effacer un objet lumineux (spot, lampe, ecran) : sa lumiere part avec lui (halo, tache de lumiere, rayons) ; « Chercher son ombre, son reflet et sa lumiere » sur ce poste, et la case « Et la lumiere qu'il emet » en cloud.
+- Atelier image › Objets › « Tourner en vraie 3D » : l'objet choisi devient un objet 3D (IA cloud fal.ai : TRELLIS, le moins cher, ou Hunyuan 3D, plus fin ; prix demande la premiere fois), puis se tourne a la souris (face, trois quarts, profil, de dos, vu de dessus, pencher) et revient dans l'image sous cet angle ; « Harmoniser » accorde ensuite sa lumiere ; le retourner ensuite ne coute plus rien. « Ouvrir un objet 3D (.glb) » pour un objet 3D deja fait. Sur ce poste, gratuitement : « Ce poste (TripoSR) », moins fin, le dos devine (modele « Objet 3D » de Preferences › IA locale, environ 440 Mo, propose une fois son essai reussi).
+- Atelier image › Effacer › « Deflouter » : flou de bouge ou de mise au point defait par NAFNet sur ce poste (modele « Deflouter une photo », environ 90 Mo, propose une fois son essai reussi) ; sans lui, les details sont accentues par OpenCV.
+- Effets IA facon CapCut : Atelier IA › Image, « Fait par » ce poste (gratuit), Gemini ou Grok (cloud, environ 0,04 $, accord demande) ; l'image est refaite dans le style choisi, personnes et cadrage gardes. Atelier IA › Video : « Grok : anime japonais, film d'animation 3D, pate a modeler, crayon, aquarelle, neon cyberpunk, sous la neige, mon effet » sur la partie en jaune (cout affiche avant l'envoi).
+- Fenetres revues pour que rien ne sorte de l'ecran ni ne soit coupe : Atelier image (onglets qui vont a la ligne, reglages qui passent a la ligne), Labo Grok (plus de defilement horizontal, <IMAGE_0> lisible), Export ; un test le verifie a chaque version, police agrandie.
 
 ### 1.4.81 (effets qui suivent un objet, mise au point, recherche dans les rushes, camera, vitesse)
 - Clic droit sur un plan video › « Effet sur un objet qui bouge » : un clic sur l'objet, il est suivi (SAM 2, sur ce poste) ; flou, pixels, noir et blanc, eclaircir, assombrir, couleurs vives, tons chauds ou froids, cacher : sur l'objet ou autour. « Voir sur cette image » avant d'appliquer, puis « Remplacer le plan » (Annuler pour revenir).
