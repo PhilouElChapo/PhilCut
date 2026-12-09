@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.75 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.76 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.76 (correctif)
+- Debruiter : SCUNet marche reellement (essai reel : 22,5 dB avant, 41,8 dB apres) ; en 1.4.75 il passait a OpenCV sans le dire clairement.
+
 
 ### 1.4.75 (images : avant / apres, harmoniser, debruiter ; interface)
 - Atelier image : « Avant / apres » en bas : l'image d'origine (ou l'etape d'avant) d'un cote d'une barre a glisser, gauche | droite ou haut | bas, ou en bascule d'un clic.
