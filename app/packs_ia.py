@@ -33,7 +33,8 @@ GENRES = {"vision": _("Vision (idées de montage)"), "whisper": _("Voix (sous-ti
           "masques_video": _("Suivre un objet sur tout un plan (pour l'effacer)"),
           "effacer_video": _("Effacer un objet dans une vidéo (soigné, usage non commercial)"),
           "motion": _("Animations HyperFrames et Remotion (motion design)"),
-          "bouches": _("Bouches des personnages animés (synchro sur la voix)")}
+          "bouches": _("Bouches des personnages animés (synchro sur la voix)"),
+          "visages": _("Visages : plus nets, retouche beauté (personnages)")}
 DEFAUT = {"vision": "vision_leger", "whisper": "whisper_leger", "detourage": "detourage_leger", "voix": "voix_fr_femme"}
 MOTEURS_GENRE = ("vision", "whisper", "voix")          # genres qui ont un programme à télécharger
 UA = {"User-Agent": "PhilCut"}

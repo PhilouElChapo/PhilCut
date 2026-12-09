@@ -1439,6 +1439,7 @@ class Editeur(QWidget):
                 (_("Effets"), _("Les effets du plan"), lambda: self.outil("effets")),
                 (_("Sur un objet…"), _("Un effet qui suit un objet (flou, pixels, lumière…)"), lambda: self.effet_sur_objet(self.projet.clip(cid))),
                 (_("Mise au point…"), _("Choisir après coup ce qui est net"), lambda: self.mise_au_point(self.projet.clip(cid))),
+                (_("Visages nets…"), _("Chaque visage refait net puis recollé, sur tout le plan"), lambda: self.personnages(self.projet.clip(cid), "nets")),
                 (_("Effacer un objet…"), _("Un objet suivi et effacé du plan"), lambda: self.effacer_objet_video(self.projet.clip(cid))),
                 (_("Cadrage"), _("Remplir, bandes, fond flou, suivre"), lambda: self.outil("recadrer")),
                 (_("Stabiliser"), _("Plan filmé à la main"), lambda: self.outil("stabiliser")),
@@ -1450,6 +1451,8 @@ class Editeur(QWidget):
                  lambda: self.atelier_ia("video")),
                 (_("Effets"), _("Les effets du plan"), lambda: self.outil("effets")),
                 (_("Atelier image…"), _("Retoucher l'image"), lambda: self.atelier_image(cid)),
+                (_("Beauté…"), _("Yeux, dents, visage, maquillage léger"), lambda: self.personnages(self.projet.clip(cid), "beaute")),
+                (_("Silhouette…"), _("Affiner, allonger les jambes"), lambda: self.personnages(self.projet.clip(cid), "silhouette")),
                 (_("Supprimer"), _("Retirer le plan et refermer le trou"), lambda: self.outil("supprimer"))]
         if genre == "audio":
             return com + [(_("Voix et son"), _("Embellir, débruiter, volume"), lambda: self.outil("voix")),
@@ -2230,6 +2233,10 @@ class Editeur(QWidget):
             self.effet_sur_objet(self.projet.clip(ident))
         elif quoi == "mise_au_point":
             self.mise_au_point(self.projet.clip(ident))
+        elif quoi == "valeur":
+            self.effet_sur_objet(self.projet.clip(ident), "valeur")
+        elif quoi in ("pers_nets", "pers_beaute", "pers_silhouette"):
+            self.personnages(self.projet.clip(ident), quoi[5:])
         elif quoi == "chanter":
             self.chanter_avec_ma_voix(self.projet.clip(ident))
         elif quoi == "assistant":
@@ -3524,21 +3531,30 @@ class Editeur(QWidget):
         from .widgets import non_bloquante
         return non_bloquante(self, ("chercher_rushes",), lambda: DialogueRechercheRushes(self))
 
-    def _plan_video(self, clip, quoi):
+    def _plan_video(self, clip, quoi, photo=False):
         m = self.projet.media((clip or {}).get("media")) or {}
-        if not clip or m.get("genre") != "video":
+        if not clip or m.get("genre") not in (("video", "image") if photo else ("video",)):
             self.encart.message(_("{q} demande un plan vidéo.", q=quoi))
             return False
         return True
 
-    def effet_sur_objet(self, clip=None):
-        """1.4.78 : un effet posé sur un objet suivi (ou autour), sur ce poste."""
+    def effet_sur_objet(self, clip=None, effet=None):
+        """1.4.78 : un effet posé sur un objet suivi (ou autour), sur ce poste. 1.4.82 : aussi sur une photo."""
         from .dialogues_plan_ia import DialogueEffetObjet
         from .widgets import non_bloquante
         clip = clip or self._clip_selectionne()
-        if not self._plan_video(clip, _("Effet sur un objet")):
+        if not self._plan_video(clip, _("Effet sur un objet"), photo=True):
             return None
-        return non_bloquante(self, ("effet_objet", clip["id"]), lambda: DialogueEffetObjet(self, clip))
+        return non_bloquante(self, ("effet_objet", clip["id"]), lambda: DialogueEffetObjet(self, clip, effet))
+
+    def personnages(self, clip=None, mode="nets"):
+        """1.4.82 : visages plus nets (tout un plan), retouche beauté et silhouette (photo ou passage court)."""
+        from .dialogues_plan_ia import DialoguePersonnages
+        from .widgets import non_bloquante
+        clip = clip or self._clip_selectionne()
+        if not self._plan_video(clip, _("Améliorer les personnages"), photo=True):
+            return None
+        return non_bloquante(self, ("personnages", mode, clip["id"]), lambda: DialoguePersonnages(self, clip, mode))
 
     def mise_au_point(self, clip=None):
         """1.4.78 : la netteté choisie après coup, d'après la profondeur de chaque image."""

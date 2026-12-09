@@ -6,7 +6,7 @@ import time
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel, QProgressBar, QPushButton, QSlider, QVBoxLayout)
 
-from . import effacer_video as EV, plan_ia as PI
+from . import effacer_video as EV, personnages as PE, plan_ia as PI
 from .dialogues_effacer_video import ImageClics
 from .langue import _
 from .taches import Tache, texte_erreur
@@ -16,6 +16,7 @@ class _DialoguePlan(QDialog):
     TITRE = ""
     AIDE = ""
     SUFFIXE = "retouche"
+    DUREE = EV.DUREE_MAX
 
     def __init__(self, editeur, clip):
         super().__init__(editeur)
@@ -23,12 +24,13 @@ class _DialoguePlan(QDialog):
         self.params = editeur.params
         m = editeur.projet.media(clip["media"]) or {}
         self.video = m.get("chemin")
+        self.image_seule = m.get("genre") == "image"            # 1.4.82 : une photo (image de départ, de fin de rush)
         v_ = float(clip.get("vitesse", 1.0) or 1.0)
         t = editeur.timeline.position
         a = clip["src_debut"]
-        if clip["src_fin"] - clip["src_debut"] > EV.DUREE_MAX and clip["debut"] <= t < clip["debut"] + (clip["src_fin"] - a) / v_:
+        if clip["src_fin"] - clip["src_debut"] > self.DUREE and clip["debut"] <= t < clip["debut"] + (clip["src_fin"] - a) / v_:
             a = clip["src_debut"] + (t - clip["debut"]) * v_
-        self.debut, self.fin = a, min(clip["src_fin"], a + EV.DUREE_MAX)
+        self.debut, self.fin = a, min(clip["src_fin"], a + self.DUREE)
         self.travail = EV.nouveau_travail()
         self.taches, self.tache, self.resultat = [], None, None
         self.points, self.n, self.ips = [], 0, 25.0
@@ -38,9 +40,9 @@ class _DialoguePlan(QDialog):
         aide = QLabel(self.AIDE)
         aide.setWordWrap(True)
         v.addWidget(aide)
-        if self.fin < clip["src_fin"] - 0.05 or self.debut > clip["src_debut"] + 0.05:
+        if not self.image_seule and (self.fin < clip["src_fin"] - 0.05 or self.debut > clip["src_debut"] + 0.05):
             n = QLabel(_("Passage traité : {a} s à {b} s de la source ({d} s au plus à la fois).", a=round(self.debut, 1),
-                         b=round(self.fin, 1), d=int(EV.DUREE_MAX)))
+                         b=round(self.fin, 1), d=int(self.DUREE)))
             n.setStyleSheet("color:#d9a040")
             n.setWordWrap(True)
             v.addWidget(n)
@@ -91,8 +93,19 @@ class _DialoguePlan(QDialog):
         b.clicked.connect(self.close)
         hb.addWidget(b)
         v.addLayout(hb)
-        self._lancer(lambda t: EV.extraire(self.video, self.debut, self.fin, os.path.join(self.travail, "images")),
-                     _("Lecture des images du passage…"), self._extrait)
+        self._lancer(lambda t: self._extraire(), _("Lecture des images du passage…"), self._extrait)
+
+    def _extraire(self):
+        d = os.path.join(self.travail, "images")
+        if self.image_seule:                                   # une photo : une seule image
+            import cv2
+            os.makedirs(d, exist_ok=True)
+            img = cv2.imread(self.video)
+            if img is None:
+                raise RuntimeError(_("Image illisible."))
+            cv2.imwrite(os.path.join(d, "00000.jpg"), img, [cv2.IMWRITE_JPEG_QUALITY, 97])
+            return 1, 25.0
+        return EV.extraire(self.video, self.debut, self.fin, d)
 
     # ------------------------------------------------------------------ à compléter
     def reglages(self, v):
@@ -195,17 +208,25 @@ class _DialoguePlan(QDialog):
         a, b, ips, video = self.debut, self.fin, self.ips, self.video
         d = os.path.join(self.travail, "resultat")
 
+        seule = self.image_seule
+        if seule:
+            sortie = os.path.splitext(sortie)[0] + ".png"
+
         def travail(t):
             import shutil
             shutil.rmtree(d, ignore_errors=True)
             f(t, d)
+            if seule:                                          # une photo : l'image retouchée, en PNG
+                import cv2
+                cv2.imwrite(sortie, cv2.imread(os.path.join(d, "00000.jpg")))
+                return sortie
             t.avancer(0.97, _("Montage de la vidéo…"))
             return PI.remonter(d, ips, video, a, b, sortie)
 
         def fin(r):
             self.resultat = r
             self.apercu.show()
-            self.apercu.charger(r, video=True)
+            self.apercu.charger(r, video=not seule)
             self.b_remplacer.setEnabled(True)
             self.etat.setText(_("Regardez le résultat, puis « Remplacer le plan ». Edition › Annuler pour revenir ensuite."))
         self._lancer(travail, titre, fin)
@@ -218,6 +239,11 @@ class _DialoguePlan(QDialog):
         ed, p = self.ed, self.ed.projet
         c = p.clip(self.clip["id"])
         if c is None:
+            return
+        if self.image_seule:                                   # une photo : le plan prend l'image retouchée
+            ed.remplacer_media_clip(c["id"], self.resultat)
+            self.etat.setText(_("✓ Plan remplacé. Edition › Annuler pour revenir."))
+            self.b_remplacer.setEnabled(False)
             return
         v_ = float(c.get("vitesse", 1.0) or 1.0)
         t_a = c["debut"] + (self.debut - c["src_debut"]) / v_
@@ -251,6 +277,11 @@ class DialogueEffetObjet(_DialoguePlan):
              "passage, en rouge. 3. Choisissez l'effet, sur l'objet ou autour, « Appliquer », regardez, puis remplacez le plan.")
     SUFFIXE = "effet objet"
     suivi_fait = False
+
+    def __init__(self, editeur, clip, effet=None):
+        super().__init__(editeur, clip)
+        if effet:
+            self.effet.setCurrentIndex(max(0, self.effet.findData(effet)))
 
     def reglages(self, v):
         h = QHBoxLayout()
@@ -417,3 +448,138 @@ class DialogueMiseAuPoint(_DialoguePlan):
     def calcul(self):
         im, pts, f, params = os.path.join(self.travail, "images"), self._points(), self.force.value() / 100, self.params
         return (lambda t, sortie: PI.traiter_mise_au_point(im, sortie, pts, f, params, t.avancer, lambda: t.arret)), _("Mise au point…")
+
+
+class _DialoguePersonnages(_DialoguePlan):
+    """1.4.82 : améliorer les personnages. « nets » : visages plus nets sur tout un plan ; « beaute » et « silhouette » : sur
+    une photo (image de départ, de fin de rush) ou un passage court."""
+    SUFFIXE = "personnages"
+    MODE = "nets"
+    PE = PE
+
+    def reglages(self, v):
+        from PySide6.QtWidgets import QGridLayout
+        self.curseurs = {}
+        g = QGridLayout()
+        if self.MODE == "nets":
+            liste = (("force", _("Force"), 80),)
+        elif self.MODE == "beaute":
+            liste = tuple((k, lib, 50) for k, lib in self.PE.REGLAGES_BEAUTE)
+        else:
+            liste = (("affiner", _("Affiner"), 50), ("jambes", _("Jambes plus longues"), 40))
+        for i, (k, lib, val) in enumerate(liste):
+            g.addWidget(QLabel(lib), i // 2, (i % 2) * 2)
+            c = QSlider(Qt.Horizontal)
+            c.setRange(0, 100)
+            c.setValue(val)
+            g.addWidget(c, i // 2, (i % 2) * 2 + 1)
+            self.curseurs[k] = c
+        v.addLayout(g)
+        h = QHBoxLayout()
+        self.b_essai = QPushButton(_("Voir sur cette image"))
+        self.b_essai.clicked.connect(self.essai)
+        h.addWidget(self.b_essai)
+        self.b_garder = QPushButton(_("Garder cette image dans les médias"))
+        self.b_garder.setToolTip(_("L'image affichée, retouchée, rejoint les médias du projet (image de départ ou d'arrivée d'un "
+                                   "plan IA, par exemple)"))
+        self.b_garder.clicked.connect(self.garder_image)
+        h.addWidget(self.b_garder)
+        h.addStretch(1)
+        self.b_go = QPushButton(_("Appliquer") if self.image_seule else _("Appliquer au passage"))
+        self.b_go.clicked.connect(self.appliquer)
+        h.addWidget(self.b_go)
+        v.addLayout(h)
+
+    def manque_texte(self):
+        if self.MODE == "silhouette":
+            return ""
+        return self.PE.manque(self.params)
+
+    def maj_boutons(self):
+        occ = self.occupe()
+        ok = bool(self.n) and not self.manque_texte()
+        for b in (self.b_go, self.b_essai, self.b_garder):
+            b.setEnabled(not occ and ok)
+
+    def ajouter_clic(self, x, y, l):
+        pass                                     # pas de clic : tous les visages, toute la personne
+
+    def _valeurs(self):
+        return {k: c.value() / 100 for k, c in self.curseurs.items()}
+
+    def _image(self):
+        import cv2
+        im = os.path.join(self.travail, "images")
+        noms = sorted(x for x in os.listdir(im) if x.endswith(".jpg"))
+        if not noms:
+            return None
+        return cv2.imread(os.path.join(im, noms[max(0, min(len(noms) - 1, self.curseur.value()))]))
+
+    def _retouche(self, img):
+        r = self._valeurs()
+        if self.MODE == "nets":
+            return self.PE.visages_nets(img, r["force"], self.params)
+        if self.MODE == "beaute":
+            return self.PE.beaute_image(img, r, self.params)
+        return self.PE.silhouette(img, self.PE.masque_personne(img), r["affiner"], r["jambes"])
+
+    def essai(self):
+        img = self._image()
+        if img is None:
+            return
+        try:
+            out = self._retouche(img)
+        except Exception as e:      # noqa: BLE001
+            self.etat.setText(_("✕ {e}", e=texte_erreur(e)[:400]))
+            return
+        if self.MODE != "silhouette" and not self.PE.visages(img, self.params):
+            self.etat.setText(_("Aucun visage trouvé sur cette image : essayez une autre image du passage."))
+        self.image.montrer(out)
+
+    def garder_image(self):
+        import cv2
+        img = self._image()
+        if img is None:
+            return
+        out = self._retouche(img)
+        base = os.path.splitext(os.path.basename(self.video))[0][:40]
+        chemin = os.path.join(EV.dossier_sorties(), f"{base} {self.SUFFIXE} {int(time.time())}.png")
+        cv2.imwrite(chemin, out)
+        from . import moteur
+        p = self.ed.projet
+        p.marquer()
+        m = p.ajouter_media(chemin, moteur.sonder(chemin))
+        self.ed.biblio.remplir(p)
+        self.etat.setText(_("✓ Image gardée dans les médias : « {n} ».", n=m.get("nom", "")))
+
+    def calcul(self):
+        im, mode, r, params = os.path.join(self.travail, "images"), self.MODE, self._valeurs(), self.params
+        PE = self.PE
+        return (lambda t, sortie: PE.traiter(im, sortie, mode, r, params, t.avancer, lambda: t.arret)), self.TITRE + "…"
+
+
+class DialogueVisagesNets(_DialoguePersonnages):
+    MODE = "nets"
+    TITRE = _("Visages plus nets")
+    AIDE = _("Chaque visage est repéré, refait net puis recollé, sur tout le passage (sur ce poste, gratuit). « Force » mélange "
+             "avec l'original : trop fort, un visage peut perdre un peu de ressemblance. « Voir sur cette image » d'abord.")
+
+
+class DialogueBeaute(_DialoguePersonnages):
+    MODE = "beaute"
+    DUREE = 6.0
+    TITRE = _("Retouche beauté")
+    AIDE = _("Yeux, dents, visage, maquillage léger : à doser, sur une photo (image de départ, de fin de rush) ou un passage "
+             "court. « Voir sur cette image » d'abord.")
+
+
+class DialogueSilhouette(_DialoguePersonnages):
+    MODE = "silhouette"
+    DUREE = 6.0
+    TITRE = _("Silhouette")
+    AIDE = _("La personne un peu affinée, les jambes un peu allongées (le sol sous les pieds se tasse d'autant). Sur une photo ou "
+             "un passage court ; les lignes droites tout près de la personne peuvent se courber.")
+
+
+def DialoguePersonnages(editeur, clip, mode="nets"):
+    return {"nets": DialogueVisagesNets, "beaute": DialogueBeaute, "silhouette": DialogueSilhouette}[mode](editeur, clip)

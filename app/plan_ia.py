@@ -15,7 +15,7 @@ import numpy as np
 
 from .langue import _
 
-EFFETS_OBJET = (("flou", _("Flouter")), ("pixeliser", _("Pixeliser (anonymiser)")), ("noir_blanc", _("Noir et blanc")),
+EFFETS_OBJET = (("valeur", _("Mettre en valeur (lumière sur lui, fond atténué)")), ("flou", _("Flouter")), ("pixeliser", _("Pixeliser (anonymiser)")), ("noir_blanc", _("Noir et blanc")),
                 ("eclaircir", _("Eclaircir")), ("assombrir", _("Assombrir")), ("saturer", _("Couleurs plus vives")),
                 ("chaud", _("Tons chauds")), ("froid", _("Tons froids")), ("cacher", _("Cacher (noir)")))
 OU = (("dedans", _("Sur l'objet")), ("dehors", _("Autour de l'objet (le reste de l'image)")))
@@ -70,6 +70,14 @@ def appliquer_objet(img, masque, effet, ou="dedans", force=0.7, douceur=0.5):
         s = float(douceur) * 6 * max(h, w) / 1920
         if s > 0.3:
             m = cv2.GaussianBlur(m, (0, 0), s)
+    if effet == "valeur":                    # 1.4.82 : le personnage mis en valeur (lui éclairé, le reste atténué)
+        f = max(0.05, min(1.0, float(force)))
+        lui = _effet(_effet(img, "eclaircir", 0.45 * f), "saturer", 0.25 * f)
+        lui = cv2.addWeighted(lui, 1 + 0.4 * f, cv2.GaussianBlur(lui, (0, 0), 2), -0.4 * f, 0)
+        fond = _effet(_effet(img, "assombrir", 0.5 * f), "noir_blanc", 0.35 * f)
+        fond = cv2.GaussianBlur(fond, (0, 0), 0.5 + 2.5 * f * max(h, w) / 1920)
+        m = m[..., None]
+        return (lui.astype(np.float32) * m + fond.astype(np.float32) * (1 - m)).astype(np.uint8)
     if ou == "dehors":
         m = 1 - m
     fx = _effet(img, effet, force)

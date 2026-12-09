@@ -4,7 +4,18 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.81 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.82 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.82 (ameliorer les personnages)
+- Clic droit sur un plan › Personnages :
+  - « Mettre en valeur un personnage » : un clic sur la personne, elle est suivie ; elle est eclairee, le fond attenue (aussi dans « Effet sur un objet qui bouge »).
+  - « Visages plus nets » : chaque visage est repere, refait net (GFPGAN) puis recolle, sur tout le plan ; « Force » garde la ressemblance.
+  - « Retouche beaute » : yeux plus lumineux, dents plus blanches, visage un peu affine, maquillage leger ; sur une photo (image de depart, de fin de rush) ou un passage de 6 s au plus.
+  - « Silhouette » : la personne un peu affinee, les jambes un peu allongees ; sur une photo ou un passage court.
+  - « Garder cette image dans les medias » : l'image retouchee sert ensuite d'image de depart ou d'arrivee d'un plan IA.
+- Une photo dans la timeline : la retouche remplace l'image du plan (Annuler pour revenir).
+- Preferences › IA locale : modele « Visages » (YuNet, 2DFAN4, GFPGAN 1.4 ; environ 440 Mo), essaye avant d'etre propose.
+- Barre d'outils de la timeline : « Visages nets » pour une video ; « Beaute » et « Silhouette » pour une photo.
 
 ### 1.4.81 (effets qui suivent un objet, mise au point, recherche dans les rushes, camera, vitesse)
 - Clic droit sur un plan video › « Effet sur un objet qui bouge » : un clic sur l'objet, il est suivi (SAM 2, sur ce poste) ; flou, pixels, noir et blanc, eclaircir, assombrir, couleurs vives, tons chauds ou froids, cacher : sur l'objet ou autour. « Voir sur cette image » avant d'appliquer, puis « Remplacer le plan » (Annuler pour revenir).

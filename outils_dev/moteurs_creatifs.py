@@ -93,6 +93,18 @@ MODELES = {
                           ("donnees", "Heliosoph/scunet-onnx", ["scunet_color_real_psnr.onnx.data"])],
                          {"qualite": 4, "memoire_go": 2, "note": "Réduit le bruit et le grain d'une photo (nuit, JPEG compressé) sans "
                                                                  "la rendre floue (Kai Zhang et al., Apache 2.0). Environ 70 Mo."}),
+    # 1.4.82 (Philippe, 09/12 : « améliorer les personnages », « les 4 sont à faire ») : visages plus nets (GFPGAN 1.4, Apache 2.0),
+    # repérage (YuNet d'OpenCV, MIT) et 68 repères (2DFAN4, BSD-3) ; exports ONNX de facefusion-assets et d'opencv_zoo
+    "visages": ("Visages : plus nets, retouche beauté (GFPGAN, 2DFAN4, YuNet)", "visages",
+                [("detection", "https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_detection_yunet/"
+                               "face_detection_yunet_2023mar.onnx",
+                  {"taille": 232589, "sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"}),
+                 ("reperes", "https://github.com/facefusion/facefusion-assets/releases/download/models-3.0.0/2dfan4.onnx",
+                  {"taille": 97904803, "sha256": "678c6fa539d52335a31c980feefdf4a6e02d781d83dce00af8a894f114557285"}),
+                 ("restauration", "https://github.com/facefusion/facefusion-assets/releases/download/models-3.0.0/gfpgan_1.4.onnx",
+                  {"taille": 340299087, "sha256": "accc4757b26bdb89b32b4d3500d4f79c9dff97c1dd7c7104bf9dcb95e3311385"})],
+                {"qualite": 4, "memoire_go": 2, "note": "Visages flous refaits nets, yeux, dents, maquillage léger ; sur le processeur "
+                                                        "ou la carte graphique (licences Apache 2.0, BSD, MIT). Environ 440 Mo."}),
 }
 ANIMEGAN = {"anime_hayao": ("Dessin animé, style Hayao", "Hayao"), "anime_shinkai": ("Dessin animé, style Shinkai (ciels lumineux)", "Shinkai"),
             "anime_portrait": ("Dessin animé, modèle H40 (visages)", "H40")}
@@ -152,6 +164,10 @@ def modeles(sortie):
     for cle, (nom, genre, parts, opts) in MODELES.items():
         liste, ok = [], True
         for role, depot, voeu in parts:
+            if depot.startswith("https://"):            # 1.4.82 : fichier publié ailleurs que sur Hugging Face, taille et
+                liste.append({"nom": os.path.basename(depot), "role": role, "url": depot,     # empreinte relevées à l'essai
+                              "taille": voeu["taille"], "sha256": voeu["sha256"]})
+                continue
             try:
                 fichiers = caches.get(depot) or _hf_fichiers(depot)
                 caches[depot] = fichiers
@@ -168,7 +184,8 @@ def modeles(sortie):
                           "taille": fichiers[f]["taille"], "sha256": fichiers[f]["sha256"]})
         if not ok:
             continue
-        e = {"genre": genre, "nom": nom, "source": ", ".join(sorted({d for _r, d, _v in parts})), "fichiers": liste,
+        e = {"genre": genre, "nom": nom, "source": ", ".join(sorted({d.split("/")[2] if d.startswith("https://") else d
+                                                                    for _r, d, _v in parts})), "fichiers": liste,
              "taille": sum(x["taille"] for x in liste), "essai": False}
         e.update({k: v for k, v in opts.items()})
         if genre in ("image", "video"):

@@ -40,6 +40,11 @@ class EffetObjet(unittest.TestCase):
         m = np.zeros(img.shape[:2], np.uint8)
         m[80:160, 100:220] = 255
         for e, _l in PI.EFFETS_OBJET:
+            if e == "valeur":                                   # lui et le fond changent tous les deux
+                v = PI.appliquer_objet(img, m, e, "dedans", 0.8, 0.0)
+                self.assertGreater(v[110:130, 140:180].mean(), img[110:130, 140:180].mean())
+                self.assertLess(v[:40, :60].mean(), img[:40, :60].mean())
+                continue
             dedans = PI.appliquer_objet(img, m, e, "dedans", 0.8, 0.0)
             self.assertGreater(np.abs(dedans[110:130, 140:180].astype(int) - img[110:130, 140:180]).mean(), 3, e)
             self.assertLess(np.abs(dedans[:40, :60].astype(int) - img[:40, :60]).mean(), 1, e)

@@ -1,0 +1,48 @@
+# 1.4.82 : essai réel du modèle « visages » (YuNet, 2DFAN4, GFPGAN 1.4) avant de le proposer dans Préférences › IA locale.
+name: Essai visages
+
+on:
+  push:
+    paths:
+      - .github/workflows/essai_visages.yml
+      - app/personnages.py
+      - outils_dev/essai_visages.py
+  workflow_dispatch:
+
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Outils
+        run: pip install -q numpy onnxruntime opencv-python-headless scikit-image
+      - name: Visages
+        run: python outils_dev/essai_visages.py essai_visages
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: essai-visages
+          path: essai_visages/*.png
+
+  # l'essai réussi, le modèle entre au catalogue (Préférences › IA locale, dossier commun à tous les logiciels)
+  catalogue:
+    needs: essai
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Catalogue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist
+          gh release download moteurs-ia -p moteurs-creatifs.json -D dist
+          python outils_dev/moteurs_creatifs.py maj_modeles dist visages
+      - name: Publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload moteurs-ia dist/moteurs-creatifs.json --clobber

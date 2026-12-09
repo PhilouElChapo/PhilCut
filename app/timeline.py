@@ -1877,6 +1877,16 @@ class Timeline(QGraphicsView):
             a = m.addAction(_("Mise au point après coup…"), lambda: self.demande_menu.emit(clip["id"], "mise_au_point"))
             a.setToolTip(_("Un clic sur ce qui doit être net, le reste se floute selon la distance ; deux clics : bascule de "
                            "point (sur ce poste, gratuit)"))                                                     # 1.4.78
+            pm = m.addMenu(_("Personnages"))                                                                     # 1.4.82
+            for lib, quoi, bulle in ((_("Mettre en valeur un personnage…"), "valeur",
+                                      _("Un clic sur la personne : elle est suivie, éclairée, le fond atténué")),
+                                     (_("Visages plus nets…"), "pers_nets", _("Chaque visage refait net puis recollé, sur tout le plan")),
+                                     (_("Retouche beauté…"), "pers_beaute",
+                                      _("Yeux, dents, visage, maquillage léger : photo ou passage court")),
+                                     (_("Silhouette…"), "pers_silhouette",
+                                      _("Affiner, allonger les jambes : photo ou passage court"))):
+                a = pm.addAction(lib, lambda quoi=quoi: self.demande_menu.emit(clip["id"], quoi))
+                a.setToolTip(bulle)
             a = m.addAction(_("Faire parler ce plan sur le son dessous…"), lambda: self.demande_menu.emit(clip["id"], "levres"))
             a.setToolTip(_("Les lèvres du personnage suivent la voix ou la chanson posée sous ce plan"))
             a = m.addAction(_("Prolonger ce plan (image tenue, ralenti ou IA)…"), lambda: self.demande_menu.emit(clip["id"], "prolonger"))
