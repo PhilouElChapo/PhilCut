@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Outils
-        run: pip install -q numpy onnxruntime opencv-python-headless
+        run: pip install -q numpy onnxruntime opencv-python-headless scikit-image
       - name: Atelier image
         run: python outils_dev/essai_atelier_image.py essai_atelier
       - uses: actions/upload-artifact@v4

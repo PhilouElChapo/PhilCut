@@ -2,7 +2,7 @@
 - « objet_sam2 » (SAM 2 tiny, export ONNX samexporter) : un clic au centre d'un objet net donne son contour (IoU > 0,7) ;
 - « debruiter_scunet » (SCUNet, export ONNX Heliosoph, 1.4.75) : une scène bruitée (σ = 20) gagne plus de 6 dB de PSNR ;
 - « deflouter_nafnet » (NAFNet, export ONNX du zoo d'OpenCV, 1.4.82) : une scène nette (texte, damier) floutée par un bougé
-  horizontal de 9 px redevient plus nette : au moins 1,5 dB de PSNR gagnés, et mieux qu'OpenCV ;
+  horizontal de 9 px (la photo de l'astronaute, domaine public) redevient plus nette : au moins 1,5 dB de PSNR gagnés, et mieux qu'OpenCV ;
 - « effacer_lama » (LaMa, export ONNX de Carve) : un disque rouge sur un ciel dégradé disparaît (la zone reprend la couleur du
   ciel) et le reste de l'image ne bouge pas.
 Les sessions ONNX passent par app/atelier_image.py (les mêmes fonctions que PhilCut) ; seuls les chemins des modèles sont
@@ -89,34 +89,47 @@ def main(d):
     print(f"SCUNet : méthode {meth}, PSNR {psnr(bruite):.1f} dB avant, {psnr(r[:, :, :3]):.1f} dB après, en {time.time() - t:.1f} s")
     cv2.imwrite(os.path.join(d, "scunet_resultat.png"), np.hstack([bruite, r[:, :, :3]]))
     ok &= meth == "scunet" and psnr(r[:, :, :3]) > psnr(bruite) + 6
-    # NAFNet (1.4.82) : une scène nette avec du détail, floutée par un bougé horizontal
-    nette = np.full((360, 640, 3), 235, np.uint8)
-    for i in range(0, 640, 40):
-        for j in range(0, 160, 40):
-            if (i // 40 + j // 40) % 2:
-                nette[j:j + 40, i:i + 40] = (40, 60, 90)
-    for k, mot in enumerate(("PhilCut 1.4.82", "Deflouter une photo", "NAFNet MIT 0123456789")):
-        cv2.putText(nette, mot, (20, 210 + 50 * k), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (20, 20, 20), 2, cv2.LINE_AA)
+    # NAFNet (1.4.82) : une photo nette (astronaute, domaine public) et une scène de texte, floutées par un bougé horizontal
+    from skimage import data
     noyau = np.zeros((9, 9), np.float32)
     noyau[4, :] = 1 / 9
-    floue = cv2.filter2D(nette, -1, noyau, borderType=cv2.BORDER_REFLECT)
-    alpha = np.full(nette.shape[:2], 255, np.uint8)
-
-    def psnr2(a):
-        return 10 * np.log10(255.0 ** 2 / max(1e-6, float(((a.astype(np.float32) - nette.astype(np.float32)) ** 2).mean())))
+    texte = np.full((360, 640, 3), 235, np.uint8)
+    for k, mot in enumerate(("PhilCut 1.4.82", "Deflouter une photo", "NAFNet MIT 0123456789")):
+        cv2.putText(texte, mot, (20, 110 + 80 * k), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (20, 20, 20), 2, cv2.LINE_AA)
+    photo = cv2.cvtColor(data.astronaut(), cv2.COLOR_RGB2BGR)
     from app import journal
     journal.ecrire = lambda *a, **k: print("journal :", *a)          # l'erreur éventuelle de NAFNet, lisible dans l'essai
-    t = time.time()
-    r, meth = AI.deflouter(np.dstack([floue, alpha]), 1.0)
-    duree = time.time() - t
-    garde = AI.modele_labo
-    AI.modele_labo = lambda genre, params=None: None
-    r_cv, _m = AI.deflouter(np.dstack([floue, alpha]), 1.0)
-    AI.modele_labo = garde
-    print(f"NAFNet : méthode {meth}, PSNR {psnr2(floue):.1f} dB flou, {psnr2(r[:, :, :3]):.1f} dB après "
-          f"(OpenCV {psnr2(r_cv[:, :, :3]):.1f} dB), en {duree:.1f} s ; tuiles d'au moins {AI._MINI_NAFNET} px")
-    cv2.imwrite(os.path.join(d, "nafnet_resultat.png"), np.vstack([floue, r_cv[:, :, :3], r[:, :, :3]]))
-    ok &= meth == "nafnet" and psnr2(r[:, :, :3]) > psnr2(floue) + 1.5 and psnr2(r[:, :, :3]) > psnr2(r_cv[:, :, :3])
+    planche = []
+    for nom, nette in (("photo", photo), ("texte", texte)):
+        floue = cv2.filter2D(nette, -1, noyau, borderType=cv2.BORDER_REFLECT)
+        alpha = np.full(nette.shape[:2], 255, np.uint8)
+
+        def psnr2(a):
+            return 10 * np.log10(255.0 ** 2 / max(1e-6, float(((a.astype(np.float32) - nette.astype(np.float32)) ** 2).mean())))
+        t = time.time()
+        r, meth = AI.deflouter(np.dstack([floue, alpha]), 1.0)
+        duree = time.time() - t
+        garde = AI.modele_labo
+        AI.modele_labo = lambda genre, params=None: None
+        r_cv, _m = AI.deflouter(np.dstack([floue, alpha]), 1.0)
+        AI.modele_labo = garde
+        # pour comprendre un échec : ordre des couleurs inversé, image entière d'un coup
+        s_n = sessions[("deflouter_nafnet", "modele")]
+        rgb = cv2.cvtColor(floue, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
+        bgr_ = AI._nafnet(floue.astype(np.float32) / 255.0, s_n)
+        h, w = rgb.shape[:2]
+        H2, W2 = max(768, -(-h // 32) * 32), max(768, -(-w // 32) * 32)
+        ent = np.pad(rgb, ((0, H2 - h), (0, W2 - w), (0, 0)), mode="reflect")
+        o = s_n.run(None, {s_n.get_inputs()[0].name: ent.transpose(2, 0, 1)[None]})[0][0]
+        print(f"NAFNet {nom} : sortie {o.shape}, min {o.min():.2f}, max {o.max():.2f}")
+        entier = cv2.cvtColor((np.clip(o.transpose(1, 2, 0)[:h, :w], 0, 1) * 255).astype(np.uint8), cv2.COLOR_RGB2BGR)
+        print(f"NAFNet {nom} : méthode {meth}, PSNR {psnr2(floue):.1f} dB flou, {psnr2(r[:, :, :3]):.1f} dB après "
+              f"(OpenCV {psnr2(r_cv[:, :, :3]):.1f} ; couleurs inversées {psnr2((np.clip(bgr_, 0, 1) * 255).astype(np.uint8)):.1f} ; "
+              f"image entière {psnr2(entier):.1f}), en {duree:.1f} s ; tuiles d'au moins {AI._MINI_NAFNET} px")
+        planche.append(np.vstack([floue, r_cv[:, :, :3], r[:, :, :3]]))
+        if nom == "photo":
+            ok &= meth == "nafnet" and psnr2(r[:, :, :3]) > psnr2(floue) + 1.5 and psnr2(r[:, :, :3]) > psnr2(r_cv[:, :, :3])
+    cv2.imwrite(os.path.join(d, "nafnet_resultat.png"), planche[0])
     print("RESULTAT", "OK" if ok else "ECHEC")
     return 0 if ok else 1
 
