@@ -169,10 +169,18 @@ def _options():
 
 
 def script():
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "blender_scene.py")
+    """Le script lancé par Blender. Dans la version tout-en-un, il est livré comme fichier à part (--add-data), car PyInstaller
+    n'y met que du code compilé (erreur de Philippe le 10/12 à 23 h 21 : « blender_scene.py could not be opened »)."""
+    ici = os.path.join(os.path.dirname(os.path.abspath(__file__)), "blender_scene.py")
+    if os.path.isfile(ici) or not getattr(sys, "frozen", False):
+        return ici
+    return os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(sys.executable)), "app", "blender_scene.py")
 
 
 def rendre(scene_json, dossier_sortie, params=None, progression=None, arret=lambda: False, delai=1800):
+    if not os.path.isfile(script()):
+        raise RuntimeError(_("Le script du brouillon 3D manque dans cette version de PhilCut ({c}) : mettez PhilCut à jour.",
+                             c=script()))
     """Rend la scène (fichier JSON déjà vérifié) en images PNG et positions.json dans dossier_sortie."""
     exe = trouver(params)
     if not exe:

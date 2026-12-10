@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.91 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.92 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.92 (correction du brouillon 3D)
+- Corrige : dans la version tout-en-un (Windows et Linux), le brouillon 3D s'arretait avec « blender_scene.py could not be opened » : le script que Blender execute n'etait pas livre dans le paquet. Il l'est maintenant, et l'auto-controle de la fabrication verifie sa presence.
 
 ### 1.4.91 (pantin depuis ma bibliotheque)
 - Personnage anime (pantin) › « + Nouveau personnage… » › « Depuis ma bibliotheque (sa fiche devient le pantin)… » : on choisit un personnage de la bibliotheque de creations (la directrice, le pilote…) ; sa fiche sert d'image de reference, le pantin a le meme visage et la meme tenue (environ 0,09 $, prix affiche avant).

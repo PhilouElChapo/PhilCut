@@ -84,6 +84,14 @@ def verifier(sortie):
     except Exception as e:
         lignes.append(f"voix continuee: tokenizers ERREUR {e}")
         ok = False
+    try:   # 1.4.92 : le script que Blender execute doit etre un vrai fichier .py dans le paquet (brouillon 3D)
+        from app import blender
+        present = os.path.isfile(blender.script())
+        lignes.append(f"blender: script de scene {'present' if present else 'ABSENT'} ({blender.script()})")
+        ok = ok and present
+    except Exception as e:
+        lignes.append(f"blender: ERREUR {e}")
+        ok = False
     lignes.append("RESULTAT: " + ("OK" if ok else "ECHEC"))
     with open(sortie, "w", encoding="utf-8") as f:
         f.write("\n".join(lignes) + "\n")

@@ -11825,5 +11825,6 @@
  "Nouveau personnage : depuis ma bibliothèque": "New character: from my library",
  "Personnage de votre bibliothèque : l'accord a été donné quand il y a été gardé.": "Character from your library: consent was given when it was saved there.",
  "Un de mes pantins déjà faits…": "One of my existing puppets…",
- "✕ « {n} » n'a pas d'image de fiche.": "✕ “{n}” has no sheet image."
+ "✕ « {n} » n'a pas d'image de fiche.": "✕ “{n}” has no sheet image.",
+ "Le script du brouillon 3D manque dans cette version de PhilCut ({c}) : mettez PhilCut à jour.": "The 3D draft script is missing from this version of PhilCut ({c}): update PhilCut."
 }
