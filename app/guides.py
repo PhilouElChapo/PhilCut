@@ -148,7 +148,7 @@ def _guides_integres():
          ]},
         {"id": "objet_qui_bouge", "etat": "ok",
          "titre": _("Flouter, éclairer ou effacer un objet ou une personne qui bouge ; refaire la mise au point"),
-         "mots": "flouter visage plaque personne objet qui bouge suivre masque effet eclaircir mettre en valeur effacer mise au point "
+         "mots": "flouter visage plaque objet qui bouge masque effet eclaircir mettre en valeur effacer mise au point "
                  "net flou arriere-plan bascule de point",
          "intro": _("Un clic sur l'objet ou la personne : PhilCut le suit sur tout le plan (sur ce poste, gratuit), puis applique un "
                     "effet sur lui ou autour de lui, ou l'efface. « Mise au point après coup » rend net ce que vous cliquez et "
