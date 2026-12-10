@@ -276,6 +276,66 @@ def lier_biblio(prep, biblio):
     return prep
 
 
+# ------------------------------------------------------------------ 1.4.93 : mes images (logo, livrée, photo d'un objet)
+ROLES_IMAGE = {"telle": "telle quelle", "modele": "modèle à redessiner"}
+
+
+def nom_image(texte):
+    """« Écusson pilotes » → « ecusson_pilotes » : un id lisible par l'IA, accents retirés sans perdre la lettre."""
+    import unicodedata
+    t = unicodedata.normalize("NFKD", texte or "").encode("ascii", "ignore").decode()
+    return _slug(t.replace(" ", "_"), "image")
+
+
+def mes_images_valides(liste):
+    """[{id, chemin, role}] : les images fournies qui existent encore, ids uniques et lisibles par l'IA."""
+    out, vus = [], set()
+    for m in liste or []:
+        ch = m.get("chemin") or ""
+        if not os.path.isfile(ch) or m.get("role") not in ROLES_IMAGE:
+            continue
+        i = nom_image(m.get("id") or os.path.splitext(os.path.basename(ch))[0])
+        while i in vus:
+            i += "_2"
+        vus.add(i)
+        out.append({"id": i, "chemin": ch, "role": m["role"]})
+    return out[:8]
+
+
+def _texte_mes_images(mes):
+    if not mes:
+        return ""
+    lignes = []
+    for m in mes:
+        if m["role"] == "telle":
+            lignes.append(f"- {m['id']}: the user's OWN image (logo, badge, photo), used EXACTLY as it is: list it in \"images\" with "
+                          "this id and say what it shows; it is never redrawn")
+        else:
+            lignes.append(f"- {m['id']}: the user's model image: list it in \"images\" with this id; it is redrawn in the "
+                          "animation style from that image (same shape, colours and markings)")
+    return "\n\nMY IMAGES (given by the user; use them where they fit the description):\n" + "\n".join(lignes)
+
+
+def lier_mes_images(prep, mes):
+    """Les dessins qui sont mes images le savent ; une image « telle quelle » oubliée par l'IA est ajoutée quand même."""
+    par_id = {m["id"]: m for m in mes or []}
+    vus = set()
+    for img in prep.get("images") or []:
+        m = par_id.get(img["id"])
+        if m is None:
+            continue
+        vus.add(m["id"])
+        if m["role"] == "telle":
+            img.update(telle=True, chemin_fourni=m["chemin"])
+        else:
+            img.update(fiche=m["chemin"], nom_biblio=m["id"], genre_biblio="objet", modele_fourni=True)
+    for m in mes or []:
+        if m["id"] not in vus and m["role"] == "telle":
+            prep.setdefault("images", []).append({"id": m["id"], "en": f"the user's image {m['id']}", "forme": "carre",
+                                                  "telle": True, "chemin_fourni": m["chemin"]})
+    return prep
+
+
 def preparer(params, anim, avec_images=True, avec_videos=True, avec_3d=False, biblio=None):
     from . import ia
     from .motion import _langue_ui
@@ -288,10 +348,11 @@ def preparer(params, anim, avec_images=True, avec_videos=True, avec_3d=False, bi
                 .replace("{plans3d}", "yes" if avec_3d else "no")
                 .replace("{pixel}", ", ".join(f"{e['id']} ({e.get('nom', '')})" for e in pixel) or "(none)")
                 .replace("{plans}", "\n".join(f"{p['nom']} [{p['famille']}]: {p.get('resume', '')[:70]}" for p in plans) or "(none)"))
-    r = ia.demander(params, consigne, anim.get("description", "") + _texte_biblio(biblio if avec_images else None),
-                    json_attendu=True, max_jetons=1500)
-    return lier_biblio(lire_preparation(r, {b["nom"] for b in blocs}, avec_images, avec_videos, {e["id"] for e in pixel},
-                                        {p["nom"] for p in plans}, avec_3d), biblio)
+    mes = mes_images_valides(anim.get("mes_images")) if avec_images else []
+    r = ia.demander(params, consigne, anim.get("description", "") + _texte_biblio(biblio if avec_images else None)
+                    + _texte_mes_images(mes), json_attendu=True, max_jetons=1500)
+    return lier_mes_images(lier_biblio(lire_preparation(r, {b["nom"] for b in blocs}, avec_images, avec_videos,
+                                                        {e["id"] for e in pixel}, {p["nom"] for p in plans}, avec_3d), biblio), mes)
 
 
 def modele(params, complexite, choix="auto"):
@@ -317,7 +378,7 @@ def prix(prep, modele_id, params=None, tours=2):
     relecture = tours * (0.03 + PRIX_ECRIRE.get(modele_id, 0.12) * 0.8)
     g = modele_guide(params or {})
     p3 = sum(GV.prix_guide(g, x["duree"]) + PRIX_SCENE for x in prep.get("plans3d") or []) if g else 0.0
-    out = {"dessins": PRIX_IMAGE * len(prep.get("images") or []), "videos": pv, "plans3d": p3, "ecrire": ecrire,
+    out = {"dessins": PRIX_IMAGE * len([i for i in prep.get("images") or [] if not i.get("telle")]), "videos": pv, "plans3d": p3, "ecrire": ecrire,
            "relecture": relecture}
     out["total"] = sum(out.values())
     return out
@@ -361,17 +422,34 @@ def retirer_vert(source, sortie):
 def dessiner(params, img, dossier, style=""):
     """Un dessin de la préproduction : PNG transparent dans `dossier`. Renvoie {chemin, largeur, hauteur}."""
     from . import ia
+    sortie = os.path.join(dossier, f"img_{img['id']}.png")
+    if img.get("telle") and os.path.exists(img.get("chemin_fourni") or ""):   # 1.4.93 : mon image, telle quelle (gratuit)
+        from PySide6.QtGui import QImage
+        q = QImage(img["chemin_fourni"])
+        if q.isNull():
+            raise ValueError(_("Image illisible : {c}", c=img["chemin_fourni"]))
+        if max(q.width(), q.height()) > 2048:
+            from PySide6.QtCore import Qt
+            q = q.scaled(2048, 2048, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        q.save(sortie)
+        return {"chemin": sortie, "largeur": q.width(), "hauteur": q.height()}
     brut = os.path.join(dossier, f"dessin_{img['id']}_brut.png")
     if img.get("fiche") and os.path.exists(img["fiche"]):      # 1.4.89 : dessiné d'après sa fiche de la bibliothèque
-        consigne = (consigne_dessin(img, style) + " It is EXACTLY the " + ("person" if img.get("genre_biblio") != "objet" else "object")
-                    + " of the reference sheet: same face, hair, body and clothes (or same shape and colours), shown once, full "
-                    "body, in the style asked.")
-        octets = ia.generer_image_refs(params, consigne, [img["fiche"]], legendes=[f"sheet of {img.get('nom_biblio', img['id'])}"])
+        if img.get("modele_fourni"):                            # 1.4.93 : mon image modèle, redessinée au style
+            consigne = (consigne_dessin(img, style) + " Redraw EXACTLY the subject of the reference image (same shape, colours, "
+                        "markings, logos and text on it), alone, in the style asked.")
+            legende = f"model image {img['id']}"
+        else:
+            consigne = (consigne_dessin(img, style) + " It is EXACTLY the " + ("person" if img.get("genre_biblio") != "objet"
+                                                                                else "object")
+                        + " of the reference sheet: same face, hair, body and clothes (or same shape and colours), shown once, "
+                        "full body, in the style asked.")
+            legende = f"sheet of {img.get('nom_biblio', img['id'])}"
+        octets = ia.generer_image_refs(params, consigne, [img["fiche"]], legendes=[legende])
     else:
         octets = ia.generer_image(params, consigne_dessin(img, style))
     with open(brut, "wb") as f:
         f.write(octets)
-    sortie = os.path.join(dossier, f"img_{img['id']}.png")
     w, h = retirer_vert(brut, sortie)
     return {"chemin": sortie, "largeur": w, "hauteur": h}
 

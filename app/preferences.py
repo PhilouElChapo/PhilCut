@@ -791,6 +791,12 @@ class DialoguePreferences(QDialog):
                 self.motion_pro_video.addItem(m["nom"], m["id"])
         self.motion_pro_video.setCurrentIndex(max(0, self.motion_pro_video.findData(self.params.get("motion_pro_video") or "")))
         f.addRow(_("Effets vidéo faits par"), self.motion_pro_video)
+        self.motion_pro_guide = QComboBox()                  # 1.4.93 : qui suit le brouillon 3D
+        self.motion_pro_guide.addItem(_("Le plus fidèle disponible"), "")
+        for m in _GV.guides(self.params):
+            self.motion_pro_guide.addItem(m["nom"], m["id"])
+        self.motion_pro_guide.setCurrentIndex(max(0, self.motion_pro_guide.findData(self.params.get("motion_pro_guide") or "")))
+        f.addRow(_("Plan 3D guidé fait par"), self.motion_pro_guide)
         self.remotion_licence = QCheckBox(_("J'ai droit à la licence gratuite de Remotion (ou j'ai une licence entreprise)"))
         self.remotion_licence.setToolTip(_("Gratuite pour un particulier, une structure de 3 personnes au plus ou une association ; "
                                            "au-delà, licence entreprise Remotion obligatoire"))
@@ -1402,6 +1408,7 @@ class DialoguePreferences(QDialog):
             p["motion_pro_tours"] = self.motion_pro_tours.value()
             p["motion_pro_modele"] = self.motion_pro_modele.currentData()
             p["motion_pro_video"] = self.motion_pro_video.currentData()
+            p["motion_pro_guide"] = self.motion_pro_guide.currentData()
             p["motion_libre_caler"] = self.motion_libre_caler.isChecked()
             p["remotion_licence"] = self.remotion_licence.isChecked()
             p["pantin_style"] = self.pantin_style.currentData()

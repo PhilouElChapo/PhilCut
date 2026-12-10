@@ -11826,5 +11826,22 @@
  "Personnage de votre bibliothèque : l'accord a été donné quand il y a été gardé.": "Character from your library: consent was given when it was saved there.",
  "Un de mes pantins déjà faits…": "One of my existing puppets…",
  "✕ « {n} » n'a pas d'image de fiche.": "✕ “{n}” has no sheet image.",
- "Le script du brouillon 3D manque dans cette version de PhilCut ({c}) : mettez PhilCut à jour.": "The 3D draft script is missing from this version of PhilCut ({c}): update PhilCut."
+ "Le script du brouillon 3D manque dans cette version de PhilCut ({c}) : mettez PhilCut à jour.": "The 3D draft script is missing from this version of PhilCut ({c}): update PhilCut.",
+ "+ Mon image…": "+ My image…",
+ "Effets vidéo par": "Video effects by",
+ "Le plus fidèle disponible": "The most faithful available",
+ "Mes images posées telles quelles (gratuit) : {l}.": "My images placed as they are (free): {l}.",
+ "Modèle à redessiner au style de l'animation : environ {p} $": "Model to redraw in the animation style: about ${p}",
+ "Mon image": "My image",
+ "Mon image : {n}": "My image: {n}",
+ "Plan 3D guidé fait par": "Guided 3D shot made by",
+ "Plan 3D par": "3D shot by",
+ "Redessinées d'après mes images : {l}.": "Redrawn from my images: {l}.",
+ "Rôle de l'image :": "Role of the image:",
+ "Telle quelle (logo, écusson, photo) : gratuit": "As it is (logo, badge, photo): free",
+ "Un logo, une livrée, la photo d'un objet : posée telle quelle, ou redessinée au style de l'animation. Double-clic sur une image : change son rôle.": "A logo, a livery, a photo of an object: placed as it is, or redrawn in the animation style. Double-click an image: changes its role.",
+ "modèle à redessiner": "model to redraw",
+ "telle quelle": "as it is",
+ "{n} (environ {p} $ les 5 s)": "{n} (about ${p} per 5 s)",
+ "✓ « {n} » : écrivez son nom dans la description pour dire où elle sert (sinon l'IA choisit).": "✓ “{n}”: write its name in the description to say where it goes (otherwise the AI chooses)."
 }

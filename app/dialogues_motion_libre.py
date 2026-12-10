@@ -9,7 +9,7 @@ import time
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
                                QScrollArea,
-                               QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QVBoxLayout, QWidget)
+                               QListWidget, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QVBoxLayout, QWidget)
 
 from . import motion as M, motion_libre as ML
 from .langue import _
@@ -49,8 +49,21 @@ class DialogueMotionLibre(QDialog):
                              "et dans un plan 3D guidé, un mannequin joue ses gestes puis sa fiche l'habille"))
         b_perso.clicked.connect(self.citer_biblio)
         hperso.addWidget(b_perso)
+        b_img = QPushButton(_("+ Mon image…"))                              # 1.4.93
+        b_img.setToolTip(_("Un logo, une livrée, la photo d'un objet : posée telle quelle, ou redessinée au style de "
+                           "l'animation. Double-clic sur une image : change son rôle."))
+        b_img.clicked.connect(self.ajouter_mon_image)
+        hperso.addWidget(b_img)
+        self.b_retirer_image = QPushButton(_("Retirer l'image"))
+        self.b_retirer_image.clicked.connect(self.retirer_mon_image)
+        hperso.addWidget(self.b_retirer_image)
         hperso.addStretch(1)
         gauche.addLayout(hperso)
+        self.liste_images = QListWidget()
+        self.liste_images.setFixedHeight(64)
+        self.liste_images.itemDoubleClicked.connect(self.changer_role_image)
+        gauche.addWidget(self.liste_images)
+        self._mes_images = []
         f = QFormLayout()
         self.format = QComboBox()
         L, H = ed.projet.taille
@@ -216,6 +229,8 @@ class DialogueMotionLibre(QDialog):
         self.anim = anim or None
         if anim:
             self.description.setPlainText(anim.get("description", ""))
+        self._mes_images = list((anim or {}).get("mes_images") or [])
+        self._montrer_mes_images()
         self.resize(1000, 700)
         self._moteur_change()
         from . import en_cours as EC                 # 1.2.1 : gardée à chaque changement (code, dessins, vidéos déjà payés)
@@ -264,6 +279,30 @@ class DialogueMotionLibre(QDialog):
         gl.addWidget(self.pro_blocs, 2, 0, 1, 2)
         gl.addWidget(self.pro_3d, 3, 0, 1, 2)
         gl.addWidget(self.pro_guide, 6, 0, 1, 2)
+        # 1.4.93 (Philippe, 10/12 23 h 56 : « tu laisses choisir l'IA pour la vidéo aussi ») : qui filme quoi, avec le prix
+        from . import generateurs_video as GV
+        self.pro_video_par = QComboBox()
+        self.pro_video_par.addItem(_("Le premier disponible"), "")
+        for m in GV.disponibles(p):
+            if not m.get("references") and not m.get("image_seule") and "360p" not in m.get("id", ""):
+                self.pro_video_par.addItem(_("{n} (environ {p} $ les 5 s)", n=m["nom"], p=_prix(GV.prix(m, 5, False))), m["id"])
+        self.pro_video_par.setCurrentIndex(max(0, self.pro_video_par.findData(p.get("motion_pro_video") or "")))
+        self.pro_video_par.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.pro_video_par.setMinimumContentsLength(18)
+        self.pro_guide_par = QComboBox()
+        self.pro_guide_par.addItem(_("Le plus fidèle disponible"), "")
+        for m in GV.guides(p):
+            self.pro_guide_par.addItem(_("{n} (environ {p} $ les 5 s)", n=m["nom"], p=_prix(GV.prix_guide(m, 5))), m["id"])
+        self.pro_guide_par.setCurrentIndex(max(0, self.pro_guide_par.findData(p.get("motion_pro_guide") or "")))
+        self.pro_guide_par.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.pro_guide_par.setMinimumContentsLength(18)
+        for r, (lib, cb, cle) in enumerate(((_("Effets vidéo par"), self.pro_video_par, "motion_pro_video"),
+                                            (_("Plan 3D par"), self.pro_guide_par, "motion_pro_guide"))):
+            hx = QHBoxLayout()
+            hx.addWidget(QLabel(lib))
+            hx.addWidget(cb, 1)
+            gl.addLayout(hx, 7 + r, 0, 1, 2)
+            cb.currentIndexChanged.connect(lambda _i, c=cle, w=cb: self.params.__setitem__(c, w.currentData() or ""))
         hr = QHBoxLayout()
         hr.addWidget(QLabel(_("Relectures")))
         self.pro_tours = QSpinBox()
@@ -354,6 +393,7 @@ class DialogueMotionLibre(QDialog):
         a["transparent"] = self.transparent.isChecked()
         a["moteur_libre"] = self.moteur_choisi()
         a["bruitages"] = self.bruitages.isChecked()
+        a["mes_images"] = [dict(m) for m in self._mes_images]
         if self.duree.value() > 0:
             a["duree"], a["duree_imposee"] = float(self.duree.value()), True
         else:
@@ -565,6 +605,7 @@ class DialogueMotionLibre(QDialog):
 
         a["pose"] = float(self.ed.timeline.position) if self.caler.isChecked() else None
         a["bruitages"] = self.bruitages.isChecked()
+        a["mes_images"] = [dict(m) for m in self._mes_images]
         if not pro:
             def travail(t):
                 t.avancer(0.03, _("Musique du film : temps forts…") if self.caler.isChecked() else "")
@@ -615,7 +656,13 @@ class DialogueMotionLibre(QDialog):
             lignes.append(_("Plans tout prêts (Video ShotCraft) : {l}.", l=", ".join(prep["plans"])))
         if prep["images"]:
             lignes.append(_("Dessins ({p} $) : {l}.", p=_prix(prix["dessins"]), l=", ".join(x["id"] for x in prep["images"])))
-            fiches = [x["nom_biblio"] for x in prep["images"] if x.get("nom_biblio")]
+            fiches = [x["nom_biblio"] for x in prep["images"] if x.get("nom_biblio") and not x.get("modele_fourni")]
+            telles = [x["id"] for x in prep["images"] if x.get("telle")]
+            modeles = [x["id"] for x in prep["images"] if x.get("modele_fourni")]
+            if telles:                                           # 1.4.93
+                lignes.append(_("Mes images posées telles quelles (gratuit) : {l}.", l=", ".join(telles)))
+            if modeles:
+                lignes.append(_("Redessinées d'après mes images : {l}.", l=", ".join(modeles)))
             if fiches:                                           # 1.4.89
                 lignes.append(_("Dessinés d'après leur fiche de ma bibliothèque (même visage, même tenue) : {l}.",
                                 l=", ".join(fiches)))
@@ -668,7 +715,8 @@ class DialogueMotionLibre(QDialog):
                 t.avancer(0.02 + 0.25 * k / max(1, n), _("Dessin « {i} » (Gemini)…", i=img["id"]))
                 try:
                     res["images"][img["id"]] = dict(MP.dessiner(params, img, dossier), en=img["en"],
-                                                     **{k: img[k] for k in ("fiche", "nom_biblio", "genre_biblio") if k in img})
+                                                     **{k: img[k] for k in ("fiche", "nom_biblio", "genre_biblio", "telle")
+                                                        if k in img})
                 except Exception as err:      # noqa: BLE001 : sans ce dessin plutôt que sans animation
                     ratees.append(_("dessin « {i} » : {e}", i=img["id"], e=texte_erreur(err)[:120]))
                 if t.arret_demande():
@@ -721,7 +769,8 @@ class DialogueMotionLibre(QDialog):
                 t.avancer(0.02 + 0.3 * k / max(1, len(prep["images"])), _("Dessin « {i} » (Gemini)…", i=img["id"]))
                 try:
                     res["images"][img["id"]] = dict(MP.dessiner(params, img, dossier), en=img["en"],
-                                                     **{k: img[k] for k in ("fiche", "nom_biblio", "genre_biblio") if k in img})
+                                                     **{k: img[k] for k in ("fiche", "nom_biblio", "genre_biblio", "telle")
+                                                        if k in img})
                 except Exception as err:      # noqa: BLE001
                     ratees.append(_("dessin « {i} » : {e}", i=img["id"], e=texte_erreur(err)[:120]))
                 if t.arret_demande():
@@ -1017,6 +1066,61 @@ class DialogueMotionLibre(QDialog):
             self.etat.setText(_("✓ Modèle « {n} » gardé : « Reprendre un modèle… » le remet, sans repayer l'IA.", n=x["nom"]))
         return x
 
+    # ------------------------------------------------------------------ 1.4.93 : mes images
+    def _montrer_mes_images(self):
+        self.liste_images.clear()
+        for m in self._mes_images:
+            roles = {"telle": _("telle quelle"), "modele": _("modèle à redessiner")}
+            self.liste_images.addItem(f"{m['id']}  —  {roles.get(m['role'], m['role'])}")
+        self.liste_images.setVisible(bool(self._mes_images))
+        self.b_retirer_image.setVisible(bool(self._mes_images))
+
+    def _role_demande(self, nom, actuel="telle"):
+        from PySide6.QtWidgets import QInputDialog
+        from . import motion_pro as MP
+        choix = [("telle", _("Telle quelle (logo, écusson, photo) : gratuit")),
+                 ("modele", _("Modèle à redessiner au style de l'animation : environ {p} $", p=_prix(MP.PRIX_IMAGE)))]
+        if getattr(self, "_test_role", None):
+            return self._test_role
+        libs = [lib for _k, lib in choix]
+        i = next((k for k, (c, _l) in enumerate(choix) if c == actuel), 0)
+        lib, ok = QInputDialog.getItem(self, _("Mon image : {n}", n=nom), _("Rôle de l'image :"), libs, i, False)
+        return choix[libs.index(lib)][0] if ok else None
+
+    def ajouter_mon_image(self, chemin=None):
+        from . import motion_pro as MP
+        if not chemin:
+            from .widgets import ouvrir_fichier
+            chemin = ouvrir_fichier(self, _("Mon image"), _("Images (*.png *.jpg *.jpeg *.webp *.svg)"), "images", self.params)
+        if not chemin:
+            return None
+        nom = MP.nom_image(os.path.splitext(os.path.basename(chemin))[0])
+        role = self._role_demande(nom)
+        if role is None:
+            return None
+        self._mes_images.append({"id": nom, "chemin": chemin, "role": role})
+        self._mes_images = MP.mes_images_valides(self._mes_images)
+        self._montrer_mes_images()
+        self.etat.setText(_("✓ « {n} » : écrivez son nom dans la description pour dire où elle sert (sinon l'IA choisit).", n=nom))
+        return self._mes_images[-1]
+
+    def retirer_mon_image(self):
+        i = self.liste_images.currentRow()
+        if 0 <= i < len(self._mes_images):
+            del self._mes_images[i]
+            self._montrer_mes_images()
+
+    def changer_role_image(self, item=None):
+        i = self.liste_images.currentRow()
+        if not 0 <= i < len(self._mes_images):
+            return
+        m = self._mes_images[i]
+        role = self._role_demande(m["id"], m["role"])
+        if role:
+            m["role"] = role
+            self._montrer_mes_images()
+            self.liste_images.setCurrentRow(i)
+
     def citer_biblio(self):
         """1.4.89 : un personnage ou un objet de la bibliothèque, ajouté par son nom à la description."""
         from .dialogues_bibliotheque_creations import choisir_entree
@@ -1045,6 +1149,8 @@ class DialogueMotionLibre(QDialog):
         a["charte"] = self.charte.currentData()
         self.anim = a
         self.description.setPlainText(a.get("description", ""))
+        self._mes_images = list(a.get("mes_images") or [])
+        self._montrer_mes_images()
         t = list(a.get("taille") or (1920, 1080))
         i = next((k for k in range(self.format.count()) if list(self.format.itemData(k)) == t), 0)
         self.format.setCurrentIndex(i)

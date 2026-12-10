@@ -11817,5 +11817,22 @@
  "Personnage de votre bibliothèque : l'accord a été donné quand il y a été gardé.": "Personaje de su biblioteca: el consentimiento se dio cuando se guardó allí.",
  "Un de mes pantins déjà faits…": "Una de mis marionetas ya hechas…",
  "✕ « {n} » n'a pas d'image de fiche.": "✕ «{n}» no tiene imagen de ficha.",
- "Le script du brouillon 3D manque dans cette version de PhilCut ({c}) : mettez PhilCut à jour.": "Falta el script del borrador 3D en esta versión de PhilCut ({c}): actualice PhilCut."
+ "Le script du brouillon 3D manque dans cette version de PhilCut ({c}) : mettez PhilCut à jour.": "Falta el script del borrador 3D en esta versión de PhilCut ({c}): actualice PhilCut.",
+ "+ Mon image…": "+ Mi imagen…",
+ "Effets vidéo par": "Efectos de vídeo por",
+ "Le plus fidèle disponible": "El más fiel disponible",
+ "Mes images posées telles quelles (gratuit) : {l}.": "Mis imágenes puestas tal cual (gratis): {l}.",
+ "Modèle à redessiner au style de l'animation : environ {p} $": "Modelo para redibujar al estilo de la animación: unos {p} $",
+ "Mon image": "Mi imagen",
+ "Mon image : {n}": "Mi imagen: {n}",
+ "Plan 3D guidé fait par": "Plano 3D guiado hecho por",
+ "Plan 3D par": "Plano 3D por",
+ "Redessinées d'après mes images : {l}.": "Redibujadas según mis imágenes: {l}.",
+ "Rôle de l'image :": "Papel de la imagen:",
+ "Telle quelle (logo, écusson, photo) : gratuit": "Tal cual (logo, escudo, foto): gratis",
+ "Un logo, une livrée, la photo d'un objet : posée telle quelle, ou redessinée au style de l'animation. Double-clic sur une image : change son rôle.": "Un logo, una librea, la foto de un objeto: puesta tal cual, o redibujada al estilo de la animación. Doble clic en una imagen: cambia su papel.",
+ "modèle à redessiner": "modelo para redibujar",
+ "telle quelle": "tal cual",
+ "{n} (environ {p} $ les 5 s)": "{n} (unos {p} $ por 5 s)",
+ "✓ « {n} » : écrivez son nom dans la description pour dire où elle sert (sinon l'IA choisit).": "✓ «{n}»: escriba su nombre en la descripción para decir dónde va (si no, elige la IA)."
 }

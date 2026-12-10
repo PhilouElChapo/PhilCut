@@ -285,6 +285,68 @@ class Raccord(unittest.TestCase):
         dl.close()
 
 
+class MesImages(unittest.TestCase):
+    """1.4.93 : mes images (telles quelles ou modèles à redessiner), et le choix des IA vidéo dans la fenêtre."""
+    def test_preparer_et_dessiner(self):
+        from app import ia
+        d = tempfile.mkdtemp()
+        logo, piper = png(d, "logo pilotes.png", "red"), png(d, "piper.jpg", "yellow")
+        mes = MP.mes_images_valides([{"id": "logo pilotes", "chemin": logo, "role": "telle"},
+                                     {"chemin": piper, "role": "modele"}, {"chemin": "/absent.png", "role": "telle"}])
+        self.assertEqual([m["id"] for m in mes], ["logo_pilotes", "piper"])
+        vu = {}
+
+        def demander(params, consigne, texte, **k):
+            vu["texte"] = texte
+            return {"complexite": 1, "images": [{"id": "piper", "en": "the plane"}, {"id": "piste", "en": "runway"}]}
+        with mock.patch.object(ia, "demander", demander):
+            prep = MP.preparer({}, {"description": "avion", "mes_images": mes}, True, False)
+        self.assertIn("MY IMAGES", vu["texte"])
+        par = {i["id"]: i for i in prep["images"]}
+        self.assertTrue(par["logo_pilotes"]["telle"])                      # oubliée par l'IA : ajoutée quand même
+        self.assertEqual(par["piper"]["fiche"], piper)
+        self.assertEqual(MP.prix(prep, "claude-sonnet")["dessins"], 2 * MP.PRIX_IMAGE)     # le logo est gratuit
+        with mock.patch.object(ia, "generer_image", side_effect=AssertionError), \
+                mock.patch.object(ia, "generer_image_refs", side_effect=AssertionError):
+            r = MP.dessiner({}, par["logo_pilotes"], d)
+        self.assertEqual((r["largeur"], r["hauteur"]), (80, 120))
+        appel = {}
+        with mock.patch.object(ia, "generer_image_refs", lambda p, c, im, **k: appel.update(c=c, im=im) or open(piper, "rb").read()):
+            MP.dessiner({}, par["piper"], d)
+        self.assertEqual(appel["im"], [piper])
+        self.assertIn("Redraw EXACTLY", appel["c"])
+
+    def test_fenetre(self):
+        from app.fenetre import Fenetre
+        f = Fenetre()
+        f.bienvenue = lambda *a, **k: None
+        ed = f.nouveau_projet("16:9")
+        dl = ed.animation_libre()
+        self.assertFalse(dl.liste_images.isVisible() and dl.liste_images.count())
+        d = tempfile.mkdtemp()
+        dl._test_role = "telle"
+        dl.ajouter_mon_image(png(d, "écusson.png"))
+        dl._test_role = "modele"
+        dl.ajouter_mon_image(png(d, "piper.png"))
+        self.assertEqual(dl.liste_images.count(), 2)
+        a = dl.lire()
+        self.assertEqual([(m["id"], m["role"]) for m in a["mes_images"]], [("ecusson", "telle"), ("piper", "modele")])
+        dl.liste_images.setCurrentRow(0)
+        dl._test_role = "modele"
+        dl.changer_role_image()
+        self.assertEqual(dl.lire()["mes_images"][0]["role"], "modele")
+        dl.retirer_mon_image()
+        self.assertEqual(len(dl.lire()["mes_images"]), 1)
+        dl.appliquer_anim(dict(a))
+        self.assertEqual(dl.liste_images.count(), 2)
+        self.assertGreaterEqual(dl.pro_guide_par.count(), 1)
+        self.assertGreaterEqual(dl.pro_video_par.count(), 1)
+        if dl.pro_guide_par.count() > 1:
+            dl.pro_guide_par.setCurrentIndex(1)
+            self.assertEqual(ed.params["motion_pro_guide"], dl.pro_guide_par.currentData())
+        dl.close()
+
+
 class BlenderPreferences(unittest.TestCase):
     """1.4.90 : Blender se télécharge depuis Préférences › IA locale, dans la file des téléchargements, comme les IA."""
     def test_cocher_telecharger_decocher_retirer(self):

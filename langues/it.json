@@ -11817,5 +11817,22 @@
  "Personnage de votre bibliothèque : l'accord a été donné quand il y a été gardé.": "Personaggio della vostra libreria: il consenso è stato dato quando vi è stato salvato.",
  "Un de mes pantins déjà faits…": "Uno dei miei pupazzi già fatti…",
  "✕ « {n} » n'a pas d'image de fiche.": "✕ «{n}» non ha un'immagine di scheda.",
- "Le script du brouillon 3D manque dans cette version de PhilCut ({c}) : mettez PhilCut à jour.": "Lo script della bozza 3D manca in questa versione di PhilCut ({c}): aggiornate PhilCut."
+ "Le script du brouillon 3D manque dans cette version de PhilCut ({c}) : mettez PhilCut à jour.": "Lo script della bozza 3D manca in questa versione di PhilCut ({c}): aggiornate PhilCut.",
+ "+ Mon image…": "+ La mia immagine…",
+ "Effets vidéo par": "Effetti video da",
+ "Le plus fidèle disponible": "Il più fedele disponibile",
+ "Mes images posées telles quelles (gratuit) : {l}.": "Le mie immagini posate così come sono (gratis): {l}.",
+ "Modèle à redessiner au style de l'animation : environ {p} $": "Modello da ridisegnare nello stile dell'animazione: circa {p} $",
+ "Mon image": "La mia immagine",
+ "Mon image : {n}": "La mia immagine: {n}",
+ "Plan 3D guidé fait par": "Inquadratura 3D guidata fatta da",
+ "Plan 3D par": "Inquadratura 3D da",
+ "Redessinées d'après mes images : {l}.": "Ridisegnate dalle mie immagini: {l}.",
+ "Rôle de l'image :": "Ruolo dell'immagine:",
+ "Telle quelle (logo, écusson, photo) : gratuit": "Così com'è (logo, stemma, foto): gratis",
+ "Un logo, une livrée, la photo d'un objet : posée telle quelle, ou redessinée au style de l'animation. Double-clic sur une image : change son rôle.": "Un logo, una livrea, la foto di un oggetto: posata così com'è, o ridisegnata nello stile dell'animazione. Doppio clic su un'immagine: cambia il suo ruolo.",
+ "modèle à redessiner": "modello da ridisegnare",
+ "telle quelle": "così com'è",
+ "{n} (environ {p} $ les 5 s)": "{n} (circa {p} $ ogni 5 s)",
+ "✓ « {n} » : écrivez son nom dans la description pour dire où elle sert (sinon l'IA choisit).": "✓ «{n}»: scrivete il suo nome nella descrizione per dire dove va (altrimenti sceglie l'IA)."
 }

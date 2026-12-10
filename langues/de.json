@@ -11817,5 +11817,22 @@
  "Personnage de votre bibliothèque : l'accord a été donné quand il y a été gardé.": "Figur aus Ihrer Bibliothek: Das Einverständnis wurde beim Speichern gegeben.",
  "Un de mes pantins déjà faits…": "Eine meiner fertigen Gliederpuppen…",
  "✕ « {n} » n'a pas d'image de fiche.": "✕ „{n}“ hat kein Kartenbild.",
- "Le script du brouillon 3D manque dans cette version de PhilCut ({c}) : mettez PhilCut à jour.": "Das Skript des 3D-Entwurfs fehlt in dieser PhilCut-Version ({c}): PhilCut aktualisieren."
+ "Le script du brouillon 3D manque dans cette version de PhilCut ({c}) : mettez PhilCut à jour.": "Das Skript des 3D-Entwurfs fehlt in dieser PhilCut-Version ({c}): PhilCut aktualisieren.",
+ "+ Mon image…": "+ Mein Bild…",
+ "Effets vidéo par": "Videoeffekte von",
+ "Le plus fidèle disponible": "Das treueste verfügbare",
+ "Mes images posées telles quelles (gratuit) : {l}.": "Meine Bilder unverändert eingesetzt (kostenlos): {l}.",
+ "Modèle à redessiner au style de l'animation : environ {p} $": "Vorlage, im Stil der Animation neu gezeichnet: etwa {p} $",
+ "Mon image": "Mein Bild",
+ "Mon image : {n}": "Mein Bild: {n}",
+ "Plan 3D guidé fait par": "Geführte 3D-Aufnahme gemacht von",
+ "Plan 3D par": "3D-Aufnahme von",
+ "Redessinées d'après mes images : {l}.": "Nach meinen Bildern neu gezeichnet: {l}.",
+ "Rôle de l'image :": "Rolle des Bildes:",
+ "Telle quelle (logo, écusson, photo) : gratuit": "Unverändert (Logo, Abzeichen, Foto): kostenlos",
+ "Un logo, une livrée, la photo d'un objet : posée telle quelle, ou redessinée au style de l'animation. Double-clic sur une image : change son rôle.": "Ein Logo, eine Lackierung, das Foto eines Objekts: unverändert eingesetzt oder im Stil der Animation neu gezeichnet. Doppelklick auf ein Bild: ändert seine Rolle.",
+ "modèle à redessiner": "Vorlage zum Neuzeichnen",
+ "telle quelle": "unverändert",
+ "{n} (environ {p} $ les 5 s)": "{n} (etwa {p} $ pro 5 s)",
+ "✓ « {n} » : écrivez son nom dans la description pour dire où elle sert (sinon l'IA choisit).": "✓ „{n}“: Namen in die Beschreibung schreiben, um zu sagen, wo es hingehört (sonst wählt die KI)."
 }
