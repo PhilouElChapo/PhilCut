@@ -4,7 +4,16 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.87 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.88 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.88 (plan 3D guide dans le motion design IA)
+- Motion design IA (look pro) : nouvelle case « Plan 3D guide (Blender, puis Kling ou Grok) ». Pour un moment difficile a dessiner (un objet qui s'eclate puis se remonte, qui tourne, une camera qui traverse), l'IA prevoit un plan 3D guide :
+  - Blender (logiciel libre, environ 400 Mo, telecharge une fois par PhilCut, avec votre accord) fait un brouillon gris gratuit qui fixe la camera et les gestes, seconde par seconde ;
+  - la fenetre « Brouillon 3D » le montre ; on le corrige en clair (« les ailes s'ecartent plus ») ; ou on s'en passe (le moment est alors dessine) ;
+  - Kling O3 (fal.ai) le suit avec l'aspect de vos dessins ; sinon Grok le rend reel d'apres la consigne ; prix annonce au debut ;
+  - le plan se pose en plein cadre sous l'animation (HyperFrames ou Remotion) ; le sujet dessine arrive a la place exacte ou le plan commence, pour un raccord propre ; titres et etiquettes peuvent passer par-dessus.
+- Un geste anime par le code (un salut) : l'IA fait dessiner le bras a part, pour le faire tourner a l'epaule.
+- Aide › Comment faire… : guide « Un objet qui s'eclate, tourne ou une camera qui traverse, dans une animation ».
 
 ### 1.4.87 (vignettes : styles, medaillon, image par l'IA, vignette animee)
 - Outils › Vignette de la video : cinq nouveaux styles. Sobres : « Elegant », « Minimal », « Cinema », « Ma charte » (l'accent et la police de la charte de vos animations). Charge : « Chaine YouTube » (titre penche, coup de pinceau, cases cochees sur une etiquette).

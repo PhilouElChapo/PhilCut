@@ -124,7 +124,7 @@ class TestPro(unittest.TestCase):
         base = anim_canons(d)
         anc = (MP.preparer, MP.dessiner, MP.source_bloc, MP.modele_video, ML.creer, ML.corriger, ML.verifier_etapes,
                type(dl)._verifier_et_apercu)
-        MP.preparer = lambda p, a, i, v: {"complexite": 3, "blocs": ["confetti"], "images": [{"id": "canon", "en": "cannon"}],
+        MP.preparer = lambda p, a, i, v, g=False: {"complexite": 3, "blocs": ["confetti"], "images": [{"id": "canon", "en": "cannon"}],
                                           "videos": [], "pourquoi": "essai"}
 
         def dessiner(p, img, dossier, style=""):

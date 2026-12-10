@@ -70,6 +70,28 @@ def guides():
 
 def _guides_integres():
     G = [
+        {"id": "brouillon3d", "etat": "ok",                                                               # 1.4.88
+         "titre": _("Un objet qui s'éclate, tourne ou une caméra qui traverse, dans une animation (brouillon 3D)"),
+         "mots": "brouillon 3d blender eclate eclater demonter tourner rotation camera traverse survol kling grok seedance "
+                 "animation libre motion design avion montre objet guide plan",
+         "intro": _("Dans l'animation libre, un moment difficile à dessiner (un avion qui s'éclate en pièces puis se remonte, une "
+                    "montre qui se démonte, une caméra qui fait le tour) devient un « plan 3D guidé » : Blender fait un brouillon "
+                    "gris gratuit qui fixe la caméra et les gestes, vous le regardez et le corrigez, puis votre modèle vidéo "
+                    "(Kling, sinon Grok) le rend réel avec l'aspect de vos dessins. Le reste de l'animation (titres, dessins, "
+                    "effets) se pose par-dessus."),
+         "etapes": [
+             {"texte": _("Fabrique IA › Animation (motion design) › « Motion design IA (look pro)… » : décrivez toute "
+                         "l'animation en phrases, avec ses secondes. « Look pro » : laissez « Plan 3D guidé » coché."),
+              "montrer": {"menu": [_("Fabrique IA"), _("Animation (motion design)"),
+                                   _("Motion design IA (look pro) : décrivez-la, l'IA la construit…")]},
+              "fait": "fenetre:DialogueMotionLibre"},
+             {"texte": _("« Créer » : l'IA découpe l'animation et dit quel moment sera un plan 3D guidé, avec son prix. La "
+                         "première fois, PhilCut propose de télécharger Blender (gratuit, environ 400 Mo).")},
+             {"texte": _("Le brouillon gris s'affiche : regardez la caméra et les mouvements. Pour changer, écrivez-le en clair "
+                         "(« les ailes s'écartent plus ») puis « Corriger ». Ensuite « Ce brouillon me va : fabriquer le plan ».")},
+             {"texte": _("PhilCut fabrique le plan, puis l'IA écrit l'animation autour : le sujet dessiné arrive à la place exacte "
+                         "où commence le plan, pour un raccord propre. Regardez l'aperçu, corrigez par une remarque si besoin.")},
+         ]},
         {"id": "vignette_styles", "etat": "ok",                                                           # 1.4.87
          "titre": _("Faire la vignette de la vidéo, choisir son style et l'animer en intro"),
          "mots": "vignette miniature youtube thumbnail style kit elegant minimal cinema charte titre fleche liste cases cochees "
@@ -1063,7 +1085,7 @@ def libelle_etat(etat):
 
 def chercher(phrase):
     """Les guides qui répondent à une question (« comment retirer la voix »), du plus proche au moins proche."""
-    mots = [m for m in _norm(phrase).replace("'", " ").split() if len(m) > 3 and m not in
+    mots = [m for m in _norm(phrase).replace("'", " ").split() if (len(m) > 3 or (m.isdigit() and len(m) > 1)) and m not in
             ("comment", "faire", "pour", "dans", "avec", "veux", "voudrais", "faut", "est-ce", "quoi", "rush", "rushes")]
     res = []
     for g in guides():

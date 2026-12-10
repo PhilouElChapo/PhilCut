@@ -14,7 +14,7 @@ from .langue import _
 
 VERSIONS = ("5.3.1", "5.3.0", "5.2.0", "5.1.1", "5.0.1")       # la plus récente d'abord ; la première trouvée est prise
 VERSION_MINI = (4, 2)
-TAILLE_MO = 400
+TAILLE_MO = 400                 # 425 Mo pour la 5.3.1 Windows (essai du 10/12)
 MIROIRS = ("https://download.blender.org/release", "https://mirrors.ocf.berkeley.edu/blender/release")
 
 
