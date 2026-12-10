@@ -11810,5 +11810,11 @@
  "Sert au brouillon 3D du motion design IA : la caméra et les gestes d'un plan 3D guidé, rendus gratuitement sur ce poste. Décochez pour le retirer.": "Sirve para el borrador 3D del motion design IA: la cámara y los gestos de un plano 3D guiado, renderizados gratis en este equipo. Desmarque para quitarlo.",
  "Trouvé sur ce poste : {c}. PhilCut s'en sert tel quel.": "Encontrado en este equipo: {c}. PhilCut lo usa tal cual.",
  "Télécharger {n} depuis blender.org dans le dossier de PhilCut (environ {t} Mo).": "Descargar {n} desde blender.org en la carpeta de PhilCut (unos {t} MB).",
- "déjà installé sur ce poste": "ya instalado en este equipo"
+ "déjà installé sur ce poste": "ya instalado en este equipo",
+ "Aucun pantin fait sur ce poste. Pour un personnage de votre bibliothèque : « + Nouveau personnage… › Depuis ma bibliothèque ».": "No hay ninguna marioneta hecha en este equipo. Para un personaje de su biblioteca: «+ Nuevo personaje… › Desde mi biblioteca».",
+ "Depuis ma bibliothèque (sa fiche devient le pantin)…": "Desde mi biblioteca (su ficha se convierte en la marioneta)…",
+ "Nouveau personnage : depuis ma bibliothèque": "Nuevo personaje: desde mi biblioteca",
+ "Personnage de votre bibliothèque : l'accord a été donné quand il y a été gardé.": "Personaje de su biblioteca: el consentimiento se dio cuando se guardó allí.",
+ "Un de mes pantins déjà faits…": "Una de mis marionetas ya hechas…",
+ "✕ « {n} » n'a pas d'image de fiche.": "✕ «{n}» no tiene imagen de ficha."
 }

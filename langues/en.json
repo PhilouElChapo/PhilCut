@@ -11819,5 +11819,11 @@
  "Sert au brouillon 3D du motion design IA : la caméra et les gestes d'un plan 3D guidé, rendus gratuitement sur ce poste. Décochez pour le retirer.": "Used for the 3D draft of AI motion design: the camera and gestures of a guided 3D shot, rendered for free on this computer. Untick to remove it.",
  "Trouvé sur ce poste : {c}. PhilCut s'en sert tel quel.": "Found on this computer: {c}. PhilCut uses it as is.",
  "Télécharger {n} depuis blender.org dans le dossier de PhilCut (environ {t} Mo).": "Download {n} from blender.org into PhilCut's folder (about {t} MB).",
- "déjà installé sur ce poste": "already installed on this computer"
+ "déjà installé sur ce poste": "already installed on this computer",
+ "Aucun pantin fait sur ce poste. Pour un personnage de votre bibliothèque : « + Nouveau personnage… › Depuis ma bibliothèque ».": "No puppet made on this computer. For a character from your library: “+ New character… › From my library”.",
+ "Depuis ma bibliothèque (sa fiche devient le pantin)…": "From my library (its sheet becomes the puppet)…",
+ "Nouveau personnage : depuis ma bibliothèque": "New character: from my library",
+ "Personnage de votre bibliothèque : l'accord a été donné quand il y a été gardé.": "Character from your library: consent was given when it was saved there.",
+ "Un de mes pantins déjà faits…": "One of my existing puppets…",
+ "✕ « {n} » n'a pas d'image de fiche.": "✕ “{n}” has no sheet image."
 }

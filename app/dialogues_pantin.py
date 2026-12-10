@@ -216,6 +216,17 @@ class DialogueCreer(QDialog):
         self.resize(620, 420)
         self._maj()
 
+    def depuis_fiche(self, entree, fiche):
+        """La fiche d'un personnage de la bibliothèque sert de photo de référence (même visage, même tenue)."""
+        self.setWindowTitle(_("Nouveau personnage : depuis ma bibliothèque"))
+        self.chemin_photo.setText(fiche)
+        self.nom.setText(entree.get("nom", "")[:30])
+        if not self.description.text().strip():
+            self.description.setText((entree.get("description") or "")[:200])
+        self.accord.setChecked(True)          # personnage déjà gardé dans ma bibliothèque (accord donné à sa création)
+        self.accord.setToolTip(_("Personnage de votre bibliothèque : l'accord a été donné quand il y a été gardé."))
+        self._maj()
+
     def choisir_photo(self):
         from .widgets import ouvrir_fichier
         f = ouvrir_fichier(self, _("Photo de la personne"), _("Images (*.png *.jpg *.jpeg *.webp)"), "images", self.params)
@@ -338,7 +349,8 @@ class DialoguePantin(QDialog):
         m = QMenu(b)
         m.addAction(_("Créé par l'IA…"), lambda: self.creer(photo=False))
         m.addAction(_("Depuis une photo (personne d'accord)…"), lambda: self.creer(photo=True))
-        m.addAction(_("Un de mes personnages…"), self.ajouter_garde)
+        m.addAction(_("Depuis ma bibliothèque (sa fiche devient le pantin)…"), self.creer_depuis_biblio)     # 1.4.91
+        m.addAction(_("Un de mes pantins déjà faits…"), self.ajouter_garde)
         b.setMenu(m)
         h.addWidget(b)
         self.b_retirer = QPushButton(_("Retirer"))
@@ -688,11 +700,29 @@ class DialoguePantin(QDialog):
         self.aller(t)
 
     # ---------------------------------------------- personnages
-    def creer(self, photo=False):
+    def creer_depuis_biblio(self):
+        """1.4.91 : un personnage de la bibliothèque de créations (sa fiche) devient un pantin : même visage, même tenue."""
+        if self.tache is not None:
+            self.etat.setText(_("Attendez la fin du calcul en cours."))
+            return None
+        from .dialogues_bibliotheque_creations import choisir_entree
+        from . import bibliotheque_creations as BC
+        e = choisir_entree(self, self.params, ("personnage", "musicien"))
+        if e is None:
+            return None
+        fiche = BC.apercu(e)
+        if not fiche or not os.path.exists(fiche):
+            self.etat.setText(_("✕ « {n} » n'a pas d'image de fiche.", n=e.get("nom", "")))
+            return None
+        return self.creer(photo=True, entree=e, fiche=fiche)
+
+    def creer(self, photo=False, entree=None, fiche=None):
         if self.tache is not None:
             self.etat.setText(_("Attendez la fin du calcul en cours."))
             return
         d = DialogueCreer(self, self.params, photo=photo)
+        if entree is not None:
+            d.depuis_fiche(entree, fiche)
         if getattr(self, "_test_creer", None) is not None:
             v = self._test_creer
         else:
@@ -734,7 +764,8 @@ class DialoguePantin(QDialog):
     def ajouter_garde(self):
         liste = P.mes_personnages()
         if not liste:
-            self.etat.setText(_("Aucun personnage gardé sur ce poste : créez-en un d'abord."))
+            self.etat.setText(_("Aucun pantin fait sur ce poste. Pour un personnage de votre bibliothèque : « + Nouveau "
+                                "personnage… › Depuis ma bibliothèque »."))
             return
         from PySide6.QtWidgets import QInputDialog
         noms = [n for _c, n in liste]

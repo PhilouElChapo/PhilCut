@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.90 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.91 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.91 (pantin depuis ma bibliotheque)
+- Personnage anime (pantin) › « + Nouveau personnage… » › « Depuis ma bibliotheque (sa fiche devient le pantin)… » : on choisit un personnage de la bibliotheque de creations (la directrice, le pilote…) ; sa fiche sert d'image de reference, le pantin a le meme visage et la meme tenue (environ 0,09 $, prix affiche avant).
+- L'ancien « Un de mes personnages… » s'appelle « Un de mes pantins deja faits… » : ce sont les pantins deja fabriques, pas la bibliotheque.
 
 ### 1.4.90 (Blender dans les Preferences)
 - Preferences › IA locale : nouveau groupe « Logiciels libres utilises par PhilCut » avec Blender (brouillon 3D, environ 400 Mo). On coche : il se telecharge depuis blender.org dans la file des telechargements, comme les IA (progression, pause, reprise). On decoche : il est retire. Un Blender deja installe a part sur le poste est reconnu et laisse tel quel.

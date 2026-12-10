@@ -11810,5 +11810,11 @@
  "Sert au brouillon 3D du motion design IA : la caméra et les gestes d'un plan 3D guidé, rendus gratuitement sur ce poste. Décochez pour le retirer.": "Für den 3D-Entwurf des KI-Motion-Designs: Kamera und Gesten einer geführten 3D-Aufnahme, kostenlos auf diesem Rechner gerendert. Häkchen entfernen, um es zu entfernen.",
  "Trouvé sur ce poste : {c}. PhilCut s'en sert tel quel.": "Auf diesem Rechner gefunden: {c}. PhilCut nutzt es so, wie es ist.",
  "Télécharger {n} depuis blender.org dans le dossier de PhilCut (environ {t} Mo).": "{n} von blender.org in den PhilCut-Ordner herunterladen (etwa {t} MB).",
- "déjà installé sur ce poste": "bereits auf diesem Rechner installiert"
+ "déjà installé sur ce poste": "bereits auf diesem Rechner installiert",
+ "Aucun pantin fait sur ce poste. Pour un personnage de votre bibliothèque : « + Nouveau personnage… › Depuis ma bibliothèque ».": "Auf diesem Rechner gibt es noch keine Gliederpuppe. Für eine Figur aus Ihrer Bibliothek: „+ Neue Figur… › Aus meiner Bibliothek“.",
+ "Depuis ma bibliothèque (sa fiche devient le pantin)…": "Aus meiner Bibliothek (ihre Karte wird zur Gliederpuppe)…",
+ "Nouveau personnage : depuis ma bibliothèque": "Neue Figur: aus meiner Bibliothek",
+ "Personnage de votre bibliothèque : l'accord a été donné quand il y a été gardé.": "Figur aus Ihrer Bibliothek: Das Einverständnis wurde beim Speichern gegeben.",
+ "Un de mes pantins déjà faits…": "Eine meiner fertigen Gliederpuppen…",
+ "✕ « {n} » n'a pas d'image de fiche.": "✕ „{n}“ hat kein Kartenbild."
 }

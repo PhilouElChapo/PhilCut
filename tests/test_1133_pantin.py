@@ -296,5 +296,39 @@ class TestFenetre(unittest.TestCase):
         d.done(0)
 
 
+    def test_depuis_ma_bibliotheque(self):
+        """1.4.91 : un personnage de la bibliothèque (sa fiche) devient un pantin : la fiche sert de photo de référence."""
+        import tempfile
+        from unittest import mock
+        from app.dialogues_pantin import DialoguePantin, DialogueCreer
+        from app import bibliotheque_creations as B, dialogues_bibliotheque_creations as DB
+        from PySide6.QtGui import QImage, QColor
+        dd = tempfile.mkdtemp()
+        fiche = os.path.join(dd, "dir.png")
+        q = QImage(60, 90, QImage.Format_RGB32)
+        q.fill(QColor("gray"))
+        q.save(fiche)
+        B.garder(self.ed.params, "personnage", "Directrice", "tailleur bleu", {"planche": fiche})
+        e = next(x for x in B.lister(self.ed.params, ("personnage",)) if x["nom"] == "Directrice")
+        d = DialoguePantin(self.ed)
+        appel = {}
+        with mock.patch.object(DB, "choisir_entree", lambda *a, **k: e), \
+                mock.patch.object(DialoguePantin, "creer", lambda s, photo=False, entree=None, fiche=None:
+                                  appel.update(photo=photo, entree=entree, fiche=fiche)):
+            d.creer_depuis_biblio()
+        self.assertTrue(appel["photo"])
+        self.assertEqual(appel["entree"]["nom"], "Directrice")
+        self.assertTrue(os.path.exists(appel["fiche"]))
+        c = DialogueCreer(d, d.params, photo=True)
+        c.depuis_fiche(e, appel["fiche"])
+        v = c.valeurs()
+        self.assertEqual((v["nom"], v["photo"]), ("Directrice", appel["fiche"]))
+        self.assertIn("tailleur bleu", v["description"])
+        self.assertTrue(c.ok.isEnabled())
+        d.ajouter_garde() if not __import__("app.pantin", fromlist=["x"]).mes_personnages() else None
+        d._jeter = True
+        d.done(0)
+
+
 if __name__ == "__main__":
     unittest.main()
