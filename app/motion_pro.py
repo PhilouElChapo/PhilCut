@@ -139,16 +139,24 @@ the production. Answer in JSON only:
    text reveals, particles, transitions, counters…); [] if none fits],
  "images": [at most 4 objects, characters or props that must LOOK REAL or detailed (a cannon, an airplane, a gift, a product…),
    drawn once as illustrations: {"id": "short_id", "en": "precise English description of the object alone, its view angle and
-   style", "forme": "carre" | "large" | "haut"}; do not list texts, simple shapes, particles or backgrounds],
+   style", "forme": "carre" | "large" | "haut"}; do not list texts, simple shapes, particles or backgrounds. A character whose
+   gesture is animated by code (a wave, a salute) needs the moving limb as its own image (e.g. "pilot_body" without the right
+   arm, and "pilot_arm"), so the code can rotate it at the shoulder],
  "videos": [at most 2 realistic effects that code cannot draw well (fire, smoke, explosion, water, sparks, lightning…), filmed
    on a pure black background: {"id": "short_id", "en": "precise English description, black background, centered", "duree": 3 to 5}],
+ "plans3d": [at most 1 GUIDED 3D SHOT, only for a moment code cannot do convincingly: an object that turns in 3D, breaks into
+   an exploded view and reassembles, a camera that flies through or around a scene. Allowed: {plans3d}. It is a full-frame shot
+   filmed by a video AI that follows a 3D draft. {"id": "short_id", "en": "precise English description of the shot second by
+   second: subject, each motion with its seconds, camera path, background, style", "duree": 3 to 12, "refs": [ids of the
+   "images" above that define the look of the subject (the airplane drawing…)]}. Draw everything else (the arrival before, the
+   titles after) with code and images; [] if not needed],
  "effets_pixel": [ids of at most 4 PIXEL ART EFFECTS from the PIXEL list below, only if the user asks for pixel art, retro
    game, 8-bit style, or a game-like effect (fire, explosion, magic, weather, pickup, critter, transition) that fits a pixel
    look; [] otherwise],
  "plans": [names of at most 2 SHOTS from the SHOTS list below (tuned motion recipes: camera moves, openings, UI entrances,
    transitions, typography, data…) whose technique would really lift the animation; [] if none fits],
  "pourquoi": "one sentence in {langue}: what you chose and why"}
-Images allowed: {images}. Videos allowed: {videos}.
+Images allowed: {images}. Videos allowed: {videos}. Guided 3D shots allowed: {plans3d}.
 
 LIBRARY (name: description [tags]):
 {catalogue}
@@ -164,7 +172,7 @@ def _slug(t, defaut):
     return s or defaut
 
 
-def lire_preparation(d, noms_blocs, avec_images=True, avec_videos=True, noms_pixel=(), noms_plans=()):
+def lire_preparation(d, noms_blocs, avec_images=True, avec_videos=True, noms_pixel=(), noms_plans=(), avec_3d=False):
     """La préproduction bornée : complexité 1-3, blocs connus, images et vidéos limitées (ids uniques)."""
     d = d if isinstance(d, dict) else {}
     try:
@@ -197,11 +205,26 @@ def lire_preparation(d, noms_blocs, avec_images=True, avec_videos=True, noms_pix
         videos.append({"id": i, "en": str(x["en"]).strip()[:400], "duree": duree})
     pixel = list(dict.fromkeys(x for x in (d.get("effets_pixel") or []) if isinstance(x, str) and x in noms_pixel))[:MAX_PIXEL]
     plans = list(dict.fromkeys(x for x in (d.get("plans") or []) if isinstance(x, str) and x in noms_plans))[:MAX_PLANS]
+    plans3d = []
+    for k, x in enumerate((d.get("plans3d") or []) if avec_3d else []):         # 1.4.88 : un plan guidé par un brouillon 3D
+        if not isinstance(x, dict) or not str(x.get("en", "")).strip():
+            continue
+        i = _slug(x.get("id"), f"plan3d{k + 1}")
+        if i in vus:
+            continue
+        vus.add(i)
+        try:
+            duree = max(3, min(12, int(round(float(x.get("duree") or 5)))))
+        except (TypeError, ValueError):
+            duree = 5
+        refs = [_slug(r, "") for r in (x.get("refs") or []) if isinstance(r, str)]
+        plans3d.append({"id": i, "en": str(x["en"]).strip()[:900], "duree": duree,
+                        "refs": [r for r in refs if r in {im["id"] for im in images}]})
     return {"complexite": cx, "blocs": blocs, "images": images[:MAX_IMAGES], "videos": videos[:MAX_VIDEOS],
-            "pixel": pixel, "plans": plans, "pourquoi": str(d.get("pourquoi") or "").strip()[:400]}
+            "pixel": pixel, "plans": plans, "plans3d": plans3d[:1], "pourquoi": str(d.get("pourquoi") or "").strip()[:400]}
 
 
-def preparer(params, anim, avec_images=True, avec_videos=True):
+def preparer(params, anim, avec_images=True, avec_videos=True, avec_3d=False):
     from . import ia
     from .motion import _langue_ui
     hf = anim.get("moteur_libre", "hyperframes") != "remotion"
@@ -210,11 +233,12 @@ def preparer(params, anim, avec_images=True, avec_videos=True):
     plans = catalogue_plans() if anim.get("avec_plans", True) else []
     consigne = (CONSIGNE_PREPARER.replace("{langue}", _langue_ui()).replace("{catalogue}", catalogue_texte(blocs) or "(none)")
                 .replace("{images}", "yes" if avec_images else "no").replace("{videos}", "yes" if avec_videos else "no")
+                .replace("{plans3d}", "yes" if avec_3d else "no")
                 .replace("{pixel}", ", ".join(f"{e['id']} ({e.get('nom', '')})" for e in pixel) or "(none)")
                 .replace("{plans}", "\n".join(f"{p['nom']} [{p['famille']}]: {p.get('resume', '')[:70]}" for p in plans) or "(none)"))
     r = ia.demander(params, consigne, anim.get("description", ""), json_attendu=True, max_jetons=1500)
     return lire_preparation(r, {b["nom"] for b in blocs}, avec_images, avec_videos, {e["id"] for e in pixel},
-                            {p["nom"] for p in plans})
+                            {p["nom"] for p in plans}, avec_3d)
 
 
 def modele(params, complexite, choix="auto"):
@@ -238,7 +262,10 @@ def prix(prep, modele_id, params=None, tours=2):
     pv = sum(GV.prix(m, v["duree"], False) for v in prep.get("videos") or []) if m else 0.0
     ecrire = PRIX_ECRIRE.get(modele_id, 0.12) + 0.02 * (len(prep.get("blocs") or []) + len(prep.get("plans") or []))
     relecture = tours * (0.03 + PRIX_ECRIRE.get(modele_id, 0.12) * 0.8)
-    out = {"dessins": PRIX_IMAGE * len(prep.get("images") or []), "videos": pv, "ecrire": ecrire, "relecture": relecture}
+    g = modele_guide(params or {})
+    p3 = sum(GV.prix_guide(g, x["duree"]) + PRIX_SCENE for x in prep.get("plans3d") or []) if g else 0.0
+    out = {"dessins": PRIX_IMAGE * len(prep.get("images") or []), "videos": pv, "plans3d": p3, "ecrire": ecrire,
+           "relecture": relecture}
     out["total"] = sum(out.values())
     return out
 
@@ -315,8 +342,78 @@ def filmer(params, vid, dossier, format_="16:9", progression=None, arret=None):
     return {"chemin": sortie, "duree": float(vid["duree"])}
 
 
+# ------------------------------------------------------------------ 1.4.88 : plan guidé par un brouillon 3D
+PRIX_SCENE = 0.06          # la scène écrite par l'IA de texte, puis la consigne seconde par seconde
+
+
+def modele_guide(params):
+    """Le modèle qui suit le brouillon : celui choisi dans les réglages, sinon le plus fidèle dont on a la clef."""
+    from . import generateurs_video as GV
+    dispo = GV.guides(params)
+    voulu = (params or {}).get("motion_pro_guide")
+    return next((m for m in dispo if m["id"] == voulu), dispo[0] if dispo else None)
+
+
+def scene_plan3d(params, plan, taille, dossier, images=None):
+    """La scène du brouillon écrite par l'IA d'après le plan (dessins de référence décrits) ; rien n'est rendu ici."""
+    from . import brouillon3d as B3
+    L, H = taille
+    k = 1280 / max(L, H) if max(L, H) > 1280 else 1.0
+    t = (int(L * k) // 2 * 2, int(H * k) // 2 * 2)
+    if min(t) < 720:                                        # Kling demande 720 px au moins sur le petit côté
+        k2 = 720 / min(t)
+        t = (int(t[0] * k2) // 2 * 2, int(t[1] * k2) // 2 * 2)
+    desc = plan["en"]
+    if images:
+        desc += "\nLook of the subject (for colours and parts): " + "; ".join(f"{i}: {v.get('en', '')}"
+                                                                            for i, v in images.items() if i in plan.get("refs", []))
+    return B3.ecrire(params, desc, t, plan["duree"])
+
+
+def brouillon_plan3d(params, plan, scene, dossier, progression=None, arret=lambda: False):
+    """Le brouillon rendu (gratuit, sur ce poste)."""
+    from . import brouillon3d as B3
+    return B3.fabriquer(scene, os.path.join(dossier, f"brouillon_{plan['id']}.mp4"), params, progression, arret)
+
+
+def filmer_plan3d(params, plan, brouillon, images, dossier, format_="16:9", progression=None, arret=None):
+    """Le plan final, qui suit le brouillon, avec l'aspect des dessins de référence. Renvoie {chemin, duree, role, …}."""
+    from . import brouillon3d as B3, generateurs_video as GV
+    m = modele_guide(params)
+    if m is None:
+        raise ValueError(_("Aucun modèle ne sait suivre un brouillon avec vos clefs : connectez fal.ai (Kling) ou xAI (Grok)."))
+    refs = [images[i] for i in plan.get("refs", []) if i in images]
+    chemins = [r["chemin"] for r in refs if r.get("chemin")]
+    legendes = [f"{i}: {images[i].get('en', '')[:120]}" for i in plan.get("refs", []) if i in images]
+    if m.get("max_images", 0) == 0:
+        legendes = []
+    consigne = B3.consigne_video(params, brouillon["scene"], plan["en"], legendes[: m.get("max_images", 4)])
+    sortie = os.path.join(dossier, f"vid_{plan['id']}.mp4")
+    GV.generer_guide(params, m["id"], brouillon["video"], chemins, consigne, sortie, plan["duree"], format_, progression,
+                     arret or (lambda: False))
+    return {"chemin": sortie, "duree": float(plan["duree"]), "role": "plan", "brouillon": brouillon["video"],
+            "positions": brouillon["positions"], "principal": brouillon["scene"].get("principal"), "consigne": consigne,
+            "modele": m["id"]}
+
+
+def _positions_texte(r, L, H):
+    """Où est le sujet du plan 3D à l'écran, en pixels de l'animation : à sa première image, puis chaque seconde."""
+    from . import brouillon3d as B3
+    pos, p = r.get("positions") or {}, r.get("principal")
+    if not pos or not p:
+        return ""
+    lignes = []
+    d = float(r.get("duree") or 0)
+    for t in [0.0] + [float(s) for s in range(1, int(d) + 1)]:
+        b = B3.position(pos, min(t, d), p)
+        if b:
+            lignes.append(f"  at +{t:g} s: centre ({b[0] * L:.0f}, {b[1] * H:.0f}) px, box {b[2] * L:.0f},{b[3] * H:.0f} to "
+                          f"{b[4] * L:.0f},{b[5] * H:.0f}")
+    return f"  Main subject \"{p}\" in the shot:\n" + "\n".join(lignes) if lignes else ""
+
+
 # ------------------------------------------------------------------ ce que l'écriture reçoit
-def consigne_ressources(lib, moteur="hyperframes"):
+def consigne_ressources(lib, moteur="hyperframes", taille=(1920, 1080)):
     """Le paragraphe ajouté à la consigne d'écriture : blocs (code à adapter), dessins (IMG.id), plans vidéo (===VIDEOS===)."""
     morceaux = []
     res = lib.get("ressources") or {}
@@ -328,7 +425,18 @@ def consigne_ressources(lib, moteur="hyperframes"):
             "ILLUSTRATIONS ALREADY DRAWN FOR YOU (transparent PNG, use them instead of drawing these objects in SVG; give each a "
             f"width in u and keep its proportions; animate them like any element). Access: {acces}, e.g. {balise}.\n" +
             "\n".join(f"- {k}: {v['en']} ({v.get('largeur', '?')}×{v.get('hauteur', '?')} px)" for k, v in imgs.items()))
-    vids = res.get("videos") or {}
+    vids = {k: v for k, v in (res.get("videos") or {}).items() if v.get("role") != "plan"}
+    plans3d = {k: v for k, v in (res.get("videos") or {}).items() if v.get("role") == "plan"}
+    if plans3d:
+        L, H = taille
+        morceaux.append(
+            "FULL-FRAME GUIDED 3D SHOTS ALREADY FILMED (a video AI rendered them from a 3D draft; they fill the whole frame and "
+            "lie UNDER your elements). Place each one in the ===VIDEOS=== section with a line \"id start_seconds duration_seconds\" "
+            "(no position: full frame). While a shot plays: draw NO opaque full-frame background or scenery (it would hide the "
+            "shot); you may draw labels, arrows or titles over it. Make the cut seamless: just before the shot starts, your drawn "
+            "version of the subject must be at the same place and size as the subject in the shot's first frame (positions "
+            "below); a short white flash or a quick zoom at the cut is welcome.\n" +
+            "\n".join(f"- {k}: {v.get('en', '')} ({v['duree']:g} s)\n" + _positions_texte(v, L, H) for k, v in plans3d.items()))
     if vids:
         morceaux.append(
             "REALISTIC VIDEO EFFECTS ALREADY FILMED (black background; PhilCut lays them over your animation in screen mode, the "
@@ -366,7 +474,7 @@ def consigne_ressources(lib, moteur="hyperframes"):
     return ("\n\n" + "\n\n".join(morceaux)) if morceaux else ""
 
 
-def lire_videos(texte, connues, D=None):
+def lire_videos(texte, connues, D=None, plein_cadre=()):
     """Lignes « id début durée cx cy largeur » → [{id, debut, duree, cx, cy, largeur}] (ids connus seulement)."""
     out = []
     for ligne in (texte or "").splitlines():
@@ -381,6 +489,9 @@ def lire_videos(texte, connues, D=None):
         if D:
             debut = min(debut, max(0.0, D - 0.2))
             duree = min(duree, D - debut)
+        if p[0] in plein_cadre:                    # 1.4.88 : plan 3D guidé : plein cadre, sous l'animation
+            out.append({"id": p[0], "debut": round(debut, 3), "duree": round(duree, 3), "role": "plan"})
+            continue
         out.append({"id": p[0], "debut": round(debut, 3), "duree": round(duree, 3),
                     "cx": v[2] if len(v) > 2 else None, "cy": v[3] if len(v) > 3 else None,
                     "largeur": v[4] if len(v) > 4 else None})

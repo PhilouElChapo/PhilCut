@@ -8,7 +8,8 @@ export type Infos = {
   IMG: Record<string, string>;
 };
 
-export type VideoPosee = { fichier: string; debut: number; duree: number; largeur: number; cx: number; cy: number };
+export type VideoPosee = { fichier: string; debut: number; duree: number; largeur: number; cx: number; cy: number;
+  plan?: boolean };
 
 // La fiche passée par PhilCut (--props) : les infos, plus les polices, le logo, les dessins et les plans vidéo copiés dans public/.
 export type FicheLibre = Omit<Infos, "IMG"> & { cadence: number; polices?: [string, string, number][]; logo?: string;

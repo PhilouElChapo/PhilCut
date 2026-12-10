@@ -292,7 +292,8 @@ def consigne(anim):
     trois = moteur_de(anim) != "remotion" and three_dispo() and anim.get("avec_3d", True)
     return modele.format(langue=_langue_ui(), L=L, H=H, format=_format(L, H), duree=f"{anim.get('duree') or 8:g}",
                            dmax=DUREE_MAX, sons=", ".join(f"{k} ({SONS_EN[k]})" for k in _sons_permis()),
-                           musique=musique_consigne(anim)) + consigne_ressources(anim.get("libre") or {}, moteur_de(anim)) + \
+                           musique=musique_consigne(anim)) + consigne_ressources(anim.get("libre") or {}, moteur_de(anim),
+                                                                     tuple(anim.get("taille") or (1920, 1080))) + \
         (CONSIGNE_3D_API if trois else "")
 
 
@@ -400,7 +401,8 @@ def appliquer(anim, s, demande=""):
     vids = ((lib.get("ressources") or {}).get("videos") or {})
     if vids:                                                      # 1.1.16 : les plans vidéo réalistes, posés par l'IA
         from .motion_pro import lire_videos
-        lib["videos_poses"] = lire_videos(s.get("videos", ""), set(vids), DUREE_MAX)
+        lib["videos_poses"] = lire_videos(s.get("videos", ""), set(vids), DUREE_MAX,
+                                          {k for k, v in vids.items() if v.get("role") == "plan"})
     lib["sons_deduits"] = not lib["sons"]
     if not lib["sons"]:
         lib["sons"] = sons_du_plan(lib["plan"])
@@ -423,7 +425,8 @@ def _code(anim):
             "\n".join(f"{a:g}-{b:g} s: {t}" for a, b, t in (lib.get("plan") or [])), "===SONS===",
             "\n".join(f"{t:g} s: {i}" for t, i in (lib.get("sons") or []))]
     if lib.get("videos_poses"):
-        tete += ["===VIDEOS===", "\n".join(f"{v['id']} {v['debut']:g} {v['duree']:g} {v.get('cx') or 0:g} {v.get('cy') or 0:g} "
+        tete += ["===VIDEOS===", "\n".join(f"{v['id']} {v['debut']:g} {v['duree']:g}" if v.get("role") == "plan" else
+                                           f"{v['id']} {v['debut']:g} {v['duree']:g} {v.get('cx') or 0:g} {v.get('cy') or 0:g} "
                                            f"{v.get('largeur') or 0:g}" for v in lib["videos_poses"])]
     if code_de(anim) == "remotion":
         corps = ["===TSX===", lib.get("tsx", "")]
@@ -493,7 +496,7 @@ html, body {{ width: {RL}px; height: {RH}px; overflow: hidden; background: {fond
 <body>
 <div id="racine" data-composition-id="philcut" data-start="0" data-duration="{duree}" data-width="{RL}" data-height="{RH}"
   data-fps="{cadence}">
-  <div id="fond" class="clip" data-start="0" data-duration="{duree}" data-track-index="0"></div>
+  <div id="fond" class="clip" data-start="0" data-duration="{duree}" data-track-index="0"></div>{plans_html}
   <div id="scenes" class="clip" data-start="0" data-duration="{duree}" data-track-index="1">{html}</div>{videos_html}
 </div>
 <script>
@@ -540,8 +543,9 @@ tl.seek(0);
 """
 
 
-def _videos_html(anim, k, L, H, duree):
-    """1.1.16 : les plans vidéo réalistes posés par l'IA : de vrais clips HyperFrames, en mode écran (le noir disparaît)."""
+def _videos_html(anim, k, L, H, duree, plein_cadre=False):
+    """1.1.16 : les plans vidéo réalistes posés par l'IA : de vrais clips HyperFrames, en mode écran (le noir disparaît).
+    1.4.88 : plein_cadre=True : les plans 3D guidés, plein cadre, placés AVANT #scenes (donc dessous)."""
     import html as H_
     lib = anim.get("libre") or {}
     res = (lib.get("ressources") or {}).get("videos") or {}
@@ -549,6 +553,15 @@ def _videos_html(anim, k, L, H, duree):
     for n, v in enumerate(lib.get("videos_poses") or []):
         r = res.get(v["id"])
         if not r or not r.get("src"):
+            continue
+        if (v.get("role") == "plan" or r.get("role") == "plan") != plein_cadre:
+            continue
+        if plein_cadre:
+            d = min(float(v["duree"]), max(0.1, duree - float(v["debut"])))
+            out.append(f'\n  <video id="plan{n}" class="philcut-video" src="{H_.escape(r["src"])}" muted playsinline '
+                       f'data-start="{float(v["debut"]):g}" data-duration="{d:g}" data-track-index="{20 + n}" '
+                       f'style="position:absolute;left:0;top:0;width:{L * k:.1f}px;height:{H * k:.1f}px;object-fit:cover;'
+                       f'pointer-events:none"></video>')
             continue
         larg = float(v.get("largeur") or L)
         haut = larg * 9 / 16 if not r.get("hauteur") else larg * r["hauteur"] / max(1, r.get("largeur") or 1)
@@ -594,7 +607,7 @@ def composition(anim, gsap, polices, logo):
         polices_js=json.dumps({"titre": ch.get("police_titre") or "Poppins", "texte": ch.get("police_texte") or "Poppins"}),
         js=lib.get("js", "").replace("</script", "<\\/script"), logo=js_logo,
         images_js=json.dumps({i: r["src"] for i, r in ((lib.get("ressources") or {}).get("images") or {}).items() if r.get("src")}),
-        videos_html=_videos_html(anim, k, L, H, duree),
+        videos_html=_videos_html(anim, k, L, H, duree), plans_html=_videos_html(anim, k, L, H, duree, True),
         three=('\n<script src="assets/three-philcut.js"></script>' if utilise_3d(anim) else "") +
               ('\n<script src="assets/pixelfx-philcut.js"></script>' if utilise_pixel(anim) else ""))
 

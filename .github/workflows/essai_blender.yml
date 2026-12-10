@@ -1,0 +1,33 @@
+# 1.4.88 : essai réel du brouillon 3D : Blender téléchargé par PhilCut, la montre rendue, les pièces suivies.
+name: Essai brouillon 3D
+
+on:
+  push:
+    paths:
+      - .github/workflows/essai_blender.yml
+      - app/blender.py
+      - app/blender_scene.py
+      - app/brouillon3d.py
+      - outils_dev/essai_blender.py
+  workflow_dispatch:
+
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Outils
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libegl1 libgl1 libxi6 libxrender1 libxkbcommon0 libsm6 libxxf86vm1 libxfixes3
+          pip install -q PySide6 numpy
+      - name: Brouillon 3D
+        run: python outils_dev/essai_blender.py essai_blender
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: essai-blender
+          path: essai_blender/*.png

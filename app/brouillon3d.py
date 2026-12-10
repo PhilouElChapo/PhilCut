@@ -1,0 +1,271 @@
+"""Brouillon 3D (1.4.88) : une scène en formes simples, rendue par Blender, qui fixe la caméra et les gestes d'un plan ;
+le modèle vidéo (Kling, Grok…) la reçoit avec l'image de référence et la « rend réelle ».
+
+Demandes de Philippe (10/12) : méthode Blender puis Seedance vue en vidéo ; « on écrit et Claude améliore » ; Blender
+téléchargé par PhilCut, rien à faire à la main ; Kling ou Grok d'abord.
+
+La scène est une description en données (jamais du code) :
+{"duree": s, "cadence": 24, "taille": [L, H], "fond": "#hex", "sol": true, "couleur_sol": "#hex",
+ "objets": [{"id", "forme": cube|cylindre|sphere|cone|tore|plan|glb, "dims": [x, y, z] (m), "couleur": "#hex",
+             "parent": id|null, "fichier": chemin .glb, "cles": [{"t", "pos": [x, y, z], "rot": [x, y, z] (°), "echelle"}]}],
+ "camera": {"cles": [{"t", "pos": [x, y, z], "vise": [x, y, z], "focale": mm}]},
+ "principal": id de l'objet à suivre (raccords, étiquettes)}
+"""
+import copy
+import json
+import math
+import os
+import re
+import shutil
+import tempfile
+
+from .langue import _
+
+FORMES = ("cube", "cylindre", "sphere", "cone", "tore", "plan", "glb")
+MAX_OBJETS, MAX_CLES, DUREE_MAX = 60, 40, 15.0
+ID = re.compile(r"^[a-z0-9_]{1,24}$")
+
+
+class ErreurScene(ValueError):
+    pass
+
+
+def _nombre(v, mini, maxi, defaut):
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return defaut
+    if math.isnan(x) or math.isinf(x):
+        return defaut
+    return max(mini, min(maxi, x))
+
+
+def _vec(v, defaut, borne=500.0):
+    if not isinstance(v, (list, tuple)) or len(v) != 3:
+        return list(defaut)
+    return [_nombre(x, -borne, borne, d) for x, d in zip(v, defaut)]
+
+
+def _hex(c, defaut):
+    return c if isinstance(c, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", c) else defaut
+
+
+def _slug(t):
+    s = re.sub(r"[^a-z0-9_]", "_", str(t or "").lower())[:24].strip("_")
+    return s or "objet"
+
+
+def valider(scene, dossiers_glb=()):
+    """La scène nettoyée, bornée et sûre (rien d'inconnu ne passe) ; ErreurScene si elle est inutilisable."""
+    if not isinstance(scene, dict):
+        raise ErreurScene(_("Scène illisible."))
+    duree = _nombre(scene.get("duree"), 1.0, DUREE_MAX, 6.0)
+    taille = scene.get("taille") or [1280, 720]
+    try:
+        L, H = int(taille[0]), int(taille[1])
+    except (TypeError, ValueError, IndexError):
+        L, H = 1280, 720
+    L, H = max(320, min(1920, L)) // 2 * 2, max(320, min(1920, H)) // 2 * 2
+    out = {"duree": duree, "cadence": int(_nombre(scene.get("cadence"), 12, 30, 24)), "taille": [L, H],
+           "fond": _hex(scene.get("fond"), "#3c3f44"), "sol": bool(scene.get("sol", True)),
+           "couleur_sol": _hex(scene.get("couleur_sol"), "#5b5f66"), "objets": [], "camera": {"cles": []}}
+    vus = set()
+    for o in (scene.get("objets") or [])[:MAX_OBJETS]:
+        if not isinstance(o, dict):
+            continue
+        i = _slug(o.get("id"))
+        while i in vus:
+            i = (i + "_2")[:24]
+        vus.add(i)
+        forme = o.get("forme") if o.get("forme") in FORMES else "cube"
+        ob = {"id": i, "forme": forme, "dims": [_nombre(x, 0.005, 200, 1) for x in _vec(o.get("dims"), [1, 1, 1])],
+              "couleur": _hex(o.get("couleur"), "#9a9a9a"), "parent": _slug(o["parent"]) if o.get("parent") else None,
+              "cles": []}
+        if forme == "glb":
+            f = str(o.get("fichier") or "")
+            reel = os.path.realpath(f) if f else ""
+            permis = [os.path.realpath(d) for d in dossiers_glb if d]
+            if not (reel.lower().endswith(".glb") and os.path.isfile(reel)
+                    and any(reel.startswith(d + os.sep) for d in permis)):
+                ob["forme"] = "cube"                        # un fichier inconnu n'est jamais ouvert
+            else:
+                ob["fichier"] = reel
+        for c in sorted([c for c in (o.get("cles") or []) if isinstance(c, dict)],
+                        key=lambda c: _nombre(c.get("t"), 0, duree, 0))[:MAX_CLES]:
+            k = {"t": round(_nombre(c.get("t"), 0, duree, 0), 3)}
+            if "pos" in c:
+                k["pos"] = _vec(c["pos"], [0, 0, 0])
+            if "rot" in c:
+                k["rot"] = _vec(c["rot"], [0, 0, 0], 3600)
+            if "echelle" in c:
+                k["echelle"] = _nombre(c["echelle"], 0.01, 50, 1)
+            ob["cles"].append(k)
+        if not ob["cles"]:
+            ob["cles"] = [{"t": 0.0, "pos": [0, 0, 0]}]
+        out["objets"].append(ob)
+    if not out["objets"]:
+        raise ErreurScene(_("La scène n'a aucun objet."))
+    for ob in out["objets"]:
+        if ob["parent"] not in vus or ob["parent"] == ob["id"]:
+            ob["parent"] = None
+    parents = {ob["id"]: ob["parent"] for ob in out["objets"]}
+    for ob in out["objets"]:                                 # pas de boucle de parents
+        vu, p = {ob["id"]}, ob["parent"]
+        while p:
+            if p in vu:
+                ob["parent"] = None
+                break
+            vu.add(p)
+            p = parents.get(p)
+    cam = (scene.get("camera") or {}).get("cles") or []
+    for c in sorted([c for c in cam if isinstance(c, dict)], key=lambda c: _nombre(c.get("t"), 0, duree, 0))[:MAX_CLES]:
+        out["camera"]["cles"].append({"t": round(_nombre(c.get("t"), 0, duree, 0), 3), "pos": _vec(c.get("pos"), [6, -8, 3]),
+                                      "vise": _vec(c.get("vise"), [0, 0, 0.5]),
+                                      "focale": _nombre(c.get("focale"), 12, 200, 35)})
+    if not out["camera"]["cles"]:
+        out["camera"]["cles"] = [{"t": 0.0, "pos": [6, -8, 3], "vise": [0, 0, 0.5], "focale": 35}]
+    p = _slug(scene.get("principal")) if scene.get("principal") else ""
+    out["principal"] = p if p in vus else out["objets"][0]["id"]
+    return out
+
+
+# ------------------------------------------------------------------ l'IA écrit et corrige la scène
+CONSIGNE_SCENE = """You build a rough 3D DRAFT ("brouillon") of one video shot in simple shapes, to lock the camera move and the
+gestures before a video AI renders it for real. Answer with ONE JSON object only (no code, no comments):
+{"duree": seconds (1 to 15), "cadence": 24, "taille": [W, H], "fond": "#hex", "sol": true|false, "couleur_sol": "#hex",
+ "principal": "id of the main object",
+ "objets": [{"id": "short_snake_case", "forme": "cube"|"cylindre"|"sphere"|"cone"|"tore"|"plan"{glb}, "dims": [x, y, z] metres
+   (full size, cylinders and cones stand along z), "couleur": "#hex", "parent": "id" or null (a child follows its parent; its
+   keys are then relative to the parent), "cles": [{"t": seconds, "pos": [x, y, z], "rot": [x, y, z] degrees, "echelle": 1}]}],
+ "camera": {"cles": [{"t": seconds, "pos": [x, y, z], "vise": [x, y, z] (point looked at), "focale": mm (35 normal, 85 tight)}]}}
+Rules: metres, z up, ground at z = 0. Build each object from several named parts (an airplane: fuselage, wings, tail, propeller,
+wheels; a watch: glass, bezel, screen, case, buttons, battery, back, strap; a person: head, torso, arms (upper/lower), legs)
+with distinct flat colours, so each part reads clearly. Keys interpolate smoothly; give a key at each change of motion, at t = 0
+and at the end. For an exploded view, move the parts apart along clear axes, hold, then bring them back if asked. For a gesture,
+parent the forearm to the upper arm and rotate it. Keep the main subject inside the frame all the time; the camera never goes
+through objects unless asked. Size {W}×{H}, {duree} seconds unless the description says otherwise."""
+
+
+def _consigne(L, H, duree, glb):
+    return (CONSIGNE_SCENE.replace("{glb}", '|"glb" (only for the library objects below)' if glb else "")
+            .replace("{W}", str(L)).replace("{H}", str(H)).replace("{duree}", f"{duree:g}"))
+
+
+def _bibliotheque(objets_glb):
+    if not objets_glb:
+        return ""
+    return ("\n\nLIBRARY OBJECTS you may place with forme \"glb\" and their \"fichier\" (they are already modelled; dims are the "
+            "size to give them):\n" + "\n".join(f"- {n}: fichier \"{f}\"" for n, f in objets_glb.items()))
+
+
+def ameliorer(params, texte, langue="fr"):
+    """« On écrit, Claude améliore » : la description reprise, plus précise sur la caméra, les durées et les gestes."""
+    from . import ia
+    consignes = ("Tu améliores la description d'un plan vidéo pour qu'un brouillon 3D puisse être construit : qui ou quoi est "
+                 "dans l'image, chaque mouvement avec ses secondes, la caméra (où elle est, ce qu'elle vise, comment elle bouge), "
+                 "la durée totale. Garde l'idée et le ton de l'auteur, n'invente pas d'histoire. Réponds par le texte amélioré "
+                 f"seulement, en {'français' if langue == 'fr' else langue}.")
+    return ia.demander(params, consignes, texte, max_jetons=1200)
+
+
+def ecrire(params, description, taille=(1280, 720), duree=6.0, objets_glb=None, dossiers_glb=()):
+    """La scène écrite par l'IA de texte d'après la description (vérifiée)."""
+    from . import ia
+    L, H = taille
+    r = ia.demander(params, _consigne(L, H, duree, bool(objets_glb)) + _bibliotheque(objets_glb), description,
+                    json_attendu=True, max_jetons=6000)
+    return valider(r, dossiers_glb)
+
+
+def corriger(params, scene, remarque, objets_glb=None, dossiers_glb=()):
+    """La scène corrigée d'après une remarque en clair (« la caméra sort par le hublot »)."""
+    from . import ia
+    L, H = scene["taille"]
+    texte = ("CURRENT SCENE:\n" + json.dumps(scene, ensure_ascii=False) + "\n\nCHANGE ASKED BY THE USER (keep everything else):\n"
+             + remarque)
+    r = ia.demander(params, _consigne(L, H, scene["duree"], bool(objets_glb)) + _bibliotheque(objets_glb), texte,
+                    json_attendu=True, max_jetons=6000)
+    return valider(r, dossiers_glb)
+
+
+# ------------------------------------------------------------------ rendu
+def fabriquer(scene, sortie, params=None, progression=None, arret=lambda: False):
+    """Le brouillon en MP4 (sans son) ; renvoie {video, positions, premiere, derniere} (images PNG de début et de fin)."""
+    from . import blender, moteur
+    scene = valider(scene, [os.path.dirname(o["fichier"]) for o in scene.get("objets", []) if o.get("fichier")])
+    d = tempfile.mkdtemp(prefix="brouillon3d-")
+    with open(os.path.join(d, "scene.json"), "w", encoding="utf-8") as f:
+        json.dump(scene, f)
+    blender.rendre(os.path.join(d, "scene.json"), d, params, progression, arret)
+    images = sorted(x for x in os.listdir(d) if x.startswith("img_") and x.endswith(".png"))
+    if not images:
+        raise RuntimeError(_("Blender n'a rendu aucune image."))
+    moteur.lancer(["-y", "-v", "error", "-framerate", str(scene["cadence"]), "-i", os.path.join(d, "img_%04d.png"),
+                   "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", sortie])
+    base = os.path.splitext(sortie)[0]
+    shutil.copy2(os.path.join(d, images[0]), base + "_premiere.png")
+    shutil.copy2(os.path.join(d, images[-1]), base + "_derniere.png")
+    with open(os.path.join(d, "positions.json"), encoding="utf-8") as f:
+        pos = json.load(f)
+    with open(base + "_positions.json", "w", encoding="utf-8") as f:
+        json.dump(pos, f)
+    with open(base + "_scene.json", "w", encoding="utf-8") as f:
+        json.dump(scene, f, ensure_ascii=False)
+    shutil.rmtree(d, ignore_errors=True)
+    return {"video": sortie, "positions": pos, "premiere": base + "_premiere.png", "derniere": base + "_derniere.png",
+            "scene": scene}
+
+
+def position(positions, t, objet):
+    """[cx, cy, x0, y0, x1, y1] (0 à 1) de l'objet à l'instant t du brouillon, ou None."""
+    imgs = positions.get("images") or []
+    if not imgs:
+        return None
+    k = max(0, min(len(imgs) - 1, int(round(t * float(positions.get("cadence") or 24)))))
+    return imgs[k].get(objet)
+
+
+# ------------------------------------------------------------------ consigne du modèle vidéo
+CONSIGNE_VIDEO = """You write the prompt for a video AI that receives @Video1 (a rough grey 3D draft made of simple shapes) and the
+reference images {images}. The final shot must follow @Video1 EXACTLY for camera path, framing, timing and motion of every part,
+second by second, while the look (shapes, materials, colours, style) comes from the reference images and the description.
+Write ONE English prompt: first the roles ("@Video1 controls only the camera path and the motion; @Image1 is …; do not copy the
+grey colours or the plain shapes of @Video1"), then the shot second by second ("0-2 s: …"), then the style. No text or logo in
+the image. Answer with the prompt only."""
+
+
+def consigne_video(params, scene, description, legendes):
+    """La consigne du modèle vidéo, seconde par seconde, d'après la scène du brouillon (que l'IA lit, comme une vidéo)."""
+    from . import ia
+    roles = ", ".join(f"@Image{i + 1} ({l})" for i, l in enumerate(legendes)) or "(none)"
+    texte = ("DESCRIPTION: " + description + "\n\nDRAFT SCENE (what @Video1 shows, positions in metres, times in seconds):\n"
+             + json.dumps(scene, ensure_ascii=False))
+    return ia.demander(params, CONSIGNE_VIDEO.replace("{images}", roles), texte, max_jetons=1500).strip()
+
+
+def exemple_montre():
+    """Une montre qui se démonte en couches (l'exemple de la méthode) : sert d'essai, sans IA."""
+    pieces = [("verre", "cylindre", [1.9, 1.9, 0.06], "#cfe8ff", 0.42), ("lunette", "tore", [2.2, 2.2, 0.22], "#8d8f93", 0.36),
+              ("ecran", "cylindre", [1.8, 1.8, 0.05], "#203040", 0.30), ("boitier", "cylindre", [2.1, 2.1, 0.32], "#a8aaae", 0.16),
+              ("carte", "cylindre", [1.7, 1.7, 0.05], "#1f8a3a", 0.08), ("batterie", "cylindre", [1.4, 1.4, 0.12], "#d0d0d0", 0.0),
+              ("fond", "cylindre", [2.0, 2.0, 0.08], "#55585e", -0.08)]
+    objets = []
+    for n, (i, f, d, c, z) in enumerate(pieces):
+        ecart = (len(pieces) / 2 - n) * 0.4
+        objets.append({"id": i, "forme": f, "dims": d, "couleur": c,
+                       "cles": [{"t": 0, "pos": [0, 0, 1 + z]}, {"t": 2, "pos": [0, 0, 1 + z]},
+                                {"t": 4.5, "pos": [0, 0, 1 + z + ecart]}, {"t": 6, "pos": [0, 0, 1 + z + ecart]}]})
+    objets.append({"id": "bouton", "forme": "cylindre", "dims": [0.18, 0.18, 0.25], "couleur": "#ff7a1a", "parent": "boitier",
+                   "cles": [{"t": 0, "pos": [1.12, 0, 0], "rot": [0, 90, 0]}]})
+    objets.append({"id": "bracelet", "forme": "cube", "dims": [1.0, 4.4, 0.08], "couleur": "#e9e4d8",
+                   "cles": [{"t": 0, "pos": [0, 0, 0.92]}, {"t": 2, "pos": [0, 0, 0.92]}, {"t": 4.5, "pos": [0, 0, 0.92 - 1.9]},
+                            {"t": 8, "pos": [0, 0, 0.92 - 1.9]}]})
+    cam = [{"t": round(t, 2), "pos": [7 * math.cos(math.radians(-90 + 45 * t / 8)), 7 * math.sin(math.radians(-90 + 45 * t / 8)),
+                                       1 + 7 * math.tan(math.radians(25))], "vise": [0, 0, 1.2], "focale": 30}
+           for t in (0, 2, 4, 6, 8)]
+    return valider({"duree": 8, "cadence": 24, "taille": [1280, 720], "fond": "#4a4d52", "sol": False, "objets": objets,
+                    "camera": {"cles": cam}, "principal": "boitier"})
+
+
+def copie(scene):
+    return copy.deepcopy(scene)

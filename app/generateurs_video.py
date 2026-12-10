@@ -1097,3 +1097,62 @@ def generer(params, ident, consigne, sortie, duree=5, format_="16:9", image=None
     except Exception:      # noqa: BLE001 : le compte est un plus
         pass
     return r
+
+
+# ------------------------------------------------------------------ 1.4.88 : plan guidé par un brouillon 3D
+# Modèles qui suivent une vidéo de référence (le brouillon Blender) et prennent des images de référence (l'aspect). A part
+# des autres listes : ils ne savent pas partir d'un texte seul. Philippe (10/12) : Kling ou Grok d'abord, Seedance ensuite.
+# Prix indicatifs relevés le 10/12/2026 (corrigés par le catalogue en ligne) ; chacun passe un essai réel avant d'être conseillé.
+GUIDES = [
+    {"id": "kling-o3-guide", "fournisseur": "fal", "nom": "Kling O3 : suit le brouillon et les images (fal)",
+     "modele": "fal-ai/kling-video/o3/pro/video-to-video/reference", "prix_s": 0.224, "durees": list(range(3, 16)),
+     "max_images": 4, "formats": ["16:9", "9:16", "1:1"],
+     "note": _("le plus fidèle : la caméra du brouillon, l'aspect des images ; prix indicatif")},
+    {"id": "grok-guide", "fournisseur": "xai", "nom": "Grok : rend le brouillon réel (xAI)", "prix_s": PRIX_RETOUCHE_S,
+     "durees": list(range(1, 16)), "max_images": 0,
+     "note": _("moins cher ; sans image de référence, l'aspect tient par la consigne seulement")},
+]
+
+
+def guides(params=None):
+    """Les modèles « plan guidé » utilisables avec les clefs de ce poste, le plus fidèle d'abord."""
+    en_ligne = {m["id"]: m for m in _catalogue_en_ligne() if m.get("guide")} if params is not None else {}
+    out = [dict(m, **en_ligne.get(m["id"], {})) for m in GUIDES]
+    return [m for m in out if clef(params, m["fournisseur"])] if params is not None else out
+
+
+def guide(ident, params=None):
+    return next((m for m in guides(None) if m["id"] == ident), None)
+
+
+def prix_guide(m, duree):
+    return round(float(m.get("prix_s") or 0) * max(1.0, float(duree)), 2)
+
+
+def generer_guide(params, ident, brouillon, images, consigne, sortie, duree, format_="16:9", progression=None,
+                  arret=lambda: False):
+    """Le plan final : il suit le brouillon (caméra, gestes) avec l'aspect des images de référence."""
+    m = guide(ident)
+    if m is None:
+        raise ErreurGenerateur(_("Modèle inconnu : {m}", m=ident))
+    cle = clef(params, m["fournisseur"])
+    if not cle:
+        raise ErreurGenerateur(_("Il faut la clef de {f} : Préférences › IA › Connecter une IA.",
+                                 f=FOURNISSEURS[m["fournisseur"]]["nom"]))
+    if m["fournisseur"] == "xai":
+        return retoucher_xai(params, brouillon, consigne, sortie, progression, arret)
+    av = progression_souple(progression)
+    av and av(0.02, _("Envoi du brouillon à fal.ai…"))
+    corps = {"prompt": consigne, "video_url": televerser(cle, brouillon), "keep_audio": False,
+             "duration": str(int(max(m["durees"][0], min(m["durees"][-1], round(float(duree))))))}
+    if format_ in (m.get("formats") or []):
+        corps["aspect_ratio"] = format_
+    refs = [i for i in (images or []) if i and os.path.exists(i)][: int(m.get("max_images", 4))]
+    if refs:
+        av and av(0.05, _("Envoi des images de référence…"))
+        corps["image_urls"] = [televerser(cle, i) for i in refs]
+    r = demande_fal(cle, m["modele"], corps, progression, arret, attente=900.0)
+    url = ((r or {}).get("video") or {}).get("url")
+    if not url:
+        raise ErreurGenerateur(_("Réponse inattendue de fal.ai : {r}", r=str(r)[:200]))
+    return telecharger(url, sortie)

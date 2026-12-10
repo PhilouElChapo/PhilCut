@@ -245,11 +245,17 @@ class DialogueMotionLibre(QDialog):
                                  "rebondit, s'effondre), lueur, grain, flou, et 244 effets pixel art (pixelfx) ; gratuits, "
                                  "calculés sur ce poste ; l'IA s'en sert quand la description le demande"))
         self.pro_3d.setChecked(bool(p.get("motion_pro_3d", True)))
+        self.pro_guide = QCheckBox(_("Plan 3D guidé (Blender, puis Kling ou Grok)"))      # 1.4.88
+        self.pro_guide.setToolTip(_("Pour un objet qui tourne ou s'éclate, une caméra qui traverse : un brouillon 3D gratuit fait "
+                                    "par Blender, que vous regardez et corrigez, puis votre modèle vidéo le rend réel avec "
+                                    "l'aspect des dessins ; le prix est demandé"))
+        self.pro_guide.setChecked(bool(p.get("motion_pro_guide_actif", True)))
         # 1.3.9 (Philippe, 26/11 23h57 : « Recharger… » coupé) : une case par ligne, la colonne ne s'élargit plus
         gl.addWidget(self.pro_dessins, 0, 0, 1, 2)
         gl.addWidget(self.pro_videos, 1, 0, 1, 2)
         gl.addWidget(self.pro_blocs, 2, 0, 1, 2)
         gl.addWidget(self.pro_3d, 3, 0, 1, 2)
+        gl.addWidget(self.pro_guide, 6, 0, 1, 2)
         hr = QHBoxLayout()
         hr.addWidget(QLabel(_("Relectures")))
         self.pro_tours = QSpinBox()
@@ -269,7 +275,8 @@ class DialogueMotionLibre(QDialog):
         hm.addWidget(self.pro_modele, 1)
         gl.addLayout(hm, 5, 0, 1, 2)
         for w, cle in ((self.pro_dessins, "motion_pro_dessins"), (self.pro_videos, "motion_pro_videos"),
-                       (self.pro_blocs, "motion_pro_blocs"), (self.pro_3d, "motion_pro_3d")):
+                       (self.pro_blocs, "motion_pro_blocs"), (self.pro_3d, "motion_pro_3d"),
+                       (self.pro_guide, "motion_pro_guide_actif")):
             w.toggled.connect(lambda v, c=cle: self.params.__setitem__(c, bool(v)))
         self.pro_tours.valueChanged.connect(lambda v: self.params.__setitem__("motion_pro_tours", int(v)))
         self.pro_modele.currentIndexChanged.connect(lambda _i: self.params.__setitem__("motion_pro_modele",
@@ -563,6 +570,7 @@ class DialogueMotionLibre(QDialog):
         from . import ia
         dessins = dessins and bool(ia.nettoyer_clef(self.params.get("clef_gemini", "")))
         videos = videos and MP.modele_video(self.params) is not None
+        guide = self.pro_guide.isChecked() and MP.modele_guide(self.params) is not None
         params = self.params
 
         a["avec_3d"] = a["avec_pixel"] = self.pro_3d.isChecked()
@@ -571,7 +579,7 @@ class DialogueMotionLibre(QDialog):
         def travail(t):
             t.avancer(0.2, _("L'IA prépare : blocs, dessins, effets, complexité…"))
             prep = MP.preparer(params, dict(a, moteur_libre=a["moteur_libre"] if blocs or a["avec_pixel"] else "remotion"),
-                               dessins, videos)
+                               dessins, videos, guide)
             if not blocs:
                 prep["blocs"] = []
             return prep
@@ -595,6 +603,20 @@ class DialogueMotionLibre(QDialog):
             lignes.append(_("Plans tout prêts (Video ShotCraft) : {l}.", l=", ".join(prep["plans"])))
         if prep["images"]:
             lignes.append(_("Dessins ({p} $) : {l}.", p=_prix(prix["dessins"]), l=", ".join(x["id"] for x in prep["images"])))
+        if prep.get("plans3d"):
+            from . import blender
+            g = MP.modele_guide(self.params)
+            lignes.append(_("Plan 3D guidé par {m} ({p} $) : {l} ; le brouillon Blender est gratuit et vous le regardez avant.",
+                            m=(g or {}).get("nom", "?"), p=_prix(prix.get("plans3d", 0)),
+                            l=", ".join(f"{x['id']} ({x['duree']} s)" for x in prep["plans3d"])))
+            if not blender.trouver(self.params):
+                if getattr(self, "_test_oui", False) or QMessageBox.question(
+                        self, self.windowTitle(), _("Le plan 3D guidé a besoin de Blender (logiciel libre, environ {t} Mo, "
+                                                    "téléchargé une fois depuis blender.org dans le dossier de PhilCut). Le "
+                                                    "télécharger ?", t=blender.TAILLE_MO)) != QMessageBox.Yes:
+                    prep["plans3d"] = []
+                    prix = MP.prix(prep, modele, self.params, tours)
+                    lignes[-1] = _("Plan 3D guidé : abandonné (sans Blender) ; ce moment sera fait en dessins.")
         if prep["videos"]:
             m = MP.modele_video(self.params)
             lignes.append(_("Effets vidéo par {m} ({p} $) : {l}.", m=(m or {}).get("nom", "?"), p=_prix(prix["videos"]),
@@ -611,6 +633,10 @@ class DialogueMotionLibre(QDialog):
         os.makedirs(dossier, exist_ok=True)
         format_ = "9:16" if a["taille"][1] > a["taille"][0] else ("1:1" if a["taille"][0] == a["taille"][1] else "16:9")
         a["pro"] = {"prep": prep, "famille": fam, "modele": modele, "relectures": []}
+
+        if prep.get("plans3d"):                                  # 1.4.88 : en deux temps, le brouillon est montré entre les deux
+            self._deux_temps(a, prep, params, params_m, dossier, format_, modele)
+            return
 
         def travail(t):
             res = {"images": {}, "videos": {}, "blocs": {}, "pixel": {}, "plans": {}}
@@ -660,6 +686,92 @@ class DialogueMotionLibre(QDialog):
             b = ML.creer(params_m, a)
             return self._relire(t, b, params, params_m, self.pro_tours.value())
         self._lancer(travail, _("Motion design IA : fabrication"), self._fin_ia)
+
+    # ------------------------------------------------------------------ 1.4.88 : plan 3D guidé, en deux temps
+    def _deux_temps(self, a, prep, params, params_m, dossier, format_, modele):
+        """1er temps : dessins, Blender si besoin, scène et brouillon ; on regarde et corrige le brouillon ; 2e temps : le plan
+        guidé, les effets, les blocs, l'écriture et les relectures."""
+        from . import blender, motion_pro as MP
+
+        def temps1(t):
+            res = {"images": {}, "videos": {}, "blocs": {}, "pixel": {}, "plans": {}}
+            ratees = []
+            infos = {e["id"]: e for e in MP.catalogue_pixel()}
+            for i in prep.get("pixel") or []:
+                if i in infos:
+                    res["pixel"][i] = infos[i]
+            for k, img in enumerate(prep["images"]):
+                t.avancer(0.02 + 0.3 * k / max(1, len(prep["images"])), _("Dessin « {i} » (Gemini)…", i=img["id"]))
+                try:
+                    res["images"][img["id"]] = dict(MP.dessiner(params, img, dossier), en=img["en"])
+                except Exception as err:      # noqa: BLE001
+                    ratees.append(_("dessin « {i} » : {e}", i=img["id"], e=texte_erreur(err)[:120]))
+                if t.arret_demande():
+                    return None
+            if not blender.trouver(params):
+                blender.installer(lambda f, txt="": t.avancer(0.35 + 0.3 * f, txt), t.arret_demande)
+            brouillons = {}
+            for plan in prep["plans3d"]:
+                t.avancer(0.7, _("L'IA construit la scène du brouillon 3D « {i} »…", i=plan["id"]))
+                scene = MP.scene_plan3d(params, plan, a["taille"], dossier, res["images"])
+                brouillons[plan["id"]] = MP.brouillon_plan3d(params, plan, scene, dossier,
+                                                             lambda f, txt="": t.avancer(0.75 + 0.24 * f, txt), t.arret_demande)
+            return res, ratees, brouillons
+
+        def fin1(r, e):
+            if e or not r:
+                self._fin_ia(r, e)
+                return
+            res, ratees, brouillons = r
+            from .dialogues_brouillon3d import DialogueBrouillon3D
+            for plan in list(prep["plans3d"]):
+                d = DialogueBrouillon3D(self, params, brouillons[plan["id"]], plan["en"], MP.modele_guide(params),
+                                        plan["duree"], dossier)
+                if d.exec() != QDialog.Accepted:
+                    prep["plans3d"].remove(plan)
+                    ratees.append(_("plan 3D « {i} » : laissé de côté, fait en dessins", i=plan["id"]))
+                    continue
+                brouillons[plan["id"]] = d.brouillon
+                plan["en"] = d.description()
+            self.etat.setText(_("Brouillon validé : fabrication du plan, puis écriture de l'animation…"))
+            self._lancer(lambda t: temps2(t, res, ratees, brouillons), _("Motion design IA : fabrication"), self._fin_ia)
+
+        def temps2(t, res, ratees, brouillons):
+            for k, plan in enumerate(prep["plans3d"]):
+                t.avancer(0.02, _("Plan 3D « {i} » : le modèle vidéo suit le brouillon (une à cinq minutes)…", i=plan["id"]))
+                try:
+                    res["videos"][plan["id"]] = dict(MP.filmer_plan3d(params, plan, brouillons[plan["id"]], res["images"], dossier,
+                                                                      format_, arret=t.arret_demande), en=plan["en"])
+                except Exception as err:      # noqa: BLE001 : sans ce plan, l'IA le fera en dessins
+                    ratees.append(_("plan 3D « {i} » : {e}", i=plan["id"], e=texte_erreur(err)[:160]))
+                if t.arret_demande():
+                    return None
+            for vid in prep["videos"]:
+                t.avancer(0.12, _("Effet vidéo « {i} » (une à trois minutes)…", i=vid["id"]))
+                try:
+                    res["videos"][vid["id"]] = dict(MP.filmer(params, vid, dossier, format_, arret=t.arret_demande), en=vid["en"])
+                except Exception as err:      # noqa: BLE001
+                    ratees.append(_("effet « {i} » : {e}", i=vid["id"], e=texte_erreur(err)[:120]))
+                if t.arret_demande():
+                    return None
+            for nom in prep["blocs"]:
+                try:
+                    res["blocs"][nom] = MP.source_bloc(nom)
+                except Exception as err:      # noqa: BLE001
+                    ratees.append(_("bloc « {i} » : {e}", i=nom, e=texte_erreur(err)[:120]))
+            for nom in prep.get("plans") or []:
+                try:
+                    res["plans"][nom] = MP.source_plan(nom, avec_demo=a.get("moteur_libre") == "remotion")
+                except Exception as err:      # noqa: BLE001
+                    ratees.append(_("plan « {i} » : {e}", i=nom, e=texte_erreur(err)[:120]))
+            a["libre"] = {"ressources": res}
+            a["pro"]["ratees"] = ratees
+            self._caler_musique(a)
+            t.avancer(0.3, _("{m} écrit l'animation (une à trois minutes)…", m=MP.nom_modele(modele)))
+            b = ML.creer(params_m, a)
+            return self._relire(t, b, params, params_m, self.pro_tours.value())
+
+        self._lancer(temps1, _("Motion design IA : dessins et brouillon 3D"), fin1)
 
     def _relire(self, t, b, params, params_m, tours):
         """1.1.16 : l'IA regarde son rendu (une image par étape) et fait corriger ce qui ne se voit pas, `tours` fois au plus ;

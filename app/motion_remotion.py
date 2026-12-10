@@ -207,8 +207,10 @@ def preparer_libre(anim, racine=None):
         nom = os.path.basename(r["chemin"])
         shutil.copy2(r["chemin"], os.path.join(pub, nom))
         larg = float(v.get("largeur") or L)
-        m["VID"].append({"fichier": nom, "debut": float(v["debut"]), "duree": float(v["duree"]), "largeur": larg,
-                         "cx": float(v.get("cx") or L / 2), "cy": float(v.get("cy") or H / 2)})
+        plan = v.get("role") == "plan" or r.get("role") == "plan"          # 1.4.88 : plan 3D guidé, plein cadre, dessous
+        m["VID"].append({"fichier": nom, "debut": float(v["debut"]), "duree": float(v["duree"]), "largeur": L if plan else larg,
+                         "cx": L / 2 if plan else float(v.get("cx") or L / 2), "cy": H / 2 if plan else float(v.get("cy") or H / 2),
+                         "plan": plan})
     return {"A": m}
 
 

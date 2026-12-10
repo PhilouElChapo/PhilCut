@@ -24,8 +24,14 @@ export const Libre: React.FC<{ A: FicheLibre }> = ({ A }) => {
   return (
     <AbsoluteFill style={{ backgroundColor: A.TRANSPARENT ? "transparent" : A.C.fond, color: A.C.texte, fontFamily: A.F.texte,
       overflow: "hidden" }}>
+      {(A.VID || []).filter((v) => v.plan).map((v, i) => (
+        <Sequence key={"p" + i} from={Math.round(v.debut * A.fps)} durationInFrames={Math.max(1, Math.round(v.duree * A.fps))}>
+          <OffthreadVideo src={staticFile(v.fichier)} muted style={{ position: "absolute", left: 0, top: 0, width: A.W,
+            height: A.H, objectFit: "cover" }} />
+        </Sequence>
+      ))}
       <Animation A={{ ...A, IMG }} />
-      {(A.VID || []).map((v, i) => (
+      {(A.VID || []).filter((v) => !v.plan).map((v, i) => (
         <Sequence key={i} from={Math.round(v.debut * A.fps)} durationInFrames={Math.max(1, Math.round(v.duree * A.fps))}>
           <OffthreadVideo src={staticFile(v.fichier)} muted style={{ position: "absolute", width: v.largeur,
             left: v.cx - v.largeur / 2, top: v.cy - (v.largeur * 9) / 32, mixBlendMode: "screen" }} />
