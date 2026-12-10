@@ -23,6 +23,11 @@ PACKS = {
                                                                          "titres en majuscules sur boîte inclinée, mot surligné. Ils se "
                                                                          "déplacent et tournent avec les images clefs."),
                  "goodies": ["intro_titre", "bandeau_tendance", "fleche", "surligne"]},
+    # 1.4.89 (A2) : les éléments des vignettes, au même style, posables n'importe où dans le film
+    "vignette": {"nom": _("Au style de mes vignettes"), "description": _("Titre à deux couleurs qui rebondit, liste qui se coche, "
+                                                                           "flèche qui se trace, médaillon, coup de pinceau : "
+                                                                           "dans le style choisi (Élégant, Minimal, Cinéma…)."),
+                 "goodies": ["vg_titre", "vg_liste", "vg_fleche", "vg_medaillon", "vg_pinceau"]},
     "perso": {"nom": _("Mes images"), "description": _("Logo, autocollant, photo en PNG transparent : à poser, ou à accrocher à une personne qui bouge."),
               "goodies": ["image"]},
     "maison": {"nom": _("Maison et jardin"), "description": _("Horloge, lune, température, altitude du lieu."), "goodies": ["horloge", "lune", "temperature", "altitude"]},
@@ -44,6 +49,9 @@ GENRES = {
     "date": (_("Date"), "", (0, 0)), "bandeau": (_("Bandeau"), "", (0, 0)), "horloge": (_("Horloge"), "", (0, 0)), "lune": (_("Lune"), "", (0, 0)),
     "temperature": (_("Température"), "°C", (-20, 45)), "image": (_("Image ou logo"), "", (0, 0)),
     "intro_titre": (_("Titre d'ouverture animé"), "", (0, 0)),
+    "vg_titre": (_("Titre à deux couleurs (rebond)"), "", (0, 0)), "vg_liste": (_("Liste qui se coche"), "", (0, 0)),
+    "vg_fleche": (_("Flèche courbe qui se trace"), "", (0, 0)), "vg_medaillon": (_("Médaillon qui s'ouvre"), "", (0, 0)),
+    "vg_pinceau": (_("Coup de pinceau et texte"), "", (0, 0)),
 }
 
 
@@ -125,7 +133,7 @@ def _dessins():
     return goodies_dessins
 
 
-FLUIDES = {"intro_titre", "fleche", "bandeau_tendance"}      # Goodies rendus à la cadence du film (mouvement rapide)
+FLUIDES = {"intro_titre", "fleche", "bandeau_tendance", "vg_titre", "vg_liste", "vg_fleche", "vg_medaillon", "vg_pinceau"}      # Goodies rendus à la cadence du film (mouvement rapide)
 IPS_GOODIES = 15                # images par seconde des Goodies à l'export (aiguilles fluides, rendu trois fois plus court)
 
 
@@ -178,6 +186,9 @@ def image(g, t, taille, texte_extra=None, cache=None):
                                                      {"accent": opts.get("accent")} if opts.get("accent") else None)
             ctx = cache["intro_ctx"]
             p.drawImage(0, int((taille - ctx.H) / 2), intros.image(ctx, max(0.0, t - float(g["debut"]))))
+        elif genre.startswith("vg_"):                       # au style des vignettes (1.4.89)
+            from . import goodies_vignette
+            goodies_vignette.dessiner(p, g, t, taille, cache)
         elif genre in ("carte_trajet", "mini_carte", "manche_air"):
             from . import aviation
             aviation.dessiner(p, g, t, taille, cache)

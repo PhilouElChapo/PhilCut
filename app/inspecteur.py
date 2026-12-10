@@ -175,9 +175,12 @@ class Inspecteur(QWidget):
         from . import autocollants as AC
         if genre.startswith("lottie:"):
             return self._options_element(g, gr, f)
-        if genre != "fleche" and genre != "image":
+        if genre not in ("fleche", "image", "vg_fleche", "vg_medaillon"):
             te = QLineEdit(str(opts.get("texte") or ""))
-            te.setPlaceholderText(_("Texte") if genre != "bandeau_tendance" else _("Texte ; « | » pour passer à la ligne"))
+            te.setPlaceholderText({"bandeau_tendance": _("Texte ; « | » pour passer à la ligne"),
+                                   "vg_titre": _("Mots en couleur entre astérisques : 3 erreurs *à éviter*"),
+                                   "vg_liste": _("Une virgule entre les lignes ; OK ou NON à la fin : Isolation OK, Fenêtre NON")}
+                                  .get(genre, _("Texte")))
             te.textChanged.connect(lambda v: self._changer(lambda: opts.__setitem__("texte", v), reconstruire=False))
             f.addRow(_("Texte"), te)
         if genre == "intro_titre":
@@ -199,7 +202,28 @@ class Inspecteur(QWidget):
             cs.setCurrentIndex(max(0, cs.findData(opts.get("style") or ("droite" if genre == "fleche" else "incline"))))
             cs.currentIndexChanged.connect(lambda _i: self._changer(lambda: opts.__setitem__("style", cs.currentData()), reconstruire=False))
             f.addRow(_("Style"), cs)
-        if genre in ("polaroid", "image"):
+        if genre.startswith("vg_"):                          # 1.4.89 : au style des vignettes
+            from . import goodies_vignette as GVI
+            ck = QComboBox()
+            for k, lib in GVI.kits():
+                ck.addItem(lib, k)
+            ck.setCurrentIndex(max(0, ck.findData(opts.get("kit") or "elegant")))
+            ck.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            ck.setMinimumContentsLength(18)
+
+            def kit_choisi(_i):
+                self.ed.params["goodies_vignette_kit"] = ck.currentData()
+                self._changer(lambda: opts.__setitem__("kit", ck.currentData()), reconstruire=False)
+                self.montrer_goodie(g)
+            ck.currentIndexChanged.connect(kit_choisi)
+            f.addRow(_("Style"), ck)
+            if genre == "vg_fleche":
+                mi2 = QCheckBox(_("Dans l'autre sens"))
+                mi2.setChecked(bool(opts.get("miroir")))
+                mi2.toggled.connect(lambda v: (self._changer(lambda: opts.__setitem__("miroir", v), reconstruire=False),
+                                               self.montrer_goodie(g)))
+                f.addRow(mi2)
+        if genre in ("polaroid", "image", "vg_medaillon"):
             bi = QPushButton(os.path.basename(opts.get("chemin") or "") or _("Choisir une photo…"))
             bi.setStyleSheet("text-align:left;padding:3px 8px")
 
@@ -240,6 +264,9 @@ class Inspecteur(QWidget):
                                                                 self.montrer_goodie(g)))
                 hl.addWidget(pb)
             f.addRow(titre, w)
+        if genre.startswith("vg_") and genre != "vg_medaillon":
+            from . import goodies_vignette as GVI
+            bouton_couleur("couleur", GVI.palette(opts)["accent"], _("Couleur d'accent"))
         if genre in ("post_it", "fleche", "bandeau_tendance", "surligne"):
             bouton_couleur("couleur", {"post_it": "#ffe066", "fleche": "#ff3b30", "bandeau_tendance": "#ff8c1a", "surligne": "#ffe14d"}[genre],
                            _("Couleur") if genre != "bandeau_tendance" else _("Couleur de la boîte"))
@@ -1255,7 +1282,7 @@ class Inspecteur(QWidget):
                 st.setCurrentIndex(st.count() - 1)
         st.currentIndexChanged.connect(lambda _i: self._changer(lambda: g.__setitem__("style", st.currentData()), reconstruire=False))
         contenu = str(g.get("genre", "")).startswith("lottie:") or g.get("genre") in ("polaroid", "post_it", "fleche", "image", "immatriculation", "bandeau", "pastille", "prix", "horaires",
-                                     "date", "bandeau_tendance", "surligne", "intro_titre")
+                                     "date", "bandeau_tendance", "surligne", "intro_titre") or str(g.get("genre", "")).startswith("vg_")
         if g.get("genre") in GO.GENRES and GO.GENRES[g["genre"]][1] or illustre:      # instruments : cadran ou HUD
             f.addRow(_("Style d'instrument"), st)
         else:

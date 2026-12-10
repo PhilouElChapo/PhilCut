@@ -43,6 +43,14 @@ class DialogueMotionLibre(QDialog):
                                               "graphique monte en même temps ; à 40, feu d'artifice ; puis l'image part en confettis."))
         self.description.setFixedHeight(100)
         gauche.addWidget(self.description)
+        hperso = QHBoxLayout()
+        b_perso = QPushButton(_("+ Personnage de ma bibliothèque…"))      # 1.4.89
+        b_perso.setToolTip(_("Son nom s'ajoute à la description : il sera dessiné d'après sa fiche (même visage, même tenue), "
+                             "et dans un plan 3D guidé, un mannequin joue ses gestes puis sa fiche l'habille"))
+        b_perso.clicked.connect(self.citer_biblio)
+        hperso.addWidget(b_perso)
+        hperso.addStretch(1)
+        gauche.addLayout(hperso)
         f = QFormLayout()
         self.format = QComboBox()
         L, H = ed.projet.taille
@@ -577,9 +585,13 @@ class DialogueMotionLibre(QDialog):
         a["avec_plans"] = blocs
 
         def travail(t):
+            t.avancer(0.1, _("Ma bibliothèque : personnages et objets nommés…"))
+            biblio = MP.bibliotheque_citee(params, a.get("description", "")) if dessins else []
             t.avancer(0.2, _("L'IA prépare : blocs, dessins, effets, complexité…"))
             prep = MP.preparer(params, dict(a, moteur_libre=a["moteur_libre"] if blocs or a["avec_pixel"] else "remotion"),
-                               dessins, videos, guide)
+                               dessins, videos, guide, biblio) if biblio else \
+                MP.preparer(params, dict(a, moteur_libre=a["moteur_libre"] if blocs or a["avec_pixel"] else "remotion"),
+                            dessins, videos, guide)
             if not blocs:
                 prep["blocs"] = []
             return prep
@@ -603,6 +615,10 @@ class DialogueMotionLibre(QDialog):
             lignes.append(_("Plans tout prêts (Video ShotCraft) : {l}.", l=", ".join(prep["plans"])))
         if prep["images"]:
             lignes.append(_("Dessins ({p} $) : {l}.", p=_prix(prix["dessins"]), l=", ".join(x["id"] for x in prep["images"])))
+            fiches = [x["nom_biblio"] for x in prep["images"] if x.get("nom_biblio")]
+            if fiches:                                           # 1.4.89
+                lignes.append(_("Dessinés d'après leur fiche de ma bibliothèque (même visage, même tenue) : {l}.",
+                                l=", ".join(fiches)))
         if prep.get("plans3d"):
             from . import blender
             g = MP.modele_guide(self.params)
@@ -651,7 +667,8 @@ class DialogueMotionLibre(QDialog):
                 k += 1
                 t.avancer(0.02 + 0.25 * k / max(1, n), _("Dessin « {i} » (Gemini)…", i=img["id"]))
                 try:
-                    res["images"][img["id"]] = dict(MP.dessiner(params, img, dossier), en=img["en"])
+                    res["images"][img["id"]] = dict(MP.dessiner(params, img, dossier), en=img["en"],
+                                                     **{k: img[k] for k in ("fiche", "nom_biblio", "genre_biblio") if k in img})
                 except Exception as err:      # noqa: BLE001 : sans ce dessin plutôt que sans animation
                     ratees.append(_("dessin « {i} » : {e}", i=img["id"], e=texte_erreur(err)[:120]))
                 if t.arret_demande():
@@ -703,7 +720,8 @@ class DialogueMotionLibre(QDialog):
             for k, img in enumerate(prep["images"]):
                 t.avancer(0.02 + 0.3 * k / max(1, len(prep["images"])), _("Dessin « {i} » (Gemini)…", i=img["id"]))
                 try:
-                    res["images"][img["id"]] = dict(MP.dessiner(params, img, dossier), en=img["en"])
+                    res["images"][img["id"]] = dict(MP.dessiner(params, img, dossier), en=img["en"],
+                                                     **{k: img[k] for k in ("fiche", "nom_biblio", "genre_biblio") if k in img})
                 except Exception as err:      # noqa: BLE001
                     ratees.append(_("dessin « {i} » : {e}", i=img["id"], e=texte_erreur(err)[:120]))
                 if t.arret_demande():
@@ -879,16 +897,109 @@ class DialogueMotionLibre(QDialog):
             return
         sortie = M.sortie_pour(a)
 
-        def fin(r, e):
+        def travail(t):
+            r = M.fabriquer(self.params, a, sortie, k, t.avancer, t.arret_demande)
+            coupes = []
+            try:                                         # 1.4.89 : raccord dessin → plan 3D : vérifié ici, gratuit
+                from . import raccord3d as RC
+                coupes = RC.coupures(r, a)
+                if coupes:
+                    t.avancer(0.97, _("Raccord visible : fondu de {d} s posé…", d="0,3"))
+                    RC.fondre(r, [c["t"] for c in coupes])
+            except Exception:       # noqa: BLE001 : le film reste bon sans fondu
+                coupes = []
+            return r, coupes
+
+        def fin(rc, e):
+            r, coupes = rc if isinstance(rc, tuple) else (rc, [])
             if e or not r:
                 self.etat.setText("✕ " + (texte_erreur(e) if e else _("rien n'a été fabriqué")))
                 return
             self.resultat = r
             self.etat.setText(_("✓ Animation fabriquée."))
+            if coupes:
+                self.etat.setText(_("✓ Animation fabriquée ; raccord du plan 3D adouci par un fondu de 0,3 s."))
             if not getattr(self, "_test_oui", False):
                 ResultatAnimation(self.ed, r, a).exec()
-        self._lancer(lambda t: M.fabriquer(self.params, a, sortie, k, t.avancer, t.arret_demande),
-                     _("Animation libre : {m}", m=M.MOTEURS[k]["nom"]), fin)
+            if coupes:
+                self.proposer_raccord(a, r, coupes[0])
+        self._lancer(travail, _("Animation libre : {m}", m=M.MOTEURS[k]["nom"]), fin)
+
+    # ------------------------------------------------------------------ 1.4.89 : raccord dessin → plan 3D
+    def proposer_raccord(self, a, video, coupure, choix=None):
+        """Le fondu est posé ; deux remèdes payants proposés, prix affiché : image de départ imposée, ou tout le passage en
+        3D. choix (essais) : "depart" | "tout3d" | None."""
+        from . import raccord3d as RC
+        p2, p3 = RC.prix_remedes(self.params, a, coupure)
+        if p2 is None:
+            return None
+        if choix is None and not getattr(self, "_test_oui", False):
+            bo = QMessageBox(self)
+            bo.setWindowTitle(_("Raccord du plan 3D"))
+            bo.setText(_("Au passage {s} du plan 3D « {i} » ({t} s), l'image change d'un coup. PhilCut a posé un fondu de 0,3 s "
+                         "(gratuit) : regardez le film. Pour un raccord invisible :",
+                         s=_("vers") if coupure["sens"] == "entree" else _("depuis"), i=coupure["id"], t=f"{coupure['t']:.1f}"))
+            bo.setInformativeText(_("• Refaire le plan en lui imposant l'image de départ (l'image du film à cet instant) : environ "
+                                    "{a} $.\n• Tout ce passage en 3D : le plan commence 4 s plus tôt, l'IA retire les dessins de "
+                                    "ce moment ; vous revoyez le brouillon avant : environ {b} $.", a=_prix(p2), b=_prix(p3)))
+            b2 = bo.addButton(_("Image de départ ({p} $)", p=_prix(p2)), QMessageBox.AcceptRole)
+            b3 = bo.addButton(_("Tout en 3D ({p} $)", p=_prix(p3)), QMessageBox.AcceptRole)
+            bo.addButton(_("Garder avec le fondu"), QMessageBox.RejectRole)
+            bo.exec()
+            choix = "depart" if bo.clickedButton() is b2 else "tout3d" if bo.clickedButton() is b3 else None
+        if choix == "depart":
+            return self._raccord_depart(a, video, coupure)
+        if choix == "tout3d":
+            return self._raccord_tout3d(a, coupure)
+        return None
+
+    def _format(self, a):
+        return "9:16" if a["taille"][1] > a["taille"][0] else ("1:1" if a["taille"][0] == a["taille"][1] else "16:9")
+
+    def _raccord_depart(self, a, video, coupure):
+        from . import raccord3d as RC
+        dossier = os.path.dirname(a["libre"]["ressources"]["videos"][coupure["id"]]["chemin"])
+
+        def travail(t):
+            t.avancer(0.05, _("Plan 3D « {i} » refait avec l'image de départ (une à cinq minutes)…", i=coupure["id"]))
+            RC.refaire_avec_depart(self.params, a, coupure, video, dossier, self._format(a), arret=t.arret_demande)
+            return self._verifier_et_apercu(t, a)
+        self._lancer(travail, _("Raccord : image de départ"), self._fin_ia)
+        return "depart"
+
+    def _raccord_tout3d(self, a, coupure):
+        from . import raccord3d as RC, motion_pro as MP
+        recul = min(4.0, coupure["t"])
+
+        def temps1(t):
+            t.avancer(0.1, _("L'IA agrandit la scène du brouillon 3D…"))
+            return RC.scene_tout_3d(self.params, a, coupure, recul, lambda f, txt="": t.avancer(0.2 + 0.75 * f, txt),
+                                    t.arret_demande)
+
+        def fin1(brouillon, e):
+            if e or not brouillon:
+                self._fin_ia(None, e)
+                return
+            from .dialogues_brouillon3d import DialogueBrouillon3D
+            r = a["libre"]["ressources"]["videos"][coupure["id"]]
+            d = DialogueBrouillon3D(self, self.params, brouillon, r.get("en", ""), MP.modele_guide(self.params),
+                                    float(r.get("duree") or 5) + recul, os.path.dirname(brouillon["video"]))
+            if not getattr(self, "_test_oui", False) and d.exec() != QDialog.Accepted:
+                self.etat.setText(_("Rien n'a changé : le fondu reste en place."))
+                return
+            pro = a.get("pro") or {}
+            params_m = MP.params_modele(self.params, pro.get("famille", "claude"), pro.get("modele", "")) if pro.get("modele") \
+                else self.params
+
+            def temps2(t):
+                t.avancer(0.05, _("Plan 3D « {i} » agrandi (une à cinq minutes)…", i=coupure["id"]))
+                remarque = RC.filmer_tout_3d(self.params, a, coupure, recul, d.brouillon, d.description(), self._format(a),
+                                             arret=t.arret_demande)
+                t.avancer(0.6, _("L'IA retire les dessins de ce moment…"))
+                return self._verifier_et_apercu(t, ML.corriger(params_m, a, remarque))
+            self._lancer(temps2, _("Raccord : tout en 3D"), self._fin_ia)
+        self._lancer(temps1, _("Raccord : brouillon agrandi"), fin1)
+        return "tout3d"
 
     # ------------------------------------------------------------------ modèles (1.1.3)
     def garder_modele(self):
@@ -905,6 +1016,19 @@ class DialogueMotionLibre(QDialog):
         if x:
             self.etat.setText(_("✓ Modèle « {n} » gardé : « Reprendre un modèle… » le remet, sans repayer l'IA.", n=x["nom"]))
         return x
+
+    def citer_biblio(self):
+        """1.4.89 : un personnage ou un objet de la bibliothèque, ajouté par son nom à la description."""
+        from .dialogues_bibliotheque_creations import choisir_entree
+        from . import motion_pro as MP
+        e = choisir_entree(self, self.params, MP.GENRES_BIBLIO)
+        if e is None:
+            return None
+        self.description.moveCursor(self.description.textCursor().MoveOperation.End)
+        texte = self.description.toPlainText()
+        self.description.insertPlainText(("" if not texte or texte.endswith((" ", "\n")) else " ") + e["nom"])
+        self.etat.setText(_("✓ « {n} » : dessiné d'après sa fiche à la construction.", n=e["nom"]))
+        return e
 
     def reprendre_modele(self):
         from .dialogues_bibliotheque_creations import choisir_entree

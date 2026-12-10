@@ -506,7 +506,7 @@ def _liste(p, elements, kit, pal, boite, style):
         if etat == "non":
             p.drawLine(QPointF(rc.left() + d * 0.3, rc.top() + d * 0.3), QPointF(rc.right() - d * 0.3, rc.bottom() - d * 0.3))
             p.drawLine(QPointF(rc.right() - d * 0.3, rc.top() + d * 0.3), QPointF(rc.left() + d * 0.3, rc.bottom() - d * 0.3))
-        elif etat == "ok" or style == "etiquette":
+        elif etat != "vide" and (etat == "ok" or style == "etiquette"):     # « vide » : case pas encore cochée (Goodie animé)
             ch_ = QPainterPath(QPointF(rc.left() + d * 0.24, rc.top() + d * 0.53))
             ch_.lineTo(rc.left() + d * 0.43, rc.top() + d * 0.72)
             ch_.lineTo(rc.left() + d * 0.78, rc.top() + d * 0.30)

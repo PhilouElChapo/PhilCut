@@ -217,6 +217,9 @@ class GalerieGoodies(QDialog):
             g["options"].update(texte="WAHOU !", angle=-4)
         elif gid == "surligne":
             g["options"].update(texte="Top", angle=-2)
+        elif gid.startswith("vg_"):
+            from . import goodies_vignette as GV
+            g["options"].update(texte=GV.DEFAUTS[gid][3], kit="elegant")
         return g
 
     def _icone(self, gid):
@@ -230,6 +233,8 @@ class GalerieGoodies(QDialog):
             e = EL.ELEMENTS.get(gid[7:]) or {}
             g["fin"] = 60
             t = EL.duree(gid[7:]) * (0.98 if e.get("fin") != "boucle" else 0.45)
+        elif gid.startswith("vg_"):
+            t = 3.2                                              # tout est arrivé et coché
         try:
             ic = self._QIcon(self._QPixmap.fromImage(GO.image(g, t, 96)))
         except Exception:       # noqa: BLE001
@@ -305,7 +310,7 @@ class GalerieGoodies(QDialog):
         g = self._modele(gid, self._GO)
         g["fin"] = 60
         try:
-            img = self._GO.image(g, self._t if not gid.startswith("lottie:") else self._t % 6.0, 220)
+            img = self._GO.image(g, self._t if not gid.startswith(("lottie:", "vg_")) else self._t % (6.0 if gid[0] == "l" else 4.5), 220)
             self.apercu.setPixmap(self._QPixmap.fromImage(img))
         except Exception:       # noqa: BLE001
             pass

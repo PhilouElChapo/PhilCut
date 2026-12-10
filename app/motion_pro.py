@@ -224,7 +224,59 @@ def lire_preparation(d, noms_blocs, avec_images=True, avec_videos=True, noms_pix
             "pixel": pixel, "plans": plans, "plans3d": plans3d[:1], "pourquoi": str(d.get("pourquoi") or "").strip()[:400]}
 
 
-def preparer(params, anim, avec_images=True, avec_videos=True, avec_3d=False):
+# ------------------------------------------------------------------ 1.4.89 : personnages et objets de la bibliothèque
+GENRES_BIBLIO = ("personnage", "objet", "musicien")
+
+
+def bibliotheque_citee(params, description):
+    """Les personnages et objets de ma bibliothèque nommés dans la description (« la directrice » → la fiche « Directrice ») :
+    [{id, nom, genre, description, fiche (image de la fiche)}]. Le nom entier, ou son premier mot de 4 lettres et plus,
+    doit être dans le texte (accents et majuscules ignorés)."""
+    from . import bibliotheque_creations as BC
+    texte = " " + re.sub(r"[^a-z0-9]+", " ", BC._alpha(description or "")) + " "
+    out, vus = [], set()
+    try:
+        entrees = BC.lister(params, GENRES_BIBLIO)
+    except OSError:
+        return []
+    for e in entrees:
+        nom = re.sub(r"[^a-z0-9]+", " ", BC._alpha(e.get("nom", ""))).strip()
+        if not nom:
+            continue
+        premier = nom.split()[0]
+        if f" {nom} " not in texte and not (len(premier) >= 4 and f" {premier} " in texte):
+            continue
+        fiche = BC.apercu(e)
+        if not fiche or not os.path.exists(fiche):
+            continue
+        i = _slug(nom.replace(" ", "_"), "fiche")
+        if i in vus:
+            continue
+        vus.add(i)
+        out.append({"id": i, "nom": e["nom"], "genre": e["genre"], "description": (e.get("description") or "")[:300],
+                    "fiche": fiche})
+    return out[:6]
+
+
+def _texte_biblio(biblio):
+    if not biblio:
+        return ""
+    return ("\n\nMY LIBRARY (characters and objects that already exist, with their sheet). When the animation shows one of them, "
+            "list it in \"images\" with EXACTLY this id (its drawing is made from its sheet, same face and clothes):\n"
+            + "\n".join(f"- {b['id']}: {b['nom']} ({b['genre']}) — {b['description'][:160]}" for b in biblio))
+
+
+def lier_biblio(prep, biblio):
+    """Les dessins qui sont des fiches de la bibliothèque le savent (fiche, nom) ; les plans 3D aussi."""
+    par_id = {b["id"]: b for b in biblio or []}
+    for img in prep.get("images") or []:
+        b = par_id.get(img["id"])
+        if b:
+            img.update(fiche=b["fiche"], nom_biblio=b["nom"], genre_biblio=b["genre"])
+    return prep
+
+
+def preparer(params, anim, avec_images=True, avec_videos=True, avec_3d=False, biblio=None):
     from . import ia
     from .motion import _langue_ui
     hf = anim.get("moteur_libre", "hyperframes") != "remotion"
@@ -236,9 +288,10 @@ def preparer(params, anim, avec_images=True, avec_videos=True, avec_3d=False):
                 .replace("{plans3d}", "yes" if avec_3d else "no")
                 .replace("{pixel}", ", ".join(f"{e['id']} ({e.get('nom', '')})" for e in pixel) or "(none)")
                 .replace("{plans}", "\n".join(f"{p['nom']} [{p['famille']}]: {p.get('resume', '')[:70]}" for p in plans) or "(none)"))
-    r = ia.demander(params, consigne, anim.get("description", ""), json_attendu=True, max_jetons=1500)
-    return lire_preparation(r, {b["nom"] for b in blocs}, avec_images, avec_videos, {e["id"] for e in pixel},
-                            {p["nom"] for p in plans}, avec_3d)
+    r = ia.demander(params, consigne, anim.get("description", "") + _texte_biblio(biblio if avec_images else None),
+                    json_attendu=True, max_jetons=1500)
+    return lier_biblio(lire_preparation(r, {b["nom"] for b in blocs}, avec_images, avec_videos, {e["id"] for e in pixel},
+                                        {p["nom"] for p in plans}, avec_3d), biblio)
 
 
 def modele(params, complexite, choix="auto"):
@@ -309,8 +362,15 @@ def dessiner(params, img, dossier, style=""):
     """Un dessin de la préproduction : PNG transparent dans `dossier`. Renvoie {chemin, largeur, hauteur}."""
     from . import ia
     brut = os.path.join(dossier, f"dessin_{img['id']}_brut.png")
+    if img.get("fiche") and os.path.exists(img["fiche"]):      # 1.4.89 : dessiné d'après sa fiche de la bibliothèque
+        consigne = (consigne_dessin(img, style) + " It is EXACTLY the " + ("person" if img.get("genre_biblio") != "objet" else "object")
+                    + " of the reference sheet: same face, hair, body and clothes (or same shape and colours), shown once, full "
+                    "body, in the style asked.")
+        octets = ia.generer_image_refs(params, consigne, [img["fiche"]], legendes=[f"sheet of {img.get('nom_biblio', img['id'])}"])
+    else:
+        octets = ia.generer_image(params, consigne_dessin(img, style))
     with open(brut, "wb") as f:
-        f.write(ia.generer_image(params, consigne_dessin(img, style)))
+        f.write(octets)
     sortie = os.path.join(dossier, f"img_{img['id']}.png")
     w, h = retirer_vert(brut, sortie)
     return {"chemin": sortie, "largeur": w, "hauteur": h}
@@ -367,7 +427,9 @@ def scene_plan3d(params, plan, taille, dossier, images=None):
     if images:
         desc += "\nLook of the subject (for colours and parts): " + "; ".join(f"{i}: {v.get('en', '')}"
                                                                             for i, v in images.items() if i in plan.get("refs", []))
-    return B3.ecrire(params, desc, t, plan["duree"])
+    persos = [{"id": i, "nom": v.get("nom_biblio", i), "description": v.get("en", "")} for i, v in (images or {}).items()
+              if v.get("fiche") and v.get("genre_biblio") != "objet" and i in plan.get("refs", [])]
+    return B3.ecrire(params, desc, t, plan["duree"], personnages=persos)
 
 
 def brouillon_plan3d(params, plan, scene, dossier, progression=None, arret=lambda: False):
@@ -382,9 +444,18 @@ def filmer_plan3d(params, plan, brouillon, images, dossier, format_="16:9", prog
     m = modele_guide(params)
     if m is None:
         raise ValueError(_("Aucun modèle ne sait suivre un brouillon avec vos clefs : connectez fal.ai (Kling) ou xAI (Grok)."))
-    refs = [images[i] for i in plan.get("refs", []) if i in images]
-    chemins = [r["chemin"] for r in refs if r.get("chemin")]
-    legendes = [f"{i}: {images[i].get('en', '')[:120]}" for i in plan.get("refs", []) if i in images]
+    chemins, legendes = [], []
+    for i in plan.get("refs", []):
+        v = images.get(i) or {}
+        if v.get("chemin"):
+            chemins.append(v["chemin"])
+            legendes.append(f"{i}: {v.get('en', '')[:120]}")
+    for i in plan.get("refs", []):                       # 1.4.89 : la fiche de la bibliothèque aussi, s'il reste de la place
+        v = images.get(i) or {}
+        if v.get("fiche") and os.path.exists(v["fiche"]) and len(chemins) < m.get("max_images", 4):
+            chemins.append(v["fiche"])
+            legendes.append(f"{i} (fiche {v.get('nom_biblio', i)}: face, clothes)")
+    chemins, legendes = chemins[: m.get("max_images", 4)], legendes[: m.get("max_images", 4)]
     if m.get("max_images", 0) == 0:
         legendes = []
     consigne = B3.consigne_video(params, brouillon["scene"], plan["en"], legendes[: m.get("max_images", 4)])
@@ -392,6 +463,7 @@ def filmer_plan3d(params, plan, brouillon, images, dossier, format_="16:9", prog
     GV.generer_guide(params, m["id"], brouillon["video"], chemins, consigne, sortie, plan["duree"], format_, progression,
                      arret or (lambda: False))
     return {"chemin": sortie, "duree": float(plan["duree"]), "role": "plan", "brouillon": brouillon["video"],
+            "refs": list(plan.get("refs") or []),
             "positions": brouillon["positions"], "principal": brouillon["scene"].get("principal"), "consigne": consigne,
             "modele": m["id"]}
 

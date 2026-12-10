@@ -73,7 +73,8 @@ def _guides_integres():
         {"id": "brouillon3d", "etat": "ok",                                                               # 1.4.88
          "titre": _("Un objet qui s'éclate, tourne ou une caméra qui traverse, dans une animation (brouillon 3D)"),
          "mots": "brouillon 3d blender eclate eclater demonter tourner rotation camera traverse survol kling grok seedance "
-                 "animation libre motion design avion montre objet guide plan",
+                 "animation libre motion design avion montre objet guide plan mannequin geste personnage fiche bibliotheque "
+                 "directrice secretaire pilote raccord fondu",
          "intro": _("Dans l'animation libre, un moment difficile à dessiner (un avion qui s'éclate en pièces puis se remonte, une "
                     "montre qui se démonte, une caméra qui fait le tour) devient un « plan 3D guidé » : Blender fait un brouillon "
                     "gris gratuit qui fixe la caméra et les gestes, vous le regardez et le corrigez, puis votre modèle vidéo "
@@ -91,6 +92,27 @@ def _guides_integres():
                          "(« les ailes s'écartent plus ») puis « Corriger ». Ensuite « Ce brouillon me va : fabriquer le plan ».")},
              {"texte": _("PhilCut fabrique le plan, puis l'IA écrit l'animation autour : le sujet dessiné arrive à la place exacte "
                          "où commence le plan, pour un raccord propre. Regardez l'aperçu, corrigez par une remarque si besoin.")},
+             {"texte": _("Un personnage de votre bibliothèque (la directrice, le pilote) : « + Personnage de ma bibliothèque… » "
+                         "ajoute son nom. Il est dessiné d'après sa fiche ; dans le brouillon 3D, un mannequin gris joue ses gestes "
+                         "(saluer, présenter, montrer, marcher, s'asseoir) et sa fiche l'habille dans le plan final.")},
+             {"texte": _("A la fabrication, si l'image saute au début ou à la fin du plan 3D, PhilCut pose seul un fondu de 0,3 s "
+                         "(gratuit), puis propose, prix affiché : refaire le plan avec l'image de départ imposée, ou tout ce "
+                         "passage en 3D.")},
+         ]},
+        {"id": "goodies_vignette", "etat": "ok",                                                          # 1.4.89
+         "titre": _("Poser dans le film un titre, une liste qui se coche, une flèche, au style de mes vignettes"),
+         "mots": "goodies vignette style titre deux couleurs rebond liste cases cochent cocher flèche trace medaillon pinceau "
+                 "elegant minimal cinema charte",
+         "intro": _("Les éléments des vignettes existent aussi en Goodies animés, n'importe où dans le film : titre à deux "
+                    "couleurs qui arrive avec un rebond, liste dont les cases se cochent une à une, flèche courbe qui se trace, "
+                    "médaillon qui s'ouvre, coup de pinceau. Même style que la vignette (Élégant, Minimal, Cinéma…)."),
+         "etapes": [
+             {"texte": _("Placez la ligne rouge, clic droit sur l'image › « Goodies… », famille « Au style de mes vignettes » : "
+                         "chaque élément s'anime à droite. Double-clic pour le poser.")},
+             {"texte": _("Dans l'Inspecteur : le texte (mots en couleur entre astérisques : 3 erreurs *à éviter* ; pour la liste, "
+                         "une virgule entre les lignes et OK ou NON à la fin), le style, la couleur d'accent, l'image du "
+                         "médaillon.")},
+             {"texte": _("Déplacez-le et agrandissez-le dans l'image ; il sort en fondu à sa fin.")},
          ]},
         {"id": "vignette_styles", "etat": "ok",                                                           # 1.4.87
          "titre": _("Faire la vignette de la vidéo, choisir son style et l'animer en intro"),

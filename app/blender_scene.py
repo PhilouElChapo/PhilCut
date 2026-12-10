@@ -5,7 +5,8 @@ exécuter d'autre : l'IA n'écrit jamais de code lancé sur le poste, seulement 
 Sortie dans le dossier : img_0001.png…, et positions.json (où est chaque objet à l'écran, à chaque image).
 
 Repères : mètres, z vers le haut, le sol en z = 0 ; angles en degrés (x, y, z). Formes : cube, cylindre, sphere, cone, tore,
-plan, glb (fichier .glb de la bibliothèque). Un objet peut avoir un parent (il suit ses mouvements).
+plan, glb (fichier .glb de la bibliothèque), pivot (articulation invisible : les mannequins dépliés par mannequin.py).
+Un objet peut avoir un parent (il suit ses mouvements).
 """
 import json
 import math
@@ -27,6 +28,11 @@ def _vider(bpy):
 def _materiau(bpy, nom, couleur):
     m = bpy.data.materials.new(nom)
     m.diffuse_color = _couleur(couleur)
+    try:                                                    # la même couleur avec Cycles (repli sans carte graphique)
+        m.use_nodes = True
+        m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = _couleur(couleur)
+    except Exception:       # noqa: BLE001
+        pass
     return m
 
 
@@ -43,6 +49,10 @@ def _forme(bpy, o):
             if x.parent is None:
                 x.parent = racine
         return racine
+    if f in ("pivot", "mannequin"):                     # articulation (1.4.89) : un repère invisible que les pièces suivent
+        vide = bpy.data.objects.new(o["id"], None)
+        bpy.context.scene.collection.objects.link(vide)
+        return vide
     if f == "cylindre":
         bpy.ops.mesh.primitive_cylinder_add(vertices=40, radius=0.5, depth=1.0)
     elif f == "sphere":

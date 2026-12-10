@@ -2802,6 +2802,11 @@ class Editeur(QWidget):
             g.update(x=0.5, y=0.45, taille=0.42)
             if e.get("fin") == "tenir":
                 g["fin"] = g["debut"] + max(3.0, EL.duree(gid[7:]) + 1.5)
+        elif gid.startswith("vg_"):                            # au style des vignettes : le style de la dernière vignette
+            from . import goodies_vignette as GV
+            g["taille"], g["x"], g["y"], texte = GV.DEFAUTS[gid]
+            g["options"].update(texte=texte, kit=self.params.get("goodies_vignette_kit") or "elegant")
+            g["fin"] = g["debut"] + GV.duree_conseillee(g)
         elif gid == "intro_titre":
             L_, H_ = self.projet.taille
             g.update(x=0.5, y=0.5, taille=L_ / max(1, H_), fin=g["debut"] + 3.5)

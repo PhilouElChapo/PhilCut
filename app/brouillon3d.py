@@ -21,8 +21,9 @@ import tempfile
 
 from .langue import _
 
-FORMES = ("cube", "cylindre", "sphere", "cone", "tore", "plan", "glb")
+FORMES = ("cube", "cylindre", "sphere", "cone", "tore", "plan", "glb", "mannequin", "pivot")
 MAX_OBJETS, MAX_CLES, DUREE_MAX = 60, 40, 15.0
+MAX_PIECES, MAX_CLES_PIECE = 160, 240        # 1.4.89 : mannequins dépliés (pièces et poses écrites par PhilCut, pas par l'IA)
 ID = re.compile(r"^[a-z0-9_]{1,24}$")
 
 
@@ -70,9 +71,9 @@ def valider(scene, dossiers_glb=()):
            "fond": _hex(scene.get("fond"), "#3c3f44"), "sol": bool(scene.get("sol", True)),
            "couleur_sol": _hex(scene.get("couleur_sol"), "#5b5f66"), "objets": [], "camera": {"cles": []}}
     vus = set()
-    for o in (scene.get("objets") or [])[:MAX_OBJETS]:
-        if not isinstance(o, dict):
-            continue
+    brut = [o for o in (scene.get("objets") or []) if isinstance(o, dict)]
+    ia_ = [o for o in brut if not o.get("partie_de")][:MAX_OBJETS]
+    for o in (ia_ + [o for o in brut if o.get("partie_de")])[:MAX_PIECES]:
         i = _slug(o.get("id"))
         while i in vus:
             i = (i + "_2")[:24]
@@ -81,6 +82,22 @@ def valider(scene, dossiers_glb=()):
         ob = {"id": i, "forme": forme, "dims": [_nombre(x, 0.005, 200, 1) for x in _vec(o.get("dims"), [1, 1, 1])],
               "couleur": _hex(o.get("couleur"), "#9a9a9a"), "parent": _slug(o["parent"]) if o.get("parent") else None,
               "cles": []}
+        if o.get("partie_de"):
+            ob["partie_de"] = _slug(o["partie_de"])
+        if forme == "mannequin":                            # une personne : dépliée plus bas en pièces articulées
+            ob["taille"] = _nombre(o.get("taille"), 0.8, 2.3, 1.75)
+            ob["couleur_bas"] = _hex(o.get("couleur_bas"), "#3c4452")
+            ob["gestes"] = [{"t": _nombre(g.get("t"), 0, duree, 0), "geste": g.get("geste")}
+                            for g in (o.get("gestes") or [])[:30] if isinstance(g, dict) and isinstance(g.get("geste"), str)]
+            if o.get("fiche"):
+                ob["fiche"] = _slug(o["fiche"])
+        if isinstance(o.get("mannequin"), dict):           # racine d'un mannequin déjà déplié : ce qu'il fait, pour la consigne
+            m = o["mannequin"]
+            ob["mannequin"] = {"taille": _nombre(m.get("taille"), 0.8, 2.3, 1.75),
+                               "gestes": [{"t": _nombre(g.get("t"), 0, duree, 0), "geste": str(g.get("geste"))[:20]}
+                                          for g in (m.get("gestes") or [])[:30] if isinstance(g, dict)]}
+            if o.get("fiche"):
+                ob["fiche"] = _slug(o["fiche"])
         if forme == "glb":
             f = str(o.get("fichier") or "")
             reel = os.path.realpath(f) if f else ""
@@ -91,7 +108,7 @@ def valider(scene, dossiers_glb=()):
             else:
                 ob["fichier"] = reel
         for c in sorted([c for c in (o.get("cles") or []) if isinstance(c, dict)],
-                        key=lambda c: _nombre(c.get("t"), 0, duree, 0))[:MAX_CLES]:
+                        key=lambda c: _nombre(c.get("t"), 0, duree, 0))[:MAX_CLES_PIECE if o.get("partie_de") else MAX_CLES]:
             k = {"t": round(_nombre(c.get("t"), 0, duree, 0), 3)}
             if "pos" in c:
                 k["pos"] = _vec(c["pos"], [0, 0, 0])
@@ -105,6 +122,23 @@ def valider(scene, dossiers_glb=()):
         out["objets"].append(ob)
     if not out["objets"]:
         raise ErreurScene(_("La scène n'a aucun objet."))
+    from . import mannequin as MQ
+    objets, n_mq = [], 0
+    for ob in out["objets"]:
+        if ob["forme"] != "mannequin":
+            objets.append(ob)
+        elif n_mq >= MQ.MAX_MANNEQUINS or len(objets) + 27 > MAX_PIECES:
+            ob["forme"] = "cylindre"                         # trop de personnes : une simple silhouette
+            ob["dims"] = [0.4, 0.4, ob.pop("taille", 1.75)]
+            for k in ("gestes", "couleur_bas"):
+                ob.pop(k, None)
+            objets.append(ob)
+        else:
+            n_mq += 1
+            pieces = MQ.deplier(ob, duree)
+            objets += pieces
+            vus.update(x["id"] for x in pieces)
+    out["objets"] = objets
     for ob in out["objets"]:
         if ob["parent"] not in vus or ob["parent"] == ob["id"]:
             ob["parent"] = None
@@ -138,17 +172,34 @@ gestures before a video AI renders it for real. Answer with ONE JSON object only
    (full size, cylinders and cones stand along z), "couleur": "#hex", "parent": "id" or null (a child follows its parent; its
    keys are then relative to the parent), "cles": [{"t": seconds, "pos": [x, y, z], "rot": [x, y, z] degrees, "echelle": 1}]}],
  "camera": {"cles": [{"t": seconds, "pos": [x, y, z], "vise": [x, y, z] (point looked at), "focale": mm (35 normal, 85 tight)}]}}
+PEOPLE: never build a person from parts; use ONE object {"id": "name", "forme": "mannequin", "taille": height in metres
+(1.75), "couleur": "#hex" (top), "couleur_bas": "#hex" (trousers), "fiche": "library id" if the person is one of the LIBRARY
+CHARACTERS below, "gestes": [{"t": seconds, "geste": name}], "cles": [{"t", "pos" (feet on the ground), "rot" [0, 0, z]}]}.
+A mannequin faces -y at rot [0, 0, 0] (towards a camera placed at negative y); turn it with rot z. Gestures (each held until
+the next one; always give one at t = 0):
+{gestes}
+At most 4 mannequins. For "marche", move the mannequin with its cles at about 1.2 m/s at the same time.
 Rules: metres, z up, ground at z = 0. Build each object from several named parts (an airplane: fuselage, wings, tail, propeller,
-wheels; a watch: glass, bezel, screen, case, buttons, battery, back, strap; a person: head, torso, arms (upper/lower), legs)
-with distinct flat colours, so each part reads clearly. Keys interpolate smoothly; give a key at each change of motion, at t = 0
+wheels; a watch: glass, bezel, screen, case, buttons, battery, back, strap) with distinct flat colours, so each part reads
+clearly. Always give "pos" and "rot" in the first key (t = 0) of every object. Keys interpolate smoothly; give a key at each change of motion, at t = 0
 and at the end. For an exploded view, move the parts apart along clear axes, hold, then bring them back if asked. For a gesture,
 parent the forearm to the upper arm and rotate it. Keep the main subject inside the frame all the time; the camera never goes
 through objects unless asked. Size {W}×{H}, {duree} seconds unless the description says otherwise."""
 
 
 def _consigne(L, H, duree, glb):
-    return (CONSIGNE_SCENE.replace("{glb}", '|"glb" (only for the library objects below)' if glb else "")
+    from . import mannequin as MQ
+    return (CONSIGNE_SCENE.replace("{gestes}", MQ.decrire_gestes()).replace("{glb}", '|"glb" (only for the library objects below)' if glb else "")
             .replace("{W}", str(L)).replace("{H}", str(H)).replace("{duree}", f"{duree:g}"))
+
+
+def _personnages(personnages):
+    """1.4.89 : les personnages de la bibliothèque, joués par des mannequins (leur fiche les habille ensuite)."""
+    if not personnages:
+        return ""
+    return ("\n\nLIBRARY CHARACTERS (play each with a mannequin whose \"fiche\" is the id; the video AI will dress it from the "
+            "character sheet):\n" + "\n".join(f"- {p['id']}: {p.get('nom', '')} — {p.get('description', '')[:160]}"
+                                              for p in personnages))
 
 
 def _bibliotheque(objets_glb):
@@ -168,24 +219,42 @@ def ameliorer(params, texte, langue="fr"):
     return ia.demander(params, consignes, texte, max_jetons=1200)
 
 
-def ecrire(params, description, taille=(1280, 720), duree=6.0, objets_glb=None, dossiers_glb=()):
+def ecrire(params, description, taille=(1280, 720), duree=6.0, objets_glb=None, dossiers_glb=(), personnages=None):
     """La scène écrite par l'IA de texte d'après la description (vérifiée)."""
     from . import ia
     L, H = taille
-    r = ia.demander(params, _consigne(L, H, duree, bool(objets_glb)) + _bibliotheque(objets_glb), description,
+    r = ia.demander(params, _consigne(L, H, duree, bool(objets_glb)) + _bibliotheque(objets_glb) + _personnages(personnages),
+                    description,
                     json_attendu=True, max_jetons=6000)
     return valider(r, dossiers_glb)
 
 
-def corriger(params, scene, remarque, objets_glb=None, dossiers_glb=()):
+def corriger(params, scene, remarque, objets_glb=None, dossiers_glb=(), personnages=None):
     """La scène corrigée d'après une remarque en clair (« la caméra sort par le hublot »)."""
     from . import ia
     L, H = scene["taille"]
-    texte = ("CURRENT SCENE:\n" + json.dumps(scene, ensure_ascii=False) + "\n\nCHANGE ASKED BY THE USER (keep everything else):\n"
+    texte = ("CURRENT SCENE:\n" + json.dumps(replier(scene), ensure_ascii=False) + "\n\nCHANGE ASKED BY THE USER (keep everything else):\n"
              + remarque)
-    r = ia.demander(params, _consigne(L, H, scene["duree"], bool(objets_glb)) + _bibliotheque(objets_glb), texte,
+    r = ia.demander(params, _consigne(L, H, scene["duree"], bool(objets_glb)) + _bibliotheque(objets_glb) + _personnages(personnages),
+                    texte,
                     json_attendu=True, max_jetons=6000)
     return valider(r, dossiers_glb)
+
+
+def replier(scene):
+    """La scène telle que l'IA l'écrit : chaque mannequin redevient un seul objet (ses pièces et poses sont refaites par PhilCut)."""
+    out = dict(scene)
+    objets = []
+    for o in scene.get("objets") or []:
+        if o.get("partie_de"):
+            continue
+        if isinstance(o.get("mannequin"), dict):
+            o = dict(o, forme="mannequin", taille=o["mannequin"].get("taille", 1.75), gestes=o["mannequin"].get("gestes") or [])
+            o.pop("mannequin", None)
+            o.pop("dims", None)
+        objets.append(o)
+    out["objets"] = objets
+    return out
 
 
 # ------------------------------------------------------------------ rendu
@@ -238,8 +307,10 @@ def consigne_video(params, scene, description, legendes):
     """La consigne du modèle vidéo, seconde par seconde, d'après la scène du brouillon (que l'IA lit, comme une vidéo)."""
     from . import ia
     roles = ", ".join(f"@Image{i + 1} ({l})" for i, l in enumerate(legendes)) or "(none)"
-    texte = ("DESCRIPTION: " + description + "\n\nDRAFT SCENE (what @Video1 shows, positions in metres, times in seconds):\n"
-             + json.dumps(scene, ensure_ascii=False))
+    texte = ("DESCRIPTION: " + description + "\n\nDRAFT SCENE (what @Video1 shows, positions in metres, times in seconds; "
+             "a \"mannequin\" is a grey jointed figure standing for a real person who does the listed gestures; its \"fiche\" "
+             "names the reference image that gives that person's face and clothes):\n"
+             + json.dumps(replier(scene), ensure_ascii=False))
     return ia.demander(params, CONSIGNE_VIDEO.replace("{images}", roles), texte, max_jetons=1500).strip()
 
 

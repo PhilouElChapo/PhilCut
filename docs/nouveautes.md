@@ -4,7 +4,14 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.88 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.89 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.89 (goodies au style des vignettes, personnages de la bibliotheque en 3D, raccord du plan 3D)
+- Goodies : nouvelle famille « Au style de mes vignettes » : titre a deux couleurs qui arrive avec un rebond (mots en couleur entre asterisques), liste dont les cases se cochent une a une, fleche courbe qui se trace, medaillon qui s'ouvre, coup de pinceau avec texte. Meme style que les vignettes (Elegant, Minimal, Cinema, Ma charte, Chaine YouTube…), choisi dans l'Inspecteur, avec la couleur d'accent ; apercu anime dans la galerie ; sortie en fondu.
+- Motion design IA : « + Personnage de ma bibliotheque… » ajoute un nom a la description ; un personnage ou un objet de la bibliotheque nomme dans la description est dessine d'apres sa fiche (meme visage, meme tenue).
+- Brouillon 3D : les personnes sont jouees par un mannequin articule (saluer, presenter, montrer, salut militaire, bras leves, bras croises, mains sur les hanches, applaudir, parler, s'incliner, marcher, s'asseoir) ; la fiche du personnage part avec le brouillon et l'habille dans le plan final (Kling).
+- Raccord dessin → plan 3D : a la fabrication, PhilCut compare les images autour de l'entree et de la sortie du plan (gratuit). Si l'image saute, il pose seul un fondu de 0,3 s, puis propose, prix affiche : refaire le plan avec l'image de depart imposee, ou tout ce passage en 3D (le plan commence 4 s plus tot, brouillon montre avant).
+- Aide › Comment faire… : guide « Poser dans le film un titre, une liste qui se coche, une fleche, au style de mes vignettes » ; le guide du brouillon 3D explique les personnages et le raccord.
 
 ### 1.4.88 (plan 3D guide dans le motion design IA)
 - Motion design IA (look pro) : nouvelle case « Plan 3D guide (Blender, puis Kling ou Grok) ». Pour un moment difficile a dessiner (un objet qui s'eclate puis se remonte, qui tourne, une camera qui traverse), l'IA prevoit un plan 3D guide :

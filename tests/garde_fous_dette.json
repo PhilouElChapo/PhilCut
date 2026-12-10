@@ -64,7 +64,8 @@
    "ia_maj_nombre",
    "chartes",
    "charte_active",
-   "export_nom"
+   "export_nom",
+   "goodies_vignette_kit"
   ]
  },
  "G8_reglages_a_mettre_dans_preferences": [
