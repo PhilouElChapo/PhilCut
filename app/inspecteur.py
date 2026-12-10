@@ -531,8 +531,9 @@ class Inspecteur(QWidget):
             if ici:
                 txt += " " + _("La ligne rouge est sur une image clef.")
         else:
-            txt = _("Pour qu'il bouge, tourne, grossisse ou s'efface : placez la ligne rouge au début du mouvement, « ◆ Image clef ici », "
-                    "puis à la fin, réglez-le (curseurs ou souris dans l'image) : une seconde image clef se pose toute seule.")
+            txt = _("Pour qu'il bouge, tourne, grossisse ou s'efface : 1) ligne rouge au début du mouvement, « ◆ Image clef ici » ; "
+                    "2) ligne rouge à la fin, réglez-le (curseurs ou souris dans l'image) : une seconde image clef se pose toute "
+                    "seule ; 3) choisissez l'allure du trajet (douce, rebond…). Aide › Comment faire… › « faire bouger ».")
         l = QLabel(txt)
         l.setWordWrap(True)
         v.addWidget(l)
@@ -552,6 +553,35 @@ class Inspecteur(QWidget):
             h.addWidget(bb)
         h.addStretch(1)
         v.addLayout(h)
+        if len(cl) >= 2:                                   # 1.4.85 : l'allure du trajet, et « regarder là où il va »
+            from PySide6.QtWidgets import QComboBox
+            depart = max((c for c in cl if c["t"] <= t_rel + K.TOLERANCE), key=lambda c: c["t"], default=cl[0])
+            if depart is cl[-1]:
+                depart = cl[-2]
+            ha = QHBoxLayout()
+            ha.addWidget(QLabel(_("Allure de ce trajet")))
+            ca = QComboBox()
+            for k, lib in (("lineaire", _("Régulière")), ("douce", _("Douce (part et arrive lentement)")),
+                           ("accelere", _("Accélère (part lentement)")), ("freine", _("Freine (arrive lentement)")),
+                           ("rebond", _("Avec rebond (dépasse puis revient)"))):
+                ca.addItem(lib, k)
+            ca.setCurrentIndex(max(0, ca.findData(depart.get("courbe") or "lineaire")))
+            ca.setToolTip(_("Le trajet entre l'image clef d'avant la ligne rouge et la suivante. « Douce » fait le mouvement le "
+                            "plus naturel ; « Avec rebond » donne un effet d'arrivée vivant pour un titre ou un Goodie"))
+            ca.activated.connect(lambda _i: (self._changer(lambda: depart.__setitem__("courbe", ca.currentData())), rafraichir()))
+            ha.addWidget(ca, 1)
+            v.addLayout(ha)
+            bt2 = QPushButton(_("Même allure pour tous les trajets"))
+            bt2.clicked.connect(lambda: (self._changer(lambda: [c.__setitem__("courbe", ca.currentData()) for c in cl]), rafraichir()))
+            v.addWidget(bt2)
+            if K.genre(elem) == "goodie" and elem.get("genre") in ("fleche", "bandeau_tendance", "surligne"):
+                from PySide6.QtWidgets import QCheckBox
+                co = QCheckBox(_("Regarde là où il va (suit son trajet)"))
+                co.setChecked(bool((elem.get("options") or {}).get("orienter")))
+                co.setToolTip(_("La flèche (ou l'élément) tourne toute seule dans le sens de son déplacement, comme un avion sur "
+                                "sa route"))
+                co.toggled.connect(lambda x: self._changer(lambda: elem.setdefault("options", {}).__setitem__("orienter", x)))
+                v.addWidget(co)
         if cl:
             h2 = QHBoxLayout()
             if K.a_cle(elem, t_rel):

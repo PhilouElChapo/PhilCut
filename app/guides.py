@@ -70,6 +70,117 @@ def guides():
 
 def _guides_integres():
     G = [
+        {"id": "bouger_element", "etat": "ok",                                                            # 1.4.85
+         "titre": _("Faire bouger un titre, un Goodie ou une image (images clefs, allure du mouvement)"),
+         "mots": "bouger deplacer animer animation image clef keyframe trajet trace chemin mouvement doux rebond accelere freine "
+                 "fleche suit orienter grossir tourner apparaitre disparaitre opacite titre goodie incrustation",
+         "intro": _("Une image clef ◆ fige les réglages d'un élément (place, taille, angle, opacité) à un instant. Avec deux images "
+                    "clefs, il passe de l'une à l'autre ; l'allure du trajet se choisit : régulière, douce, qui accélère, qui freine "
+                    "ou avec rebond. Une flèche peut regarder toute seule là où elle va."),
+         "etapes": [
+             {"texte": _("Cliquez l'élément dans la timeline (titre, Goodie, ou plan d'une piste du dessus) : l'Inspecteur s'ouvre à "
+                         "droite, rubrique « Animation (images clefs) ».")},
+             {"texte": _("Ligne rouge au début du mouvement, placez l'élément à son point de départ, puis « ◆ Image clef ici ».")},
+             {"texte": _("Ligne rouge à la fin du mouvement : glissez l'élément dans l'aperçu (ou bougez ses curseurs). Une seconde "
+                         "image clef se pose toute seule ; les losanges ◆ se voient sur la timeline.")},
+             {"texte": _("« Allure de ce trajet » : « Douce » pour un mouvement naturel, « Avec rebond » pour une arrivée vivante. "
+                         "« Même allure pour tous les trajets » l'applique partout.")},
+             {"texte": _("Pour une flèche : cochez « Regarde là où il va » ; avec trois ou quatre images clefs, elle suit un tracé en "
+                         "tournant d'elle-même.")},
+             {"texte": _("Lecture pour vérifier. ◀ et ▶ vont d'une image clef à l'autre ; « Supprimer celle-ci » en retire une.")},
+         ]},
+        {"id": "scintillement", "etat": "ok",
+         "titre": _("Enlever le scintillement d'un plan (LED, néon, écran filmé, timelapse)"),
+         "mots": "scintillement scintille clignote clignotement flicker led neon ecran filme bandes timelapse accelere lumiere instable",
+         "intro": _("L'effet « Anti-scintillement » rend la lumière stable d'une image à l'autre. Sur ce poste, gratuit."),
+         "etapes": [
+             {"texte": _("Cliquez le plan qui scintille dans la timeline."), "fait": "plan_choisi"},
+             {"texte": _("Volet Effets : cherchez « scintillement » et glissez « Anti-scintillement » sur le plan."),
+              "montrer": {"volet": "effets", "chercher": _("Anti-scintillement")}, "fait": "effet:anti_scintillement"},
+             {"texte": _("Dans l'Inspecteur : « Toute l'image clignote » (LED, néon, timelapse) ou « Bandes qui défilent » (écran "
+                         "filmé) ; montez la force si le scintillement reste. Les bandes très marquées ne partent pas toujours.")},
+         ]},
+        {"id": "video360", "etat": "ok",
+         "titre": _("Utiliser un rush de caméra 360°"),
+         "mots": "360 insta360 gopro max panorama equirectangulaire spherique recadrer vue regarder fisheye",
+         "intro": _("Un rush 360° apparaît comme un panorama étiré. L'effet « Vidéo 360° : choisir la vue » en tire une vue normale, "
+                    "dans la direction voulue. La vue est fixe sur tout le plan : pour changer de direction, coupez le plan et "
+                    "réglez chaque morceau."),
+         "etapes": [
+             {"texte": _("Posez le rush 360° dans la timeline et cliquez-le."), "fait": "plan_choisi"},
+             {"texte": _("Volet Effets : cherchez « 360 » et glissez « Vidéo 360° : choisir la vue » sur le plan."),
+              "montrer": {"volet": "effets", "chercher": _("Vidéo 360°")}, "fait": "effet:video360"},
+             {"texte": _("Dans l'Inspecteur : « Regarder à gauche / à droite », « en bas / en haut », et la largeur du champ (100° "
+                         "ressemble à une caméra d'action). Si l'image montre deux cercles côte à côte, choisissez « Deux cercles ».")},
+         ]},
+        {"id": "ecran_image", "etat": "ok",
+         "titre": _("Faire passer une vidéo sur un mur, une télé ou une fenêtre du plan"),
+         "mots": "ecran dans l'image mur tele television fenetre panneau perspective incruster video suivre nouveau decor",
+         "intro": _("L'effet « Écran dans l'image » transforme une surface du plan en écran : une vidéo ou une image du projet y "
+                    "passe en perspective, suit la caméra, et les personnes qui passent devant restent devant."),
+         "etapes": [
+             {"texte": _("Cliquez le plan, puis volet Effets : cherchez « écran » et glissez « Écran dans l'image » dessus."),
+              "montrer": {"volet": "effets", "chercher": _("Écran dans l'image")}, "fait": "effet:ecran"},
+             {"texte": _("Inspecteur : choisissez la vidéo ou l'image à faire passer, puis « Placer l'écran… » : tirez les quatre coins "
+                         "sur les coins du mur, de la télé ou de la fenêtre.")},
+             {"texte": _("Si la caméra bouge : « Suivre l'écran… » (calcul sur ce poste). Cochez « Les personnes passent devant » pour qu'elles "
+                         "passent devant l'écran.")},
+         ]},
+        {"id": "atelier_image_effacer", "etat": "ok",
+         "titre": _("Retoucher une photo : effacer, reflets, flou, agrandir le cadre, objet en 3D"),
+         "mots": "photo image retoucher effacer objet reflet vitre lunettes lumiere lampe halo flou deflouter net debruiter bruit "
+                 "agrandir cadre bords etendre elargir outpainting format vertical horizontal 3d tourner pivoter objet distractions",
+         "intro": _("L'Atelier image retouche une photo du film. Sur ce poste (gratuit) : effacer un objet avec son ombre, débruiter, "
+                    "déflouter, tourner un objet en 3D. Par l'IA cloud (environ 0,04 $, prix demandé avant) : reflets, flou plus "
+                    "fort, retouche par une phrase, cadre agrandi dont l'IA invente les bords."),
+         "etapes": [
+             {"texte": _("Clic droit sur une photo de la timeline › « Retoucher l'image (effacer, ajouter, lumière)… » (pour une "
+                         "vidéo : arrêtez-vous sur l'image voulue, bouton « Atelier image » de la barre de la timeline).")},
+             {"texte": _("Onglet Effacer : peignez ou cliquez l'objet, puis « Effacer » ; « Chercher son ombre, son reflet et sa "
+                         "lumière » les ajoute. « Reflets » : choisissez vitre, lunettes, verre ou objectif, puis « Enlever ».")},
+             {"texte": _("Photo floue : « Déflouter » (gratuit, modeste) ou « Déflouter en cloud » (plus fort). Photo avec du grain : "
+                         "« Débruiter ».")},
+             {"texte": _("« Agrandir le cadre » : choisissez le format (16:9, 9:16…) et la marge, où placer la photo, puis "
+                         "« Agrandir ». La phrase au-dessus, si elle est remplie, dit quoi peindre dans les bords.")},
+             {"texte": _("Onglet Objets : « Détacher en objet » ou ajoutez-en un, puis « Tourner en 3D… » : choisissez « Ce poste "
+                         "(TripoSR, gratuit) » ou le cloud, tournez-le à la souris, puis « Harmoniser » accorde sa lumière au décor.")},
+             {"texte": _("« Avant / après » en bas pour comparer ; « Revenir d'une étape » annule la dernière retouche.")},
+         ]},
+        {"id": "objet_qui_bouge", "etat": "ok",
+         "titre": _("Flouter, éclairer ou effacer un objet ou une personne qui bouge ; refaire la mise au point"),
+         "mots": "flouter visage plaque personne objet qui bouge suivre masque effet eclaircir mettre en valeur effacer mise au point "
+                 "net flou arriere-plan bascule de point",
+         "intro": _("Un clic sur l'objet ou la personne : PhilCut le suit sur tout le plan (sur ce poste, gratuit), puis applique un "
+                    "effet sur lui ou autour de lui, ou l'efface. « Mise au point après coup » rend net ce que vous cliquez et "
+                    "floute le reste selon la distance."),
+         "etapes": [
+             {"texte": _("Clic droit sur le plan › « Effet sur un objet qui bouge… » : cliquez l'objet, « Suivre l'objet », vérifiez "
+                         "au curseur, puis choisissez l'effet (flou, pixels, éclaircir, noir et blanc autour…)."),
+              "montrer": {"clic_droit": [_("Effet sur un objet qui bouge…")]}},
+             {"texte": _("Pour le faire disparaître : clic droit › « Effacer un objet de ce plan… »."),
+              "montrer": {"clic_droit": [_("Effacer un objet de ce plan…")]}},
+             {"texte": _("Pour choisir ce qui est net : clic droit › « Mise au point après coup… » ; un clic sur le sujet. Deux clics "
+                         "à deux instants : la netteté passe de l'un à l'autre."),
+              "montrer": {"clic_droit": [_("Mise au point après coup…")]}},
+             {"texte": _("Une personne : clic droit › Personnages › « Mettre en valeur », « Visages plus nets », « Retouche beauté » ou "
+                         "« Silhouette » (les deux dernières : photo ou passage court).")},
+         ]},
+        {"id": "effets_ia_style", "etat": "ok",
+         "titre": _("Transformer une image ou un passage en dessin animé, aquarelle, 3D… par l'IA"),
+         "mots": "effet ia style dessin anime anime aquarelle crayon pate a modeler 3d cyberpunk neige grok gemini capcut transformer",
+         "intro": _("L'Atelier IA refait une image ou un passage dans un style. Une image : sur ce poste (gratuit), ou par Gemini ou "
+                    "Grok (environ 0,04 $). Un passage vidéo : par Grok, le coût est affiché avant l'envoi. Rien ne part sans "
+                    "votre accord."),
+         "etapes": [
+             {"texte": _("Pour un passage : posez la partie jaune dessus (fanions [ et ] sur la règle). Pour une image : placez la "
+                         "ligne rouge dessus.")},
+             {"texte": _("Fabrique IA › Vidéo › « Effet IA sur le film… »."),
+              "montrer": {"menu": [_("Fabrique IA"), _("Vidéo"), _("Effet IA sur le film (dessin animé, ralenti, agrandir, photo 3D…)…")]},
+              "fait": "fenetre:DialogueAtelierIA"},
+             {"texte": _("Image : choisissez le style à gauche, puis « Fait par » : ce poste, Gemini ou Grok. Vidéo : choisissez un "
+                         "effet « Grok : … » (anime, 3D, pâte à modeler, aquarelle, ou « mon effet » décrit en une phrase).")},
+             {"texte": _("« Créer », regardez le résultat, puis posez-le dans le film ou jetez-le.")},
+         ]},
         {"id": "fond", "etat": "ok",
          "titre": _("Changer le fond (décor, paysage) d'un rush"),
          "mots": "fond decor paysage arriere-plan detourer remplacer chroma vert objet animal avion cloud bria sujet",

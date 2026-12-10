@@ -342,7 +342,54 @@ def deflouter_cloud(params, img, masque=None, moteur="gemini", dossier=None):
     return _retouche_cloud(params, img, CONSIGNE_DEFLOU, masque, moteur, dossier)
 
 
-def _retouche_cloud(params, img, consigne, masque=None, moteur="gemini", dossier=None):
+CADRES = (("16:9", 16 / 9), ("9:16", 9 / 16), ("1:1", 1.0), ("4:3", 4 / 3), ("4:5", 4 / 5))
+CONSIGNE_CADRE = ("This picture has a real photo in the middle and plain grey bands around it. Fill the grey bands by continuing "
+                  "the photo naturally in every direction: same scene, same light, same perspective, same style, as if the camera "
+                  "had a wider view. Do not change the photo in the middle, do not add text, frames or borders.{plus} Same size.")
+
+
+def toile_agrandie(img, ratio=None, marge=0.0, ancre=(0.5, 0.5)):
+    """La toile plus grande, grise, où l'image est posée : au format `ratio` (largeur / hauteur) si donné, et / ou avec
+    `marge` (0,25 = 25 % de plus de chaque côté). ancre : où l'image se place dans les bandes (0,5 = au milieu).
+    Renvoie (toile BGRA, x, y) : le coin de l'image dans la toile."""
+    h, w = img.shape[:2]
+    W, H = int(round(w * (1 + 2 * marge))), int(round(h * (1 + 2 * marge)))
+    if ratio:
+        if W / H < ratio:
+            W = int(round(H * ratio))
+        else:
+            H = int(round(W / ratio))
+    x, y = int(round((W - w) * ancre[0])), int(round((H - h) * ancre[1]))
+    toile = np.full((H, W, 4), 128, np.uint8)
+    toile[:, :, 3] = 255
+    toile[y:y + h, x:x + w, :3] = img[:, :, :3]
+    return toile, x, y
+
+
+def agrandir_cadre(params, img, ratio=None, marge=0.0, ancre=(0.5, 0.5), demande="", moteur="gemini", dossier=None):
+    """1.4.85 : le cadre agrandi, les bords inventés par l'IA cloud (Gemini ou Grok) ; la photo d'origine est reposée telle
+    quelle au milieu, fondue sur quelques pixels avec ce que l'IA a peint autour."""
+    import cv2
+    toile, x, y = toile_agrandie(img, ratio, marge, ancre)
+    if toile.shape[:2] == img.shape[:2]:
+        raise ValueError(_("L'image est déjà à ce format : choisissez un autre format ou une marge."))
+    plus = (" In the new areas: " + demande.strip().rstrip(".") + ".") if demande.strip() else ""
+    r = _retouche_cloud(params, toile, CONSIGNE_CADRE.format(plus=plus), None, moteur, dossier, suffixe="")
+    h, w = img.shape[:2]
+    f = max(2, min(h, w) // 60)                              # fondu sur le bord de la photo d'origine
+    a = np.zeros(toile.shape[:2], np.float32)
+    a[y + f:y + h - f, x + f:x + w - f] = 1.0
+    a = cv2.GaussianBlur(a, (0, 0), f / 2)[..., None]
+    out = r.copy()
+    base = toile[:, :, :3].astype(np.float32)
+    out[:, :, :3] = (base * a + r[:, :, :3].astype(np.float32) * (1 - a)).round().astype(np.uint8)
+    if out.shape[2] == 4:
+        out[:, :, 3] = 255
+    return out
+
+
+def _retouche_cloud(params, img, consigne, masque=None, moteur="gemini", dossier=None,
+                    suffixe=" Keep everything else exactly identical. Same framing, same size."):
     """Une retouche par consigne (Gemini ou Grok), limitée à la zone peinte s'il y en a une ; l'image rendue à sa taille."""
     from . import ia
     if masque is not None and masque.max() > 0:
@@ -350,7 +397,7 @@ def _retouche_cloud(params, img, consigne, masque=None, moteur="gemini", dossier
                     " Only change the red area; keep everything else exactly identical. Same framing, same size.")
         zone = zone_rouge(img, masque)
     else:
-        consigne += " Keep everything else exactly identical. Same framing, same size."
+        consigne += suffixe
         zone = None
     if moteur == "grok":
         import tempfile

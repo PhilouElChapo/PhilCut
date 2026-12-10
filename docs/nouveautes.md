@@ -4,7 +4,15 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.84 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.85 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.85 (cadre agrandi, images clefs adoucies, anti-scintillement, video 360, aide)
+- Atelier image › Effacer › « Agrandir le cadre (l'IA invente les bords) » : au format 16:9, 9:16, 1:1, 4:3, 4:5 ou plus large de partout ; la photo d'origine reste intacte, au milieu ou d'un cote ; Gemini ou Grok peint les bords (environ 0,04 $, prix demande avant) ; la phrase dit quoi y mettre.
+- Images clefs : « Allure de ce trajet » dans l'Inspecteur (reguliere, douce, accelere, freine, avec rebond), « Meme allure pour tous les trajets » ; l'export suit la meme allure que l'apercu.
+- Fleche : « Regarde la ou il va » : elle tourne toute seule le long de son trajet.
+- Effet « Anti-scintillement » (Correction) : LED, neon, ecran filme, timelapse ; toute l'image qui clignote ou bandes qui defilent.
+- Effet « Video 360° : choisir la vue » (Correction) : un rush de camera 360° (panorama 2:1 ou double fisheye) devient une vue normale ; direction et largeur du champ reglables ; vue fixe sur le plan.
+- Aide › Comment faire… : sept nouveaux guides (faire bouger un element, scintillement, video 360, ecran dans l'image, retoucher une photo, objet ou personne qui bouge, effets IA par style).
 
 ### 1.4.84 (deflouter par les IA de PhilCut)
 - Atelier image › Effacer › « Deflouter en cloud » : Gemini ou Grok (l'IA choisie en haut) rendent la photo nette, plus fort que sur ce poste, surtout pour un gros bouge ou du texte ; avec une zone peinte, seulement cette zone ; environ 0,04 $, prix demande avant l'envoi.

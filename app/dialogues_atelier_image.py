@@ -511,6 +511,35 @@ class DialogueAtelierImage(QDialog):
         b_ph = QPushButton(_("Retoucher en cloud (environ {p} $)", p=prix))
         b_ph.clicked.connect(self.retoucher_phrase)
         ve.addWidget(b_ph)
+        ve.addSpacing(6)                                   # 1.4.85 : agrandir le cadre, les bords inventés par l'IA
+        ve.addWidget(QLabel("<b>" + _("Agrandir le cadre (l'IA invente les bords)") + "</b>"))
+        hc = QHBoxLayout()
+        self.c_cadre = QComboBox()
+        self.c_cadre.addItem(_("Même format, plus large de partout"), None)
+        for nom, r in AI.CADRES:
+            self.c_cadre.addItem(_("Au format {f}", f=nom), r)
+        self.c_cadre.setToolTip(_("Une photo verticale devient horizontale (16:9), ou l'inverse : l'IA peint ce qui manque sur les "
+                                  "côtés, la photo d'origine reste intacte au milieu"))
+        hc.addWidget(self.c_cadre, 1)
+        self.c_marge = QComboBox()
+        for lib, m in ((_("Sans marge en plus"), 0.0), (_("+ 10 % autour"), 0.10), (_("+ 25 % autour"), 0.25), (_("+ 50 % autour"), 0.50)):
+            self.c_marge.addItem(lib, m)
+        self.c_marge.setCurrentIndex(2)
+        hc.addWidget(self.c_marge, 1)
+        ve.addLayout(hc)
+        hc2 = QHBoxLayout()
+        self.c_ancre = QComboBox()
+        for lib, a in ((_("Photo au milieu"), (0.5, 0.5)), (_("Photo à gauche (invente à droite)"), (0.0, 0.5)),
+                       (_("Photo à droite (invente à gauche)"), (1.0, 0.5)), (_("Photo en haut (invente en bas)"), (0.5, 0.0)),
+                       (_("Photo en bas (invente en haut)"), (0.5, 1.0))):
+            self.c_ancre.addItem(lib, a)
+        hc2.addWidget(self.c_ancre, 1)
+        b_cd = QPushButton(_("Agrandir (environ {p} $)", p=prix))
+        b_cd.setToolTip(_("L'IA cloud choisie en haut peint les bords ; la phrase ci-dessus, si elle est remplie, dit quoi y mettre "
+                          "(ex. : un ciel bleu, la suite de la plage) ; prix demandé avant l'envoi"))
+        b_cd.clicked.connect(self.agrandir_cadre)
+        hc2.addWidget(b_cd)
+        ve.addLayout(hc2)
         ve.addSpacing(6)                                   # 1.4.77 : distractions repérées par le cloud, effacées ici
         ve.addWidget(QLabel("<b>" + _("Distractions") + "</b>"))
         b_rep = QPushButton(_("Repérer les distractions (cloud, environ {p} $)", p=f"{AI.PRIX_REPERAGE:.2f}".replace(".", ",")))
@@ -875,15 +904,17 @@ class DialogueAtelierImage(QDialog):
     def revenir(self):
         if self.historique:
             self.refaire.append(self.img)
+            avant = self.img.shape[:2]
             self.img = self.historique.pop()
-            self.toile.fond.setPixmap(_qpix(self.img))
+            self.toile.charger(self.img) if self.img.shape[:2] != avant else self.toile.fond.setPixmap(_qpix(self.img))
         self._maj_boutons()
 
     def retablir(self):
         if self.refaire:
             self.historique.append(self.img)
+            avant = self.img.shape[:2]
             self.img = self.refaire.pop()
-            self.toile.fond.setPixmap(_qpix(self.img))
+            self.toile.charger(self.img) if self.img.shape[:2] != avant else self.toile.fond.setPixmap(_qpix(self.img))
         self._maj_boutons()
 
     def _maj_boutons(self):
@@ -1073,6 +1104,25 @@ class DialogueAtelierImage(QDialog):
                                _("Détails accentués par OpenCV (NAFNet, qui défait vraiment le flou, s'installe dans "
                                  "Préférences › IA locale).")) + " " + _("« Avant / après » pour comparer."))
         self._tache(lambda t: AI.deflouter(img, force, params), _("Défloutage…"), fin)
+
+    def agrandir_cadre(self):
+        ratio, marge, ancre = self.c_cadre.currentData(), self.c_marge.currentData(), self.c_ancre.currentData()
+        img = self.img
+        t, _x, _y = AI.toile_agrandie(img, ratio, marge, ancre)
+        if t.shape[:2] == img.shape[:2]:
+            self.etat.setText(_("✕ L'image est déjà à ce format : choisissez un autre format ou une marge."))
+            return
+        if not self._confirmer(1, _("Agrandir le cadre : {a} × {b} devient {c} × {d}", a=img.shape[1], b=img.shape[0],
+                                    c=t.shape[1], d=t.shape[0])):
+            return
+        params, mot, demande = self.params, self.moteur.currentData(), self.phrase.text()
+
+        def fin(r):
+            self._changer(r)
+            self.toile.charger(r)
+            self.etat.setText(_("Cadre agrandi par {m} : la photo d'origine est intacte au milieu. « Revenir d'une étape » si les "
+                                "bords ne vont pas.", m=self.moteur.currentText()))
+        self._tache(lambda t_: AI.agrandir_cadre(params, img, ratio, marge, ancre, demande, mot), _("Cadre agrandi en cloud…"), fin)
 
     def deflouter_cloud(self):
         m = self._masque(obligatoire=False)

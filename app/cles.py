@@ -1,8 +1,8 @@
 """Images clefs (0.3.4) : une incrustation, un texte ou un Goodie qui bouge, grossit ou s'efface dans le temps.
 
 Une image clef fixe les réglages à un instant : {"t": secondes depuis le début de l'élément, "x": .., "y": .., ...}.
-Entre deux images clefs, les valeurs passent de l'une à l'autre en ligne droite ; avant la première et après la
-dernière, elles restent fixes. Sans image clef, l'élément garde ses réglages fixes (comme avant).
+Entre deux images clefs, les valeurs passent de l'une à l'autre selon l'allure de la première ("courbe" : régulière,
+douce, qui accélère, qui freine, avec rebond ; 1.4.85) ; avant la première et après la dernière, elles restent fixes. Sans image clef, l'élément garde ses réglages fixes (comme avant).
 
 Règle d'usage : dès qu'un élément a une image clef, chaque réglage fait à la ligne rouge (curseur de l'Inspecteur,
 glisser dans l'image) pose ou modifie l'image clef de cet instant. Les losanges ◆ sur la timeline les montrent.
@@ -15,6 +15,39 @@ PROPRIETES = {
     "goodie": [("x", 0.88), ("y", 0.85), ("angle", 0.0)],
 }
 TOLERANCE = 0.04            # deux images clefs plus proches que cela sont la même
+COURBES = ("lineaire", "douce", "accelere", "freine", "rebond")      # allure du trajet qui part d'une image clef
+
+
+def allure(courbe, u):
+    """Avancement (0 à 1) du trajet selon son allure : u est le temps écoulé (0 à 1) entre les deux images clefs."""
+    u = max(0.0, min(1.0, u))
+    if courbe == "douce":                 # part et arrive en douceur
+        return u * u * (3 - 2 * u)
+    if courbe == "accelere":              # part lentement
+        return u * u
+    if courbe == "freine":                # arrive lentement
+        return 1 - (1 - u) ** 2
+    if courbe == "rebond":                # dépasse un peu puis revient
+        c = 1.70158
+        return 1 + (c + 1) * (u - 1) ** 3 + c * (u - 1) ** 2
+    return u
+
+
+def _points(elem, k):
+    """Les points (t, valeur, allure du trajet qui en part) de la propriété k."""
+    return [(c["t"], c[k], c.get("courbe") or "lineaire") for c in liste(elem) if k in c]
+
+
+def orienter(elem, t_rel, ratio=16 / 9):
+    """Angle (°) du déplacement à cet instant (0 = vers la droite, 90 = vers le bas), ou None s'il ne bouge pas : pour
+    qu'une flèche ou un avion regarde là où il va."""
+    d = duree(elem)
+    a, b = valeurs(elem, max(0.0, t_rel - 0.04)), valeurs(elem, min(d, t_rel + 0.04))
+    dx, dy = (b["x"] - a["x"]) * ratio, b["y"] - a["y"]
+    if abs(dx) + abs(dy) < 1e-5:
+        return None
+    import math
+    return math.degrees(math.atan2(dy, dx))
 
 
 def genre(elem):
@@ -56,7 +89,7 @@ def valeurs(elem, t_rel):
     if not cl:
         return v
     for k in v:
-        pts = [(c["t"], c[k]) for c in cl if k in c]
+        pts = _points(elem, k)
         if not pts:
             continue
         if t_rel <= pts[0][0]:
@@ -64,9 +97,9 @@ def valeurs(elem, t_rel):
         elif t_rel >= pts[-1][0]:
             v[k] = pts[-1][1]
         else:
-            for (ta, va), (tb, vb) in zip(pts, pts[1:]):
+            for (ta, va, ca), (tb, vb, _c) in zip(pts, pts[1:]):
                 if ta <= t_rel <= tb:
-                    v[k] = va + (vb - va) * (t_rel - ta) / max(1e-6, tb - ta)
+                    v[k] = va + (vb - va) * allure(ca, (t_rel - ta) / max(1e-6, tb - ta))
                     break
     return v
 
@@ -148,7 +181,13 @@ def expr(elem, k, decalage=0.0, var="t"):
     from . import suivi
     cl = liste(elem)
     v = fixes(elem)[k]
-    pts = [(c["t"] + base(elem) - decalage, c[k]) for c in cl if k in c]
+    pts = []
+    brut = _points(elem, k)
+    for i, (t, val, c) in enumerate(brut):
+        pts.append((t + base(elem) - decalage, val))
+        if c != "lineaire" and i + 1 < len(brut):           # allure courbe : découpée en 12 petits segments droits
+            tb, vb, _c = brut[i + 1]
+            pts += [(t + (tb - t) * j / 12 + base(elem) - decalage, val + (vb - val) * allure(c, j / 12)) for j in range(1, 12)]
     if not pts:
         return f"{v:.4f}"
     return suivi.expr(pts, var)
@@ -179,8 +218,12 @@ def commandes_echelle_opacite(elem, iw, ih, nom_scale, nom_mix, cadence=25):
     return lignes
 
 
-def angle_goodie(g, t_montage):
+def angle_goodie(g, t_montage, ratio=16 / 9):
     """Angle (°) d'un Goodie à cet instant : animé par les images clefs s'il en a, sinon celui de ses options."""
+    if g.get("cles") and (g.get("options") or {}).get("orienter"):     # 1.4.85 : il regarde là où il va
+        a = orienter(g, t_montage - base(g), ratio)
+        if a is not None:
+            return a
     if g.get("cles") and any("angle" in c for c in g["cles"]):
         return float(valeurs_a(g, t_montage)["angle"])
     return float((g.get("options") or {}).get("angle", 0.0) or 0.0)

@@ -143,6 +143,21 @@ CATALOGUE = {
                  ("methode", _("Méthode"), "choix", "adaptative", [("adaptative", _("Adaptative : sans halo (conseillée)")),
                                                                   ("fine", _("Détails fins (textures, cheveux)")),
                                                                   ("classique", _("Classique (plus forte)"))], 0)], None),
+    "anti_scintillement": ("correction", _("Anti-scintillement"), _("Supprime le scintillement d'un plan : éclairage LED ou néon, écran "
+                           "filmé, accéléré (timelapse), vieux film. La lumière redevient stable d'une image à l'autre."),
+                           [("force", _("Force"), "float", 1.0, 0.3, 2.0),
+                            ("genre", _("Scintillement"), "choix", "lumiere",
+                             [("lumiere", _("Toute l'image clignote (LED, néon, timelapse)")),
+                              ("bandes", _("Bandes qui défilent (écran filmé, LED rapide)"))], 0)], None),
+    "video360": ("correction", _("Vidéo 360° : choisir la vue"), _("Un rush de caméra 360° (image étirée en panorama) devient une vue "
+                 "normale : on choisit où regarder (gauche-droite, haut-bas) et la largeur du champ."),
+                 [("lacet", _("Regarder à gauche / à droite (°)"), "float", 0.0, -180.0, 180.0),
+                  ("tangage", _("Regarder en bas / en haut (°)"), "float", 0.0, -90.0, 90.0),
+                  ("roulis", _("Pencher (°)"), "float", 0.0, -45.0, 45.0),
+                  ("champ", _("Largeur du champ (°)"), "float", 100.0, 50.0, 150.0),
+                  ("source", _("Rush"), "choix", "panorama",
+                   [("panorama", _("Panorama 2:1 (le plus courant)")), ("deux_yeux", _("Deux cercles côte à côte (double fisheye)"))], 0)],
+                 None),
     "horizon": ("correction", _("Redresser l'horizon"), _("Pivote légèrement l'image."), [("angle", _("Angle (°)"), "float", 0.0, -15.0, 15.0)], None),
     # ---- transitions (posees sur le clip qui ARRIVE ; sans changement de duree)
     "t_fondu_noir": ("transition", _("Fondu au noir"), _("Sortie au noir puis entrée du plan suivant."), [("duree", _("Durée (s)"), "float", 0.6, 0.2, 2.0)], None),
@@ -496,6 +511,23 @@ def filtre(effet, ctx=None):
         if m == "fine":
             return f"unsharp=3:3:{0.9 * s:.2f}:3:3:0"
         return f"unsharp=5:5:{0.8 * s:.2f}:5:5:0"
+    if i == "anti_scintillement":
+        s = f("force")
+        from .moteur import filtre_disponible
+        if _p(effet, "genre") == "bandes":                    # bandes qui défilent : moyenne de quelques images voisines
+            n = 3 if s < 1.2 else 5
+            return f"tmix=frames={n}:weights='{' '.join(['1'] * n)}'"
+        if filtre_disponible("deflicker"):
+            return f"deflicker=size={max(3, min(25, int(round(7 * s)) | 1))}:mode=pm"
+        return "tmix=frames=3:weights='1 2 1'"
+    if i == "video360":
+        import math
+        L, H = int(ctx.get("largeur") or 1920), int(ctx.get("hauteur") or 1080)
+        ch = max(50.0, min(150.0, f("champ")))
+        cv = math.degrees(2 * math.atan(math.tan(math.radians(ch) / 2) * H / L))
+        entree = "dfisheye:ih_fov=190:iv_fov=190" if _p(effet, "source") == "deux_yeux" else "e"
+        return (f"v360={entree}:flat:yaw={f('lacet'):.1f}:pitch={f('tangage'):.1f}:roll={f('roulis'):.1f}:h_fov={ch:.1f}:v_fov={cv:.1f}"
+                f":w={L // 2 * 2}:h={H // 2 * 2}:interp=cubic")
     if i == "horizon":
         a = f("angle")
         return f"rotate={a}*PI/180:ow=iw:oh=ih:c=black@0,crop=iw*0.94:ih*0.94,scale={int(ctx.get('largeur') or 1920)}:{int(ctx.get('hauteur') or 1080)}"
