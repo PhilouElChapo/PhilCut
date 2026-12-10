@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.89 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.90 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.90 (Blender dans les Preferences)
+- Preferences › IA locale : nouveau groupe « Logiciels libres utilises par PhilCut » avec Blender (brouillon 3D, environ 400 Mo). On coche : il se telecharge depuis blender.org dans la file des telechargements, comme les IA (progression, pause, reprise). On decoche : il est retire. Un Blender deja installe a part sur le poste est reconnu et laisse tel quel.
 
 ### 1.4.89 (goodies au style des vignettes, personnages de la bibliotheque en 3D, raccord du plan 3D)
 - Goodies : nouvelle famille « Au style de mes vignettes » : titre a deux couleurs qui arrive avec un rebond (mots en couleur entre asterisques), liste dont les cases se cochent une a une, fleche courbe qui se trace, medaillon qui s'ouvre, coup de pinceau avec texte. Meme style que les vignettes (Elegant, Minimal, Cinema, Ma charte, Chaine YouTube…), choisi dans l'Inspecteur, avec la couleur d'accent ; apercu anime dans la galerie ; sortie en fondu.

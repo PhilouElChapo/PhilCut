@@ -11803,5 +11803,12 @@
  "vers": "in",
  "• Refaire le plan en lui imposant l'image de départ (l'image du film à cet instant) : environ {a} $.\n• Tout ce passage en 3D : le plan commence 4 s plus tôt, l'IA retire les dessins de ce moment ; vous revoyez le brouillon avant : environ {b} $.": "• Die Aufnahme mit vorgegebenem Startbild neu machen (das Filmbild in diesem Moment): etwa {a} $.\n• Diese ganze Passage in 3D: Die Aufnahme beginnt 4 s früher, die KI entfernt die Zeichnungen dieses Moments; Sie sehen den Entwurf vorher noch einmal: etwa {b} $.",
  "✓ Animation fabriquée ; raccord du plan 3D adouci par un fondu de 0,3 s.": "✓ Animation erstellt; Übergang der 3D-Aufnahme durch eine Überblendung von 0,3 s gemildert.",
- "✓ « {n} » : dessiné d'après sa fiche à la construction.": "✓ „{n}“: beim Erstellen nach der Karte gezeichnet."
+ "✓ « {n} » : dessiné d'après sa fiche à la construction.": "✓ „{n}“: beim Erstellen nach der Karte gezeichnet.",
+ "Blender {v} (brouillon 3D, logiciel libre)": "Blender {v} (3D-Entwurf, freie Software)",
+ "Logiciels libres utilisés par PhilCut": "Von PhilCut genutzte freie Software",
+ "Sert au brouillon 3D du motion design IA (plan 3D guidé). Source : blender.org": "Für den 3D-Entwurf des KI-Motion-Designs (geführte 3D-Aufnahme). Quelle: blender.org",
+ "Sert au brouillon 3D du motion design IA : la caméra et les gestes d'un plan 3D guidé, rendus gratuitement sur ce poste. Décochez pour le retirer.": "Für den 3D-Entwurf des KI-Motion-Designs: Kamera und Gesten einer geführten 3D-Aufnahme, kostenlos auf diesem Rechner gerendert. Häkchen entfernen, um es zu entfernen.",
+ "Trouvé sur ce poste : {c}. PhilCut s'en sert tel quel.": "Auf diesem Rechner gefunden: {c}. PhilCut nutzt es so, wie es ist.",
+ "Télécharger {n} depuis blender.org dans le dossier de PhilCut (environ {t} Mo).": "{n} von blender.org in den PhilCut-Ordner herunterladen (etwa {t} MB).",
+ "déjà installé sur ce poste": "bereits auf diesem Rechner installiert"
 }

@@ -43,7 +43,11 @@ class GestionTelechargements(QObject):
 
     # ---- d'une session à l'autre : ce qui n'était pas fini revient « en pause », prêt à reprendre où il s'était arrêté
     def _restaurer(self):
-        from . import packs_ia
+        from . import blender, packs_ia
+        if blender.CLE in (self.params.get("telechargements_non_finis") or []) and not blender.installe_ici():
+            self.travaux.append({"cle": blender.CLE, "nom": blender.nom(), "taille": blender.taille_octets(), "etat": PAUSE,
+                                 "fraction": 0.0, "vitesse": 0.0, "reste": None,
+                                 "texte": _("Commencé lors d'une session précédente"), "erreur": None})
         try:
             cat = packs_ia.modeles(avec_essai=True)
         except Exception:        # noqa: BLE001
@@ -83,13 +87,17 @@ class GestionTelechargements(QObject):
 
     # ---- file d'attente
     def ajouter(self, cles):
-        from . import packs_ia
-        cat = packs_ia.modeles(avec_essai=True)
+        from . import blender, packs_ia
+        cat = packs_ia.modeles(avec_essai=True) if any(k != blender.CLE for k in cles) else {}
         for k in cles:
             ex = next((t for t in self.travaux if t["cle"] == k and t["etat"] in NON_FINIS), None)
             if ex is not None:
                 if ex["etat"] == PAUSE:
                     ex["etat"] = ATTENTE
+                continue
+            if k == blender.CLE:                       # 1.4.90 : Blender, dans la même file que les IA
+                self.travaux.append({"cle": k, "nom": blender.nom(), "taille": blender.taille_octets(), "etat": ATTENTE,
+                                     "fraction": 0.0, "vitesse": 0.0, "reste": None, "texte": "", "erreur": None})
                 continue
             self.travaux.append({"cle": k, "nom": (cat.get(k) or {}).get("nom", k), "taille": packs_ia.a_telecharger(k),
                                  "etat": ATTENTE, "fraction": 0.0, "vitesse": 0.0, "reste": None, "texte": "", "erreur": None})
@@ -163,6 +171,10 @@ class GestionTelechargements(QObject):
                 t["reste"] = (t["taille"] * (1 - f)) / t["vitesse"] if t["vitesse"] > 0 and t["taille"] else None
 
         def travail(tache):
+            from . import blender
+            if t["cle"] == blender.CLE:
+                blender.installer(lambda f, x="": tache.avancer(f, x), arret=lambda: tache.arret)
+                return True
             packs_ia.installer(t["cle"], lambda f, x="": tache.avancer(f, x), arret=lambda: tache.arret)
             return True
         self.tache = Tache(travail, _("Téléchargement"))
@@ -176,7 +188,7 @@ class GestionTelechargements(QObject):
         if erreur is None:
             t["etat"], t["fraction"], t["reste"] = FINI, 1.0, 0
             from . import packs_ia
-            genre = (packs_ia.modeles(avec_essai=True).get(t["cle"]) or {}).get("genre")
+            genre = (packs_ia.modeles(avec_essai=True).get(t["cle"]) or {}).get("genre") if t["cle"] != "blender" else None
             if genre:
                 choix = dict(self.params.get("ia_locale_modeles") or {})
                 choix[genre] = t["cle"]

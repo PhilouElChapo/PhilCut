@@ -11812,5 +11812,12 @@
  "vers": "into",
  "• Refaire le plan en lui imposant l'image de départ (l'image du film à cet instant) : environ {a} $.\n• Tout ce passage en 3D : le plan commence 4 s plus tôt, l'IA retire les dessins de ce moment ; vous revoyez le brouillon avant : environ {b} $.": "• Redo the shot with the start image imposed (the film's picture at that moment): about ${a}.\n• This whole passage in 3D: the shot starts 4 s earlier, the AI removes the drawings of this moment; you see the draft again first: about ${b}.",
  "✓ Animation fabriquée ; raccord du plan 3D adouci par un fondu de 0,3 s.": "✓ Animation made; 3D shot cut softened by a 0.3 s crossfade.",
- "✓ « {n} » : dessiné d'après sa fiche à la construction.": "✓ “{n}”: drawn from its sheet when building."
+ "✓ « {n} » : dessiné d'après sa fiche à la construction.": "✓ “{n}”: drawn from its sheet when building.",
+ "Blender {v} (brouillon 3D, logiciel libre)": "Blender {v} (3D draft, free software)",
+ "Logiciels libres utilisés par PhilCut": "Free software used by PhilCut",
+ "Sert au brouillon 3D du motion design IA (plan 3D guidé). Source : blender.org": "Used for the 3D draft of AI motion design (guided 3D shot). Source: blender.org",
+ "Sert au brouillon 3D du motion design IA : la caméra et les gestes d'un plan 3D guidé, rendus gratuitement sur ce poste. Décochez pour le retirer.": "Used for the 3D draft of AI motion design: the camera and gestures of a guided 3D shot, rendered for free on this computer. Untick to remove it.",
+ "Trouvé sur ce poste : {c}. PhilCut s'en sert tel quel.": "Found on this computer: {c}. PhilCut uses it as is.",
+ "Télécharger {n} depuis blender.org dans le dossier de PhilCut (environ {t} Mo).": "Download {n} from blender.org into PhilCut's folder (about {t} MB).",
+ "déjà installé sur ce poste": "already installed on this computer"
 }

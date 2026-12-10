@@ -95,6 +95,33 @@ def trouver(params=None):
     return ""
 
 
+CLE = "blender"                    # 1.4.90 : dans la file des téléchargements, comme les IA (Préférences › IA locale)
+
+
+def nom():
+    return _("Blender {v} (brouillon 3D, logiciel libre)", v=VERSIONS[0])
+
+
+def taille_octets():
+    return TAILLE_MO * 1024 * 1024 + 25 * 1024 * 1024
+
+
+def installe_ici():
+    """Le Blender téléchargé par PhilCut (dans son dossier), ou "" : c'est le seul que PhilCut peut retirer."""
+    d = dossier()
+    if os.path.isdir(d):
+        for v in sorted(os.listdir(d), reverse=True):
+            e = _exe_dans(os.path.join(d, v))
+            if e:
+                return e
+    return ""
+
+
+def supprimer():
+    """Retire le Blender de PhilCut (jamais celui installé à part sur le poste)."""
+    shutil.rmtree(dossier(), ignore_errors=True)
+
+
 def installer(progression=None, arret=lambda: False):
     """Télécharge et décompresse Blender dans le dossier de PhilCut ; renvoie le chemin de l'exécutable."""
     from . import packs_ia as P

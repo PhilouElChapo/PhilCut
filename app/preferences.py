@@ -6,7 +6,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QDialog, QTabWidget, QWidget, QFormLayout, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QComboBox,
                                QPushButton, QDialogButtonBox, QSpinBox, QFileDialog, QGroupBox, QPlainTextEdit, QMessageBox, QScrollArea, QProgressBar)
 
-from . import effets as E, goodies as GO, ia_locale, moteur, packs_ia, theme
+from . import blender, effets as E, goodies as GO, ia_locale, moteur, packs_ia, theme
 from .config import VERSION, est_portable, dossier_donnees
 from .langue import _, disponibles as langues_disponibles
 from .widgets import CaseLongue as QCheckBox, a_gauche, page_a_largeur, boutons_fr, oeil
@@ -662,6 +662,7 @@ class DialoguePreferences(QDialog):
                 self.lbl_essais[genre] = re_
                 fg.addRow(re_)
             f.addRow(g)
+        self._groupe_logiciels(f)                     # 1.4.90 : Blender, téléchargé comme les IA
         h = QHBoxLayout()
         self.lbl_place = QLabel(_("Place utilisée par l'IA locale : {t}", t=packs_ia.taille_texte(packs_ia.taille_dossier()) if packs_ia.installes() else "0"))
         bo = QPushButton(_("Ouvrir le dossier"))
@@ -1408,8 +1409,14 @@ class DialoguePreferences(QDialog):
         a_installer = [k for k, c in self.cases_ia.items() if c.isChecked() and not packs_ia.installe(k)
                        and not (gestion is not None and gestion.en_file(k))]
         a_retirer = [k for k, c in self.cases_ia.items() if not c.isChecked() and packs_ia.installe(k)]
-        if a_installer or a_retirer:
+        bl_installer, bl_retirer = self._blender_a_faire(gestion)
+        if a_installer or a_retirer or bl_installer or bl_retirer:
             lignes = []
+            if bl_installer:
+                lignes.append(_("Télécharger {n} depuis blender.org dans le dossier de PhilCut (environ {t} Mo).",
+                                n=blender.nom(), t=blender.TAILLE_MO))
+            if bl_retirer:
+                lignes.append(_("Retirer de ce poste : {l}.", l=blender.nom()))
             if a_installer:
                 total = sum(packs_ia.a_telecharger(k) for k in a_installer)
                 lignes.append(_("Télécharger dans le dossier de PhilCut : {l} ({t} en tout).", l=", ".join(packs_ia.modeles()[k]["nom"] for k in a_installer),
@@ -1420,6 +1427,8 @@ class DialoguePreferences(QDialog):
                 return
             for k in a_retirer:
                 packs_ia.supprimer(k)
+            if bl_retirer:
+                blender.supprimer()
         p.enregistrer()
         if p.get("synchro_secrets"):                 # clefs et mots de passe vers les autres postes : phrase secrète une fois
             from . import coffre, reglages
@@ -1433,7 +1442,47 @@ class DialoguePreferences(QDialog):
             self.fenetre.telecharger_pack(k)
         if a_installer:
             self.fenetre.installer_ia(a_installer)
+        if bl_installer and gestion is not None:
+            gestion.ajouter([blender.CLE])
+            if not a_installer and hasattr(self.fenetre, "voir_telechargements"):
+                self.fenetre.voir_telechargements()
         self.accept()
+
+    # ------------------------------------------------------------------ 1.4.90 : Blender dans les Préférences
+    def _groupe_logiciels(self, f):
+        g = QGroupBox(_("Logiciels libres utilisés par PhilCut"))
+        fg = QFormLayout(g)
+        gestion = getattr(self.fenetre, "telechargements", None)
+        ici = blender.installe_ici()
+        choisi = self.params.get("blender_chemin") or ""
+        ailleurs = "" if ici else (choisi if os.path.isfile(choisi) else next(iter(blender._installes_poste()), ""))
+        lib = f"{blender.nom()}  —  {blender.TAILLE_MO} Mo"
+        if gestion is not None and gestion.en_file(blender.CLE):
+            lib += "  ⬇ " + _("en cours de téléchargement")
+        elif ici:
+            lib += "  ✓ " + _("sur ce poste")
+        elif ailleurs:
+            lib += "  ✓ " + _("déjà installé sur ce poste")
+        self.case_blender = QCheckBox(lib)
+        self.case_blender.setChecked(bool(ici or ailleurs or (gestion is not None and gestion.en_file(blender.CLE))))
+        self.case_blender.setEnabled(not ailleurs)            # celui du poste n'est pas à PhilCut : on n'y touche pas
+        self.case_blender.setToolTip(_("Sert au brouillon 3D du motion design IA (plan 3D guidé). Source : blender.org"))
+        fg.addRow(self.case_blender)
+        note = QLabel("<span style='color:#999'>" + (
+            _("Trouvé sur ce poste : {c}. PhilCut s'en sert tel quel.", c=ailleurs) if ailleurs else
+            _("Sert au brouillon 3D du motion design IA : la caméra et les gestes d'un plan 3D guidé, rendus gratuitement "
+              "sur ce poste. Décochez pour le retirer.")) + "</span>")
+        note.setWordWrap(True)
+        fg.addRow(note)
+        f.addRow(g)
+
+    def _blender_a_faire(self, gestion):
+        c = getattr(self, "case_blender", None)
+        if c is None or not c.isEnabled():
+            return False, False
+        ici = bool(blender.installe_ici())
+        en_file = gestion is not None and gestion.en_file(blender.CLE)
+        return c.isChecked() and not ici and not en_file, (not c.isChecked()) and ici
 
 
 class ResultatEssai(QWidget):

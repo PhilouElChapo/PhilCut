@@ -11803,5 +11803,12 @@
  "vers": "verso",
  "• Refaire le plan en lui imposant l'image de départ (l'image du film à cet instant) : environ {a} $.\n• Tout ce passage en 3D : le plan commence 4 s plus tôt, l'IA retire les dessins de ce moment ; vous revoyez le brouillon avant : environ {b} $.": "• Rifare l'inquadratura imponendo l'immagine di partenza (l'immagine del film in quel momento): circa {a} $.\n• Tutto quel passaggio in 3D: l'inquadratura inizia 4 s prima, l'IA toglie i disegni di quel momento; rivedete prima la bozza: circa {b} $.",
  "✓ Animation fabriquée ; raccord du plan 3D adouci par un fondu de 0,3 s.": "✓ Animazione creata; raccordo dell'inquadratura 3D addolcito da una dissolvenza di 0,3 s.",
- "✓ « {n} » : dessiné d'après sa fiche à la construction.": "✓ «{n}»: disegnato dalla sua scheda alla costruzione."
+ "✓ « {n} » : dessiné d'après sa fiche à la construction.": "✓ «{n}»: disegnato dalla sua scheda alla costruzione.",
+ "Blender {v} (brouillon 3D, logiciel libre)": "Blender {v} (bozza 3D, software libero)",
+ "Logiciels libres utilisés par PhilCut": "Software libero usato da PhilCut",
+ "Sert au brouillon 3D du motion design IA (plan 3D guidé). Source : blender.org": "Serve per la bozza 3D del motion design IA (inquadratura 3D guidata). Fonte: blender.org",
+ "Sert au brouillon 3D du motion design IA : la caméra et les gestes d'un plan 3D guidé, rendus gratuitement sur ce poste. Décochez pour le retirer.": "Serve per la bozza 3D del motion design IA: la camera e i gesti di un'inquadratura 3D guidata, renderizzati gratis su questo computer. Togliete la spunta per rimuoverlo.",
+ "Trouvé sur ce poste : {c}. PhilCut s'en sert tel quel.": "Trovato su questo computer: {c}. PhilCut lo usa così com'è.",
+ "Télécharger {n} depuis blender.org dans le dossier de PhilCut (environ {t} Mo).": "Scaricare {n} da blender.org nella cartella di PhilCut (circa {t} MB).",
+ "déjà installé sur ce poste": "già installato su questo computer"
 }

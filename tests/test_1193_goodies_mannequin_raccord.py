@@ -285,5 +285,60 @@ class Raccord(unittest.TestCase):
         dl.close()
 
 
+class BlenderPreferences(unittest.TestCase):
+    """1.4.90 : Blender se télécharge depuis Préférences › IA locale, dans la file des téléchargements, comme les IA."""
+    def test_cocher_telecharger_decocher_retirer(self):
+        from app import blender as BL, telechargements as TL
+        from app.preferences import DialoguePreferences
+        from app.config import Parametres
+        from PySide6.QtWidgets import QMessageBox, QWidget
+        pa = Parametres()
+        pa["synchro_secrets"] = False
+        d0 = tempfile.mkdtemp()
+
+        class FauxFen(QWidget):
+            def telecharger_pack(self, k): pass
+            def installer_ia(self, k): pass
+            def voir_telechargements(self): self.vu = True
+        fen = FauxFen()
+        fen.telechargements = TL.GestionTelechargements(pa)
+        appels = []
+
+        def faux_installer(progression=None, arret=lambda: False):
+            exe = os.path.join(d0, "blender", "5.3.1", "blender.exe" if BL._systeme() == "windows" else "blender")
+            os.makedirs(os.path.dirname(exe), exist_ok=True)
+            open(exe, "w").write("x")
+            appels.append(1)
+            progression and progression(1.0, "ok")
+            return exe
+        with mock.patch.object(BL, "dossier", lambda: os.path.join(d0, "blender")), \
+                mock.patch.object(BL, "_installes_poste", lambda: []), \
+                mock.patch.object(BL, "installer", faux_installer), \
+                mock.patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+            d = DialoguePreferences(fen, pa)
+            self.assertFalse(d.case_blender.isChecked())
+            self.assertTrue(d.case_blender.isEnabled())
+            d.case_blender.setChecked(True)
+            d.valider()
+            fen.telechargements.attendre()
+            app.processEvents()
+            self.assertEqual(appels, [1])
+            self.assertTrue(BL.installe_ici())
+            t = next(x for x in fen.telechargements.travaux if x["cle"] == "blender")
+            self.assertEqual(t["etat"], TL.FINI)
+            d = DialoguePreferences(fen, pa)
+            self.assertTrue(d.case_blender.isChecked())
+            self.assertIn("✓", d.case_blender.text())
+            d.case_blender.setChecked(False)
+            d.valider()
+            self.assertFalse(BL.installe_ici())
+        with mock.patch.object(BL, "_installes_poste", lambda: ["/usr/bin/blender"]), \
+                mock.patch.object(BL, "dossier", lambda: os.path.join(d0, "rien")):
+            d = DialoguePreferences(fen, pa)
+            self.assertFalse(d.case_blender.isEnabled())          # celui du poste : PhilCut n'y touche pas
+            self.assertTrue(d.case_blender.isChecked())
+            d.reject()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)
