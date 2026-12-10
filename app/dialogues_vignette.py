@@ -168,6 +168,7 @@ class DialogueVignette(QDialog):
             self.recette["source_t"] = round(getattr(getattr(ed, "timeline", None), "position", 0.0) or 0.0, 3)
             if usage == "image":
                 self.recette["nom"] = _("Image fixe")
+        V.appliquer_charte(self.params)        # 1.4.87 : le kit « Ma charte » suit la charte des animations
         self.resultat = None          # QImage composée
         self.infos = {}
         self._images = {}              # instant -> image BGR du film
@@ -232,9 +233,9 @@ class DialogueVignette(QDialog):
         h2.addWidget(self.lbl_t2)
         self.lig_apres = QWidget()
         self.lig_apres.setLayout(h2)
-        f1.addRow(_("Image « après »"), self.lig_apres)
+        f1.addRow(_("Autre instant"), self.lig_apres)
         self._f1 = f1
-        f1.setRowVisible(self.lig_apres, self.avant_apres.isChecked())
+        f1.setRowVisible(self.lig_apres, self._autre_image())
         vg.addWidget(g1)
         # ---- votre logo (0.9.44 : l'Atelier de logo servi ici aussi)
         gl = QGroupBox(_("Votre logo"))
@@ -391,6 +392,16 @@ class DialogueVignette(QDialog):
         f5.addRow(_("Zone rouge"), self.effet)
         self.fleche = self._combo(V.FLECHES, "fleche")
         f5.addRow(_("Zone jaune"), self.fleche)
+        b_st = QPushButton(_("Voir tous les styles…"))             # 1.4.87 : chaque style montré sur CETTE vignette
+        b_st.setToolTip(_("Votre vignette dans chaque style, côte à côte : cliquez celui qui vous plaît"))
+        b_st.clicked.connect(self.galerie_styles)
+        f5.addRow(b_st)
+        self.b_fond = QPushButton(_("Embellir par l'IA (0,04 $)"))
+        self.b_fond.setToolTip(_("L'image du film est refaite par l'IA d'image (Gemini, sinon Grok) : couleurs, lumière et netteté "
+                                 "d'une photo soignée ; même scène, mêmes visages. Prix demandé avant l'envoi ; un second clic "
+                                 "revient à l'image du film"))
+        self.b_fond.clicked.connect(self.fond_ia)
+        f5.addRow(self.b_fond)
         vg.addWidget(g5)
         vg.addStretch(1)
         # ---- centre : l'image, puis les variantes
@@ -452,6 +463,11 @@ class DialogueVignette(QDialog):
                         "comme vignette."))
         b2.clicked.connect(self.miniature)
         hb.addWidget(b2)
+        b3 = QPushButton(_("Animer en intro…"))                    # 1.4.87
+        b3.setToolTip(_("La vignette devient une courte intro : l'image arrive, puis le titre avec un rebond, la liste ligne après "
+                        "ligne, le médaillon, les flèches qui se tracent. Vous la regardez avant de la poser"))
+        b3.clicked.connect(self.animer)
+        hb.addWidget(b3)
         hb.addStretch(1)
         lb_duree = QLabel(_("Durée dans le film"))
         hb.addWidget(lb_duree)
@@ -523,6 +539,9 @@ class DialogueVignette(QDialog):
         c = QComboBox()
         for k, v in dico.items():
             c.addItem(libelle(v), k)
+        c.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)     # un nom long n'élargit pas le volet
+        c.setMinimumContentsLength(22)
+        c.view().setMinimumWidth(c.view().sizeHintForColumn(0) + 28)               # la liste ouverte montre les noms entiers
         c.setCurrentIndex(max(0, c.findData(self.recette.get(cle))))
         c.currentIndexChanged.connect(lambda: self._regle(cle, c.currentData()))
         return c
@@ -563,6 +582,11 @@ class DialogueVignette(QDialog):
     def _regle(self, cle, valeur):
         self.recette[cle] = valeur
         self.recomposer()
+
+    def _autre_image(self, rec=None):
+        """Faut-il une seconde image du film : avant / après, ou un médaillon (zone violette) ?"""
+        rec = rec or self.recette
+        return bool(rec.get("avant_apres")) or any(z.get("couleur") == "violet" for z in rec.get("zones") or [])
 
     def _avant_apres(self, on):
         self._f1.setRowVisible(self.lig_apres, on)
@@ -620,6 +644,8 @@ class DialogueVignette(QDialog):
 
     # ---- composition en tâche de fond
     def recomposer(self):
+        if hasattr(self, "_f1"):
+            self._f1.setRowVisible(self.lig_apres, self._autre_image())
         self._delai.start()
 
     def _image(self, t):
@@ -643,7 +669,7 @@ class DialogueVignette(QDialog):
         def travail(t):
             t.avancer(0.0, _("Image du film à {s} s…", s=round(rec.get("source_t") or 0, 1)))
             img = self._image(rec.get("source_t"))
-            img2 = self._image(rec.get("source2_t") or 0) if rec.get("avant_apres") else None
+            img2 = self._image(rec.get("source2_t") or 0) if self._autre_image(rec) else None
             return V.composer(rec, img, img2, L, H, progression=t.avancer)
         self.tache = Tache(travail, _("Vignette"))
         self.tache.progression.connect(self._progression, Qt.QueuedConnection)
@@ -738,7 +764,7 @@ class DialogueVignette(QDialog):
         L, H = V.taille_sortie(self.recette, getattr(self.ed, "projet", None))
         rec = copy.deepcopy(self._vars)
         img = self._image(self.recette.get("source_t"))
-        img2 = self._image(self.recette.get("source2_t") or 0) if self.recette.get("avant_apres") else None
+        img2 = self._image(self.recette.get("source2_t") or 0) if self._autre_image() else None
         k = 640 / max(L, H)
 
         def travail(t):
@@ -843,6 +869,115 @@ class DialogueVignette(QDialog):
         self.etat.setText(_("✓ C'est la vignette de la vidéo : à l'export, elle est jointe au MP4 et enregistrée à côté en JPG ; la "
                             "publication sur YouTube l'envoie."))
 
+    # ---- 1.4.87 : tous les styles, image par l'IA, vignette animée
+    def galerie_styles(self):
+        if self.resultat is None:
+            self.etat.setText(_("Tracez d'abord une zone ou écrivez un titre : les styles se montrent sur votre vignette."))
+            return
+        kits = [k for k, v in V.KITS.items() if not v.get("_derive")]
+        L, H = V.taille_sortie(self.recette, getattr(self.ed, "projet", None))
+        img = self._image(self.recette.get("source_t"))
+        img2 = self._image(self.recette.get("source2_t") or 0) if self._autre_image() else None
+        ech = 480 / max(L, H)
+        base = copy.deepcopy(self.recette)
+        base.pop("police", None)
+
+        def travail(t):
+            out = []
+            for i, k in enumerate(kits):
+                t.avancer(i / len(kits), _("Style « {k} »…", k=V.KITS[k]["nom"]))
+                out.append(V.composer(dict(base, kit=k), img, img2, int(L * ech), int(H * ech))[0])
+            return out
+
+        def fin(images, err):
+            self.barre.hide()
+            if err:
+                self.etat.setText(_("✕ {e}", e=texte_erreur(err)[:300]))
+                return
+            d = DialogueStyles(self, kits, images)
+            if d.exec() == QDialog.Accepted and d.choix:
+                self.kit.setCurrentIndex(max(0, self.kit.findData(d.choix)))
+                self.recomposer()
+        t = Tache(travail, _("Styles"))
+        t.progression.connect(self._progression, Qt.QueuedConnection)
+        t.fini.connect(fin, Qt.QueuedConnection)
+        self.tache_styles = t
+        self._t0 = time.monotonic()
+        t.start()
+
+    def fond_ia(self):
+        cle = round(float(self.recette.get("source_t") or 0), 1)
+        origines = self.__dict__.setdefault("_origines", {})
+        if cle in origines:                                  # second clic : on revient à l'image du film
+            self._images[cle] = origines.pop(cle)
+            self.b_fond.setText(_("Embellir par l'IA (0,04 $)"))
+            self.recomposer()
+            return
+        from . import generateurs_video as GV
+        from PySide6.QtWidgets import QMessageBox
+        if (self.params.get("clef_gemini") or "").strip():
+            moteur, nom = "gemini", "Gemini"
+        elif GV.clef(self.params, "xai"):
+            moteur, nom = "grok", "Grok"
+        else:
+            self.etat.setText(_("✕ Il faut une clef Gemini ou xAI (Grok) : Préférences › IA › Connecter une IA."))
+            return
+        if self.params.get("ia_confirmer_cout", True) is not False and QMessageBox.question(
+                self, _("Envoi à l'IA cloud"), _("L'image du film part chez {m}, qui la refait plus belle (même scène, mêmes visages), "
+                                                 "environ 0,04 $ (facturé sur votre clef). Envoyer ?", m=nom)) != QMessageBox.Yes:
+            return
+        try:
+            img = self._image(cle)
+        except RuntimeError as e:
+            self.etat.setText(_("✕ {e}", e=texte_erreur(e)[:300]))
+            return
+        params = self.params
+
+        def fin(r, err):
+            self.barre.hide()
+            if err:
+                self.etat.setText(_("✕ {e}", e=texte_erreur(err)[:300]))
+                return
+            origines[cle] = img
+            self._images[cle] = r
+            self.b_fond.setText(_("Revenir à l'image du film"))
+            self.etat.setText(_("Image refaite par {m}. Comparez : « Revenir à l'image du film » remet l'originale.", m=nom))
+            self.recomposer()
+        t = Tache(lambda t_: (t_.avancer(0.3, _("Image refaite par {m}…", m=nom)), V.fond_ia(params, img, moteur))[1], _("Image par l'IA"))
+        t.progression.connect(self._progression, Qt.QueuedConnection)
+        t.fini.connect(fin, Qt.QueuedConnection)
+        self.tache_fond = t
+        self._t0 = time.monotonic()
+        t.start()
+
+    def animer(self):
+        if self.resultat is None:
+            return
+        from . import vignette_animee as VA
+        rec = copy.deepcopy(self.recette)
+        L, H = V.taille_sortie(rec, getattr(self.ed, "projet", None))
+        try:
+            img = self._image(rec.get("source_t"))
+            img2 = self._image(rec.get("source2_t") or 0) if self._autre_image(rec) else None
+        except RuntimeError as e:
+            self.etat.setText(_("✕ {e}", e=texte_erreur(e)[:300]))
+            return
+        d = DialogueVignetteAnimee(self, lambda duree, t: VA.fabriquer(rec, img, img2, self._fichier("mp4"), duree, L, H,
+                                                                      progression=t.avancer, arret=lambda: t.arret))
+        if d.exec() == QDialog.Accepted and d.fichier:
+            self._garder_recette()
+            ed = self.ed
+            if d.ou == "debut":
+                ed.window()._logo_pret(ed, d.fichier, "debut", None)
+                self.etat.setText(_("✓ Intro posée au début du film ; Ctrl+Z pour revenir."))
+            else:
+                from . import prolonger
+                ed.projet.marquer()
+                prolonger.inserer(ed.projet, d.fichier, ed.timeline.position, nom=self.recette.get("nom") or _("Intro"))
+                ed.biblio.remplir(ed.projet)
+                ed.rafraichir()
+                self.etat.setText(_("✓ Intro insérée à la ligne rouge ; Ctrl+Z pour revenir."))
+
     def poser(self):
         if self.resultat is None:
             return
@@ -869,4 +1004,135 @@ class DialogueVignette(QDialog):
     def done(self, r):
         if self.recette.get("zones") or self.recette.get("titre"):
             self._garder_recette()
+        super().done(r)
+
+
+class DialogueStyles(QDialog):
+    """1.4.87 : la vignette en cours dans chaque style ; un clic choisit."""
+
+    def __init__(self, parent, kits, images):
+        super().__init__(parent)
+        from PySide6.QtGui import QIcon
+        from PySide6.QtWidgets import QGridLayout
+        self.setWindowTitle(_("Choisir un style"))
+        self.choix = None
+        v = QVBoxLayout(self)
+        l = QLabel(_("Votre vignette dans chaque style. Cliquez celui qui vous plaît : tout reste modifiable ensuite."))
+        l.setWordWrap(True)
+        v.addWidget(l)
+        zone = QScrollArea()
+        zone.setWidgetResizable(True)
+        zone.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        w = QWidget()
+        g = QGridLayout(w)
+        self.boutons = []
+        for i, (k, q) in enumerate(zip(kits, images)):
+            b = QToolButton()
+            b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
+            pm = QPixmap.fromImage(q).scaled(300, 300, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            b.setIcon(QIcon(pm))
+            b.setIconSize(pm.size())
+            b.setText(V.KITS[k]["nom"])
+            b.setMinimumWidth(max(pm.width() + 16, b.fontMetrics().horizontalAdvance(b.text()) + 24))
+            b.clicked.connect(lambda _c=False, k=k: self._prendre(k))
+            g.addWidget(b, i // 3, i % 3)
+            self.boutons.append(b)
+        zone.setWidget(w)
+        v.addWidget(zone, 1)
+        bf = QPushButton(_("Fermer"))
+        bf.clicked.connect(self.reject)
+        v.addWidget(bf, 0, Qt.AlignRight)
+        self.resize(min(1100, w.sizeHint().width() + 60), 640)
+
+    def _prendre(self, k):
+        self.choix = k
+        self.accept()
+
+
+class DialogueVignetteAnimee(QDialog):
+    """1.4.87 : fabriquer l'intro, la regarder, puis la poser (au début du film ou à la ligne rouge) ou la jeter."""
+
+    def __init__(self, parent, fabriquer):
+        super().__init__(parent)
+        self.setWindowTitle(_("Vignette animée (intro)"))
+        self._fabriquer, self.fichier, self.ou, self.tache = fabriquer, "", "debut", None
+        v = QVBoxLayout(self)
+        l = QLabel(_("L'image arrive, puis chaque partie de la vignette à son tour. Choisissez la durée, « Fabriquer », regardez, "
+                     "puis posez l'intro ou refaites-la."))
+        l.setWordWrap(True)
+        v.addWidget(l)
+        h = QHBoxLayout()
+        h.addWidget(QLabel(_("Durée")))
+        self.duree = QDoubleSpinBox()
+        self.duree.setRange(2.0, 6.0)
+        self.duree.setSingleStep(0.5)
+        self.duree.setValue(3.0)
+        self.duree.setSuffix(" s")
+        h.addWidget(self.duree)
+        self.b_fab = QPushButton(_("Fabriquer (gratuit)"))
+        self.b_fab.clicked.connect(self.fabriquer)
+        h.addWidget(self.b_fab)
+        h.addStretch(1)
+        v.addLayout(h)
+        from .dialogues_creatif import ApercuCreation
+        self.apercu = ApercuCreation(self)
+        v.addWidget(self.apercu, 1)
+        self.barre = QProgressBar()
+        self.barre.setRange(0, 1000)
+        self.barre.setTextVisible(False)
+        self.barre.hide()
+        v.addWidget(self.barre)
+        self.etat = QLabel("")
+        self.etat.setWordWrap(True)
+        v.addWidget(self.etat)
+        hb = QHBoxLayout()
+        self.b_debut = QPushButton(_("Poser au début du film"))
+        self.b_ligne = QPushButton(_("Insérer à la ligne rouge"))
+        for b, ou in ((self.b_debut, "debut"), (self.b_ligne, "ligne")):
+            b.setEnabled(False)
+            b.clicked.connect(lambda _c=False, ou=ou: self._poser(ou))
+            hb.addWidget(b)
+        hb.addStretch(1)
+        bf = QPushButton(_("Fermer"))
+        bf.clicked.connect(self.reject)
+        hb.addWidget(bf)
+        v.addLayout(hb)
+        self.resize(760, 620)
+
+    def fabriquer(self):
+        if self.tache is not None and self.tache.isRunning():
+            return
+        duree = self.duree.value()
+        self.b_fab.setEnabled(False)
+        self.barre.show()
+        t = Tache(lambda t_: self._fabriquer(duree, t_), _("Vignette animée"))
+        t.progression.connect(lambda f, txt: (self.barre.setValue(int(f * 1000)), self.etat.setText(txt or "")), Qt.QueuedConnection)
+        t.fini.connect(self._pret, Qt.QueuedConnection)
+        self.tache = t
+        t.start()
+
+    def _pret(self, r, err):
+        self.barre.hide()
+        self.b_fab.setEnabled(True)
+        if err:
+            self.etat.setText(_("✕ {e}", e=texte_erreur(err)[:300]))
+            return
+        self.fichier = r
+        try:
+            self.apercu.charger(r, video=True)
+        except Exception as e:      # noqa: BLE001 : l'aperçu ne doit jamais empêcher de poser
+            self.etat.setText(_("✕ {e}", e=texte_erreur(e)[:200]))
+        self.b_debut.setEnabled(True)
+        self.b_ligne.setEnabled(True)
+        self.etat.setText(_("Intro prête : regardez-la, puis posez-la, ou changez la durée et refaites-la."))
+
+    def _poser(self, ou):
+        self.ou = ou
+        self.accept()
+
+    def done(self, r):
+        try:
+            self.apercu.arreter()
+        except (RuntimeError, AttributeError):
+            pass
         super().done(r)

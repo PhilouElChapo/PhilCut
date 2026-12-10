@@ -70,6 +70,25 @@ def guides():
 
 def _guides_integres():
     G = [
+        {"id": "vignette_styles", "etat": "ok",                                                           # 1.4.87
+         "titre": _("Faire la vignette de la vidéo, choisir son style et l'animer en intro"),
+         "mots": "vignette miniature youtube thumbnail style kit elegant minimal cinema charte titre fleche liste cases cochees "
+                 "medaillon rond intro animer animee pinceau image ia",
+         "intro": _("La vignette se compose sur une image du film : vous entourez des zones de couleur (le sujet, la place du "
+                    "titre, un détail à flécher, une liste, un médaillon) et PhilCut dessine le reste dans le style choisi. Elle "
+                    "peut aussi devenir une courte intro animée."),
+         "etapes": [
+             {"texte": _("Placez la ligne rouge sur une belle image du film, puis Outils › « Vignette de la vidéo (miniature YouTube)… »."),
+              "montrer": {"menu": [_("Outils"), _("Vignette de la vidéo (miniature YouTube)…")]}, "fait": "fenetre:DialogueVignette"},
+             {"texte": _("Choisissez une couleur de zone à gauche et entourez dans l'image : rouge le sujet, bleu la place du titre, "
+                         "jaune un détail (flèche), vert une liste (« Couloir OK, Cuisine NON »), violet un médaillon rond.")},
+             {"texte": _("« Voir tous les styles… » montre votre vignette dans chaque style : cliquez celui qui vous plaît (Élégant, "
+                         "Minimal, Cinéma, Ma charte, Chaîne YouTube…).")},
+             {"texte": _("Image terne ? « Embellir par l'IA » la refait (prix demandé avant) ; un second clic revient à "
+                         "l'image du film.")},
+             {"texte": _("« Utiliser comme vignette de la vidéo » la joint à l'export. « Animer en intro… » en fait une intro : "
+                         "« Fabriquer », regardez, puis « Poser au début du film ».")},
+         ]},
         {"id": "bouger_element", "etat": "ok",                                                            # 1.4.85
          "titre": _("Faire bouger un titre, un Goodie ou une image (images clefs, allure du mouvement)"),
          "mots": "bouger deplacer animer animation image clef keyframe trajet trace chemin mouvement doux rebond accelere freine "

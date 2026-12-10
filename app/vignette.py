@@ -47,6 +47,10 @@ COULEURS_ZONES = {
                "dans le texte de la zone, séparés par des virgules. Chaque élément devient une pastille ; écrivez OK (ou oui, fait) "
                "après un élément pour une coche verte, NON (ou pas fait, à faire) pour une croix rouge, rien pour une pastille simple. "
                "Exemple : « Isolation OK, Fenêtre OK, Électricité NON ».")),
+    "violet": ("#bf5af2", _("Violet : un médaillon rond"),
+               _("<b>Violet : un médaillon rond (une autre image du film).</b> Entourez l'endroit du médaillon : l'image de "
+                 "« Autre instant » (curseur du dessous) y apparaît dans un cercle bordé. Exemple : le résultat fini, le détail "
+                 "en gros plan.")),
     "blanc": ("#f2f2f7", _("Blanc : ne rien poser ici"),
               _("<b>Blanc : ne rien poser ici (facultatif).</b> Entourez ce qui doit rester visible : un visage, le logo de la chaîne, "
                 "une information. Ni texte, ni flèche, ni pastille n'y sera posé.")),
@@ -55,7 +59,7 @@ COULEURS_ZONES = {
 # ce qu'on écrit dans le champ « Qu'y a-t-il ici ? » de chaque zone : exemple affiché en grisé
 EXEMPLES_ZONES = {"rouge": _("Ex. : le moteur, la personne de gauche"), "jaune": _("Ex. : la fissure (écrit au départ de la flèche)"),
                   "bleu": _("Ex. : 3 erreurs à éviter (le titre de cette zone)"),
-                  "vert": _("Ex. : Isolation OK, Fenêtre OK, Électricité NON"), "blanc": _("Ex. : visage, logo de la chaîne")}
+                  "vert": _("Ex. : Isolation OK, Fenêtre OK, Électricité NON"), "violet": _("Ex. : le résultat fini (facultatif)"), "blanc": _("Ex. : visage, logo de la chaîne")}
 
 
 # Kits : un seul style par vignette, c'est ce qui fait propre
@@ -71,7 +75,35 @@ KITS = {
     "aviation": {"nom": _("Aviation (instruments, balisage)"), "police": "Bebas Neue", "poids": 400, "majuscules": True, "contour": 0.06,
                  "ombre": "dure", "fleche": "trait", "detoure": "blanc", "fond": "assombrir", "bandeau": True,
                  "accent": "#ff6a00"},
+    # 1.4.87 : styles modernes et sobres (Philippe, 10/12 : « moderne, stylisé, classieux, pas pimpant » ; l'utilisateur choisit,
+    # toujours avec un aperçu), et le style chargé des chaînes YouTube pour qui le veut
+    "elegant": {"nom": _("Élégant (fin, doré, classieux)"), "police": "Poppins", "poids": 600, "majuscules": False, "contour": 0.0,
+                "ombre": "douce", "fleche": "fine", "detoure": "ombre", "fond": "doux", "bandeau": False, "accent": "#e3c07b",
+                "liste": "fine"},
+    "minimal": {"nom": _("Minimal (blanc, un seul accent)"), "police": "Nunito", "poids": 800, "majuscules": False, "contour": 0.0,
+                "ombre": "douce", "fleche": "trait", "detoure": "ombre", "fond": "sombre", "bandeau": False, "liste": "fine"},
+    "cinema": {"nom": _("Cinéma (affiche, lettres hautes)"), "police": "Bebas Neue", "poids": 400, "majuscules": True, "contour": 0.0,
+               "ombre": "douce", "fleche": "fine", "detoure": "ombre", "fond": "sombre", "bandeau": False, "accent": "#d8b26a",
+               "liste": "fine"},
+    "charte": {"nom": _("Ma charte (couleurs et police de mes animations)"), "police": "Poppins", "poids": 700, "majuscules": False,
+               "contour": 0.0, "ombre": "douce", "fleche": "fine", "detoure": "ombre", "fond": "doux", "bandeau": False,
+               "liste": "fine", "charte": True},
+    "chaine": {"nom": _("Chaîne YouTube (penché, pinceau, cases cochées)"), "police": "Anton", "poids": 400, "majuscules": True,
+               "contour": 0.12, "ombre": "dure", "fleche": "grosse", "detoure": "blanc", "fond": "assombrir", "bandeau": False,
+               "accent": "#ffd60a", "penche": -4.0, "pinceau": True, "liste": "etiquette"},
 }
+
+
+def appliquer_charte(params):
+    """Le kit « Ma charte » prend l'accent et la police du titre de la charte active (celle des animations)."""
+    try:
+        from . import charte as C
+        ch = C.active(params)
+        KITS["charte"]["accent"] = ch["couleurs"]["accent"]
+        KITS["charte"]["police"] = ch.get("police_titre") or "Poppins"
+    except Exception:      # noqa: BLE001 : pas de charte lisible, le kit garde ses valeurs
+        pass
+
 
 EFFETS_ROUGE = {"detoure": _("Détouré, contour et reste assombri"), "zoom": _("Détouré et agrandi (effet loupe)"),
                 "projecteur": _("Projecteur (le reste dans l'ombre)"), "rien": _("Aucun effet")}
@@ -365,9 +397,17 @@ def _titre(p, recette, kit, pal, boite, L, H):
     ytot = hl * len(lignes)
     y = y0 + (bh - ytot) / 2 + fm.ascent() * 0.98
     p.setRenderHint(p.RenderHint.Antialiasing)
-    for lg in lignes:
+    p.save()
+    if k.get("penche"):                                    # titre penché : il tourne autour du centre de sa zone
+        p.translate((x0 + x1) / 2, (y0 + y1) / 2)
+        p.rotate(float(k["penche"]))
+        p.scale(0.94, 0.94)
+        p.translate(-(x0 + x1) / 2, -(y0 + y1) / 2)
+    for il, lg in enumerate(lignes):
         largeur = fm.horizontalAdvance(" ".join(lg))
         x = x0 + (bw - largeur) / 2
+        if k.get("pinceau") and (il == len(lignes) - 1 or len(lignes) == 1):       # coup de pinceau sous la dernière ligne
+            _pinceau(p, x - taille * 0.25, y - fm.ascent() * 0.86, largeur + taille * 0.5, hl * 0.98, "#e02020", il + len(texte))
         if k.get("bandeau"):
             p.fillRect(int(x - taille * 0.2), int(y - fm.ascent() * 0.95), int(largeur + taille * 0.4), int(hl), _qcolor(pal["accent"], 235))
         for m in lg:
@@ -392,7 +432,149 @@ def _titre(p, recette, kit, pal, boite, L, H):
             p.fillPath(chemin, _qcolor(couleur))
             x += fm.horizontalAdvance(m + " ")
         y += hl
+    p.restore()
     return taille
+
+
+def _pinceau(p, x, y, w, h, couleur, graine=0):
+    """Un coup de pinceau : une bande aux bords irréguliers, un peu penchée."""
+    from PySide6.QtGui import QPainterPath
+    from PySide6.QtCore import QPointF, Qt
+    rng = np.random.default_rng(graine)
+    n = 14
+    haut = [(x + w * i / n + rng.uniform(-1, 1) * h * 0.03, y + rng.uniform(0, 1) * h * 0.14) for i in range(n + 1)]
+    bas = [(x + w * i / n + rng.uniform(-1, 1) * h * 0.03, y + h - rng.uniform(0, 1) * h * 0.14) for i in range(n + 1)]
+    haut[0] = (x - h * 0.12, y + h * 0.35)
+    bas[-1] = (x + w + h * 0.15, y + h * 0.6)
+    ch = QPainterPath(QPointF(*haut[0]))
+    for pt in haut[1:] + bas[::-1]:
+        ch.lineTo(QPointF(*pt))
+    ch.closeSubpath()
+    p.setPen(Qt.NoPen)
+    p.fillPath(ch.translated(h * 0.04, h * 0.06), _qcolor("#000000", 110))
+    p.fillPath(ch, _qcolor(couleur, 240))
+
+
+def _liste(p, elements, kit, pal, boite, style):
+    """La liste autrement qu'en pastilles : « etiquette » (cases vertes cochées sur une étiquette blanche penchée) ou « fine »
+    (lignes sobres : un petit trait d'accent, une coche fine)."""
+    from PySide6.QtGui import QFontMetrics, QPen, QPainterPath
+    from PySide6.QtCore import Qt, QRectF, QPointF
+    k = KITS.get(kit, KITS["punchy"])
+    x0, y0, x1, y1 = boite
+    bw, bh = x1 - x0, y1 - y0
+    n = len(elements)
+    hl = min(bh / n, bw * 0.28)
+    textes = [(lib.upper() if k["majuscules"] else lib) for lib, _e in elements]
+    tp = hl * 0.58
+    while True:                                            # le plus grand texte qui tient dans la zone
+        f = _police(kit, tp)
+        fm = QFontMetrics(f)
+        if tp <= 6 or hl * 1.1 + max(fm.horizontalAdvance(t) for t in textes) <= bw * 0.92:
+            break
+        tp *= 0.93
+    larg = hl * 1.1 + max(fm.horizontalAdvance(t) for t in textes) + hl * 0.5
+    haut = hl * n + hl * 0.3
+    p.save()
+    p.setRenderHint(p.RenderHint.Antialiasing)
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    p.translate(cx, cy)
+    if style == "etiquette":
+        p.rotate(-3.0)
+        r = QRectF(-larg / 2, -haut / 2, larg, haut)
+        p.setPen(Qt.NoPen)
+        p.setBrush(_qcolor("#000000", 110))
+        p.drawRoundedRect(r.translated(hl * 0.07, hl * 0.09), hl * 0.18, hl * 0.18)
+        p.setBrush(_qcolor("#ffffff"))
+        p.drawRoundedRect(r, hl * 0.18, hl * 0.18)
+    for i, ((lib, etat), texte) in enumerate(zip(elements, textes)):
+        yc = -haut / 2 + hl * 0.15 + hl * (i + 0.5)
+        d = hl * 0.62
+        rc = QRectF(-larg / 2 + hl * 0.25, yc - d / 2, d, d)
+        if style == "etiquette":
+            p.setPen(Qt.NoPen)
+            p.setBrush(_qcolor({"ok": "#22b14c", "non": "#e02020"}.get(etat, "#9a9a9a")))
+            p.drawRoundedRect(rc, d * 0.18, d * 0.18)
+            trait, coul_txt = _qcolor("#ffffff"), _qcolor("#141414")
+        else:
+            p.setPen(QPen(_qcolor(pal["accent"]), max(1.5, d * 0.07)))
+            p.setBrush(Qt.NoBrush)
+            p.drawEllipse(rc)
+            trait, coul_txt = _qcolor(pal["accent"] if etat != "non" else "#ff6b60"), _qcolor("#ffffff")
+        p.setPen(QPen(trait, d * (0.15 if style == "etiquette" else 0.1), Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.setBrush(Qt.NoBrush)
+        if etat == "non":
+            p.drawLine(QPointF(rc.left() + d * 0.3, rc.top() + d * 0.3), QPointF(rc.right() - d * 0.3, rc.bottom() - d * 0.3))
+            p.drawLine(QPointF(rc.right() - d * 0.3, rc.top() + d * 0.3), QPointF(rc.left() + d * 0.3, rc.bottom() - d * 0.3))
+        elif etat == "ok" or style == "etiquette":
+            ch_ = QPainterPath(QPointF(rc.left() + d * 0.24, rc.top() + d * 0.53))
+            ch_.lineTo(rc.left() + d * 0.43, rc.top() + d * 0.72)
+            ch_.lineTo(rc.left() + d * 0.78, rc.top() + d * 0.30)
+            p.drawPath(ch_)
+        p.setFont(f)
+        zt = QRectF(rc.right() + hl * 0.22, yc - hl / 2, larg, hl)
+        if style != "etiquette":                           # texte blanc sur l'image : une ombre douce pour rester lisible
+            p.setPen(_qcolor("#000000", 150))
+            p.drawText(zt.translated(tp * 0.04, tp * 0.05), Qt.AlignVCenter | Qt.AlignLeft, texte)
+        p.setPen(coul_txt)
+        p.drawText(zt, Qt.AlignVCenter | Qt.AlignLeft, texte)
+    p.restore()
+
+
+def _medaillon(p, img2, boite, kit, pal, L, H):
+    """Une autre image du film dans un cercle bordé (zone violette)."""
+    from PySide6.QtGui import QPainterPath, QPen
+    from PySide6.QtCore import Qt, QRectF
+    k = KITS.get(kit, KITS["punchy"])
+    x0, y0, x1, y1 = boite
+    d = min(x1 - x0, y1 - y0)
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    r = QRectF(cx - d / 2, cy - d / 2, d, d)
+    h, w = img2.shape[:2]
+    c = min(h, w)
+    carre = img2[(h - c) // 2:(h - c) // 2 + c, (w - c) // 2:(w - c) // 2 + c]
+    q = _qimage(cv2.resize(carre, (int(d), int(d)), interpolation=cv2.INTER_AREA))
+    p.save()
+    p.setRenderHint(p.RenderHint.Antialiasing)
+    p.setPen(Qt.NoPen)
+    p.setBrush(_qcolor("#000000", 110))
+    p.drawEllipse(r.translated(d * 0.025, d * 0.035))
+    rond = QPainterPath()
+    rond.addEllipse(r)
+    p.setClipPath(rond)
+    p.drawImage(r.topLeft(), q)
+    p.setClipping(False)
+    bord = pal["accent"] if k.get("detoure") != "blanc" or k.get("pinceau") else "#ffffff"
+    p.setPen(QPen(_qcolor(bord), max(3.0, d * (0.035 if k.get("contour") else 0.018))))
+    p.setBrush(Qt.NoBrush)
+    p.drawEllipse(r)
+    p.restore()
+
+
+CONSIGNE_FOND = ("Make this video frame look like a polished, professional thumbnail photo: richer natural colours, better "
+                 "contrast and light, sharper subject, clean background. Keep exactly the same scene, people, faces, objects, "
+                 "framing and composition. No text, no logos, no added objects, no cartoon or artificial look. Same size.")
+
+
+def fond_ia(params, img, moteur="gemini"):
+    """1.4.87 : l'image du film rendue plus belle par l'IA d'image (Gemini ou Grok), même scène, mêmes visages."""
+    from . import ia
+    octets = cv2.imencode(".png", img)[1].tobytes()
+    if moteur == "grok":
+        import tempfile
+        ch = os.path.join(tempfile.mkdtemp(prefix="vignette-"), "image.png")
+        with open(ch, "wb") as f:
+            f.write(octets)
+        r = ia.generer_image_refs_grok(params, "<IMAGE_0> is the video frame. " + CONSIGNE_FOND, [ch], legendes=["the video frame"])
+    else:
+        r = ia.retoucher_image(params, octets, CONSIGNE_FOND)
+    out = cv2.imdecode(np.frombuffer(r, np.uint8), cv2.IMREAD_COLOR)
+    if out is None:
+        raise RuntimeError(_("L'IA n'a pas renvoyé d'image."))
+    return cv2.resize(out, (img.shape[1], img.shape[0]), interpolation=cv2.INTER_AREA)
+
+
+ETAPES = ("fond", "titre", "liste", "medaillon", "fleches", "logo")      # l'ordre d'arrivée dans la vignette animée
 
 
 def _elements(texte):
@@ -422,6 +604,8 @@ def _pastilles(p, elements, kit, pal, boite):
     if not elements:
         return
     k = KITS.get(kit, KITS["punchy"])
+    if k.get("liste"):
+        return _liste(p, elements, kit, pal, boite, k["liste"])
     x0, y0, x1, y1 = boite
     bw, bh = x1 - x0, y1 - y0
     n = len(elements)
@@ -436,10 +620,10 @@ def _pastilles(p, elements, kit, pal, boite):
         cy = y0 + (i // cols) * ch + ch / 2
         texte = lib.upper() if k["majuscules"] else lib
         tp = hauteur * 0.42
-        while tp > 8:                                  # le libellé tient toujours en entier dans sa pastille
+        while True:                                    # le libellé tient toujours en entier dans sa pastille
             f = _police(kit, tp)
             fm = QFontMetrics(f)
-            if hauteur * 1.15 + fm.horizontalAdvance(texte) + hauteur * 0.5 <= cw * 0.94:
+            if tp <= 8 or hauteur * 1.15 + fm.horizontalAdvance(texte) + hauteur * 0.5 <= cw * 0.94:
                 break
             tp *= 0.92
         largeur = min(cw * 0.94, hauteur * 1.15 + fm.horizontalAdvance(texte) + hauteur * 0.5)
@@ -586,9 +770,11 @@ def depart_fleche(cible, interdites, bleues, L, H, graine=0):
 
 
 # ------------------------------------------------------------------ composition
-def composer(recette, img, img2=None, L=1280, H=720, progression=None):
-    """L'image finale (QImage) de la recette, à partir de l'image du film (BGR) ; img2 pour l'avant / après.
-    Renvoie (QImage, infos) ; infos : taille du titre, avertissements de lisibilité."""
+def composer(recette, img, img2=None, L=1280, H=720, progression=None, etapes=None):
+    """L'image finale (QImage) de la recette, à partir de l'image du film (BGR) ; img2 pour l'avant / après et le médaillon.
+    Renvoie (QImage, infos) ; infos : taille du titre, avertissements de lisibilité.
+    etapes : seulement ces parties de ETAPES (pour la vignette animée) ; None : tout."""
+    fait = (lambda e: True) if etapes is None else (lambda e: e in etapes)
     from PySide6.QtGui import QPainter, QImage
     from PySide6.QtCore import Qt, QRectF
 
@@ -678,17 +864,20 @@ def composer(recette, img, img2=None, L=1280, H=720, progression=None):
             p.setPen(_qcolor("#111111" if x > 0.5 else "#ffffff"))
             p.drawText(r, Qt.AlignCenter, lib)
     av(0.7, _("Pastilles, texte et flèche…"))
-    for z in zones(recette, "vert"):
+    for z in zones(recette, "vert") if fait("liste") else []:
         _pastilles(p, _elements((z.get("texte") or "").strip() or recette.get("elements") or ""), kit, pal, _bbox(z, L, H))
     taille_titre = 0
     bleues = [_bbox(z, L, H) for z in zones(recette, "bleu")]
-    for z in zones(recette, "bleu"):
+    for z in zones(recette, "violet") if fait("medaillon") and img2 is not None else []:
+        _medaillon(p, img2, _bbox(z, L, H), kit, pal, L, H)
+    for z in zones(recette, "bleu") if fait("titre") else []:
         propre = (z.get("texte") or "").strip()
         rec_z = dict(recette, titre=propre) if propre else recette
         taille_titre = max(taille_titre, _titre(p, rec_z, kit, pal, _bbox(z, L, H), L, H))
-    interdites = [_bbox(z, L, H) for z in zones(recette, "blanc") + rouges] + bleues + [_bbox(z, L, H) for z in zones(recette, "vert")]
+    interdites = [_bbox(z, L, H) for z in zones(recette, "blanc") + rouges] + bleues + [_bbox(z, L, H) for z in
+                                                                                      zones(recette, "vert") + zones(recette, "violet")]
     mode = recette.get("fleche") or "auto"
-    for i, z in enumerate(zones(recette, "jaune")):
+    for i, z in enumerate(zones(recette, "jaune") if fait("fleches") else []):
         b = _bbox(z, L, H)
         grande = max(b[2] - b[0], b[3] - b[1]) > 0.28 * min(L, H)
         if mode == "rien":
@@ -701,7 +890,8 @@ def composer(recette, img, img2=None, L=1280, H=720, progression=None):
             _fleche(p, dep, arr, kit, pal, epaisseur, courbe=0.22 if (graine + i) % 2 == 0 else -0.22)
             if (z.get("texte") or "").strip():
                 _etiquette(p, z["texte"].strip(), dep, kit, pal, L, H)
-    _logo(p, recette, L, H)
+    if fait("logo"):
+        _logo(p, recette, L, H)
     p.end()
     infos = {"taille_titre": taille_titre, "palette": pal, "avertissements": lisibilite(recette, taille_titre, L, H)}
     av(1.0, _("Vignette prête."))

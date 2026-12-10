@@ -4,7 +4,16 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.86 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.87 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.87 (vignettes : styles, medaillon, image par l'IA, vignette animee)
+- Outils › Vignette de la video : cinq nouveaux styles. Sobres : « Elegant », « Minimal », « Cinema », « Ma charte » (l'accent et la police de la charte de vos animations). Charge : « Chaine YouTube » (titre penche, coup de pinceau, cases cochees sur une etiquette).
+- « Voir tous les styles… » : votre vignette dans chaque style, cote a cote ; un clic choisit.
+- Zone violette : un medaillon rond, avec l'image d'un autre instant du film.
+- « Embellir par l'IA » (Gemini, sinon Grok ; environ 0,04 $, prix demande avant) : meme scene, memes visages ; un second clic revient a l'image du film.
+- « Animer en intro… » : la vignette devient une intro de 2 a 6 s (le titre arrive avec un rebond, la liste ligne apres ligne, le medaillon s'ouvre, les fleches se tracent) ; on la regarde, puis on la pose au debut du film ou a la ligne rouge. Gratuit, sur ce poste.
+- Aide › Comment faire… : guide « Faire la vignette de la video, choisir son style et l'animer en intro ».
+- Corrige : une liste de pastilles dans une tres petite vignette faisait une erreur.
 
 ### 1.4.86 (cadre agrandi, images clefs adoucies, anti-scintillement, video 360, aide)
 - Atelier image › Effacer › « Agrandir le cadre (l'IA invente les bords) » : au format 16:9, 9:16, 1:1, 4:3, 4:5 ou plus large de partout ; la photo d'origine reste intacte, au milieu ou d'un cote ; Gemini ou Grok peint les bords (environ 0,04 $, prix demande avant) ; la phrase dit quoi y mettre.
