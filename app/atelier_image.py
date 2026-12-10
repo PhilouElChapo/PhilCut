@@ -329,8 +329,22 @@ REFLETS = {
 def enlever_reflets(params, img, genre, masque=None, moteur="gemini", dossier=None):
     """1.4.82 : reflets enlevés par l'IA cloud (vitre, lunettes, objet brillant, reflet d'objectif) ; avec une zone peinte,
     seulement dans cette zone."""
+    return _retouche_cloud(params, img, REFLETS[genre], masque, moteur, dossier)
+
+
+CONSIGNE_DEFLOU = ("Remove the blur from this photo (camera shake, motion blur or missed focus): make it sharp and clear, as if "
+                   "taken with a steady camera and perfect focus. Restore real detail and readable text; do not invent new "
+                   "objects, do not change faces, expressions, colours or lighting, no painterly or over-sharpened look.")
+
+
+def deflouter_cloud(params, img, masque=None, moteur="gemini", dossier=None):
+    """1.4.84 : flou défait par l'IA cloud de PhilCut (Gemini ou Grok) ; avec une zone peinte, seulement dans cette zone."""
+    return _retouche_cloud(params, img, CONSIGNE_DEFLOU, masque, moteur, dossier)
+
+
+def _retouche_cloud(params, img, consigne, masque=None, moteur="gemini", dossier=None):
+    """Une retouche par consigne (Gemini ou Grok), limitée à la zone peinte s'il y en a une ; l'image rendue à sa taille."""
     from . import ia
-    consigne = REFLETS[genre]
     if masque is not None and masque.max() > 0:
         consigne = ("The second image shows the same picture with an area painted in red. " + consigne +
                     " Only change the red area; keep everything else exactly identical. Same framing, same size.")

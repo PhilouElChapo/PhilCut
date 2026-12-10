@@ -549,6 +549,12 @@ class DialogueAtelierImage(QDialog):
         b_df.clicked.connect(self.deflouter)
         hd.addWidget(b_df)
         ve.addLayout(hd)
+        b_dfc = QPushButton(_("Déflouter en cloud (environ {p} $)", p=prix))     # 1.4.84 : plus net que NAFNet, payant
+        b_dfc.setToolTip(_("L'IA cloud choisie en haut (Gemini ou Grok) rend la photo nette : plus fort que sur ce poste, "
+                           "surtout pour un gros bougé ou du texte. Avec une zone peinte, seulement cette zone ; prix demandé "
+                           "avant l'envoi"))
+        b_dfc.clicked.connect(self.deflouter_cloud)
+        ve.addWidget(b_dfc)
         ve.addStretch(1)
         self.onglets.addTab(we, _("Effacer"))
         # ---- objets
@@ -1067,6 +1073,15 @@ class DialogueAtelierImage(QDialog):
                                _("Détails accentués par OpenCV (NAFNet, qui défait vraiment le flou, s'installe dans "
                                  "Préférences › IA locale).")) + " " + _("« Avant / après » pour comparer."))
         self._tache(lambda t: AI.deflouter(img, force, params), _("Défloutage…"), fin)
+
+    def deflouter_cloud(self):
+        m = self._masque(obligatoire=False)
+        if not self._confirmer(1, _("Déflouter la photo")):
+            return
+        img, params, mot = self.img, self.params, self.moteur.currentData()
+        self._tache(lambda t: AI.deflouter_cloud(params, img, m, mot), _("Défloutage en cloud…"),
+                    lambda r: (self._changer(r), self.etat.setText(_("Défloué par {m}. « Avant / après » pour comparer.",
+                                                                     m=self.moteur.currentText()))))
 
     def debruiter(self):
         m = self._masque(obligatoire=False)

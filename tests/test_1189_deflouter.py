@@ -60,12 +60,38 @@ class Deflouter(unittest.TestCase):
             self.assertLessEqual(int(np.abs(out.astype(int) - img.astype(int)).max()), 1)   # identité : rien ne bouge
             self.assertTrue(s.vues)
 
+    def test_cloud(self):
+        """1.4.84 : Gemini ou Grok rendent la photo nette ; avec une zone, la consigne dit de ne changer qu'elle."""
+        from app import ia
+        img = scene()
+        vu = {}
+
+        def gem(params, octets, consigne, zones_png=None):
+            vu["g"], vu["z"] = consigne, zones_png
+            return cv2.imencode(".png", np.full((150, 350, 3), 50, np.uint8))[1].tobytes()
+
+        def grok(params, consigne, images, legendes=None):
+            vu["k"], vu["n"] = consigne, len(images)
+            return cv2.imencode(".png", np.full((300, 700, 3), 60, np.uint8))[1].tobytes()
+        with mock.patch.object(ia, "retoucher_image", gem), mock.patch.object(ia, "generer_image_refs_grok", grok):
+            r = AI.deflouter_cloud({}, img, None, "gemini")
+            self.assertEqual(r.shape[:2], img.shape[:2])                 # remise à la taille d'origine
+            self.assertIn("blur", vu["g"])
+            self.assertIsNone(vu["z"])
+            m = np.zeros(img.shape[:2], np.uint8)
+            m[50:150, 100:300] = 255
+            AI.deflouter_cloud({}, img, m, "grok")
+            self.assertTrue(vu["k"].startswith("<IMAGE_0>"))
+            self.assertIn("red area", vu["k"])
+            self.assertEqual(vu["n"], 2)
+
     def test_bouton_visible(self):
         from app.dialogues_atelier_image import DialogueAtelierImage
         from PySide6.QtWidgets import QPushButton
         import inspect
         self.assertIn("deflouter", inspect.getsource(DialogueAtelierImage))
         self.assertTrue(hasattr(DialogueAtelierImage, "deflouter"))
+        self.assertTrue(hasattr(DialogueAtelierImage, "deflouter_cloud"))
         self.assertTrue(QPushButton)
 
 

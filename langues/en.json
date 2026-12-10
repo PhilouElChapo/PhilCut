@@ -11583,5 +11583,10 @@
  "NAFNet : déflouter une photo": "NAFNet: deblur a photo",
  "Onglet Effacer : flou de bougé ou de mise au point défait (MIT, environ 90 Mo). Sans lui, les détails sont seulement accentués.": "Erase tab: shake or focus blur undone (MIT, about 90 MB). Without it, details are only sharpened.",
  "Onglet Objets : l'objet détaché devient un objet 3D qu'on tourne, gratuitement (MIT, environ 440 Mo). Sans lui, par le cloud (payant).": "Objects tab: the detached object becomes a 3D object you can turn, for free (MIT, about 440 MB). Without it, through the cloud (paid).",
- "TripoSR : tourner un objet en 3D": "TripoSR: turn an object in 3D"
+ "TripoSR : tourner un objet en 3D": "TripoSR: turn an object in 3D",
+ "Défloutage en cloud…": "Deblurring in the cloud…",
+ "Déflouter en cloud (environ {p} $)": "Deblur in the cloud (about ${p})",
+ "Déflouter la photo": "Deblur the photo",
+ "Défloué par {m}. « Avant / après » pour comparer.": "Deblurred by {m}. “Before / after” to compare.",
+ "L'IA cloud choisie en haut (Gemini ou Grok) rend la photo nette : plus fort que sur ce poste, surtout pour un gros bougé ou du texte. Avec une zone peinte, seulement cette zone ; prix demandé avant l'envoi": "The cloud AI chosen at the top (Gemini or Grok) makes the photo sharp: stronger than on this computer, especially for heavy shake or text. With a painted area, only that area; price asked before sending"
 }

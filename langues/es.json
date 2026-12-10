@@ -11574,5 +11574,10 @@
  "NAFNet : déflouter une photo": "NAFNet: quitar el desenfoque de una foto",
  "Onglet Effacer : flou de bougé ou de mise au point défait (MIT, environ 90 Mo). Sans lui, les détails sont seulement accentués.": "Pestaña Borrar: desenfoque de movimiento o de enfoque deshecho (MIT, unos 90 MB). Sin él, los detalles solo se realzan.",
  "Onglet Objets : l'objet détaché devient un objet 3D qu'on tourne, gratuitement (MIT, environ 440 Mo). Sans lui, par le cloud (payant).": "Pestaña Objetos: el objeto separado se vuelve un objeto 3D que se gira, gratis (MIT, unos 440 MB). Sin él, por la nube (de pago).",
- "TripoSR : tourner un objet en 3D": "TripoSR: girar un objeto en 3D"
+ "TripoSR : tourner un objet en 3D": "TripoSR: girar un objeto en 3D",
+ "Défloutage en cloud…": "Quitando el desenfoque en la nube…",
+ "Déflouter en cloud (environ {p} $)": "Quitar desenfoque en la nube (unos {p} $)",
+ "Déflouter la photo": "Quitar el desenfoque de la foto",
+ "Défloué par {m}. « Avant / après » pour comparer.": "Desenfoque quitado por {m}. «Antes / después» para comparar.",
+ "L'IA cloud choisie en haut (Gemini ou Grok) rend la photo nette : plus fort que sur ce poste, surtout pour un gros bougé ou du texte. Avec une zone peinte, seulement cette zone ; prix demandé avant l'envoi": "La IA en la nube elegida arriba (Gemini o Grok) deja la foto nítida: más fuerte que en este equipo, sobre todo con mucho movimiento o texto. Con una zona pintada, solo esa zona; precio preguntado antes del envío"
 }

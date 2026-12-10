@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.83 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.84 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.84 (deflouter par les IA de PhilCut)
+- Atelier image › Effacer › « Deflouter en cloud » : Gemini ou Grok (l'IA choisie en haut) rendent la photo nette, plus fort que sur ce poste, surtout pour un gros bouge ou du texte ; avec une zone peinte, seulement cette zone ; environ 0,04 $, prix demande avant l'envoi.
 
 ### 1.4.83 (objet 3D sur ce poste, deflouter)
 - Objet 3D fait sur ce poste (TripoSR) : il arrive de face (il arrivait de dos) ; essai reel reussi, environ 10 s sur le processeur.

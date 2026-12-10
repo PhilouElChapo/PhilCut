@@ -11574,5 +11574,10 @@
  "NAFNet : déflouter une photo": "NAFNet: togliere la sfocatura a una foto",
  "Onglet Effacer : flou de bougé ou de mise au point défait (MIT, environ 90 Mo). Sans lui, les détails sont seulement accentués.": "Scheda Cancella: sfocatura da mosso o da messa a fuoco annullata (MIT, circa 90 MB). Senza, i dettagli sono solo accentuati.",
  "Onglet Objets : l'objet détaché devient un objet 3D qu'on tourne, gratuitement (MIT, environ 440 Mo). Sans lui, par le cloud (payant).": "Scheda Oggetti: l'oggetto staccato diventa un oggetto 3D da ruotare, gratis (MIT, circa 440 MB). Senza, tramite il cloud (a pagamento).",
- "TripoSR : tourner un objet en 3D": "TripoSR: ruotare un oggetto in 3D"
+ "TripoSR : tourner un objet en 3D": "TripoSR: ruotare un oggetto in 3D",
+ "Défloutage en cloud…": "Rimozione della sfocatura nel cloud…",
+ "Déflouter en cloud (environ {p} $)": "Togli sfocatura nel cloud (circa {p} $)",
+ "Déflouter la photo": "Togliere la sfocatura alla foto",
+ "Défloué par {m}. « Avant / après » pour comparer.": "Sfocatura tolta da {m}. «Prima / dopo» per confrontare.",
+ "L'IA cloud choisie en haut (Gemini ou Grok) rend la photo nette : plus fort que sur ce poste, surtout pour un gros bougé ou du texte. Avec une zone peinte, seulement cette zone ; prix demandé avant l'envoi": "L'IA cloud scelta in alto (Gemini o Grok) rende la foto nitida: più forte che su questo computer, soprattutto per un forte mosso o del testo. Con una zona dipinta, solo quella zona; prezzo chiesto prima dell'invio"
 }

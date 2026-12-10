@@ -11574,5 +11574,10 @@
  "NAFNet : déflouter une photo": "NAFNet: ein Foto schärfen",
  "Onglet Effacer : flou de bougé ou de mise au point défait (MIT, environ 90 Mo). Sans lui, les détails sont seulement accentués.": "Reiter Entfernen: Verwacklungs- oder Fokusunschärfe aufgehoben (MIT, etwa 90 MB). Ohne es werden Details nur betont.",
  "Onglet Objets : l'objet détaché devient un objet 3D qu'on tourne, gratuitement (MIT, environ 440 Mo). Sans lui, par le cloud (payant).": "Reiter Objekte: Das gelöste Objekt wird ein 3D-Objekt zum Drehen, kostenlos (MIT, etwa 440 MB). Ohne es über die Cloud (kostenpflichtig).",
- "TripoSR : tourner un objet en 3D": "TripoSR: ein Objekt in 3D drehen"
+ "TripoSR : tourner un objet en 3D": "TripoSR: ein Objekt in 3D drehen",
+ "Défloutage en cloud…": "Unschärfe wird in der Cloud entfernt…",
+ "Déflouter en cloud (environ {p} $)": "In der Cloud schärfen (etwa {p} $)",
+ "Déflouter la photo": "Foto schärfen",
+ "Défloué par {m}. « Avant / après » pour comparer.": "Von {m} geschärft. „Vorher / nachher“ zum Vergleichen.",
+ "L'IA cloud choisie en haut (Gemini ou Grok) rend la photo nette : plus fort que sur ce poste, surtout pour un gros bougé ou du texte. Avec une zone peinte, seulement cette zone ; prix demandé avant l'envoi": "Die oben gewählte Cloud-KI (Gemini oder Grok) macht das Foto scharf: stärker als auf diesem Rechner, besonders bei starker Verwacklung oder Text. Mit bemaltem Bereich nur dieser; Preis wird vor dem Senden abgefragt"
 }
