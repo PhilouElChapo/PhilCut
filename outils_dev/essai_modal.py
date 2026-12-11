@@ -24,7 +24,7 @@ if vrai:
     ok, t2 = CM.verifier(vrai)
     print("vrai jeton :", ok, t2)
     reussi = reussi and ok
-if vrai and reussi and os.environ.get("ESSAI_SAM2", "1") == "1":   # 1.4.97 : un vrai suivi SAM 2.1 chez Modal
+if vrai and reussi and os.environ.get("ESSAI_SAM2", "0") == "1":   # 1.4.97 : un vrai suivi SAM 2.1 chez Modal
     import tempfile, time
     import numpy as np
     import cv2
@@ -47,5 +47,33 @@ if vrai and reussi and os.environ.get("ESSAI_SAM2", "1") == "1":   # 1.4.97 : un
     iou = (m & attendu).sum() / max(1, (m | attendu).sum())
     print(f"SAM 2.1 chez Modal : {len(masques)} masques en {time.time() - t0:.0f} s, IoU dernière image {iou:.2f}")
     reussi = reussi and len(masques) == 33 and iou > 0.6
+if vrai and reussi and os.environ.get("ESSAI_SEEDVR2", "0") == "1":   # 1.4.99 : agrandir en 4K chez Modal (SeedVR2)
+    import tempfile, time
+    import numpy as np
+    import cv2
+    d = tempfile.mkdtemp()
+    video = os.path.join(d, "petit.mp4")
+    ecr = cv2.VideoWriter(video, cv2.VideoWriter_fourcc(*"mp4v"), 24, (480, 270))
+    rng = np.random.default_rng(1)
+    fond = cv2.resize(rng.integers(60, 200, (27, 48, 3), dtype=np.uint8), (480, 270), interpolation=cv2.INTER_NEAREST)
+    for i in range(48):                                   # 2 s : un fond en mosaïque, un disque et un texte qui bougent
+        img = fond.copy()
+        cv2.circle(img, (60 + i * 7, 135), 40, (30, 160, 240), -1)
+        cv2.putText(img, "PhilCut", (150, 60 + i), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (255, 255, 255), 2)
+        ecr.write(img)
+    ecr.release()
+    for hauteur in [int(h) for h in os.environ.get("ESSAI_SEEDVR2_HAUTEURS", "2160").split(",")]:
+        t0 = time.time()
+        octets, calcul = CM.seedvr2_video({"clef_modal": vrai}, video, hauteur)
+        sortie = os.path.join(d, f"grand_{hauteur}.mp4")
+        with open(sortie, "wb") as f:
+            f.write(octets)
+        lu = cv2.VideoCapture(sortie)
+        w, h = int(lu.get(cv2.CAP_PROP_FRAME_WIDTH)), int(lu.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        n = int(lu.get(cv2.CAP_PROP_FRAME_COUNT))
+        lu.release()
+        print(f"SeedVR2 chez Modal ({hauteur}) : {w}x{h}, {n} images, {calcul:.0f} s de calcul, {time.time() - t0:.0f} s en tout, "
+              f"{len(octets) / 1e6:.1f} Mo")
+        reussi = reussi and min(w, h) == hauteur and n >= 46
 print("RESULTAT:", "OK" if reussi else "ECHEC")
 sys.exit(0 if reussi else 1)

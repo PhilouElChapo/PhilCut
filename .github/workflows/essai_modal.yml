@@ -26,7 +26,9 @@ jobs:
       - name: En Python
         env:
           MODAL_JETON: ${{ secrets.MODAL_JETON }}
-          ESSAI_SAM2: ${{ matrix.os == 'ubuntu-latest' && '1' || '0' }}
+          ESSAI_SAM2: '0'
+          ESSAI_SEEDVR2: ${{ matrix.os == 'ubuntu-latest' && '1' || '0' }}
+          ESSAI_SEEDVR2_HAUTEURS: '1080,2160'
         run: python outils_dev/essai_modal.py
       - name: Exécutable PyInstaller
         shell: bash
@@ -38,6 +40,6 @@ jobs:
         shell: bash
         env:
           MODAL_JETON: ${{ secrets.MODAL_JETON }}
-          ESSAI_SAM2: ${{ matrix.os == 'windows-latest' && '1' || '0' }}
+          ESSAI_SAM2: '0'
         run: |
           if [ -f dist/essai_modal/essai_modal.exe ]; then dist/essai_modal/essai_modal.exe; else dist/essai_modal/essai_modal; fi

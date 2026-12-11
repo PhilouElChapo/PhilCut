@@ -129,3 +129,78 @@ def sam2_video(params, video, boite, progression=None):
     prog(1.0, _("Objet suivi par Modal sur {n} images.", n=n))
     pile = np.unpackbits(np.frombuffer(bits, np.uint8))[: n * h * w].reshape(n, h, w)
     return [(m * 255).astype(np.uint8) for m in pile]
+
+
+# ------------------------------------------------------------------ 1.4.99 : agrandir un plan en haute définition (SeedVR2)
+# SeedVR2 (ByteDance, Apache 2.0, ICLR 2026) : restauration et agrandissement vidéo en une passe, la meilleure qualité libre
+# à ce jour ; trop lourd pour un PC (18 Go de mémoire de carte au moins). Code d'appel : numz/ComfyUI-SeedVR2_VideoUpscaler
+# (Apache 2.0), version figée.
+SEEDVR2_DEPOT = "https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler.git"
+SEEDVR2_VERSION = "f7362118d67db1045f4374428a0f5c814c7d0b7a"
+SEEDVR2_MODELE = "seedvr2_ema_3b_fp16.safetensors"
+CARTE_SEEDVR2 = "H100"
+PRIX_SEEDVR2_SECONDE = 0.0011          # $ par seconde de carte H100 chez Modal (indicatif, 12/2026)
+HAUTEURS = {"1080": 1080, "1440": 1440, "4k": 2160}
+
+
+def _app_seedvr2():
+    import modal
+    image = (modal.Image.debian_slim(python_version="3.12").apt_install("git", "ffmpeg", "libgl1", "libglib2.0-0")
+             .pip_install("torch==2.7.1", "torchvision==0.22.1")
+             .run_commands(f"git clone {SEEDVR2_DEPOT} /seedvr2 && cd /seedvr2 && git checkout {SEEDVR2_VERSION}",
+                           "pip install -r /seedvr2/requirements.txt")
+             .env({"HF_HOME": "/cache/hf"}))
+    app = modal.App("philcut-seedvr2")
+    vol = modal.Volume.from_name(VOLUME, create_if_missing=True)
+
+    @app.function(image=image, gpu=CARTE_SEEDVR2, timeout=3600, volumes={"/cache": vol}, serialized=True)
+    def agrandir(video_octets, hauteur, lot):
+        """Sur la carte graphique : la vidéo agrandie (petit côté = hauteur), sans le son ; renvoie (octets MP4, secondes)."""
+        import os
+        import subprocess
+        import tempfile
+        import time
+        d = tempfile.mkdtemp()
+        v = os.path.join(d, "entree.mp4")
+        with open(v, "wb") as f:
+            f.write(video_octets)
+        sortie = os.path.join(d, "sortie.mp4")
+        t0 = time.time()
+        cmd = ["python", "/seedvr2/inference_cli.py", v, "--output", sortie, "--output_format", "mp4",
+               "--video_backend", "ffmpeg", "--model_dir", "/cache/seedvr2", "--dit_model", SEEDVR2_MODELE,
+               "--resolution", str(int(hauteur)), "--batch_size", str(int(lot)), "--uniform_batch_size",
+               "--temporal_overlap", "2", "--color_correction", "lab"]
+        if hauteur > 1080:
+            cmd += ["--vae_encode_tiled", "--vae_decode_tiled"]
+        r = subprocess.run(cmd, cwd="/seedvr2", capture_output=True, text=True)
+        vol.commit()                                   # les poids restent pour la fois suivante
+        if r.returncode != 0 or not os.path.exists(sortie):
+            raise RuntimeError("SeedVR2 : " + (r.stderr or r.stdout)[-1500:])
+        with open(sortie, "rb") as f:
+            return f.read(), time.time() - t0
+    return app, agrandir
+
+
+def prix_agrandir(duree, hauteur):
+    """Coût indicatif chez Modal ($) : démarrage, puis temps de carte selon la taille visée et la durée du plan."""
+    par_seconde_de_film = {1080: 12.0, 1440: 22.0, 2160: 45.0}.get(int(hauteur), 45.0)   # secondes de H100, à affiner
+    return round((60 + par_seconde_de_film * max(0.5, duree)) * PRIX_SEEDVR2_SECONDE, 2)
+
+
+def seedvr2_video(params, video, hauteur, progression=None):
+    """La vidéo agrandie par SeedVR2 chez Modal : (octets MP4 sans son, secondes de calcul)."""
+    prog = progression or (lambda f, t="": None)
+    client = _client(params)
+    app, agrandir = _app_seedvr2()
+    with open(video, "rb") as f:
+        octets = f.read()
+    prog(0.05, _("Modal démarre la carte graphique (la première fois, environ 10 minutes : le modèle s'installe)…"))
+    try:
+        with app.run(client=client):
+            return agrandir.remote(octets, int(hauteur), 21)
+    except Exception as e:       # noqa: BLE001
+        if "payment method" in str(e).lower():
+            raise ValueError(_("Modal demande d'enregistrer une carte bancaire avant d'utiliser ses cartes graphiques "
+                               "(modal.com › Settings › Usage and Billing). Les 30 $ offerts chaque mois restent gratuits. "
+                               "En attendant, choisissez « Sur ce PC ».")) from e
+        raise
