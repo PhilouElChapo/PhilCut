@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.99 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.100 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.100 (voix ZONOS3 plus sure)
+- Voix ZONOS3 : un texte long est dit par morceaux d'une ou deux phrases ; si la voix s'arrete avant la fin d'un morceau (vu a l'essai reel sous Linux), PhilCut le refait seul, jusqu'a trois fois.
+- Son un peu moins fort a la sortie du moteur, pour ne jamais saturer.
 
 ### 1.4.99 (agrandir en 4K chez Modal ; voix ZONOS3 sur ce poste)
 - Clic droit sur un plan video › « Agrandir en haute definition (Modal, jusqu'a la 4K)… » : SeedVR2 (ByteDance, Apache 2.0) agrandit le plan, ou sa partie en jaune (20 s au plus), en 1080p, 1440p ou 4K, et retrouve les details sans scintillement. Le son d'origine est garde ; le plan agrandi se pose au-dessus du film ; exportez en « YouTube 4K » pour en profiter. Prix montre avant (essai reel : environ 0,30 $ pour 2 s en 4K), pris sur les 30 $ offerts chaque mois par Modal. La premiere fois, Modal installe le modele (une dizaine de minutes).

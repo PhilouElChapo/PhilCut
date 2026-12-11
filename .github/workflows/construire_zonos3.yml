@@ -1,4 +1,5 @@
 # 1.4.99 : le moteur de voix ZONOS3-Mini (Zyphra, code MIT, poids Apache 2.0), compilé pour Windows et Linux, sur processeur.
+# (11/12 17h) relance : voix_zonos refait un morceau quand la voix s'arrete trop tot.
 # Zyphra ne publie pas de programme tout fait : on compile zonos3-cli (C++/ggml, sans Python) depuis une version figée,
 # on l'essaie pour de vrai (une phrase en français, avec une voix clonée), puis on le dépose dans la version « outils-zonos3 »
 # de ce dépôt, d'où PhilCut le télécharge quand l'utilisateur coche la voix ZONOS3 dans Préférences › IA locale.

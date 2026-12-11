@@ -59,18 +59,24 @@ class Zonos(unittest.TestCase):
 
         def faux(cmd, arret):
             appels.append(cmd)
-            sortie = cmd[4]
+            sortie, texte = cmd[4], cmd[3]
+            court = len(appels) == 1                               # la première fois, la voix s'arrête trop tôt
+            n = int(44100 * (0.5 if court else len(texte) / 15.0))
             with wave.open(sortie, "wb") as w:
                 w.setnchannels(1)
                 w.setsampwidth(2)
                 w.setframerate(44100)
-                w.writeframes((np.sin(np.arange(44100) / 20) * 8000).astype(np.int16).tobytes())
+                w.writeframes((np.sin(np.arange(n) / 20) * 8000).astype(np.int16).tobytes())
         with unittest.mock.patch.object(VZ, "_fichiers", lambda: {"backbone": "b.gguf", "decodeur": "z.gguf",
                                                                   "encodeur": "s.gguf"}), \
                 unittest.mock.patch.object(VZ, "dossier_sorties", lambda: d):
             sortie, duree = VZ.dire("Première phrase. " * 40, ref, os.path.join(d, "out.wav"), lancer=faux)
-        self.assertGreater(len(appels), 1)                        # texte long : plusieurs morceaux
-        self.assertAlmostEqual(duree, len(appels) * 1.0 + (len(appels) - 1) * 0.25, places=1)
+        morceaux = VZ.morceaux("Première phrase. " * 40)
+        self.assertGreater(len(morceaux), 1)                      # texte long : plusieurs morceaux
+        self.assertEqual(len(appels), len(morceaux) + 1)          # le morceau trop court a été refait (autre graine)
+        self.assertEqual(appels[1][appels[1].index("--seed") + 1], "2")
+        attendu = sum(len(m) / 15.0 for m in morceaux) + 0.25 * (len(morceaux) - 1)
+        self.assertAlmostEqual(duree, attendu, places=1)
         self.assertTrue(V.lire_mention(sortie))                   # le fichier dit qu'il est fait par IA
         self.assertIn("--save-speaker-embedding", appels[0])
 

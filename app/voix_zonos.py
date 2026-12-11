@@ -18,7 +18,9 @@ from .langue import _
 CLE = "voix_zonos3"
 GENRE_MOTEUR = "voix_zonos"
 TAUX = 44100
-MAX_MORCEAU = 500                       # caractères par appel (une suite de phrases) : la barre avance, rien n'est trop long
+MAX_MORCEAU = 220                       # caractères par appel (une ou deux phrases) : la barre avance, rien n'est trop long
+CARS_PAR_SECONDE_MAXI = 30.0            # au-delà, la voix s'est arrêtée trop tôt (on parle environ 15 caractères par seconde)
+ESSAIS = 3
 
 
 class ErreurZonos(Exception):
@@ -130,14 +132,20 @@ def dire(texte, reference, sortie, params=None, progression=None, arret=lambda: 
     sons = []
     for k, p in enumerate(parts):
         prog(0.02 + 0.93 * k / len(parts), _("Voix ZONOS3 : morceau {i} sur {n}", i=k + 1, n=len(parts)))
-        f = os.path.join(d, f"m{k:03d}.wav")
-        lancer(commande(p, f, reference, emp, graine, rythme), arret)
-        with wave.open(f) as w:
-            taux = w.getframerate()
-            son = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float32) / 32768.0
-            if w.getnchannels() > 1:
-                son = son.reshape(-1, w.getnchannels()).mean(axis=1)
-        sons += [son, np.zeros(int(0.25 * taux), np.float32)]
+        meilleur = None
+        for essai in range(ESSAIS):     # essai réel du 11/12 : il arrive que la voix s'arrête avant la fin du texte
+            f = os.path.join(d, f"m{k:03d}_{essai}.wav")
+            lancer(commande(p, f, reference, emp, graine + essai, rythme), arret)
+            with wave.open(f) as w:
+                taux = w.getframerate()
+                son = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float32) / 32768.0
+                if w.getnchannels() > 1:
+                    son = son.reshape(-1, w.getnchannels()).mean(axis=1)
+            if meilleur is None or son.size > meilleur.size:
+                meilleur = son
+            if son.size / taux >= len(p) / CARS_PAR_SECONDE_MAXI:
+                break
+        sons += [meilleur, np.zeros(int(0.25 * taux), np.float32)]
     son = np.concatenate(sons[:-1])
     pic = float(np.max(np.abs(son))) if son.size else 0.0
     if pic > 0.98:
