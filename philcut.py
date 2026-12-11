@@ -92,6 +92,13 @@ def verifier(sortie):
     except Exception as e:
         lignes.append(f"blender: ERREUR {e}")
         ok = False
+    try:   # 1.4.97 : le module Modal (calcul GPU haut de gamme) doit etre dans le paquet
+        from app import calcul_modal
+        lignes.append(f"modal: {'present' if calcul_modal.disponible() else 'ABSENT'}")
+        ok = ok and calcul_modal.disponible()
+    except Exception as e:
+        lignes.append(f"modal: ERREUR {e}")
+        ok = False
     lignes.append("RESULTAT: " + ("OK" if ok else "ECHEC"))
     with open(sortie, "w", encoding="utf-8") as f:
         f.write("\n".join(lignes) + "\n")

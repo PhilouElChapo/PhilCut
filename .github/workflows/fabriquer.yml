@@ -100,6 +100,7 @@ jobs:
           --add-binary "bin\ffmpeg.exe;bin" --add-binary "bin\ffprobe.exe;bin"
           --collect-submodules app --collect-submodules keyring --collect-submodules truststore --collect-binaries onnxruntime --collect-all tokenizers
           --collect-submodules moderngl --collect-submodules glcontext --collect-binaries glcontext --collect-all rlottie_python
+          --collect-all modal --collect-all grpclib --collect-all synchronicity --collect-all modal_proto --collect-submodules cloudpickle
           --hidden-import PySide6.QtNetwork --hidden-import PySide6.QtMultimedia --hidden-import PySide6.QtMultimediaWidgets
           --hidden-import win32ctypes.core --hidden-import sqlite3
           --exclude-module scipy --exclude-module matplotlib --exclude-module pandas --exclude-module tkinter
@@ -178,6 +179,7 @@ jobs:
           --add-data "app/blender_scene.py:app"
           --collect-submodules app --collect-submodules keyring --collect-submodules truststore --collect-binaries onnxruntime --collect-all tokenizers
           --collect-submodules moderngl --collect-submodules glcontext --collect-binaries glcontext --collect-all rlottie_python
+          --collect-all modal --collect-all grpclib --collect-all synchronicity --collect-all modal_proto --collect-submodules cloudpickle
           --hidden-import PySide6.QtNetwork --hidden-import PySide6.QtMultimedia --hidden-import PySide6.QtMultimediaWidgets --hidden-import sqlite3
           --exclude-module scipy --exclude-module matplotlib --exclude-module pandas --exclude-module tkinter
           philcut.py

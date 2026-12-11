@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.96 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.97 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.97 (changer un objet dans une video, le reste intact ; Modal)
+- Clic droit sur un plan video › « Changer un objet dans ce plan (le reste intact)… » : un clic sur l'objet (ou un rectangle), une phrase (« une canette de Pepsi bleue »). fal (LTX-2.3) refait seulement l'objet sur la partie en jaune, ou tout le plan (20 s au plus) ; PhilCut recolle l'image d'origine autour, image par image, et garde le son. Le plan refait se pose au-dessus du film ; l'original reste dessous. Prix montre avant (environ 0,27 $ pour 5 s en 720p).
+- Detourage de l'objet sur tout le plan : « Sur ce PC » (gratuit, plus lent) ou « Modal » (SAM 2.1, precis, quelques centimes), avec le jeton Modal des Preferences.
+- Le module Modal est maintenant dans PhilCut (Windows et Linux) : le bouton « Verifier » du jeton Modal fonctionne.
+- Nouveau guide : « Changer un objet dans une video (le reste intact) ».
 
 ### 1.4.96 (jeton Modal)
 - Preferences › IA : « Jeton Modal (calcul GPU haut de gamme) », sous la forme identifiant:secret (ak-…:as-…), range dans le coffre du systeme comme les autres clefs, avec un bouton « Verifier ». Modal servira, sur votre clic, aux rendus « haut de gamme » trop lourds pour le PC (30 $ de calcul offerts chaque mois). Le calcul lui-meme arrive dans une prochaine version, apres un essai reel.

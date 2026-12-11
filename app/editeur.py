@@ -2265,6 +2265,8 @@ class Editeur(QWidget):
             self.atelier_image(ident)
         elif quoi == "decor":
             self.poser_decor(ident)
+        elif quoi == "objet_video":
+            self.changer_objet_video(ident)
         elif quoi == "tampon_raccord":
             c = self.projet.clip(ident)
             if c:
@@ -4087,6 +4089,27 @@ class Editeur(QWidget):
     def transitions_auto(self):
         from .dialogues_transitions import DialogueTransitionsAuto
         DialogueTransitionsAuto(self).exec()
+
+    def changer_objet_video(self, cid):
+        """1.4.97 : un objet changé dans le plan, le reste intact. La partie en jaune s'il y en a une sur ce plan, sinon tout le
+        plan (20 s au plus)."""
+        from .projet import fin_clip
+        from .dialogues_zone_video import DialogueZoneVideo
+        c = self.projet.clip(cid)
+        if not c:
+            return None
+        z = self.timeline.zone_valide()
+        if z and c["debut"] - 0.01 <= z[0] < fin_clip(c):
+            debut, fin = z[0], min(z[1], fin_clip(c))
+        else:
+            debut, fin = c["debut"], fin_clip(c)
+        try:
+            d = DialogueZoneVideo(self, c, debut, fin)
+        except ValueError as e:
+            QMessageBox.information(self, _("Changer un objet"), str(e))
+            return None
+        d.show()
+        return d
 
     def atelier_image(self, cid, onglet=None):
         """1.4.67 : Atelier image (socle commun avec PhilPic) sur une photo, ou sur l'image de la ligne rouge d'une vidéo. Photo :

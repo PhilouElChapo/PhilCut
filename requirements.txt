@@ -9,3 +9,4 @@ truststore
 moderngl
 rlottie-python
 tokenizers
+modal

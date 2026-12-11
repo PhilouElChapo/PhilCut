@@ -176,7 +176,7 @@ def _guides_integres():
          ]},
         {"id": "scintillement", "etat": "ok",
          "titre": _("Enlever le scintillement d'un plan (LED, néon, écran filmé, timelapse)"),
-         "mots": "scintillement scintille clignote clignotement flicker led neon ecran filme bandes timelapse accelere lumiere instable",
+         "mots": "scintillement scintille video clignote clignotement flicker led neon ecran filme bandes timelapse accelere lumiere instable",
          "intro": _("L'effet « Anti-scintillement » rend la lumière stable d'une image à l'autre. Sur ce poste, gratuit."),
          "etapes": [
              {"texte": _("Cliquez le plan qui scintille dans la timeline."), "fait": "plan_choisi"},
@@ -249,6 +249,20 @@ def _guides_integres():
                          "enregistrer.")},
              {"texte": _("Pour une animation : dans le motion design, « + Mon image… » › « Une partie de l'image, redessinée dans "
                          "un style » fait la même chose sans passer par l'Atelier.")},
+         ]},
+        {"id": "objet_video_change", "etat": "ok",                                                         # 1.4.97
+         "titre": _("Changer un objet dans une vidéo (le reste intact)"),
+         "mots": "changer remplacer objet canette coca pepsi reste intact ltx inpaint detourer",
+         "intro": _("Un clic sur l'objet, une phrase : fal (LTX-2.3) refait seulement l'objet sur la partie en jaune (ou tout le "
+                    "plan) ; PhilCut recolle l'image d'origine autour, image par image. Le détourage se fait sur ce PC (gratuit, "
+                    "plus lent) ou chez Modal (précis). Payant, prix montré avant."),
+         "etapes": [
+             {"texte": _("Si besoin, choisissez la partie en jaune sur le plan (sinon tout le plan, 20 s au plus).")},
+             {"texte": _("Clic droit sur le plan › « Changer un objet dans ce plan (le reste intact)… ».")},
+             {"texte": _("Cliquez l'objet, ou glissez un rectangle autour ; écrivez ce qu'il devient (« une canette de Pepsi "
+                         "bleue »). Détourage : « Sur ce PC » ou « Modal ».")},
+             {"texte": _("« Changer l'objet » : le plan refait se pose au-dessus du film, à la même place ; l'original reste "
+                         "dessous.")},
          ]},
         {"id": "objet_qui_bouge", "etat": "ok",
          "titre": _("Flouter, éclairer ou effacer un objet ou une personne qui bouge ; refaire la mise au point"),

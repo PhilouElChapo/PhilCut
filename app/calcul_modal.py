@@ -117,8 +117,15 @@ def sam2_video(params, video, boite, progression=None):
     with open(video, "rb") as f:
         octets = f.read()
     prog(0.05, _("Modal démarre la carte graphique (la première fois, quelques minutes)…"))
-    with app.run(client=client):
-        n, h, w, bits = suivre.remote(octets, [int(v) for v in boite])
+    try:
+        with app.run(client=client):
+            n, h, w, bits = suivre.remote(octets, [int(v) for v in boite])
+    except Exception as e:       # noqa: BLE001
+        if "payment method" in str(e).lower():   # Modal : carte graphique refusée tant qu'aucune carte bancaire n'est enregistrée
+            raise ValueError(_("Modal demande d'enregistrer une carte bancaire avant d'utiliser ses cartes graphiques "
+                               "(modal.com › Settings › Usage and Billing). Les 30 $ offerts chaque mois restent gratuits. "
+                               "En attendant, choisissez « Sur ce PC ».")) from e
+        raise
     prog(1.0, _("Objet suivi par Modal sur {n} images.", n=n))
     pile = np.unpackbits(np.frombuffer(bits, np.uint8))[: n * h * w].reshape(n, h, w)
     return [(m * 255).astype(np.uint8) for m in pile]

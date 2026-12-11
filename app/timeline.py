@@ -1919,6 +1919,11 @@ class Timeline(QGraphicsView):
                     a = st.addAction(E.fiche(k)["nom"], lambda k=k, s_=suiv: self._transition_raccord(s_, k))
                     a.setCheckable(True)
                     a.setChecked(k == cle)
+            if (med or {}).get("genre") == "video":         # 1.4.97 : un objet changé, le reste intact (fal, masque ce PC ou Modal)
+                a = m.addAction(_("Changer un objet dans ce plan (le reste intact)…"),
+                                lambda: self.demande_menu.emit(clip["id"], "objet_video"))
+                a.setToolTip(_("Un clic sur l'objet, une phrase (« une canette de Pepsi ») : seul l'objet est refait sur la partie en "
+                               "jaune (ou tout le plan) ; payant, prix montré avant"))
             a = m.addAction(_("Fond vert : poser un décor dessous…"), lambda: self.demande_menu.emit(clip["id"], "decor"))
             a.setToolTip(_("Une image ou une vidéo (paysage…) se pose sous ce plan ; son fond uni devient transparent"))
             a = m.addAction(_("Aplatir ce plan (le refaire en un seul fichier)…"), lambda: self.demande_menu.emit(clip["id"], "aplatir"))
