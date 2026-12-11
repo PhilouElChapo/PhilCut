@@ -1,0 +1,108 @@
+# 1.4.99 : le moteur de voix ZONOS3-Mini (Zyphra, code MIT, poids Apache 2.0), compilé pour Windows et Linux, sur processeur.
+# Zyphra ne publie pas de programme tout fait : on compile zonos3-cli (C++/ggml, sans Python) depuis une version figée,
+# on l'essaie pour de vrai (une phrase en français, avec une voix clonée), puis on le dépose dans la version « outils-zonos3 »
+# de ce dépôt, d'où PhilCut le télécharge quand l'utilisateur coche la voix ZONOS3 dans Préférences › IA locale.
+name: Construire ZONOS3
+
+on:
+  push:
+    paths:
+      - .github/workflows/construire_zonos3.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  ZONOS3_DEPOT: https://github.com/Zyphra/ZONOS3-Mini.git
+  ZONOS3_VERSION: 77a3bafdeb2eb2b99d1c15d2bf3339b6062bfc74
+
+jobs:
+  construire:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            nom: zonos3-windows-x64
+          - os: ubuntu-22.04
+            nom: zonos3-linux-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Sources de ZONOS3 (version figée)
+        shell: bash
+        run: |
+          git clone -q "$ZONOS3_DEPOT" z
+          cd z && git checkout -q "$ZONOS3_VERSION"
+          git submodule update --init --depth 1 servers/ggml/ggml third_party/zyphra-textnorm
+      - name: Compilateur récent (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q g++-12 ffmpeg
+          echo "CC=gcc-12" >> $GITHUB_ENV && echo "CXX=g++-12" >> $GITHUB_ENV
+      - name: ffmpeg (Windows, pour l'essai)
+        if: runner.os == 'Windows'
+        run: choco install ffmpeg -y --no-progress
+      - name: Compiler
+        shell: bash
+        run: |
+          cd z/servers/ggml
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON
+          cmake --build build --config Release -j 4 --target zonos3-cli
+      - name: Rassembler
+        shell: bash
+        run: |
+          mkdir -p paquet
+          f=$(find z/servers/ggml/build -type f \( -name 'zonos3-cli' -o -name 'zonos3-cli.exe' \) | head -1)
+          echo "programme : $f"
+          cp "$f" paquet/
+          find z/servers/ggml/build -type f \( -name '*.dll' -o -name '*.so' -o -name '*.so.*' \) -exec cp {} paquet/ \; || true
+          cp z/LICENSE paquet/LICENSE-ZONOS3.txt
+          cp z/NOTICE paquet/NOTICE-ZONOS3.txt || true
+          cp z/assets/default_voices/AmericanFemale.mp3 essai_voix.mp3
+          ls -la paquet
+      - name: Modèle (Hugging Face, sans jeton)
+        shell: bash
+        run: |
+          pip install -q huggingface_hub
+          python -c "from huggingface_hub import hf_hub_download as h; [h('Zyphra/ZONOS3-Mini', 'gguf/'+f, local_dir='m') for f in ('backbone-ptq.gguf','zac-keep2.gguf','spk-encoder.gguf')]"
+          ls -la m/gguf
+      - name: Essai réel (une phrase en français, voix clonée)
+        shell: bash
+        run: |
+          prog=paquet/zonos3-cli; [ -f paquet/zonos3-cli.exe ] && prog=paquet/zonos3-cli.exe
+          start=$(date +%s)
+          "$prog" m/gguf/backbone-ptq.gguf --tts "Bonjour, je suis la voix de PhilCut. Aujourd'hui, nous décollons de Cannes." \
+            essai.wav --clone essai_voix.mp3 --save-speaker-embedding voix.npy --seed 1 --cpu
+          echo "durée du calcul : $(( $(date +%s) - start )) s"
+          python - <<'EOF'
+          import wave, sys
+          w = wave.open("essai.wav")
+          d = w.getnframes() / w.getframerate()
+          print(f"RESULTAT: {d:.1f} s de voix à {w.getframerate()} Hz")
+          sys.exit(0 if 2.0 < d < 20.0 else 1)
+          EOF
+          "$prog" m/gguf/backbone-ptq.gguf --tts "Et avec l'empreinte gardée." essai2.wav --speaker-embedding voix.npy --seed 1 --cpu
+          ls -la essai2.wav
+      - name: Garder l'essai
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.nom }}-essai
+          path: |
+            essai.wav
+            essai2.wav
+      - name: Paquet
+        shell: bash
+        run: |
+          cd paquet
+          if [ "$RUNNER_OS" = "Windows" ]; then 7z a -tzip "../${{ matrix.nom }}.zip" . > /dev/null; else zip -q -r "../${{ matrix.nom }}.zip" .; fi
+          cd .. && ls -la "${{ matrix.nom }}.zip"
+      - name: Déposer dans la version « outils-zonos3 »
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view outils-zonos3 -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
+            gh release create outils-zonos3 -R "$GITHUB_REPOSITORY" --title "Outils : ZONOS3-Mini (voix)" --prerelease \
+              --notes "Moteur de voix ZONOS3-Mini (Zyphra, code MIT, poids Apache 2.0) compilé pour PhilCut, version $ZONOS3_VERSION. Téléchargé par PhilCut à la demande."
+          gh release upload outils-zonos3 "${{ matrix.nom }}.zip" -R "$GITHUB_REPOSITORY" --clobber
