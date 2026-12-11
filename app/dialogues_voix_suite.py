@@ -107,6 +107,16 @@ class DialogueVoixSuite(QDialog):
         self.texte.textChanged.connect(self._maj)
         v.addWidget(self.texte)
         g = QFormLayout()
+        # 1.4.99 : deux moteurs sur ce poste — ZONOS3-Mini (plus naturel, 43 langues) ou Chatterbox (le premier, 23 langues)
+        from . import voix_zonos as VZ, packs_ia as P
+        self.moteur = QComboBox()
+        self.moteur.setAccessibleName(_("Moteur de voix"))
+        self.moteur.addItem(_("ZONOS3-Mini (plus naturel, 43 langues)"), "zonos")
+        self.moteur.addItem(_("Chatterbox (23 langues)"), "chatterbox")
+        voulu = ed.params.get("voix_suite_moteur") or ("zonos" if P.installe(VZ.CLE) else "chatterbox")
+        self.moteur.setCurrentIndex(max(0, self.moteur.findData(voulu)))
+        self.moteur.currentIndexChanged.connect(self._moteur_change)
+        g.addRow(_("Moteur"), self.moteur)
         self.langue = QComboBox()
         for code in sorted(LANGUES_PROPOSEES, key=lambda c: NOMS_LANGUES[c].lower()):
             self.langue.addItem(NOMS_LANGUES[code], code)
@@ -304,9 +314,20 @@ class DialogueVoixSuite(QDialog):
             self._jouer(self.resultat)
 
     # ------------------------------------------------------------------ état
+    def _zonos(self):
+        return self.moteur.currentData() == "zonos"
+
+    def _cle(self):
+        from . import voix_zonos as VZ
+        return VZ.CLE if self._zonos() else V.CLE
+
+    def _moteur_change(self, *_a):
+        self.ed.params["voix_suite_moteur"] = self.moteur.currentData()
+        self._maj()
+
     def _installer(self):
         from .telechargements import installer_modele
-        if installer_modele(self, self.ed, V.CLE, self._maj, self.manque):
+        if installer_modele(self, self.ed, self._cle(), self._maj, self.manque):
             self.b_installer.setEnabled(False)
 
     def _en_calcul(self):
@@ -314,9 +335,12 @@ class DialogueVoixSuite(QDialog):
 
     def _maj(self, *_a):
         from . import separation as S
-        m = V.manquant(self.ed.params)
+        from . import voix_zonos as VZ
+        m = (VZ if self._zonos() else V).manquant(self.ed.params)
+        self.langue.setEnabled(not self._zonos())                 # ZONOS3 reconnaît la langue du texte
+        self.expr.setEnabled(not self._zonos())
         gestion = getattr(self.ed.window(), "telechargements", None)
-        en_cours = bool(m) and gestion is not None and gestion.en_file(V.CLE)
+        en_cours = bool(m) and gestion is not None and gestion.en_file(self._cle())
         if not en_cours:
             self.manque.setText(m or "")
         self.manque.setVisible(bool(m))
@@ -347,6 +371,7 @@ class DialogueVoixSuite(QDialog):
         texte, langue, expr = self.texte.toPlainText().strip(), self.langue.currentData(), self.expr.value() / 100.0
         isoler, params = self.isoler.isChecked() and self.isoler.isEnabled(), self.ed.params
         sortie = os.path.join(V.dossier_sorties(), f"voix_{len(os.listdir(V.dossier_sorties())) + 1:04d}.wav")
+        zonos = self._zonos()
 
         def travail(t):
             src, deb = source, d0
@@ -357,6 +382,15 @@ class DialogueVoixSuite(QDialog):
                               progression=lambda f, txt="": t.avancer(0.25 * f, _("Isolement de la voix")), arret=lambda: t.arret)
                 src, deb = r["voix"], 0.0
             ref = V.lire_reference(src, deb, dl)
+            if zonos:                                          # 1.4.99 : l'extrait passe en fichier au programme ZONOS3
+                from . import voix_zonos as VZ
+                import tempfile
+                fref = os.path.join(tempfile.mkdtemp(prefix="philcut-ref-"), "extrait.wav")
+                V.ecrire(fref, ref)
+                return VZ.dire(texte, fref, sortie, params,
+                               progression=lambda f, txt="": t.avancer((0.25 if isoler else 0.0) + (0.75 if isoler else 1.0) * f,
+                                                                       txt),
+                               arret=lambda: t.arret)
             return V.dire(texte, ref, sortie, langue, expr, params,
                           progression=lambda f, txt="": t.avancer((0.25 if isoler else 0.0) + (0.75 if isoler else 1.0) * f, txt),
                           arret=lambda: t.arret)

@@ -183,7 +183,9 @@ def _app_seedvr2():
 
 def prix_agrandir(duree, hauteur):
     """Coût indicatif chez Modal ($) : démarrage, puis temps de carte selon la taille visée et la durée du plan."""
-    par_seconde_de_film = {1080: 12.0, 1440: 22.0, 2160: 45.0}.get(int(hauteur), 45.0)   # secondes de H100, à affiner
+    # essai réel du 11/12 (2 s de vidéo 480×270, H100) : 4K en 208 s de calcul, 1080p en 143 s (premier passage, modèle
+    # compris) ; soit environ 100 s de carte par seconde de film en 4K, la moitié en 1080p
+    par_seconde_de_film = {1080: 55.0, 1440: 75.0, 2160: 105.0}.get(int(hauteur), 105.0)
     return round((60 + par_seconde_de_film * max(0.5, duree)) * PRIX_SEEDVR2_SECONDE, 2)
 
 
@@ -201,6 +203,5 @@ def seedvr2_video(params, video, hauteur, progression=None):
     except Exception as e:       # noqa: BLE001
         if "payment method" in str(e).lower():
             raise ValueError(_("Modal demande d'enregistrer une carte bancaire avant d'utiliser ses cartes graphiques "
-                               "(modal.com › Settings › Usage and Billing). Les 30 $ offerts chaque mois restent gratuits. "
-                               "En attendant, choisissez « Sur ce PC ».")) from e
+                               "(modal.com › Settings › Usage and Billing). Les 30 $ offerts chaque mois restent gratuits.")) from e
         raise

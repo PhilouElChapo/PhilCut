@@ -36,7 +36,8 @@ GENRES = {"vision": _("Vision (idées de montage)"), "whisper": _("Voix (sous-ti
           "motion": _("Animations HyperFrames et Remotion (motion design)"),
           "bouches": _("Bouches des personnages animés (synchro sur la voix)"),
           "visages": _("Visages : plus nets, retouche beauté (personnages)"),
-          "objet3d": _("Atelier image : tourner un objet en 3D (sur ce poste)")}
+          "objet3d": _("Atelier image : tourner un objet en 3D (sur ce poste)"),
+          "voix_zonos": _("Voix ZONOS3 : dire un texte avec ma voix (sur ce poste, 43 langues)")}
 DEFAUT = {"vision": "vision_leger", "whisper": "whisper_leger", "detourage": "detourage_leger", "voix": "voix_fr_femme"}
 MOTEURS_GENRE = ("vision", "whisper", "voix")          # genres qui ont un programme à télécharger
 UA = {"User-Agent": "PhilCut"}
@@ -72,6 +73,7 @@ def executable(genre):
             "levres": "python/python" if sys.platform == "win32" else "python/bin/python3",   # 0.9.92 : Python portable
             "motion": "node/node" if sys.platform == "win32" else "node/bin/node",             # 0.9.99 : Node portable
             "bouches": "rhubarb",                                                            # 1.3.0 : Rhubarb Lip Sync
+            "voix_zonos": "zonos3-cli",                                                      # 1.4.99 : ZONOS3-Mini
             "labo": "philcut_labo.py"}                         # 1.4.73 : script lancé par le Python du moteur « levres »
     if genre == "labo":
         return os.path.join(dossier_moteur(genre), noms[genre])

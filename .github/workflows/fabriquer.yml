@@ -9,7 +9,7 @@ on:
     branches: [main]
     tags: ["v*"]
     paths-ignore: ["docs/**", "README.md", "catalogue/**", "motion/**", ".github/workflows/rendu_motion.yml", ".github/workflows/moteur_*.yml",
-                   ".github/workflows/veille_*.yml", "outils_dev/**"]
+                   ".github/workflows/veille_*.yml", ".github/workflows/essai_*.yml", ".github/workflows/construire_*.yml", "outils_dev/**"]
   workflow_dispatch:
 
 permissions:

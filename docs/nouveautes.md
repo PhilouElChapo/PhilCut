@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.98 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.99 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.99 (agrandir en 4K chez Modal ; voix ZONOS3 sur ce poste)
+- Clic droit sur un plan video › « Agrandir en haute definition (Modal, jusqu'a la 4K)… » : SeedVR2 (ByteDance, Apache 2.0) agrandit le plan, ou sa partie en jaune (20 s au plus), en 1080p, 1440p ou 4K, et retrouve les details sans scintillement. Le son d'origine est garde ; le plan agrandi se pose au-dessus du film ; exportez en « YouTube 4K » pour en profiter. Prix montre avant (essai reel : environ 0,30 $ pour 2 s en 4K), pris sur les 30 $ offerts chaque mois par Modal. La premiere fois, Modal installe le modele (une dizaine de minutes).
+- Voix ZONOS3-Mini (Zyphra, Apache 2.0), sur ce poste et gratuite : dans « Continuer avec ma voix », nouveau choix « Moteur » : ZONOS3-Mini (plus naturel, 43 langues, son a 44,1 kHz) ou Chatterbox. Un texte entier, meme long, est dit avec votre voix (ou celle d'une personne d'accord) d'apres un extrait ; l'empreinte de la voix est gardee pour les fois suivantes. A installer une fois : Preferences › IA locale › « Voix ZONOS3 » (environ 0,9 Go). Essai reel : 6,5 s de voix en une quinzaine de secondes sur un processeur.
+- Nouveaux guides : « Agrandir un plan en 4K » et « Faire dire un texte avec ma voix (ZONOS3) ».
 
 ### 1.4.98 (l'aide pilote PhilCut avec vous, etape par etape)
 - Aide › « Demander a l'aide » : case « Piloter avec moi, etape par etape ». On ecrit ce qu'on veut (« fais le plan 3 du tarmac ») ; l'assistante annonce une etape, « Suivant » la fait (ouvrir, remplir la description, cocher, choisir l'IA), PhilCut relit l'ecran, puis elle propose la suivante. Elle tient compte de ce qui a reussi ou rate.

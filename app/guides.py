@@ -250,6 +250,29 @@ def _guides_integres():
              {"texte": _("Pour une animation : dans le motion design, « + Mon image… » › « Une partie de l'image, redessinée dans "
                          "un style » fait la même chose sans passer par l'Atelier.")},
          ]},
+        {"id": "agrandir_hd", "etat": "ok",                                                                 # 1.4.99
+         "titre": _("Agrandir un plan en 4K (haute définition, chez Modal)"),
+         "mots": "agrandir 4k 2160 1440 1080 haute definition upscale upscaling seedvr2 modal resolution nettete detail",
+         "intro": _("SeedVR2, chez Modal, agrandit un plan jusqu'à la 4K et retrouve les détails, sans scintillement. Payant "
+                    "(environ 0,30 $ pour 2 s en 4K), pris sur vos 30 $ offerts chaque mois ; prix montré avant."),
+         "etapes": [
+             {"texte": _("Préférences › IA : mettez votre jeton Modal (identifiant:secret).")},
+             {"texte": _("Si besoin, choisissez la partie en jaune sur le plan (sinon tout le plan, 20 s au plus).")},
+             {"texte": _("Clic droit sur le plan › « Agrandir en haute définition (Modal, jusqu'à la 4K)… ».")},
+             {"texte": _("Choisissez la taille (1080p, 1440p ou 4K), « Agrandir » : le plan agrandi se pose au-dessus du film. "
+                         "Exportez en « YouTube 4K » pour en profiter.")},
+         ]},
+        {"id": "voix_zonos", "etat": "ok",                                                                  # 1.4.99
+         "titre": _("Faire dire un texte avec ma voix (ZONOS3, sur ce poste)"),
+         "mots": "voix ma voix dire texte lire cloner clonage zonos zonos3 narration commentaire sans enregistrer",
+         "intro": _("Tapez un texte : ZONOS3-Mini le dit avec votre voix, d'après un extrait de vous, sur ce poste et "
+                    "gratuitement (43 langues). Seulement votre voix ou celle d'une personne d'accord."),
+         "etapes": [
+             {"texte": _("Préférences › IA locale : installez « Voix ZONOS3 » (environ 0,9 Go).")},
+             {"texte": _("Clic droit sur un plan où vous parlez › « Continuer avec cette voix… » (ou une voix gardée).")},
+             {"texte": _("« Moteur » : ZONOS3-Mini ; cochez l'accord ; écrivez le texte, même long.")},
+             {"texte": _("« Fabriquer la voix », écoutez, puis « Poser dans le film ».")},
+         ]},
         {"id": "aide_pilote", "etat": "ok",                                                                # 1.4.98
          "titre": _("Faire piloter PhilCut par l'aide, étape par étape"),
          "mots": "aide assistante piloter pilote etape suivant guider fabrique tarmac faire pour moi",

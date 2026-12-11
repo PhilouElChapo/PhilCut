@@ -84,6 +84,15 @@ jobs:
           EOF
           "$prog" m/gguf/backbone-ptq.gguf --tts "Et avec l'empreinte gardée." essai2.wav --speaker-embedding voix.npy --seed 1 --cpu
           ls -la essai2.wav
+      - uses: actions/checkout@v5
+        with:
+          path: philcut
+      - name: Essai avec le code de PhilCut (voix_zonos.dire)
+        shell: bash
+        run: |
+          pip install -q numpy
+          cp -r philcut/app philcut/outils_dev philcut/langues . 2>/dev/null || true
+          python outils_dev/essai_zonos3.py paquet m/gguf essai_voix.mp3
       - name: Garder l'essai
         uses: actions/upload-artifact@v4
         with:
@@ -91,6 +100,7 @@ jobs:
           path: |
             essai.wav
             essai2.wav
+            essai_philcut.wav
       - name: Paquet
         shell: bash
         run: |

@@ -1924,6 +1924,10 @@ class Timeline(QGraphicsView):
                                 lambda: self.demande_menu.emit(clip["id"], "objet_video"))
                 a.setToolTip(_("Un clic sur l'objet, une phrase (« une canette de Pepsi ») : seul l'objet est refait sur la partie en "
                                "jaune (ou tout le plan) ; payant, prix montré avant"))
+            if (med or {}).get("genre") == "video":         # 1.4.99 : agrandir en 1080p, 2K ou 4K chez Modal (SeedVR2)
+                a = m.addAction(_("Agrandir en haute définition (Modal, jusqu'à la 4K)…"),
+                                lambda: self.demande_menu.emit(clip["id"], "agrandir_hd"))
+                a.setToolTip(_("SeedVR2 agrandit le plan (ou sa partie en jaune) et retrouve les détails ; payant, prix montré avant"))
             a = m.addAction(_("Fond vert : poser un décor dessous…"), lambda: self.demande_menu.emit(clip["id"], "decor"))
             a.setToolTip(_("Une image ou une vidéo (paysage…) se pose sous ce plan ; son fond uni devient transparent"))
             a = m.addAction(_("Aplatir ce plan (le refaire en un seul fichier)…"), lambda: self.demande_menu.emit(clip["id"], "aplatir"))

@@ -2267,6 +2267,8 @@ class Editeur(QWidget):
             self.poser_decor(ident)
         elif quoi == "objet_video":
             self.changer_objet_video(ident)
+        elif quoi == "agrandir_hd":
+            self.agrandir_hd(ident)
         elif quoi == "tampon_raccord":
             c = self.projet.clip(ident)
             if c:
@@ -4107,6 +4109,26 @@ class Editeur(QWidget):
             d = DialogueZoneVideo(self, c, debut, fin)
         except ValueError as e:
             QMessageBox.information(self, _("Changer un objet"), str(e))
+            return None
+        d.show()
+        return d
+
+    def agrandir_hd(self, cid):
+        """1.4.99 : agrandir le plan (ou sa partie en jaune) en haute définition chez Modal (SeedVR2)."""
+        from .projet import fin_clip
+        from .dialogues_agrandir_hd import DialogueAgrandirHD
+        c = self.projet.clip(cid)
+        if not c:
+            return None
+        z = self.timeline.zone_valide()
+        if z and c["debut"] - 0.01 <= z[0] < fin_clip(c):
+            debut, fin = z[0], min(z[1], fin_clip(c))
+        else:
+            debut, fin = c["debut"], fin_clip(c)
+        try:
+            d = DialogueAgrandirHD(self, c, debut, fin)
+        except ValueError as e:
+            QMessageBox.information(self, _("Agrandir en haute définition"), str(e))
             return None
         d.show()
         return d
