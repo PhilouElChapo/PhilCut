@@ -299,6 +299,10 @@ def appliquer_effet(x, nom, force=0.5, a=None, b=None, taux=TAUX):
         pad = int(traine * taux)
         z = _filtrer(np.pad(morceau, ((0, pad), (0, 0))), ch, taux)
         n = morceau.shape[0]
+        # 1.4.105 : selon la version de FFmpeg, un filtre peut rendre quelques millisecondes de moins : le passage retouché
+        # garde toujours sa longueur exacte (complété par du silence)
+        if z.shape[0] < n + pad:
+            z = np.pad(z, ((0, n + pad - z.shape[0]), (0, 0)))
     y[i0:i1] = z[:n]
     reste = z[n:]
     if reste.size and i1 < y.shape[0]:

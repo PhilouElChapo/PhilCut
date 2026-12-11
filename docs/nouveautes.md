@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.104 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.105 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.105
+- Comprend la 1.4.103 et la 1.4.104, qui ne sont pas sorties : un effet de l'Atelier son (vibrato, flanger…) pouvait rendre quelques millisecondes de moins avec certaines versions de FFmpeg ; le passage garde maintenant sa longueur exacte.
+
 
 ### 1.4.104 (retours de Philippe sur l'animation Phimax)
 - Motion design IA : la fabrication du plan 3D montre ou elle en est : « fal.ai : en file d'attente, position 3 (4 min 10 s) », puis « calcul en cours » ; la barre ne reste plus a 2 %. Pareil pour les effets video.
