@@ -11907,5 +11907,14 @@
  "la zone": "the area",
  "rien n'a été fait": "nothing was done",
  "toute l'image": "the whole picture",
- "✓ Redessiné. Pas comme voulu ? Changez le style ou les précisions, puis « Redessiner ».": "✓ Redrawn. Not as wanted? Change the style or the details, then “Redraw”."
+ "✓ Redessiné. Pas comme voulu ? Changez le style ou les précisions, puis « Redessiner ».": "✓ Redrawn. Not as wanted? Change the style or the details, then “Redraw”.",
+ "Ecrivez le jeton sous la forme identifiant:secret (ak-…:as-…), comme Modal l'affiche à sa création.": "Write the token as id:secret (ak-…:as-…), as Modal shows it when created.",
+ "Jeton Modal": "Modal token",
+ "Jeton Modal (calcul GPU haut de gamme)": "Modal token (high-end GPU computing)",
+ "Le module Modal n'est pas encore dans cette version de PhilCut : le jeton est gardé, il servira dès la prochaine version.": "The Modal module is not yet in this version of PhilCut: the token is kept and will be used from the next version.",
+ "Modal : des cartes graphiques puissantes, payées à la seconde (30 $ offerts chaque mois). PhilCut s'en sert seulement sur votre clic, pour un rendu haut de gamme. modal.com › Settings › API Tokens › New Token : recopiez l'identifiant (ak-…), deux-points, puis le secret (as-…).": "Modal: powerful graphics cards, paid by the second ($30 free every month). PhilCut uses it only when you click, for a high-end render. modal.com › Settings › API Tokens › New Token: copy the id (ak-…), a colon, then the secret (as-…).",
+ "Modal ne répond pas ({e}). Vérifiez la connexion, puis réessayez.": "Modal is not answering ({e}). Check the connection, then try again.",
+ "Modal refuse ce jeton : vérifiez l'identifiant et le secret (modal.com › Settings › API Tokens).": "Modal refuses this token: check the id and the secret (modal.com › Settings › API Tokens).",
+ "ak-…:as-… (identifiant:secret)": "ak-…:as-… (id:secret)",
+ "✓ Jeton Modal accepté.": "✓ Modal token accepted."
 }

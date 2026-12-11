@@ -31,7 +31,7 @@ POSTE = ["secrets_refuses", "disposition_vue", "volet_largeur", "biblio_replies"
          "machine", "zoom", "racines", "nas", "dernier_dossier", "drive", "drive_compte", "association_video",
          "recherche_racines", "proxys", "ia_locale", "ia_poste_leger", "ia_gpu", "ia_locale_modeles", "ia_dossier_commun", "ia_partage", "ia_commun_propose", "dossier_flow", "dossier_proxys", "encodeur", "apercu_images", "ajout_auto", "dernier_dossier_export", "barre_taille", "dossier_images", "tailles_vue", "apercu_fidele", "preparation_auto", "secrets_empreinte", "dossier_rushes", "fenetre_geometrie", "fenetre_maximisee", "dossier_musique_import", "dossier_telechargements", "dossier_documents",
          "vulkan_carte", "moteurs_evites", "essais_ia"]
-CLEFS_IA = ["clef_claude", "clef_gemini", "clef_fal", "clef_heygen", "clef_higgsfield", "clef_xai"]
+CLEFS_IA = ["clef_claude", "clef_gemini", "clef_fal", "clef_heygen", "clef_higgsfield", "clef_xai", "clef_modal"]
 COFFRE_PARTAGES = {"pixabay_cle": "Pixabay", "pexels_cle": "Pexels"}      # clefs rangées directement dans le coffre
 FICHIER_DRIVE = "preferences.json"
 
@@ -279,7 +279,8 @@ def synchro_secrets_auto(params):
 def nom_secret(params, k):
     """Le nom lisible d'un secret partagé (jamais sa valeur) : « Clef Claude », « pCloud — autorisation »…"""
     noms_ia = {"clef_claude": _("Clef Claude"), "clef_gemini": _("Clef Gemini"), "clef_fal": _("Clef fal.ai"),
-               "clef_heygen": _("Clef HeyGen"), "clef_higgsfield": _("Clef Higgsfield"), "clef_xai": _("Clef xAI")}
+               "clef_heygen": _("Clef HeyGen"), "clef_higgsfield": _("Clef Higgsfield"), "clef_xai": _("Clef xAI"),
+               "clef_modal": _("Jeton Modal")}
     if k in noms_ia:
         return noms_ia[k]
     if k.startswith("coffre:"):

@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.95 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.96 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.96 (jeton Modal)
+- Preferences › IA : « Jeton Modal (calcul GPU haut de gamme) », sous la forme identifiant:secret (ak-…:as-…), range dans le coffre du systeme comme les autres clefs, avec un bouton « Verifier ». Modal servira, sur votre clic, aux rendus « haut de gamme » trop lourds pour le PC (30 $ de calcul offerts chaque mois). Le calcul lui-meme arrive dans une prochaine version, apres un essai reel.
 
 ### 1.4.95 (une zone changee, le reste intact ; une partie de photo dans un style)
 - Atelier image : nouveau moteur « Nano Banana 3 » (Google, decembre 2026), avec la clef Gemini ou la clef fal (la, avec le vrai masque). Il change un seul objet sans toucher au reste.

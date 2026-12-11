@@ -2650,7 +2650,7 @@
  "Votre mot de passe SFR.": "",
  "Vraie longueur de ce que vous venez de mesurer ({u}) :": "",
  "Vérification du résultat": "",
- "Vérifier": "",
+ "Vérifier": "Prüfen",
  "Vérifiez et corrigez si besoin (double-clic sur une case), puis copiez ou enregistrez.": "",
  "Vérifiez les noms à droite, puis « Lancer ». Les originaux restent intacts.": "",
  "Windows n'a pas pu imprimer la page d'essai.": "",
@@ -11898,5 +11898,14 @@
  "la zone": "die Zone",
  "rien n'a été fait": "nichts wurde gemacht",
  "toute l'image": "das ganze Bild",
- "✓ Redessiné. Pas comme voulu ? Changez le style ou les précisions, puis « Redessiner ».": "✓ Neu gezeichnet. Nicht wie gewünscht? Stil oder Angaben ändern, dann „Neu zeichnen“."
+ "✓ Redessiné. Pas comme voulu ? Changez le style ou les précisions, puis « Redessiner ».": "✓ Neu gezeichnet. Nicht wie gewünscht? Stil oder Angaben ändern, dann „Neu zeichnen“.",
+ "Ecrivez le jeton sous la forme identifiant:secret (ak-…:as-…), comme Modal l'affiche à sa création.": "Token im Format ID:Geheimnis schreiben (ak-…:as-…), wie Modal es beim Erstellen anzeigt.",
+ "Jeton Modal": "Modal-Token",
+ "Jeton Modal (calcul GPU haut de gamme)": "Modal-Token (High-End-GPU-Rechnen)",
+ "Le module Modal n'est pas encore dans cette version de PhilCut : le jeton est gardé, il servira dès la prochaine version.": "Das Modal-Modul ist noch nicht in dieser PhilCut-Version: Das Token wird gespeichert und ab der nächsten Version genutzt.",
+ "Modal : des cartes graphiques puissantes, payées à la seconde (30 $ offerts chaque mois). PhilCut s'en sert seulement sur votre clic, pour un rendu haut de gamme. modal.com › Settings › API Tokens › New Token : recopiez l'identifiant (ak-…), deux-points, puis le secret (as-…).": "Modal: leistungsstarke Grafikkarten, sekundengenau bezahlt (30 $ gratis pro Monat). PhilCut nutzt es nur auf Ihren Klick, für ein High-End-Rendering. modal.com › Settings › API Tokens › New Token: ID (ak-…) kopieren, Doppelpunkt, dann das Geheimnis (as-…).",
+ "Modal ne répond pas ({e}). Vérifiez la connexion, puis réessayez.": "Modal antwortet nicht ({e}). Verbindung prüfen und erneut versuchen.",
+ "Modal refuse ce jeton : vérifiez l'identifiant et le secret (modal.com › Settings › API Tokens).": "Modal lehnt dieses Token ab: ID und Geheimnis prüfen (modal.com › Settings › API Tokens).",
+ "ak-…:as-… (identifiant:secret)": "ak-…:as-… (ID:Geheimnis)",
+ "✓ Jeton Modal accepté.": "✓ Modal-Token angenommen."
 }

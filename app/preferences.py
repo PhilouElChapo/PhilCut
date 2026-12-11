@@ -306,6 +306,19 @@ class DialoguePreferences(QDialog):
         self.clef_heygen.setEchoMode(QLineEdit.Password)
         oeil(self.clef_heygen)
         fg.addRow(_("Clef HeyGen (animations dans le cloud)"), self._avec_recharge(self.clef_heygen, "heygen"))
+        self.clef_modal = QLineEdit(self.params.get("clef_modal", ""))       # 1.4.96 : calcul GPU haut de gamme
+        self.clef_modal.setEchoMode(QLineEdit.Password)
+        oeil(self.clef_modal)
+        self.clef_modal.setPlaceholderText(_("ak-…:as-… (identifiant:secret)"))
+        self.clef_modal.setToolTip(_("Modal : des cartes graphiques puissantes, payées à la seconde (30 $ offerts chaque mois). "
+                                     "PhilCut s'en sert seulement sur votre clic, pour un rendu haut de gamme. modal.com › Settings › "
+                                     "API Tokens › New Token : recopiez l'identifiant (ak-…), deux-points, puis le secret (as-…)."))
+        hmo = QHBoxLayout()
+        hmo.addWidget(self.clef_modal, 1)
+        b_mo = QPushButton(_("Vérifier"))
+        b_mo.clicked.connect(self._verifier_modal)
+        hmo.addWidget(b_mo)
+        fg.addRow(_("Jeton Modal (calcul GPU haut de gamme)"), hmo)
         b_conn = QPushButton(_("Connecter une IA : obtenir et tester ma clef…"))
         b_conn.clicked.connect(self._connecter)
         b_cred = QPushButton(_("Crédits et recharges des IA…"))
@@ -884,11 +897,20 @@ class DialoguePreferences(QDialog):
         d.show()
         return d
 
+    def _verifier_modal(self):
+        """Le jeton Modal est-il bon ? (une petite demande à Modal, gratuite)."""
+        from . import calcul_modal as CM
+        from PySide6.QtWidgets import QMessageBox
+        ok, texte = CM.verifier(self.clef_modal.text().strip())
+        (QMessageBox.information if ok else QMessageBox.warning)(self, _("Jeton Modal"), texte)
+        return ok
+
     def _connecter(self):
         from .dialogues_connexion_ia import DialogueConnexionIA
         from .ia import nettoyer_clef
         for k, champ in (("clef_claude", self.clef_claude), ("clef_gemini", self.clef_gemini), ("clef_fal", self.clef_fal),
-                         ("clef_higgsfield", self.clef_higgsfield), ("clef_heygen", self.clef_heygen), ("clef_xai", self.clef_xai)):
+                         ("clef_higgsfield", self.clef_higgsfield), ("clef_heygen", self.clef_heygen), ("clef_xai", self.clef_xai),
+                         ("clef_modal", self.clef_modal)):
             self.params[k] = nettoyer_clef(champ.text())
         d = DialogueConnexionIA(self, self.params)
         if d.exec() == QDialog.Accepted:
@@ -1361,6 +1383,7 @@ class DialoguePreferences(QDialog):
         p["clef_fal"] = self.clef_fal.text().strip()
         p["clef_higgsfield"] = self.clef_higgsfield.text().strip()
         p["clef_heygen"] = self.clef_heygen.text().strip()
+        p["clef_modal"] = self.clef_modal.text().strip()
         p["clef_xai"] = self.clef_xai.text().strip()
         p["veo_actif"] = self.veo.isChecked()
         p["ia_confirmer_cout"] = self.confirmer_cout.isChecked()
