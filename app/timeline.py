@@ -112,18 +112,26 @@ class ItemClip(QGraphicsRectItem):
                 x += case
             p.restore()
         elif not piste.startswith("video") and self.media and self.media.get("onde"):
+            # 1.4.103 (Philippe, 11/12 : l'onde « plutôt de type sinusoïdale en ligne, pas en plein », et on la voyait « en
+            # miniature ») : deux lignes (haut et bas) sur toute la hauteur du plan sous son nom
             onde = self.media["onde"]
-            p.setPen(QPen(QColor(120, 230, 230, 200), 1))
+            p.setPen(QPen(QColor(150, 240, 240, 230), 1.3))
             n = len(onde)
             d_med = float((self.media.get("fiche") or {}).get("duree") or 1)
             i0 = int(self.clip["src_debut"] / d_med * n)
             i1 = max(i0 + 1, int(self.clip["src_fin"] / d_med * n))
-            cy = r.y() + r.height() * 0.62
-            amp = r.height() * 0.3
-            for k in range(int(r.width())):
+            haut_zone = r.y() + 15
+            cy = (haut_zone + r.bottom()) / 2
+            amp = max(2.0, (r.bottom() - haut_zone) / 2 - 1)
+            pas = max(1, int(r.width() / 600))
+            haut, bas = [], []
+            for k in range(0, int(r.width()), pas):
                 i = i0 + int((i1 - i0) * k / max(1, r.width()))
-                v = onde[min(n - 1, i)] * amp
-                p.drawLine(QPointF(r.x() + k, cy - v), QPointF(r.x() + k, cy + v))
+                v = min(1.0, onde[min(n - 1, i)] * 1.15) * amp
+                haut.append(QPointF(r.x() + k, cy - v))
+                bas.append(QPointF(r.x() + k, cy + v))
+            p.drawPolyline(QPolygonF(haut))
+            p.drawPolyline(QPolygonF(bas))
         if not piste.startswith("video") and r.width() > 12:
             # fondus d'entrée et de sortie dessinés : une rampe blanche à chaque bout (réglables dans l'Inspecteur)
             dft = (0.8, 1.2) if piste != "voix" else (0.0, 0.0)

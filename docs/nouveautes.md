@@ -4,7 +4,16 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.102 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.103 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.103 (Atelier son facon Audacity, socle de PhilMusic)
+- Choisir un passage a tout zoom : glisser jusqu'au bord fait defiler l'onde, Maj + clic etend le passage, debut et fin se tapent ou se posent a la tete de lecture ([ et ]), « Tout » (Ctrl+A), « Voir le passage ».
+- Fonctions de base : garder seulement le passage, inverser, copier (Ctrl+C), couper (Ctrl+X, Suppr), coller a la tete de lecture (Ctrl+V), inserer un silence.
+- Effets, sur le passage ou tout le son, avec un curseur de force : echo, reverberation (salle, eglise, cathedrale), chorus, flanger, phaser, tremolo, vibrato, telephone, vieille radio, voix de robot, distorsion, graves, aigus. L'echo et la reverberation debordent apres le passage, comme dans Audacity.
+- Nettoyer : enlever les clics et craquements, le souffle, reparer la saturation.
+- Toujours non destructif : chaque retouche est dans la liste, se retire, et se retrouve en rouvrant le son.
+- L'onde se dessine en ligne (comme Audacity), et zoomee on voit la vraie forme du son. Dans la ligne de temps aussi : l'onde en ligne occupe toute la hauteur du plan, plus fine.
+
 
 ### 1.4.102 (retours de Philippe sur l'Atelier image et les menus)
 - Atelier image : « Revenir d'une etape » (Ctrl+Z) defait aussi les objets poses : un objet tourne en 3D, redessine sous un autre angle, ajoute, detache, harmonise ou retire revient comme avant ; « Retablir » (Ctrl+Y) aussi.

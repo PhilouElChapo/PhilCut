@@ -162,13 +162,13 @@ def importer_media(tache, chemin, params, avec_proxy=True):
             pass
         tache.avancer(0.15, os.path.basename(chemin))
         if fiche.get("audio"):
-            out["onde"] = moteur.forme_onde(chemin, 300)
+            out["onde"] = moteur.forme_onde(chemin, 1200)
         if avec_proxy and params.get("proxys", True):
             def prog(f):
                 tache.avancer(0.2 + 0.8 * f, os.path.basename(chemin))
             out["proxy"] = moteur.proxy(chemin, params, fiche, progression=prog, arret=lambda: tache.arret)
     elif genre == "audio":
-        out["onde"] = moteur.forme_onde(chemin, 300)
+        out["onde"] = moteur.forme_onde(chemin, 1200)
     elif genre == "image":
         try:
             png = moteur.image(chemin, 0, 240)

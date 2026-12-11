@@ -21,7 +21,32 @@ OPERATIONS = {
     "gain": _("Volume du passage"), "courbe": _("Courbe de volume"), "normaliser": _("Normaliser"), "debruiter": _("Réduire le bruit"),
     "egaliseur": _("Egaliseur"), "compresseur": _("Compresseur"), "pan": _("Gauche / droite"), "vitesse": _("Vitesse"),
     "hauteur": _("Hauteur"),
+    # 1.4.103 (Philippe, 11/12 22h34 : « faire un peu comme Audacity, rajouter les effets, l'écho, etc. et quelques fonctions
+    # de base » ; choix : fonctions de base, effets, nettoyer, socle de PhilMusic)
+    "effet": _("Effet"), "inverser": _("Inverser"), "coller": _("Coller"), "silence": _("Insérer un silence"),
 }
+# Effets d'un passage (ou de tout le son) : nom → (libellé, famille, traîne en secondes). force de 0 à 1.
+EFFETS = {
+    "echo": (_("Echo"), "effet", 3.0),
+    "reverb_salle": (_("Réverbération : salle"), "effet", 1.5),
+    "reverb_eglise": (_("Réverbération : église"), "effet", 3.5),
+    "reverb_cathedrale": (_("Réverbération : cathédrale"), "effet", 6.0),
+    "chorus": (_("Chorus (voix doublée)"), "effet", 0.2),
+    "flanger": (_("Flanger"), "effet", 0.1),
+    "phaser": (_("Phaser"), "effet", 0.1),
+    "tremolo": (_("Trémolo (volume qui ondule)"), "effet", 0.0),
+    "vibrato": (_("Vibrato (hauteur qui ondule)"), "effet", 0.0),
+    "telephone": (_("Téléphone"), "effet", 0.0),
+    "radio": (_("Vieille radio"), "effet", 0.0),
+    "robot": (_("Voix de robot"), "effet", 0.1),
+    "distorsion": (_("Distorsion"), "effet", 0.0),
+    "graves": (_("Graves (moins ← → plus)"), "effet", 0.0),
+    "aigus": (_("Aigus (moins ← → plus)"), "effet", 0.0),
+    "declic": (_("Enlever les clics et craquements"), "nettoyer", 0.0),
+    "souffle": (_("Enlever le souffle"), "nettoyer", 0.0),
+    "saturation": (_("Réparer la saturation"), "nettoyer", 0.0),
+}
+TAUX = 48000
 BANDES = (60, 250, 1000, 4000, 12000)          # égaliseur : graves, bas médiums, médiums, présence, aigus (Hz)
 UNIQUES = ("normaliser", "debruiter", "egaliseur", "compresseur", "pan", "vitesse", "hauteur", "courbe")   # une seule de chaque
 
@@ -60,6 +85,14 @@ def libelle(x):
         nom += f" : {len(x.get('points') or [])} point(s)"
     elif op == "normaliser":
         nom += f" : {float(x.get('crete', -1)):.0f} dB"
+    elif op == "effet":
+        nom = EFFETS.get(x.get("nom"), (x.get("nom"),))[0] + (f" {_tc(x['a'])} → {_tc(x['b'])}" if "a" in x else
+                                                              " " + _("(tout le son)"))
+        nom += f" : {int(round(float(x.get('force', 0.5)) * 100))} %"
+    elif op == "coller":
+        nom = _("Coller {a} → {b} à {t}", a=_tc(x["a"]), b=_tc(x["b"]), t=_tc(x["t"]))
+    elif op == "silence":
+        nom = _("Silence de {d} s à {t}", d=f"{float(x.get('duree', 1)):.1f}".replace(".", ","), t=_tc(x["t"]))
     return nom
 
 
@@ -85,7 +118,9 @@ def duree_apres(retouches, duree):
     """Durée du rendu (coupes et vitesse comprises)."""
     d = max(0.0, duree - sum(b - a for a, b in coupes(retouches)))
     v = next((float(x.get("facteur", 1)) for x in retouches if x["op"] == "vitesse"), 1.0)
-    return d / max(0.25, v)
+    ajout = sum(float(x["b"]) - float(x["a"]) for x in retouches if x["op"] == "coller") + \
+        sum(float(x.get("duree", 1)) for x in retouches if x["op"] == "silence")
+    return d / max(0.25, v) + ajout
 
 
 def _db(g):
@@ -170,6 +205,172 @@ def filtres(retouches, duree, rubberband=None):
     return ",".join(f)
 
 
+# ------------------------------------------------------------------ 1.4.103 : effets, inverser, coller, silence
+NOUVELLES = ("effet", "inverser", "coller", "silence")
+
+
+def avec_nouvelles(retouches):
+    return any(x["op"] in NOUVELLES for x in retouches)
+
+
+def lire_tableau(fichier, taux=TAUX):
+    """Le son en tableau numpy (échantillons, 2) en flottants, à `taux` Hz."""
+    import numpy as np
+    from . import moteur
+    brut = moteur.sortie(["-i", fichier, "-vn", "-ac", "2", "-ar", str(taux), "-f", "f32le", "-"], delai=900)
+    x = np.frombuffer(brut, dtype=np.float32)
+    return x[: x.size - x.size % 2].reshape(-1, 2).copy()
+
+
+def _filtrer(x, chaine, taux=TAUX):
+    """Un tableau passé dans une chaîne de filtres FFmpeg (par un tuyau, sans fichier)."""
+    import subprocess
+    import numpy as np
+    from . import moteur
+    if not x.size:
+        return x
+    cmd = [moteur.ffmpeg(), "-hide_banner", "-nostdin", "-v", "error", "-f", "f32le", "-ar", str(taux), "-ac", "2", "-i", "pipe:0",
+           "-af", chaine, "-f", "f32le", "-ar", str(taux), "-ac", "2", "pipe:1"]
+    r = subprocess.run(cmd, input=np.ascontiguousarray(x, dtype=np.float32).tobytes(), capture_output=True, timeout=900,
+                       **moteur._sans_console())
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.decode("utf-8", "replace")[-400:])
+    y = np.frombuffer(r.stdout, dtype=np.float32)
+    return y[: y.size - y.size % 2].reshape(-1, 2).copy()
+
+
+def _reverb(x, duree, force, taux=TAUX):
+    """Réverbération par convolution avec une réponse de salle synthétique (bruit qui décroît, un peu différent à gauche et à
+    droite) ; mélange sec / mouillé selon la force."""
+    import numpy as np
+    n = max(1, int(duree * taux))
+    rng = np.random.default_rng(7)
+    t = np.arange(n) / taux
+    env = np.exp(-6.9 * t / duree)                        # -60 dB à la fin
+    ir = rng.standard_normal((n, 2)).astype(np.float32) * env[:, None]
+    ir[: int(0.01 * taux)] *= np.linspace(0, 1, int(0.01 * taux))[:, None]   # pas de clic au départ
+    ir /= np.sqrt((ir ** 2).sum(axis=0, keepdims=True)) + 1e-9
+    m = x.shape[0] + n - 1
+    taille = 1 << (m - 1).bit_length()
+    y = np.stack([np.fft.irfft(np.fft.rfft(x[:, c], taille) * np.fft.rfft(ir[:, c], taille), taille)[:m] for c in (0, 1)], 1)
+    mouille = 0.15 + 0.55 * force
+    return (x.shape[0], (1 - mouille * 0.5) * np.pad(x, ((0, n - 1), (0, 0))) + mouille * y.astype(np.float32))
+
+
+def chaine_effet(nom, force):
+    """La chaîne FFmpeg d'un effet (None pour ceux calculés autrement)."""
+    f = max(0.0, min(1.0, float(force)))
+    return {
+        "echo": f"aecho=0.8:0.85:{int(180 + 420 * f)}|{int(360 + 840 * f)}:{0.25 + 0.35 * f:.2f}|{0.12 + 0.2 * f:.2f}",
+        "chorus": f"chorus=0.6:0.9:45|55|40:{0.25 + 0.3 * f:.2f}|{0.2 + 0.25 * f:.2f}|{0.2 + 0.2 * f:.2f}:0.25|0.4|0.3:2|2.3|1.3",
+        "flanger": f"flanger=delay=1:depth={2 + 8 * f:.1f}:regen={int(20 * f)}",
+        "phaser": f"aphaser=in_gain=0.6:out_gain=0.8:delay=3:decay={0.3 + 0.5 * f:.2f}:speed={0.3 + 1.2 * f:.2f}",
+        "tremolo": f"tremolo=f={3 + 7 * f:.1f}:d={0.3 + 0.6 * f:.2f}",
+        "vibrato": f"vibrato=f={4 + 4 * f:.1f}:d={0.15 + 0.6 * f:.2f}",
+        "telephone": "highpass=f=300,lowpass=f=3400,acompressor=threshold=-20dB:ratio=4:makeup=2",
+        "radio": f"highpass=f=500,lowpass=f=2800,acrusher=bits=8:mix={0.15 + 0.45 * f:.2f}:mode=log,volume=1.4",
+        "robot": "afftfilt=real='hypot(re,im)*sin(0)':imag='hypot(re,im)*cos(0)':win_size=512:overlap=0.75",
+        "distorsion": f"volume={1 + 14 * f:.2f},asoftclip=type=atan,volume={1 / (1 + 3 * f):.3f}",
+        "graves": f"bass=g={(f - 0.5) * 24:.1f}",
+        "aigus": f"treble=g={(f - 0.5) * 24:.1f}",
+        "declic": "adeclick",
+        "souffle": f"afftdn=nr={int(8 + 30 * f)}:nt=w",
+        "saturation": "adeclip",
+    }.get(nom)
+
+
+def appliquer_effet(x, nom, force=0.5, a=None, b=None, taux=TAUX):
+    """L'effet sur le passage [a, b] (secondes) ou sur tout le son ; la traîne (écho, réverbération) déborde après le passage
+    et s'ajoute au son qui suit. Renvoie un nouveau tableau, de même longueur."""
+    import numpy as np
+    y = x.copy()
+    i0 = 0 if a is None else max(0, int(float(a) * taux))
+    i1 = y.shape[0] if b is None else min(y.shape[0], int(float(b) * taux))
+    if i1 - i0 < 2:
+        return y
+    traine = EFFETS.get(nom, ("", "", 0.0))[2]
+    morceau = y[i0:i1]
+    if nom.startswith("reverb_"):
+        n, z = _reverb(morceau, traine, force, taux)
+    else:
+        ch = chaine_effet(nom, force)
+        if ch is None:
+            raise ValueError(nom)
+        pad = int(traine * taux)
+        z = _filtrer(np.pad(morceau, ((0, pad), (0, 0))), ch, taux)
+        n = morceau.shape[0]
+    y[i0:i1] = z[:n]
+    reste = z[n:]
+    if reste.size and i1 < y.shape[0]:
+        k = min(reste.shape[0], y.shape[0] - i1)
+        y[i1:i1 + k] += reste[:k]
+    return y
+
+
+def _carte_temps(retouches, duree):
+    """Temps d'origine → temps du rendu (coupes et vitesse générale), pour placer ce qui est collé ou inséré."""
+    cs = coupes(retouches)
+    v = next((float(x.get("facteur", 1)) for x in retouches if x["op"] == "vitesse"), 1.0)
+    v = max(0.25, min(4.0, v))
+
+    def carte(t):
+        t = min(max(0.0, float(t)), duree)
+        enleve = sum(min(b, t) - a for a, b in cs if a < t)
+        return max(0.0, t - enleve) / v
+    return carte
+
+
+def rendre_tableau(source, retouches, progression=None):
+    """1.4.103 : le rendu avec effets, inversions, collages et silences insérés. Ordre : effets et inversions (temps
+    d'origine) → retouches classiques (chaîne FFmpeg, sans « Normaliser ») → collages et silences aux temps du rendu →
+    « Normaliser ». Renvoie le tableau (échantillons, 2) à 48 kHz."""
+    import numpy as np
+    prog = progression or (lambda f: None)
+    x = lire_tableau(source)
+    duree = x.shape[0] / TAUX
+    copie = x.copy()                                  # ce que « Coller » reprend : le son d'origine du passage copié…
+    for k, r in enumerate(retouches):
+        if r["op"] == "effet":
+            x = appliquer_effet(x, r.get("nom"), float(r.get("force", 0.5)), r.get("a"), r.get("b"))
+        elif r["op"] == "inverser":
+            i0, i1 = int(float(r["a"]) * TAUX), int(float(r["b"]) * TAUX)
+            x[i0:i1] = x[i0:i1][::-1].copy()
+        prog(0.5 * (k + 1) / max(1, len(retouches)))
+    copie = x                                         # … avec ses effets
+    classiques = [r for r in retouches if r["op"] not in NOUVELLES and r["op"] != "normaliser"]
+    y = _filtrer(x, filtres(classiques, duree)) if classiques else x
+    prog(0.75)
+    carte = _carte_temps(retouches, duree)
+    poses = []
+    for r in retouches:
+        if r["op"] == "coller":
+            i0, i1 = int(float(r["a"]) * TAUX), int(float(r["b"]) * TAUX)
+            poses.append((carte(r["t"]), copie[i0:i1]))
+        elif r["op"] == "silence":
+            poses.append((carte(r["t"]), np.zeros((int(max(0.0, float(r.get("duree", 1))) * TAUX), 2), np.float32)))
+    for t, morceau in sorted(poses, key=lambda p: p[0], reverse=True):     # de la fin vers le début : les temps restent justes
+        i = min(y.shape[0], int(t * TAUX))
+        y = np.concatenate([y[:i], morceau, y[i:]])
+    norm = next((r for r in retouches if r["op"] == "normaliser"), None)
+    if norm is not None and y.size:
+        crete = float(np.max(np.abs(y)))
+        if crete > 1e-6:
+            y = y * (10 ** (float(norm.get("crete", -1.0)) / 20) / crete)
+    prog(1.0)
+    return y.astype(np.float32)
+
+
+def ecrire_wav(y, sortie, taux=TAUX):
+    import wave
+    import numpy as np
+    with wave.open(sortie, "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(taux)
+        w.writeframes((np.clip(y, -1, 1) * 32767).astype("<i2").tobytes())
+    return sortie
+
+
 # ------------------------------------------------------------------ mesures
 def pics(fichier, n=2000, debut=0.0, duree=None):
     """Forme d'onde : n paires (min, max) entre -1 et 1, sur le son mélangé en mono (8 000 échantillons par seconde)."""
@@ -184,6 +385,14 @@ def pics(fichier, n=2000, debut=0.0, duree=None):
     n = max(1, min(n, x.size))
     morceaux = np.array_split(x, n)
     return [(float(m.min()), float(m.max())) for m in morceaux]
+
+
+def echantillons(fichier, taux=8000):
+    """1.4.103 : le son en mono à `taux` Hz (tableau numpy) : l'onde se dessine juste à tous les zooms, en ligne."""
+    import numpy as np
+    from . import moteur
+    brut = moteur.sortie(["-i", fichier, "-vn", "-ac", "1", "-ar", str(taux), "-f", "s16le", "-"], delai=600)
+    return np.frombuffer(brut[: len(brut) - len(brut) % 2], dtype=np.int16).astype(np.float32) / 32768.0
 
 
 def niveaux(fichier, pas=0.05):
@@ -238,6 +447,19 @@ def lire_liste(fichier):
 def rendre(source, retouches, sortie, garder_liste=True, progression=None, arret=lambda: False):
     """Le son retouché, en WAV (ou selon l'extension de `sortie`) ; la liste est gardée à côté. Renvoie `sortie`."""
     from . import moteur
+    if avec_nouvelles(retouches):                     # 1.4.103 : effets, inversions, collages, silences
+        tmp = sortie + ".part.wav"
+        ecrire_wav(rendre_tableau(source, retouches, progression), tmp)
+        if sortie.lower().endswith(".wav"):
+            os.replace(tmp, sortie)
+        else:
+            moteur.lancer(["-i", tmp, sortie])
+            os.remove(tmp)
+        if garder_liste:
+            with open(fichier_liste(sortie), "w", encoding="utf-8") as f:
+                json.dump({"source": os.path.abspath(source), "retouches": retouches, "logiciel": "PhilFactory atelier son 1"},
+                          f, ensure_ascii=False, indent=1)
+        return sortie
     duree = float(moteur.sonder(source).get("duree") or 0.0)
     tmp = sortie + ".part" + os.path.splitext(sortie)[1]
     norm = next((x for x in retouches if x["op"] == "normaliser"), None)

@@ -11,7 +11,7 @@ import tempfile
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
-from PySide6.QtWidgets import (QDialog, QDoubleSpinBox, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
+from PySide6.QtWidgets import (QComboBox, QDialog, QDoubleSpinBox, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
                                QProgressBar, QPushButton, QScrollArea, QScrollBar, QSlider, QSplitter, QVBoxLayout, QWidget)
 
 from . import atelier_son as S
@@ -35,6 +35,7 @@ class Onde(QWidget):
         self.setMinimumHeight(170)
         self.setMouseTracking(True)
         self.pics, self.duree = [], 1.0
+        self.ech, self.taux = None, 8000          # 1.4.103 : échantillons pour dessiner l'onde en ligne, à tous les zooms
         self.v0, self.v1 = 0.0, 1.0
         self.sel = None                  # (a, b)
         self.retouches = []
@@ -43,9 +44,15 @@ class Onde(QWidget):
         self.points = []                 # [(t, dB)]
         self._glisse, self._point = None, None
 
-    def charger(self, pics, duree):
+    def charger(self, pics, duree, ech=None):
         self.pics, self.duree = pics, max(0.01, duree)
+        self.ech = ech
         self.v0, self.v1 = 0.0, self.duree
+        from PySide6.QtCore import QTimer
+        self._defile = QTimer(self)                  # glisser hors de l'onde fait défiler (choisir un long passage zoomé)
+        self._defile.setInterval(40)
+        self._defile.timeout.connect(self._defiler_auto)
+        self._x_souris = 0
         self.update()
 
     # ---------------------------------------------------------------- repères
@@ -75,14 +82,46 @@ class Onde(QWidget):
         w, h = self.width(), self.height()
         mid = h / 2
         n = len(self.pics)
-        if n:
-            p.setPen(QPen(QColor("#5ad1ff"), 1))
+        p.setPen(QPen(QColor(90, 209, 255, 70), 1))
+        p.drawLine(QPointF(0, mid), QPointF(w, mid))          # la ligne du zéro
+        if self.ech is not None and len(self.ech):
+            # 1.4.103 (Philippe, 11/12 : « la courbe par habitude est plutôt de type sinusoïdale en ligne, pas en plein ») :
+            # zoomé, la vraie onde en ligne ; dézoomé, son enveloppe haute et basse en deux lignes
+            import numpy as np
+            e = self.ech
+            i0 = max(0, int(self.v0 * self.taux))
+            i1 = min(len(e), int(self.v1 * self.taux) + 2)
+            par_px = (i1 - i0) / max(1, w)
+            p.setPen(QPen(QColor("#5ad1ff"), 1.4))
+            if par_px <= 4:
+                idx = np.arange(i0, i1)
+                xs = (idx / self.taux - self.v0) / max(1e-9, self.v1 - self.v0) * w
+                gs = np.array([self._gain(t) for t in idx / self.taux]) if self.retouches else 1.0
+                ys = mid - e[i0:i1] * gs * mid * 0.95
+                p.drawPolyline(QPolygonF([QPointF(float(a), float(b)) for a, b in zip(xs, ys)]))
+            else:
+                bornes = np.linspace(i0, i1, w + 1).astype(int)
+                haut, bas = [], []
+                for x in range(w):
+                    a, b = bornes[x], max(bornes[x] + 1, bornes[x + 1])
+                    m = e[a:b]
+                    g = self._gain(self.t_de(x)) if self.retouches else 1.0
+                    haut.append(QPointF(x, mid - float(m.max()) * g * mid * 0.95))
+                    bas.append(QPointF(x, mid - float(m.min()) * g * mid * 0.95))
+                p.drawPolyline(QPolygonF(haut))
+                p.drawPolyline(QPolygonF(bas))
+        elif n:
+            p.setPen(QPen(QColor("#5ad1ff"), 1.4))
+            haut, bas = [], []
             for x in range(w):
                 t = self.t_de(x)
                 i = min(n - 1, int(t / self.duree * n))
                 lo, hi = self.pics[i]
                 g = self._gain(t)
-                p.drawLine(QPointF(x, mid - hi * g * mid * 0.95), QPointF(x, mid - lo * g * mid * 0.95))
+                haut.append(QPointF(x, mid - hi * g * mid * 0.95))
+                bas.append(QPointF(x, mid - lo * g * mid * 0.95))
+            p.drawPolyline(QPolygonF(haut))
+            p.drawPolyline(QPolygonF(bas))
         for x in self.retouches:                            # coupes hachurées, muets grisés, fondus
             if "a" not in x:
                 continue
@@ -106,6 +145,17 @@ class Onde(QWidget):
                 p.drawLine(a, b)
             elif x["op"] == "gain":
                 p.fillRect(r, QColor(90, 200, 120, 40))
+            elif x["op"] in ("effet", "inverser"):              # 1.4.103 : effet ou inversion d'un passage, en violet
+                p.fillRect(r, QColor(167, 139, 250, 55))
+                p.setPen(QPen(QColor("#c4b5fd")))
+                p.drawText(QRectF(xa + 3, 2, max(40.0, xb - xa), 16), Qt.AlignLeft,
+                           S.EFFETS.get(x.get("nom"), (_("Inversé"),))[0] if x["op"] == "effet" else _("Inversé"))
+        for x in self.retouches:                            # 1.4.103 : ce qui est collé ou inséré : un fanion
+            if x["op"] in ("coller", "silence"):
+                xt = self.x_de(float(x["t"]))
+                p.setPen(QPen(QColor("#a78bfa"), 2))
+                p.drawLine(QPointF(xt, 0), QPointF(xt, h))
+                p.fillRect(QRectF(xt, 0, 12, 9), QColor("#a78bfa"))
         if self.sel:
             xa, xb = self.x_de(self.sel[0]), self.x_de(self.sel[1])
             p.fillRect(QRectF(xa, 0, max(1.0, xb - xa), h), QColor(255, 210, 74, 60))
@@ -153,7 +203,17 @@ class Onde(QWidget):
                 self.update()
             return
         if e.button() == Qt.LeftButton:
-            self._glisse = self.t_de(pos.x())
+            t = self.t_de(pos.x())
+            if e.modifiers() & Qt.ShiftModifier:             # 1.4.103 : Maj + clic étend le passage (à tout zoom)
+                ancre = self.sel[0] if self.sel else (self.tete if self.tete is not None else 0.0)
+                if self.sel and abs(t - self.sel[0]) < abs(t - self.sel[1]):
+                    ancre = self.sel[1]
+                self.sel = (min(ancre, t), max(ancre, t))
+                self._glisse = ancre
+                self.update()
+                self.selection_changee.emit()
+                return
+            self._glisse = t
             self.sel = None
             self.update()
 
@@ -168,12 +228,34 @@ class Onde(QWidget):
             return
         self.setCursor(Qt.IBeamCursor)
         if self._glisse is not None and e.buttons() & Qt.LeftButton:
+            self._x_souris = pos.x()
             t = self.t_de(pos.x())
             self.sel = (min(self._glisse, t), max(self._glisse, t))
+            if getattr(self, "_defile", None) is None:
+                pass
+            elif pos.x() < 0 or pos.x() > self.width():
+                if not self._defile.isActive():
+                    self._defile.start()
+            else:
+                self._defile.stop()
             self.update()
             self.selection_changee.emit()
 
+    def _defiler_auto(self):
+        """Pendant un glisser hors de l'onde : la vue avance (ou recule) et le passage suit."""
+        lg = self.v1 - self.v0
+        pas = lg * 0.06 * (1 if self._x_souris > self.width() else -1)
+        a = max(0.0, min(self.duree - lg, self.v0 + pas))
+        self.v0, self.v1 = a, a + lg
+        if self._glisse is not None:
+            t = self.v1 if pas > 0 else self.v0
+            self.sel = (min(self._glisse, t), max(self._glisse, t))
+        self.update()
+        self.selection_changee.emit()
+
     def mouseReleaseEvent(self, _e):
+        if getattr(self, "_defile", None) is not None:
+            self._defile.stop()
         if self._point is not None:
             self.points.sort()
             self._point = None
@@ -238,6 +320,44 @@ class DialogueAtelierSon(QDialog):
         vg.addWidget(self.defil)
         self.l_sel = QLabel("")
         vg.addWidget(self.l_sel)
+        # 1.4.103 (Philippe, 11/12 : « on ne peut pas sélectionner un début et une fin sauf si on dézoome ») : début et fin
+        # tapés ou posés à la tête de lecture, « Tout », Maj + clic pour étendre ; glisser hors de l'onde la fait défiler
+        hs = QHBoxLayout()
+        hs.addWidget(QLabel(_("Passage : début")))
+        self.s_debut, self.s_fin = QDoubleSpinBox(), QDoubleSpinBox()
+        for c, nom in ((self.s_debut, _("Début du passage")), (self.s_fin, _("Fin du passage"))):
+            c.setDecimals(2)
+            c.setSingleStep(0.1)
+            c.setSuffix(" s")
+            c.setAccessibleName(nom)
+            c.editingFinished.connect(self._sel_tapee)
+        hs.addWidget(self.s_debut)
+        b = QPushButton("[")
+        b.setToolTip(_("Le passage commence à la tête de lecture (le trait rouge)"))
+        b.setFixedWidth(30)
+        b.clicked.connect(lambda: self._borne_tete(0))
+        hs.addWidget(b)
+        hs.addWidget(QLabel(_("fin")))
+        hs.addWidget(self.s_fin)
+        b = QPushButton("]")
+        b.setToolTip(_("Le passage finit à la tête de lecture"))
+        b.setFixedWidth(30)
+        b.clicked.connect(lambda: self._borne_tete(1))
+        hs.addWidget(b)
+        b = QPushButton(_("Tout"))
+        b.setToolTip(_("Choisir tout le son (Ctrl+A)"))
+        b.clicked.connect(self.tout_choisir)
+        hs.addWidget(b)
+        b = QPushButton(_("Voir le passage"))
+        b.setToolTip(_("Le zoom montre tout le passage choisi"))
+        b.clicked.connect(self.voir_passage)
+        hs.addWidget(b)
+        hs.addStretch(1)
+        vg.addLayout(hs)
+        astuce = QLabel(_("Astuce : glissez sur l'onde (jusqu'au bord pour la faire défiler), ou Maj + clic pour étendre le passage."))
+        astuce.setStyleSheet("color:palette(placeholder-text)")
+        astuce.setWordWrap(True)
+        vg.addWidget(astuce)
         # écoute
         he = QHBoxLayout()
         self.b_orig = QPushButton(_("▶ Ecouter l'original"))
@@ -281,12 +401,63 @@ class DialogueAtelierSon(QDialog):
         hg.addWidget(self.b_gain, 1)
         hg.addWidget(self.db)
         gl.addLayout(hg, 2, 0, 1, 2)
+        # 1.4.103 : fonctions de base façon Audacity
+        self.b_garder_seul = QPushButton(_("Garder seulement le passage"))
+        self.b_garder_seul.clicked.connect(self.garder_seulement)
+        self.b_inverser = QPushButton(_("Inverser (à l'envers)"))
+        self.b_inverser.clicked.connect(lambda: self._sur_passage("inverser"))
+        self.b_copier = QPushButton(_("Copier"))
+        self.b_copier.setToolTip(_("Ctrl+C : le passage est gardé pour « Coller »"))
+        self.b_copier.clicked.connect(self.copier)
+        self.b_coller = QPushButton(_("Coller à la tête de lecture"))
+        self.b_coller.setToolTip(_("Ctrl+V : le passage copié est inséré au trait rouge ; la suite se décale"))
+        self.b_coller.clicked.connect(self.coller)
+        self.b_coller.setEnabled(False)
+        gl.addWidget(self.b_garder_seul, 4, 0)
+        gl.addWidget(self.b_inverser, 4, 1)
+        gl.addWidget(self.b_copier, 5, 0)
+        gl.addWidget(self.b_coller, 5, 1)
+        hsil = QHBoxLayout()
+        self.b_silence = QPushButton(_("Insérer un silence à la tête de lecture"))
+        self.b_silence.clicked.connect(self.inserer_silence)
+        self.d_silence = QDoubleSpinBox()
+        self.d_silence.setRange(0.1, 60)
+        self.d_silence.setValue(1.0)
+        self.d_silence.setSuffix(" s")
+        self.d_silence.setAccessibleName(_("Durée du silence"))
+        hsil.addWidget(self.b_silence, 1)
+        hsil.addWidget(self.d_silence)
+        gl.addLayout(hsil, 6, 0, 1, 2)
+        self.presse = None
         self.b_courbe = QPushButton(_("Courbe de volume (points)"))
         self.b_courbe.setCheckable(True)
         self.b_courbe.setToolTip(_("Clic sur l'onde : un point ; glisser : le déplacer ; clic droit : le retirer"))
         self.b_courbe.toggled.connect(self._mode_courbe)
         gl.addWidget(self.b_courbe, 3, 0, 1, 2)
         vr.addWidget(gp)
+        # 1.4.103 : effets et nettoyage, sur le passage choisi ou sur tout le son
+        for famille, titre in (("effet", _("Effets (sur le passage, ou tout le son si rien n'est choisi)")),
+                               ("nettoyer", _("Nettoyer (sur le passage, ou tout le son)"))):
+            ge = QGroupBox(titre)
+            ve = QGridLayout(ge)
+            combo = QComboBox()
+            combo.setAccessibleName(_("Effet") if famille == "effet" else _("Nettoyage"))
+            for k, (lib, fam, _t) in S.EFFETS.items():
+                if fam == famille:
+                    combo.addItem(lib, k)
+            force = self._curseur(0, 100, 50)
+            force.setAccessibleName(_("Force"))
+            b = QPushButton(_("Appliquer"))
+            b.clicked.connect(lambda _c=False, cb=combo, fo=force: self.appliquer_effet(cb.currentData(), fo.value() / 100.0))
+            ve.addWidget(combo, 0, 0, 1, 2)
+            ve.addWidget(QLabel(_("Force")), 1, 0)
+            ve.addWidget(force, 1, 1)
+            ve.addWidget(b, 2, 0, 1, 2)
+            if famille == "effet":
+                self.c_effet, self.f_effet, self.b_effet = combo, force, b
+            else:
+                self.c_nettoyer, self.f_nettoyer, self.b_nettoyer = combo, force, b
+            vr.addWidget(ge)
         # tout le son
         gt = QGroupBox(_("Tout le son"))
         gt_l = QGridLayout(gt)
@@ -404,10 +575,13 @@ class DialogueAtelierSon(QDialog):
         self.duree = float(moteur.sonder(self.source).get("duree") or 0.0)
         try:
             pics = S.pics(self.source, 3000)
+            ech = S.echantillons(self.source)
         except Exception:      # noqa: BLE001 : un son illisible : la fenêtre le dit
-            pics = []
+            pics, ech = [], None
             self.etat.setText(_("Ce fichier ne se lit pas comme un son."))
-        self.onde.charger(pics, self.duree)
+        self.onde.charger(pics, self.duree, ech)
+        for c in (self.s_debut, self.s_fin):
+            c.setRange(0.0, max(0.01, self.duree))
         self._maj()
 
     def _reprendre_reglages(self):
@@ -440,6 +614,95 @@ class DialogueAtelierSon(QDialog):
             return
         self._changer(S.ajouter(self.retouches, op, a=round(sel[0], 3), b=round(sel[1], 3), **v))
         self.etat.setText(_("« {r} » ajouté.", r=S.libelle(self.retouches[-1])))
+
+    # ---------------------------------------------------------------- 1.4.103 : passage, fonctions de base, effets
+    def _sel_tapee(self):
+        a, b = self.s_debut.value(), self.s_fin.value()
+        if b - a >= 0.01:
+            self.onde.sel = (a, b)
+            self._maj_selection()
+            self.onde.update()
+
+    def _borne_tete(self, i):
+        t = self.onde.tete if self.onde.tete is not None else 0.0
+        a, b = self.onde.sel or (t, t)
+        a, b = (t, max(t + 0.01, b)) if i == 0 else (min(a, t - 0.01), t)
+        self.onde.sel = (max(0.0, a), min(self.duree, b))
+        self._maj_selection()
+        self.onde.update()
+
+    def tout_choisir(self):
+        self.onde.sel = (0.0, round(self.duree, 3))
+        self._maj_selection()
+        self.onde.update()
+
+    def voir_passage(self):
+        sel = self.onde.sel
+        if not sel:
+            return
+        marge = max(0.05, (sel[1] - sel[0]) * 0.08)
+        self.onde.v0 = max(0.0, sel[0] - marge)
+        self.onde.v1 = min(self.duree, sel[1] + marge)
+        self._maj_selection()
+        self.onde.update()
+
+    def garder_seulement(self):
+        sel = self.onde.sel
+        if not sel:
+            self.etat.setText(_("Choisissez d'abord un passage : glissez sur la forme d'onde."))
+            return
+        r = list(self.retouches)
+        if sel[0] > 0.01:
+            r = S.ajouter(r, "couper", a=0.0, b=round(sel[0], 3))
+        if sel[1] < self.duree - 0.01:
+            r = S.ajouter(r, "couper", a=round(sel[1], 3), b=round(self.duree, 3))
+        self._changer(r)
+        self.etat.setText(_("Seul le passage est gardé (le reste est coupé)."))
+
+    def copier(self):
+        sel = self.onde.sel
+        if not sel:
+            self.etat.setText(_("Choisissez d'abord un passage : glissez sur la forme d'onde."))
+            return
+        self.presse = (round(sel[0], 3), round(sel[1], 3))
+        self.b_coller.setEnabled(True)
+        self.etat.setText(_("Passage copié : placez la tête de lecture (un clic sur l'onde), puis « Coller »."))
+
+    def coller(self):
+        if not self.presse:
+            return
+        t = self.onde.tete if self.onde.tete is not None else (self.onde.sel[1] if self.onde.sel else 0.0)
+        self._changer(self.retouches + [{"op": "coller", "a": self.presse[0], "b": self.presse[1], "t": round(t, 3)}])
+        self.etat.setText(_("« {r} » ajouté.", r=S.libelle(self.retouches[-1])))
+
+    def inserer_silence(self):
+        t = self.onde.tete if self.onde.tete is not None else (self.onde.sel[0] if self.onde.sel else 0.0)
+        self._changer(self.retouches + [{"op": "silence", "t": round(t, 3), "duree": round(self.d_silence.value(), 2)}])
+        self.etat.setText(_("« {r} » ajouté.", r=S.libelle(self.retouches[-1])))
+
+    def appliquer_effet(self, nom, force):
+        x = {"op": "effet", "nom": nom, "force": round(float(force), 2)}
+        sel = self.onde.sel
+        if sel and sel[1] - sel[0] >= 0.02:
+            x.update(a=round(sel[0], 3), b=round(sel[1], 3))
+        self._changer(self.retouches + [x])
+        self.etat.setText(_("« {r} » ajouté. « Ecouter le résultat » pour l'entendre.", r=S.libelle(x)))
+
+    def keyPressEvent(self, e):
+        from PySide6.QtGui import QKeySequence
+        if e.matches(QKeySequence.SelectAll):
+            self.tout_choisir()
+        elif e.matches(QKeySequence.Copy):
+            self.copier()
+        elif e.matches(QKeySequence.Paste):
+            self.coller()
+        elif e.matches(QKeySequence.Cut):
+            self.copier()
+            self._sur_passage("couper")
+        elif e.key() in (Qt.Key_Delete, Qt.Key_Backspace) and self.onde.sel:
+            self._sur_passage("couper")
+        else:
+            super().keyPressEvent(e)
 
     def _mode_courbe(self, on):
         self.onde.mode_courbe = on
@@ -527,8 +790,12 @@ class DialogueAtelierSon(QDialog):
         if sel:
             t = _("Passage : {a} → {b} ({d} s)", a=S._tc(sel[0]), b=S._tc(sel[1]), d=f"{sel[1] - sel[0]:.2f}".replace(".", ",")) + "   ·   " + t
         self.l_sel.setText(t)
-        for b in (self.b_couper, self.b_muet, self.b_fe, self.b_fs, self.b_gain):
+        for b in (self.b_couper, self.b_muet, self.b_fe, self.b_fs, self.b_gain, self.b_garder_seul, self.b_inverser, self.b_copier):
             b.setEnabled(bool(sel))
+        for c, v in ((self.s_debut, sel[0] if sel else 0.0), (self.s_fin, sel[1] if sel else 0.0)):
+            c.blockSignals(True)
+            c.setValue(v)
+            c.blockSignals(False)
 
     def _defiler(self, val):
         lg = self.onde.v1 - self.onde.v0
