@@ -18,7 +18,27 @@ import unicodedata
 
 from .langue import _
 
-GENRES_CIBLE = ("bouton", "champ", "liste")
+GENRES_CIBLE = ("bouton", "champ", "liste", "onglet", "ligne")   # 1.4.101 : onglets et lignes des listes
+MAX_LIGNES = 40
+
+
+class _Onglet:
+    """Un onglet d'une fenêtre (cible « onglet »)."""
+    def __init__(self, tw, i):
+        self.tw, self.i, self.widget = tw, i, tw.tabBar()
+
+    def isEnabled(self):
+        return self.tw.isEnabled() and self.tw.isTabEnabled(self.i)
+
+
+class _Ligne:
+    """Une ligne d'une liste, d'un arbre ou d'un tableau (cible « ligne »)."""
+    def __init__(self, vue, item):
+        self.vue, self.item, self.widget = vue, item, vue
+
+    def isEnabled(self):
+        from PySide6.QtCore import Qt
+        return self.vue.isEnabled() and bool(self.item.flags() & Qt.ItemIsEnabled)
 MAX_ELEMENTS = 40                    # par fenêtre, dans ce qui est décrit à l'IA
 
 
@@ -63,16 +83,74 @@ def _etiquette(w):
                         return re.sub(r"<[^>]+>", "", prec.text())
     ph = getattr(w, "placeholderText", None)
     t = ph() if callable(ph) else ""
-    return t if len(t) <= 70 else t[:67].rstrip() + "…"
+    if t:
+        return t if len(t) <= 70 else t[:67].rstrip() + "…"
+    return _etiquette_voisine(w)
+
+
+def _etiquette_voisine(w):
+    """1.4.101 : sans étiquette directe — le texte qui le précède dans sa ligne (même plus loin), sinon le titre de son
+    cadre, sinon sa bulle d'aide courte."""
+    from PySide6.QtWidgets import QGroupBox, QLabel
+
+    def chercher(lay):
+        if lay is None:
+            return None
+        dernier = None
+        for i in range(lay.count()):
+            it = lay.itemAt(i)
+            if it is None:
+                continue
+            if it.widget() is w:
+                return dernier or ""
+            if isinstance(it.widget(), QLabel) and it.widget().text().strip():
+                dernier = re.sub(r"<[^>]+>", "", it.widget().text()).strip().rstrip(":").strip()
+            if it.layout() is not None:
+                r = chercher(it.layout())
+                if r is not None:
+                    return r or dernier or ""
+        return None
+    p = w.parentWidget()
+    r = chercher(p.layout()) if p is not None else None
+    if r:
+        return r if len(r) <= 70 else r[:67].rstrip() + "…"
+    while p is not None:
+        if isinstance(p, QGroupBox) and p.title():
+            return re.sub(r"^\d+\.\s*", "", p.title())
+        p = p.parentWidget()
+    tip = re.sub(r"<[^>]+>", "", w.toolTip() or "").strip()
+    return tip if 0 < len(tip) <= 70 else ""
+
+
+def _cadre(w):
+    """Le titre du cadre (ou de la ligne de crédit) qui contient l'élément : sert à distinguer deux boutons au même texte."""
+    from PySide6.QtWidgets import QGroupBox, QLabel
+    p = w.parentWidget()
+    while p is not None:
+        if isinstance(p, QGroupBox) and p.title():
+            return re.sub(r"^\d+\.\s*", "", p.title())
+        if type(p).__name__ == "LigneCredit":
+            for lab in p.findChildren(QLabel):
+                t = re.sub(r"<[^>]+>", "", lab.text()).strip()
+                if t:
+                    return t.split(":")[0][:40]
+        p = p.parentWidget()
+    return ""
 
 
 def elements(fen):
     """[(genre, texte, widget)] des boutons, cases, champs et listes visibles d'une fenêtre."""
     from PySide6.QtWidgets import QAbstractButton, QComboBox, QLineEdit, QPlainTextEdit, QTextEdit, QSpinBox, QDoubleSpinBox
     out = []
-    for w in fen.findChildren(QAbstractButton):
-        if w.isVisibleTo(fen) and (w.text() or "").strip():
-            out.append(("bouton", w.text().replace("&", "").strip(), w))
+    boutons = [w for w in fen.findChildren(QAbstractButton)
+               if w.isVisibleTo(fen) and ((w.text() or "").strip() or w.accessibleName())]
+    textes = [(w.accessibleName() or w.text()).replace("&", "").strip() for w in boutons]
+    for w, t in zip(boutons, textes):
+        if textes.count(t) > 1 and not w.accessibleName():      # 1.4.101 : deux boutons au même texte → « texte (cadre) »
+            c = _cadre(w)
+            if c:
+                t = f"{t} ({c})"
+        out.append(("bouton", t, w))
     for cls in (QLineEdit, QPlainTextEdit, QTextEdit, QSpinBox, QDoubleSpinBox):
         for w in fen.findChildren(cls):
             if isinstance(w, QLineEdit) and isinstance(w.parentWidget(), (QComboBox, QSpinBox, QDoubleSpinBox)):
@@ -86,6 +164,34 @@ def elements(fen):
             lab = _etiquette(w)
             if lab:
                 out.append(("liste", lab.strip(), w))
+    from PySide6.QtWidgets import QListWidget, QTabWidget, QTableWidget, QTreeWidget, QTreeWidgetItemIterator
+    for tw in fen.findChildren(QTabWidget):
+        if tw.isVisibleTo(fen):
+            for i in range(tw.count()):
+                out.append(("onglet", tw.tabText(i).replace("&", "").strip(), _Onglet(tw, i)))
+    for lw in fen.findChildren(QListWidget):
+        if lw.isVisibleTo(fen):
+            for i in range(min(lw.count(), MAX_LIGNES)):
+                it = lw.item(i)
+                if it.text().strip() and not it.isHidden():
+                    out.append(("ligne", it.text().strip().split("\n")[0], _Ligne(lw, it)))
+    for tr in fen.findChildren(QTreeWidget):
+        if tr.isVisibleTo(fen):
+            itr, n = QTreeWidgetItemIterator(tr), 0
+            while itr.value() is not None and n < MAX_LIGNES:
+                it = itr.value()
+                if it.text(0).strip() and not it.isHidden():
+                    out.append(("ligne", it.text(0).strip(), _Ligne(tr, it)))
+                    n += 1
+                itr += 1
+    for tb in fen.findChildren(QTableWidget):
+        if tb.isVisibleTo(fen):
+            for r in range(min(tb.rowCount(), MAX_LIGNES)):
+                cases = [tb.item(r, c) for c in range(min(3, tb.columnCount()))]
+                texte = " · ".join(c.text().strip() for c in cases if c is not None and c.text().strip())
+                premier = next((c for c in cases if c is not None), None)
+                if texte and premier is not None:
+                    out.append(("ligne", texte[:80], _Ligne(tb, premier)))
     return out
 
 
@@ -100,7 +206,8 @@ def decrire(exclure=()):
             if t not in par[g]:
                 par[g].append(t)
         lignes.append(f"Fenêtre « {f.windowTitle()} » :")
-        for g, nom in (("bouton", "boutons et cases"), ("champ", "champs"), ("liste", "listes")):
+        for g, nom in (("onglet", "onglets"), ("bouton", "boutons et cases"), ("champ", "champs"), ("liste", "listes"),
+                       ("ligne", "lignes de listes (à choisir)")):
             if par.get(g):
                 lignes.append(f"  {nom} : " + " | ".join(par[g][:MAX_ELEMENTS]))
                 if g == "liste":
@@ -181,6 +288,12 @@ def montrer(cible, exclure=()):
     w = trouver(cible, exclure)
     if w is None:
         return False
+    if isinstance(w, (_Onglet, _Ligne)):
+        _rendre_visible(w.widget)
+        if isinstance(w, _Ligne):
+            w.vue.scrollToItem(w.item)
+        Halo(w.widget)
+        return True
     _rendre_visible(w)
     try:
         w.setFocus()
@@ -196,8 +309,27 @@ def faire(cible, exclure=()):
     w = trouver(cible, exclure)
     if w is None or not w.isEnabled():
         return None
-    _rendre_visible(w)
     v = cible.get("valeur")
+    if isinstance(w, _Onglet):
+        _rendre_visible(w.tw)
+        w.tw.setCurrentIndex(w.i)
+        Halo(w.widget, 2)
+        return _("onglet « {t} » ouvert", t=w.tw.tabText(w.i).replace("&", ""))
+    if isinstance(w, _Ligne):
+        _rendre_visible(w.vue)
+        w.vue.setCurrentItem(w.item)
+        w.vue.scrollToItem(w.item)
+        if v is True:                                      # « valeur »: true = l'ouvrir, comme un double-clic
+            from PySide6.QtWidgets import QTableWidget, QTreeWidget
+            if isinstance(w.vue, QTreeWidget):
+                w.vue.itemDoubleClicked.emit(w.item, 0)
+            elif isinstance(w.vue, QTableWidget):
+                w.vue.cellDoubleClicked.emit(w.item.row(), w.item.column())
+            else:
+                w.vue.itemDoubleClicked.emit(w.item)
+        Halo(w.widget, 2)
+        return _("« {t} » choisi", t=cible.get("ligne"))
+    _rendre_visible(w)
     if isinstance(w, QAbstractButton):
         if w.isCheckable() and isinstance(v, bool):
             w.setChecked(v)

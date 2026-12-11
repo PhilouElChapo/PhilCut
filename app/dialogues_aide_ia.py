@@ -257,7 +257,7 @@ class DialogueAideIA(QDialog):
             return _("Clic droit sur le plan") + " › " + " › ".join(m["clic_droit"])
         if m.get("volet"):
             return _("Volet des effets") + (f" : {m['chercher']}" if m.get("chercher") else "")
-        for g in ("bouton", "champ", "liste"):
+        for g in ("bouton", "champ", "liste", "onglet", "ligne"):
             if m.get(g):
                 return f"« {m[g]} »"
         return ""

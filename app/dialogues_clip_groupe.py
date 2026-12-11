@@ -122,6 +122,7 @@ class DialogueClipGroupe(QDialog):
         self.anime.setChecked(bool(prefs.get("anime")))
         h.addWidget(self.anime)
         self.format = QComboBox()
+        self.format.setAccessibleName(_("Format"))
         self.format.addItem(_("Paysage 16:9"), "16:9")
         self.format.addItem(_("Vertical 9:16"), "9:16")
         h.addWidget(self.format)

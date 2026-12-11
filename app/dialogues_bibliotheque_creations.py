@@ -153,6 +153,7 @@ class DialogueBibliothequeCreations(QDialog):
         gv.setContentsMargins(0, 0, 0, 0)
         h = QHBoxLayout()
         self.filtre = QComboBox()
+        self.filtre.setAccessibleName(_("Afficher"))
         self.filtre.addItem(_("Tout"), "")
         for k, (lib, _x) in sorted(B.GENRES.items(), key=lambda x: B._alpha(x[1][0])):
             self.filtre.addItem(lib, k)

@@ -739,6 +739,7 @@ class DialogueAssistant(QDialog):
         # --- toujours là : écrire librement, budget, état, navigation
         hl = QHBoxLayout()
         self.libre = QLineEdit()
+        self.libre.setAccessibleName(_("Dites-le en clair"))
         self.libre.setPlaceholderText(_("Ou dites-le en clair : « le plan 3 plus court », « ajoute un plan où il salue », « une voix plus grave »…"))
         self.libre.returnPressed.connect(self.dire)
         self.libre.setToolTip(_("Pour changer quelque chose sans chercher où : écrivez ce que vous voulez, l'assistant modifie lui-même "
@@ -871,6 +872,7 @@ class DialogueAssistant(QDialog):
                                              "le console\n· une chanson pop joyeuse de 2 minutes, voix d'homme, refrain qui monte\n· une "
                                              "intro de 4 s pour ma chaîne de cuisine, avec mon logo et un petit son"))
         self.histoire = self.c_histoire.t
+        self.histoire.setAccessibleName(_("Que voulez-vous faire ?"))      # 1.4.101 : nom pour l'aide qui pilote
         self.c_histoire.change.connect(self._deviner)
         v.addWidget(self.c_histoire, 1)
         v.addWidget(QLabel(_("L'assistant comprend :")))

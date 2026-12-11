@@ -79,10 +79,12 @@ class DialogueFabriqueMusique(QDialog):
         f = QFormLayout(g)
         f.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
         self.famille = QComboBox()
+        self.famille.setAccessibleName(_("Famille de style"))
         self.famille.addItem(_("Tous les styles"), "")
         for k, lib in MI.FAMILLES.items():
             self.famille.addItem(lib, k)
         self.style = QComboBox()
+        self.style.setAccessibleName(_("Style"))
         self.famille.currentIndexChanged.connect(self._remplir_styles)
         hs = QHBoxLayout()
         hs.addWidget(self.famille)
@@ -93,6 +95,7 @@ class DialogueFabriqueMusique(QDialog):
             self.ambiance.addItem(lib, k)
         f.addRow(_("Ambiance"), self.ambiance)
         self.phrase = QPlainTextEdit()
+        self.phrase.setAccessibleName(_("Phrase"))
         self.phrase.setMaximumHeight(56)
         self.phrase.setPlaceholderText(_("En plus, avec vos mots : « une valse triste sous la pluie », « chanté à la manière de Sinatra »…"))
         hp = QHBoxLayout()
@@ -118,6 +121,7 @@ class DialogueFabriqueMusique(QDialog):
         self.tempo.setSuffix(_(" battements par minute"))
         f.addRow(_("Tempo"), self.tempo)
         self.tonalite = QComboBox()
+        self.tonalite.setAccessibleName(_("Tonalité"))
         for t in MI.TONALITES:
             self.tonalite.addItem(MI.tonalite_fr(t) if t else _("Auto (selon le style)"), t)
         self.mesure = QComboBox()
@@ -149,10 +153,12 @@ class DialogueFabriqueMusique(QDialog):
         self.instrumental = QCheckBox(_("Sans paroles"))
         self.instrumental.setChecked(True)
         self.voix = QComboBox()
+        self.voix.setAccessibleName(_("Voix"))
         for k, (lib, _en) in MI.voix_disponibles().items():
             self.voix.addItem(lib, k)
         from . import paroles as PA
         self.langue = QComboBox()
+        self.langue.setAccessibleName(_("Langue"))
         for k, lib in PA.LANGUES.items():
             self.langue.addItem(lib, k)
         from .langue import LANGUE
@@ -184,6 +190,7 @@ class DialogueFabriqueMusique(QDialog):
         f.addRow(self.boite_voix_decrite)
         # 0.9.66 : le clip vidéo à créer ensuite d'après ce morceau (PhilCut)
         self.clip_lieu, self.clip_anime = QComboBox(), QCheckBox(_("Dessin animé"))
+        self.clip_lieu.setAccessibleName(_("Lieu du clip"))
         self.clip_lieu.addItem(_("Pas de clip"), "")
         self.clip_lieu.addItem(_("Clip : concert sur scène"), "concert")
         self.clip_lieu.addItem(_("Clip : tourné ailleurs"), "ailleurs")

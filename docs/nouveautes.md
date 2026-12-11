@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.100 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.101 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.101 (l'aide pilote mieux la Fabrique IA, le motion design, la bibliotheque, le pantin, la musique et le clip)
+- L'aide qui pilote (« Piloter avec moi, etape par etape ») sait maintenant ouvrir un onglet (Sequence IA, pantin…) et choisir une ligne dans une liste (un personnage de la bibliotheque, un plan du clip), ou l'ouvrir comme d'un double-clic.
+- Deux boutons au meme texte dans une fenetre (« Recents » du style et de la voix, dans la Fabrique musique) portent le nom de leur cadre : l'aide ne se trompe plus de bouton.
+- Les champs importants ont un nom que l'aide reconnait : idee et « Dites-le en clair » de l'assistant de creation, histoire et musique de la Sequence IA, famille de style, style, tonalite, voix, langue, phrase et lieu du clip de la Fabrique musique, format du clip, filtre de la bibliotheque, « Ou fabriquer » du motion design. Un champ sans etiquette prend le texte qui le precede ou le titre de son cadre.
+- Boutons qui lancent une depense sans afficher le prix (« Fabriquer les plans », « Preparer les images », « Tout me convient… », « Faire sa fiche », « Une autre prise »…) : l'aide ne les clique jamais, elle vous les montre.
 
 ### 1.4.100 (voix ZONOS3 plus sure)
 - Voix ZONOS3 : un texte long est dit par morceaux d'une ou deux phrases ; si la voix s'arrete avant la fin d'un morceau (vu a l'essai reel sous Linux), PhilCut le refait seul, jusqu'a trois fois.

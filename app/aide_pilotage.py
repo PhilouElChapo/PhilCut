@@ -22,6 +22,10 @@ Règles :
   cliquer un bouton). Jamais de plan complet.
 - Les cibles se recopient EXACTEMENT : chemins de menu depuis le manuel (« chemins exacts »), éléments depuis « ELEMENTS DES
   FENETRES OUVERTES ». Si l'élément attendu n'est pas à l'écran, ne l'invente pas : regarde ce qui est ouvert et adapte-toi.
+- Un élément d'un autre onglet n'est pas visible : ouvre d'abord l'onglet ({"onglet": "…"}). Pour prendre un personnage, une
+  voix ou un modèle dans une liste, vise sa ligne ({"ligne": "…"}) puis le bouton qui le prend.
+- Dans l'assistant de création, le champ « Dites-le en clair » puis « Envoyer » change les cartes, les plans ou la musique
+  d'après une phrase (« le plan 3 plus court ») : souvent plus sûr que de chercher le bon réglage.
 - Une étape déjà faite et réussie ne se refait pas. Si une étape a échoué, propose autre chose (ou demande).
 - Ecris les textes à remplir EN ENTIER dans "valeur" (une description de scène, une phrase), d'après la mission et les
   réponses de l'utilisateur ; garde les noms exacts de la bibliothèque (personnages, lieux, objets) quand il les cite.
@@ -37,13 +41,20 @@ Règles :
 Réponds par un objet JSON :
 {"dire": "…",
  "etape": {"texte": "…", "montrer": {"menu": [...]} ou {"clic_droit": [...], "plan": "video"} ou {"bouton": "…"}
-           ou {"bouton": "…", "valeur": true} ou {"champ": "…", "valeur": "…"} ou {"liste": "…", "valeur": "…"},
+           ou {"bouton": "…", "valeur": true} ou {"champ": "…", "valeur": "…"} ou {"liste": "…", "valeur": "…"}
+           ou {"onglet": "…"} ou {"ligne": "texte d'une ligne de liste", "valeur": true pour l'ouvrir (double-clic)},
            "faire": true, "payant": false} ou null,
  "question": "", "choix": [],
  "fini": false}
 """
 
 _MOTS_PAYANTS = ("$", "€", "payer", "pay ")
+# 1.4.101 : boutons qui lancent une dépense sans montrer le prix dans leur texte (la fenêtre le demande ensuite) :
+# l'assistante ne les clique jamais, elle les montre (Fabrique IA, Séquence IA, clip, bibliothèque, motion design)
+_DEBUTS_PAYANTS = ("fabriquer les plans", "fabriquer le plan", "tout me convient", "tout me va", "préparer les images",
+                   "faire sa fiche", "faire sa planche", "une autre prise", "lèvres par le cloud", "tout refaire avec",
+                   "corriger par l'ia", "proposer une correction", "embellir par l'ia", "construire l'animation",
+                   "fabriquer en qualité", "faire parler", "créer le tampon")
 
 
 def bibliotheque_texte(params, maxi=12):
@@ -114,6 +125,8 @@ def est_payant(cible):
     except Exception:       # noqa: BLE001
         pass
     t = " ".join(textes).lower()
+    if any(x.strip().lower().lstrip("✨▶⏩ ").startswith(_DEBUTS_PAYANTS) for x in textes):
+        return True
     return any(m in t for m in _MOTS_PAYANTS) or bool(re.search(r"\d+[.,]\d+\s*\$", t))
 
 

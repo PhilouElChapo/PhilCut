@@ -130,5 +130,94 @@ class Pilote(unittest.TestCase):
         d.close()
 
 
+class Elements(unittest.TestCase):
+    """1.4.101 : onglets, lignes de listes, boutons au même texte, champs sans étiquette directe, boutons payants."""
+    def setUp(self):
+        from app.fenetre import Fenetre
+        self.f = Fenetre()
+        self.f.bienvenue = lambda *a, **k: None
+        self.ed = self.f.nouveau_projet("16:9")
+
+    def fenetre(self):
+        from PySide6.QtWidgets import (QComboBox, QDialog, QGroupBox, QHBoxLayout, QLabel, QListWidget, QPushButton, QTabWidget,
+                                       QVBoxLayout, QWidget)
+        w = QDialog(self.f)
+        w.setWindowTitle("Essai")
+        v = QVBoxLayout(w)
+        w.onglets = QTabWidget()
+        a, b = QWidget(), QWidget()
+        la = QVBoxLayout(a)
+        w.liste = QListWidget()
+        w.liste.addItems(["Pilote Maxime", "Directrice"])
+        w.ouverts = []
+        w.liste.itemDoubleClicked.connect(lambda it: w.ouverts.append(it.text()))
+        la.addWidget(w.liste)
+        lb = QVBoxLayout(b)
+        w.b_cache = QPushButton("Bouton du second onglet")
+        lb.addWidget(w.b_cache)
+        w.onglets.addTab(a, "Personnages")
+        w.onglets.addTab(b, "Mouvements")
+        v.addWidget(w.onglets)
+        for titre in ("Style", "Voix"):
+            g = QGroupBox(titre)
+            QVBoxLayout(g).addWidget(QPushButton("Récents"))
+            v.addWidget(g)
+        h = QHBoxLayout()
+        h.addWidget(QLabel("Taille voulue :"))
+        h.addWidget(QPushButton("?"))
+        w.taille = QComboBox()
+        w.taille.addItems(["1080p", "4K"])
+        h.addWidget(w.taille)
+        v.addLayout(h)
+        w.b_payant = QPushButton("Fabriquer les plans")
+        v.addWidget(w.b_payant)
+        w.show()
+        app.processEvents()
+        return w
+
+    def test_onglets_lignes_doublons(self):
+        from app import aide_pilote as AP, aide_pilotage as P
+        w = self.fenetre()
+        el = AP.elements(w)
+        textes = [(g, t) for g, t, _w in el]
+        self.assertIn(("onglet", "Mouvements"), textes)
+        self.assertIn(("ligne", "Pilote Maxime"), textes)
+        self.assertIn(("bouton", "Récents (Style)"), textes)          # deux « Récents » : le cadre les distingue
+        self.assertIn(("bouton", "Récents (Voix)"), textes)
+        self.assertIn(("liste", "Taille voulue"), textes)              # le texte d'avant, même un bouton plus loin
+        self.assertNotIn(("bouton", "Bouton du second onglet"), textes)
+        self.assertTrue(AP.faire({"onglet": "Mouvements"}))
+        app.processEvents()
+        self.assertTrue(AP.visible({"bouton": "Bouton du second onglet"}))
+        AP.faire({"onglet": "Personnages"})
+        self.assertTrue(AP.faire({"ligne": "Directrice"}))
+        self.assertEqual(w.liste.currentItem().text(), "Directrice")
+        self.assertTrue(AP.faire({"ligne": "Pilote Maxime", "valeur": True}))
+        self.assertEqual(w.ouverts, ["Pilote Maxime"])
+        self.assertTrue(AP.montrer({"ligne": "Directrice"}))
+        self.assertIn("onglets : Personnages | Mouvements", AP.decrire())
+        self.assertTrue(P.est_payant({"bouton": "Fabriquer les plans"}))   # pas de prix dans le texte, mais il lance une dépense
+        self.assertFalse(P.est_payant({"bouton": "Récents (Voix)"}))
+        w.close()
+
+    def test_fenetres_de_la_fabrique_nommees(self):
+        """Les champs importants des fenêtres que l'assistante pilote ont un nom (sinon elle ne peut pas les remplir)."""
+        from app import aide_pilote as AP
+        self.ed.assistant_creation()
+        app.processEvents()
+        d = next(x for x in AP.fenetres() if type(x).__name__ == "DialogueAssistant")
+        noms = [t for g, t, _w in AP.elements(d) if g == "champ"]
+        self.assertIn("Que voulez-vous faire ?", noms)
+        self.assertIn("Dites-le en clair", noms)
+        d.close()
+        self.ed.fabrique_musique()
+        app.processEvents()
+        d = next(x for x in AP.fenetres() if type(x).__name__ == "DialogueFabriqueMusique")
+        noms = [t for g, t, _w in AP.elements(d) if g in ("champ", "liste")]
+        for n in ("Famille de style", "Style", "Tonalité", "Voix", "Phrase"):
+            self.assertIn(n, noms)
+        d.close()
+
+
 if __name__ == "__main__":
     unittest.main()

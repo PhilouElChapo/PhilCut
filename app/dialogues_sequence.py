@@ -127,6 +127,7 @@ class DialogueSequence(QDialog):
         self.musique.setChecked(bool(self.seq["musique"].get("active", True)))
         hm.addWidget(self.musique)
         self.phrase_musique = QLineEdit(self.seq["musique"].get("phrase", ""))
+        self.phrase_musique.setAccessibleName(_("Musique"))
         self.phrase_musique.setPlaceholderText(_("ex. : jazz léger des années 60, guitare et cuivres"))
         hm.addWidget(self.phrase_musique, 1)
         f.addRow(self._gras(_("Musique")), hm)
@@ -217,6 +218,7 @@ class DialogueSequence(QDialog):
         w = QWidget()
         v = QVBoxLayout(w)
         self.histoire = QPlainTextEdit(self.seq.get("histoire", ""))
+        self.histoire.setAccessibleName(_("Histoire"))
         self.histoire.setPlaceholderText(_(
             "ex. : Deux amies arrivent au marché un matin d'été. L'une choisit des tomates, l'autre goûte un fromage et rit. "
             "Puis elles s'assoient à la terrasse d'un café. Une fillette passe en courant avec un cerf-volant."))

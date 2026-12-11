@@ -206,6 +206,7 @@ class DialogueMotionLibre(QDialog):
         droite.addWidget(self.b_installer)
         hf = QHBoxLayout()
         self.moteur = QComboBox()
+        self.moteur.setAccessibleName(_("Où fabriquer"))
         hf.addWidget(self.moteur, 1)
         self.b_fabriquer = QPushButton(_("Fabriquer en qualité et poser…"))
         self.b_fabriquer.clicked.connect(self.fabriquer)

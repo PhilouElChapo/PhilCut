@@ -430,7 +430,8 @@ Règles :
   ou un ELEMENT D'UNE FENETRE de PhilCut :
   {"bouton": "texte exact du bouton ou de la case", "fenetre": "partie du titre"},
   {"bouton": "texte de la case", "valeur": true} (cocher) ou false (décocher),
-  {"champ": "nom du champ", "valeur": "texte à écrire"}, {"liste": "nom de la liste", "valeur": "choix"}.
+  {"champ": "nom du champ", "valeur": "texte à écrire"}, {"liste": "nom de la liste", "valeur": "choix"},
+  {"onglet": "texte de l'onglet"}, {"ligne": "texte d'une ligne de liste", "valeur": true pour l'ouvrir}.
   Les textes d'éléments viennent des « ELEMENTS DES FENETRES OUVERTES » (recopie exacte), ou des guides et fiches pour une
   fenêtre qui s'ouvrira à l'étape d'avant (texte du bouton tel que le guide l'écrit).
 - "faire": true sur une étape que l'aide peut faire pour l'utilisateur (ouvrir, cliquer, cocher, remplir, choisir) ; false
