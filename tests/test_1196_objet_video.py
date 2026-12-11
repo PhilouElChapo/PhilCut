@@ -58,6 +58,24 @@ class ObjetVideo(unittest.TestCase):
         x = int((60 + 24 * 4 + 20) * k)
         self.assertTrue((out[-1][int(125 * h / 240), x] > 200).all())       # l'objet, lui, a été refait (blanc)
 
+    def test_suivi_sans_csrt(self):
+        """PhilCut est livré avec OpenCV de base (sans CSRT) : le cadre doit quand même suivre l'objet (MIL)."""
+        import cv2 as CV
+        d = tempfile.mkdtemp()
+        imgs = ZV.lire_images(video_carre(d))
+        base = {k: getattr(CV, k) for k in ("TrackerCSRT_create",) if hasattr(CV, k)}
+        try:
+            for k in base:
+                delattr(CV, k)
+            with mock.patch.object(CV, "legacy", None, create=True):
+                ms = ZV.masques_local({}, imgs, (60, 100, 100, 150))
+        finally:
+            for k, v in base.items():
+                setattr(CV, k, v)
+        x = 60 + 29 * 4 + 20                                              # centre de l'objet sur la dernière image
+        self.assertGreater(ms[-1][125, x], 127)
+        self.assertLess(ms[-1][125, 70], 128)                             # là où il était au début : plus rien
+
     def test_sans_clef_fal(self):
         d = tempfile.mkdtemp()
         v = video_carre(d, 9)

@@ -124,10 +124,17 @@ def masques_local(params, images, boite0, progression=None, arret=lambda: False)
     from . import atelier_image as AI
     H, L = images[0].shape[:2]
     x0, y0, x1, y1 = boite0
-    try:
-        trq = cv2.TrackerCSRT_create() if hasattr(cv2, "TrackerCSRT_create") else cv2.legacy.TrackerCSRT_create()
-    except Exception:       # noqa: BLE001
-        trq = None
+    trq = None
+    # CSRT (précis) n'existe que dans opencv-contrib ; PhilCut est livré avec OpenCV de base, qui a MIL (1.4.97)
+    for nom in ("TrackerCSRT_create", "legacy.TrackerCSRT_create", "TrackerMIL_create"):
+        try:
+            f = cv2
+            for morceau in nom.split("."):
+                f = getattr(f, morceau)
+            trq = f()
+            break
+        except Exception:       # noqa: BLE001
+            continue
     if trq is not None:
         trq.init(images[0], (x0, y0, max(8, x1 - x0), max(8, y1 - y0)))
     out, b = [], (x0, y0, x1 - x0, y1 - y0)
