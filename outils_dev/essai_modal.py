@@ -23,5 +23,28 @@ if vrai:
     ok, t2 = CM.verifier(vrai)
     print("vrai jeton :", ok, t2)
     reussi = reussi and ok
+if vrai and reussi and os.environ.get("ESSAI_SAM2", "1") == "1":   # 1.4.97 : un vrai suivi SAM 2.1 chez Modal
+    import tempfile, time
+    import numpy as np
+    import cv2
+    d = tempfile.mkdtemp()
+    video = os.path.join(d, "carre.mp4")
+    ecr = cv2.VideoWriter(video, cv2.VideoWriter_fourcc(*"mp4v"), 24, (320, 256))
+    for i in range(33):                                   # un carré rouge qui traverse un fond gris texturé
+        img = np.full((256, 320, 3), 120, np.uint8)
+        cv2.randu(img[200:], 90, 150)
+        x = 30 + i * 6
+        cv2.rectangle(img, (x, 90), (x + 50, 140), (0, 0, 230), -1)
+        ecr.write(img)
+    ecr.release()
+    t0 = time.time()
+    masques = CM.sam2_video({"clef_modal": vrai}, video, (30, 90, 80, 140))
+    m = masques[-1] > 127
+    x = 30 + 32 * 6
+    attendu = np.zeros_like(m)
+    attendu[90:141, x:x + 51] = True
+    iou = (m & attendu).sum() / max(1, (m | attendu).sum())
+    print(f"SAM 2.1 chez Modal : {len(masques)} masques en {time.time() - t0:.0f} s, IoU dernière image {iou:.2f}")
+    reussi = reussi and len(masques) == 33 and iou > 0.6
 print("RESULTAT:", "OK" if reussi else "ECHEC")
 sys.exit(0 if reussi else 1)
