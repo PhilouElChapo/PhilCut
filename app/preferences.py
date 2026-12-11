@@ -740,6 +740,11 @@ class DialoguePreferences(QDialog):
         self.aide_ia_capture = QCheckBox(_("Joindre d'office la capture de PhilCut à chaque question"))
         self.aide_ia_capture.setChecked(bool(self.params.get("aide_ia_capture", True)))
         f.addRow("", self.aide_ia_capture)
+        self.aide_ia_piloter = QCheckBox(_("Piloter avec moi, étape par étape"))   # 1.4.98
+        self.aide_ia_piloter.setToolTip(_("L'aide agit dans PhilCut une étape à la fois : vous cliquez « Suivant » à chaque fois. "
+                                          "Elle ne clique jamais un bouton payant : elle vous le montre."))
+        self.aide_ia_piloter.setChecked(bool(self.params.get("aide_ia_piloter", False)))
+        f.addRow("", self.aide_ia_piloter)
         hm = QHBoxLayout()                             # 0.9.99 : animations (motion design)
         self.motion_moteur = QComboBox()
         from . import motion as MO
@@ -1420,6 +1425,7 @@ class DialoguePreferences(QDialog):
         if hasattr(self, "aide_ia_niveau"):
             p["aide_ia_niveau"] = self.aide_ia_niveau.currentData()
             p["aide_ia_capture"] = self.aide_ia_capture.isChecked()
+            p["aide_ia_piloter"] = self.aide_ia_piloter.isChecked()
         if hasattr(self, "motion_moteur"):
             p["motion_moteur"] = self.motion_moteur.currentData()
             p["motion_libre_moteur"] = self.motion_libre_moteur.currentData()

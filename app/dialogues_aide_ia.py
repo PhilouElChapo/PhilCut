@@ -29,6 +29,8 @@ class DialogueAideIA(QDialog):
         self.derniere = None
         self.tache = None
         self._test_envoi = None             # essais : fonction (consignes, texte, images, niveau) -> réponse
+        self._test_pilote = None            # essais : idem, pour le pilotage étape par étape
+        self._attente_pilote = 900
         v = QVBoxLayout(self)
         intro = QLabel(_("Posez votre question comme à un formateur : l'aide lit les menus de PhilCut, ses guides et ce qui est à "
                          "l'écran, puis vous montre où cliquer. Rien n'est envoyé avant « Envoyer »."))
@@ -69,6 +71,36 @@ class DialogueAideIA(QDialog):
         vp.addLayout(hp)
         v.addWidget(self.pas)
         self.pas.hide()
+        # 1.4.98 : l'assistante pilote PhilCut avec vous, une étape à la fois (« Suivant » à chaque fois)
+        self.pilote = QWidget()
+        vq = QVBoxLayout(self.pilote)
+        vq.setContentsMargins(0, 0, 0, 0)
+        self.l_pil = QLabel("")
+        self.l_pil.setWordWrap(True)
+        self.l_pil.setStyleSheet("font-weight:600")
+        vq.addWidget(self.l_pil)
+        self.zone_choix = QWidget()
+        from .widgets import FluxLayout as FluxLayout_
+        self.flux_choix = FluxLayout_(self.zone_choix, marge=0, espace=4)
+        vq.addWidget(self.zone_choix)
+        hq = QHBoxLayout()
+        self.b_pil_montrer = QPushButton(_("Montrez-moi"))
+        self.b_pil_montrer.clicked.connect(self.pil_montrer)
+        hq.addWidget(self.b_pil_montrer)
+        self.b_pil_suiv = QPushButton(_("Suivant") + " ▶")
+        self.b_pil_suiv.setStyleSheet("font-weight:600")
+        self.b_pil_suiv.setToolTip(_("PhilCut fait l'étape (sauf un bouton payant : c'est vous qui cliquez), relit l'écran et "
+                                     "demande l'étape d'après à l'IA"))
+        self.b_pil_suiv.clicked.connect(self.pil_suivant)
+        hq.addWidget(self.b_pil_suiv)
+        self.b_pil_stop = QPushButton(_("Arrêter"))
+        self.b_pil_stop.clicked.connect(self.pil_arreter)
+        hq.addWidget(self.b_pil_stop)
+        hq.addStretch(1)
+        vq.addLayout(hq)
+        v.addWidget(self.pilote)
+        self.pilote.hide()
+        self.mission, self.faites, self.tour, self.questions = "", [], None, []
         self.n_pas, self._enchainer = 0, False
         from PySide6.QtCore import QTimer
         self._veille = QTimer(self)                 # l'utilisateur a fait l'étape lui-même : on passe à la suivante
@@ -88,6 +120,12 @@ class DialogueAideIA(QDialog):
         self.capture.setChecked(bool(self.params.get("aide_ia_capture", True)))
         self.capture.toggled.connect(lambda on: (self.params.__setitem__("aide_ia_capture", on), self._maj_prix()))
         h.addWidget(self.capture, 1)
+        self.piloter = QCheckBox(_("Piloter avec moi, étape par étape"))
+        self.piloter.setToolTip(_("L'aide agit dans PhilCut une étape à la fois : vous cliquez « Suivant » à chaque fois. Elle ne "
+                                  "clique jamais un bouton payant : elle vous le montre."))
+        self.piloter.setChecked(bool(self.params.get("aide_ia_piloter", False)))
+        self.piloter.toggled.connect(lambda on: self.params.__setitem__("aide_ia_piloter", on))
+        h.addWidget(self.piloter)
         self.b_envoyer = QPushButton(_("Envoyer"))
         self.b_envoyer.setStyleSheet("font-weight:600")
         self.b_envoyer.setToolTip(_("Ctrl + Entrée"))
@@ -328,6 +366,13 @@ class DialogueAideIA(QDialog):
         q = self.question.toPlainText().strip()
         if not q or (self.tache is not None and self.tache.isRunning()):
             return
+        if self.piloter.isChecked():
+            self.question.clear()
+            if self.mission and self.tour is not None and not self.tour["fini"]:
+                self.pil_repondre(q)                        # réponse à sa question, ou précision en cours de route
+            else:
+                self.pil_commencer(q)
+            return
         niveau = self.niveau.currentData() or "claude"
         ed = self._ed()
         try:
@@ -363,6 +408,133 @@ class DialogueAideIA(QDialog):
         self.etat.setText(_("{n} chemin(s) cité(s) par l'IA introuvable(s) dans les menus : pas de bouton pour eux.", n=retires)
                           if retires else "")
         self._maj_prix()
+
+    # ------------------------------------------------------------------ 1.4.98 : l'assistante pilote, une étape à la fois
+    def pil_commencer(self, mission):
+        self.pas.hide()
+        self.mission, self.faites, self.questions, self.tour = mission, [], [], None
+        self._ajouter(_("Vous"), html.escape(mission).replace("\n", "<br>"), "#2a7de1")
+        self._pil_demander()
+
+    def pil_repondre(self, texte):
+        q = (self.tour or {}).get("question") or ""
+        if q:
+            self.questions.append((q, texte))
+        else:
+            self.faites.append(f"L'utilisateur précise : {texte}")
+        self._ajouter(_("Vous"), html.escape(texte), "#2a7de1")
+        self._pil_demander(reponse=texte)
+
+    def pil_arreter(self):
+        self.mission, self.tour = "", None
+        self.pilote.hide()
+        self.etat.setText(_("Pilotage arrêté. Ecrivez une nouvelle demande quand vous voulez."))
+
+    def _pil_demander(self, reponse=None):
+        if self.tache is not None and self.tache.isRunning():
+            return
+        niveau = self.niveau.currentData() or "claude"
+        from . import aide_pilotage as AP
+        try:
+            consignes, texte = AP.preparer(self.fenetre, self._ed(), self.params, self.mission, self.faites, reponse,
+                                           self.questions, niveau)
+            images = AI.capture(self.fenetre) if self.capture.isChecked() else []
+        except Exception as err:       # noqa: BLE001
+            self.etat.setText("✕ " + texte_erreur(err))
+            return
+        self.pilote.show()
+        self.b_pil_suiv.setEnabled(False)
+        self.b_envoyer.setEnabled(False)
+        self.l_pil.setText(_("L'assistante regarde l'écran et prépare l'étape suivante…"))
+        envoi = self._test_pilote or (lambda c, t, i, n: AP.envoyer(self.params, c, t, i, n))
+        self.tache = Tache(lambda _t: envoi(consignes, texte, images, niveau), _("Aide"))
+        self.tache.lier(self)
+        self.tache.progression.connect(lambda f, t: self.etat.setText(t) if t else None)
+        self.tache.fini.connect(self._pil_fin)
+        self.tache.start()
+
+    def _pil_fin(self, r, err):
+        self.b_envoyer.setEnabled(True)
+        self.b_pil_suiv.setEnabled(True)
+        if err is not None:
+            self.etat.setText("✕ " + texte_erreur(err))
+            self.credits.signaler(texte_erreur(err))
+            self.l_pil.setText(_("Pas de réponse de l'IA. « Suivant » pour réessayer."))
+            self.tour = {"dire": "", "etape": None, "question": "", "choix": [], "fini": False, "_erreur": True}
+            return
+        from . import aide_pilotage as AP
+        t = AP.lire_tour(r)
+        e = t["etape"]
+        if e and e["montrer"] and not AI.chemin_valide(self.fenetre, self._ed(), e["montrer"]):
+            e["montrer"], e["faire"] = None, False
+        self.tour = t
+        bouts = [html.escape(t["dire"])] if t["dire"] else []
+        if t["question"]:
+            bouts.append("<b>" + html.escape(t["question"]) + "</b>")
+        if bouts:
+            self._ajouter(_("Aide"), "<br>".join(bouts), "#1a9e5a")
+        while self.flux_choix.count():
+            it = self.flux_choix.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        for c in t["choix"] if t["question"] else []:
+            b = QPushButton(c)
+            b.clicked.connect(lambda _c=False, c_=c: self.pil_repondre(c_))
+            self.flux_choix.addWidget(b)
+        self.b_pil_montrer.setEnabled(bool(e and e["montrer"]))
+        if t["fini"]:
+            self.l_pil.setText("✓ " + _("C'est fait. Une autre demande ? Ecrivez-la en bas."))
+            self.b_pil_suiv.setEnabled(False)
+            self.b_pil_montrer.setEnabled(False)
+            self.mission = ""
+        elif t["question"]:
+            self.l_pil.setText(_("Une question avant de continuer : cliquez un choix, ou écrivez votre réponse puis « Envoyer »."))
+            self.b_pil_suiv.setEnabled(False)
+        elif e:
+            if e.get("payant"):
+                self.l_pil.setText(_("A vous : {t} C'est payant, la fenêtre affiche le prix ; cliquez vous-même, puis « Suivant ».",
+                                     t=e["texte"]))
+                if e["montrer"]:
+                    self._montrer(e["montrer"])
+            elif e.get("faire"):
+                self.l_pil.setText(_("Etape suivante : {t}", t=e["texte"]))
+            else:
+                self.l_pil.setText(_("A vous : {t} Puis « Suivant ».", t=e["texte"]))
+        else:
+            self.l_pil.setText(_("L'assistante n'a pas proposé d'étape. « Suivant » pour réessayer, ou précisez en bas."))
+        self._maj_prix()
+
+    def pil_montrer(self):
+        e = (self.tour or {}).get("etape")
+        if e and e["montrer"]:
+            self._montrer(e["montrer"])
+
+    def pil_suivant(self):
+        """Fait l'étape en cours (si elle est faisable et gratuite), la note avec ce qui s'est passé, demande la suivante."""
+        if not self.mission:
+            return
+        t = self.tour or {}
+        e = t.get("etape")
+        if e:
+            if e.get("faire") and not e.get("payant"):
+                from . import aide_pilote as APi
+                m = e["montrer"]
+                if any(m.get(g) for g in APi.GENRES_CIBLE):
+                    fait = APi.faire(m, exclure=(self,))
+                else:
+                    fait = _("ouvert") if AI.faire(self.fenetre, self._ed(), m) else None
+                if fait:
+                    self.faites.append(f"{e['texte']} → réussi ({fait})")
+                    self.etat.setText("✓ " + str(fait))
+                else:
+                    self.faites.append(f"{e['texte']} → ECHEC : élément introuvable à l'écran")
+                    self.etat.setText(_("Je n'ai pas trouvé {c} : je demande une autre façon de faire.",
+                                        c=self._cible_texte(m)))
+            else:
+                self.faites.append(f"{e['texte']} → à faire par l'utilisateur (il dit que c'est fait)")
+        from PySide6.QtCore import QTimer
+        self.b_pil_suiv.setEnabled(False)
+        QTimer.singleShot(self._attente_pilote, self._pil_demander)  # le temps qu'une fenêtre s'ouvre
 
     def en_calcul(self):
         return self.tache is not None and self.tache.isRunning()

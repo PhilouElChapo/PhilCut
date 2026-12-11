@@ -4,7 +4,14 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.97 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.98 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.98 (l'aide pilote PhilCut avec vous, etape par etape)
+- Aide › « Demander a l'aide » : case « Piloter avec moi, etape par etape ». On ecrit ce qu'on veut (« fais le plan 3 du tarmac ») ; l'assistante annonce une etape, « Suivant » la fait (ouvrir, remplir la description, cocher, choisir l'IA), PhilCut relit l'ecran, puis elle propose la suivante. Elle tient compte de ce qui a reussi ou rate.
+- Elle connait les noms de votre bibliotheque de creations (pilote Maxime, Falcon 10…) et les IA dont vous avez la clef.
+- Quand c'est ambigu, elle pose une question avec des choix a cliquer.
+- Elle ne clique jamais un bouton payant : elle le montre, vous cliquez, la fenetre affiche le prix.
+- Nouveau guide : « Faire piloter PhilCut par l'aide, etape par etape ».
 
 ### 1.4.97 (changer un objet dans une video, le reste intact ; Modal)
 - Clic droit sur un plan video › « Changer un objet dans ce plan (le reste intact)… » : un clic sur l'objet (ou un rectangle), une phrase (« une canette de Pepsi bleue »). fal (LTX-2.3) refait seulement l'objet sur la partie en jaune, ou tout le plan (20 s au plus) ; PhilCut recolle l'image d'origine autour, image par image, et garde le son. Le plan refait se pose au-dessus du film ; l'original reste dessous. Prix montre avant (environ 0,27 $ pour 5 s en 720p).

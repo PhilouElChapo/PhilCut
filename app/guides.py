@@ -250,6 +250,20 @@ def _guides_integres():
              {"texte": _("Pour une animation : dans le motion design, « + Mon image… » › « Une partie de l'image, redessinée dans "
                          "un style » fait la même chose sans passer par l'Atelier.")},
          ]},
+        {"id": "aide_pilote", "etat": "ok",                                                                # 1.4.98
+         "titre": _("Faire piloter PhilCut par l'aide, étape par étape"),
+         "mots": "aide assistante piloter pilote etape suivant guider fabrique tarmac faire pour moi",
+         "intro": _("Cochez « Piloter avec moi, étape par étape » dans l'aide, écrivez ce que vous voulez (« fais le plan 3 du "
+                    "tarmac ») : l'assistante agit dans PhilCut une étape à la fois. Elle pose une question quand c'est "
+                    "ambigu et ne clique jamais un bouton payant : elle vous le montre."),
+         "etapes": [
+             {"texte": _("Aide › « Demander à l'aide » ; cochez « Piloter avec moi, étape par étape ».")},
+             {"texte": _("Ecrivez la demande, « Envoyer » : l'assistante annonce sa première étape.")},
+             {"texte": _("« Suivant » : PhilCut la fait (ouvrir, remplir, cocher, choisir), relit l'écran et prépare la suivante. "
+                         "« Montrez-moi » fait clignoter l'endroit.")},
+             {"texte": _("Une question ? Cliquez un choix, ou écrivez votre réponse puis « Envoyer ».")},
+             {"texte": _("Un bouton payant : cliquez-le vous-même (le prix s'affiche), puis « Suivant ». « Arrêter » à tout moment.")},
+         ]},
         {"id": "objet_video_change", "etat": "ok",                                                         # 1.4.97
          "titre": _("Changer un objet dans une vidéo (le reste intact)"),
          "mots": "changer remplacer objet canette coca pepsi reste intact ltx inpaint detourer",
