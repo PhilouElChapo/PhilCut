@@ -1,4 +1,5 @@
 """1.4.96 : essai réel du module Modal, en Python et dans un exécutable PyInstaller (Windows et Linux).
+# Relance du vrai essai SAM 2.1 apres ajout du moyen de paiement chez Modal (11/12).
 
 Sans compte : un faux jeton est envoyé à Modal ; la réponse attendue est un refus du jeton, ce qui prouve que le module se
 charge, que le réseau passe et que Modal répond. Avec le secret MODAL_JETON (identifiant:secret), le vrai jeton est accepté."""
