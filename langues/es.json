@@ -12117,5 +12117,19 @@
  "Voir le passage": "Ver el pasaje",
  "Voix de robot": "Voz de robot",
  "fin": "fin",
- "« {r} » ajouté. « Ecouter le résultat » pour l'entendre.": "«{r}» añadido. «Escuchar el resultado» para oírlo."
+ "« {r} » ajouté. « Ecouter le résultat » pour l'entendre.": "«{r}» añadido. «Escuchar el resultado» para oírlo.",
+ "Effet vidéo « {i} » : {t}": "Efecto de vídeo «{i}»: {t}",
+ "Images et personnages déjà mis": "Imágenes y personajes ya añadidos",
+ "L'IA n'a pas pu améliorer le texte : {e}": "La IA no pudo mejorar el texto: {e}",
+ "L'IA reformule la description pour qu'elle soit mieux comprise (ordre, gestes, durées), sans changer le sens ni les noms ; vous comparez avant de la prendre": "La IA reformula la descripción para que se entienda mejor (orden, gestos, duraciones), sin cambiar el sentido ni los nombres; usted compara antes de aceptarla",
+ "Plan 3D « {i} » : {t}": "Plano 3D «{i}»: {t}",
+ "fal.ai : calcul en cours ({m} min {s:02d} s ; abandon à 25 min)…": "fal.ai: cálculo en curso ({m} min {s:02d} s; se abandona a los 25 min)…",
+ "fal.ai : en file d'attente ({m} min {s:02d} s)…": "fal.ai: en cola ({m} min {s:02d} s)…",
+ "fal.ai : en file d'attente, position {p} ({m} min {s:02d} s)…": "fal.ai: en cola, posición {p} ({m} min {s:02d} s)…",
+ "ma bibliothèque : dessiné d'après sa fiche": "mi biblioteca: dibujado según su ficha",
+ "ouvert en Europe ; suit les dessins et le déroulé, moins fidèle aux mouvements de caméra": "disponible en Europa; sigue los dibujos y el desarrollo, menos fiel a los movimientos de cámara",
+ "« {n} » retiré de la description.": "«{n}» quitado de la descripción.",
+ "✨ Améliorer par l'IA (environ {p} $)": "✨ Mejorar con IA (unos {p} $)",
+ "Déjà fabriqués et payés, sous le même nom :\n{l}\n\nLes reprendre (gratuit) au lieu de les refaire ?": "Ya fabricados y pagados, con el mismo nombre:\n{l}\n\n¿Reutilizarlos (gratis) en lugar de rehacerlos?",
+ "Repris sans repayer : {l}.": "Reutilizado sin volver a pagar: {l}."
 }

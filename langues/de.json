@@ -12117,5 +12117,19 @@
  "Voir le passage": "Abschnitt zeigen",
  "Voix de robot": "Roboterstimme",
  "fin": "Ende",
- "« {r} » ajouté. « Ecouter le résultat » pour l'entendre.": "„{r}“ hinzugefügt. „Ergebnis anhören“, um es zu hören."
+ "« {r} » ajouté. « Ecouter le résultat » pour l'entendre.": "„{r}“ hinzugefügt. „Ergebnis anhören“, um es zu hören.",
+ "Effet vidéo « {i} » : {t}": "Videoeffekt „{i}“: {t}",
+ "Images et personnages déjà mis": "Bereits hinzugefügte Bilder und Figuren",
+ "L'IA n'a pas pu améliorer le texte : {e}": "Die KI konnte den Text nicht verbessern: {e}",
+ "L'IA reformule la description pour qu'elle soit mieux comprise (ordre, gestes, durées), sans changer le sens ni les noms ; vous comparez avant de la prendre": "Die KI formuliert die Beschreibung verständlicher (Reihenfolge, Gesten, Dauer), ohne Sinn oder Namen zu ändern; Sie vergleichen vor der Übernahme",
+ "Plan 3D « {i} » : {t}": "3D-Einstellung „{i}“: {t}",
+ "fal.ai : calcul en cours ({m} min {s:02d} s ; abandon à 25 min)…": "fal.ai: Berechnung läuft ({m} min {s:02d} s; Abbruch nach 25 min)…",
+ "fal.ai : en file d'attente ({m} min {s:02d} s)…": "fal.ai: in der Warteschlange ({m} min {s:02d} s)…",
+ "fal.ai : en file d'attente, position {p} ({m} min {s:02d} s)…": "fal.ai: Warteschlange, Position {p} ({m} min {s:02d} s)…",
+ "ma bibliothèque : dessiné d'après sa fiche": "meine Bibliothek: nach ihrem Blatt gezeichnet",
+ "ouvert en Europe ; suit les dessins et le déroulé, moins fidèle aux mouvements de caméra": "in Europa verfügbar; folgt den Zeichnungen und dem Ablauf, weniger treu bei Kamerabewegungen",
+ "« {n} » retiré de la description.": "„{n}“ aus der Beschreibung entfernt.",
+ "✨ Améliorer par l'IA (environ {p} $)": "✨ Mit KI verbessern (ca. {p} $)",
+ "Déjà fabriqués et payés, sous le même nom :\n{l}\n\nLes reprendre (gratuit) au lieu de les refaire ?": "Bereits erstellt und bezahlt, unter demselben Namen:\n{l}\n\nWiederverwenden (kostenlos) statt neu erstellen?",
+ "Repris sans repayer : {l}.": "Ohne erneute Zahlung übernommen: {l}."
 }

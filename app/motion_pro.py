@@ -17,6 +17,7 @@ Etapes, chacune facultative et chiffrée avant de payer :
 import json
 import os
 import re
+import time
 import urllib.request
 
 from .langue import _
@@ -373,15 +374,90 @@ def prix(prep, modele_id, params=None, tours=2):
     """Coût indicatif en $ : {dessins, videos, ecrire, relecture, total}."""
     from . import generateurs_video as GV
     m = modele_video(params or {})
-    pv = sum(GV.prix(m, v["duree"], False) for v in prep.get("videos") or []) if m else 0.0
+    deja = prep.get("deja") or {}                          # 1.4.104 : ce qui est repris ne se repaie pas
+    pv = sum(GV.prix(m, v["duree"], False) for v in prep.get("videos") or []
+             if v.get("id") not in deja.get("videos", {})) if m else 0.0
     ecrire = PRIX_ECRIRE.get(modele_id, 0.12) + 0.02 * (len(prep.get("blocs") or []) + len(prep.get("plans") or []))
     relecture = tours * (0.03 + PRIX_ECRIRE.get(modele_id, 0.12) * 0.8)
     g = modele_guide(params or {})
     p3 = sum(GV.prix_guide(g, x["duree"]) + PRIX_SCENE for x in prep.get("plans3d") or []) if g else 0.0
-    out = {"dessins": PRIX_IMAGE * len([i for i in prep.get("images") or [] if not i.get("telle")]), "videos": pv, "plans3d": p3, "ecrire": ecrire,
+    out = {"dessins": PRIX_IMAGE * len([i for i in prep.get("images") or [] if not i.get("telle")
+                                        and i.get("id") not in deja.get("images", {})]), "videos": pv, "plans3d": p3, "ecrire": ecrire,
            "relecture": relecture}
     out["total"] = sum(out.values())
     return out
+
+
+# ------------------------------------------------------------------ 1.4.104 : ce qui est payé n'est jamais perdu
+REPRISE_JOURS = 3
+
+
+def noter_payee(dossier, genre, ident, valeur, description=""):
+    """Chaque dessin, effet ou plan 3D fabriqué est noté aussitôt dans <dossier>/ressources.json : fenêtre fermée, PhilCut
+    arrêté ou planté, la construction suivante le retrouve (ressources_payees)."""
+    import json
+    f = os.path.join(dossier, "ressources.json")
+    try:
+        d = json.load(open(f, encoding="utf-8")) if os.path.exists(f) else {}
+    except (OSError, ValueError):
+        d = {}
+    d.setdefault("description", description)
+    d.setdefault(genre, {})[ident] = valeur
+    tmp = f + ".part"
+    with open(tmp, "w", encoding="utf-8") as g:
+        json.dump(d, g, ensure_ascii=False, indent=1)
+    os.replace(tmp, f)
+
+
+def ressources_payees(prep, jours=REPRISE_JOURS):
+    """{"images": {id: ressource}, "videos": {id: ressource}} : pour chaque dessin, effet ou plan 3D demandé par `prep`, la
+    plus récente fabrication du même nom (fichier encore là, `jours` jours au plus), datée dans « _quand »."""
+    import glob, json
+    from . import motion as M
+    voulu = {"images": {x["id"] for x in prep.get("images") or [] if not x.get("telle")},
+             "videos": {x["id"] for x in (prep.get("videos") or []) + (prep.get("plans3d") or [])}}
+    out = {"images": {}, "videos": {}}
+    limite = time.time() - jours * 86400
+    for rep in sorted(glob.glob(os.path.join(M.dossier(), "ressources", "*")), reverse=True):
+        f = os.path.join(rep, "ressources.json")
+        if not os.path.isdir(rep) or os.path.getmtime(rep) < limite and not (os.path.exists(f) and os.path.getmtime(f) >= limite):
+            continue
+        try:
+            d = json.load(open(f, encoding="utf-8")) if os.path.exists(f) else {}
+        except (OSError, ValueError):
+            d = {}
+        f = f if os.path.exists(f) else rep
+        quand = time.strftime("%d/%m %H:%M", time.localtime(os.path.getmtime(f)))
+        _deviner(d, rep, prep)
+        for g in out:
+            for i, v in (d.get(g) or {}).items():
+                if i in voulu[g] and i not in out[g] and os.path.exists(str(v.get("chemin") or "")):
+                    out[g][i] = dict(v, _quand=quand)
+    return out
+
+
+def _deviner(d, rep, prep):
+    """Dossiers d'avant la 1.4.104 (sans ressources.json) : les fichiers img_<id>.png et vid_<id>.mp4 laissés là suffisent."""
+    from PySide6.QtGui import QImage
+    for x in prep.get("images") or []:
+        ch = os.path.join(rep, f"img_{x['id']}.png")
+        if x["id"] not in d.get("images", {}) and os.path.exists(ch):
+            q = QImage(ch)
+            if not q.isNull():
+                d.setdefault("images", {})[x["id"]] = {"chemin": ch, "largeur": q.width(), "hauteur": q.height(), "en": x.get("en", ""),
+                                                       **{k: x[k] for k in ("fiche", "nom_biblio", "genre_biblio") if k in x}}
+    for x in prep.get("videos") or []:
+        ch = os.path.join(rep, f"vid_{x['id']}.mp4")
+        if x["id"] not in d.get("videos", {}) and os.path.exists(ch):
+            d.setdefault("videos", {})[x["id"]] = {"chemin": ch, "duree": float(x.get("duree") or 5), "en": x.get("en", "")}
+    for x in prep.get("plans3d") or []:
+        ch = os.path.join(rep, f"vid_{x['id']}.mp4")
+        if x["id"] not in d.get("videos", {}) and os.path.exists(ch) and os.path.getsize(ch) > 1000:
+            b = os.path.join(rep, f"brouillon_{x['id']}.mp4")
+            d.setdefault("videos", {})[x["id"]] = {"chemin": ch, "duree": float(x.get("duree") or 5), "role": "plan",
+                                                   "brouillon": b if os.path.exists(b) else "", "refs": list(x.get("refs") or []),
+                                                   "positions": {}, "principal": None, "consigne": "", "modele": "",
+                                                   "en": x.get("en", "")}
 
 
 # ------------------------------------------------------------------ dessins (Gemini, fond vert retiré)

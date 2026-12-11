@@ -6,7 +6,7 @@ import copy
 import os
 import time
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt, QTimer, QUrl
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
                                QScrollArea,
                                QListWidget, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QVBoxLayout, QWidget)
@@ -60,10 +60,31 @@ class DialogueMotionLibre(QDialog):
         self.b_retirer_image.clicked.connect(self.retirer_mon_image)
         hperso.addWidget(self.b_retirer_image)
         hperso.addStretch(1)
+        # 1.4.104 (Philippe, 11/12 23h03 : « le texte, manque bouton améliorer par IA ») : la description reformulée, les noms
+        # gardés ; votre texte et la proposition côte à côte, vous choisissez
+        from .assistant_creation import PRIX_LECTURE
+        self.b_ameliorer = QPushButton(_("✨ Améliorer par l'IA (environ {p} $)", p=_prix(PRIX_LECTURE)))
+        self.b_ameliorer.setToolTip(_("L'IA reformule la description pour qu'elle soit mieux comprise (ordre, gestes, durées), "
+                                      "sans changer le sens ni les noms ; vous comparez avant de la prendre"))
+        self.b_ameliorer.clicked.connect(self.ameliorer_description)
+        ham = QHBoxLayout()
+        ham.addStretch(1)
+        ham.addWidget(self.b_ameliorer)
+        gauche.insertLayout(gauche.indexOf(self.description) + 1, ham)
         gauche.addLayout(hperso)
+        # 1.4.104 (Philippe : « on n'a pas les vignettes ou image qui s'affiche si on survole pour savoir qui est déjà mis ») :
+        # mes images et les personnages de la bibliothèque nommés dans la description, avec leur vignette ; survol : en grand
         self.liste_images = QListWidget()
-        self.liste_images.setFixedHeight(64)
+        self.liste_images.setFixedHeight(84)
+        self.liste_images.setIconSize(QSize(56, 56))
+        self.liste_images.setAccessibleName(_("Images et personnages déjà mis"))
         self.liste_images.itemDoubleClicked.connect(self.changer_role_image)
+        self._biblio_vue = []
+        self._minuteur_biblio = QTimer(self)
+        self._minuteur_biblio.setSingleShot(True)
+        self._minuteur_biblio.setInterval(600)
+        self._minuteur_biblio.timeout.connect(self._montrer_mes_images)
+        self.description.textChanged.connect(self._minuteur_biblio.start)
         gauche.addWidget(self.liste_images)
         self._mes_images = []
         f = QFormLayout()
@@ -651,6 +672,7 @@ class DialogueMotionLibre(QDialog):
             return
         fam, modele = MP.modele(self.params, prep["complexite"], self.pro_modele.currentData())
         tours = self.pro_tours.value()
+        self._proposer_reprise(prep)
         prix = MP.prix(prep, modele, self.params, tours)
         lignes = [prep.get("pourquoi") or "",
                   _("Complexité {c}/3 : écrite par {m}.", c=prep["complexite"], m=MP.nom_modele(modele))]
@@ -708,7 +730,7 @@ class DialogueMotionLibre(QDialog):
             return
 
         def travail(t):
-            res = {"images": {}, "videos": {}, "blocs": {}, "pixel": {}, "plans": {}}
+            res = {"images": {}, "videos": dict(prep.get("plans3d_repris") or {}), "blocs": {}, "pixel": {}, "plans": {}}
             ratees = []
             n = len(prep["images"]) + len(prep["videos"]) + len(prep["blocs"]) + len(prep.get("plans") or [])
             infos = {e["id"]: e for e in MP.catalogue_pixel()}           # 1.3.1 : effets pixel, rien à télécharger
@@ -719,19 +741,30 @@ class DialogueMotionLibre(QDialog):
             for img in prep["images"]:
                 k += 1
                 t.avancer(0.02 + 0.25 * k / max(1, n), _("Dessin « {i} » (Gemini)…", i=img["id"]))
+                if img["id"] in (prep.get("deja") or {}).get("images", {}):     # 1.4.104 : déjà payé, repris
+                    res["images"][img["id"]] = prep["deja"]["images"][img["id"]]
+                    continue
                 try:
                     res["images"][img["id"]] = dict(MP.dessiner(params, img, dossier), en=img["en"],
                                                      **{k: img[k] for k in ("fiche", "nom_biblio", "genre_biblio", "telle")
                                                         if k in img})
+                    MP.noter_payee(dossier, "images", img["id"], res["images"][img["id"]], a.get("description", ""))
                 except Exception as err:      # noqa: BLE001 : sans ce dessin plutôt que sans animation
                     ratees.append(_("dessin « {i} » : {e}", i=img["id"], e=texte_erreur(err)[:120]))
                 if t.arret_demande():
                     return None
             for vid in prep["videos"]:
                 k += 1
+                if vid["id"] in (prep.get("deja") or {}).get("videos", {}):     # 1.4.104 : déjà payé, repris
+                    res["videos"][vid["id"]] = prep["deja"]["videos"][vid["id"]]
+                    continue
                 t.avancer(0.02 + 0.25 * k / max(1, n), _("Effet vidéo « {i} » (une à trois minutes)…", i=vid["id"]))
                 try:
-                    res["videos"][vid["id"]] = dict(MP.filmer(params, vid, dossier, format_, arret=t.arret_demande), en=vid["en"])
+                    res["videos"][vid["id"]] = dict(MP.filmer(params, vid, dossier, format_, arret=t.arret_demande,
+                                                               progression=lambda f, txt="", i=vid["id"]: t.avancer(
+                                                                   t.dernier[0], _("Effet vidéo « {i} » : {t}", i=i, t=txt)
+                                                                   if txt else "")), en=vid["en"])
+                    MP.noter_payee(dossier, "videos", vid["id"], res["videos"][vid["id"]], a.get("description", ""))
                 except Exception as err:      # noqa: BLE001
                     ratees.append(_("effet « {i} » : {e}", i=vid["id"], e=texte_erreur(err)[:120]))
                 if t.arret_demande():
@@ -758,6 +791,36 @@ class DialogueMotionLibre(QDialog):
             return self._relire(t, b, params, params_m, self.pro_tours.value())
         self._lancer(travail, _("Motion design IA : fabrication"), self._fin_ia)
 
+    # ------------------------------------------------------------------ 1.4.104 : ce qui est déjà payé est repris
+    def _proposer_reprise(self, prep, choix=None):
+        """Philippe, 11/12 23h20 : « 20 minutes pour faire mais j'ai fermé la fenêtre et reprendre ne m'a pas retrouvé ce qui
+        est fait ». Dessins, effets et plans 3D déjà fabriqués (3 jours au plus) sous le même nom : proposés, gratuits ; ils
+        sortent du prix et ne sont pas refaits."""
+        from . import motion_pro as MP
+        trouve = MP.ressources_payees(prep)
+        if not any(trouve.values()):
+            return {}
+        lignes = [f"• {i} ({v.get('_quand', '')})" for g in ("images", "videos") for i, v in trouve[g].items()]
+        if choix is None:
+            choix = getattr(self, "_test_reprise", None)
+        if choix is None and getattr(self, "_test_oui", False):          # essais : jamais de question imprévue
+            choix = False
+        if choix is None:
+            choix = QMessageBox.question(
+                self, self.windowTitle(),
+                _("Déjà fabriqués et payés, sous le même nom :\n{l}\n\nLes reprendre (gratuit) au lieu de les refaire ?",
+                  l="\n".join(lignes))) == QMessageBox.Yes
+        if not choix:
+            return {}
+        prep["deja"] = trouve
+        ids3d = [x["id"] for x in prep.get("plans3d") or [] if x["id"] in trouve["videos"]]
+        prep["plans3d_repris"] = {i: trouve["videos"][i] for i in ids3d}
+        prep["plans3d"] = [x for x in prep.get("plans3d") or [] if x["id"] not in ids3d]
+        prep["images_reprises"] = [x for x in prep["images"] if x["id"] in trouve["images"]]
+        prep["videos_reprises"] = [x for x in prep["videos"] if x["id"] in trouve["videos"]]
+        self.etat.setText(_("Repris sans repayer : {l}.", l=", ".join(list(trouve["images"]) + list(trouve["videos"]))))
+        return trouve
+
     # ------------------------------------------------------------------ 1.4.88 : plan 3D guidé, en deux temps
     def _deux_temps(self, a, prep, params, params_m, dossier, format_, modele):
         """1er temps : dessins, Blender si besoin, scène et brouillon ; on regarde et corrige le brouillon ; 2e temps : le plan
@@ -765,7 +828,7 @@ class DialogueMotionLibre(QDialog):
         from . import blender, motion_pro as MP
 
         def temps1(t):
-            res = {"images": {}, "videos": {}, "blocs": {}, "pixel": {}, "plans": {}}
+            res = {"images": {}, "videos": dict(prep.get("plans3d_repris") or {}), "blocs": {}, "pixel": {}, "plans": {}}
             ratees = []
             infos = {e["id"]: e for e in MP.catalogue_pixel()}
             for i in prep.get("pixel") or []:
@@ -773,10 +836,14 @@ class DialogueMotionLibre(QDialog):
                     res["pixel"][i] = infos[i]
             for k, img in enumerate(prep["images"]):
                 t.avancer(0.02 + 0.3 * k / max(1, len(prep["images"])), _("Dessin « {i} » (Gemini)…", i=img["id"]))
+                if img["id"] in (prep.get("deja") or {}).get("images", {}):     # 1.4.104 : déjà payé, repris
+                    res["images"][img["id"]] = prep["deja"]["images"][img["id"]]
+                    continue
                 try:
                     res["images"][img["id"]] = dict(MP.dessiner(params, img, dossier), en=img["en"],
                                                      **{k: img[k] for k in ("fiche", "nom_biblio", "genre_biblio", "telle")
                                                         if k in img})
+                    MP.noter_payee(dossier, "images", img["id"], res["images"][img["id"]], a.get("description", ""))
                 except Exception as err:      # noqa: BLE001
                     ratees.append(_("dessin « {i} » : {e}", i=img["id"], e=texte_erreur(err)[:120]))
                 if t.arret_demande():
@@ -813,16 +880,28 @@ class DialogueMotionLibre(QDialog):
             for k, plan in enumerate(prep["plans3d"]):
                 t.avancer(0.02, _("Plan 3D « {i} » : le modèle vidéo suit le brouillon (une à cinq minutes)…", i=plan["id"]))
                 try:
-                    res["videos"][plan["id"]] = dict(MP.filmer_plan3d(params, plan, brouillons[plan["id"]], res["images"], dossier,
-                                                                      format_, arret=t.arret_demande), en=plan["en"])
+                    # 1.4.104 : la progression du modèle vidéo est transmise (la barre restait à 2 %)
+                    res["videos"][plan["id"]] = dict(MP.filmer_plan3d(
+                        params, plan, brouillons[plan["id"]], res["images"], dossier, format_,
+                        lambda f, txt="", i=plan["id"]: t.avancer(0.02 + 0.25 * f, _("Plan 3D « {i} » : {t}", i=i, t=txt)
+                                                                  if txt else ""),
+                        arret=t.arret_demande), en=plan["en"])
+                    MP.noter_payee(dossier, "videos", plan["id"], res["videos"][plan["id"]], a.get("description", ""))
                 except Exception as err:      # noqa: BLE001 : sans ce plan, l'IA le fera en dessins
                     ratees.append(_("plan 3D « {i} » : {e}", i=plan["id"], e=texte_erreur(err)[:160]))
                 if t.arret_demande():
                     return None
             for vid in prep["videos"]:
+                if vid["id"] in (prep.get("deja") or {}).get("videos", {}):
+                    res["videos"][vid["id"]] = prep["deja"]["videos"][vid["id"]]
+                    continue
                 t.avancer(0.12, _("Effet vidéo « {i} » (une à trois minutes)…", i=vid["id"]))
                 try:
-                    res["videos"][vid["id"]] = dict(MP.filmer(params, vid, dossier, format_, arret=t.arret_demande), en=vid["en"])
+                    res["videos"][vid["id"]] = dict(MP.filmer(params, vid, dossier, format_, arret=t.arret_demande,
+                                                               progression=lambda f, txt="", i=vid["id"]: t.avancer(
+                                                                   t.dernier[0], _("Effet vidéo « {i} » : {t}", i=i, t=txt)
+                                                                   if txt else "")), en=vid["en"])
+                    MP.noter_payee(dossier, "videos", vid["id"], res["videos"][vid["id"]], a.get("description", ""))
                 except Exception as err:      # noqa: BLE001
                     ratees.append(_("effet « {i} » : {e}", i=vid["id"], e=texte_erreur(err)[:120]))
                 if t.arret_demande():
@@ -1074,12 +1153,59 @@ class DialogueMotionLibre(QDialog):
 
     # ------------------------------------------------------------------ 1.4.93 : mes images
     def _montrer_mes_images(self):
+        """Mes images d'abord (même ordre que _mes_images), puis les personnages et objets de la bibliothèque nommés dans la
+        description : vignette, et l'image en grand au survol."""
+        from . import motion_pro as MP
+        from PySide6.QtWidgets import QListWidgetItem
+        from PySide6.QtGui import QIcon, QPixmap
+        from html import escape
+        try:
+            self._biblio_vue = MP.bibliotheque_citee(self.params, self.description.toPlainText())
+        except Exception:      # noqa: BLE001 : la liste ne doit jamais empêcher d'écrire
+            self._biblio_vue = []
         self.liste_images.clear()
-        for m in self._mes_images:
-            roles = {"telle": _("telle quelle"), "modele": _("modèle à redessiner")}
-            self.liste_images.addItem(f"{m['id']}  —  {roles.get(m['role'], m['role'])}")
-        self.liste_images.setVisible(bool(self._mes_images))
-        self.b_retirer_image.setVisible(bool(self._mes_images))
+        roles = {"telle": _("telle quelle"), "modele": _("modèle à redessiner")}
+        lignes = [(m["id"], roles.get(m["role"], m["role"]), m.get("chemin")) for m in self._mes_images]
+        lignes += [(b["nom"], _("ma bibliothèque : dessiné d'après sa fiche"), b.get("fiche")) for b in self._biblio_vue]
+        for nom, role, chemin in lignes:
+            it = QListWidgetItem(f"{nom}  —  {role}")
+            if chemin and os.path.exists(chemin):
+                pix = QPixmap(chemin)
+                if not pix.isNull():
+                    it.setIcon(QIcon(pix.scaled(112, 112, Qt.KeepAspectRatio, Qt.SmoothTransformation)))
+                it.setToolTip(f"<b>{escape(nom)}</b><br>{escape(role)}<br><img src=\"{escape(QUrl.fromLocalFile(chemin).toString())}\" "
+                              f"width=\"240\">")
+            self.liste_images.addItem(it)
+        self.liste_images.setVisible(bool(lignes))
+        self.b_retirer_image.setVisible(bool(lignes))
+
+    def ameliorer_description(self):
+        from . import assistant_idee as I, motion_pro as MP
+        from .cartes_assistant import choisir_proposition
+        texte = self.description.toPlainText()
+        if len(texte.strip()) < 3:
+            self.etat.setText(_("Ecrivez d'abord quelques mots."))
+            return None
+        self._montrer_mes_images()                         # la liste à jour (le minuteur n'a peut-être pas encore tourné)
+        noms = [m["id"] for m in self._mes_images] + [b["nom"] for b in self._biblio_vue]
+        ctx = ("Noms à garder mot pour mot (images et personnages déjà fournis) : " + ", ".join(noms) + ". ") if noms else ""
+        ctx += ("C'est une animation de motion design : garde l'ordre des moments, rends chaque mouvement concret (d'où à où, "
+                "vitesse, durée approximative), une phrase par moment.")
+
+        def fin(r, e):
+            if e or not r:
+                self.etat.setText(_("L'IA n'a pas pu améliorer le texte : {e}", e=str(e or "")[:160]))
+                return
+            neuf, pourquoi = r
+            choisi = self._test_choix if hasattr(self, "_test_choix") else choisir_proposition(self, texte, neuf, pourquoi)
+            if choisi is not None:
+                self.description.setPlainText(choisi)
+                self.etat.setText("✓ " + _("Texte amélioré."))
+            else:
+                self.etat.setText(_("Votre texte est gardé."))
+        self._lancer(lambda _t: I.ameliorer_texte(self.params, texte, "la description d'une animation de motion design", ctx),
+                     _("L'IA améliore le texte"), fin)
+        return True
 
     def _role_demande(self, nom, actuel="telle", avec_style=False):
         from PySide6.QtWidgets import QInputDialog
@@ -1127,6 +1253,13 @@ class DialogueMotionLibre(QDialog):
         if 0 <= i < len(self._mes_images):
             del self._mes_images[i]
             self._montrer_mes_images()
+        elif 0 <= i - len(self._mes_images) < len(self._biblio_vue):      # un personnage : son nom sort de la description
+            import re
+            nom = self._biblio_vue[i - len(self._mes_images)]["nom"]
+            texte = re.sub(r"\s*\b" + re.escape(nom) + r"\b", "", self.description.toPlainText(), flags=re.IGNORECASE)
+            self.description.setPlainText(texte.strip())
+            self._montrer_mes_images()
+            self.etat.setText(_("« {n} » retiré de la description.", n=nom))
 
     def changer_role_image(self, item=None):
         i = self.liste_images.currentRow()

@@ -46,6 +46,54 @@ def noter_version(version):
         pass
 
 
+
+# ------------------------------------------------------------------ 1.4.104 : appels IA dans le journal
+_IA = {"fal.run": "fal.ai", "fal.ai": "fal.ai", "fal.media": "fal.ai", "x.ai": "xAI", "googleapis.com": "Google",
+       "higgsfield.ai": "Higgsfield", "heygen.com": "HeyGen", "anthropic.com": "Claude", "modal.run": "Modal",
+       "openai.com": "OpenAI", "elevenlabs.io": "ElevenLabs", "replicate.com": "Replicate"}
+_derniers = {}
+
+
+def source_ia(url):
+    """Le fournisseur d'IA d'une adresse (None si ce n'est pas une IA : pCloud, Drive… ont leur propre journal)."""
+    from urllib.parse import urlsplit
+    hote = (urlsplit(url).hostname or "").lower()
+    return next((nom for dom, nom in _IA.items() if hote == dom or hote.endswith("." + dom)), None)
+
+
+def installer_suivi_http():
+    """1.4.104 (Philippe, 11/12 23h03 : un plan 3D « à 10 minutes et rien », et le journal ne montrait que pCloud) : chaque
+    appel à une IA est noté (méthode, adresse sans paramètres, réponse, durée). Les attentes répétées (état d'une file) ne
+    sont notées qu'une fois par minute. Aucun contenu, aucune clef : seulement l'adresse sans « ? »."""
+    import urllib.request
+    if getattr(urllib.request.urlopen, "_suivi", False):
+        return
+    origine = urllib.request.urlopen
+
+    def suivi(url, *a, **k):
+        adresse = url.full_url if hasattr(url, "full_url") else str(url)
+        src = source_ia(adresse)
+        if not src:
+            return origine(url, *a, **k)
+        methode = url.get_method() if hasattr(url, "get_method") else "GET"
+        court = adresse.split("?", 1)[0]
+        attente = court.endswith("/status")
+        maintenant = time.time()
+        noter = not attente or maintenant - _derniers.get(court, 0) > 60
+        debut = maintenant
+        try:
+            r = origine(url, *a, **k)
+        except Exception as e:
+            code = getattr(e, "code", None)
+            ecrire(src, f"→ {methode} {court}  ✗ {code or type(e).__name__} {str(e)[:160]}")
+            raise
+        if noter:
+            _derniers[court] = maintenant
+            ecrire(src, f"→ {methode} {court}  ← {getattr(r, 'status', '?')} ({time.time() - debut:.1f} s)")
+        return r
+    suivi._suivi = True
+    urllib.request.urlopen = suivi
+
 # ------------------------------------------------------------------ plantages et erreurs (0.9.50)
 _fichier_plantage = None
 

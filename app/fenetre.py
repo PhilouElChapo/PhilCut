@@ -177,6 +177,8 @@ class Fenetre(QMainWindow):
         QTimer.singleShot(1200, self.proposer_recuperation)
         from .journal import noter_version
         noter_version(VERSION)
+        from .journal import installer_suivi_http
+        installer_suivi_http()
 
     # ---------------------------------------------------------------- menus
     def _menus(self):

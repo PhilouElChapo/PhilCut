@@ -4,7 +4,16 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.103 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.104 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.104 (retours de Philippe sur l'animation Phimax)
+- Motion design IA : la fabrication du plan 3D montre ou elle en est : « fal.ai : en file d'attente, position 3 (4 min 10 s) », puis « calcul en cours » ; la barre ne reste plus a 2 %. Pareil pour les effets video.
+- Journal des echanges : chaque appel a une IA (fal.ai, Google, xAI, Higgsfield, HeyGen, Claude, Modal…) y est note, adresse sans clef, reponse et duree.
+- « ✨ Ameliorer par l'IA » sous la description : la description reformulee (ordre des moments, gestes, durees), noms des images et des personnages gardes ; votre texte et la proposition cote a cote.
+- Les images et les personnages de la bibliotheque deja mis s'affichent avec leur vignette ; au survol, l'image en grand. « Retirer » sur un personnage retire son nom de la description.
+- Rien de paye n'est perdu : chaque dessin, effet video et plan 3D est note des qu'il est fabrique. Fenetre fermee ou PhilCut arrete, la construction suivante propose de les reprendre gratuitement (3 jours au plus, meme nom), y compris les fichiers laisses par les versions d'avant ; ils sortent du prix annonce.
+- « Plan 3D par » : Gemini Omni 1.2 Flash, d'apres les dessins et le deroule (environ 0,07 $/s, compte sur 10 s). La retouche d'une video envoyee n'est pas ouverte en Europe chez Google : Omni ne suit pas le brouillon gris, Kling O3 reste le plus fidele.
+
 
 ### 1.4.103 (Atelier son facon Audacity, socle de PhilMusic)
 - Choisir un passage a tout zoom : glisser jusqu'au bord fait defiler l'onde, Maj + clic etend le passage, debut et fin se tapent ou se posent a la tete de lecture ([ et ]), « Tout » (Ctrl+A), « Voir le passage ».

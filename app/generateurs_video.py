@@ -940,7 +940,16 @@ def demande_fal(cle, point, corps, progression=None, arret=lambda: False, attent
             progression and progression(min(0.9, (time.time() - debut) / attente), _("Réseau lent : nouvelle tentative…"))
             continue
         etat = (st.get("status") or "").upper()
-        progression and progression(min(0.9, (time.time() - debut) / attente))
+        # 1.4.104 (Philippe, 11/12 : « suis à 10 minutes et rien ») : où en est la demande, en clair, et depuis combien de temps
+        ecoule = int(time.time() - debut)
+        if etat == "IN_QUEUE":
+            pos = st.get("queue_position")
+            texte = (_("fal.ai : en file d'attente, position {p} ({m} min {s:02d} s)…", p=pos, m=ecoule // 60, s=ecoule % 60)
+                     if pos is not None else
+                     _("fal.ai : en file d'attente ({m} min {s:02d} s)…", m=ecoule // 60, s=ecoule % 60))
+        else:
+            texte = _("fal.ai : calcul en cours ({m} min {s:02d} s ; abandon à 25 min)…", m=ecoule // 60, s=ecoule % 60)
+        progression and progression(min(0.9, (time.time() - debut) / attente), texte)
         if etat == "COMPLETED":
             break
         if etat in ("FAILED", "ERROR", "CANCELLED"):
@@ -1108,6 +1117,12 @@ GUIDES = [
      "modele": "fal-ai/kling-video/o3/pro/video-to-video/reference", "prix_s": 0.224, "durees": list(range(3, 16)),
      "max_images": 4, "formats": ["16:9", "9:16", "1:1"],
      "note": _("le plus fidèle : la caméra du brouillon, l'aspect des images ; prix indicatif")},
+    # 1.4.104 (Philippe, 11/12 23h03 : « regarde Gemini ») : Omni 1.2 Flash. La retouche d'une vidéo envoyée n'est pas ouverte
+    # dans l'UE, en Suisse ni au Royaume-Uni (doc Google) : Omni reçoit les dessins et le déroulé tiré du brouillon, pas le brouillon
+    {"id": "omni-guide", "fournisseur": "google", "nom": "Gemini Omni 1.2 Flash : d'après les images et le déroulé (Google)",
+     "modele": "gemini-omni-1.2-flash", "repli": "gemini-omni-1.1-flash", "prix_s": 0.07, "duree_auto": True,
+     "durees": list(range(3, 16)), "max_images": 4, "formats": ["16:9", "9:16"], "sans_video": True,
+     "note": _("ouvert en Europe ; suit les dessins et le déroulé, moins fidèle aux mouvements de caméra")},
     {"id": "grok-guide", "fournisseur": "xai", "nom": "Grok : rend le brouillon réel (xAI)", "prix_s": PRIX_RETOUCHE_S,
      "durees": list(range(1, 16)), "max_images": 0,
      "note": _("moins cher ; sans image de référence, l'aspect tient par la consigne seulement")},
@@ -1126,7 +1141,11 @@ def guide(ident, params=None):
 
 
 def prix_guide(m, duree):
-    return round(float(m.get("prix_s") or 0) * max(1.0, float(duree)), 2)
+    """Omni choisit lui-même la durée : compté sur 10 s au moins, pour ne jamais annoncer moins que le vrai prix."""
+    d = max(1.0, float(duree))
+    if m.get("duree_auto"):
+        d = max(d, 10.0)
+    return round(float(m.get("prix_s") or 0) * d, 2)
 
 
 def generer_guide(params, ident, brouillon, images, consigne, sortie, duree, format_="16:9", progression=None,
@@ -1141,6 +1160,21 @@ def generer_guide(params, ident, brouillon, images, consigne, sortie, duree, for
                                  f=FOURNISSEURS[m["fournisseur"]]["nom"]))
     if m["fournisseur"] == "xai":
         return retoucher_xai(params, brouillon, consigne, sortie, progression, arret)
+    if m["fournisseur"] == "google":
+        from .fabrique import generer_omni
+        refs = [i for i in (images or []) if i and os.path.exists(i)][: int(m.get("max_images", 4))]
+        texte = re.sub(r"@Video1\b", "the shot", consigne) + ("\n\nThe attached images show how the subjects must look (same design, colours and style)."
+                            if refs else "")
+        try:
+            return generer_omni(cle, texte, sortie, m["modele"], duree, format_, refs or None, "720p",
+                                progression_souple(progression), arret)
+        except InterruptedError:
+            raise
+        except Exception as e:                    # noqa: BLE001 : 1.2 pas encore ouverte à cette clef : la 1.1
+            if m.get("repli") and any(x in str(e) for x in ("404", "NOT_FOUND", "not found", "not supported")):
+                return generer_omni(cle, texte, sortie, m["repli"], duree, format_, refs or None, "720p",
+                                    progression_souple(progression), arret)
+            raise
     av = progression_souple(progression)
     av and av(0.02, _("Envoi du brouillon à fal.ai…"))
     corps = {"prompt": consigne, "video_url": televerser(cle, brouillon), "keep_audio": False,

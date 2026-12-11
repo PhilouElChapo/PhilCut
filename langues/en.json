@@ -12126,5 +12126,19 @@
  "Voir le passage": "Show the passage",
  "Voix de robot": "Robot voice",
  "fin": "end",
- "« {r} » ajouté. « Ecouter le résultat » pour l'entendre.": "“{r}” added. “Listen to the result” to hear it."
+ "« {r} » ajouté. « Ecouter le résultat » pour l'entendre.": "“{r}” added. “Listen to the result” to hear it.",
+ "Effet vidéo « {i} » : {t}": "Video effect “{i}”: {t}",
+ "Images et personnages déjà mis": "Images and characters already added",
+ "L'IA n'a pas pu améliorer le texte : {e}": "The AI could not improve the text: {e}",
+ "L'IA reformule la description pour qu'elle soit mieux comprise (ordre, gestes, durées), sans changer le sens ni les noms ; vous comparez avant de la prendre": "The AI rewords the description so it is better understood (order, gestures, timings) without changing its meaning or names; you compare before taking it",
+ "Plan 3D « {i} » : {t}": "3D shot “{i}”: {t}",
+ "fal.ai : calcul en cours ({m} min {s:02d} s ; abandon à 25 min)…": "fal.ai: generating ({m} min {s:02d} s; gives up at 25 min)…",
+ "fal.ai : en file d'attente ({m} min {s:02d} s)…": "fal.ai: queued ({m} min {s:02d} s)…",
+ "fal.ai : en file d'attente, position {p} ({m} min {s:02d} s)…": "fal.ai: queued, position {p} ({m} min {s:02d} s)…",
+ "ma bibliothèque : dessiné d'après sa fiche": "my library: drawn from its sheet",
+ "ouvert en Europe ; suit les dessins et le déroulé, moins fidèle aux mouvements de caméra": "available in Europe; follows the drawings and the timeline, less faithful to camera moves",
+ "« {n} » retiré de la description.": "“{n}” removed from the description.",
+ "✨ Améliorer par l'IA (environ {p} $)": "✨ Improve with AI (about ${p})",
+ "Déjà fabriqués et payés, sous le même nom :\n{l}\n\nLes reprendre (gratuit) au lieu de les refaire ?": "Already made and paid for, under the same name:\n{l}\n\nReuse them (free) instead of making them again?",
+ "Repris sans repayer : {l}.": "Reused without paying again: {l}."
 }
