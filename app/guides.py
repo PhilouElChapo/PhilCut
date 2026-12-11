@@ -99,6 +99,28 @@ def _guides_integres():
                          "(gratuit), puis propose, prix affiché : refaire le plan avec l'image de départ imposée, ou tout ce "
                          "passage en 3D.")},
          ]},
+        {"id": "mes_creations_animation", "etat": "ok",                                                   # 1.4.94
+         "titre": _("Mettre mes propres personnages (pilotes, directrice…) et mes images (logo) dans une animation"),
+         "mots": "personnage pilote cartoon directrice secretaire bibliotheque fiche logo livree image photo integrer animation "
+                 "motion design creer dessin",
+         "intro": _("Un personnage créé une fois dans la bibliothèque sert partout (animation, pantin, plan 3D) avec le même "
+                    "visage ; une image à vous (logo, livrée, photo d'objet) se pose telle quelle ou se redessine au style."),
+         "etapes": [
+             {"texte": _("Créez le personnage : Fabrique IA › Ma bibliothèque de créations › Nouveau… › Personnage ; nom (ex. "
+                         "Maxime) et description (« pilote cartoon, moustache, chemise blanche à épaulettes… »). Avec des photos : "
+                         "« Ajouter des photos… » et Création « Inspiré de photos ». Puis « Faire sa fiche (Gemini)… », environ 0,04 $."),
+              "montrer": {"menu": [_("Fabrique IA"), _("Ma bibliothèque de créations (personnages, lieux, voix, styles…)…")]}},
+             {"texte": _("Ouvrez le motion design : Fabrique IA › Animation (motion design) › « Motion design IA (look pro) »."),
+              "montrer": {"menu": [_("Fabrique IA"), _("Animation (motion design)"),
+                                   _("Motion design IA (look pro) : décrivez-la, l'IA la construit…")]},
+              "fait": "fenetre:DialogueMotionLibre"},
+             {"texte": _("Ecrivez la description en nommant vos personnages (« … puis Maxime et Paul saluent face à la caméra »), "
+                         "ou « + Personnage de ma bibliothèque… » qui écrit le nom pour vous.")},
+             {"texte": _("Vos images : « + Mon image… », rôle « telle quelle » (logo posé sans retouche, gratuit) ou « modèle à "
+                         "redessiner » (au style de l'animation). Ecrivez son nom dans la description pour dire où elle va.")},
+             {"texte": _("« Construire » : le récapitulatif dit qui est dessiné d'après sa fiche et quelles images sont posées "
+                         "telles quelles, avec le prix, avant de payer.")},
+         ]},
         {"id": "goodies_vignette", "etat": "ok",                                                          # 1.4.89
          "titre": _("Poser dans le film un titre, une liste qui se coche, une flèche, au style de mes vignettes"),
          "mots": "goodies vignette style titre deux couleurs rebond liste cases cochent cocher flèche trace medaillon pinceau "
@@ -208,6 +230,25 @@ def _guides_integres():
              {"texte": _("Onglet Objets : « Détacher en objet » ou ajoutez-en un, puis « Tourner en 3D… » : choisissez « Ce poste "
                          "(TripoSR, gratuit) » ou le cloud, tournez-le à la souris, puis « Harmoniser » accorde sa lumière au décor.")},
              {"texte": _("« Avant / après » en bas pour comparer ; « Revenir d'une étape » annule la dernière retouche.")},
+         ]},
+        {"id": "zone_seule_et_style", "etat": "ok",                                                       # 1.4.95
+         "titre": _("Changer un seul objet d'une photo (le reste intact), ou redessiner une partie en cartoon"),
+         "mots": "changer remplacer un seul objet zone seulement reste intact canette coca pepsi nano banana cartoon manga "
+                 "aquarelle style partie photo visage profil fond transparent redessiner",
+         "intro": _("Dans l'Atelier image, vous entourez la zone ; Nano Banana 3 (ou Gemini, Grok) ne change qu'elle, et PhilCut "
+                    "recolle l'image d'origine tout autour : rien d'autre ne bouge. Ou la zone est redessinée seule dans un "
+                    "style (cartoon, manga, aquarelle…), fond transparent. Environ 0,04 $, prix demandé avant."),
+         "etapes": [
+             {"texte": _("Clic droit sur une photo de la timeline › « Retoucher l'image (effacer, ajouter, lumière)… » (pour une "
+                         "vidéo : arrêtez-vous sur l'image, bouton « Atelier image » de la barre de la timeline).")},
+             {"texte": _("Choisissez la zone : un clic sur l'objet (la canette), le lasso ou le pinceau. IA cloud : « Nano Banana 3 ».")},
+             {"texte": _("Changer l'objet : « Par une phrase » (« remplace par une canette de Pepsi »), case « Hors de la zone, "
+                         "garder l'image d'origine » cochée, puis « Retoucher en cloud ».")},
+             {"texte": _("Ou le redessiner : « Redessiner la zone dans un style », choisissez le style, écrivez vos précisions "
+                         "(« vu de profil »), « Fond transparent », puis « Redessiner » : il arrive comme un objet à placer ou à "
+                         "enregistrer.")},
+             {"texte": _("Pour une animation : dans le motion design, « + Mon image… » › « Une partie de l'image, redessinée dans "
+                         "un style » fait la même chose sans passer par l'Atelier.")},
          ]},
         {"id": "objet_qui_bouge", "etat": "ok",
          "titre": _("Flouter, éclairer ou effacer un objet ou une personne qui bouge ; refaire la mise au point"),

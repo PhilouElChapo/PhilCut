@@ -4,7 +4,20 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.93 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.95 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.95 (une zone changee, le reste intact ; une partie de photo dans un style)
+- Atelier image : nouveau moteur « Nano Banana 3 » (Google, decembre 2026), avec la clef Gemini ou la clef fal (la, avec le vrai masque). Il change un seul objet sans toucher au reste.
+- Garantie quel que soit le moteur : case « Hors de la zone, garder l'image d'origine » (cochee) ; PhilCut recolle l'image d'origine autour de la zone, bords adoucis. Exemple : seule la canette de Coca devient du Pepsi.
+- « Redessiner la zone dans un style » : Cartoon, Dessin anime 3D, Manga, Aquarelle, Realiste, Ma charte, ou « Autre » ecrit a cote ; des precisions libres (« vu de profil ») ; fond transparent. Le resultat arrive comme un objet a placer ou a enregistrer, sans passer par la bibliotheque.
+- Motion design IA : « + Mon image… » propose aussi « Une partie de l'image, redessinee dans un style » : glisser un rectangle ou cliquer le sujet pour le detourer, choisir le style, « Redessiner », « Utiliser ».
+- Nouveau guide : « Changer un seul objet d'une photo (le reste intact), ou redessiner une partie en cartoon ».
+
+### 1.4.94 (l'aide qui agit, pas a pas)
+- Aide › « Demander a l'aide » : la reponse devient un pas a pas. Pour chaque etape : « Montrez-moi » (le menu s'ouvre, ou l'element de la fenetre clignote), « Faites-le pour moi » (l'aide ouvre, clique, coche, remplit la description, choisit dans une liste), « Tout faire » (elle enchaine et s'arrete quand c'est a vous : un fichier a choisir, un resultat a regarder). Si vous faites l'etape vous-meme, elle passe seule a la suivante.
+- L'aide voit maintenant les boutons, cases, champs et listes des fenetres ouvertes (leurs textes exacts) : elle peut guider a l'interieur d'une fenetre, pas seulement dans les menus.
+- Toute depense reste demandee par la fenetre elle-meme, prix affiche : l'aide clique comme vous.
+- Nouveau guide : « Mettre mes propres personnages (pilotes, directrice…) et mes images (logo) dans une animation ».
 
 ### 1.4.93 (motion design IA : mes images, choix des IA video)
 - « + Mon image… » : un logo, une livree, la photo d'un objet. Pour chacune, son role : « telle quelle » (posee sans retouche, gratuit) ou « modele a redessiner » (redessinee au style de l'animation, memes formes, couleurs et marquages ; environ 0,04 $). Double-clic : change le role. Ecrire son nom dans la description dit ou elle sert. Gardees avec les modeles d'animation.

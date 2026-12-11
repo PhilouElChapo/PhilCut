@@ -417,9 +417,13 @@ def modeles_image_gemini(clef):
         ids = []
 
     def rang(i):
+        nb = re.search(r"nano-banana-(\d+(?:\.\d+)?)", i)       # 1.4.95 : « gemini-nano-banana-3 » (8 déc. 2026) passe devant
+        if nb:
+            return (True, 10.0 + float(nb.group(1)), True)
         m = re.search(r"gemini-(\d+(?:\.\d+)?)", i)
         return ("preview" not in i and "exp" not in i, float(m.group(1)) if m else 0, "pro" not in i)
-    img = sorted([i for i in ids if i.startswith("gemini") and "image" in i and "imagen" not in i], key=rang, reverse=True)
+    img = sorted([i for i in ids if i.startswith("gemini") and ("image" in i or "nano-banana" in i) and "imagen" not in i],
+                 key=rang, reverse=True)
     _modeles_trouves["gemini_image"] = img or ["gemini-2.5-flash-image", "gemini-2.5-flash-image-preview"]
     return _modeles_trouves["gemini_image"]
 
@@ -711,7 +715,7 @@ def generer_image_refs_grok(params, consigne, images, delai=240, format_=None, l
 MODELE_IMAGE_GROK = "grok-imagine-image-2.0"
 
 
-def retoucher_image(params, png, consigne, zones_png=None, delai=240):
+def retoucher_image(params, png, consigne, zones_png=None, delai=240, modeles=None):
     """Envoie l'image (PNG) et la consigne a Gemini, qui renvoie l'image modifiee (octets PNG ou JPEG).
     zones_png : la meme image avec les zones entourees et numerotees (la consigne dit quoi faire de chacune).
     Claude ne sait pas produire d'image : seul Gemini est utilise ici."""
@@ -727,7 +731,7 @@ def retoucher_image(params, png, consigne, zones_png=None, delai=240):
     from .journal import ecrire
     derniere = None
     rapporter(_("Recherche des modèles d'image proposés par votre clef Gemini..."))
-    liste = modeles_image_gemini(clef)[:4]
+    liste = list(modeles or []) + [m for m in modeles_image_gemini(clef)[:4] if m not in (modeles or [])]
     rapporter(_("Modèles à essayer, dans l'ordre : {l}", l=", ".join(liste)))
     poids = len(png) + len(zones_png or b"")
     refus = []

@@ -441,10 +441,16 @@ class DialogueAtelierImage(QDialog):
         b_vider.clicked.connect(lambda: self.toile.vider_masque())
         col.addWidget(b_vider)
         self.moteur = QComboBox()
+        a_gemini = bool((self.params.get("clef_gemini") or "").strip())
+        a_fal = bool((self.params.get("clef_fal") or "").strip())
+        if a_gemini or a_fal:                                  # 1.4.95 : une zone retouchée, le reste intact
+            self.moteur.addItem("Nano Banana 3", "nano3")
+            self.moteur.setItemData(0, _("Google, décembre 2026 : retouche un seul objet sans toucher au reste ; fond transparent "
+                                         "(clef fal, avec le vrai masque, ou clef Gemini)"), Qt.ToolTipRole)
         self.moteur.addItem("Gemini", "gemini")
         self.moteur.addItem("Grok", "grok")
-        if not (self.params.get("clef_gemini") or "").strip() and (self.params.get("clef_xai") or "").strip():
-            self.moteur.setCurrentIndex(1)
+        if not a_gemini and not a_fal and (self.params.get("clef_xai") or "").strip():
+            self.moteur.setCurrentIndex(self.moteur.findData("grok"))
         hm = QHBoxLayout()
         hm.addWidget(QLabel(_("IA cloud")))
         hm.addWidget(self.moteur, 1)
@@ -511,6 +517,32 @@ class DialogueAtelierImage(QDialog):
         b_ph = QPushButton(_("Retoucher en cloud (environ {p} $)", p=prix))
         b_ph.clicked.connect(self.retoucher_phrase)
         ve.addWidget(b_ph)
+        self.garder_reste = QCheckBox(_("Hors de la zone, garder l'image d'origine (rien d'autre ne change)"))
+        self.garder_reste.setChecked(True)
+        self.garder_reste.setToolTip(_("PhilCut recolle l'image d'origine autour de la zone, bords adoucis : seule la zone choisie "
+                                       "change, quel que soit le modèle. Décochez si l'ombre ou le reflet autour doit changer aussi."))
+        ve.addWidget(self.garder_reste)
+        ve.addSpacing(6)                                   # 1.4.95 : la zone redessinée dans un style, seule
+        ve.addWidget(QLabel("<b>" + _("Redessiner la zone dans un style") + "</b>"))
+        hs = QHBoxLayout()
+        self.c_style = QComboBox()
+        for k, lib, _d in AI.STYLES:
+            self.c_style.addItem(lib, k)
+        self.c_style.setAccessibleName(_("Style du rendu"))
+        hs.addWidget(self.c_style)
+        self.style_libre = QLineEdit()
+        self.style_libre.setAccessibleName(_("Précisions du style"))
+        self.style_libre.setPlaceholderText(_("ex. : vu de profil, couleurs pastel"))
+        hs.addWidget(self.style_libre, 1)
+        ve.addLayout(hs)
+        self.style_transparent = QCheckBox(_("Fond transparent"))
+        self.style_transparent.setChecked(True)
+        ve.addWidget(self.style_transparent)
+        b_st = QPushButton(_("Redessiner (environ {p} $)", p=prix))
+        b_st.setToolTip(_("La zone choisie (ou toute l'image) redessinée seule dans ce style ; elle arrive comme un objet à placer, "
+                          "à enregistrer, ou à garder dans la bibliothèque si vous le voulez"))
+        b_st.clicked.connect(self.styliser_zone)
+        ve.addWidget(b_st)
         ve.addSpacing(6)                                   # 1.4.85 : agrandir le cadre, les bords inventés par l'IA
         ve.addWidget(QLabel("<b>" + _("Agrandir le cadre (l'IA invente les bords)") + "</b>"))
         hc = QHBoxLayout()
@@ -1195,9 +1227,39 @@ class DialogueAtelierImage(QDialog):
         if not self._confirmer(1, _("Retouche : « {d} »", d=demande)):
             return
         img, params, mot = self.img, self.params, self.moteur.currentData()
-        self._tache(lambda t: AI.retoucher_phrase(params, img, m, demande, mot), _("Retouche en cloud…"),
+        garder = self.garder_reste.isChecked()
+        self._tache(lambda t: AI.retoucher_phrase(params, img, m, demande, mot, garder_reste=garder), _("Retouche en cloud…"),
                     lambda r: (self._changer(r), self.etat.setText(_("Retouché par {m}. Pas comme voulu ? « Revenir d'une étape ».",
                                                                      m=self.moteur.currentText()))))
+
+    def styliser_zone(self):
+        """1.4.95 : la zone (ou toute l'image) redessinée seule dans le style choisi ; posée comme un objet."""
+        m = self._masque(obligatoire=False)
+        style, libre = self.c_style.currentData(), self.style_libre.text().strip()
+        if style == "libre" and not libre:
+            self.etat.setText(_("Ecrivez le style voulu à côté de la liste."))
+            return
+        if not self._confirmer(1, _("Redessiner {z} : {s}", z=_("la zone") if m is not None else _("toute l'image"),
+                                    s=self.c_style.currentText() + (f", {libre}" if libre else ""))):
+            return
+        img, params, mot, tr = self.img, self.params, self.moteur.currentData(), self.style_transparent.isChecked()
+        couleurs = ""
+        try:
+            from . import charte as CH
+            c = (CH.active(params) or {}).get("couleurs") or {}
+            couleurs = ", ".join(f"{k} {c[k]}" for k in ("accent", "accent2", "fond", "texte") if c.get(k))
+        except Exception:      # noqa: BLE001
+            couleurs = ""
+        d = tempfile.mkdtemp(prefix="atelier-style-")
+
+        def fini(r):
+            ch = AI.ecrire(r, os.path.join(d, f"style_{style}.png"))
+            h, w = r.shape[:2]
+            H, L = self.img.shape[:2]
+            self._nouveau_calque(r, ch, (L / 2, H / 2), min(1.0, 0.6 * min(L / w, H / h)))
+            self.etat.setText(_("Redessiné par {m} : un objet à placer. Pas comme voulu ? Changez le style ou les précisions, et "
+                                "recommencez.", m=self.moteur.currentText()))
+        self._tache(lambda t: AI.styliser_zone(params, img, m, style, libre, tr, mot, d, couleurs), _("Redessin en cloud…"), fini)
 
     # ---------------------------------------------------------------- objets
     def _nouveau_calque(self, img, chemin, pos=None, k=None):

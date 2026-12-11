@@ -388,10 +388,142 @@ def agrandir_cadre(params, img, ratio=None, marge=0.0, ancre=(0.5, 0.5), demande
     return out
 
 
-def _retouche_cloud(params, img, consigne, masque=None, moteur="gemini", dossier=None,
-                    suffixe=" Keep everything else exactly identical. Same framing, same size."):
-    """Une retouche par consigne (Gemini ou Grok), limitée à la zone peinte s'il y en a une ; l'image rendue à sa taille."""
+# ------------------------------------------------------------------ 1.4.95 : une zone retouchée, le reste intact
+NANO3 = "gemini-nano-banana-3"          # Google, 8 décembre 2026 : retouche d'un seul objet, fond transparent natif
+NANO3_FAL = "google/nano-banana-3/edit"
+MOTEURS_RETOUCHE = (("nano3", "Nano Banana 3"), ("gemini", "Gemini"), ("grok", "Grok"))
+
+
+def recoller(orig, nouvelle, masque, marge=None):
+    """Hors de la zone (un peu élargie, bords adoucis), l'image d'origine pixel pour pixel ; dedans, la retouche.
+    Demande de Philippe (11/12 : « on ne sélectionne que la canette de Coca… le reste n'est pas recréé ») : garantie quel
+    que soit le modèle."""
+    import cv2
+    if masque is None or not (masque > 127).any():
+        return nouvelle
+    H, L = orig.shape[:2]
+    nouvelle = _a_la_taille(nouvelle, orig)
+    r = int(marge or max(3, round(0.008 * max(H, L))))
+    m = (masque > 127).astype(np.uint8)
+    m1 = cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1)))
+    a = cv2.GaussianBlur(m1.astype(np.float32), (0, 0), max(1.0, r / 2.0))
+    a[m > 0] = 1.0
+    a[cv2.dilate(m1, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))) == 0] = 0.0
+    a = a[:, :, None]
+    out = orig.astype(np.float32) * (1.0 - a) + nouvelle[:, :, :orig.shape[2]].astype(np.float32) * a
+    return np.clip(out + 0.5, 0, 255).astype(np.uint8)
+
+
+def _masque_blanc(masque):
+    """Masque binaire pour les modèles : blanc = à changer, noir = à garder."""
+    return np.where(masque > 127, 255, 0).astype(np.uint8)
+
+
+def _nano3(params, img, consigne, masque=None, dossier=None, fond=None):
+    """Nano Banana 3 : chez fal avec le vrai masque si la clef fal est là, sinon par la clef Gemini (zone peinte en rouge).
+    fond="transparent" : fond transparent natif (fal)."""
+    import tempfile
+    from . import generateurs_video as GV, ia
+    cle = GV.clef(params, "fal")
+    if cle:
+        d = dossier or tempfile.mkdtemp(prefix="atelier-image-")
+        corps = {"prompt": consigne, "image_urls": [GV.televerser(cle, ecrire(img, os.path.join(d, "image.png")))],
+                 "output_format": "png", "num_images": 1}
+        if masque is not None and (masque > 127).any():
+            import cv2
+            ch = os.path.join(d, "masque.png")
+            cv2.imwrite(ch, _masque_blanc(masque))
+            corps["mask_url"] = GV.televerser(cle, ch)
+        if fond:
+            corps["background"] = fond
+        r = GV.demande_fal(cle, NANO3_FAL, corps)
+        url = ((r.get("images") or [{}])[0]).get("url")
+        if not url:
+            raise ValueError(_("Nano Banana 3 n'a pas renvoyé d'image."))
+        sortie = GV.telecharger(url, os.path.join(d, "nano3.png"))
+        with open(sortie, "rb") as f:
+            return f.read()
+    zone = zone_rouge(img, masque) if masque is not None and (masque > 127).any() else None
+    return ia.retoucher_image(params, png(img), consigne, png(zone) if zone is not None else None, modeles=[NANO3])
+
+
+# ------------------------------------------------------------------ 1.4.95 : la zone redessinée dans un style
+STYLES = (("cartoon", _("Cartoon"), "a clean cartoon illustration, bold smooth outlines, flat bright colours"),
+          ("dessin3d", _("Dessin animé 3D"), "a polished 3D animated-film character render, soft studio light"),
+          ("manga", _("Manga"), "a Japanese manga and anime drawing, clean ink lines, cel shading"),
+          ("aquarelle", _("Aquarelle"), "a delicate watercolour painting on paper"),
+          ("realiste", _("Réaliste"), "a realistic, natural photograph"),
+          ("charte", _("Ma charte"), "a clean modern flat illustration in the given brand colours"),
+          ("libre", _("Autre (écrit à côté)"), ""))
+
+
+def consigne_style(style, libre="", couleurs=""):
+    desc = next((d for k, _l, d in STYLES if k == style), "")
+    if style == "charte" and couleurs:
+        desc += f" ({couleurs})"
+    libre = (libre or "").strip()
+    if not desc and not libre:
+        desc = STYLES[0][2]
+    return ", ".join(x for x in (desc, libre) if x)
+
+
+def styliser_zone(params, img, masque=None, style="cartoon", libre="", transparent=True, moteur="nano3", dossier=None,
+                  couleurs=""):
+    """1.4.95 (Philippe, 11/12 : « j'ai des photos, je me sers d'une partie de la photo et on crée ensuite un cartoon de cette
+    sélection, ou les visages en cartoon vus de côté ») : la zone choisie (ou toute l'image) redessinée dans un style, SEULE ;
+    fond transparent si demandé. Renvoie une image BGRA."""
+    import tempfile
+    import cv2
     from . import ia
+    d = dossier or tempfile.mkdtemp(prefix="atelier-style-")
+    if masque is not None and (masque > 127).any():
+        _f, obj, _xy = detacher(img, masque, params, remplir=False)
+    else:
+        obj = img.copy()
+    a = obj[:, :, 3:4].astype(np.float32) / 255.0                 # le sujet seul, sur un gris neutre, comme modèle
+    ref = (obj[:, :, :3].astype(np.float32) * a + 128.0 * (1 - a)).astype(np.uint8)
+    h, w = ref.shape[:2]
+    if max(h, w) < 512:                                            # une petite zone : agrandie pour que l'IA la lise bien
+        k = 512.0 / max(h, w)
+        ref = cv2.resize(ref, (int(w * k), int(h * k)), interpolation=cv2.INTER_CUBIC)
+    ref = cv2.cvtColor(ref, cv2.COLOR_BGR2BGRA)
+    fond = ("on a fully transparent background" if transparent and moteur == "nano3" and _cle_fal(params)
+            else "on a perfectly uniform pure green (#00FF00) background with no shadow" if transparent
+            else "on a simple plain background")
+    consigne = (f"Redraw the subject of this image as {consigne_style(style, libre, couleurs)}. Keep it recognisable: same "
+                f"subject, same shape, colours, markings, face and pose unless asked otherwise. The subject alone, whole and "
+                f"centred, {fond}, no text, no frame.")
+    if moteur == "nano3":
+        octets = _nano3(params, ref, consigne, None, d, fond="transparent" if transparent and _cle_fal(params) else None)
+    elif moteur == "grok":
+        octets = ia.generer_image_refs_grok(params, "<IMAGE_0> is the subject. " + consigne, [ecrire(ref, os.path.join(d, "ref.png"))],
+                                            legendes=["the subject to redraw"])
+    else:
+        octets = ia.retoucher_image(params, png(ref), consigne)
+    res = decoder(octets)
+    if transparent and res[:, :, 3].min() > 250:                   # pas de transparence native : le vert est retiré
+        from .motion_pro import retirer_vert
+        brut = ecrire(res, os.path.join(d, "style_brut.png"))
+        retirer_vert(brut, os.path.join(d, "style.png"))
+        res = lire(os.path.join(d, "style.png"))
+    return res
+
+
+def _cle_fal(params):
+    from . import generateurs_video as GV
+    return bool(GV.clef(params, "fal"))
+
+
+def _retouche_cloud(params, img, consigne, masque=None, moteur="gemini", dossier=None,
+                    suffixe=" Keep everything else exactly identical. Same framing, same size.", garder_reste=True):
+    """Une retouche par consigne (Nano Banana 3, Gemini ou Grok), limitée à la zone peinte s'il y en a une ; l'image rendue à
+    sa taille ; 1.4.95 : hors de la zone, l'image d'origine est recollée (garder_reste)."""
+    from . import ia
+    if moteur == "nano3":
+        zone = masque is not None and (masque > 127).any()
+        c = consigne + (" Only change the masked area; keep everything else exactly identical." if zone else suffixe)
+        r = _a_la_taille(decoder(_nano3(params, img, c, masque, dossier)), img)
+        return recoller(img, r, masque) if garder_reste and zone else r
     if masque is not None and masque.max() > 0:
         consigne = ("The second image shows the same picture with an area painted in red. " + consigne +
                     " Only change the red area; keep everything else exactly identical. Same framing, same size.")
@@ -407,7 +539,8 @@ def _retouche_cloud(params, img, consigne, masque=None, moteur="gemini", dossier
                                        legendes=["the picture to edit", "the same picture, the area to change painted in red"][:len(refs)])
     else:
         r = ia.retoucher_image(params, png(img), consigne, png(zone) if zone is not None else None)
-    return _a_la_taille(decoder(r), img)
+    r = _a_la_taille(decoder(r), img)
+    return recoller(img, r, masque) if garder_reste and zone is not None else r
 
 
 def trouver_halo(img, masque):
@@ -869,11 +1002,15 @@ CONSIGNE_PHRASE = ("Edit the first image as asked: {demande}. {zone}Keep everyth
                    "colors, framing, size). The result must look like an untouched photograph.")
 
 
-def retoucher_phrase(params, img, masque, demande, moteur="gemini", dossier=None):
+def retoucher_phrase(params, img, masque, demande, moteur="gemini", dossier=None, garder_reste=True):
     """Une retouche dite en clair (« enlève les fils électriques », « ajoute un oiseau dans la zone rouge ») ; la zone peinte,
-    s'il y en a une, dit où agir."""
+    s'il y en a une, dit où agir ; 1.4.95 : hors de la zone, l'image d'origine est recollée (rien d'autre ne change)."""
     from . import ia
     zone = masque is not None and (masque > 127).any()
+    if moteur == "nano3":
+        c = CONSIGNE_PHRASE.format(demande=demande.strip().rstrip("."), zone="Only change the masked area. " if zone else "")
+        r = _a_la_taille(decoder(_nano3(params, img, c, masque, dossier)), img)
+        return recoller(img, r, masque) if garder_reste and zone else r
     consigne = CONSIGNE_PHRASE.format(demande=demande.strip().rstrip("."),
                                       zone="Only change the area painted in red in the second image. " if zone else "")
     if moteur == "grok":
@@ -887,7 +1024,8 @@ def retoucher_phrase(params, img, masque, demande, moteur="gemini", dossier=None
         r = ia.generer_image_refs_grok(params, "<IMAGE_0> is the picture to edit. " + consigne, refs, legendes=leg)
     else:
         r = ia.retoucher_image(params, png(img), consigne, png(zone_rouge(img, masque)) if zone else None)
-    return _a_la_taille(decoder(r), img)
+    r = _a_la_taille(decoder(r), img)
+    return recoller(img, r, masque) if garder_reste and zone else r
 
 
 # ------------------------------------------------------------------ lumière d'une direction, d'une couleur

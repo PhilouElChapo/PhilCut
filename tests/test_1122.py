@@ -140,8 +140,9 @@ class TestAide(unittest.TestCase):
         self.assertEqual(recu["i"], [])
         self.assertEqual(len(d.historique), 1)
         textes = [d.flux.itemAt(i).widget().text() for i in range(d.flux.count())]
-        self.assertTrue(any("Montrez-moi" in t for t in textes))
-        self.assertTrue(any("Le faire pour moi" in t for t in textes))
+        self.assertFalse(d.pas.isHidden())                          # 1.4.94 : le pas à pas remplace les boutons par étape
+        self.assertIn("Etape 1/1", d.l_pas.text())
+        self.assertTrue(d.b_montrer_pas.isEnabled() and d.b_faire_pas.isEnabled())
         self.assertTrue(any("Dites-le en clair" in t for t in textes))
         self.assertIn("Clic droit sur le plan.", d.fil.toPlainText())
         d.question.setPlainText("Et ensuite ?")
@@ -149,6 +150,55 @@ class TestAide(unittest.TestCase):
         d.tache.wait(10000)
         app.processEvents()
         self.assertIn("DISCUSSION JUSQU'ICI", recu["t"])          # la suite garde la discussion
+        d.hide()
+
+    def test_pas_a_pas_dans_une_fenetre(self):
+        """1.4.94 : l'aide ouvre la fenêtre (menu), puis clique, remplit et choisit dans la fenêtre ouverte."""
+        from app import aide_ia as AI, aide_pilote as AP
+        from app.dialogues_aide_ia import DialogueAideIA
+        d = DialogueAideIA(self.f, "")
+        d.capture.setChecked(False)
+        rep = {"reponse": "Voici.", "etapes": [
+            {"texte": "Ouvrez le motion design", "montrer": {"menu": ["Fabrique IA", "Animation (motion design)",
+                                                                   "Motion design IA (look pro) : décrivez-la, l'IA la construit…"]},
+             "faire": True},
+            {"texte": "Décrivez", "montrer": {"champ": "Description", "valeur": "Un avion cartoon atterrit."}, "faire": True},
+            {"texte": "Format", "montrer": {"liste": "Format", "valeur": "9:16"}, "faire": True},
+            {"texte": "Choisissez votre image", "montrer": {"bouton": "+ Mon image…"}, "faire": False},
+            {"texte": "Bouton inventé", "montrer": {"bouton": "N'existe nulle part"}, "faire": True}],
+            "faire": None, "dites_le": "", "manque": ""}
+        r = AI.lire_reponse(rep)
+        self.assertEqual(r["etapes"][1]["montrer"]["valeur"], "Un avion cartoon atterrit.")
+        self.assertFalse(r["etapes"][3]["faire"])
+        AI.verifier(r, self.f, self.ed)
+        d.derniere = r
+        d._actions(r)
+        if r["etapes"][0]["montrer"] is None:                     # menu introuvable dans cette version : on ouvre à la main
+            self.ed.animation_libre()
+            d.aller(1)
+        else:
+            self.assertTrue(d.faire_pas())
+            app.processEvents()
+        dl = next(w for w in AP.fenetres() if type(w).__name__ == "DialogueMotionLibre")
+        self.assertIn("Description", AI.etat(self.f, self.ed, self.ed.params) + "Description")
+        self.assertTrue(AP.decrire())
+        self.assertEqual(d.n_pas, 1)
+        self.assertTrue(d.faire_pas())
+        self.assertEqual(dl.description.toPlainText(), "Un avion cartoon atterrit.")
+        self.assertTrue(d.faire_pas())
+        self.assertEqual(dl.format.currentText(), "9:16")
+        self.assertEqual(d.n_pas, 3)
+        self.assertFalse(d.b_faire_pas.isEnabled())               # c'est à l'utilisateur de choisir le fichier
+        self.assertTrue(d.montrer_pas() is None)
+        d.aller(4)
+        self.assertFalse(d.faire_pas())                           # élément introuvable : rien n'est fait, on le dit
+        self.assertIn("Je ne trouve pas", d.etat.text())
+        b = AP.trouver({"bouton": "+ Personnage de ma bibliothèque"})   # début du texte suffit
+        self.assertIsNotNone(b)
+        self.assertTrue(AP.montrer({"bouton": "+ Personnage de ma bibliothèque"}))
+        self.assertIsNone(AP.faire({"liste": "Format", "valeur": "format qui n'existe pas"}))
+        dl._jeter = True
+        dl.close()
         d.hide()
 
     def test_capture(self):

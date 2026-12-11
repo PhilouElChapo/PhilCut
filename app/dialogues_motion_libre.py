@@ -39,6 +39,7 @@ class DialogueMotionLibre(QDialog):
         intro.setWordWrap(True)
         gauche.addWidget(intro)
         self.description = QPlainTextEdit()
+        self.description.setAccessibleName(_("Description"))      # 1.4.94 : nom pour l'aide qui agit
         self.description.setPlaceholderText(_("ex. : un cadeau apparaît tout petit et grandit pendant qu'un compteur monte de 0 à 40 ; un "
                                               "graphique monte en même temps ; à 40, feu d'artifice ; puis l'image part en confettis."))
         self.description.setFixedHeight(100)
@@ -128,6 +129,7 @@ class DialogueMotionLibre(QDialog):
         gauche.addWidget(self.b_creer)
         # changements
         self.remarque = QLineEdit()
+        self.remarque.setAccessibleName(_("Ce qu'il faut changer"))
         self.remarque.setPlaceholderText(_("ce qu'il faut changer (ex. : le cadeau plus grand, le feu d'artifice plus long)"))
         hb = QHBoxLayout()
         hb.addWidget(self.remarque, 1)
@@ -1075,11 +1077,14 @@ class DialogueMotionLibre(QDialog):
         self.liste_images.setVisible(bool(self._mes_images))
         self.b_retirer_image.setVisible(bool(self._mes_images))
 
-    def _role_demande(self, nom, actuel="telle"):
+    def _role_demande(self, nom, actuel="telle", avec_style=False):
         from PySide6.QtWidgets import QInputDialog
         from . import motion_pro as MP
         choix = [("telle", _("Telle quelle (logo, écusson, photo) : gratuit")),
                  ("modele", _("Modèle à redessiner au style de l'animation : environ {p} $", p=_prix(MP.PRIX_IMAGE)))]
+        if avec_style:                                       # 1.4.95 : une partie de la photo, dans un style choisi
+            choix.append(("style", _("Une partie de l'image, redessinée dans un style (cartoon, manga…) : environ {p} $",
+                                     p=_prix(MP.PRIX_IMAGE))))
         if getattr(self, "_test_role", None):
             return self._test_role
         libs = [lib for _k, lib in choix]
@@ -1095,9 +1100,18 @@ class DialogueMotionLibre(QDialog):
         if not chemin:
             return None
         nom = MP.nom_image(os.path.splitext(os.path.basename(chemin))[0])
-        role = self._role_demande(nom)
+        role = self._role_demande(nom, avec_style=True)
         if role is None:
             return None
+        if role == "style":                                  # la partie choisie, redessinée : posée ensuite telle quelle
+            from .dialogues_zone_style import DialogueZoneStyle
+            d = DialogueZoneStyle(self, self.params, chemin)
+            if getattr(self, "_test_zone", None):
+                d.resultat = self._test_zone
+            elif d.exec() != QDialog.Accepted or not d.resultat:
+                return None
+            chemin, role = d.resultat, "telle"
+            nom = MP.nom_image(nom + "_" + (d.style.currentData() or "style"))
         self._mes_images.append({"id": nom, "chemin": chemin, "role": role})
         self._mes_images = MP.mes_images_valides(self._mes_images)
         self._montrer_mes_images()

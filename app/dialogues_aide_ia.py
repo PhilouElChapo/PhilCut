@@ -37,6 +37,42 @@ class DialogueAideIA(QDialog):
         self.fil = QTextBrowser()
         self.fil.setOpenLinks(False)
         v.addWidget(self.fil, 1)
+        # 1.4.94 : le pas à pas — l'aide montre ET fait chaque étape, comme un formateur à côté
+        self.pas = QWidget()
+        vp = QVBoxLayout(self.pas)
+        vp.setContentsMargins(0, 0, 0, 0)
+        self.l_pas = QLabel("")
+        self.l_pas.setWordWrap(True)
+        self.l_pas.setStyleSheet("font-weight:600")
+        vp.addWidget(self.l_pas)
+        hp = QHBoxLayout()
+        self.b_prec = QPushButton("◀")
+        self.b_prec.setToolTip(_("Etape précédente"))
+        self.b_prec.clicked.connect(lambda: self.aller(self.n_pas - 1))
+        hp.addWidget(self.b_prec)
+        self.b_montrer_pas = QPushButton(_("Montrez-moi"))
+        self.b_montrer_pas.clicked.connect(self.montrer_pas)
+        hp.addWidget(self.b_montrer_pas)
+        self.b_faire_pas = QPushButton("▶ " + _("Faites-le pour moi"))
+        self.b_faire_pas.setStyleSheet("font-weight:600")
+        self.b_faire_pas.clicked.connect(self.faire_pas)
+        hp.addWidget(self.b_faire_pas)
+        self.b_tout = QPushButton("⏩ " + _("Tout faire"))
+        self.b_tout.setToolTip(_("L'aide enchaîne les étapes qu'elle peut faire ; elle s'arrête quand c'est à vous (un fichier à "
+                                 "choisir, un résultat à regarder). Toute dépense reste demandée par la fenêtre, prix affiché."))
+        self.b_tout.clicked.connect(self.tout_faire)
+        hp.addWidget(self.b_tout)
+        self.b_suiv = QPushButton(_("Suivante") + " ▶")
+        self.b_suiv.clicked.connect(lambda: self.aller(self.n_pas + 1))
+        hp.addWidget(self.b_suiv)
+        hp.addStretch(1)
+        vp.addLayout(hp)
+        v.addWidget(self.pas)
+        self.pas.hide()
+        self.n_pas, self._enchainer = 0, False
+        from PySide6.QtCore import QTimer
+        self._veille = QTimer(self)                 # l'utilisateur a fait l'étape lui-même : on passe à la suivante
+        self._veille.timeout.connect(self._surveiller)
         self.zone_actions = QWidget()
         from .widgets import FluxLayout
         self.flux = FluxLayout(self.zone_actions, marge=0, espace=4)
@@ -153,26 +189,129 @@ class DialogueAideIA(QDialog):
             it = self.flux.takeAt(0)
             if it.widget():
                 it.widget().deleteLater()
+        self._enchainer = False
+        self._veille.stop()
         if not r:
+            self.pas.hide()
             return
-        for k, e in enumerate(r["etapes"], 1):
-            if e["montrer"]:
-                b = QPushButton(_("Montrez-moi l'étape {n}", n=k))
-                b.setToolTip(" › ".join(e["montrer"].get("menu") or [_("Clic droit sur le plan")] + e["montrer"]["clic_droit"]))
-                b.clicked.connect(lambda _c=False, m=e["montrer"]: self._montrer(m))
-                self.flux.addWidget(b)
-        if r["faire"]:
-            m = r["faire"]
-            b = QPushButton("▶ " + _("Le faire pour moi"))
-            b.setStyleSheet("font-weight:600")
-            b.setToolTip(_("Ouvre : {c}", c=" › ".join(m.get("menu") or [_("Clic droit sur le plan")] + m.get("clic_droit", []))))
-            b.clicked.connect(lambda _c=False: self._faire(m))
-            self.flux.addWidget(b)
+        if any(e["montrer"] for e in r["etapes"]):
+            self.pas.show()
+            self.aller(0)
+        else:
+            self.pas.hide()
         if r["dites_le"] and self._ed() is not None:
             b = QPushButton(_("Dites-le en clair : « {p} »", p=r["dites_le"][:60]))
             b.setToolTip(_("PhilCut montre les actions ; rien n'est fait avant « Faire »"))
             b.clicked.connect(lambda _c=False, p=r["dites_le"]: self._ed().dites_le(p))
             self.flux.addWidget(b)
+
+    # ------------------------------------------------------------------ 1.4.94 : pas à pas
+    def _etapes(self):
+        return (self.derniere or {}).get("etapes") or []
+
+    @staticmethod
+    def _cible_texte(m):
+        if not m:
+            return ""
+        if m.get("menu"):
+            return " › ".join(m["menu"])
+        if m.get("clic_droit"):
+            return _("Clic droit sur le plan") + " › " + " › ".join(m["clic_droit"])
+        if m.get("volet"):
+            return _("Volet des effets") + (f" : {m['chercher']}" if m.get("chercher") else "")
+        for g in ("bouton", "champ", "liste"):
+            if m.get(g):
+                return f"« {m[g]} »"
+        return ""
+
+    def aller(self, n):
+        et = self._etapes()
+        if not et:
+            return
+        self.n_pas = max(0, min(len(et) - 1, n))
+        e = et[self.n_pas]
+        self.l_pas.setText(_("Etape {k}/{n} : {t}", k=self.n_pas + 1, n=len(et), t=e["texte"]))
+        self.b_prec.setEnabled(self.n_pas > 0)
+        self.b_suiv.setEnabled(self.n_pas < len(et) - 1)
+        self.b_montrer_pas.setEnabled(bool(e["montrer"]))
+        self.b_montrer_pas.setToolTip(self._cible_texte(e["montrer"]))
+        self.b_faire_pas.setEnabled(bool(e.get("faire") and e["montrer"]))
+        self.b_tout.setEnabled(any(x.get("faire") for x in et[self.n_pas:]))
+        self._suivante_visible_avant = self._suivante_visible()
+        self._veille.start(700)
+
+    def _suivante_visible(self):
+        from . import aide_pilote as AP
+        et = self._etapes()
+        if self.n_pas + 1 >= len(et):
+            return False
+        m = et[self.n_pas + 1]["montrer"] or {}
+        return any(m.get(g) for g in AP.GENRES_CIBLE) and AP.visible(m, (self,))
+
+    def _surveiller(self):
+        """L'utilisateur a fait l'étape lui-même (la fenêtre de l'étape suivante vient de s'ouvrir) : on avance."""
+        try:
+            if not self.pas.isVisible() or self._enchainer:
+                return
+            if not self._suivante_visible_avant and self._suivante_visible():
+                self.aller(self.n_pas + 1)
+                self.etat.setText(_("✓ Vu : on passe à l'étape suivante."))
+        except RuntimeError:
+            self._veille.stop()
+
+    def montrer_pas(self):
+        et = self._etapes()
+        if et and et[self.n_pas]["montrer"]:
+            self._montrer(et[self.n_pas]["montrer"])
+
+    def faire_pas(self):
+        """Fait l'étape en cours ; renvoie True si c'est fait (et passe à la suivante)."""
+        et = self._etapes()
+        if not et:
+            return False
+        e = et[self.n_pas]
+        if not (e.get("faire") and e["montrer"]):
+            return False
+        ok = AI.faire(self.fenetre, self._ed(), e["montrer"])
+        if not ok:
+            self.etat.setText(_("Je ne trouve pas {c} ici : faites l'étape d'avant, ou « Montrez-moi ».",
+                                c=self._cible_texte(e["montrer"])))
+            return False
+        self.etat.setText(_("✓ Etape {k} faite.", k=self.n_pas + 1))
+        if self.n_pas < len(et) - 1:
+            self.aller(self.n_pas + 1)
+        return True
+
+    def tout_faire(self):
+        """Enchaîne les étapes faisables, une toutes les 0,8 s (le temps qu'une fenêtre s'ouvre) ; s'arrête quand c'est à
+        l'utilisateur ou quand un élément manque."""
+        from PySide6.QtCore import QTimer
+        self._enchainer = True
+
+        def suite(essais=0):
+            if not self._enchainer:
+                return
+            et = self._etapes()
+            if not et:
+                return
+            e = et[self.n_pas]
+            if not e.get("faire"):
+                self._enchainer = False
+                self.etat.setText(_("A vous pour cette étape ; « Suivante » quand c'est fait."))
+                self.montrer_pas()
+                return
+            dernier = self.n_pas == len(et) - 1
+            if self.faire_pas():
+                if dernier:
+                    self._enchainer = False
+                    self.etat.setText(_("✓ Toutes les étapes sont faites."))
+                    return
+                QTimer.singleShot(800, suite)
+            elif essais < 4:                         # la fenêtre de l'étape d'avant met un instant à s'ouvrir
+                QTimer.singleShot(700, lambda: suite(essais + 1))
+            else:
+                self._enchainer = False
+        suite()
 
     def _montrer(self, m):
         if not AI.montrer(self.fenetre, self._ed(), m):
@@ -215,7 +354,7 @@ class DialogueAideIA(QDialog):
             self.credits.signaler(texte_erreur(err))
             self.question.setPlainText(q)
             return
-        r = AI.lire_reponse(r) if not (isinstance(r, dict) and "etapes" in r and "faire" in r) else r
+        r = AI.lire_reponse(r)
         retires = AI.verifier(r, self.fenetre, self._ed())
         self.derniere = r
         self.historique.append((q, self.texte_brut(r)))

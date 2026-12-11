@@ -155,6 +155,13 @@ def action_du_chemin(menu_ou_barre, chemin):
 
 
 def chemin_valide(fenetre, ed, m):
+    from . import aide_pilote as AP
+    if any(m.get(g) for g in AP.GENRES_CIBLE) or m.get("volet"):
+        return True                     # la fenêtre peut s'ouvrir à l'étape d'avant : vérifié au moment de montrer ou de faire
+    return _chemin_menu_valide(fenetre, ed, m)
+
+
+def _chemin_menu_valide(fenetre, ed, m):
     """La forme { "menu": [...] } ou { "clic_droit": [...], "plan": "video"|"son" } existe-t-elle vraiment ?"""
     if not isinstance(m, dict):
         return False
@@ -170,8 +177,13 @@ def chemin_valide(fenetre, ed, m):
 
 
 def montrer(fenetre, ed, m):
-    """Ouvre le menu et surligne la ligne (comme « Montrez-moi » des guides)."""
-    from . import guides as G
+    """Ouvre le menu et surligne la ligne (comme « Montrez-moi » des guides) ; 1.4.94 : ou fait clignoter l'élément d'une
+    fenêtre ouverte (bouton, case, champ, liste), ou ouvre le volet des effets."""
+    from . import aide_pilote as AP, guides as G
+    if any(m.get(g) for g in AP.GENRES_CIBLE):
+        return AP.montrer(m)
+    if m.get("volet") and ed is not None:
+        return G.montrer_volet(ed, m["volet"], m.get("chercher", ""))
     if m.get("menu"):
         return G.montrer_menu(fenetre, m["menu"])
     if m.get("clic_droit") and ed is not None:
@@ -200,7 +212,13 @@ def _montrer_clic(ed, c, chemin):
 
 def faire(fenetre, ed, m):
     """« Le faire pour moi » : la ligne du menu est déclenchée comme par un clic (la fenêtre de l'outil s'ouvre, rien de payant
-    ne part sans les confirmations habituelles). Renvoie True si la ligne a été trouvée."""
+    ne part sans les confirmations habituelles). Renvoie True si la ligne a été trouvée. 1.4.94 : un élément de fenêtre est
+    cliqué, coché, rempli ou choisi comme par l'utilisateur."""
+    from . import aide_pilote as AP, guides as G
+    if any(m.get(g) for g in AP.GENRES_CIBLE):
+        return bool(AP.faire(m))
+    if m.get("volet") and ed is not None:
+        return G.montrer_volet(ed, m["volet"], m.get("chercher", ""))
     if m.get("menu"):
         a = action_du_chemin(fenetre.menuBar(), m["menu"])
     elif m.get("clic_droit") and ed is not None:
@@ -290,6 +308,13 @@ def etat(fenetre, ed, params):
     try:
         from . import ia_locale
         lignes.append("IA locale : " + ("installée" if ia_locale.modele_actif(params) else "non installée") + ".")
+    except Exception:
+        pass
+    try:                                    # 1.4.94 : ce qu'il y a dans les fenêtres ouvertes (textes exacts des éléments)
+        from . import aide_pilote as AP
+        d = AP.decrire()
+        if d:
+            lignes.append("ELEMENTS DES FENETRES OUVERTES (textes exacts) :\n" + d)
     except Exception:
         pass
     return "\n".join(lignes)
@@ -401,14 +426,28 @@ Règles :
 - Tiens compte de l'état de l'écran (plan choisi, fenêtres ouvertes, IA disponibles) et de la capture s'il y en a une : si
   l'utilisateur est déjà dans la bonne fenêtre, explique ce qu'il voit.
 - Ce qui est payant : dis-le avec un ordre de prix si le manuel le donne ; PhilCut demande toujours avant de payer.
-- "faire" : au plus UNE action, la première à faire (ouvrir le bon outil), seulement si elle est sûre ; sinon null.
+- Chaque étape peut viser, dans "montrer", un menu, un clic droit, le volet des effets {"volet": "effets", "chercher": "…"},
+  ou un ELEMENT D'UNE FENETRE de PhilCut :
+  {"bouton": "texte exact du bouton ou de la case", "fenetre": "partie du titre"},
+  {"bouton": "texte de la case", "valeur": true} (cocher) ou false (décocher),
+  {"champ": "nom du champ", "valeur": "texte à écrire"}, {"liste": "nom de la liste", "valeur": "choix"}.
+  Les textes d'éléments viennent des « ELEMENTS DES FENETRES OUVERTES » (recopie exacte), ou des guides et fiches pour une
+  fenêtre qui s'ouvrira à l'étape d'avant (texte du bouton tel que le guide l'écrit).
+- "faire": true sur une étape que l'aide peut faire pour l'utilisateur (ouvrir, cliquer, cocher, remplir, choisir) ; false
+  si c'est à lui (choisir un fichier, regarder, décider). Une étape qui lance un calcul payant reste faisable : la fenêtre
+  demande toujours l'accord avec le prix. Ecris toujours la description, le texte à remplir, en entier dans "valeur" quand
+  l'utilisateur te l'a donné ou demandé.
+- Donne toutes les étapes, dans l'ordre (8 au plus), de l'ouverture de l'outil jusqu'au résultat.
+- "faire" (racine) : la première étape à faire, ou null (ancien usage, garde-le comme la première étape).
 - "dites_le" : si la demande est une action simple de montage (musique, volume, fondu, couper, texte, transition, effet,
   vitesse), une phrase courte à passer à « Dites-le en clair » ; sinon "".
 - Ne demande jamais une clef d'API ni un mot de passe ; ne les écris jamais.
 
 Réponds par un objet JSON :
 {"reponse": "texte pour l'utilisateur",
- "etapes": [{"texte": "…", "montrer": {"menu": ["Fabrique IA", "Vidéo", "…"]} ou {"clic_droit": ["…"], "plan": "video"} ou null}],
+ "etapes": [{"texte": "…", "montrer": {"menu": ["Fabrique IA", "Vidéo", "…"]} ou {"clic_droit": ["…"], "plan": "video"}
+             ou {"bouton": "…"} ou {"champ": "…", "valeur": "…"} ou {"liste": "…", "valeur": "…"} ou null,
+             "faire": true}],
  "faire": {"menu": [...]} ou {"clic_droit": [...], "plan": "video"} ou null,
  "dites_le": "",
  "manque": ""}
@@ -440,6 +479,12 @@ def lire_reponse(d):
     def forme(m):
         if not isinstance(m, dict):
             return None
+        from . import aide_pilote as AP
+        el = AP.forme(m)
+        if el is not None:
+            return el
+        if m.get("volet") in ("effets", "inspecteur"):
+            return {"volet": m["volet"], "chercher": str(m.get("chercher") or "")[:60]}
         if isinstance(m.get("menu"), list) and m["menu"]:
             return {"menu": [str(x).strip() for x in m["menu"] if str(x).strip()][:6]}
         if isinstance(m.get("clic_droit"), list) and m["clic_droit"]:
@@ -449,9 +494,11 @@ def lire_reponse(d):
     etapes = []
     for e in (d.get("etapes") or [])[:10]:
         if isinstance(e, dict) and str(e.get("texte", "")).strip():
-            etapes.append({"texte": str(e["texte"]).strip()[:600], "montrer": forme(e.get("montrer"))})
+            mo = forme(e.get("montrer"))
+            etapes.append({"texte": str(e["texte"]).strip()[:600], "montrer": mo,
+                           "faire": bool(e.get("faire", True)) and mo is not None})
         elif isinstance(e, str) and e.strip():
-            etapes.append({"texte": e.strip()[:600], "montrer": None})
+            etapes.append({"texte": e.strip()[:600], "montrer": None, "faire": False})
     return {"reponse": str(d.get("reponse") or "").strip()[:4000], "etapes": etapes, "faire": forme(d.get("faire")),
             "dites_le": str(d.get("dites_le") or "").strip()[:300], "manque": str(d.get("manque") or "").strip()[:600]}
 
@@ -462,6 +509,7 @@ def verifier(r, fenetre, ed):
     for e in r["etapes"]:
         if e["montrer"] and not chemin_valide(fenetre, ed, e["montrer"]):
             e["montrer"] = None
+            e["faire"] = False
             retires += 1
     if r["faire"] and not chemin_valide(fenetre, ed, r["faire"]):
         r["faire"] = None
