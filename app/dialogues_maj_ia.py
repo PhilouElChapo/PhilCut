@@ -48,6 +48,8 @@ class DialogueMajIA(QDialog):
         self.barre.hide()
         pv.addWidget(self.barre)
         self.etat = QLabel("")
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         pv.addWidget(self.etat)
         h = QHBoxLayout()

@@ -146,6 +146,8 @@ class DialogueLiaison(QDialog):
         self.barre.hide()
         v.addWidget(self.barre)
         self.etat = QLabel("")
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         v.addWidget(self.etat)
         from .credit_ia import LignesCredit           # 0.9.95 : Omni (Gemini), analyse par Claude ou Gemini

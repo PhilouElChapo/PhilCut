@@ -90,6 +90,8 @@ class Avancement(QDialog):
         self.setWindowModality(Qt.WindowModal)
         v = QVBoxLayout(self)
         self.etat = QLabel(_("Préparation..."))
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         v.addWidget(self.etat)
         self.barre = QProgressBar()

@@ -201,6 +201,8 @@ class DialogueBibliothequeCreations(QDialog):
         sp.setSizes([360, 600])
         v.addWidget(sp, 1)
         self.etat = QLabel("")
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         v.addWidget(self.etat)
         from .credit_ia import LignesCredit           # 0.9.95 : fiches et images par Gemini, textes par Claude ou Gemini

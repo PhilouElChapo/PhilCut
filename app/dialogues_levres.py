@@ -159,6 +159,8 @@ class DialogueLevres(QDialog):
         self.barre.hide()
         racine.addWidget(self.barre)
         self.etat = QLabel("")
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         racine.addWidget(self.etat)
         hb = QHBoxLayout()

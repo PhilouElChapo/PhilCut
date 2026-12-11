@@ -44,6 +44,8 @@ class DialogueAgrandirHD(QDialog):
         self.l_prix = QLabel("")
         lay.addWidget(self.l_prix)
         self.etat = QLabel("")
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         lay.addWidget(self.etat)
         hb = QHBoxLayout()

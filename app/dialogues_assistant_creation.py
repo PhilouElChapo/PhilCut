@@ -21,6 +21,7 @@ from . import sequence_ia as Q
 from . import pas_a_pas as PAP
 from .cartes_assistant import COULEURS, CarteElement, ChampAmeliorable, ImageCadres, aide, choisir_proposition, vider
 from .langue import _
+from .widgets import choisir_element
 from .taches import Tache, texte_erreur
 from .widgets import garder_calcul, suivre_en_fond
 
@@ -530,7 +531,7 @@ class DialogueReferences(QDialog):
             image = sources[k_source][1]
         else:
             if len(persos) > 1:
-                nom, ok = QInputDialog.getItem(self, _("Gros plan"), _("De qui ?"), [x["nom"] for x in persos], 0, False)
+                nom, ok = choisir_element(self, _("Gros plan"), _("De qui ?"), [x["nom"] for x in persos], 0, False)
                 if not ok:
                     return
                 p = next(x for x in persos if x["nom"] == nom)
@@ -540,7 +541,7 @@ class DialogueReferences(QDialog):
             if not sources:
                 return
             if len(sources) > 1:
-                lib, ok = QInputDialog.getItem(self, _("Gros plan"), _("Sur quelle image ?"), [s_[0] for s_ in sources], 0, False)
+                lib, ok = choisir_element(self, _("Gros plan"), _("Sur quelle image ?"), [s_[0] for s_ in sources], 0, False)
                 if not ok:
                     return
                 image = dict(sources)[lib]
@@ -773,6 +774,8 @@ class DialogueAssistant(QDialog):
         self.l_budget.setWordWrap(True)
         v.addWidget(self.l_budget)
         self.etat = QLabel("")
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         v.addWidget(self.etat)
         hn = QHBoxLayout()

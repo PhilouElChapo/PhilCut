@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QF
 
 from . import motion as M, motion_libre as ML
 from .langue import _
+from .widgets import choisir_element
 from .taches import Tache, texte_erreur
 
 FORMATS = (("16:9", (1920, 1080)), ("9:16", (1080, 1920)), ("1:1", (1080, 1080)))
@@ -170,6 +171,8 @@ class DialogueMotionLibre(QDialog):
         self.barre.hide()
         gauche.addWidget(self.barre)
         self.etat = QLabel("")
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         gauche.addWidget(self.etat)
         gauche.addStretch(1)
@@ -1090,7 +1093,7 @@ class DialogueMotionLibre(QDialog):
             return self._test_role
         libs = [lib for _k, lib in choix]
         i = next((k for k, (c, _l) in enumerate(choix) if c == actuel), 0)
-        lib, ok = QInputDialog.getItem(self, _("Mon image : {n}", n=nom), _("Rôle de l'image :"), libs, i, False)
+        lib, ok = choisir_element(self, _("Mon image : {n}", n=nom), _("Rôle de l'image :"), libs, i, False)
         return choix[libs.index(lib)][0] if ok else None
 
     def ajouter_mon_image(self, chemin=None):

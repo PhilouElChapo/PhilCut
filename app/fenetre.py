@@ -263,7 +263,19 @@ class Fenetre(QMainWindow):
                  "Ctrl+Shift+E"),
                 (None, _("Figer l'image…"), _("Le film s'arrête sur l'image de la ligne rouge, avec un cadre photo et une légende, puis reprend"),
                  lambda: self._ed(lambda ed: ed.figer_image()), None),
-                outil("stabiliser"), outil("vitesse"), outil("zone", _("Zone à flouter, pixelliser ou cacher"))]),
+                outil("stabiliser"), outil("vitesse"), outil("zone", _("Zone à flouter, pixelliser ou cacher")),
+                # 1.4.102 : ce que le clic droit d'un plan propose aussi, sur le plan choisi
+                (None, _("Couper ou remettre le son du plan (muet)"), _("Le plan choisi (ou sous la ligne rouge) devient muet, ou retrouve "
+                                                                    "son son"),
+                 lambda: self._ed(lambda ed: (lambda c: ed.timeline._muet(c) if c else ed.sur_plan_choisi("", "image"))(
+                     ed.plan_choisi("image"))), None),
+                (None, _("Supprimer le plan en laissant un trou"), _("Le plan sélectionné disparaît, la suite ne bouge pas"),
+                 lambda: self._ed(lambda ed: ed.timeline.supprimer_selection(False)), None),
+                (None, _("Enregistrer une copie du fichier du plan sous…"), _("Le fichier d'origine du plan choisi, copié ailleurs"),
+                 lambda: self._ed(lambda ed: ed.sur_plan_choisi("copie", "image")), None),
+                (None, _("Prendre l'image de la ligne rouge comme vignette du fichier"), _("L'image que montre l'explorateur pour "
+                                                                                         "le fichier exporté"),
+                 lambda: self._ed(lambda ed: ed._demande_menu("", "vignette")), None)]),
             (icone("assistant"), _("Montage automatique"), [
                 (icone("assistant"), _("Dites-le en clair…"), _("Une phrase (« coupe les silences et mets une musique calme ») devient des "
                                                                  "actions"), lambda: self._ed(lambda ed: ed.dites_le()), None),
@@ -320,6 +332,11 @@ class Fenetre(QMainWindow):
                 (icone("ia"), _("Continuer avec ma voix…"),
                  _("Une nouvelle phrase dite avec votre voix (ou celle d'une personne d'accord), à partir d'un extrait du film"),
                  lambda: self._ed(lambda ed: ed.continuer_voix()), None),
+                (icone("musique"), _("Atelier son : modifier le son du plan…"),
+                 _("Couper, nettoyer, voix, effets, sur le plan choisi (ou sous la ligne rouge)"),
+                 lambda: self._ed(lambda ed: ed.sur_plan_choisi("atelier_son", "son")), None),
+                (icone("ia"), _("Séparer voix, musique et bruits du plan…"), _("Sur ce poste, gratuit."),
+                 lambda: self._ed(lambda ed: ed.sur_plan_choisi("separer", "son")), None),
                 outil("musique"), outil("voix")]),
             (icone("texte"), _("Textes et habillage"), [
                 outil("goodies"), outil("sous_titres"),
@@ -1132,6 +1149,54 @@ class Fenetre(QMainWindow):
                     _("Décrivez le plan (« survol de collines au lever du soleil ») : IA de ce poste, Gemini ou Flow."),
                     lambda: self.fabrique(onglet=1))]),
         ]
+        # 1.4.102 (Philippe, 11/12 22h11) : tout ce que propose le clic droit d'un plan se retrouve ici, rangé par genre ; ces
+        # entrées agissent sur le plan choisi dans la timeline (sinon celui sous la ligne rouge)
+        def plan(lib, quoi, genre, aide):
+            return ent(None, lib, aide + " " + _("Sur le plan choisi (ou sous la ligne rouge)."),
+                       quand(lambda e, q=quoi, g=genre: e.sur_plan_choisi(q, g)))
+        sur_plan = {
+            _("Image"): [
+                ent(icone("image"), _("Atelier image : retoucher l'image du plan (effacer, ajouter, objets, 3D, lumière)…"),
+                    _("La fenêtre de retouche : effacer, ajouter un objet, le tourner, changer la lumière, Nano Banana 3."),
+                    quand(lambda e: e.sur_plan_choisi("atelier_image", "image"))),
+                plan(_("Retirer le fond de la photo…"), "fond_retirer", "photo", _("Sur une photo posée dans le film.")),
+                plan(_("Remplacer un élément de l'image par un de ma bibliothèque…"), "remplacer", "image",
+                     _("Un objet ou une personne de l'image remplacé par une création gardée.")),
+                plan(_("Mettre en valeur un personnage…"), "valeur", "image", _("Suivi, éclairé, le fond atténué.")),
+                plan(_("Visages plus nets…"), "pers_nets", "image", _("Chaque visage refait net puis recollé.")),
+                plan(_("Retouche beauté…"), "pers_beaute", "image", _("Yeux, dents, visage, maquillage léger.")),
+                plan(_("Silhouette…"), "pers_silhouette", "image", _("Affiner, allonger les jambes.")),
+                ent(None, _("Enregistrer l'image à la ligne rouge…"), _("L'image du film à la ligne rouge, en fichier."),
+                    quand(lambda e: e._demande_menu("", "image")))],
+            _("Vidéo"): [
+                plan(_("Continuer ce plan avec l'assistant IA…"), "assistant", "image",
+                     _("La suite du plan, à partir de sa dernière image.")),
+                plan(_("Effacer un objet de ce plan…"), "effacer_objet", "video", _("Un objet effacé sur tout le plan.")),
+                plan(_("Changer un objet dans ce plan (le reste intact)…"), "objet_video", "video",
+                     _("fal LTX-2.3 refait seulement l'objet ; prix montré avant.")),
+                plan(_("Effet sur un objet qui bouge…"), "effet_objet", "video", _("Un effet qui suit l'objet.")),
+                plan(_("Mise au point après coup…"), "mise_au_point", "video", _("Le net passe d'un sujet à l'autre.")),
+                plan(_("Agrandir en haute définition (Modal, jusqu'à la 4K)…"), "agrandir_hd", "video",
+                     _("SeedVR2 chez Modal ; prix montré avant.")),
+                plan(_("Faire parler ce plan sur le son dessous…"), "levres", "image",
+                     _("Les lèvres suivent la voix posée sous le plan.")),
+                plan(_("Prolonger ce plan (image tenue, ralenti ou IA)…"), "prolonger", "image",
+                     _("Quelques secondes de plus, au début ou à la fin.")),
+                plan(_("Fond vert : poser un décor dessous…"), "decor", "image", _("Le vert devient transparent.")),
+                plan(_("Illustrer ce qui est dit dans ce plan (vidéo de narration)…"), "narration", "son",
+                     _("Une image animée par idée, sous les mots.")),
+                plan(_("Aplatir ce plan (le refaire en un seul fichier)…"), "aplatir", "image",
+                     _("Effets et réglages calculés une fois pour toutes."))],
+            _("Musique"): [
+                plan(_("Atelier son : modifier le son du plan…"), "atelier_son", "son",
+                     _("Couper, nettoyer, voix, effets ; le son d'une vidéo est détaché d'abord.")),
+                plan(_("Séparer voix, musique et bruits du plan…"), "separer", "son", _("Sur ce poste, gratuit.")),
+                plan(_("Créer le clip du groupe d'après ce morceau…"), "clip_groupe", "son",
+                     _("Le clip calé sur les mesures du morceau choisi.")),
+                plan(_("Chanter avec ma voix…"), "chanter", "son", _("Le chant du morceau refait avec votre voix.")),
+                plan(_("Continuer avec cette voix…"), "voix_suite", "son", _("Une phrase de plus dite avec la voix du plan.")),
+                plan(_("Couper ce son à la fin de la vidéo"), "son_fin", "son", _("La musique s'arrête avec la vidéo, en fondu."))],
+        }
         for ic, titre, explication, entrees in sorted(groupes, key=lambda g: alpha(g[1])):
             sm = fb.addMenu(ic, titre)
             sm.setToolTipsVisible(True)
@@ -1144,7 +1209,7 @@ class Fenetre(QMainWindow):
             wa.setEnabled(False)
             sm.addAction(wa)
             sm.addSeparator()
-            for ic_, lib, aide, fonction, raccourci in sorted(entrees, key=lambda e: alpha(e[1])):
+            for ic_, lib, aide, fonction, raccourci in sorted(entrees + sur_plan.get(titre, []), key=lambda e: alpha(e[1])):
                 a_ = sm.addAction(ic_, lib, fonction) if ic_ is not None else sm.addAction(lib, fonction)
                 if raccourci:
                     a_.setShortcut(raccourci)

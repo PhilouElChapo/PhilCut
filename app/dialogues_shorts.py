@@ -68,6 +68,8 @@ class DialogueShorts(QDialog):
         self.zone.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         v.addWidget(self.zone, 1)
         self.etat = QLabel("")
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         v.addWidget(self.etat)
         hb = QHBoxLayout()

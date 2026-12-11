@@ -87,6 +87,8 @@ class DialogueImagesPlans(QDialog):
         self.note.setStyleSheet("color:#9aa4b2")
         v.addWidget(self.note)
         self.etat = QLabel("")
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         v.addWidget(self.etat)
         hn = QHBoxLayout()

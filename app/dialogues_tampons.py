@@ -93,6 +93,8 @@ class DialogueTampons(QDialog):
         self._page_ia()
         self.onglets.setCurrentIndex(onglet)
         self.etat = QLabel("")
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         self.etat.setStyleSheet("color:%s" % theme.COULEURS["texte2"])
         v.addWidget(self.etat)

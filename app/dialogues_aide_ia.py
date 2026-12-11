@@ -150,6 +150,8 @@ class DialogueAideIA(QDialog):
         self.credits = LignesCredit(self.params, ["anthropic", "google"], self)
         v.addWidget(self.credits)
         self.etat = QLabel("")
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         v.addWidget(self.etat)
         self.credits.surveiller(self.etat)

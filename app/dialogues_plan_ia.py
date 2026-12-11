@@ -77,6 +77,8 @@ class _DialoguePlan(QDialog):
         self.barre.hide()
         v.addWidget(self.barre)
         self.etat = QLabel()
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         v.addWidget(self.etat)
         hb = QHBoxLayout()

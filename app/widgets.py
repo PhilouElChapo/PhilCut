@@ -1215,3 +1215,61 @@ def debordements(fenetre):
             if w.fontMetrics().horizontalAdvance(texte.split("\n")[0]) > w.width() + 4:
                 out.append((texte, "texte coupé"))
     return out
+
+
+def marquer_etat(lab, plus=2):
+    """1.4.102 (Philippe, 11/12 22h13 : ce qu'une fenêtre est en train de faire « devrait être écrit en violet gras et police
+    plus grosse pour que l'on sache ») : la ligne d'état d'une fenêtre, violette (couleur du thème), en gras, plus grande."""
+    lab.setObjectName("etat")
+    f = lab.font()
+    if f.pointSizeF() > 0:
+        f.setPointSizeF(f.pointSizeF() + plus)
+    f.setBold(True)
+    lab.setFont(f)
+    return lab
+
+
+def choisir_element(parent, titre, libelle, elements, courant=0, _modifiable=False):
+    """1.4.102 (Philippe, 11/12 22h36 : « position de la fenêtre quand on fait reprendre une création toujours pas corrigé ») :
+    comme QInputDialog.getItem, mais la fenêtre reste dans l'écran, centrée sur la fenêtre de PhilCut, et un texte très long
+    est coupé (« … ») au lieu de l'élargir hors de l'écran. Renvoie (texte choisi, ok)."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QComboBox, QDialog, QDialogButtonBox, QLabel, QVBoxLayout
+    fen = parent.window() if parent is not None else None
+    d = QDialog(fen)
+    d.setWindowTitle(titre)
+    v = QVBoxLayout(d)
+    v.addWidget(QLabel(libelle))
+    c = QComboBox()
+    c.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+    c.setMinimumContentsLength(30)
+    for e in elements:
+        c.addItem(e)
+        c.setItemData(c.count() - 1, e, Qt.ToolTipRole)
+    c.setCurrentIndex(max(0, min(int(courant or 0), c.count() - 1)))
+    c.view().setTextElideMode(Qt.ElideRight)
+    v.addWidget(c)
+    b = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+    b.accepted.connect(d.accept)
+    b.rejected.connect(d.reject)
+    v.addWidget(b)
+    placer_dans_ecran(d, fen, largeur=0.55)
+    ok = d.exec() == QDialog.Accepted
+    return c.currentText(), ok
+
+
+def placer_dans_ecran(d, fen=None, largeur=0.55):
+    """La fenêtre d, au plus `largeur` de la fenêtre parente (ou de l'écran), centrée dessus et entière dans l'écran."""
+    from PySide6.QtGui import QGuiApplication
+    d.adjustSize()
+    ecran = (fen.screen() if fen is not None else None) or QGuiApplication.primaryScreen()
+    zone = ecran.availableGeometry()
+    ref = fen.frameGeometry() if fen is not None and fen.isVisible() else zone
+    w = min(max(d.sizeHint().width(), 420), int(ref.width() * largeur), zone.width() - 40)
+    h = min(d.sizeHint().height(), zone.height() - 40)
+    d.resize(w, h)
+    x = ref.center().x() - w // 2
+    y = ref.center().y() - h // 2
+    x = max(zone.left() + 10, min(x, zone.right() - w - 10))
+    y = max(zone.top() + 10, min(y, zone.bottom() - h - 10))
+    d.move(x, y)

@@ -95,6 +95,8 @@ class DialogueRemplacer(QDialog):
         self.barre.hide()
         droite.addWidget(self.barre)
         self.etat = QLabel("")
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         droite.addWidget(self.etat)
         self.verdict = QLabel("")

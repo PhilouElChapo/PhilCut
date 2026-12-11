@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QF
 
 from . import pantin as P, pantin_ia as PI
 from .langue import _
+from .widgets import choisir_element
 from .taches import Tache, texte_erreur
 
 FORMATS = (("16:9", (1920, 1080)), ("9:16", (1080, 1920)), ("1:1", (1080, 1080)))
@@ -300,6 +301,8 @@ class DialoguePantin(QDialog):
         self.credit = LigneCredit(self.params, "google", self, compact=True)
         d.addWidget(self.credit)
         self.etat = QLabel("")
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         self.etat.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         d.addWidget(self.etat)
@@ -769,7 +772,7 @@ class DialoguePantin(QDialog):
             return
         from PySide6.QtWidgets import QInputDialog
         noms = [n for _c, n in liste]
-        nom, ok = QInputDialog.getItem(self, _("Mes personnages"), _("Personnage :"), noms, 0, False)
+        nom, ok = choisir_element(self, _("Mes personnages"), _("Personnage :"), noms, 0, False)
         if ok:
             self.ajouter_personnage(liste[noms.index(nom)][0])
 

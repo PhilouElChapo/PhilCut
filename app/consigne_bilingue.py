@@ -81,6 +81,8 @@ class ConsigneBilingue(QWidget):
         self.anglais.setFixedHeight(hauteur)
         v.addWidget(self.anglais)
         self.etat = QLabel("")
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         self.etat.setStyleSheet("color:#9aa4b2")
         v.addWidget(self.etat)
@@ -228,6 +230,8 @@ class AnglaisEnDirect(QWidget):
         self.anglais.setFixedHeight(50)
         v.addWidget(self.anglais)
         self.etat = QLabel("")
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         self.etat.setStyleSheet("color:#9aa4b2")
         v.addWidget(self.etat)

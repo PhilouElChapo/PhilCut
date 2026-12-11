@@ -272,6 +272,8 @@ class DialogueEtalonnage(QDialog):
         hc.addWidget(b_cp)
         droite.addLayout(hc)
         self.etat = QLabel("")
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         droite.addWidget(self.etat)
         droite.addStretch(1)

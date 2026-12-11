@@ -356,6 +356,8 @@ class DialogueAtelierSon(QDialog):
         sp.setStretchFactor(1, 1)
         v.addWidget(sp, 1)
         self.etat = QLabel("")
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         v.addWidget(self.etat)
         hb = QHBoxLayout()

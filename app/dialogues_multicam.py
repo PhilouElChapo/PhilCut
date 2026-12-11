@@ -56,6 +56,8 @@ class DialogueMulticam(QDialog):
         h.addWidget(self.son, 1)
         v.addLayout(h)
         self.etat = QLabel(_("« Caler les angles » : sur ce poste, gratuit, quelques secondes à quelques minutes."))
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         v.addWidget(self.etat)
         hb = QHBoxLayout()
@@ -176,6 +178,8 @@ class DialogueMosaique(QDialog):
             self.cases.append(lb)
         v.addLayout(g, 1)
         self.etat = QLabel(_("Lancez la lecture (Espace) et cliquez l'angle voulu au bon moment ; chaque coupe est un plan normal."))
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         v.addWidget(self.etat)
         h = QHBoxLayout()

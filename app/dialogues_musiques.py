@@ -77,6 +77,8 @@ class DialogueMusiques(QDialog):
         self.liste.itemDoubleClicked.connect(lambda *_a: self.ecouter())
         v.addWidget(self.liste, 1)
         self.etat = QLabel("")
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         v.addWidget(self.etat)
         hb = QHBoxLayout()

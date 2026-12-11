@@ -106,6 +106,8 @@ class DialoguePublier(QDialog):
         la.addLayout(hr)
         v.addWidget(ga)
         self.etat = QLabel("")
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         self.etat.setTextInteractionFlags(Qt.TextBrowserInteraction)
         self.etat.setOpenExternalLinks(True)

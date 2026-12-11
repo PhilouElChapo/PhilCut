@@ -49,6 +49,8 @@ class DialogueModeles(QDialog):
         f.addRow(_("Format"), self.format)
         v.addLayout(f)
         self.etat = QLabel("")
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         v.addWidget(self.etat)
         self.barre = QProgressBar()

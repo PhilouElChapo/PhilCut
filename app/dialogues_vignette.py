@@ -445,6 +445,8 @@ class DialogueVignette(QDialog):
         corps.addLayout(vd)
         # ---- bas : ce qui se passe, et les actions
         self.etat = QLabel("")
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         self.etat.setStyleSheet("color:#9aa4b2")
         self.barre = QProgressBar()
@@ -1083,6 +1085,8 @@ class DialogueVignetteAnimee(QDialog):
         self.barre.hide()
         v.addWidget(self.barre)
         self.etat = QLabel("")
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         v.addWidget(self.etat)
         hb = QHBoxLayout()

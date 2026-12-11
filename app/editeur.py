@@ -3698,7 +3698,8 @@ class Editeur(QWidget):
         if choix is None:
             from PySide6.QtWidgets import QInputDialog
             noms = [x[2] for x in liste]
-            nom, ok = QInputDialog.getItem(self, _("Reprendre une création en cours"), _("Création :"), noms, 0, False)
+            from .widgets import choisir_element
+            nom, ok = choisir_element(self, _("Reprendre une création en cours"), _("Création :"), noms, 0)
             if not ok:
                 return None
             choix = noms.index(nom)
@@ -4112,6 +4113,44 @@ class Editeur(QWidget):
             return None
         d.show()
         return d
+
+    # 1.4.102 (Philippe, 11/12 22h11 : « tout ce qui est dans le clic droit doit se retrouver dans le menu ; tout ce qui
+    # concerne image dans Image, idem vidéo, idem musique ») : le menu Fabrique IA agit sur le plan choisi
+    GENRES_PLAN = {"image": ("video", "image"), "video": ("video",), "photo": ("image",), "son": ("audio", "video")}
+
+    def plan_choisi(self, genre="image"):
+        """Le plan visé par une entrée du menu : celui sélectionné dans la timeline, sinon celui sous la ligne rouge (pistes
+        vidéo du haut vers le bas pour une image, pistes de son pour un son). None si aucun ne convient."""
+        voulus = self.GENRES_PLAN.get(genre, ("video", "image"))
+
+        def bon(c):
+            med = self.projet.media(c.get("media")) if c else None
+            return bool(med) and med.get("genre") in voulus
+        for cid in self.timeline.selection():
+            c = self.projet.clip(cid)
+            if bon(c):
+                return c
+        t = self.timeline.position
+        pistes = list(reversed(self.projet.pistes_video()))
+        if genre == "son":
+            pistes = ["voix"] + self.projet.pistes_audio() + pistes
+        for piste in pistes:
+            c = self.projet.clip_a(t, piste)
+            if bon(c):
+                return c
+        return None
+
+    def sur_plan_choisi(self, quoi, genre="image"):
+        """Une action du clic droit d'un plan, lancée depuis le menu sur le plan choisi."""
+        c = self.plan_choisi(genre)
+        if c is None:
+            quoi_lib = {"image": _("une image ou une vidéo"), "video": _("une vidéo"), "photo": _("une photo"),
+                        "son": _("un son")}.get(genre, _("un plan"))
+            QMessageBox.information(self, _("Choisir un plan"), _(
+                "Cliquez d'abord un plan dans la timeline ({q}), ou mettez la ligne rouge sur lui, puis recommencez.", q=quoi_lib))
+            return None
+        self.timeline.selectionner(c["id"])
+        return self._demande_menu(c["id"], quoi)
 
     def agrandir_hd(self, cid):
         """1.4.99 : agrandir le plan (ou sa partie en jaune) en haute définition chez Modal (SeedVR2)."""

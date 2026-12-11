@@ -634,6 +634,16 @@ class DialogueAtelierImage(QDialog):
         b_det.clicked.connect(self.detacher)
         ha.addWidget(b_det)
         va.addLayout(ha)
+        # 1.4.102 (Philippe, 11/12 22h11 : l'objet de départ « aurait dû être effacé alors que c'est comme flouté » ; « objet
+        # effacé par IA pour reconstituer […] est le mieux ») : le trou laissé par l'objet détaché, refait par l'IA cloud
+        self.b_reconstituer = QPushButton(_("Reconstituer le fond derrière l'objet (IA cloud, environ {p} $)",
+                                            p=f"{AI.PRIX_CLOUD:.2f}".replace(".", ",")))
+        self.b_reconstituer.setToolTip(_("Sur ce poste, le trou est rempli en flou ; l'IA cloud redessine vraiment ce qu'il y avait "
+                                         "derrière (décor, personnes), le reste de l'image intact. Les objets posés ne bougent pas."))
+        self.b_reconstituer.clicked.connect(self.reconstituer_fond)
+        self.b_reconstituer.setEnabled(False)
+        va.addWidget(self.b_reconstituer)
+        self._trou = None
         va.addWidget(QLabel(_("Incliner (perspective 3D)")))
         self.s_lacet, self.s_tangage = QSlider(Qt.Horizontal), QSlider(Qt.Horizontal)
         for sl, lib in ((self.s_lacet, _("Gauche / droite")), (self.s_tangage, _("Avant / arrière"))):
@@ -856,6 +866,8 @@ class DialogueAtelierImage(QDialog):
         h.addWidget(sc)
         v.addLayout(h, 1)
         self.etat = QLabel("")
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         v.addWidget(self.etat)
         hb = QHBoxLayout()                      # 1.4.69 : toujours visibles, quel que soit l'onglet
@@ -925,8 +937,41 @@ class DialogueAtelierImage(QDialog):
             f.preferences(_("IA locale"))
 
     # ---------------------------------------------------------------- étapes
+    # 1.4.102 (Philippe, 11/12 22h11 : « manque le fait de pouvoir revenir en arrière » après la 3D) : une étape garde l'image
+    # ET les objets posés (image, place, taille, angle, inclinaison, objet 3D) ; « Revenir » défait aussi un objet tourné en
+    # 3D, redessiné sous un autre angle, ajouté, détaché ou retiré.
+    def _etat(self):
+        return {"img": self.img, "calques": [
+            {"img": c.img, "chemin": c.chemin, "pos": (c.pos().x(), c.pos().y()), "k": c.k, "rot": c.rot, "lacet": c.lacet,
+             "tangage": c.tangage, "miroir": c.miroir, "glb": getattr(c, "glb", None), "obj3d": getattr(c, "obj3d", None),
+             "angles3d": getattr(c, "angles3d", None)} for c in self.calques]}
+
+    def _remettre(self, e):
+        avant = self.img.shape[:2]
+        self.img = e["img"]
+        self.toile.charger(self.img) if self.img.shape[:2] != avant else self.toile.fond.setPixmap(_qpix(self.img))
+        for c in list(self.calques):
+            self.toile.scene_.removeItem(c)
+        self.calques = []
+        for d in e["calques"]:
+            c = Calque(d["img"], d["chemin"], self)
+            c.k, c.rot, c.lacet, c.tangage, c.miroir = d["k"], d["rot"], d["lacet"], d["tangage"], d["miroir"]
+            c.glb, c.obj3d, c.angles3d = d["glb"], d["obj3d"], d["angles3d"]
+            c.appliquer()
+            c.setPos(*d["pos"])
+            c.setZValue(10)
+            self.toile.scene_.addItem(c)
+            self.calques.append(c)
+        self.maj_poignees()
+
+    def memoriser(self):
+        """Une étape avant de changer les objets posés (l'image ne change pas)."""
+        self.historique.append(self._etat())
+        self.refaire.clear()
+        self._maj_boutons()
+
     def _changer(self, img):
-        self.historique.append(self.img)
+        self.historique.append(self._etat())
         self.refaire.clear()
         self.img = img
         self.toile.fond.setPixmap(_qpix(img))
@@ -935,18 +980,14 @@ class DialogueAtelierImage(QDialog):
 
     def revenir(self):
         if self.historique:
-            self.refaire.append(self.img)
-            avant = self.img.shape[:2]
-            self.img = self.historique.pop()
-            self.toile.charger(self.img) if self.img.shape[:2] != avant else self.toile.fond.setPixmap(_qpix(self.img))
+            self.refaire.append(self._etat())
+            self._remettre(self.historique.pop())
         self._maj_boutons()
 
     def retablir(self):
         if self.refaire:
-            self.historique.append(self.img)
-            avant = self.img.shape[:2]
-            self.img = self.refaire.pop()
-            self.toile.charger(self.img) if self.img.shape[:2] != avant else self.toile.fond.setPixmap(_qpix(self.img))
+            self.historique.append(self._etat())
+            self._remettre(self.refaire.pop())
         self._maj_boutons()
 
     def _maj_boutons(self):
@@ -961,7 +1002,7 @@ class DialogueAtelierImage(QDialog):
         if not on:
             t.compare.hide()
             return
-        ref = self.img0 if self.c_ref.currentData() == "ouverture" or not self.historique else self.historique[-1]
+        ref = self.img0 if self.c_ref.currentData() == "ouverture" or not self.historique else self.historique[-1]["img"]
         t.compare.regler(_qpix(ref), self.c_compare.currentData())
         t.compare.montrer_avant = True
         t.compare.show()
@@ -1256,6 +1297,7 @@ class DialogueAtelierImage(QDialog):
             ch = AI.ecrire(r, os.path.join(d, f"style_{style}.png"))
             h, w = r.shape[:2]
             H, L = self.img.shape[:2]
+            self.memoriser()
             self._nouveau_calque(r, ch, (L / 2, H / 2), min(1.0, 0.6 * min(L / w, H / h)))
             self.etat.setText(_("Redessiné par {m} : un objet à placer. Pas comme voulu ? Changez le style ou les précisions, et "
                                 "recommencez.", m=self.moteur.currentText()))
@@ -1290,6 +1332,7 @@ class DialogueAtelierImage(QDialog):
         except ValueError as e:
             self.etat.setText(_("✕ {e}", e=texte_erreur(e)))
             return None
+        self.memoriser()
         c = self._nouveau_calque(img, f)
         if img[:, :, 3].min() > 250:
             self.etat.setText(_("Cette image n'a pas de transparence : détourez-la d'abord (clic droit sur une image du volet des "
@@ -1324,8 +1367,27 @@ class DialogueAtelierImage(QDialog):
         self._changer(fond)
         h, w = obj.shape[:2]
         self._nouveau_calque(obj, ch, (x0 + w / 2, y0 + h / 2), 1.0)
-        self.etat.setText(_("Objet détaché : déplacez-le, agrandissez-le (coins), tournez-le (rond) ou inclinez-le ; le trou derrière "
-                            "est rempli."))
+        self._trou = m
+        self.b_reconstituer.setEnabled(self.moteur.count() > 0)
+        self.etat.setText(_("Objet détaché : déplacez-le, agrandissez-le (coins), tournez-le (rond) ou inclinez-le. Le trou derrière "
+                            "est rempli sur ce poste (flou) : « Reconstituer le fond derrière l'objet » le fait redessiner "
+                            "proprement par l'IA cloud."))
+
+    def reconstituer_fond(self):
+        """1.4.102 : le trou de l'objet détaché redessiné par l'IA cloud (le décor qu'il cachait), hors zone intact."""
+        if self._trou is None or not self._confirmer(1, _("Reconstituer le fond derrière l'objet")):
+            return
+        import cv2
+        import numpy as np
+        m = cv2.dilate((self._trou > 0).astype(np.uint8) * 255, np.ones((9, 9), np.uint8))   # les bords flous aussi
+        img, params, mot = self.img, self.params, self.moteur.currentData()
+
+        def fin(r):
+            self._changer(r)
+            self._trou = None
+            self.b_reconstituer.setEnabled(False)
+            self.etat.setText(_("Fond reconstitué par {m}. Pas comme voulu ? « Revenir d'une étape ».", m=self.moteur.currentText()))
+        self._tache(lambda t: AI.effacer_cloud(params, img, m, mot, avec_effets=True), _("Le fond est redessiné en cloud…"), fin)
 
     def _calque(self, dire=True):
         cs = [c for c in self.calques if c.isSelected()] or self.calques[-1:]
@@ -1355,6 +1417,8 @@ class DialogueAtelierImage(QDialog):
     def retirer_calque_choisi(self):
         if self.toile.hasFocus() or True:
             cs = [c for c in self.calques if c.isSelected()]
+            if cs:
+                self.memoriser()
             for c in cs:
                 self._retirer_calque(c)
             if cs:
@@ -1460,6 +1524,7 @@ class DialogueAtelierImage(QDialog):
         obj, params, mot, angle = c.img, self.params, self.moteur.currentData(), self.c_angle.currentData()
 
         def fin(nouv):
+            self.memoriser()
             d = tempfile.mkdtemp(prefix="atelier-angle-")
             ch = AI.ecrire(nouv, os.path.join(d, "objet.png"))
             pos, k, rot = (c.pos().x(), c.pos().y()), c.k * c.img.shape[0] / max(1, nouv.shape[0]), c.rot
@@ -1503,6 +1568,7 @@ class DialogueAtelierImage(QDialog):
         d = DialogueTournerObjet(self, obj, getattr(c, "angles3d", (0.0, 0.0, 0.0, 0.35)))
         if d.exec() != QDialog.Accepted:
             return
+        self.memoriser()
         self._poser_rendu3d(c, obj, d.angles(), glb=source if isinstance(source, str) else None)
         self.etat.setText(_("Objet tourné. « Harmoniser » accorde sa lumière au décor ; « Tourner en 3D… » le retourne sans frais."))
 
@@ -1554,6 +1620,7 @@ class DialogueAtelierImage(QDialog):
             self.etat.setText(_("✕ Objet 3D illisible : {e}", e=texte_erreur(e)))
             return
         d = tempfile.mkdtemp(prefix="atelier-3d-")
+        self.memoriser()
         c = self._nouveau_calque(rendu, AI.ecrire(rendu, os.path.join(d, "objet3d.png")))
         c.glb, c.angles3d = chemin, (0.0, 0.0, 0.0, 0.35)
         self._tourner(c, chemin)
@@ -1638,6 +1705,7 @@ class DialogueAtelierImage(QDialog):
         graine = self._graine
 
         def fin(nouv):
+            self.memoriser()
             d = tempfile.mkdtemp(prefix="atelier-lumiere-")
             ch = AI.ecrire(nouv, os.path.join(d, "objet.png"))
             pos, k, rot, lacet, tangage, miroir = (c.pos().x(), c.pos().y()), c.k, c.rot, c.lacet, c.tangage, c.miroir

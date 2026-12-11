@@ -4,7 +4,15 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.101 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.102 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.102 (retours de Philippe sur l'Atelier image et les menus)
+- Atelier image : « Revenir d'une etape » (Ctrl+Z) defait aussi les objets poses : un objet tourne en 3D, redessine sous un autre angle, ajoute, detache, harmonise ou retire revient comme avant ; « Retablir » (Ctrl+Y) aussi.
+- Atelier image › Objets : « Reconstituer le fond derriere l'objet (IA cloud, environ 0,04 $) ». Apres « Detacher en objet », le trou etait rempli sur ce poste, en flou ; l'IA cloud redessine maintenant ce qu'il y avait derriere (decor, personnes), le reste de l'image intact, les objets poses sans bouger.
+- Menus : tout ce que propose le clic droit d'un plan se retrouve dans les menus, range par genre. Fabrique IA › Image, Video et Musique ont une partie « Sur le plan choisi (ou sous la ligne rouge) » : Atelier image, retirer le fond, personnages, changer ou effacer un objet, agrandir en 4K, faire parler, prolonger, Atelier son, separer les sons, clip de groupe, chanter avec ma voix… Montage › Image du plan : muet, supprimer en laissant un trou, copie du fichier, vignette du fichier.
+- Ce qu'une fenetre est en train de faire (sa ligne d'etat) s'ecrit en violet, en gras et plus grand, dans toutes les fenetres.
+- Montage › Son : « Atelier son : modifier le son du plan… » et « Separer voix, musique et bruits du plan… ».
+- « Reprendre une creation en cours » (et les autres petites fenetres de choix) : la fenetre reste entiere dans l'ecran, centree sur PhilCut ; un nom tres long est coupe au lieu de l'elargir.
 
 ### 1.4.101 (l'aide pilote mieux la Fabrique IA, le motion design, la bibliotheque, le pantin, la musique et le clip)
 - L'aide qui pilote (« Piloter avec moi, etape par etape ») sait maintenant ouvrir un onglet (Sequence IA, pantin…) et choisir une ligne dans une liste (un personnage de la bibliotheque, un plan du clip), ou l'ouvrir comme d'un double-clic.

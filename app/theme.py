@@ -106,6 +106,7 @@ QDialog, QMainWindow, QScrollArea, QStackedWidget, QTabWidget > QWidget { backgr
 QScrollArea > QWidget > QWidget { background: %(fond)s; }
 QAbstractScrollArea { background: %(fond)s; }
 QLabel { background: transparent; }
+QLabel#etat { color: %(accent)s; font-weight: 700; }
 QToolTip { background: #2b2b2b; color: #fff; border: none; padding: 6px 8px; border-radius: 6px; }
 
 /* ---------- boutons */

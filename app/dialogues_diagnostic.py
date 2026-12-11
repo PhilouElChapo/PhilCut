@@ -94,6 +94,8 @@ class PanneauDiagnostic(QFrame):
         self.details.hide()
         v.addWidget(self.details)
         self.etat = QLabel("")
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         self.etat.setStyleSheet("color:#9aa4b2")
         self.etat.hide()

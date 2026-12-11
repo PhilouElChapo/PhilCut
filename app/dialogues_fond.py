@@ -93,6 +93,8 @@ class DialogueFond(QDialog):
         self.barre.hide()
         v.addWidget(self.barre)
         self.etat = QLabel("")
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         self.etat.setStyleSheet("color:#9aa4b2")
         v.addWidget(self.etat)

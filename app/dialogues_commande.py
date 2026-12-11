@@ -83,6 +83,8 @@ class DialogueCommande(QDialog):
         h.addWidget(self.b_comprendre)
         v.addLayout(h)
         self.etat = QLabel("")
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         v.addWidget(self.etat)
         self.zone = QScrollArea()

@@ -162,6 +162,8 @@ class DialogueLogo(QDialog):
         hb2.addWidget(self.taille)
         hb2.addStretch(1)
         self.etat = QLabel("")
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         hb2.addWidget(self.etat)
         for lib, f in ((_("Exporter en PNG…"), self._exporter), (_("Enregistrer"), self._enregistrer), (_("Enregistrer et animer…"), self._animer)):
             b = QPushButton(lib)

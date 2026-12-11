@@ -153,6 +153,8 @@ class DialogueLaboGrok(QDialog):
         self.credit = LigneCredit(self.params, "xai", self, compact=True)
         racine.addWidget(self.credit)
         self.etat = QLabel("")
+        from .widgets import marquer_etat
+        marquer_etat(self.etat)
         self.etat.setWordWrap(True)
         racine.addWidget(self.etat)
         h = QHBoxLayout()
