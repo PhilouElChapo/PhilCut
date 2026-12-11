@@ -118,6 +118,15 @@ MODELES = {
                         {"qualite": 3, "memoire_go": 3, "note": "Atelier image : l'objet détaché devient un objet 3D qu'on tourne, "
                                                                 "sur ce poste, gratuitement ; le dos est deviné (licence MIT). "
                                                                 "Environ 440 Mo."}),
+    # 1.4.99 (Philippe, 11/12 : « voix locales ZONOS3-Mini ») : ZONOS3-Mini de Zyphra (poids Apache 2.0), fichiers GGUF du
+    # dépôt officiel ; le programme zonos3-cli est compilé par « Construire ZONOS3 » (moteur « voix_zonos »)
+    "voix_zonos3": ("Voix ZONOS3-Mini (dire un texte avec ma voix)", "voix_zonos",
+                    [("backbone", "Zyphra/ZONOS3-Mini", ["gguf/backbone-ptq.gguf"]),
+                     ("decodeur", "Zyphra/ZONOS3-Mini", ["gguf/zac-keep2.gguf"]),
+                     ("encodeur", "Zyphra/ZONOS3-Mini", ["gguf/spk-encoder.gguf"])],
+                    {"qualite": 5, "memoire_go": 3, "moteur": "voix_zonos",
+                     "note": "Une phrase ou un texte entier dit avec votre voix (ou celle d'une personne d'accord) à partir d'un "
+                             "extrait, 43 langues, son à 44,1 kHz, sur le processeur (Zyphra, Apache 2.0). Environ 0,9 Go."}),
 }
 ANIMEGAN = {"anime_hayao": ("Dessin animé, style Hayao", "Hayao"), "anime_shinkai": ("Dessin animé, style Shinkai (ciels lumineux)", "Shinkai"),
             "anime_portrait": ("Dessin animé, modèle H40 (visages)", "H40")}
@@ -291,6 +300,29 @@ def corriger_moteur(dossier, genre, prefixe, version=""):
     return 0
 
 
+def ajouter_moteur(dossier, genre, prefixe, nom, licence, version=""):
+    """1.4.99 : ajoute (ou remplace) dans moteurs-creatifs.json un moteur compilé à part, Windows et Linux, d'après les
+    archives « <prefixe>-windows-x64.zip » et « <prefixe>-linux-x64.zip » du dossier (déjà déposées dans « moteurs-ia »)."""
+    p = os.path.join(dossier, "moteurs-creatifs.json")
+    man = json.load(open(p, encoding="utf-8"))
+    m = man.setdefault("moteurs", {}).setdefault(genre, {})
+    m.update({"nom": nom, "licence": licence, "version": version})
+    vus = 0
+    for systeme in ("windows", "linux"):
+        f = f"{prefixe}-{systeme}-x64.zip"
+        a = os.path.join(dossier, f)
+        if not os.path.exists(a) or os.path.getsize(a) < 100_000:
+            print(f"::warning::{f} absent ou vide")
+            continue
+        m[systeme] = {"fichier": f, "taille": os.path.getsize(a), "sha256": empreinte(a),
+                      "url": f"https://github.com/PhilouElChapo/PhilCut/releases/download/moteurs-ia/{f}"}
+        vus += 1
+        print(f"::notice title={genre} {systeme}::{f} ({os.path.getsize(a) / 1e6:.1f} Mo)")
+    man["date"] = time.strftime("%Y-%m-%d")
+    json.dump(man, open(p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    return 0 if vus else 1
+
+
 def assembler(dossier):
     v = json.load(open(os.path.join(dossier, "versions-creatifs.json")))
     man = {"format": 1, "date": time.strftime("%Y-%m-%d"), "depot": "PhilouElChapo/PhilCut", "tag": "moteurs-ia",
@@ -365,6 +397,8 @@ if __name__ == "__main__":
         sys.exit(repaquer_esrgan(sys.argv[2], sys.argv[3]))
     if cmd == "corriger_moteur":
         sys.exit(corriger_moteur(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5] if len(sys.argv) > 5 else ""))
+    if cmd == "ajouter_moteur":
+        sys.exit(ajouter_moteur(*sys.argv[2:8]))
     if cmd == "maj_modeles":
         sys.exit(maj_modeles(sys.argv[2], *sys.argv[3:]))
     if cmd == "corriger_catalogue":

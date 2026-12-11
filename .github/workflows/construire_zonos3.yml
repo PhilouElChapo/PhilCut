@@ -97,12 +97,30 @@ jobs:
           cd paquet
           if [ "$RUNNER_OS" = "Windows" ]; then 7z a -tzip "../${{ matrix.nom }}.zip" . > /dev/null; else zip -q -r "../${{ matrix.nom }}.zip" .; fi
           cd .. && ls -la "${{ matrix.nom }}.zip"
-      - name: Déposer dans la version « outils-zonos3 »
-        shell: bash
+      - name: Garder le paquet pour la publication
+        uses: actions/upload-artifact@v4
+        with:
+          name: philcut-${{ matrix.nom }}
+          path: ${{ matrix.nom }}.zip
+
+  publier:
+    needs: construire
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: philcut-zonos3-*
+          merge-multiple: true
+          path: dist
+      - name: Catalogue des moteurs (moteur « voix_zonos » et modèle « voix_zonos3 »)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view outils-zonos3 -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
-            gh release create outils-zonos3 -R "$GITHUB_REPOSITORY" --title "Outils : ZONOS3-Mini (voix)" --prerelease \
-              --notes "Moteur de voix ZONOS3-Mini (Zyphra, code MIT, poids Apache 2.0) compilé pour PhilCut, version $ZONOS3_VERSION. Téléchargé par PhilCut à la demande."
-          gh release upload outils-zonos3 "${{ matrix.nom }}.zip" -R "$GITHUB_REPOSITORY" --clobber
+          cd dist
+          for s in windows linux; do mv "zonos3-$s-x64.zip" "philcut-zonos3-$s-x64.zip"; done
+          gh release download moteurs-ia -p moteurs-creatifs.json -D . -R "$GITHUB_REPOSITORY"
+          cd ..
+          python outils_dev/moteurs_creatifs.py ajouter_moteur dist voix_zonos philcut-zonos3 "ZONOS3-Mini (zonos3-cli, processeur)" "MIT" "$ZONOS3_VERSION"
+          python outils_dev/moteurs_creatifs.py maj_modeles dist voix_zonos3
+          gh release upload moteurs-ia dist/philcut-zonos3-windows-x64.zip dist/philcut-zonos3-linux-x64.zip dist/moteurs-creatifs.json --clobber -R "$GITHUB_REPOSITORY"
