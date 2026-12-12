@@ -115,6 +115,20 @@ class DialogueMotionLibre(QDialog):
         self.moteur_libre.setCurrentIndex(max(0, self.moteur_libre.findData(k)))
         self.moteur_libre.currentIndexChanged.connect(self._moteur_change)
         f.addRow(_("Ecrite pour"), self.moteur_libre)
+        # 1.4.110 (Philippe, 13/12 : « style shorts animés ») : personnages 2D en dessin animé dans un monde 3D à traits d'encre
+        self.style_film = QComboBox()
+        for k, lib, aide in (("", _("Standard"), _("Le motion design habituel")),
+                             ("shorts_code", _("Shorts animés : gratuit (tout en code)"),
+                              _("Personnages dessinés par le code, décor 3D en dessin animé (traits d'encre, couleurs vives, "
+                                "lumière chaude), caméra qui glisse ; rien à payer en dessins ni en vidéo")),
+                             ("shorts_riche", _("Shorts animés : enrichi (dessins, 1 ou 2 plans vidéo)"),
+                              _("Le même monde, avec vos personnages et objets dessinés par l'IA (Nano Banana) et un ou deux "
+                                "effets vidéo ; le prix est demandé"))):
+            self.style_film.addItem(lib, k)
+            self.style_film.setItemData(self.style_film.count() - 1, aide, Qt.ToolTipRole)
+        self.style_film.setCurrentIndex(max(0, self.style_film.findData(self.params.get("motion_style_film") or "")))
+        self.style_film.currentIndexChanged.connect(self._style_change)
+        f.addRow(_("Style"), self.style_film)
         self.aide_moteur = QLabel("")
         self.aide_moteur.setWordWrap(True)
         self.aide_moteur.setStyleSheet("color:#9aa4c0")
@@ -402,6 +416,22 @@ class DialogueMotionLibre(QDialog):
             or self.pro_modele.currentData() != "rapide"
 
     # ------------------------------------------------------------------ état
+    def _style_change(self, _i=None):
+        """Les cases du look pro suivent le style : gratuit = sans dessins ni vidéos ; enrichi = dessins et vidéos ; 3D toujours."""
+        k = self.style_film.currentData() or ""
+        self.params["motion_style_film"] = k
+        if not k:
+            return
+        i = self.moteur_libre.findData("hyperframes")
+        if i >= 0:
+            self.moteur_libre.setCurrentIndex(i)                 # le monde 3D se dessine dans HyperFrames
+        riche = k == "shorts_riche"
+        for w, v in ((getattr(self, "pro_3d", None), True), (getattr(self, "pro_dessins", None), riche),
+                     (getattr(self, "pro_videos", None), riche), (getattr(self, "pro_guide", None), False)):
+            if w is not None:
+                w.setChecked(v)
+        self.etat.setText(_("Style shorts animés : conseillé en 9:16, de 30 à 70 s.") if k else "")
+
     def moteur_choisi(self):
         return self.moteur_libre.currentData() or "hyperframes"
 
@@ -458,6 +488,7 @@ class DialogueMotionLibre(QDialog):
         a["taille"] = list(self.format.currentData())
         a["charte"] = self.charte.currentData()
         a["transparent"] = self.transparent.isChecked()
+        a["style_film"] = "shorts" if (self.style_film.currentData() or "").startswith("shorts") else ""
         a["moteur_libre"] = self.moteur_choisi()
         a["bruitages"] = self.bruitages.isChecked()
         a["mes_images"] = [dict(m) for m in self._mes_images]

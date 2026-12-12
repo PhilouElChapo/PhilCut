@@ -7,6 +7,7 @@
  * API (globale P3), décrite à l'IA dans app/motion_libre.py (CONSIGNE_3D) :
  *   const S = P3.scene({background, camera: {pos, look, fov}, light, shadows, bloom, grain, blur, vignette, exposure});
  *   S.box/sphere/cylinder/cone/torus/plane/image/text/group/floor/particles(...) → objet Three.js (mesh ou groupe)
+ *   1.4.110 : P3.scene({look: "cartoon", ink, grade, light: "cartoon"|"golden"}) et S.card(png ou canvas, {...})
  *   S.key(obj, t, {pos, rot, scale, opacity, color}, ease) ; S.cameraKey(t, {pos, look, fov}, ease) ; S.animate(fn(t, S))
  *   S.physics({gravity, start, end}) ; S.body(obj, {type, shape, restitution, friction, density, velocity, spin, impulse})
  */
@@ -74,13 +75,93 @@ const GrainVignette = {
       gl_FragColor = c; }`,
 };
 
+// ------------------------------------------------------------------ 1.4.110 : look « shorts animés » (dessin animé dans un monde 3D)
+// Inspiré du skill libre claude-animated-shorts (MIT, Mr omi) : traits d'encre sur la géométrie (bords, plis, sauts de
+// profondeur), couleurs saturées, lumière chaude et ombres bleutées, étalonnage. Les cartes de personnages (S.card) ne
+// reçoivent pas le trait du décor.
+const Encre = {
+  uniforms: { tDiffuse: { value: null }, tNormal: { value: null }, tDepth: { value: null }, res: { value: new THREE.Vector2(1, 1) },
+    epaisseur: { value: 1.5 }, couleur: { value: new THREE.Color("#0b0a0c") }, near: { value: 0.05 }, far: { value: 1000 },
+    seuilN: { value: 0.35 }, seuilZ: { value: 0.012 } },
+  vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+  fragmentShader: `uniform sampler2D tDiffuse; uniform sampler2D tNormal; uniform sampler2D tDepth; uniform vec2 res;
+    uniform float epaisseur; uniform vec3 couleur; uniform float near; uniform float far; uniform float seuilN; uniform float seuilZ;
+    varying vec2 vUv;
+    float lin(float d){ float z = d * 2.0 - 1.0; return (2.0 * near * far) / (far + near - z * (far - near)); }
+    void main(){
+      vec4 c = texture2D(tDiffuse, vUv);
+      vec2 px = epaisseur / res;
+      vec4 n0 = texture2D(tNormal, vUv); float z0 = lin(texture2D(tDepth, vUv).x);
+      float bord = 0.0;
+      for (int i = 0; i < 4; i++) {
+        vec2 o = i == 0 ? vec2(px.x, 0.0) : i == 1 ? vec2(-px.x, 0.0) : i == 2 ? vec2(0.0, px.y) : vec2(0.0, -px.y);
+        vec4 n1 = texture2D(tNormal, vUv + o); float z1 = lin(texture2D(tDepth, vUv + o).x);
+        float dn = (n0.a > 0.5 || n1.a > 0.5) ? length(n0.rgb - n1.rgb) : 0.0;
+        float dz = abs(z1 - z0) / max(z0, 0.001);
+        bord = max(bord, max(step(seuilN, dn), step(seuilZ, dz) * step(0.5, max(n0.a, n1.a))));
+      }
+      gl_FragColor = vec4(mix(c.rgb, couleur, bord), c.a);
+    }`,
+};
+
+const Etalonnage = {
+  uniforms: { tDiffuse: { value: null }, sat: { value: 1.12 }, ombre: { value: new THREE.Color("#2b3170") },
+    chaud: { value: new THREE.Color("#ffd9a8") }, force: { value: 0.18 } },
+  vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float sat; uniform vec3 ombre; uniform vec3 chaud; uniform float force; varying vec2 vUv;
+    void main(){ vec4 c = texture2D(tDiffuse, vUv);
+      float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+      vec3 g = mix(vec3(l), c.rgb, sat);
+      g = mix(g, g * mix(ombre * 1.6, chaud, smoothstep(0.15, 0.75, l)), force);
+      gl_FragColor = vec4(clamp(g, 0.0, 1.0), c.a); }`,
+};
+
+class PasseEncre {
+  constructor(scene, camera, W, H, o = {}) {
+    this.scene = scene; this.camera = camera;
+    this.rt = new THREE.WebGLRenderTarget(W, H, { depthTexture: new THREE.DepthTexture(W, H), samples: 0 });
+    this.normale = new THREE.MeshNormalMaterial();
+    this.passe = new ShaderPass(Encre);
+    const u = this.passe.uniforms;
+    u.res.value.set(W, H); u.tNormal.value = this.rt.texture; u.tDepth.value = this.rt.depthTexture;
+    u.epaisseur.value = (o.width ?? 3) * (H / 1920) * 0.5 + 0.5;
+    if (o.color) u.couleur.value = new THREE.Color(o.color);
+    this.passe.needsSwap = true;
+  }
+  avant(renderer) {
+    // les normales du décor seul (calque 0) : les cartes (calque 1) n'ont pas le trait du décor
+    const fond = this.scene.background, cam = this.camera, masque = cam.layers.mask;
+    this.scene.background = null; this.scene.overrideMaterial = this.normale; cam.layers.set(0);
+    renderer.setRenderTarget(this.rt); renderer.setClearColor(0x000000, 0); renderer.clear();
+    renderer.render(this.scene, cam);
+    renderer.setRenderTarget(null); this.scene.overrideMaterial = null; this.scene.background = fond; cam.layers.mask = masque;
+    this.passe.uniforms.near.value = cam.near; this.passe.uniforms.far.value = cam.far;
+  }
+}
+
 const LUMIERES = {
   studio: [["amb", 0xffffff, 0.35], ["dir", 0xffffff, 2.2, [4, 8, 6]], ["dir", 0xbcd4ff, 0.8, [-6, 3, -4]]],
   sun: [["hemi", 0xdfefff, 0x6b5a45, 0.8], ["dir", 0xfff1d6, 3.0, [8, 12, 4]]],
   neon: [["amb", 0x1b1035, 0.5], ["point", 0xff3df0, 60, [-3, 3, 3]], ["point", 0x2ee6ff, 60, [3, 2, 2]]],
   night: [["amb", 0x223355, 0.3], ["dir", 0x9fb8ff, 1.0, [-4, 6, 3]], ["point", 0xffb070, 30, [0, 2, 3]]],
   soft: [["hemi", 0xffffff, 0xd8d0c8, 1.3], ["dir", 0xffffff, 1.0, [2, 6, 5]]],
+  // 1.4.110 : lumière de dessin animé : soleil chaud, ombres bleu-violet ; « golden » : soleil bas, contre-jour pêche
+  cartoon: [["hemi", 0xbfd8ff, 0x4a4380, 0.9], ["dir", 0xfff0d8, 2.6, [6, 10, 5]]],
+  golden: [["hemi", 0xffc47c, 0x444380, 0.7], ["dir", 0xffb36b, 2.4, [-2, 2.5, -8]], ["dir", 0xffd8b0, 0.6, [4, 4, 6]]],
 };
+
+let _degrade = null;
+function degrade() {        // trois tons francs, comme un dessin animé
+  if (_degrade) return _degrade;
+  const d = new Uint8Array([90, 170, 255]);
+  _degrade = new THREE.DataTexture(d, 3, 1, THREE.RedFormat);
+  _degrade.minFilter = _degrade.magFilter = THREE.NearestFilter;
+  _degrade.needsUpdate = true;
+  return _degrade;
+}
+
+// roulis de caméra (« roll » en degrés dans S.cameraKey) : penché dramatique de 4 à 5°
+function o_roll(s, t) { return s.cameraKeys.length ? (s._valeur(s.cameraKeys, "roll", t, 0) || 0) : 0; }
 
 function v3(a, d = [0, 0, 0]) {
   if (typeof a === "number") return [a, a, a];
@@ -123,6 +204,15 @@ class Scene3D {
     this.look = new THREE.Vector3(...v3(c.look, [0, 0, 0]));
     this.camera.lookAt(this.look);
     this.cameraKeys = [];
+    // 1.4.110 : look « cartoon » : traits d'encre, matières en aplats (toon), étalonnage, lumière chaude et ombres bleutées
+    this.cartoon = o.look === "cartoon";
+    if (this.cartoon) {
+      if (!o.light) o.light = "cartoon";
+      if (o.fog === undefined && o.background) o.fog = { color: o.background, near: 25, far: 300 };
+      if (o.fog && !s.fog) s.fog = new THREE.Fog(new THREE.Color(o.fog.color || o.background || "#b8d0ec"), o.fog.near ?? 25, o.fog.far ?? 300);
+      s.environmentIntensity = 0.25;
+      this.camera.layers.enable(1);
+    }
     this._lumieres(o.light || "studio", o.shadows !== false);
     this.items = new Map();          // objet → images clefs
     this.fns = [];
@@ -132,7 +222,8 @@ class Scene3D {
     this.attente = [document.fonts ? document.fonts.ready : Promise.resolve()];
     this.effets = { bloom: o.bloom || 0, grain: o.grain || 0, blur: o.blur || 0, vignette: o.vignette || 0 };
     this.composer = null;
-    if (this.effets.bloom || this.effets.grain || this.effets.blur || this.effets.vignette) this._effets(o);
+    this.cartes = [];
+    if (this.cartoon || this.effets.bloom || this.effets.grain || this.effets.blur || this.effets.vignette) this._effets(o);
     this.tPrecedent = -1;
   }
 
@@ -160,6 +251,10 @@ class Scene3D {
     cp.setPixelRatio(1);
     cp.setSize(this.W, this.H);
     cp.addPass(new RenderPass(this.scene, this.camera));
+    if (this.cartoon && o.ink !== false) {                 // l'encre avant le flou d'objectif (sinon le flou l'efface)
+      this.encre = new PasseEncre(this.scene, this.camera, this.W, this.H, typeof o.ink === "object" ? o.ink : {});
+      cp.addPass(this.encre.passe);
+    }
     if (this.effets.blur) {
       const b = typeof this.effets.blur === "object" ? this.effets.blur : { amount: this.effets.blur };
       this.bokeh = new BokehPass(this.scene, this.camera, { focus: b.focus ?? 10, aperture: (b.amount ?? 0.5) * 0.004, maxblur: 0.01 });
@@ -167,6 +262,15 @@ class Scene3D {
     }
     if (this.effets.bloom) cp.addPass(new UnrealBloomPass(new THREE.Vector2(this.W, this.H), this.effets.bloom, 0.45, o.bloomThreshold ?? 0.9));
     cp.addPass(new OutputPass());
+    if (this.cartoon && o.grade !== false) {
+      this.etal = new ShaderPass(Etalonnage);
+      const g = typeof o.grade === "object" ? o.grade : {};
+      if (g.saturation != null) this.etal.uniforms.sat.value = g.saturation;
+      if (g.strength != null) this.etal.uniforms.force.value = g.strength;
+      if (g.shadow) this.etal.uniforms.ombre.value = new THREE.Color(g.shadow);
+      if (g.warm) this.etal.uniforms.chaud.value = new THREE.Color(g.warm);
+      cp.addPass(this.etal);
+    }
     if (this.effets.grain || this.effets.vignette) {
       this.gv = new ShaderPass(GrainVignette);
       this.gv.uniforms.grain.value = this.effets.grain;
@@ -184,7 +288,7 @@ class Scene3D {
     if (m === "glow" || m === "light") mat = new THREE.MeshBasicMaterial({ color: color.multiplyScalar(o.intensity ?? 2), toneMapped: false });
     else if (m === "glass") mat = new THREE.MeshPhysicalMaterial({ color, roughness: 0.05, transmission: 0.92, thickness: 0.6, ior: 1.45 });
     else if (m === "metal") mat = new THREE.MeshStandardMaterial({ color, metalness: 1, roughness: o.roughness ?? 0.25 });
-    else if (m === "toon") mat = new THREE.MeshToonMaterial({ color });
+    else if (m === "toon" || (this.cartoon && !o.material)) mat = new THREE.MeshToonMaterial({ color, gradientMap: degrade() });
     else if (m === "clay") mat = new THREE.MeshStandardMaterial({ color, roughness: 0.95 });
     else if (m === "matte") mat = new THREE.MeshStandardMaterial({ color, roughness: 0.8 });
     else mat = new THREE.MeshPhysicalMaterial({ color, roughness: o.roughness ?? 0.35, clearcoat: 0.4, clearcoatRoughness: 0.3 });
@@ -220,6 +324,22 @@ class Scene3D {
   torus(o = {}) { return this._mesh(new THREE.TorusGeometry(o.radius ?? 0.6, o.tube ?? 0.2, 24, 64), o); }
   plane(o = {}) { const [w, h] = v3(o.size ?? 1, [1, 1, 1]); const m = this._mesh(new THREE.PlaneGeometry(w, h), Object.assign({ material: "matte" }, o)); m.userData.forme = { type: "box", taille: [w, h, 0.02] }; return m; }
   group(o = {}) { return this._ajouter(new THREE.Group(), o); }
+
+  // 1.4.110 : un personnage ou un objet dessiné (PNG transparent, ou un canvas dessiné par le code), toujours tourné vers la
+  // caméra, éclairé par la scène (pas une image collée), avec une ombre de contact ; il ne reçoit pas l'encre du décor
+  card(src, o = {}) {
+    const g = this.image(typeof src === "string" ? src : src.toDataURL(), Object.assign({ castShadow: true }, o));
+    g.traverse((x) => { x.layers.set(1); if (x.material) { x.material.side = THREE.DoubleSide; x.material.roughness = 0.9; } });
+    g.layers.set(1);
+    g.userData.carte = { pied: o.feet !== false };
+    if (o.shadow !== false) {
+      const ombre = new THREE.Mesh(new THREE.CircleGeometry(0.5, 32), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false }));
+      ombre.rotation.x = -Math.PI / 2; ombre.scale.set(0.45, 0.16, 1); ombre.position.y = -0.49; ombre.layers.set(1);
+      g.add(ombre); g.userData.carte.ombre = ombre;
+    }
+    this.cartes.push(g);
+    return g;
+  }
 
   floor(o = {}) {
     const taille = o.size ?? 60;
@@ -478,8 +598,14 @@ class Scene3D {
       if (f !== c.fov) { c.fov = f; c.updateProjectionMatrix(); }
     }
     this.camera.lookAt(this.look);
+    if (o_roll(this, t)) this.camera.rotateZ(o_roll(this, t) * DEG);
+    for (const c of this.cartes) {                    // les cartes regardent la caméra (autour de la verticale)
+      const p = new THREE.Vector3(); c.getWorldPosition(p);
+      c.rotation.y = Math.atan2(this.camera.position.x - p.x, this.camera.position.z - p.z);
+    }
     for (const fn of this.fns) fn(t, this);
     if (this.gv) this.gv.uniforms.temps.value = Math.floor(t * 30) / 30;
+    if (this.encre) this.encre.avant(this.renderer);
     if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
     this.tPrecedent = t;
   }

@@ -66,7 +66,8 @@
    "charte_active",
    "export_nom",
    "goodies_vignette_kit",
-   "voix_suite_moteur"
+   "voix_suite_moteur",
+   "motion_style_film"
   ]
  },
  "G8_reglages_a_mettre_dans_preferences": [

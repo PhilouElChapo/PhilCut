@@ -161,7 +161,10 @@ the production. Answer in JSON only:
    drawn once as illustrations: {"id": "short_id", "en": "precise English description of the object alone, its view angle and
    style", "forme": "carre" | "large" | "haut"}; do not list texts, simple shapes, particles or backgrounds. A character whose
    gesture is animated by code (a wave, a salute) needs the moving limb as its own image (e.g. "pilot_body" without the right
-   arm, and "pilot_arm"), so the code can rotate it at the shoulder],
+   arm, and "pilot_arm"), so the code can rotate it at the shoulder. Two different characters NEVER share one drawing: each
+   named character, each character of MY LIBRARY and each of MY IMAGES that plays a role gets its own entry (two pilots = two
+   different looks; a library character keeps its library id; a user image placed as is is not redrawn); for several animated
+   characters, give each its own body and arm ids ("maxime_body", "maxime_arm", "copilot_body", "copilot_arm")],
  "videos": [at most 2 realistic effects that code cannot draw well (fire, smoke, explosion, water, sparks, lightning…), filmed
    on a pure black background: {"id": "short_id", "en": "precise English description, black background, centered", "duree": 3 to 5}],
  "plans3d": [at most 1 GUIDED 3D SHOT, only for a moment code cannot do convincingly: an object that turns in 3D, breaks into
@@ -292,7 +295,8 @@ def lier_biblio(prep, biblio):
     """Les dessins qui sont des fiches de la bibliothèque le savent (fiche, nom) ; les plans 3D aussi."""
     par_id = {b["id"]: b for b in biblio or []}
     for img in prep.get("images") or []:
-        b = par_id.get(img["id"])
+        # 1.4.110 : « maxime_body », « maxime_arm » : les morceaux d'un personnage de la bibliothèque gardent sa fiche
+        b = par_id.get(img["id"]) or next((x for i, x in par_id.items() if img["id"].startswith(i + "_")), None)
         if b:
             img.update(fiche=b["fiche"], nom_biblio=b["nom"], genre_biblio=b["genre"])
     return prep

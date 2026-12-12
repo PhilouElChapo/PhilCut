@@ -91,7 +91,9 @@ REAL 3D (optional, use it when the description asks for 3D objects, depth, a cam
 loaded (Three.js + Rapier physics + post effects). It draws in a WebGL canvas added to #scenes (under the HTML you add after
 it, so titles and SVG can sit on top). Everything is driven by time: you do NOT use tl for 3D objects, you give keys.
   const S = P3.scene({background: "#hex" (omit when TRANSPARENT), camera: {pos: [x, y, z], look: [x, y, z], fov: 35},
-    light: "studio" | "sun" | "neon" | "night" | "soft", shadows: true, bloom: 0 to 1.5 (glow of bright and "glow" materials),
+    look: "cartoon" (optional: ink outlines on the 3D geometry, flat toon shading, warm light and blue shadows, colour grade,
+    fog = background; ink: {width: 3, color}, grade: {saturation: 1.12, strength: 0.18}),
+    light: "studio" | "sun" | "neon" | "night" | "soft" | "cartoon" | "golden", shadows: true, bloom: 0 to 1.5 (glow of bright and "glow" materials),
     grain: 0 to 1, vignette: 0 to 1, blur: 0 to 1 (depth of field; {amount, focus: distance}), exposure: 1});
   Units are metres; y is up; the floor is y = 0. Objects (all options optional) return Three.js objects:
     S.box({size: 1 or [w, h, d], radius: 0.08 (rounded edges), color, material: "plastic" | "matte" | "clay" | "metal" |
@@ -99,9 +101,11 @@ it, so titles and SVG can sit on top). Everything is driven by time: you do NOT 
     S.sphere({radius}), S.cylinder({radius, height}), S.cone({radius, height}), S.torus({radius, tube}),
     S.plane({size: [w, h]}), S.group({...}), S.floor({color, shadowOnly: true (only the shadows, for TRANSPARENT)}),
     S.image(IMG.id or "assets/…", {width}) (a drawn illustration as a flat card in 3D),
+    S.card(IMG.id or a canvas, {width, pos, shadow: true}) (a CHARACTER or prop card that always faces the camera, lit by the
+      scene, with a contact shadow; for a code-drawn character pass a <canvas> you drew on),
     S.text("words", {size: letter height, color, material: "glow" or default, font}),
     S.particles({count, area: [w, h, d], center, color, size, drift: [vx, vy, vz], speed, seed}) (dust, sparks, snow).
-  Animation: S.key(obj, t, {pos, rot, scale, opacity, color}, ease) — ease is a GSAP name ("power3.out", "back.out",
+  Animation: S.key(obj, t, {pos, rot, scale, opacity, color}, ease) — S.cameraKey also takes roll (degrees) — ease is a GSAP name ("power3.out", "back.out",
     "elastic.out", "expo.inOut", "bounce.out", "sine.inOut"…). Before its first key an object keeps its first keyed value,
     after its last key it holds it. S.cameraKey(t, {pos, look, fov}, ease) moves the camera. S.animate((t, S) => {...}) for
     anything computed from t (spin, wave, orbit) — pure function of t, no state.
@@ -283,6 +287,32 @@ def _format(L, H):
     return "vertical 9:16" if H > L else "horizontal 16:9"
 
 
+# 1.4.110 (Philippe, 13/12 : « style shorts animés ») : d'après le skill libre claude-animated-shorts (MIT, Mr omi), réécrit
+CONSIGNE_SHORTS = """
+
+STYLE: ANIMATED STORY SHORT ("2D cartoon characters in a colourful 3D toon world"). Follow it strictly:
+- World in REAL 3D with P3.scene({look: "cartoon", light: "cartoon" (or "golden" for sunset beats), shadows: true,
+  blur: {amount: 0.6, focus: distance of the subject} on close-ups only}): simple toon buildings, ground, props built from
+  boxes, cylinders and spheres with flat saturated colours (never lemon yellow, never lavender), warm key light, blue-violet
+  shadows, a sky gradient behind (background colour = horizon), thin black ink lines come from the look.
+- Characters are FLAT 2D CARTOON CARDS standing in the 3D world: S.card(...) always facing the camera, lit by the scene, with a
+  contact shadow under the feet. {personnages}
+- Camera: no hard cuts except on big jumps of place; moves are smooth glides of 0.6 to 1.3 s ("sine.inOut") or ease-out bursts
+  ("expo.out"); EVERY hold slowly pushes in (never a frozen frame); low camera heights; a 4-5° roll (cameraKey roll) for drama;
+  follow a moving object from one subject to the next; a 4-frame white flash or a 0.25 s crossfade when the place changes; a
+  short shake (a few alternating frames, decaying) on impacts.
+- Effects as flat 2D cartoon sprites composited in the scene: dust puffs, sparkles on impact, speed lines, stars, light shafts.
+- Story rhythm: hook in the first second (the most surprising image first, no intro, no logo), then 3 to 6 escalating beats,
+  a reveal, and a short ironic payoff; the video ends on the last beat. Every sentence of the description is illustrated
+  literally. No captions unless the description asks for text on screen."""
+SHORTS_PERSOS_CODE = ("Draw each character yourself on a 2D <canvas> (about 600×1000): bean-shaped head slightly taller than "
+                      "wide, simple eyes and mouth, stick arms and legs, flat colours, a dark plum outline (#241726) thicker on "
+                      "the shadow side, about 3.5 heads tall; one canvas per pose or expression; animate a walk with a small bob "
+                      "and lean. Then S.card(canvas, {width}).")
+SHORTS_PERSOS_DESSINS = ("Use the drawn illustrations (IMG.<id>) of the characters and props as cards: S.card(IMG.id, {width}); "
+                         "draw in code only what has no illustration.")
+
+
 def consigne(anim):
     from .motion import _langue_ui
     L, H = anim.get("taille") or (1920, 1080)
@@ -294,7 +324,15 @@ def consigne(anim):
                            dmax=DUREE_MAX, sons=", ".join(f"{k} ({SONS_EN[k]})" for k in _sons_permis()),
                            musique=musique_consigne(anim)) + consigne_ressources(anim.get("libre") or {}, moteur_de(anim),
                                                                      tuple(anim.get("taille") or (1920, 1080))) + \
-        (CONSIGNE_3D_API if trois else "")
+        (CONSIGNE_3D_API if trois else "") + consigne_style(anim, trois)
+
+
+def consigne_style(anim, trois=True):
+    """1.4.110 : le style choisi dans la fenêtre (« shorts » : dessin animé dans un monde 3D)."""
+    if anim.get("style_film") != "shorts" or not trois:
+        return ""
+    dessins = bool(((anim.get("libre") or {}).get("ressources") or {}).get("images"))
+    return CONSIGNE_SHORTS.replace("{personnages}", SHORTS_PERSOS_DESSINS if dessins else SHORTS_PERSOS_CODE)
 
 
 def sections(texte):

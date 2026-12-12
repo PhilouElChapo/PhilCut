@@ -12180,5 +12180,21 @@
  "Plaquer les dessins sur le brouillon 3D": "Applicare i disegni sulla bozza 3D",
  "Retoucher une vidéo, rendre un brouillon réel (xAI)": "Ritoccare un video, rendere reale una bozza (xAI)",
  "Secours quand Gemini est surchargé": "Riserva quando Gemini è sovraccarico",
- "Vrais dessins (Nano Banana, Gemini)": "Veri disegni (Nano Banana, Gemini)"
+ "Vrais dessins (Nano Banana, Gemini)": "Veri disegni (Nano Banana, Gemini)",
+ "Animation / plan fini": "Animazione / inquadratura finita",
+ "Dans les médias de ce projet et dans votre bibliothèque (« Animation / plan fini »), avec ses bruitages et sa recette : Médias › clic droit › « Depuis ma bibliothèque… » dans un autre projet": "Nei media di questo progetto e nella vostra libreria («Animazione / inquadratura finita»), con i suoi effetti sonori e la sua ricetta: Media › clic destro › «Dalla mia libreria…» in un altro progetto",
+ "Depuis ma bibliothèque (animation, plan fini)…": "Dalla mia libreria (animazione, inquadratura finita)…",
+ "Depuis ma bibliothèque : animation, plan fini": "Dalla mia libreria: animazione, inquadratura finita",
+ "Le motion design habituel": "Il motion design abituale",
+ "Le même monde, avec vos personnages et objets dessinés par l'IA (Nano Banana) et un ou deux effets vidéo ; le prix est demandé": "Lo stesso mondo, con i vostri personaggi e oggetti disegnati dall'IA (Nano Banana) e uno o due effetti video; il prezzo è chiesto prima",
+ "Personnages dessinés par le code, décor 3D en dessin animé (traits d'encre, couleurs vives, lumière chaude), caméra qui glisse ; rien à payer en dessins ni en vidéo": "Personaggi disegnati dal codice, scenario 3D a cartone animato (tratti di inchiostro, colori vivi, luce calda), camera che scivola; niente da pagare per disegni o video",
+ "Rien encore : clic droit sur une vidéo des médias › « Garder dans ma bibliothèque », ou « Garder dans ma bibliothèque » à la fin d'une animation.": "Ancora niente: clic destro su un video dei media › «Tenere nella mia libreria», o «Tenere nella mia libreria» alla fine di un'animazione.",
+ "Shorts animés : enrichi (dessins, 1 ou 2 plans vidéo)": "Short animati: arricchito (disegni, 1 o 2 inquadrature video)",
+ "Shorts animés : gratuit (tout en code)": "Short animati: gratis (tutto in codice)",
+ "Standard": "Standard",
+ "Style shorts animés : conseillé en 9:16, de 30 à 70 s.": "Stile short animati: consigliato in 9:16, da 30 a 70 s.",
+ "Une animation ou un plan fini, prêt à poser dans n'importe quel projet ; sa recette le rouvre pour le retoucher.": "Un'animazione o inquadratura finita, pronta per qualsiasi progetto; la sua ricetta la riapre per ritoccarla.",
+ "{d:.1f} s": "{d:.1f} s",
+ "« {n} » gardé dans votre bibliothèque : Médias › clic droit › « Depuis ma bibliothèque… » dans n'importe quel projet.": "«{n}» tenuto nella vostra libreria: Media › clic destro › «Dalla mia libreria…» in qualsiasi progetto.",
+ "☆ Garder dans ma bibliothèque (pour d'autres projets)…": "☆ Tenere nella mia libreria (per altri progetti)…"
 }

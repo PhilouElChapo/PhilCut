@@ -127,6 +127,35 @@ def poser(projet, ident, debut, volume=1.0):
     return c
 
 
+
+def melanger(video, sons, sortie, volume=1.0):
+    """1.4.110 (Philippe, 13/12 00h54 : « le son généré entre le brouillon et le définitif a disparu ») : les bruitages de
+    l'animation [(t, ident)] mêlés dans le fichier lui-même (au son d'origine s'il y en a), pour qu'un média gardé ou repris
+    dans un autre projet les emporte. L'image est copiée telle quelle. Renvoie sortie, ou video s'il n'y a rien à mêler."""
+    from . import moteur
+    sons = [(float(t), i) for t, i in sons or [] if i in SONS and os.path.exists(chemin(i))]
+    if not sons:
+        return video
+    fiche = moteur.sonder(video)
+    duree = float(fiche.get("duree") or 0) or None
+    args = ["-i", video]
+    for _t, i in sons:
+        args += ["-i", chemin(i)]
+    parts, noms = [], []
+    for k, (t, _i) in enumerate(sons, 1):
+        ms = int(max(0.0, t) * 1000)
+        parts.append(f"[{k}:a]aresample=48000,adelay={ms}|{ms},volume={volume:.2f}[s{k}]")
+        noms.append(f"[s{k}]")
+    if fiche.get("audio"):
+        parts.append("[0:a]aresample=48000[s0]")
+        noms.insert(0, "[s0]")
+    parts.append("".join(noms) + f"amix=inputs={len(noms)}:duration=longest:normalize=0[a]")
+    args += ["-filter_complex", ";".join(parts), "-map", "0:v:0", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k"]
+    if duree:
+        args += ["-t", f"{duree:.3f}"]
+    moteur.lancer(args + [sortie])
+    return sortie
+
 # ------------------------------------------------------------------ 1.4.58 : le bruitage qui va avec une transition
 def debut_transition(projet, clip):
     """Instant (montage) où commence la transition posée sur `clip` (le plan qui arrive)."""

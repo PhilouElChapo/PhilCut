@@ -157,6 +157,8 @@ class Bibliotheque(QListWidget):
     importer = Signal()
     recreer = Signal(str)                  # rouvrir l'Atelier IA avec la recette du fichier (0.9.19)
     copie = Signal(str)                    # enregistrer une copie du fichier ailleurs
+    vers_biblio = Signal(str)              # 1.4.110 : garder ce média dans ma bibliothèque (animation / plan fini)
+    depuis_biblio = Signal()               # 1.4.110 : reprendre une animation ou un plan fini de ma bibliothèque
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -267,6 +269,7 @@ class Bibliotheque(QListWidget):
             it = None
         m = QMenu(self)
         m.addAction(icone("importer"), _("Importer…"), self.importer.emit)
+        m.addAction(icone("dossier"), _("Depuis ma bibliothèque (animation, plan fini)…"), self.depuis_biblio.emit)
         if it:
             ident = it.data(Qt.UserRole)
             m.addAction(icone("plus"), _("Ajouter à la fin de la timeline"), lambda: self.ajouter.emit(ident))
@@ -283,6 +286,8 @@ class Bibliotheque(QListWidget):
             if med and _recette(med.get("chemin") or ""):
                 m.addAction(icone("ia"), _("Modifier la création IA (phrase, paroles, durée)…"), lambda: self.recreer.emit(ident))
             m.addAction(_("Enregistrer une copie sous…"), lambda: self.copie.emit(ident))
+            if (med or {}).get("genre") == "video":
+                m.addAction(_("☆ Garder dans ma bibliothèque (pour d'autres projets)…"), lambda: self.vers_biblio.emit(ident))
             m.addSeparator()
             m.addAction(icone("supprimer"), _("Retirer du projet"), lambda: self.retirer.emit(ident))
         m.addAction(icone("ia"), _("Analyser tous les rushes avec l'IA locale"), lambda: self.analyser.emit([]))
@@ -666,6 +671,8 @@ class Editeur(QWidget):
         self.biblio.fond.connect(lambda ident: self.retirer_fond(ident))
         self.biblio.recreer.connect(lambda ident: self.reprendre_creation(media_id=ident))
         self.biblio.copie.connect(self.copier_media)
+        self.biblio.vers_biblio.connect(self.media_vers_biblio)
+        self.biblio.depuis_biblio.connect(self.media_depuis_biblio)
         self.biblio.importer.connect(self.importer)
         vg.addWidget(self.biblio, 1)
         # colonne repliée : deux icônes nommées
@@ -3839,6 +3846,51 @@ class Editeur(QWidget):
         self.rafraichir()
         self.encart.message(_("Le plan utilise la nouvelle version ; l'ancienne reste dans les médias."), 6000)
         return True
+
+    # ------------------------------------------------------------------ 1.4.110 : animations et plans finis d'un projet à l'autre
+    def media_vers_biblio(self, ident, nom=None):
+        """Le média (vidéo) rangé dans ma bibliothèque, genre « animation », avec sa recette (.motion.json) s'il en a une."""
+        from . import bibliotheque_creations as B
+        m = self.projet.media(ident)
+        if not m or not os.path.exists(m.get("chemin") or ""):
+            return None
+        if nom is None:
+            nom = getattr(self, "_test_nom_biblio", None)
+        if nom is None:
+            from PySide6.QtWidgets import QInputDialog
+            nom, ok = QInputDialog.getText(self, _("Garder dans ma bibliothèque"), _("Nom :"),
+                                           text=m.get("nom") or os.path.splitext(os.path.basename(m["chemin"]))[0])
+            if not ok or not nom.strip():
+                return None
+        fichiers = {"video": m["chemin"]}
+        base, ext = os.path.splitext(m["chemin"])
+        origines = [base[:-4] + e for e in (".mp4", ".mov")] if base.endswith("_son") else [m["chemin"]]
+        recette = next((o + ".motion.json" for o in origines if os.path.exists(o + ".motion.json")), None)
+        if recette:
+            fichiers["recette"] = recette
+        e = B.garder(self.params, "animation", nom.strip(), _("{d:.1f} s", d=float((m.get("fiche") or {}).get("duree") or 0)),
+                     fichiers)
+        self.encart.message(_("« {n} » gardé dans votre bibliothèque : Médias › clic droit › « Depuis ma bibliothèque… » dans "
+                              "n'importe quel projet.", n=e["nom"]), 7000)
+        return e
+
+    def media_depuis_biblio(self):
+        """Une animation ou un plan fini de ma bibliothèque, ajouté aux médias de ce projet."""
+        from . import moteur
+        from .dialogues_bibliotheque_creations import choisir_entree
+        e = choisir_entree(self, self.params, ("animation",), _("Depuis ma bibliothèque : animation, plan fini"),
+                           vide=_("Rien encore : clic droit sur une vidéo des médias › « Garder dans ma bibliothèque », ou "
+                                  "« Garder dans ma bibliothèque » à la fin d'une animation."))
+        if not e:
+            return None
+        ch = (e.get("fichiers") or {}).get("video")
+        if not ch or not os.path.exists(ch):
+            return None
+        m = next((x for x in self.projet.medias if x.get("chemin") == ch), None) or self.projet.ajouter_media(ch, moteur.sonder(ch))
+        m["nom"] = e["nom"]
+        self.biblio.remplir(self.projet)
+        self.rafraichir()
+        return m
 
     def copier_media(self, media_id):
         from .dialogues_creatif import enregistrer_copie

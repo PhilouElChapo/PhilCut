@@ -34,6 +34,10 @@ GENRES = {
     "style_musical": (_("Style musical"), _("Un style nommé : ce que PhilCut a entendu d'un morceau, ou une description.")),
     "tenue": (_("Tenue"), _("Des vêtements décrits une fois (et une image si vous voulez), à mettre à n'importe quel personnage.")),
     "style_visuel": (_("Style visuel"), _("Une allure, un rendu « à la manière de » : décrit, jamais un visage copié.")),
+    # 1.4.110 (Philippe, 13/12 00h52 : « si dans un autre projet je veux reprendre ce média, on fait comment ») : une animation
+    # ou un plan fini (vidéo, avec ses bruitages mêlés, et sa recette pour la retoucher), repris dans n'importe quel projet
+    "animation": (_("Animation / plan fini"), _("Une animation ou un plan fini, prêt à poser dans n'importe quel projet ; sa "
+                                               "recette le rouvre pour le retoucher.")),
     "logo": (_("Logo"), _("Un logo prêt à poser (image), fait dans l'Atelier, dessiné par l'IA ou à vous.")),
     "style_intro": (_("Style d'intro"), _("Une intro nommée : son modèle d'animation, ses couleurs, son fond.")),
     "musique": (_("Musique"), _("Un morceau créé, avec ce qui a servi à le créer.")),

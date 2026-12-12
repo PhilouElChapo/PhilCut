@@ -4,7 +4,14 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.109 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.110 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.110 (shorts animes, bibliotheque d'animations, bruitages gardes)
+- Motion design : nouveau reglage « Style » › « Shorts animes ». Des personnages 2D de dessin anime dans un monde 3D a traits d'encre (couleurs vives, lumiere chaude, ombres bleutees, etalonnage, flou d'objectif sur les gros plans, camera qui glisse et pousse doucement). Deux versions : gratuite (tout en code, personnages dessines par le code) ou enrichie (vos personnages et objets dessines par Nano Banana, un ou deux effets video). Inspire du skill libre claude-animated-shorts (licence MIT).
+- Bibliotheque : nouvelle rubrique « Animation / plan fini ». A la fin d'une animation, « Garder dans ma bibliotheque » ; ou clic droit sur une video des medias. Dans n'importe quel autre projet : Medias › clic droit › « Depuis ma bibliotheque (animation, plan fini)… ».
+- Les bruitages de l'animation sont meles dans le fichier garde dans les medias ou dans la bibliotheque (ils disparaissaient en dehors de « Poser au-dessus du film »).
+- Deux personnages ne partagent plus un meme dessin (les deux pilotes etaient identiques) ; les morceaux d'un personnage de la bibliotheque (corps, bras) gardent sa fiche.
+
 
 ### 1.4.109 (brouillon 3D gris, registre unique des modeles)
 - Plan 3D guide : le brouillon redevient gris par defaut, comme le 11/12 (la montre, le pantin) : il donne seulement les mouvements, et le modele video plaque l'aspect de vos dessins. Plaquer le dessin sur le brouillon devient une case, decochee (le dessin colle faisait de l'avion une boite decoree, recopiee par Kling).

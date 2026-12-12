@@ -1157,7 +1157,11 @@ class ResultatAnimation(QDialog):
         b2.clicked.connect(self.inserer)
         b3 = QPushButton(_("Garder dans les médias"))
         b3.clicked.connect(self.garder)
-        for b in (b1, b2, b3):
+        b4 = QPushButton(_("☆ Garder dans ma bibliothèque"))           # 1.4.110 : pour la reprendre dans d'autres projets
+        b4.setToolTip(_("Dans les médias de ce projet et dans votre bibliothèque (« Animation / plan fini »), avec ses bruitages "
+                        "et sa recette : Médias › clic droit › « Depuis ma bibliothèque… » dans un autre projet"))
+        b4.clicked.connect(self.garder_biblio)
+        for b in (b1, b2, b3, b4):
             h.addWidget(b)
         h.addStretch(1)
         b = QPushButton(_("Fermer"))
@@ -1209,10 +1213,32 @@ class ResultatAnimation(QDialog):
         self._poser_bruitages(t0)
         self.accept()
 
-    def garder(self):
+    def chemin_avec_sons(self):
+        """1.4.110 : le fichier avec ses bruitages mêlés dedans (gardé dans les médias ou la bibliothèque, il les emporte)."""
+        from . import bruitages
+        sons = (self.anim.get("libre") or {}).get("sons") or []
+        if self.anim.get("genre") != "libre" or not self.anim.get("bruitages", True) or not sons:
+            return self.chemin
+        base, ext = os.path.splitext(self.chemin)
+        sortie = base + "_son" + (ext if ext.lower() == ".mp4" else ".mov")
+        try:
+            return bruitages.melanger(self.chemin, sons, sortie)
+        except Exception:      # noqa: BLE001 : sans le mélange, le film reste (les bruitages se posent à part)
+            return self.chemin
+
+    def garder_biblio(self, nom=None):
+        m = self.garder(fermer=False)
+        e = self.ed.media_vers_biblio(m["id"], nom or self.anim.get("titre") or m.get("nom"))
+        self.accept()
+        return e
+
+    def garder(self, fermer=True):
         from . import moteur
         p = self.ed.projet
+        self.chemin = self.chemin_avec_sons()
         m = p.ajouter_media(self.chemin, moteur.sonder(self.chemin))
         m["nom"] = M.GENRES.get(self.anim.get("genre"), {}).get("nom", "") or os.path.basename(self.chemin)
         self.ed.biblio.remplir(p)
-        self.accept()
+        if fermer:
+            self.accept()
+        return m

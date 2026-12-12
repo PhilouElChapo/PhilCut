@@ -12180,5 +12180,21 @@
  "Plaquer les dessins sur le brouillon 3D": "Pegar los dibujos sobre el borrador 3D",
  "Retoucher une vidéo, rendre un brouillon réel (xAI)": "Retocar un vídeo, hacer real un borrador (xAI)",
  "Secours quand Gemini est surchargé": "Respaldo cuando Gemini está saturado",
- "Vrais dessins (Nano Banana, Gemini)": "Dibujos reales (Nano Banana, Gemini)"
+ "Vrais dessins (Nano Banana, Gemini)": "Dibujos reales (Nano Banana, Gemini)",
+ "Animation / plan fini": "Animación / plano terminado",
+ "Dans les médias de ce projet et dans votre bibliothèque (« Animation / plan fini »), avec ses bruitages et sa recette : Médias › clic droit › « Depuis ma bibliothèque… » dans un autre projet": "En los medios de este proyecto y en su biblioteca («Animación / plano terminado»), con sus efectos de sonido y su receta: Medios › clic derecho › «Desde mi biblioteca…» en otro proyecto",
+ "Depuis ma bibliothèque (animation, plan fini)…": "Desde mi biblioteca (animación, plano terminado)…",
+ "Depuis ma bibliothèque : animation, plan fini": "Desde mi biblioteca: animación, plano terminado",
+ "Le motion design habituel": "El motion design habitual",
+ "Le même monde, avec vos personnages et objets dessinés par l'IA (Nano Banana) et un ou deux effets vidéo ; le prix est demandé": "El mismo mundo, con sus personajes y objetos dibujados por la IA (Nano Banana) y uno o dos efectos de vídeo; se pide el precio antes",
+ "Personnages dessinés par le code, décor 3D en dessin animé (traits d'encre, couleurs vives, lumière chaude), caméra qui glisse ; rien à payer en dessins ni en vidéo": "Personajes dibujados por el código, decorado 3D de dibujos animados (trazos de tinta, colores vivos, luz cálida), cámara que se desliza; nada que pagar en dibujos ni en vídeo",
+ "Rien encore : clic droit sur une vidéo des médias › « Garder dans ma bibliothèque », ou « Garder dans ma bibliothèque » à la fin d'une animation.": "Nada todavía: clic derecho en un vídeo de los medios › «Guardar en mi biblioteca», o «Guardar en mi biblioteca» al final de una animación.",
+ "Shorts animés : enrichi (dessins, 1 ou 2 plans vidéo)": "Shorts animados: enriquecido (dibujos, 1 o 2 planos de vídeo)",
+ "Shorts animés : gratuit (tout en code)": "Shorts animados: gratis (todo en código)",
+ "Standard": "Estándar",
+ "Style shorts animés : conseillé en 9:16, de 30 à 70 s.": "Estilo shorts animados: recomendado en 9:16, de 30 a 70 s.",
+ "Une animation ou un plan fini, prêt à poser dans n'importe quel projet ; sa recette le rouvre pour le retoucher.": "Una animación o plano terminado, listo para cualquier proyecto; su receta lo reabre para retocarlo.",
+ "{d:.1f} s": "{d:.1f} s",
+ "« {n} » gardé dans votre bibliothèque : Médias › clic droit › « Depuis ma bibliothèque… » dans n'importe quel projet.": "«{n}» guardado en su biblioteca: Medios › clic derecho › «Desde mi biblioteca…» en cualquier proyecto.",
+ "☆ Garder dans ma bibliothèque (pour d'autres projets)…": "☆ Guardar en mi biblioteca (para otros proyectos)…"
 }
