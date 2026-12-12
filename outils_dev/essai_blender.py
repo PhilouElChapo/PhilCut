@@ -72,7 +72,25 @@ def essai_dessin(d):
               for i, f, dims, pos, rot, loin in pieces]
     sc = {"duree": 3, "cadence": 12, "taille": [960, 540], "fond": "#a9c4dd", "sol": True, "objets": objets, "principal": "fuselage",
           "camera": {"cles": [{"t": 0, "pos": [1, -12, 2.5], "vise": [0, 0, 1.6], "focale": 35}]}}
+    from app import blender as BL
+    import subprocess
+    vrai = BL.rendre
+
+    def espion(scene_json, *a, **k):
+        import json
+        sj = json.load(open(scene_json, encoding="utf-8"))
+        print("textures :", sj.get("textures"), [(o["id"], o.get("dessin")) for o in sj["objets"]])
+        dd = os.path.join(d, "bavard")
+        os.makedirs(dd, exist_ok=True)
+        r = subprocess.run([BL.trouver({}), "-b", "--factory-startup", "-noaudio", "-P", BL.script(), "--", scene_json, dd,
+                            "workbench"], capture_output=True, text=True, errors="replace")
+        for l in (r.stdout + r.stderr).splitlines():
+            if not l.startswith(("Fra:", "PHILCUT_IMAGE")) and l.strip():
+                print("[blender]", l[:300])
+        return vrai(scene_json, *a, **k)
+    BL.rendre = espion
     r = B3.fabriquer(sc, os.path.join(d, "avion.mp4"), {}, lambda f, txt="": None, dessins={"piper": dessin})
+    BL.rendre = vrai
     im = QImage(r["premiere"])
     x, y = int(im.width() * 0.5), int(im.height() * 0.45)
     jaunes = 0
@@ -82,6 +100,8 @@ def essai_dessin(d):
             if c.red() > 170 and c.red() - c.blue() > 80:
                 jaunes += 1
     print("pixels jaunes ou rouges au centre :", jaunes)
+    for yy in (0.3, 0.4, 0.45, 0.5, 0.6):
+        print(yy, [im.pixelColor(int(im.width() * xx), int(im.height() * yy)).name() for xx in (0.2, 0.35, 0.5, 0.65, 0.8)])
     moteur.lancer(["-y", "-v", "error", "-i", r["video"], "-vf", "fps=1,scale=640:-2,tile=2x2", "-frames:v", "1",
                    os.path.join(d, "avion_planche.png")])
     assert jaunes > 20, "le dessin n'est pas projeté sur l'avion"
