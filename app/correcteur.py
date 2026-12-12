@@ -12,6 +12,7 @@ import os, re, time
 
 from .langue import _
 from . import sequence_ia as Q
+from . import registre_ia as REG
 
 QUOI = ("visage", "objet", "geste", "continuite", "autre")
 ACTIONS = ("refaire_plan", "preciser_fiche", "refaire_fiche", "refaire_image_clef")
@@ -159,7 +160,7 @@ def a_refaire(seq, action, plan, element=""):
 def prix(seq, proposition, params):
     from . import assistant_creation as A
     plans = proposition["plans"]
-    p = sum(A.prix_plan(seq, i, seq.get("moteur") or "kling-o3-ref", params) for i in plans)
+    p = sum(A.prix_plan(seq, i, seq.get("moteur") or REG.modele("video_reference", params), params) for i in plans)
     if proposition["action"] in ("preciser_fiche", "refaire_fiche", "refaire_image_clef"):
         p += A.PRIX_IMAGE
     return round(p, 2)

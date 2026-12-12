@@ -63,10 +63,14 @@ def essai_dessin(d):
     p.end()
     q.save(dessin)
     gris = "#8a8a8a"
-    pieces = [("fuselage", "cylindre", [0.9, 0.9, 6], [0, 0, 1.2], [0, 90, 0], [0, 0, 2.4]),
-              ("aile", "cube", [1.4, 8, 0.15], [0.4, 0, 1.4], [0, 0, 0], [0.4, 0, 3.6]),
-              ("derive", "cube", [0.8, 0.12, 1.2], [-2.7, 0, 2.0], [0, 0, 0], [-4.2, 0, 3.0]),
-              ("helice", "cube", [0.1, 2.2, 0.2], [3.1, 0, 1.2], [0, 0, 0], [4.6, 0, 1.2])]
+    # 1.4.110 : les formes profilées (fuseau, aile, hélice, roue, capot)
+    pieces = [("fuselage", "fuseau", [6, 1.0, 1.0], [0, 0, 1.2], [0, 0, 0], [0, 0, 2.4]),
+              ("aile", "aile", [1.4, 8, 0.2], [0.4, 0, 1.4], [0, 0, 0], [0.4, 0, 3.6]),
+              ("derive", "aile", [0.9, 1.3, 0.15], [-2.7, 0, 2.0], [90, 0, 0], [-4.2, 0, 3.0]),
+              ("helice", "helice", [0.2, 2.2, 2.2], [3.1, 0, 1.2], [0, 0, 0], [4.6, 0, 1.2]),
+              ("roue_g", "roue", [0.6, 0.25, 0.6], [0.8, 0.9, 0.3], [0, 0, 0], [0.8, 2.4, -0.2]),
+              ("roue_d", "roue", [0.6, 0.25, 0.6], [0.8, -0.9, 0.3], [0, 0, 0], [0.8, -2.4, -0.2]),
+              ("verriere", "capot", [1.3, 0.8, 0.5], [0.9, 0, 1.75], [0, 0, 0], [0.9, 0, 3.4])]
     objets = [{"id": i, "forme": f, "dims": dims, "couleur": gris, "dessin": "piper",
                "cles": [{"t": 0, "pos": pos, "rot": rot}, {"t": 1, "pos": pos, "rot": rot}, {"t": 3, "pos": loin, "rot": rot}]}
               for i, f, dims, pos, rot, loin in pieces]
@@ -87,6 +91,7 @@ def essai_dessin(d):
         for l in (r.stdout + r.stderr).splitlines():
             if not l.startswith(("Fra:", "PHILCUT_IMAGE")) and l.strip():
                 print("[blender]", l[:300])
+            assert "PHILCUT_FORME_RATEE" not in l, l
         return vrai(scene_json, *a, **k)
     BL.rendre = espion
     r = B3.fabriquer(sc, os.path.join(d, "avion.mp4"), {}, lambda f, txt="": None, dessins={"piper": dessin})

@@ -21,7 +21,8 @@ from .langue import _
 
 IPS = 24
 LARGEUR_MAX = 1280
-POINT_FAL = "fal-ai/ltx-2.3-quality/inpaint"
+from . import registre_ia as REG
+POINT_FAL = REG.modele("video_zone")
 PRIX_MEGAPIXEL = 0.0024075              # relevé le 11/12/2026 sur la page du modèle chez fal
 PRIX_MODAL_ESTIME = 0.05                # SAM 2.1 sur une carte L4, quelques secondes de plan (estimation, affichée « environ »)
 MAX_IMAGES = 481

@@ -216,7 +216,8 @@ def _ease(t):
 URL_FLOW = "https://labs.google/fx/fr/tools/flow"
 # Google a arrêté Veo 3.1 le 22 octobre 2026 : la génération passe par Gemini Omni Flash (Interactions API, même clef).
 # Prix relevés le 4 novembre 2026 (indicatifs) : environ 0,10 $/s en 720p, un tiers en 360p ; 1080p et 4K sont agrandis.
-MODELE_VIDEO = "gemini-omni-1.2-flash"       # 1.4.52 : la 1.1 est redirigée vers la 1.2 par Google depuis le 3/12/2026
+from . import registre_ia as REG
+MODELE_VIDEO = REG.modele("video_omni")       # 1.4.52 : la 1.1 est redirigée vers la 1.2 par Google depuis le 3/12/2026
 MODELES_VEO = {           # choix : (nom, prix $/s publié, note)
     "gemini-omni-1.2-flash@360p": ("Omni 1.2 Flash 360p (brouillon)", 0.023, _("pour essayer une idée")),
     "gemini-omni-1.2-flash@720p": ("Omni 1.2 Flash 720p", 0.07, _("bon compromis")),

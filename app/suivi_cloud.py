@@ -15,7 +15,8 @@ import tempfile
 from . import catalogue_ia as CI
 from .langue import _
 
-POINT = "fal-ai/sam-3/video"
+from . import catalogue_ia as _CI
+POINT = _CI.SERVICES["suivi_video"]["point"]       # 1.4.109 : une seule adresse, celle du catalogue des services
 PRIX_16 = 0.005
 IPS = 15
 LARGEUR = 640

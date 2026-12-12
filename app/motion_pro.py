@@ -30,15 +30,34 @@ PRIX_IMAGE = 0.04
 DUREE_VIDEO = 5
 # Modèles d'écriture : la complexité notée à la préproduction choisit (Opus 5.5 : 4 $ / 20 $ le million de jetons, Sonnet 5.5 :
 # 2 $ / 10 $ ; Gemini Pro et Flash de même)
-MODELES = {"claude": {1: "claude-sonnet-5-5", 2: "claude-sonnet-5-5", 3: "claude-opus-5-5"},
-           "gemini": {1: "gemini-2.5-flash", 2: "gemini-2.5-pro", 3: "gemini-2.5-pro"}}
-PRIX_ECRIRE = {"claude-sonnet-5-5": 0.12, "claude-opus-5-5": 0.24, "gemini-2.5-flash": 0.04, "gemini-2.5-pro": 0.15}
+# 1.4.109 : des rôles du registre des modèles (registre_ia), plus des noms écrits ici : Gemini prend le plus récent ouvert
+# à la clef (il restait sur la 2.5), Claude suit le registre et le catalogue en ligne
+MODELES = {"claude": {1: "texte_claude", 2: "texte_claude", 3: "texte_claude_fort"},
+           "gemini": {1: "texte_gemini", 2: "texte_gemini_fort", 3: "texte_gemini_fort"}}
 CHOIX_MODELE = ("auto", "rapide", "meilleur")
 
 
+def prix_ecrire(m):
+    """Coût indicatif d'une écriture selon la famille du modèle (Opus, Sonnet, Gemini Pro, Gemini Flash)."""
+    m = (m or "").lower()
+    return 0.24 if "opus" in m else 0.15 if "pro" in m and "gemini" in m else 0.04 if "gemini" in m else 0.12
+
+
 def nom_modele(m):
-    return {"claude-sonnet-5-5": "Claude Sonnet", "claude-opus-5-5": "Claude Opus", "gemini-2.5-flash": "Gemini Flash",
-            "gemini-2.5-pro": "Gemini Pro"}.get(m, m)
+    """« claude-opus-5-5 » → « Claude Opus 5.5 », « gemini-3.1-pro-preview » → « Gemini 3.1 Pro (aperçu) »."""
+    if not m:
+        return ""
+    t = m.lower()
+    if t.startswith("claude-"):
+        parties = t.split("-")[1:]
+        fam = next((p for p in parties if p in ("opus", "sonnet", "haiku")), "")
+        nums = [p for p in parties if p.isdigit() and len(p) <= 2]
+        return ("Claude " + fam.capitalize() + (" " + ".".join(nums[:2]) if nums else "")).strip()
+    if t.startswith("gemini-"):
+        v = re.search(r"gemini-(\d+(?:\.\d+)?)", t)
+        fam = "Pro" if "pro" in t else "Flash-Lite" if "lite" in t else "Flash" if "flash" in t else ""
+        return ("Gemini " + (v.group(1) + " " if v else "") + fam).strip() + (_(" (aperçu)") if "preview" in t else "")
+    return m
 
 
 # ------------------------------------------------------------------ la bibliothèque de blocs
@@ -364,7 +383,9 @@ def modele(params, complexite, choix="auto"):
     fam = "gemini" if (params.get("ia_moteur") == "gemini" or not ia.nettoyer_clef(params.get("clef_claude", ""))) \
         and ia.nettoyer_clef(params.get("clef_gemini", "")) else "claude"
     niveau = {"rapide": 1, "meilleur": 3}.get(choix, complexite)
-    return fam, MODELES[fam][niveau]
+    from . import registre_ia as REG
+    clef = ia.nettoyer_clef(params.get("clef_gemini", "")) if fam == "gemini" else None
+    return fam, REG.modele(MODELES[fam][niveau], params, clef)
 
 
 def params_modele(params, fam, m):
@@ -379,8 +400,8 @@ def prix(prep, modele_id, params=None, tours=2):
     deja = prep.get("deja") or {}                          # 1.4.104 : ce qui est repris ne se repaie pas
     pv = sum(GV.prix(m, v["duree"], False) for v in prep.get("videos") or []
              if v.get("id") not in deja.get("videos", {})) if m else 0.0
-    ecrire = PRIX_ECRIRE.get(modele_id, 0.12) + 0.02 * (len(prep.get("blocs") or []) + len(prep.get("plans") or []))
-    relecture = tours * (0.03 + PRIX_ECRIRE.get(modele_id, 0.12) * 0.8)
+    ecrire = prix_ecrire(modele_id) + 0.02 * (len(prep.get("blocs") or []) + len(prep.get("plans") or []))
+    relecture = tours * (0.03 + prix_ecrire(modele_id) * 0.8)
     g = modele_guide(params or {})
     p3 = sum(GV.prix_guide(g, x["duree"]) + PRIX_SCENE for x in prep.get("plans3d") or []) if g else 0.0
     out = {"dessins": PRIX_IMAGE * len([i for i in prep.get("images") or [] if not i.get("telle")
@@ -570,8 +591,9 @@ def modele_guide(params):
     return next((m for m in dispo if m["id"] == voulu), dispo[0] if dispo else None)
 
 
-def scene_plan3d(params, plan, taille, dossier, images=None):
-    """La scène du brouillon écrite par l'IA d'après le plan (dessins de référence décrits) ; rien n'est rendu ici."""
+def scene_plan3d(params, plan, taille, dossier, images=None, habiller=None):
+    """La scène du brouillon écrite par l'IA d'après le plan (dessins de référence décrits) ; rien n'est rendu ici.
+    habiller : projeter les dessins sur les pièces (réglage « motion_pro_habiller », non par défaut depuis la 1.4.109)."""
     from . import brouillon3d as B3
     L, H = taille
     k = 1280 / max(L, H) if max(L, H) > 1280 else 1.0
@@ -580,6 +602,10 @@ def scene_plan3d(params, plan, taille, dossier, images=None):
         k2 = 720 / min(t)
         t = (int(t[0] * k2) // 2 * 2, int(t[1] * k2) // 2 * 2)
     desc = plan["en"]
+    # 1.4.109 (Philippe, 13/12 00h28 : l'avion était une seule boîte, « le mouvement ne donne rien ») : de vraies pièces
+    desc += ("\nBuild every moving subject from its real separate parts with recognisable shapes (for a plane: fuselage, two "
+             "wings, tailplane, fin, propeller, wheels), never one single box; when it breaks apart, every part moves clearly "
+             "away (at least half the subject's size) and turns, then comes back exactly to its place.")
     if images:
         desc += "\nLook of the subject (for colours and parts): " + "; ".join(f"{i}: {v.get('en', '')}"
                                                                             for i, v in images.items() if i in plan.get("refs", []))
@@ -588,8 +614,13 @@ def scene_plan3d(params, plan, taille, dossier, images=None):
     # 1.4.106 (Philippe : « on colle le dessin du Piper sur le pantin de l'avion qui éclate ») : les dessins des sujets (pas les
     # personnes) sont projetés sur leurs pièces dans le brouillon ; le modèle vidéo voit déjà le bon aspect
     ids_persos = {p["id"] for p in persos}
+    if habiller is None:
+        habiller = bool((params or {}).get("motion_pro_habiller", False))
+    # 1.4.109 (Philippe, 13/12 : raté, « alors qu'hier réussi ») : le dessin plaqué faisait du brouillon une boîte décorée, que
+    # Kling recopiait ; par défaut le brouillon reste gris (mouvement seulement), l'aspect vient des dessins envoyés à Kling
     dessins = [(i, v.get("en", "")) for i, v in (images or {}).items()
-               if i in plan.get("refs", []) and i not in ids_persos and v.get("chemin") and os.path.isfile(v["chemin"])][:3]
+               if i in plan.get("refs", []) and i not in ids_persos and v.get("chemin") and os.path.isfile(v["chemin"])][:3] \
+        if habiller else []
     scene = B3.ecrire(params, desc, t, plan["duree"], personnages=persos, dessins=dessins)
     if dessins:
         scene["dessins_ref"] = [list(x) for x in dessins]

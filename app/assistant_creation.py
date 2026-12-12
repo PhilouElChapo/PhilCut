@@ -850,7 +850,8 @@ def moteur_conseille(params):
     dispo = [m["id"] for m in GV.disponibles(params)]
     # 1.4.51 (tarmac du 04/12) : Grok reçoit jusqu'à 14 images (Kling O3 : 3 personnes avec une image de départ) : il passe
     # devant quand sa clef est là
-    for voulu in ("grok-15-ref", "kling-o3-ref"):
+    from . import registre_ia as REG
+    for voulu in (REG.modele("video_reference_grok", params), REG.modele("video_reference", params)):
         if voulu in dispo:
             return voulu
     return dispo[0] if dispo else "locale"

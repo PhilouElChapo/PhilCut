@@ -36,6 +36,88 @@ def _materiau(bpy, nom, couleur):
     return m
 
 
+# ------------------------------------------------------------------ 1.4.110 : formes profilées (unité : boîte de 1 m)
+def _deformer(bpy, f):
+    """Chaque sommet de la forme active passe par f(x, y, z) -> (x, y, z), dans une boîte de 1 m centrée."""
+    me = bpy.context.active_object.data
+    for v in me.vertices:
+        v.co = f(v.co.x, v.co.y, v.co.z)
+    me.update()
+
+
+def _fuseau(bpy):
+    """Corps profilé le long de x : nez rond à +x, queue effilée à -x."""
+    import math
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=24, radius=0.5)
+
+    def f(x, y, z):
+        a = z                       # les pôles de la sphère (z) deviennent l'axe du corps (x)
+        r = math.hypot(x, y)
+        ang = math.atan2(y, x)
+        k = 1.0 if a > 0 else max(0.18, 1.0 + 1.3 * a)       # la queue s'affine
+        return (a, r * k * math.cos(ang), r * k * math.sin(ang) + (0.0 if a > 0 else -0.12 * a))
+    _deformer(bpy, f)
+
+
+def _aile(bpy):
+    """Profil d'aile : bord d'attaque arrondi (+x), bord de fuite mince (-x), saumons plus étroits (|y| = 0,5)."""
+    bpy.ops.mesh.primitive_cube_add(size=1.0)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.subdivide(number_cuts=6)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    def f(x, y, z):
+        epais = 1.0 if x > 0.25 else max(0.15, 0.4 + 2.4 * (x + 0.5) / 3)
+        corde = 1.0 - 0.45 * (abs(y) / 0.5) ** 1.5
+        return (x * corde + 0.1 * (1 - corde), y, z * epais * (0.8 + 0.2 * corde))
+    _deformer(bpy, f)
+
+
+def _helice(bpy):
+    """Deux pales croisées dans le plan y-z, moyeu au centre, axe x."""
+    import math
+    objs = []
+    for angle in (0.0, math.pi / 2):
+        bpy.ops.mesh.primitive_cube_add(size=1.0)
+        b = bpy.context.active_object
+        for v in b.data.vertices:
+            v.co = (v.co.x * 0.15, v.co.y * 1.0 * (0.25 + 0.75 * (1 - abs(v.co.z) * 0)), v.co.z * 0.16)
+        b.rotation_euler = (angle, 0.25, 0)
+        objs.append(b)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=0.14)
+    objs.append(bpy.context.active_object)
+    bpy.ops.object.select_all(action="DESELECT")
+    for b in objs:
+        b.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    bpy.ops.object.join()
+
+
+def _roue(bpy):
+    """Pneu (tore épais) et moyeu, axe y."""
+    import math
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.34, minor_radius=0.16, major_segments=32, minor_segments=12)
+    pneu = bpy.context.active_object
+    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.24, depth=0.22)
+    moyeu = bpy.context.active_object
+    bpy.ops.object.select_all(action="DESELECT")
+    pneu.select_set(True)
+    moyeu.select_set(True)
+    bpy.context.view_layer.objects.active = pneu
+    bpy.ops.object.join()
+    _deformer(bpy, lambda x, y, z: (x, z, y))               # axe z → axe y
+
+
+def _capot(bpy):
+    """Dôme arrondi, base plate à z = 0 (dans la boîte : de -0,5 à 0,5)."""
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=0.5)
+    _deformer(bpy, lambda x, y, z: (x, y, max(0.0, z) * 2 - 0.5))
+
+
+FORMES_PROFILEES = {"fuseau": _fuseau, "aile": _aile, "helice": _helice, "roue": _roue, "capot": _capot}
+
+
 def _forme(bpy, o):
     f = o.get("forme", "cube")
     dims = o.get("dims") or [1, 1, 1]
@@ -63,6 +145,16 @@ def _forme(bpy, o):
         bpy.ops.mesh.primitive_torus_add(major_radius=0.4, minor_radius=0.1)
     elif f == "plan":
         bpy.ops.mesh.primitive_plane_add(size=1.0)
+    elif f in FORMES_PROFILEES:
+        try:
+            FORMES_PROFILEES[f](bpy)
+        except Exception as e:      # noqa: BLE001 : une forme ratée ne casse pas le brouillon : une boîte à la place
+            print(f"PHILCUT_FORME_RATEE {f} {e}", flush=True)
+            try:
+                bpy.ops.object.mode_set(mode="OBJECT")
+            except Exception:      # noqa: BLE001
+                pass
+            bpy.ops.mesh.primitive_cube_add(size=1.0)
     else:
         bpy.ops.mesh.primitive_cube_add(size=1.0)
     ob = bpy.context.active_object
@@ -70,7 +162,7 @@ def _forme(bpy, o):
     ob.dimensions = [max(0.001, float(x)) for x in dims] if f != "plan" else [max(0.001, float(dims[0])),
                                                                               max(0.001, float(dims[1])), 0]
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    if f in ("cylindre", "sphere", "tore"):
+    if f in ("cylindre", "sphere", "tore", "fuseau", "roue", "capot", "aile"):
         bpy.ops.object.shade_smooth()
     ob.data.materials.append(_materiau(bpy, "m_" + o["id"], o.get("couleur")))
     return ob

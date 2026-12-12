@@ -18,6 +18,7 @@ import unicodedata
 import uuid
 
 from .langue import _
+from . import registre_ia as REG
 
 REGLAGES = (("hauteur", _("Hauteur")), ("etendue", _("Etendue")), ("chaleur", _("Chaleur")), ("brillance", _("Brillance")),
             ("souffle", _("Souffle")), ("vibrato", _("Vibrato")), ("debit", _("Débit")))
@@ -458,7 +459,7 @@ def preecoute(voix_en, paroles, sortie, params, langue="fr", ou="local", referen
             raise ValueError(_("Pas de clef fal.ai : choisissez « sur ce poste » ou connectez fal.ai (Préférences › IA)."))
         if progression:
             progression(0.1, _("Envoi à fal.ai (ACE-Step)…"))
-        res = GV.demande_fal(cle, "fal-ai/ace-step", {"tags": caption, "lyrics": "[verse]\n" + ligne, "duration": secondes})
+        res = GV.demande_fal(cle, REG.modele("musique_ace"), {"tags": caption, "lyrics": "[verse]\n" + ligne, "duration": secondes})
         url = (res.get("audio") or {}).get("url")
         if not url:
             raise ValueError(_("fal.ai n'a pas rendu d'extrait : {r}", r=str(res)[:200]))

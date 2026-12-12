@@ -11,8 +11,9 @@ from .taches import texte_erreur
 
 CLAUDE_API = "https://api.anthropic.com/v1"
 GEMINI_API = "https://generativelanguage.googleapis.com/v1beta"
-MODELE_CLAUDE = "claude-sonnet-5-5"
-MODELE_GEMINI = "gemini-2.5-flash"
+from . import registre_ia as REG
+MODELE_CLAUDE = REG.modele("texte_claude")          # 1.4.109 : le registre des modèles décide (registre_ia)
+MODELE_GEMINI = REG.modele("texte_gemini")
 _modeles_trouves = {}
 DELAI = 180                 # secondes d'attente d'une reponse (le test des clefs met moins)
 _entete_claude = {}         # clef -> en-tetes qui marchent (x-api-key ou Authorization: Bearer)
@@ -314,7 +315,7 @@ def _modeles_gemini_secours(clef):
     flash = sorted([i for i in stables if "flash" in i and "lite" not in i], key=version, reverse=True)
     lite = sorted([i for i in stables if "flash-lite" in i], key=version, reverse=True)
     pro = sorted([i for i in stables if "pro" in i], key=version, reverse=True)
-    _modeles_trouves["gemini_secours"] = (flash + lite + pro)[:5] or ["gemini-flash-latest", "gemini-flash-lite-latest"]
+    _modeles_trouves["gemini_secours"] = (flash + lite + pro)[:5] or REG.modeles("texte_gemini_secours")
     return _modeles_trouves["gemini_secours"]
 
 
@@ -424,7 +425,8 @@ def modeles_image_gemini(clef):
         return ("preview" not in i and "exp" not in i, float(m.group(1)) if m else 0, "pro" not in i)
     img = sorted([i for i in ids if i.startswith("gemini") and ("image" in i or "nano-banana" in i) and "imagen" not in i],
                  key=rang, reverse=True)
-    _modeles_trouves["gemini_image"] = img or ["gemini-2.5-flash-image", "gemini-2.5-flash-image-preview"]
+    impose = REG.modeles("image_gemini") if (REG._en_ligne().get("image_gemini")) else []
+    _modeles_trouves["gemini_image"] = impose + [i for i in img if i not in impose] or REG.modeles("image_gemini")
     return _modeles_trouves["gemini_image"]
 
 
@@ -712,7 +714,7 @@ def generer_image_refs_grok(params, consigne, images, delai=240, format_=None, l
     raise ErreurIA(_("Grok n'a renvoyé aucune image : {r}", r=str(d)[:200]))
 
 
-MODELE_IMAGE_GROK = "grok-imagine-image-2.0"
+MODELE_IMAGE_GROK = REG.modele("image_grok")
 
 
 def retoucher_image(params, png, consigne, zones_png=None, delai=240, modeles=None):
@@ -794,7 +796,7 @@ def _modele_grok(clef):
     """Le modèle de texte Grok le plus récent (liste des modèles de la clef), gardé ; « grok-4 » à défaut."""
     if "grok" in _modeles_trouves:
         return _modeles_trouves["grok"]
-    choix = "grok-4"
+    choix = REG.modele("texte_grok")
     try:
         d = _http(f"{XAI_API}/models", None, {"Authorization": f"Bearer {clef}"}, methode="GET")
         ids = [x.get("id", "") for x in d.get("data") or [] if isinstance(x, dict)]

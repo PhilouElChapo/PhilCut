@@ -19,7 +19,8 @@ import json, os, tempfile
 from .langue import _
 
 MODELE_OMNI = "omni-720p"
-MODELE_GROK = "grok-15-ref"     # 1.4.78 : Grok Imagine 1.5, première et dernière images imposées (« last_frame »)       # generateurs_video : Omni 1.2 Flash 720p (1.4.52), repli 1.1 si la clef n'y a pas accès
+from . import registre_ia as REG
+MODELE_GROK = REG.modele("video_reference_grok")     # 1.4.78 : Grok Imagine 1.5, première et dernière images imposées (« last_frame »)       # generateurs_video : Omni 1.2 Flash 720p (1.4.52), repli 1.1 si la clef n'y a pas accès
 
 
 class ErreurLiaison(Exception):

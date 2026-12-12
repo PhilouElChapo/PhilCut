@@ -92,7 +92,8 @@
   "texte_musique_continue",
   "texte_seuil_silence",
   "transitions_style",
-  "vulkan_carte"
+  "vulkan_carte",
+  "modeles_ia"
  ],
  "G9_taches_sans_progression": [
   "app/apercu.py",

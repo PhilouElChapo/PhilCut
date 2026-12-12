@@ -4,7 +4,15 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.108 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.109 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.109 (brouillon 3D gris, registre unique des modeles)
+- Plan 3D guide : le brouillon redevient gris par defaut, comme le 11/12 (la montre, le pantin) : il donne seulement les mouvements, et le modele video plaque l'aspect de vos dessins. Plaquer le dessin sur le brouillon devient une case, decochee (le dessin colle faisait de l'avion une boite decoree, recopiee par Kling).
+- L'IA doit construire le sujet en vraies pieces (fuselage, ailes, empennage, helice, roues), jamais une seule boite, et les ecarter nettement.
+- Un seul registre des modeles d'IA : chaque usage (dessins, retouche d'objet, plans video, plan 3D guide, objet 3D, levres, ecriture…) demande le modele de son role. Changer un role (dans PhilCut ou dans le catalogue en ligne, sans nouvelle version) change toutes les fonctions qui s'en servent. Un garde-fou refuse tout nom de modele ecrit en dur ailleurs.
+- Brouillon 3D : de nouvelles formes profilees pour l'IA (fuseau pour un fuselage, aile, helice a deux pales, roue avec pneu, capot ou verriere) : un avion ressemble a un avion, et chaque piece s'eclate proprement.
+- Gemini ecrit avec le plus recent modele Flash ou Pro ouvert a votre clef (il restait sur la 2.5). Les dessins indiquent « Nano Banana ».
+
 
 ### 1.4.108 (retours de Philippe sur l'animation Phimax)
 - Motion design IA : « Retirer cette etape » a cote de « Changer cette etape ». Une etape changee ou retiree l'emporte sur la description d'origine ; un echec se dit en clair.

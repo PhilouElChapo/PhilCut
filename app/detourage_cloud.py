@@ -11,7 +11,8 @@ import os
 from . import catalogue_ia as CI
 from .langue import _
 
-POINT = "bria/video/background-removal/v3"
+from . import catalogue_ia as _CI
+POINT = _CI.SERVICES["detourage_video"]["point"]
 PRIX_S = 0.05
 
 

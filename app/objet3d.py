@@ -13,11 +13,12 @@ import struct
 import numpy as np
 
 from .langue import _
+from . import registre_ia as REG
 
 MODELES = {
-    "trellis": {"nom": "TRELLIS (fal.ai)", "point": "fal-ai/trellis", "image": "image_url", "prix": 0.02,
+    "trellis": {"nom": "TRELLIS (fal.ai)", "point": REG.modele("objet3d_trellis"), "image": "image_url", "prix": 0.02,
                 "extra": {"texture_size": 1024, "mesh_simplify": 0.95}},
-    "hunyuan": {"nom": "Hunyuan 3D rapide (fal.ai, plus fin)", "point": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+    "hunyuan": {"nom": "Hunyuan 3D rapide (fal.ai, plus fin)", "point": REG.modele("objet3d_hunyuan"),
                 "image": "input_image_url", "prix": 0.225, "extra": {}},
 }
 

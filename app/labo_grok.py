@@ -27,7 +27,8 @@ NOMS_ROLES = {"personne": _("Personne (visage, allure)"), "tenue": _("Tenue de�
 MAX_REFS = 14
 MAX_CLES = 4
 DUREE_CONSEILLEE = 8                  # conseil de Grok lui-même : 6 à 8 s, moins de dérive
-MODELES = ("grok-15-ref", "grok-15-lite")
+from . import registre_ia as REG
+MODELES = (REG.modele("video_reference_grok"), "grok-15-lite")       # le second : catalogue des plans (generateurs_video)
 
 
 def numeroter(depart, refs):

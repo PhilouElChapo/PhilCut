@@ -389,8 +389,9 @@ def agrandir_cadre(params, img, ratio=None, marge=0.0, ancre=(0.5, 0.5), demande
 
 
 # ------------------------------------------------------------------ 1.4.95 : une zone retouchée, le reste intact
-NANO3 = "gemini-nano-banana-3"          # Google, 8 décembre 2026 : retouche d'un seul objet, fond transparent natif
-NANO3_FAL = "google/nano-banana-3/edit"
+from . import registre_ia as REG
+NANO3 = REG.modele("image_objet")          # Google, 8 décembre 2026 : retouche d'un seul objet, fond transparent natif
+NANO3_FAL = REG.modele("image_objet_fal")
 MOTEURS_RETOUCHE = (("nano3", "Nano Banana 3"), ("gemini", "Gemini"), ("grok", "Grok"))
 
 

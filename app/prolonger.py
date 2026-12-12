@@ -16,7 +16,8 @@ from .langue import _
 METHODES = {"tenue": _("Image tenue, léger zoom (instantané)"), "ralenti": _("Ralenti de la fin, images fondues (quelques secondes)"),
             "ia": _("Prolongé par l'IA sur ce poste (la scène continue ; une à plusieurs minutes)"),
             "cloud": _("Prolongé par l'IA cloud, fidèle (Kling O3 Référence, votre clef fal)")}
-MODELE_CLOUD = "kling-o3-ref"
+from . import registre_ia as REG
+MODELE_CLOUD = REG.modele("video_reference")
 
 
 def prix_cloud(duree, params=None):

@@ -11,6 +11,7 @@ l'identifiant d'un modèle fal qu'il connaît (Préférences › IA). Prix relev
 import base64, json, os, re, time, urllib.error, urllib.request
 
 from .langue import _
+from . import registre_ia as REG
 
 FOURNISSEURS = {
     "google": {"nom": "Google (Gemini Omni Flash)", "clef": "clef_gemini", "page": "https://aistudio.google.com/apikey",
@@ -46,13 +47,13 @@ POUR_VIDEO = ("google", "fal", "higgsfield", "xai")        # fournisseurs qui fa
 MODELES = [
     # 1.4.52 : Omni 1.2 Flash (5/11/2026) remplace la 1.1 (redirigée par Google le 3/12, retirée de Flow le 5/12) : 30 % moins
     # chère, plans de 3 à 15 s ; prix publiés : 0,023 $/s en 360p, 0,07 $/s en 720p, 0,104 $/s en 1080p (agrandi)
-    {"id": "omni-360p", "fournisseur": "google", "nom": "Gemini Omni 1.2 Flash 360p (brouillon)", "modele": "gemini-omni-1.2-flash",
-     "repli": "gemini-omni-1.1-flash", "resolution": "360p", "prix_s": 0.023, "duree_auto": True,
+    {"id": "omni-360p", "fournisseur": "google", "nom": "Gemini Omni 1.2 Flash 360p (brouillon)", "modele": REG.modele("video_omni"),
+     "repli": REG.repli("video_omni"), "resolution": "360p", "prix_s": 0.023, "duree_auto": True,
      "note": _("le moins cher, pour essayer une idée")},
-    {"id": "omni-720p", "fournisseur": "google", "nom": "Gemini Omni 1.2 Flash 720p", "modele": "gemini-omni-1.2-flash",
-     "repli": "gemini-omni-1.1-flash", "resolution": "720p", "prix_s": 0.07, "duree_auto": True, "note": _("bon compromis")},
-    {"id": "omni-1080p", "fournisseur": "google", "nom": "Gemini Omni 1.2 Flash 1080p", "modele": "gemini-omni-1.2-flash",
-     "repli": "gemini-omni-1.1-flash", "resolution": "1080p", "prix_s": 0.104, "duree_auto": True,
+    {"id": "omni-720p", "fournisseur": "google", "nom": "Gemini Omni 1.2 Flash 720p", "modele": REG.modele("video_omni"),
+     "repli": REG.repli("video_omni"), "resolution": "720p", "prix_s": 0.07, "duree_auto": True, "note": _("bon compromis")},
+    {"id": "omni-1080p", "fournisseur": "google", "nom": "Gemini Omni 1.2 Flash 1080p", "modele": REG.modele("video_omni"),
+     "repli": REG.repli("video_omni"), "resolution": "1080p", "prix_s": 0.104, "duree_auto": True,
      "note": _("720p agrandi par Google")},
     {"id": "kling-3-pro", "fournisseur": "fal", "nom": "Kling 3.0 Pro (fal)", "modele": "fal-ai/kling-video/v3/pro/text-to-video",
      "modele_image": "fal-ai/kling-video/v3/pro/image-to-video", "param_image": "start_image_url", "max_prompt": 2500, "prix_s": 0.112, "prix_s_son": 0.168, "durees": [5, 10], "son_param": "generate_audio",
@@ -79,15 +80,15 @@ MODELES = [
     # de départ), dernière image imposée (« last_frame ») ; Lite : 0,03 $/s en 720p, sans références. Pas encore essayé avec une
     # vraie clef.
     {"id": "grok-15-ref", "fournisseur": "xai", "nom": "Grok Imagine 1.5 Référence : jusqu'à 14 images (xAI)",
-     "modele": "grok-imagine-video-1.5", "references": True, "ref_images": True, "image_fin": True, "max_images": 14,
+     "modele": REG.modele("video_grok"), "references": True, "ref_images": True, "image_fin": True, "max_images": 14,
      "duree_entiere": True, "resolution": "720p", "prix_s": 0.14, "prix_image": 0.01, "durees": list(range(1, 16)),
      "son_param": "generate_audio",
      "note": _("nouveau : gros plans, fiches, objets et lieu ensemble (14 images), départ et fin imposés, jusqu'à 15 s, 720p ; pas "
                "encore essayé avec une vraie clef")},
-    {"id": "grok-15", "fournisseur": "xai", "nom": "Grok Imagine 1.5 (xAI)", "modele": "grok-imagine-video-1.5",
+    {"id": "grok-15", "fournisseur": "xai", "nom": "Grok Imagine 1.5 (xAI)", "modele": REG.modele("video_grok"),
      "duree_entiere": True, "resolution": "720p", "prix_s": 0.14, "prix_image": 0.01, "durees": list(range(1, 16)),
      "son_param": "generate_audio", "note": _("texte ou image de départ, jusqu'à 15 s, 720p")},
-    {"id": "grok-15-lite", "fournisseur": "xai", "nom": "Grok Imagine 1.5 Lite (xAI, brouillon)", "modele": "grok-imagine-video-1.5-lite",
+    {"id": "grok-15-lite", "fournisseur": "xai", "nom": "Grok Imagine 1.5 Lite (xAI, brouillon)", "modele": REG.modele("video_grok_lite"),
      "duree_entiere": True, "resolution": "720p", "prix_s": 0.03, "prix_image": 0.01, "durees": list(range(1, 16)),
      "son_param": "generate_audio", "note": _("le moins cher, pour essayer une idée : texte ou image de départ, sans références")},
     {"id": "seedance-2", "fournisseur": "fal", "nom": "Seedance 2.0 (fal)", "modele": "bytedance/seedance-2.0/text-to-video",
@@ -657,7 +658,7 @@ def _attendre_xai(cle, ident, sortie, empreinte, av, arret=lambda: False, attent
 # modèles 1.5 ne retouchent ni ne prolongent), vidéo source en {"url": data:…;base64} ; retouche : 8,7 s au plus, même durée
 # en sortie, 720p ; prolongation : la vidéo d'origine plus la suite, en une seule vidéo, suite de 2 à 10 s. Prix relevé :
 # 0,05 $ la seconde (sans tarif publié à part pour la retouche et la prolongation : à confirmer au premier essai).
-MODELE_RETOUCHE = "grok-imagine-video"
+MODELE_RETOUCHE = REG.modele("video_grok_retouche")
 PRIX_RETOUCHE_S = 0.05
 MAX_RETOUCHE = 8.5        # un peu sous la limite de 8,7 s
 CONSERVER = (" Everything else is exactly as in the original video: the same faces, hair, hands, clothes, pose, movements, "
@@ -1114,13 +1115,13 @@ def generer(params, ident, consigne, sortie, duree=5, format_="16:9", image=None
 # Prix indicatifs relevés le 10/12/2026 (corrigés par le catalogue en ligne) ; chacun passe un essai réel avant d'être conseillé.
 GUIDES = [
     {"id": "kling-o3-guide", "fournisseur": "fal", "nom": "Kling O3 : suit le brouillon et les images (fal)",
-     "modele": "fal-ai/kling-video/o3/pro/video-to-video/reference", "prix_s": 0.224, "durees": list(range(3, 16)),
+     "modele": REG.modele("video_guide_kling"), "prix_s": 0.224, "durees": list(range(3, 16)),
      "max_images": 4, "formats": ["16:9", "9:16", "1:1"],
      "note": _("le plus fidèle : la caméra du brouillon, l'aspect des images ; prix indicatif")},
     # 1.4.104 (Philippe, 11/12 23h03 : « regarde Gemini ») : Omni 1.2 Flash. La retouche d'une vidéo envoyée n'est pas ouverte
     # dans l'UE, en Suisse ni au Royaume-Uni (doc Google) : Omni reçoit les dessins et le déroulé tiré du brouillon, pas le brouillon
     {"id": "omni-guide", "fournisseur": "google", "nom": "Gemini Omni 1.2 Flash : d'après les images et le déroulé (Google)",
-     "modele": "gemini-omni-1.2-flash", "repli": "gemini-omni-1.1-flash", "prix_s": 0.07, "duree_auto": True,
+     "modele": REG.modele("video_omni"), "repli": REG.repli("video_omni"), "prix_s": 0.07, "duree_auto": True,
      "durees": list(range(3, 16)), "max_images": 4, "formats": ["16:9", "9:16"], "sans_video": True,
      "note": _("ouvert en Europe ; suit les dessins et le déroulé, moins fidèle aux mouvements de caméra")},
     {"id": "grok-guide", "fournisseur": "xai", "nom": "Grok : rend le brouillon réel (xAI)", "prix_s": PRIX_RETOUCHE_S,

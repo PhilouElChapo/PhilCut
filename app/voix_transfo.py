@@ -17,7 +17,7 @@ PRESETS = {"neutre": (_("Sans transformation"), 0.0, 1.0), "masculine": (_("Plus
            "narrateur": (_("Narrateur posé (plus grave)"), -2.0, 0.95), "grosse": (_("Grosse voix"), -6.0, 0.82),
            "petite": (_("Petite voix (dessin animé)"), 6.0, 1.18)}
 
-MODELE_CLOUD = "fal-ai/elevenlabs/voice-changer"
+MODELE_CLOUD = ""                       # 1.4.109 : l'adresse vient du catalogue des services (rôle voix_transfo)
 PRIX_MINUTE = 0.30
 # voix toutes faites du catalogue ElevenLabs (inventées) : nom affiché, nom demandé
 VOIX_CLOUD = [(_("Femme : douce (Sarah)"), "Sarah"), (_("Femme : posée (Laura)"), "Laura"), (_("Femme : claire (Charlotte)"), "Charlotte"),

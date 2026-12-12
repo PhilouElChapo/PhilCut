@@ -310,7 +310,7 @@ class DialogueMotionLibre(QDialog):
         g = QGroupBox(_("Look pro"))
         gl = QGridLayout(g)
         p = self.params
-        self.pro_dessins = QCheckBox(_("Vrais dessins (Gemini)"))
+        self.pro_dessins = QCheckBox(_("Vrais dessins (Nano Banana, Gemini)"))
         self.pro_dessins.setToolTip(_("Les objets (canon, avion, cadeau…) sont dessinés par Gemini puis détourés, au lieu de dessins "
                                       "faits en code ; environ {p} $ le dessin", p=_prix(MP.PRIX_IMAGE)))
         self.pro_dessins.setChecked(bool(p.get("motion_pro_dessins", True)))
@@ -356,6 +356,13 @@ class DialogueMotionLibre(QDialog):
         self.pro_guide_par.setCurrentIndex(max(0, self.pro_guide_par.findData(p.get("motion_pro_guide") or "")))
         self.pro_guide_par.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.pro_guide_par.setMinimumContentsLength(18)
+        # 1.4.109 : plaquer les dessins sur le brouillon 3D devient un choix, non coché (le brouillon gris marchait mieux)
+        self.pro_habiller = QCheckBox(_("Plaquer les dessins sur le brouillon 3D"))
+        self.pro_habiller.setToolTip(_("Décoché (conseillé) : le brouillon reste gris, il ne donne que les mouvements, et le "
+                                       "modèle vidéo prend l'aspect dans vos dessins. Coché : le dessin est collé sur les pièces "
+                                       "du brouillon ; à réserver aux objets dont les pièces ont déjà la bonne forme."))
+        self.pro_habiller.setChecked(bool(p.get("motion_pro_habiller", False)))
+        gl.addWidget(self.pro_habiller, 9, 0, 1, 2)
         for r, (lib, cb, cle) in enumerate(((_("Effets vidéo par"), self.pro_video_par, "motion_pro_video"),
                                             (_("Plan 3D par"), self.pro_guide_par, "motion_pro_guide"))):
             hx = QHBoxLayout()
@@ -383,7 +390,7 @@ class DialogueMotionLibre(QDialog):
         gl.addLayout(hm, 5, 0, 1, 2)
         for w, cle in ((self.pro_dessins, "motion_pro_dessins"), (self.pro_videos, "motion_pro_videos"),
                        (self.pro_blocs, "motion_pro_blocs"), (self.pro_3d, "motion_pro_3d"),
-                       (self.pro_guide, "motion_pro_guide_actif")):
+                       (self.pro_guide, "motion_pro_guide_actif"), (self.pro_habiller, "motion_pro_habiller")):
             w.toggled.connect(lambda v, c=cle: self.params.__setitem__(c, bool(v)))
         self.pro_tours.valueChanged.connect(lambda v: self.params.__setitem__("motion_pro_tours", int(v)))
         self.pro_modele.currentIndexChanged.connect(lambda _i: self.params.__setitem__("motion_pro_modele",
@@ -877,7 +884,7 @@ class DialogueMotionLibre(QDialog):
             k = 0
             for img in prep["images"]:
                 k += 1
-                t.avancer(0.02 + 0.25 * k / max(1, n), _("Dessin « {i} » (Gemini)…", i=img["id"]))
+                t.avancer(0.02 + 0.25 * k / max(1, n), _("Dessin « {i} » (Nano Banana)…", i=img["id"]))
                 if img["id"] in (prep.get("deja") or {}).get("images", {}):     # 1.4.104 : déjà payé, repris
                     res["images"][img["id"]] = prep["deja"]["images"][img["id"]]
                     continue
@@ -972,7 +979,7 @@ class DialogueMotionLibre(QDialog):
                 if i in infos:
                     res["pixel"][i] = infos[i]
             for k, img in enumerate(prep["images"]):
-                t.avancer(0.02 + 0.3 * k / max(1, len(prep["images"])), _("Dessin « {i} » (Gemini)…", i=img["id"]))
+                t.avancer(0.02 + 0.3 * k / max(1, len(prep["images"])), _("Dessin « {i} » (Nano Banana)…", i=img["id"]))
                 if img["id"] in (prep.get("deja") or {}).get("images", {}):     # 1.4.104 : déjà payé, repris
                     res["images"][img["id"]] = prep["deja"]["images"][img["id"]]
                     continue

@@ -86,16 +86,29 @@ class Dessin(unittest.TestCase):
         vu = {}
 
         def ecrire(params, desc, t, duree, objets_glb=None, dossiers_glb=(), personnages=None, dessins=None):
-            vu.update(dessins=dessins, persos=personnages)
+            vu.update(dessins=dessins, persos=personnages, desc=desc)
             return B3.valider(AVION)
         images = {"piper_plane": {"chemin": ch, "en": "yellow cartoon Piper"},
                   "maxime": {"chemin": ch, "en": "pilot", "fiche": "f", "genre_biblio": "personnage", "nom_biblio": "Maxime"}}
         plan = {"id": "plane_exploded", "en": "explodes", "duree": 7, "refs": ["piper_plane", "maxime"]}
         with mock.patch.object(B3, "ecrire", ecrire):
-            sc = MP.scene_plan3d({}, plan, (1280, 720), d, images)
+            gris = MP.scene_plan3d({}, plan, (1280, 720), d, images)            # 1.4.109 : gris par défaut
+            self.assertEqual(vu["dessins"], [])
+            self.assertNotIn("fichiers_dessins", gris)
+            self.assertIn("never one single box", vu.get("desc", ""))
+            sc = MP.scene_plan3d({"motion_pro_habiller": True}, plan, (1280, 720), d, images)
         self.assertEqual(vu["dessins"], [("piper_plane", "yellow cartoon Piper")])      # pas la personne
         self.assertEqual(sc["fichiers_dessins"], {"piper_plane": ch})
         self.assertIn("DRAWINGS", B3._dessins(vu["dessins"]))
+
+
+    def test_formes_profilees(self):
+        """1.4.110 (Philippe, 13/12 : « le truc fabriqué en Blender faut l'améliorer ») : fuseau, aile, hélice, roue, capot."""
+        from app import blender_scene as BS
+        sc = B3.valider({"duree": 3, "objets": [{"id": f, "forme": f} for f in ("fuseau", "aile", "helice", "roue", "capot")]})
+        self.assertEqual([o["forme"] for o in sc["objets"]], ["fuseau", "aile", "helice", "roue", "capot"])
+        self.assertEqual(set(BS.FORMES_PROFILEES), {"fuseau", "aile", "helice", "roue", "capot"})
+        self.assertIn('"fuseau" fuselage', B3.CONSIGNE_SCENE)
 
 
 if __name__ == "__main__":

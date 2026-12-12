@@ -11,13 +11,14 @@ import os
 import tempfile
 
 from .langue import _
+from . import catalogue_ia as _CI
 
 # moteurs : prix relevés le 14 novembre 2026 sur fal.ai, indicatifs
 MOTEURS = {
-    "latentsync": {"nom": "LatentSync (fal.ai)", "genre": "video", "modele": "fal-ai/latentsync",
+    "latentsync": {"nom": "LatentSync (fal.ai)", "genre": "video", "modele": _CI.SERVICES["levres_latentsync"]["point"],
                    "prix_fixe": 0.20, "seuil": 40.0, "prix_s": 0.005, "max_s": 600.0,
                    "explication": _("Refait seulement la bouche du plan. Le moins cher : 0,20 $ jusqu'à 40 s.")},
-    "lipsync2": {"nom": "Sync lipsync-2 (fal.ai)", "genre": "video", "modele": "fal-ai/sync-lipsync/v2", "prix_s": 0.05, "max_s": 300.0,
+    "lipsync2": {"nom": "Sync lipsync-2 (fal.ai)", "genre": "video", "modele": _CI.SERVICES["levres_lipsync2"]["point"], "prix_s": 0.05, "max_s": 300.0,
                  "explication": _("Refait seulement la bouche du plan. Le plus précis : 3 $ la minute.")},
     # 0.9.92 : sur ce poste, gratuit (LatentSync 1.5 dans un Python portable, carte NVIDIA de 8 Go)
     "latentsync_local": {"nom": "LatentSync 1.5 sur ce poste (gratuit)", "genre": "video", "local": True, "prix_s": 0.0,
@@ -25,7 +26,7 @@ MOTEURS = {
                          "explication": _("Refait seulement la bouche du plan, sur votre carte NVIDIA (8 Go) : gratuit, quelques "
                                           "minutes de calcul pour 10 s de vidéo. A installer une fois dans "
                                           "Préférences › IA locale (environ 9 Go).")},
-    "omnihuman": {"nom": "OmniHuman 1.5 (fal.ai)", "genre": "image", "modele": "fal-ai/bytedance/omnihuman/v1.5", "prix_s": 0.16,
+    "omnihuman": {"nom": "OmniHuman 1.5 (fal.ai)", "genre": "image", "modele": _CI.SERVICES["levres_omnihuman"]["point"], "prix_s": 0.16,
                   "max_s": 60.0, "max_1080": 30.0,
                   "explication": _("Anime une image : lèvres, tête, regard, gestes. 0,16 $ la seconde ; 30 s au plus en 1080p, "
                                    "60 s en 720p.")},

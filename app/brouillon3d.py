@@ -21,7 +21,9 @@ import tempfile
 
 from .langue import _
 
-FORMES = ("cube", "cylindre", "sphere", "cone", "tore", "plan", "glb", "mannequin", "pivot")
+FORMES = ("cube", "cylindre", "sphere", "cone", "tore", "plan", "glb", "mannequin", "pivot",
+          # 1.4.110 (Philippe, 13/12 : « le truc fabriqué en Blender faut l'améliorer » : un avion en boîte) : formes profilées
+          "fuseau", "aile", "helice", "roue", "capot")
 MAX_OBJETS, MAX_CLES, DUREE_MAX = 60, 40, 15.0
 MAX_PIECES, MAX_CLES_PIECE = 160, 240        # 1.4.89 : mannequins dépliés (pièces et poses écrites par PhilCut, pas par l'IA)
 ID = re.compile(r"^[a-z0-9_]{1,24}$")
@@ -170,8 +172,12 @@ CONSIGNE_SCENE = """You build a rough 3D DRAFT ("brouillon") of one video shot i
 gestures before a video AI renders it for real. Answer with ONE JSON object only (no code, no comments):
 {"duree": seconds (1 to 15), "cadence": 24, "taille": [W, H], "fond": "#hex", "sol": true|false, "couleur_sol": "#hex",
  "principal": "id of the main object",
- "objets": [{"id": "short_snake_case", "forme": "cube"|"cylindre"|"sphere"|"cone"|"tore"|"plan"{glb}, "dims": [x, y, z] metres
-   (full size, cylinders and cones stand along z), "couleur": "#hex", "parent": "id" or null (a child follows its parent; its
+ "objets": [{"id": "short_snake_case", "forme": "cube"|"cylindre"|"sphere"|"cone"|"tore"|"plan"|"fuseau"|"aile"|"helice"|"roue"|"capot"{glb},
+   "dims": [x, y, z] metres (full size; cylinders and cones stand along z; "fuseau" = streamlined body along x, round nose at
+   +x, tapered tail at -x (fuselage, rocket, fish, car body); "aile" = flat airfoil, span along y, leading edge at +x,
+   thinner trailing edge, tapered tips (wing, tailplane, fin when rotated, fan blade); "helice" = two crossed blades in the y-z
+   plane, axis along x; "roue" = tyre with hub, axle along y; "capot" = rounded dome, flat base at z = 0 (cowling, cockpit
+   canopy, shell)), "couleur": "#hex", "parent": "id" or null (a child follows its parent; its
    keys are then relative to the parent), "cles": [{"t": seconds, "pos": [x, y, z], "rot": [x, y, z] degrees, "echelle": 1}]}],
  "camera": {"cles": [{"t": seconds, "pos": [x, y, z], "vise": [x, y, z] (point looked at), "focale": mm (35 normal, 85 tight)}]}}
 PEOPLE: never build a person from parts; use ONE object {"id": "name", "forme": "mannequin", "taille": height in metres
@@ -181,8 +187,9 @@ A mannequin faces -y at rot [0, 0, 0] (towards a camera placed at negative y); t
 the next one; always give one at t = 0):
 {gestes}
 At most 4 mannequins. For "marche", move the mannequin with its cles at about 1.2 m/s at the same time.
-Rules: metres, z up, ground at z = 0. Build each object from several named parts (an airplane: fuselage, wings, tail, propeller,
-wheels; a watch: glass, bezel, screen, case, buttons, battery, back, strap) with distinct flat colours, so each part reads
+Rules: metres, z up, ground at z = 0. Build each object from several named parts with the closest shapes (an airplane:
+"fuseau" fuselage, "aile" wings and tailplane, an "aile" rotated 90° about x for the fin, "helice" propeller, "roue" wheels,
+"capot" canopy; a watch: glass, bezel, screen, case, buttons, battery, back, strap) with distinct flat colours, so each part reads
 clearly. Always give "pos" and "rot" in the first key (t = 0) of every object. Keys interpolate smoothly; give a key at each change of motion, at t = 0
 and at the end. For an exploded view, move the parts apart along clear axes, hold, then bring them back if asked. For a gesture,
 parent the forearm to the upper arm and rotate it. Keep the main subject inside the frame all the time; the camera never goes

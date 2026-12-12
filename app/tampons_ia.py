@@ -58,7 +58,7 @@ _FILTRES_VOIX = {"normale": "", "robot": "afreqshift=shift=-120,aecho=0.8:0.6:12
 # La phrase d'image ne fabrique aucun son : ce qui décrit le son en est retiré et va aux bruitages. Cloud : la phrase est
 # jouée par la voix Gemini (dans le style demandé), les bruitages sont fabriqués d'après la vidéo elle-même (MMAudio, fal.ai).
 NIVEAUX_SON = {"locale": _("Sur ce poste (gratuit)"), "cloud": _("IA cloud : voix Gemini, bruitages d'après la vidéo (fal.ai)")}
-MODELE_BRUITAGES = "fal-ai/mmaudio-v2"
+MODELE_BRUITAGES = ""                   # 1.4.109 : l'adresse vient du catalogue des services (rôle bruitages)
 PRIX_BRUITAGES_S = 0.001
 _DEBUT_SON = re.compile(r"(?i)(?:^|[.;,]\s*|\s)(?:(?:et|and)\s+)?(?:the\s+|a\s+)?(?:en son|on the sound|in the sound|côté son|avec le son|on entend|on doit entendre|bruit(?:s|age|ages)? d[eu']|"
                         r"son d[eu']|sons? de|sound of|we hear|with the sound|sound effects?:?)\b")

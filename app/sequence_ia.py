@@ -20,6 +20,7 @@ import re
 import time
 
 from .langue import _
+from . import registre_ia as REG
 
 VERSION = 1
 DUREE_PLAN = 6
@@ -753,7 +754,7 @@ def planche_secours(params, consigne, refs):
     if not cle:
         raise ValueError(_("Pas de clef fal.ai pour la fiche de secours (Préférences › IA › Connecter une IA)."))
     urls = [GV.televerser(cle, GV.assez_grande(i)) for i in refs[:4]]
-    res = GV.demande_fal(cle, "fal-ai/bytedance/seedream/v4.5/edit",
+    res = GV.demande_fal(cle, REG.modele("image_seedream", params),
                          {"prompt": consigne, "image_urls": urls, "image_size": {"width": 2560, "height": 1440}, "num_images": 1})
     url = next((x.get("url") for x in res.get("images") or [] if isinstance(x, dict) and x.get("url")), None)
     if not url:
