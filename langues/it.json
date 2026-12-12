@@ -12146,5 +12146,12 @@
  "Les étapes : cliquez-en une pour la voir et ne changer qu'elle": "Tappe: cliccatene una per vederla e cambiare solo quella",
  "Tournez cette tête comme la personne doit être tournée (glisser : gauche / droite, haut / bas ; « Pencher » : incliner). Elle est montrée à l'IA comme repère d'angle seulement ; la personne garde son visage et ses vêtements.": "Girate questa testa come deve essere girata la persona (trascinare: sinistra / destra, su / giù; «Inclinare»: piegare). È mostrata all'IA solo come guida d'angolo; la persona mantiene viso e vestiti.",
  "Utiliser cet angle": "Usare questo angolo",
- "ce qu'il faut changer dans cette étape seulement": "cosa cambiare solo in questa tappa"
+ "ce qu'il faut changer dans cette étape seulement": "cosa cambiare solo in questa tappa",
+ "L'IA enlève cette étape ; la suite se resserre, le reste ne change pas (environ {p} $)": "L'IA toglie questa tappa; il seguito si avvicina, il resto non cambia (circa {p} $)",
+ "L'IA va retirer l'étape {n}": "L'IA toglierà la tappa {n}",
+ "L'étape n'a pas pu être changée : {e}": "La tappa non ha potuto essere cambiata: {e}",
+ "Objet de ma bibliothèque": "Oggetto della mia libreria",
+ "Personnage de ma bibliothèque": "Personaggio della mia libreria",
+ "Retirer cette étape": "Togliere questa tappa",
+ "{l} : {n} (à utiliser, pas un texte à afficher).": "{l}: {n} (da usare, non un testo da mostrare)."
 }

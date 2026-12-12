@@ -183,9 +183,11 @@ class Fenetres(unittest.TestCase):
         self.assertTrue(ok)
         self.assertEqual(t, long)
         g, ecran = vus["geo"], fen.screen().availableGeometry()
-        self.assertLessEqual(g.width(), 1000 * 0.55 + 1)            # un texte très long ne l'élargit plus
+        self.assertLessEqual(g.width(), 1000 * 0.8 + 1)             # un texte très long ne l'élargit pas au-delà
+        self.assertGreaterEqual(g.width(), min(1000 * 0.8, ecran.width() - 40) - 40)   # 1.4.108 : assez large pour lire
         self.assertTrue(ecran.contains(g))                          # toujours entière dans l'écran
-        self.assertLess(abs(g.center().x() - fen.frameGeometry().center().x()), 30)
+        colle = g.left() <= ecran.left() + 12 or g.right() >= ecran.right() - 12     # recadré par le bord de l'écran
+        self.assertTrue(colle or abs(g.center().x() - fen.frameGeometry().center().x()) < 30)
         fen.close()
 
 

@@ -1253,19 +1253,23 @@ def choisir_element(parent, titre, libelle, elements, courant=0, _modifiable=Fal
     b.accepted.connect(d.accept)
     b.rejected.connect(d.reject)
     v.addWidget(b)
-    placer_dans_ecran(d, fen, largeur=0.55)
+    # 1.4.108 (Philippe, 13/12 : « la position est bonne mais fais un peu plus large pour qu'on puisse lire ») : assez large
+    # pour le plus long titre (jusqu'à 80 % de la fenêtre de PhilCut), la liste déroulante aussi
+    besoin = max([c.fontMetrics().horizontalAdvance(e) for e in elements] + [0]) + 90
+    placer_dans_ecran(d, fen, largeur=0.8, voulu=besoin)
+    c.view().setMinimumWidth(c.width())
     ok = d.exec() == QDialog.Accepted
     return c.currentText(), ok
 
 
-def placer_dans_ecran(d, fen=None, largeur=0.55):
+def placer_dans_ecran(d, fen=None, largeur=0.55, voulu=0):
     """La fenêtre d, au plus `largeur` de la fenêtre parente (ou de l'écran), centrée dessus et entière dans l'écran."""
     from PySide6.QtGui import QGuiApplication
     d.adjustSize()
     ecran = (fen.screen() if fen is not None else None) or QGuiApplication.primaryScreen()
     zone = ecran.availableGeometry()
     ref = fen.frameGeometry() if fen is not None and fen.isVisible() else zone
-    w = min(max(d.sizeHint().width(), 420), int(ref.width() * largeur), zone.width() - 40)
+    w = min(max(d.sizeHint().width(), 420, int(voulu)), int(ref.width() * largeur), zone.width() - 40)
     h = min(d.sizeHint().height(), zone.height() - 40)
     d.resize(w, h)
     x = ref.center().x() - w // 2

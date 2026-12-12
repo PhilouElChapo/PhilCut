@@ -247,6 +247,12 @@ class DialogueMotionLibre(QDialog):
         self.b_changer_etape.clicked.connect(self.changer_etape)
         self.b_changer_etape.setEnabled(False)
         he.addWidget(self.b_changer_etape)
+        self.b_retirer_etape = QPushButton(_("Retirer cette étape"))
+        self.b_retirer_etape.setToolTip(_("L'IA enlève cette étape ; la suite se resserre, le reste ne change pas "
+                                          "(environ {p} $)", p=_prix(ML.PRIX_CORRIGER)))
+        self.b_retirer_etape.clicked.connect(self.retirer_etape)
+        self.b_retirer_etape.setEnabled(False)
+        he.addWidget(self.b_retirer_etape)
         ve.addLayout(he)
         self.g_etapes.hide()
         droite.addWidget(self.g_etapes)
@@ -606,6 +612,7 @@ class DialogueMotionLibre(QDialog):
         self.etapes.blockSignals(False)
         self.g_etapes.setVisible(bool(plan))
         self.b_changer_etape.setEnabled(False)
+        self.b_retirer_etape.setEnabled(False)
         if not (apercu and plan and os.path.exists(apercu)):
             return
         import tempfile
@@ -641,25 +648,36 @@ class DialogueMotionLibre(QDialog):
     def _etape_choisie(self, k):
         plan = self._plan()
         self.b_changer_etape.setEnabled(0 <= k < len(plan))
+        self.b_retirer_etape.setEnabled(0 <= k < len(plan))
         if 0 <= k < len(plan) and self.apercu.lecteur is not None:
             a, b, _t = plan[k]
             self.apercu.lecteur.setPosition(int((a + b) / 2 * 1000))
 
-    def changer_etape(self):
+    def retirer_etape(self):
+        return self.changer_etape(retirer=True)
+
+    def changer_etape(self, retirer=False):
         k = self.etapes.currentRow()
         plan = self._plan()
         remarque = self.remarque_etape.text().strip()
         if not (0 <= k < len(plan)):
             self.etat.setText(_("Choisissez d'abord une étape dans la liste."))
             return None
-        if not remarque:
+        if not remarque and not retirer:
             self.etat.setText(_("Ecrivez d'abord ce qu'il faut changer dans cette étape."))
+            self.remarque_etape.setFocus()
             return None
         a0, b0, texte = plan[k]
-        consigne = (f"Change ONLY step {k + 1} ({a0:g}-{b0:g} s: {texte}): {remarque}. Keep every other step exactly as it is: "
-                    "same moments, timing, look, texts, images and elements; do not touch what happens before "
-                    f"{a0:g} s or after {b0:g} s unless the change needs a smooth link.")
-        if not self._accord(_("L'IA va reprendre l'étape {n}", n=k + 1), ML.PRIX_CORRIGER):
+        garder = ("Keep every other step exactly as it is: same moments, look, texts, images and elements. This request "
+                  "overrides the original description where they disagree.")
+        if retirer:
+            consigne = (f"REMOVE step {k + 1} ({a0:g}-{b0:g} s: {texte}) entirely: nothing of it remains; the following steps "
+                        f"move earlier so there is no empty gap, and the total duration gets shorter. {garder}")
+        else:
+            consigne = (f"Change ONLY step {k + 1} ({a0:g}-{b0:g} s: {texte}): {remarque}. Do not touch what happens before "
+                        f"{a0:g} s or after {b0:g} s unless the change needs a smooth link. {garder}")
+        quoi = _("L'IA va retirer l'étape {n}", n=k + 1) if retirer else _("L'IA va reprendre l'étape {n}", n=k + 1)
+        if not self._accord(quoi, ML.PRIX_CORRIGER):
             return None
         a = self.lire()
         pro = a.get("pro") or {}
@@ -676,7 +694,9 @@ class DialogueMotionLibre(QDialog):
             if not e:
                 self.remarque_etape.clear()
             self._fin_ia(r, e)
-            if not e and k < self.etapes.count():
+            if e:                                        # 1.4.108 : l'échec se dit, en clair, sous la liste
+                self.etat.setText(_("L'étape n'a pas pu être changée : {e}", e=str(e)[:200]))
+            elif not retirer and k < self.etapes.count():
                 self.etapes.setCurrentRow(k)
         self._lancer(travail, _("Animation libre : étape {n}", n=k + 1), fin)
         return True
@@ -1396,9 +1416,18 @@ class DialogueMotionLibre(QDialog):
         e = choisir_entree(self, self.params, MP.GENRES_BIBLIO)
         if e is None:
             return None
-        self.description.moveCursor(self.description.textCursor().MoveOperation.End)
+        # 1.4.108 (Philippe, 13/12 : « Pilote Maxime » collé en fin de texte devenait un titre à la fin du film) : le nom va où
+        # se trouve le curseur ; sans curseur dans le texte, une ligne claire dit que c'est un personnage, pas un texte à montrer
+        cur = self.description.textCursor()
         texte = self.description.toPlainText()
-        self.description.insertPlainText(("" if not texte or texte.endswith((" ", "\n")) else " ") + e["nom"])
+        if self.description.hasFocus() and 0 < cur.position() < len(texte):
+            avant = texte[cur.position() - 1]
+            self.description.insertPlainText(("" if avant in " \n" else " ") + e["nom"] + " ")
+        else:
+            self.description.moveCursor(cur.MoveOperation.End)
+            lien = _("Personnage de ma bibliothèque") if e.get("genre") == "personnage" else _("Objet de ma bibliothèque")
+            self.description.insertPlainText(("" if not texte or texte.endswith("\n") else "\n")
+                                             + _("{l} : {n} (à utiliser, pas un texte à afficher).", l=lien, n=e["nom"]))
         self.etat.setText(_("✓ « {n} » : dessiné d'après sa fiche à la construction.", n=e["nom"]))
         return e
 

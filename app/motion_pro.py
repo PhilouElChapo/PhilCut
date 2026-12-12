@@ -263,7 +263,9 @@ def _texte_biblio(biblio):
     if not biblio:
         return ""
     return ("\n\nMY LIBRARY (characters and objects that already exist, with their sheet). When the animation shows one of them, "
-            "list it in \"images\" with EXACTLY this id (its drawing is made from its sheet, same face and clothes):\n"
+            "list it in \"images\" with EXACTLY this id (its drawing is made from its sheet, same face and clothes). A library "
+            "name written in the description tells WHO or WHAT appears (e.g. one of the pilots is this character): it is never a "
+            "text to show on screen and never a reason to add a scene, unless the description explicitly asks to display it:\n"
             + "\n".join(f"- {b['id']}: {b['nom']} ({b['genre']}) — {b['description'][:160]}" for b in biblio))
 
 
@@ -660,6 +662,11 @@ def consigne_ressources(lib, moteur="hyperframes", taille=(1920, 1080)):
             "ILLUSTRATIONS ALREADY DRAWN FOR YOU (transparent PNG, use them instead of drawing these objects in SVG; give each a "
             f"width in u and keep its proportions; animate them like any element). Access: {acces}, e.g. {balise}.\n" +
             "\n".join(f"- {k}: {v['en']} ({v.get('largeur', '?')}×{v.get('hauteur', '?')} px)" for k, v in imgs.items()))
+        noms = [v["nom_biblio"] for v in imgs.values() if v.get("nom_biblio")]
+        if noms:                                  # 1.4.108 : « Pilote Maxime » devenait un titre ajouté en fin de film
+            morceaux.append("NAMES FROM MY LIBRARY (" + ", ".join(noms) + ") in the description say which character or object "
+                            "plays a role; never write these names on screen and never add a scene for them unless the "
+                            "description explicitly asks to show the name.")
     vids = {k: v for k, v in (res.get("videos") or {}).items() if v.get("role") != "plan"}
     plans3d = {k: v for k, v in (res.get("videos") or {}).items() if v.get("role") == "plan"}
     if plans3d:

@@ -201,7 +201,10 @@ class Bibliotheque(unittest.TestCase):
         dl.description.setPlainText("Elle salue,")
         e = dl.citer_biblio()
         self.assertEqual(e["nom"], "Directrice")
-        self.assertTrue(dl.description.toPlainText().endswith("salue, Directrice"))
+        # 1.4.108 : sur sa propre ligne, dit comme un personnage (pas un mot collé au texte, que l'IA prenait pour un titre)
+        t = dl.description.toPlainText()
+        self.assertTrue(t.startswith("Elle salue,\n"))
+        self.assertIn("Directrice (à utiliser, pas un texte à afficher)", t)
         dl.close()
 
 

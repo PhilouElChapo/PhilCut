@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.107 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.108 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.108 (retours de Philippe sur l'animation Phimax)
+- Motion design IA : « Retirer cette etape » a cote de « Changer cette etape ». Une etape changee ou retiree l'emporte sur la description d'origine ; un echec se dit en clair.
+- Un personnage de la bibliotheque n'est plus colle en fin de description comme un mot de plus : il va la ou est le curseur, ou sur une ligne « Personnage de ma bibliotheque : Pilote Maxime (a utiliser, pas un texte a afficher) ». L'IA sait qu'un nom de la bibliotheque dit qui joue, jamais un titre a montrer ni une scene a ajouter.
+- « Reprendre une creation » : la fenetre de choix est assez large pour lire les titres en entier (jusqu'a 80 % de la fenetre de PhilCut).
+
 
 ### 1.4.107 (etape par etape, tete 3D de repere)
 - Motion design IA : sous l'apercu, les etapes du plan avec une image de chacune. Un clic montre l'etape dans l'apercu ; « Changer cette etape » ne fait reprendre qu'elle, les autres gardent leur moment, leur aspect et leurs elements.

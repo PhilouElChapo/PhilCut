@@ -65,5 +65,44 @@ class Etapes(unittest.TestCase):
         self.assertEqual(dl.etapes.currentRow(), 1)
 
 
+    def test_retirer_l_etape(self):
+        """1.4.108 (Philippe, 13/12 : une étape « Pilote Maxime » ajoutée en fin, « impossible de la supprimer »)."""
+        dl = self.dl
+        dl._fin_ia((self.a, "", []), None)
+        self.assertFalse(dl.b_retirer_etape.isEnabled())
+        dl.etapes.setCurrentRow(2)
+        self.assertTrue(dl.b_retirer_etape.isEnabled())
+        vu = {}
+
+        def corriger(params, a, remarque="", erreur=""):
+            vu["remarque"] = remarque
+            b = dict(a)
+            b["libre"] = dict(a["libre"], plan=a["libre"]["plan"][:2])
+            return b
+        with mock.patch.object(ML, "corriger", corriger), \
+                mock.patch.object(type(dl), "_verifier_et_apercu", lambda s, t, a: (a, "", [])):
+            self.assertTrue(dl.retirer_etape())
+            dl.tache.wait(10000)
+            self.attendre(lambda: "remarque" in vu and dl.etapes.count() == 2)
+        self.assertIn("REMOVE step 3", vu["remarque"])
+        self.assertIn("overrides the original description", vu["remarque"])
+        self.assertEqual(dl.etapes.count(), 2)
+
+    def test_nom_de_bibliotheque_pas_un_titre(self):
+        from app import motion_pro as MP
+        dl = self.dl
+        dl.description.setPlainText("deux pilotes cartoon saluent")
+        e = {"nom": "Pilote Maxime", "genre": "personnage"}
+        with mock.patch("app.dialogues_bibliotheque_creations.choisir_entree", return_value=e):
+            dl.citer_biblio()
+        t = dl.description.toPlainText()
+        self.assertTrue(t.startswith("deux pilotes cartoon saluent\n"))
+        self.assertIn("Pilote Maxime (à utiliser, pas un texte à afficher)", t)
+        c = MP.consigne_ressources({"ressources": {"images": {"pilote_maxime": {"en": "pilot", "nom_biblio": "Pilote Maxime"}}}})
+        self.assertIn("never write these names on screen", c)
+        self.assertIn("never a reason to add a scene", MP._texte_biblio([{"id": "m", "nom": "Pilote Maxime", "genre": "personnage",
+                                                                           "description": "pilote"}]))
+
+
 if __name__ == "__main__":
     unittest.main()
