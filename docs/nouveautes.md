@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.106 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.107 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.107 (etape par etape, tete 3D de repere)
+- Motion design IA : sous l'apercu, les etapes du plan avec une image de chacune. Un clic montre l'etape dans l'apercu ; « Changer cette etape » ne fait reprendre qu'elle, les autres gardent leur moment, leur aspect et leurs elements.
+- Atelier image › « Le montrer d'un autre angle » › « Choisir l'angle avec une tete 3D… » : une tete (visage, nez, yeux, cheveux derriere) qu'on tourne a la souris. Son image est envoyee a l'IA avec la personne, comme repere d'angle seulement : la personne garde son visage et ses vetements. L'angle est aussi dit en mots (« le nez vers la gauche de l'image »), sans ambiguite gauche / droite.
+- Brouillon 3D : les dessins projetes sont plus lumineux (l'eclairage studio les assombrissait).
+
 
 ### 1.4.106 (le dessin colle sur le pantin 3D)
 - Plan 3D guide : le dessin du sujet (le Piper jaune-orange) est projete par Blender sur les pieces du brouillon, depuis la camera, au debut du plan. Quand l'avion eclate, chaque piece emporte son morceau de dessin : le brouillon n'est plus gris et le modele video voit deja le bon aspect.

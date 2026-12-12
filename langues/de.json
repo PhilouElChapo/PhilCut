@@ -12131,5 +12131,20 @@
  "« {n} » retiré de la description.": "„{n}“ aus der Beschreibung entfernt.",
  "✨ Améliorer par l'IA (environ {p} $)": "✨ Mit KI verbessern (ca. {p} $)",
  "Déjà fabriqués et payés, sous le même nom :\n{l}\n\nLes reprendre (gratuit) au lieu de les refaire ?": "Bereits erstellt und bezahlt, unter demselben Namen:\n{l}\n\nWiederverwenden (kostenlos) statt neu erstellen?",
- "Repris sans repayer : {l}.": "Ohne erneute Zahlung übernommen: {l}."
+ "Repris sans repayer : {l}.": "Ohne erneute Zahlung übernommen: {l}.",
+ "Angle voulu : tournez la tête": "Gewünschter Winkel: Kopf drehen",
+ "Animation libre : étape {n}": "Freie Animation: Schritt {n}",
+ "Ce qu'il faut changer dans cette étape": "Was in diesem Schritt zu ändern ist",
+ "Changer cette étape (environ {p} $)": "Diesen Schritt ändern (ca. {p} $)",
+ "Choisir l'angle avec une tête 3D…": "Winkel mit einem 3D-Kopf wählen…",
+ "Choisissez d'abord une étape dans la liste.": "Wählen Sie zuerst einen Schritt in der Liste.",
+ "Ecrivez d'abord ce qu'il faut changer dans cette étape.": "Schreiben Sie zuerst, was in diesem Schritt zu ändern ist.",
+ "Etapes du plan": "Schritte des Plans",
+ "L'IA ne reprend que l'étape choisie ; les autres gardent leur moment, leur aspect et leurs éléments": "Die KI überarbeitet nur den gewählten Schritt; die anderen behalten Zeitpunkt, Aussehen und Elemente",
+ "L'IA reprend l'étape {n}…": "Die KI überarbeitet Schritt {n}…",
+ "L'IA va reprendre l'étape {n}": "Die KI überarbeitet Schritt {n}",
+ "Les étapes : cliquez-en une pour la voir et ne changer qu'elle": "Schritte: einen anklicken, um ihn zu sehen und nur ihn zu ändern",
+ "Tournez cette tête comme la personne doit être tournée (glisser : gauche / droite, haut / bas ; « Pencher » : incliner). Elle est montrée à l'IA comme repère d'angle seulement ; la personne garde son visage et ses vêtements.": "Drehen Sie diesen Kopf so, wie die Person gedreht sein soll (Ziehen: links / rechts, oben / unten; „Neigen“: kippen). Er wird der KI nur als Winkelvorlage gezeigt; die Person behält Gesicht und Kleidung.",
+ "Utiliser cet angle": "Diesen Winkel verwenden",
+ "ce qu'il faut changer dans cette étape seulement": "was nur in diesem Schritt zu ändern ist"
 }

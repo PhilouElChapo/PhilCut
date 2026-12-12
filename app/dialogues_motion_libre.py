@@ -8,7 +8,7 @@ import time
 
 from PySide6.QtCore import QSize, Qt, QTimer, QUrl
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
-                               QScrollArea,
+                               QGroupBox, QScrollArea,
                                QListWidget, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QVBoxLayout, QWidget)
 
 from . import motion as M, motion_libre as ML
@@ -224,6 +224,33 @@ class DialogueMotionLibre(QDialog):
         droite.addWidget(self.b_verifier, 0, Qt.AlignLeft)
         self.apercu = ApercuCreation(self)
         droite.addWidget(self.apercu)
+        # 1.4.107 (Philippe, 11/12 : « on ne peut pas sélectionner bloc par bloc pour améliorer ») : les étapes du plan, avec une
+        # image de l'aperçu ; un clic montre l'étape, et on ne fait changer qu'elle
+        self.g_etapes = QGroupBox(_("Les étapes : cliquez-en une pour la voir et ne changer qu'elle"))
+        ve = QVBoxLayout(self.g_etapes)
+        self.etapes = QListWidget()
+        self.etapes.setAccessibleName(_("Etapes du plan"))
+        self.etapes.setIconSize(QSize(96, 54))
+        self.etapes.setMaximumHeight(170)
+        self.etapes.setWordWrap(True)
+        self.etapes.currentRowChanged.connect(self._etape_choisie)
+        ve.addWidget(self.etapes)
+        he = QHBoxLayout()
+        self.remarque_etape = QLineEdit()
+        self.remarque_etape.setAccessibleName(_("Ce qu'il faut changer dans cette étape"))
+        self.remarque_etape.setPlaceholderText(_("ce qu'il faut changer dans cette étape seulement"))
+        self.remarque_etape.returnPressed.connect(self.changer_etape)
+        he.addWidget(self.remarque_etape, 1)
+        self.b_changer_etape = QPushButton(_("Changer cette étape (environ {p} $)", p=_prix(ML.PRIX_CORRIGER)))
+        self.b_changer_etape.setToolTip(_("L'IA ne reprend que l'étape choisie ; les autres gardent leur moment, leur aspect et "
+                                          "leurs éléments"))
+        self.b_changer_etape.clicked.connect(self.changer_etape)
+        self.b_changer_etape.setEnabled(False)
+        he.addWidget(self.b_changer_etape)
+        ve.addLayout(he)
+        self.g_etapes.hide()
+        droite.addWidget(self.g_etapes)
+        self._vignettes = None
         droite.addStretch(1)
         self.b_installer = QPushButton("")
         self.b_installer.clicked.connect(self.installer)
@@ -553,6 +580,7 @@ class DialogueMotionLibre(QDialog):
         else:
             self.erreurs.setText("")
             self.b_erreurs.hide()
+        self._montrer_etapes(apercu)
         if apercu:
             self.apercu_fichier = apercu
             self.apercu.charger(apercu, video=True)
@@ -563,6 +591,95 @@ class DialogueMotionLibre(QDialog):
                               _("Composition écrite. Pour la voir ici, installez HyperFrames sur ce poste ; ou fabriquez-la chez "
                                 "HeyGen."))
         self.credit.montrer("anthropic")
+
+    # ------------------------------------------------------------------ 1.4.107 : changer une étape seulement
+    def _plan(self):
+        return [tuple(x) for x in ((self.anim or {}).get("libre") or {}).get("plan") or []]
+
+    def _montrer_etapes(self, apercu=None):
+        """La liste des étapes ; les images (une au milieu de chaque étape) sont prises dans l'aperçu à côté, sans bloquer."""
+        plan = self._plan()
+        self.etapes.blockSignals(True)
+        self.etapes.clear()
+        for k, (a, b, t) in enumerate(plan):
+            self.etapes.addItem(f"{k + 1}. {a:g}–{b:g} s : {t}")
+        self.etapes.blockSignals(False)
+        self.g_etapes.setVisible(bool(plan))
+        self.b_changer_etape.setEnabled(False)
+        if not (apercu and plan and os.path.exists(apercu)):
+            return
+        import tempfile
+        import threading
+        boite = {}
+        d = tempfile.mkdtemp(prefix="etapes-")
+
+        def prendre():
+            try:
+                boite["images"] = ML.images_etapes(apercu, plan, d)
+            except Exception:      # noqa: BLE001 : sans images, la liste reste lisible
+                boite["images"] = []
+        fil = threading.Thread(target=prendre, daemon=True)
+        fil.start()
+        self._vignettes = (fil, boite, len(plan))
+        QTimer.singleShot(200, self._poser_vignettes)
+
+    def _poser_vignettes(self):
+        from PySide6.QtGui import QIcon, QPixmap
+        if not self._vignettes:
+            return
+        fil, boite, n = self._vignettes
+        if fil.is_alive():
+            QTimer.singleShot(200, self._poser_vignettes)
+            return
+        self._vignettes = None
+        if n != self.etapes.count():
+            return
+        for k, f in enumerate(boite.get("images") or []):
+            if k < self.etapes.count() and os.path.exists(f):
+                self.etapes.item(k).setIcon(QIcon(QPixmap(f)))
+
+    def _etape_choisie(self, k):
+        plan = self._plan()
+        self.b_changer_etape.setEnabled(0 <= k < len(plan))
+        if 0 <= k < len(plan) and self.apercu.lecteur is not None:
+            a, b, _t = plan[k]
+            self.apercu.lecteur.setPosition(int((a + b) / 2 * 1000))
+
+    def changer_etape(self):
+        k = self.etapes.currentRow()
+        plan = self._plan()
+        remarque = self.remarque_etape.text().strip()
+        if not (0 <= k < len(plan)):
+            self.etat.setText(_("Choisissez d'abord une étape dans la liste."))
+            return None
+        if not remarque:
+            self.etat.setText(_("Ecrivez d'abord ce qu'il faut changer dans cette étape."))
+            return None
+        a0, b0, texte = plan[k]
+        consigne = (f"Change ONLY step {k + 1} ({a0:g}-{b0:g} s: {texte}): {remarque}. Keep every other step exactly as it is: "
+                    "same moments, timing, look, texts, images and elements; do not touch what happens before "
+                    f"{a0:g} s or after {b0:g} s unless the change needs a smooth link.")
+        if not self._accord(_("L'IA va reprendre l'étape {n}", n=k + 1), ML.PRIX_CORRIGER):
+            return None
+        a = self.lire()
+        pro = a.get("pro") or {}
+        from . import motion_pro as MP
+        params = MP.params_modele(self.params, pro["famille"], pro["modele"]) if pro.get("modele") else self.params
+
+        def travail(t):
+            self._caler_musique(a)
+            t.avancer(0.05, _("L'IA reprend l'étape {n}…", n=k + 1))
+            b = ML.corriger(params, a, consigne)
+            return self._verifier_et_apercu(t, b)
+
+        def fin(r, e):
+            if not e:
+                self.remarque_etape.clear()
+            self._fin_ia(r, e)
+            if not e and k < self.etapes.count():
+                self.etapes.setCurrentRow(k)
+        self._lancer(travail, _("Animation libre : étape {n}", n=k + 1), fin)
+        return True
 
     def _caler_musique(self, a):
         """Temps forts de la musique du film, en secondes de l'animation posée à la ligne rouge (calculés dans la tâche)."""

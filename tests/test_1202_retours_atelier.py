@@ -87,6 +87,10 @@ class Atelier(unittest.TestCase):
         propre = np.full_like(dl.img, 77)
         with mock.patch("app.dialogues_atelier_image.AI.effacer_cloud", return_value=propre) as ec:
             dl.reconstituer_fond()
+            t0 = time.time()                                    # la tâche peut démarrer un peu après
+            while not (ec.called and (dl.img == 77).all()) and time.time() - t0 < 20:
+                app.processEvents()
+                time.sleep(0.03)
             _attendre(dl)
         self.assertTrue(ec.called)
         masque = ec.call_args[0][2]

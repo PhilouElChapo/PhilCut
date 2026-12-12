@@ -1147,7 +1147,16 @@ def eclairer_projecteurs(img, projecteurs, masque=None, params=None, relief=True
     return res
 
 
-def nouvel_angle(params, obj, angle, moteur="gemini"):
+def image_repere(lacet, tangage, roulis=0.0, taille=512):
+    """1.4.108 : la tête de repère rendue sous cet angle, sur fond gris clair (PNG), et l'angle dit en mots."""
+    from . import objet3d as O3
+    im = O3.rendre(O3.tete_repere(), lacet, tangage, roulis, taille=taille, lumiere=0.45)
+    a = im[:, :, 3:4].astype(np.float32) / 255.0
+    bgr = (im[:, :, :3] * a + 210 * (1 - a)).astype(np.uint8)
+    return png(np.dstack([bgr, np.full(bgr.shape[:2], 255, np.uint8)])), O3.orientation_en_mots(lacet, tangage, roulis)
+
+
+def nouvel_angle(params, obj, angle, moteur="gemini", repere=None, sens=""):
     """1.4.69 : l'objet ou la personne redessiné(e) vu(e) sous un autre angle par l'IA cloud (fond transparent conservé par
     détourage ensuite). angle : « gauche », « droite », « dos », « trois_quarts_gauche », « trois_quarts_droite », « dessus »."""
     from . import ia
@@ -1156,15 +1165,27 @@ def nouvel_angle(params, obj, angle, moteur="gemini"):
             "dessus": "seen slightly from above"}
     consigne = (f"Redraw exactly the same subject {vues.get(angle, angle)}: same identity, same face, same clothes and colors, same "
                 "light, photorealistic. Plain flat light-grey background, the whole subject visible, nothing else in the image.")
+    if repere:
+        # 1.4.108 : l'angle montré par la tête 3D de repère (deuxième image) ; seule son orientation compte, pas son aspect
+        consigne = ("The first image is the subject. The second image is ONLY an orientation guide: a simple cartoon 3D head. "
+                    f"Redraw exactly the same subject (same identity, same face, same hair, same clothes and colours, same light, "
+                    f"photorealistic) with the head and body turned exactly like the guide head: {sens}. Never copy the guide's "
+                    "look. Plain flat light-grey background, the whole subject visible, nothing else in the image.")
     fond = np.dstack([obj[:, :, :3], np.full(obj.shape[:2], 255, np.uint8)])
     fond[obj[:, :, 3] < 128, :3] = 200
     if moteur == "grok":
         import tempfile
         d = tempfile.mkdtemp(prefix="atelier-angle-")
-        r = ia.generer_image_refs_grok(params, "<IMAGE_0> is the subject. " + consigne, [ecrire(fond, os.path.join(d, "o.png"))],
-                                       legendes=["the subject"])
+        refs = [ecrire(fond, os.path.join(d, "o.png"))]
+        legendes = ["the subject"]
+        if repere:
+            with open(os.path.join(d, "repere.png"), "wb") as f:
+                f.write(repere)
+            refs.append(os.path.join(d, "repere.png"))
+            legendes.append("orientation guide only (a cartoon head): copy its angle, never its look")
+        r = ia.generer_image_refs_grok(params, "<IMAGE_0> is the subject. " + consigne, refs, legendes=legendes)
     else:
-        r = ia.retoucher_image(params, png(fond), consigne, None)
+        r = ia.retoucher_image(params, png(fond), consigne, repere)
     img = decoder(r)
     try:
         from . import fond as FD

@@ -97,7 +97,7 @@ def essai_dessin(d):
     for dx in range(-200, 201, 20):
         for dy in range(-40, 41, 10):
             c = im.pixelColor(x + dx, y + dy)
-            if c.red() > 170 and c.red() - c.blue() > 80:
+            if c.red() > 110 and c.red() - c.blue() > 60:          # jaune ou rouge, même ombré
                 jaunes += 1
     print("pixels jaunes ou rouges au centre :", jaunes)
     for yy in (0.3, 0.4, 0.45, 0.5, 0.6):

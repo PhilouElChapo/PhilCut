@@ -56,13 +56,13 @@ class Vue3D(QWidget):
 
 
 class DialogueTournerObjet(QDialog):
-    def __init__(self, parent, obj, angles=(0.0, 0.0, 0.0, 0.35)):
+    def __init__(self, parent, obj, angles=(0.0, 0.0, 0.0, 0.35), titre=None, aide=None, ok=None):
         super().__init__(parent)
-        self.setWindowTitle(_("Tourner l'objet en 3D"))
+        self.setWindowTitle(titre or _("Tourner l'objet en 3D"))
         v = QVBoxLayout(self)
-        aide = QLabel(_("Glissez sur l'objet pour le tourner (gauche / droite, haut / bas) ; le curseur « Pencher » le fait "
-                        "basculer. « Appliquer » le remet dans l'image sous cet angle ; « Harmoniser » accorde ensuite sa lumière "
-                        "au décor."))
+        aide = QLabel(aide or _("Glissez sur l'objet pour le tourner (gauche / droite, haut / bas) ; le curseur « Pencher » le fait "
+                                "basculer. « Appliquer » le remet dans l'image sous cet angle ; « Harmoniser » accorde ensuite sa "
+                                "lumière au décor."))
         aide.setWordWrap(True)
         v.addWidget(aide)
         self.vue = Vue3D(obj, angles)
@@ -89,7 +89,7 @@ class DialogueTournerObjet(QDialog):
             h.addWidget(b)
         v.addLayout(h)
         bb = boutons_fr(QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel))
-        bb.button(QDialogButtonBox.Ok).setText(_("Appliquer"))
+        bb.button(QDialogButtonBox.Ok).setText(ok or _("Appliquer"))
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
         v.addWidget(bb)

@@ -12131,5 +12131,20 @@
  "« {n} » retiré de la description.": "«{n}» quitado de la descripción.",
  "✨ Améliorer par l'IA (environ {p} $)": "✨ Mejorar con IA (unos {p} $)",
  "Déjà fabriqués et payés, sous le même nom :\n{l}\n\nLes reprendre (gratuit) au lieu de les refaire ?": "Ya fabricados y pagados, con el mismo nombre:\n{l}\n\n¿Reutilizarlos (gratis) en lugar de rehacerlos?",
- "Repris sans repayer : {l}.": "Reutilizado sin volver a pagar: {l}."
+ "Repris sans repayer : {l}.": "Reutilizado sin volver a pagar: {l}.",
+ "Angle voulu : tournez la tête": "Ángulo deseado: gire la cabeza",
+ "Animation libre : étape {n}": "Animación libre: paso {n}",
+ "Ce qu'il faut changer dans cette étape": "Lo que hay que cambiar en este paso",
+ "Changer cette étape (environ {p} $)": "Cambiar este paso (unos {p} $)",
+ "Choisir l'angle avec une tête 3D…": "Elegir el ángulo con una cabeza 3D…",
+ "Choisissez d'abord une étape dans la liste.": "Elija primero un paso en la lista.",
+ "Ecrivez d'abord ce qu'il faut changer dans cette étape.": "Escriba primero lo que hay que cambiar en este paso.",
+ "Etapes du plan": "Pasos del plan",
+ "L'IA ne reprend que l'étape choisie ; les autres gardent leur moment, leur aspect et leurs éléments": "La IA solo rehace el paso elegido; los demás conservan su momento, su aspecto y sus elementos",
+ "L'IA reprend l'étape {n}…": "La IA rehace el paso {n}…",
+ "L'IA va reprendre l'étape {n}": "La IA va a rehacer el paso {n}",
+ "Les étapes : cliquez-en une pour la voir et ne changer qu'elle": "Pasos: haga clic en uno para verlo y cambiar solo ese",
+ "Tournez cette tête comme la personne doit être tournée (glisser : gauche / droite, haut / bas ; « Pencher » : incliner). Elle est montrée à l'IA comme repère d'angle seulement ; la personne garde son visage et ses vêtements.": "Gire esta cabeza como debe estar girada la persona (arrastrar: izquierda / derecha, arriba / abajo; «Inclinar»: ladear). Se muestra a la IA solo como guía de ángulo; la persona conserva su cara y su ropa.",
+ "Utiliser cet angle": "Usar este ángulo",
+ "ce qu'il faut changer dans cette étape seulement": "lo que hay que cambiar solo en este paso"
 }

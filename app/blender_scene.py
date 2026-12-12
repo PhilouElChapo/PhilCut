@@ -207,6 +207,11 @@ def _moteur(bpy, moteur, textures=False):
         sh = sc.display.shading
         sh.light = "STUDIO"
         sh.color_type = "TEXTURE" if textures else "MATERIAL"     # 1.4.106 : les dessins projetés se voient
+        if textures:                                  # 1.4.107 : l'éclairage studio assombrissait les dessins (jaune → brun)
+            try:
+                sc.view_settings.exposure = 0.6
+            except Exception:      # noqa: BLE001
+                pass
         sh.show_shadows = True
         sh.show_cavity = True
         sh.background_type = "WORLD"

@@ -12131,5 +12131,20 @@
  "« {n} » retiré de la description.": "«{n}» tolto dalla descrizione.",
  "✨ Améliorer par l'IA (environ {p} $)": "✨ Migliorare con l'IA (circa {p} $)",
  "Déjà fabriqués et payés, sous le même nom :\n{l}\n\nLes reprendre (gratuit) au lieu de les refaire ?": "Già fabbricati e pagati, con lo stesso nome:\n{l}\n\nRiprenderli (gratis) invece di rifarli?",
- "Repris sans repayer : {l}.": "Ripreso senza ripagare: {l}."
+ "Repris sans repayer : {l}.": "Ripreso senza ripagare: {l}.",
+ "Angle voulu : tournez la tête": "Angolo voluto: girate la testa",
+ "Animation libre : étape {n}": "Animazione libera: tappa {n}",
+ "Ce qu'il faut changer dans cette étape": "Cosa cambiare in questa tappa",
+ "Changer cette étape (environ {p} $)": "Cambiare questa tappa (circa {p} $)",
+ "Choisir l'angle avec une tête 3D…": "Scegliere l'angolo con una testa 3D…",
+ "Choisissez d'abord une étape dans la liste.": "Scegliete prima una tappa nella lista.",
+ "Ecrivez d'abord ce qu'il faut changer dans cette étape.": "Scrivete prima cosa cambiare in questa tappa.",
+ "Etapes du plan": "Tappe del piano",
+ "L'IA ne reprend que l'étape choisie ; les autres gardent leur moment, leur aspect et leurs éléments": "L'IA riprende solo la tappa scelta; le altre mantengono momento, aspetto ed elementi",
+ "L'IA reprend l'étape {n}…": "L'IA riprende la tappa {n}…",
+ "L'IA va reprendre l'étape {n}": "L'IA riprenderà la tappa {n}",
+ "Les étapes : cliquez-en une pour la voir et ne changer qu'elle": "Tappe: cliccatene una per vederla e cambiare solo quella",
+ "Tournez cette tête comme la personne doit être tournée (glisser : gauche / droite, haut / bas ; « Pencher » : incliner). Elle est montrée à l'IA comme repère d'angle seulement ; la personne garde son visage et ses vêtements.": "Girate questa testa come deve essere girata la persona (trascinare: sinistra / destra, su / giù; «Inclinare»: piegare). È mostrata all'IA solo come guida d'angolo; la persona mantiene viso e vestiti.",
+ "Utiliser cet angle": "Usare questo angolo",
+ "ce qu'il faut changer dans cette étape seulement": "cosa cambiare solo in questa tappa"
 }

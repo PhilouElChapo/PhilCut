@@ -371,7 +371,8 @@ def wc_combos(dlg):
 
 ANGLES = (("trois_quarts_gauche", _("Trois quarts vers la gauche")), ("trois_quarts_droite", _("Trois quarts vers la droite")),
           ("gauche", _("De profil, tourné vers la gauche")), ("droite", _("De profil, tourné vers la droite")),
-          ("dos", _("De dos")), ("dessus", _("Vu un peu d'en haut")))
+          ("dos", _("De dos")), ("dessus", _("Vu un peu d'en haut")),
+          ("tete3d", _("Choisir l'angle avec une tête 3D…")))
 
 
 class DialogueAtelierImage(QDialog):
@@ -1517,9 +1518,36 @@ class DialogueAtelierImage(QDialog):
         src, q = c.pour_poser()
         return AI.poser_quad(img, src, q)
 
+    def choisir_angle_tete(self):
+        """1.4.108 : la tête 3D de repère, tournée à la souris ; renvoie (png, angle en mots) ou None."""
+        if getattr(self, "_test_angles_tete", None) is not None:
+            angles = self._test_angles_tete
+        else:
+            from . import objet3d as O3
+            from .dialogues_objet3d import DialogueTournerObjet
+            d = DialogueTournerObjet(self, O3.tete_repere(), getattr(self, "_angles_tete", (-35.0, 0.0, 0.0, 0.45)),
+                                     titre=_("Angle voulu : tournez la tête"),
+                                     aide=_("Tournez cette tête comme la personne doit être tournée (glisser : gauche / droite, "
+                                            "haut / bas ; « Pencher » : incliner). Elle est montrée à l'IA comme repère "
+                                            "d'angle seulement ; la personne garde son visage et ses vêtements."),
+                                     ok=_("Utiliser cet angle"))
+            if not d.exec():
+                return None
+            angles = d.angles()
+        self._angles_tete = tuple(angles)
+        return AI.image_repere(*angles[:3])
+
     def nouvel_angle(self):
         c = self._calque()
-        if c is None or not self._confirmer(1, _("Redessiner l'objet : {a}", a=self.c_angle.currentText())):
+        if c is None:
+            return
+        repere, sens = None, ""
+        if self.c_angle.currentData() == "tete3d":
+            r = self.choisir_angle_tete()
+            if r is None:
+                return
+            repere, sens = r
+        if not self._confirmer(2 if repere else 1, _("Redessiner l'objet : {a}", a=sens or self.c_angle.currentText())):
             return
         obj, params, mot, angle = c.img, self.params, self.moteur.currentData(), self.c_angle.currentData()
 
@@ -1533,7 +1561,7 @@ class DialogueAtelierImage(QDialog):
             n.rot = rot
             n.appliquer()
             self.etat.setText(_("Redessiné par {m}. Pas comme voulu ? Retirez-le et recommencez.", m=self.moteur.currentText()))
-        self._tache(lambda t: AI.nouvel_angle(params, obj, angle, mot), _("L'IA redessine l'objet…"), fin)
+        self._tache(lambda t: AI.nouvel_angle(params, obj, angle, mot, repere, sens), _("L'IA redessine l'objet…"), fin)
 
     # ---------------------------------------------------------------- 1.4.82 : objets en vraie 3D
     @staticmethod

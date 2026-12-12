@@ -12140,5 +12140,20 @@
  "« {n} » retiré de la description.": "“{n}” removed from the description.",
  "✨ Améliorer par l'IA (environ {p} $)": "✨ Improve with AI (about ${p})",
  "Déjà fabriqués et payés, sous le même nom :\n{l}\n\nLes reprendre (gratuit) au lieu de les refaire ?": "Already made and paid for, under the same name:\n{l}\n\nReuse them (free) instead of making them again?",
- "Repris sans repayer : {l}.": "Reused without paying again: {l}."
+ "Repris sans repayer : {l}.": "Reused without paying again: {l}.",
+ "Angle voulu : tournez la tête": "Wanted angle: turn the head",
+ "Animation libre : étape {n}": "Free animation: step {n}",
+ "Ce qu'il faut changer dans cette étape": "What to change in this step",
+ "Changer cette étape (environ {p} $)": "Change this step (about ${p})",
+ "Choisir l'angle avec une tête 3D…": "Choose the angle with a 3D head…",
+ "Choisissez d'abord une étape dans la liste.": "First choose a step in the list.",
+ "Ecrivez d'abord ce qu'il faut changer dans cette étape.": "First write what to change in this step.",
+ "Etapes du plan": "Plan steps",
+ "L'IA ne reprend que l'étape choisie ; les autres gardent leur moment, leur aspect et leurs éléments": "The AI only reworks the chosen step; the others keep their moment, look and elements",
+ "L'IA reprend l'étape {n}…": "The AI is reworking step {n}…",
+ "L'IA va reprendre l'étape {n}": "The AI will rework step {n}",
+ "Les étapes : cliquez-en une pour la voir et ne changer qu'elle": "Steps: click one to see it and change only it",
+ "Tournez cette tête comme la personne doit être tournée (glisser : gauche / droite, haut / bas ; « Pencher » : incliner). Elle est montrée à l'IA comme repère d'angle seulement ; la personne garde son visage et ses vêtements.": "Turn this head the way the person should be turned (drag: left / right, up / down; “Tilt”: lean). It is shown to the AI as an angle guide only; the person keeps their face and clothes.",
+ "Utiliser cet angle": "Use this angle",
+ "ce qu'il faut changer dans cette étape seulement": "what to change in this step only"
 }

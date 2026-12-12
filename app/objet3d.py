@@ -239,6 +239,89 @@ class Objet3D:
         return cls(np.concatenate(pts), np.clip(np.concatenate(cl), 0, 255).astype(np.uint8), np.concatenate(nl))
 
 
+
+# ------------------------------------------------------------------ 1.4.108 : la tête de repère (angle d'une personne)
+def _bgr(h):
+    h = h.lstrip("#")
+    return [int(h[4:6], 16), int(h[2:4], 16), int(h[0:2], 16)]
+
+
+def tete_repere(n=160000, graine=3):
+    """1.4.108 (Philippe, 11/12 : la 3D sur une personne déçoit ; « une pseudo boule pour montrer comment on veut orienter, et le
+    faire générer par Gemini ») : une tête stylisée (visage, nez, yeux, oreilles, cheveux derrière, cou), qu'on tourne à la
+    souris ; son rendu montre à l'IA l'angle voulu. Face vers +z (vers la caméra), haut vers +y."""
+    rng = np.random.default_rng(graine)
+    pts, cols, nors = [], [], []
+
+    def ellipsoide(c, r, couleur, k, garder=None):
+        v = rng.normal(size=(k, 3)).astype(np.float32)
+        v /= np.linalg.norm(v, axis=1, keepdims=True)
+        p = v * np.array(r, np.float32) + np.array(c, np.float32)
+        nn = v / np.array(r, np.float32)
+        nn /= np.linalg.norm(nn, axis=1, keepdims=True)
+        if garder is not None:
+            m = garder(p, v)
+            p, nn = p[m], nn[m]
+        pts.append(p)
+        nors.append(nn)
+        cols.append(np.tile(np.array(couleur, np.float32)[None], (len(p), 1)))
+        return p
+
+    peau, cheveux = _bgr("#f0c39d"), _bgr("#5a3a24")
+    # visage (avant) et cheveux (dessus et arrière) : la même boule, deux couleurs
+    ellipsoide((0, 0, 0), (0.72, 0.95, 0.82), peau, n // 2, lambda p, v: ~((p[:, 1] > 0.42) | (p[:, 2] < -0.05)))
+    ellipsoide((0, 0.02, -0.02), (0.75, 0.98, 0.85), cheveux, n // 3, lambda p, v: (p[:, 1] > 0.42) | (p[:, 2] < -0.05))
+    # nez : un cône vers l'avant
+    k = n // 14
+    t = rng.random(k).astype(np.float32)
+    ang = rng.random(k).astype(np.float32) * 2 * np.pi
+    rr = 0.26 * (1 - t) ** 0.9
+    p = np.stack([rr * np.cos(ang), -0.06 + rr * np.sin(ang) - 0.1 * t, 0.5 + 0.52 * t], 1)
+    nn = np.stack([np.cos(ang), np.sin(ang), np.full(k, 0.4, np.float32)], 1)
+    pts.append(p)
+    nors.append(nn / np.linalg.norm(nn, axis=1, keepdims=True))
+    cols.append(np.tile(np.array(_bgr("#e0a57f"), np.float32)[None], (k, 1)))
+    # yeux : blanc, pupille sombre devant
+    for sx in (-1, 1):
+        ellipsoide((sx * 0.27, 0.2, 0.66), (0.13, 0.09, 0.08), _bgr("#ffffff"), n // 30)
+        ellipsoide((sx * 0.27, 0.2, 0.73), (0.055, 0.055, 0.03), _bgr("#1c2a44"), n // 60)
+        ellipsoide((sx * 0.27, 0.36, 0.7), (0.15, 0.03, 0.04), cheveux, n // 80)       # sourcils
+        ellipsoide((sx * 0.73, 0.05, 0.0), (0.07, 0.2, 0.13), _bgr("#e8b48f"), n // 40)  # oreilles
+    ellipsoide((0, -0.46, 0.66), (0.2, 0.05, 0.06), _bgr("#c0504a"), n // 50)           # bouche
+    # cou
+    k = n // 10
+    ang = rng.random(k).astype(np.float32) * 2 * np.pi
+    h = rng.random(k).astype(np.float32)
+    p = np.stack([0.32 * np.cos(ang), -0.85 - 0.5 * h, -0.05 + 0.32 * np.sin(ang)], 1)
+    pts.append(p)
+    nors.append(np.stack([np.cos(ang), np.zeros(k, np.float32), np.sin(ang)], 1))
+    cols.append(np.tile(np.array(peau, np.float32)[None], (k, 1)))
+    return Objet3D(np.concatenate(pts).astype(np.float32), np.clip(np.concatenate(cols), 0, 255).astype(np.uint8),
+                   np.concatenate(nors).astype(np.float32))
+
+
+def orientation_en_mots(lacet, tangage, roulis=0.0):
+    """L'angle de la tête dit en anglais pour l'IA, sans ambiguïté gauche / droite : vers où le nez pointe DANS L'IMAGE."""
+    R = rotation(lacet, tangage, roulis)
+    nez = R @ np.array([0, 0, 1], np.float32)
+    lat = float(np.degrees(np.arctan2(abs(nez[0]), nez[2])))
+    cote = "the left side of the image" if nez[0] < 0 else "the right side of the image"
+    if nez[2] < -0.5:
+        vue = "seen from behind (back of the head towards the camera)"
+    elif lat < 12:
+        vue = "facing the camera"
+    elif lat < 60:
+        vue = f"turned three-quarters, the nose pointing towards {cote}"
+    else:
+        vue = f"in profile, the nose pointing towards {cote}"
+    haut = float(np.degrees(np.arcsin(np.clip(nez[1], -1, 1))))
+    if haut > 12:
+        vue += ", looking up"
+    elif haut < -12:
+        vue += ", looking down"
+    return f"{vue} (about {abs(lat):.0f}° sideways, {haut:+.0f}° up/down)"
+
+
 def rotation(lacet, tangage, roulis):
     """Matrice de rotation : lacet (autour de la verticale), tangage, roulis ; degrés."""
     a, b, c = np.radians([lacet, tangage, roulis])
