@@ -143,7 +143,58 @@ def construire(bpy, scene):
     return objets, cam
 
 
-def _moteur(bpy, moteur):
+def habiller(bpy, scene, objets, cam):
+    """1.4.106 (Philippe, 12/12 : « on colle le dessin du Piper sur le pantin de l'avion qui éclate ») : le dessin de référence
+    est projeté depuis la caméra, à la première image, sur toutes les pièces marquées « dessin » ; chaque pièce garde ensuite
+    son morceau de dessin quand elle s'écarte. Le dessin arrive déjà recadré sur le sujet (brouillon3d.fabriquer)."""
+    from bpy_extras.object_utils import world_to_camera_view
+    textures = scene.get("textures") or {}
+    if not textures:
+        return 0
+    sc = bpy.context.scene
+    sc.frame_set(1)
+    bpy.context.view_layer.update()
+    n = 0
+    for dessin, chemin in textures.items():
+        if not os.path.exists(chemin):
+            continue
+        pieces = [objets[o["id"]] for o in scene["objets"] if o.get("dessin") == dessin and o["id"] in objets]
+        pieces = [p for p in pieces if p.type == "MESH"]
+        if not pieces:
+            continue
+        ecran = {}
+        for p in pieces:                      # chaque sommet vu par la caméra, au début du plan
+            mw = p.matrix_world
+            ecran[p.name] = [world_to_camera_view(sc, cam, mw @ v.co) for v in p.data.vertices]
+        xs = [c.x for l in ecran.values() for c in l]
+        ys = [c.y for l in ecran.values() for c in l]
+        x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+        lx, ly = max(1e-6, x1 - x0), max(1e-6, y1 - y0)
+        image = bpy.data.images.load(chemin, check_existing=True)
+        for p in pieces:
+            me = p.data
+            uv = me.uv_layers.new(name="dessin")
+            me.uv_layers.active = uv
+            for boucle in me.loops:
+                c = ecran[p.name][boucle.vertex_index]
+                uv.data[boucle.index].uv = ((c.x - x0) / lx, (c.y - y0) / ly)
+            m = bpy.data.materials.new("d_" + p.name)
+            m.use_nodes = True
+            arbre = m.node_tree
+            bsdf = arbre.nodes.get("Principled BSDF")
+            tex = arbre.nodes.new("ShaderNodeTexImage")
+            tex.image = image
+            tex.extension = "EXTEND"
+            arbre.nodes.active = tex                 # Workbench « Texture » montre le nœud actif
+            if bsdf is not None:
+                arbre.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+            me.materials.clear()
+            me.materials.append(m)
+            n += 1
+    return n
+
+
+def _moteur(bpy, moteur, textures=False):
     sc = bpy.context.scene
     if moteur == "cycles":
         sc.render.engine = "CYCLES"
@@ -155,7 +206,7 @@ def _moteur(bpy, moteur):
         sc.render.engine = "BLENDER_WORKBENCH"
         sh = sc.display.shading
         sh.light = "STUDIO"
-        sh.color_type = "MATERIAL"
+        sh.color_type = "TEXTURE" if textures else "MATERIAL"     # 1.4.106 : les dessins projetés se voient
         sh.show_shadows = True
         sh.show_cavity = True
         sh.background_type = "WORLD"
@@ -188,7 +239,9 @@ def positions(bpy, objets, cam, image):
 
 def rendre(bpy, scene, dossier, moteur="workbench"):
     objets, cam = construire(bpy, scene)
-    _moteur(bpy, moteur)
+    habilles = habiller(bpy, scene, objets, cam)
+    print(f"PHILCUT_DESSINS {habilles}", flush=True)
+    _moteur(bpy, moteur, bool(habilles))
     sc = bpy.context.scene
     n = sc.frame_end
     pos = {"cadence": sc.render.fps, "images": []}

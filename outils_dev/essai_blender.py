@@ -42,7 +42,50 @@ def main(d):
     moteur.lancer(["-y", "-v", "error", "-i", r["video"], "-vf", "fps=0.5,scale=640:-2,tile=2x2", "-frames:v", "1",
                    os.path.join(d, "planche.png")])
     print("✓ brouillon 3D")
+    essai_dessin(d)
     return 0
+
+
+def essai_dessin(d):
+    """1.4.106 : un avion en pièces grises, habillé par un dessin (jaune avec une bande rouge) projeté depuis la caméra ;
+    au début l'avion doit être jaune et rouge, plus gris ; ensuite les pièces s'écartent avec leur morceau de dessin."""
+    from PySide6.QtGui import QImage, QPainter, QColor
+    from PySide6.QtCore import Qt, QRectF
+    from app import brouillon3d as B3, moteur
+    dessin = os.path.join(d, "piper.png")
+    q = QImage(800, 400, QImage.Format_ARGB32)
+    q.fill(Qt.transparent)
+    p = QPainter(q)
+    p.setBrush(QColor("#ffc21a"))
+    p.drawRoundedRect(QRectF(60, 140, 680, 140), 60, 60)
+    p.setBrush(QColor("#e8401c"))
+    p.drawRect(QRectF(60, 200, 680, 30))
+    p.end()
+    q.save(dessin)
+    gris = "#8a8a8a"
+    pieces = [("fuselage", "cylindre", [0.9, 0.9, 6], [0, 0, 1.2], [0, 90, 0], [0, 0, 2.4]),
+              ("aile", "cube", [1.4, 8, 0.15], [0.4, 0, 1.4], [0, 0, 0], [0.4, 0, 3.6]),
+              ("derive", "cube", [0.8, 0.12, 1.2], [-2.7, 0, 2.0], [0, 0, 0], [-4.2, 0, 3.0]),
+              ("helice", "cube", [0.1, 2.2, 0.2], [3.1, 0, 1.2], [0, 0, 0], [4.6, 0, 1.2])]
+    objets = [{"id": i, "forme": f, "dims": dims, "couleur": gris, "dessin": "piper",
+               "cles": [{"t": 0, "pos": pos, "rot": rot}, {"t": 1, "pos": pos, "rot": rot}, {"t": 3, "pos": loin, "rot": rot}]}
+              for i, f, dims, pos, rot, loin in pieces]
+    sc = {"duree": 3, "cadence": 12, "taille": [960, 540], "fond": "#a9c4dd", "sol": True, "objets": objets, "principal": "fuselage",
+          "camera": {"cles": [{"t": 0, "pos": [1, -12, 2.5], "vise": [0, 0, 1.6], "focale": 35}]}}
+    r = B3.fabriquer(sc, os.path.join(d, "avion.mp4"), {}, lambda f, txt="": None, dessins={"piper": dessin})
+    im = QImage(r["premiere"])
+    x, y = int(im.width() * 0.5), int(im.height() * 0.45)
+    jaunes = 0
+    for dx in range(-200, 201, 20):
+        for dy in range(-40, 41, 10):
+            c = im.pixelColor(x + dx, y + dy)
+            if c.red() > 170 and c.red() - c.blue() > 80:
+                jaunes += 1
+    print("pixels jaunes ou rouges au centre :", jaunes)
+    moteur.lancer(["-y", "-v", "error", "-i", r["video"], "-vf", "fps=1,scale=640:-2,tile=2x2", "-frames:v", "1",
+                   os.path.join(d, "avion_planche.png")])
+    assert jaunes > 20, "le dessin n'est pas projeté sur l'avion"
+    print("✓ dessin projeté")
 
 
 if __name__ == "__main__":

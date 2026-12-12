@@ -583,7 +583,16 @@ def scene_plan3d(params, plan, taille, dossier, images=None):
                                                                             for i, v in images.items() if i in plan.get("refs", []))
     persos = [{"id": i, "nom": v.get("nom_biblio", i), "description": v.get("en", "")} for i, v in (images or {}).items()
               if v.get("fiche") and v.get("genre_biblio") != "objet" and i in plan.get("refs", [])]
-    return B3.ecrire(params, desc, t, plan["duree"], personnages=persos)
+    # 1.4.106 (Philippe : « on colle le dessin du Piper sur le pantin de l'avion qui éclate ») : les dessins des sujets (pas les
+    # personnes) sont projetés sur leurs pièces dans le brouillon ; le modèle vidéo voit déjà le bon aspect
+    ids_persos = {p["id"] for p in persos}
+    dessins = [(i, v.get("en", "")) for i, v in (images or {}).items()
+               if i in plan.get("refs", []) and i not in ids_persos and v.get("chemin") and os.path.isfile(v["chemin"])][:3]
+    scene = B3.ecrire(params, desc, t, plan["duree"], personnages=persos, dessins=dessins)
+    if dessins:
+        scene["dessins_ref"] = [list(x) for x in dessins]
+        scene["fichiers_dessins"] = {i: images[i]["chemin"] for i, _en in dessins}
+    return scene
 
 
 def brouillon_plan3d(params, plan, scene, dossier, progression=None, arret=lambda: False):

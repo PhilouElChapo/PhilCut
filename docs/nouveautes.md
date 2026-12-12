@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.105 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.106 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.106 (le dessin colle sur le pantin 3D)
+- Plan 3D guide : le dessin du sujet (le Piper jaune-orange) est projete par Blender sur les pieces du brouillon, depuis la camera, au debut du plan. Quand l'avion eclate, chaque piece emporte son morceau de dessin : le brouillon n'est plus gris et le modele video voit deja le bon aspect.
+- L'IA marque elle-meme les pieces du sujet ; sinon, toutes les pieces qui ne sont ni une personne ni le decor recoivent le dessin. Les personnes gardent leur fiche.
+- « Corriger » garde le dessin projete.
+
 
 ### 1.4.105
 - Comprend la 1.4.103 et la 1.4.104, qui ne sont pas sorties : un effet de l'Atelier son (vibrato, flanger…) pouvait rendre quelques millisecondes de moins avec certaines versions de FFmpeg ; le passage garde maintenant sa longueur exacte.

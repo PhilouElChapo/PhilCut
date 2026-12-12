@@ -84,6 +84,8 @@ def valider(scene, dossiers_glb=()):
               "cles": []}
         if o.get("partie_de"):
             ob["partie_de"] = _slug(o["partie_de"])
+        if o.get("dessin"):                                 # 1.4.106 : pièce habillée par ce dessin de référence
+            ob["dessin"] = _slug(o["dessin"])
         if forme == "mannequin":                            # une personne : dépliée plus bas en pièces articulées
             ob["taille"] = _nombre(o.get("taille"), 0.8, 2.3, 1.75)
             ob["couleur_bas"] = _hex(o.get("couleur_bas"), "#3c4452")
@@ -187,6 +189,16 @@ parent the forearm to the upper arm and rotate it. Keep the main subject inside 
 through objects unless asked. Size {W}×{H}, {duree} seconds unless the description says otherwise."""
 
 
+def _dessins(dessins):
+    """1.4.106 : les dessins de référence qui seront projetés sur les pièces (l'IA marque les pièces de chaque sujet)."""
+    if not dessins:
+        return ""
+    return ("\nDRAWINGS (the real look of a subject; PhilCut projects each drawing onto the parts marked with it, as seen by the"
+            " camera at t = 0): " + "; ".join(f"{_slug(i)}: {en}" for i, en in dessins)
+            + '. Give every part of that subject "dessin": "<drawing id>" (never on the ground, the sky or people), and at t = 0'
+              " show the subject from the same side as its drawing, whole, before anything moves.")
+
+
 def _consigne(L, H, duree, glb):
     from . import mannequin as MQ
     return (CONSIGNE_SCENE.replace("{gestes}", MQ.decrire_gestes()).replace("{glb}", '|"glb" (only for the library objects below)' if glb else "")
@@ -219,26 +231,78 @@ def ameliorer(params, texte, langue="fr"):
     return ia.demander(params, consignes, texte, max_jetons=1200)
 
 
-def ecrire(params, description, taille=(1280, 720), duree=6.0, objets_glb=None, dossiers_glb=(), personnages=None):
-    """La scène écrite par l'IA de texte d'après la description (vérifiée)."""
+def ecrire(params, description, taille=(1280, 720), duree=6.0, objets_glb=None, dossiers_glb=(), personnages=None,
+           dessins=None):
+    """La scène écrite par l'IA de texte d'après la description (vérifiée). dessins : [(id, description anglaise)]."""
     from . import ia
     L, H = taille
-    r = ia.demander(params, _consigne(L, H, duree, bool(objets_glb)) + _bibliotheque(objets_glb) + _personnages(personnages),
+    r = ia.demander(params, _consigne(L, H, duree, bool(objets_glb)) + _bibliotheque(objets_glb) + _personnages(personnages)
+                    + _dessins(dessins),
                     description,
                     json_attendu=True, max_jetons=6000)
     return valider(r, dossiers_glb)
 
 
-def corriger(params, scene, remarque, objets_glb=None, dossiers_glb=(), personnages=None):
-    """La scène corrigée d'après une remarque en clair (« la caméra sort par le hublot »)."""
+def corriger(params, scene, remarque, objets_glb=None, dossiers_glb=(), personnages=None, dessins=None):
+    """La scène corrigée d'après une remarque en clair (« la caméra sort par le hublot »). Les dessins projetés restent."""
     from . import ia
     L, H = scene["taille"]
+    if dessins is None and scene.get("dessins_ref"):
+        dessins = [tuple(x) for x in scene["dessins_ref"]]
     texte = ("CURRENT SCENE:\n" + json.dumps(replier(scene), ensure_ascii=False) + "\n\nCHANGE ASKED BY THE USER (keep everything else):\n"
              + remarque)
     r = ia.demander(params, _consigne(L, H, scene["duree"], bool(objets_glb)) + _bibliotheque(objets_glb) + _personnages(personnages),
-                    texte,
+                    texte + "\n" + _dessins(dessins),
                     json_attendu=True, max_jetons=6000)
-    return valider(r, dossiers_glb)
+    neuve = valider(r, dossiers_glb)
+    for k in ("dessins_ref", "fichiers_dessins"):
+        if scene.get(k):
+            neuve[k] = scene[k]
+    return neuve
+
+
+def marquer_dessin(scene, dessin):
+    """Repli si l'IA n'a marqué aucune pièce : un seul dessin et un seul sujet ; toutes les pièces qui ne sont ni une personne,
+    ni un décor (plus de 30 m, ou un plan) le reçoivent."""
+    if any(o.get("dessin") for o in scene["objets"]):
+        return scene
+    for o in scene["objets"]:
+        if (o.get("partie_de") or o["forme"] in ("pivot", "mannequin", "plan", "glb") or isinstance(o.get("mannequin"), dict)
+                or max(o.get("dims") or [1]) > 30):
+            continue
+        o["dessin"] = _slug(dessin)
+    return scene
+
+
+def preparer_dessin(chemin, sortie):
+    """Le dessin recadré sur le sujet (pixels opaques) et posé sur sa couleur moyenne : projeté, il couvre tout le sujet, et
+    les bords transparents ne font pas de trous noirs."""
+    from PySide6.QtGui import QImage, QPainter, QColor
+    q = QImage(chemin)
+    if q.isNull():
+        return None
+    q = q.convertToFormat(QImage.Format_ARGB32)
+    w, h = q.width(), q.height()
+    pas = max(1, max(w, h) // 400)
+    xs, ys, r, g, b, n = [], [], 0, 0, 0, 0
+    for y in range(0, h, pas):
+        for x in range(0, w, pas):
+            c = q.pixelColor(x, y)
+            if c.alpha() > 128:
+                xs.append(x)
+                ys.append(y)
+                r, g, b, n = r + c.red(), g + c.green(), b + c.blue(), n + 1
+    if not n:
+        return None
+    x0, x1, y0, y1 = max(0, min(xs) - pas), min(w, max(xs) + pas), max(0, min(ys) - pas), min(h, max(ys) + pas)
+    coupe = q.copy(x0, y0, x1 - x0, y1 - y0)
+    fond = QImage(coupe.size(), QImage.Format_RGB32)
+    fond.fill(QColor(r // n, g // n, b // n))
+    p = QPainter(fond)
+    p.drawImage(0, 0, coupe)
+    p.end()
+    fond.save(sortie)
+    return sortie
 
 
 def replier(scene):
@@ -258,11 +322,24 @@ def replier(scene):
 
 
 # ------------------------------------------------------------------ rendu
-def fabriquer(scene, sortie, params=None, progression=None, arret=lambda: False):
-    """Le brouillon en MP4 (sans son) ; renvoie {video, positions, premiere, derniere} (images PNG de début et de fin)."""
+def fabriquer(scene, sortie, params=None, progression=None, arret=lambda: False, dessins=None):
+    """Le brouillon en MP4 (sans son) ; renvoie {video, positions, premiere, derniere} (images PNG de début et de fin).
+    dessins : {id: chemin du dessin} projetés sur les pièces marquées (1.4.106 ; sinon ceux gardés dans la scène)."""
     from . import blender, moteur
+    brut = scene
     scene = valider(scene, [os.path.dirname(o["fichier"]) for o in scene.get("objets", []) if o.get("fichier")])
     d = tempfile.mkdtemp(prefix="brouillon3d-")
+    fichiers = dessins or brut.get("fichiers_dessins") or {}
+    if fichiers:                                              # 1.4.106 : les dessins projetés sur les pièces
+        for i, ch in list(fichiers.items())[:6]:
+            if len(fichiers) == 1:
+                marquer_dessin(scene, i)
+            ok = preparer_dessin(ch, os.path.join(d, f"dessin_{_slug(i)}.png")) if ch and os.path.isfile(ch) else None
+            if ok:
+                scene.setdefault("textures", {})[_slug(i)] = ok
+        scene["fichiers_dessins"] = dict(fichiers)
+        if brut.get("dessins_ref"):
+            scene["dessins_ref"] = brut["dessins_ref"]
     with open(os.path.join(d, "scene.json"), "w", encoding="utf-8") as f:
         json.dump(scene, f)
     blender.rendre(os.path.join(d, "scene.json"), d, params, progression, arret)
@@ -278,6 +355,7 @@ def fabriquer(scene, sortie, params=None, progression=None, arret=lambda: False)
         pos = json.load(f)
     with open(base + "_positions.json", "w", encoding="utf-8") as f:
         json.dump(pos, f)
+    scene.pop("textures", None)                              # fichiers du dossier temporaire, effacé juste après
     with open(base + "_scene.json", "w", encoding="utf-8") as f:
         json.dump(scene, f, ensure_ascii=False)
     shutil.rmtree(d, ignore_errors=True)
