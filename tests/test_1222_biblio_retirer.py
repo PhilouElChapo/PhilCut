@@ -57,5 +57,44 @@ class Retirer(unittest.TestCase):
         d.close()
 
 
+class EcouterLaVoix(unittest.TestCase):
+    def test_essai_puis_fichiers(self):
+        import time
+        from PySide6.QtWidgets import QApplication, QPushButton
+        from app.fenetre import Fenetre
+        from app.dialogues_bibliotheque_creations import DialogueBibliothequeCreations
+        from app import voix as VX
+        d0 = tempfile.mkdtemp()
+        params = {}
+        e = B.garder(params, "voix", "Essai voix 1222", "", {"voix_seule": commun.musique_test(d0, "v.mp3", duree=2),
+                                                             "extrait": commun.musique_test(d0, "x.mp3", duree=2)}, {"accord": True})
+        self.addCleanup(lambda: B.retirer(params, e))
+        f = Fenetre()
+        f.bienvenue = lambda *a, **k: None
+        ed = f.nouveau_projet("16:9")
+        d = DialogueBibliothequeCreations(ed)
+        d.remplir(e["id"])
+        b = next(x for x in d.findChildren(QPushButton) if "Ecouter" in x.text())
+        actions = [a.text() for a in b.menu().actions() if a.text()]
+        self.assertIn("telle que PhilCut", actions[0])                    # d'abord la voix comme elle sert
+        self.assertTrue(all(a.startswith("Fichier de la fiche") for a in actions[1:]))
+        vu, joue = {}, []
+        d.ecouter = lambda ch: joue.append(ch)
+
+        def dire(texte, sortie, params_, reference, *a, **k):
+            vu.update(ref=reference)
+            shutil.copy(reference, sortie)
+            return sortie
+        with mock.patch.object(VX, "lire_ma_voix", dire):
+            t = d.essai_voix()
+            fin = time.time() + 15
+            while (t.isRunning() or not joue) and time.time() < fin:
+                QApplication.processEvents()
+                time.sleep(0.02)
+        self.assertEqual(vu["ref"], e["fichiers"]["voix_seule"])
+        self.assertTrue(joue and joue[0].endswith("essai_voix.wav"))
+        d.close()
+
+
 if __name__ == "__main__":
     unittest.main()

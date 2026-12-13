@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.125 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.126 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.126 (bibliotheque : ecouter une voix)
+- Fiche voix > « Ecouter » : d'abord « La voix de la fiche, telle que PhilCut l'utilise » (quelques mots dits avec son timbre garde, sur ce poste) ; ensuite les fichiers de la fiche, chacun nomme « Fichier de la fiche : ... ».
 
 ### 1.4.125 (bibliotheque : retirer)
 - « Retirer » marche de nouveau apres avoir ecoute un son de la fiche (le son ecoute tenait son fichier ouvert sous Windows) ; une erreur s'affiche au lieu de rien.

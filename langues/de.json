@@ -12388,5 +12388,12 @@
  "Retirer « {f} » de cette fiche ? Il va dans la corbeille de la bibliothèque.": "„{f}“ von dieser Karte entfernen? Sie kommt in den Papierkorb der Bibliothek.",
  "« {f} » retiré de la fiche.": "„{f}“ von der Karte entfernt.",
  "« {n} » est dans la corbeille de la bibliothèque.": "„{n}“ ist im Papierkorb der Bibliothek.",
- "✕ « {n} » n'a pas pu être retiré : {e}": "✕ „{n}“ konnte nicht entfernt werden: {e}"
+ "✕ « {n} » n'a pas pu être retiré : {e}": "✕ „{n}“ konnte nicht entfernt werden: {e}",
+ "Bonjour, c'est ma voix dans PhilCut. Voici comment je sonne quand vous m'utilisez.": "Hallo, das ist meine Stimme in PhilCut. So klinge ich, wenn Sie mich verwenden.",
+ "Cette voix n'a pas de timbre gardé : « Garder son timbre… » d'abord.": "Diese Stimme hat keine gespeicherte Klangfarbe: zuerst „Klangfarbe behalten…“.",
+ "Essai de la voix": "Stimmprobe",
+ "Fichier de la fiche : {l}": "Datei der Karte: {l}",
+ "La voix de la fiche, telle que PhilCut l'utilise (essai dit, sur ce poste)": "Die Stimme der Karte, wie PhilCut sie verwendet (gesprochene Probe, auf diesem Rechner)",
+ "La voix de « {n} » dit quelques mots (sur ce poste)…": "Die Stimme von „{n}“ sagt ein paar Worte (auf diesem Rechner)…",
+ "▶ La voix de « {n} », telle que PhilCut l'utilise.": "▶ Die Stimme von „{n}“, wie PhilCut sie verwendet."
 }

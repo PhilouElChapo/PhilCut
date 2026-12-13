@@ -456,13 +456,22 @@ class DialogueBibliothequeCreations(QDialog):
         b.clicked.connect(self.enregistrer)
         h.addWidget(b)
         sons = self._sons(e)
-        if sons:                                         # 1.4.18 (Philippe, 01/12 : « on ne peut pas tester »)
+        essai = e["genre"] in ("voix", "musicien") and self._reference_voix(e)
+        if sons or essai:                                # 1.4.18 (Philippe, 01/12 : « on ne peut pas tester »)
             b = QPushButton("▶ " + _("Ecouter"))
-            if len(sons) > 1:
+            # 1.4.125 (Philippe, 13/12 22h05 : « tu n'écoutes pas ce qui est lié à la fiche mais les fichiers » ; choix : les
+            # deux) : d'abord la voix telle que PhilCut l'utilisera, puis les fichiers de CETTE fiche, chacun nommé
+            if len(sons) + (1 if essai else 0) > 1:
                 m = QMenu(b)
+                if essai:
+                    m.addAction(_("La voix de la fiche, telle que PhilCut l'utilise (essai dit, sur ce poste)"),
+                                self.essai_voix)
+                    m.addSeparator()
                 for lib, ch in sons:
-                    m.addAction(lib, lambda ch=ch: self.ecouter(ch))
+                    m.addAction(_("Fichier de la fiche : {l}", l=lib), lambda ch=ch: self.ecouter(ch))
                 b.setMenu(m)
+            elif essai:
+                b.clicked.connect(self.essai_voix)
             else:
                 b.clicked.connect(lambda: self.ecouter(sons[0][1]))
             b.setToolTip(_("Ecoute ici, sans rien fabriquer"))
@@ -1257,6 +1266,41 @@ class DialogueBibliothequeCreations(QDialog):
                 lib = self.NOMS_SONS.get(role.split("_")[0] if role.startswith("extrait") else role) or os.path.basename(ch)
                 out.append((_(lib) + (f" ({os.path.basename(ch)})" if role.startswith("extrait_") else ""), ch))
         return out
+
+    @staticmethod
+    def _reference_voix(e):
+        fi = e.get("fichiers") or {}
+        return fi.get("voix_seule") or next((v for k, v in sorted(fi.items()) if k == "parole" or k.startswith("parole_")), None)
+
+    def essai_voix(self, e=None):
+        """1.4.125 : quelques mots dits avec le timbre gardé de la fiche (sur ce poste, gratuit), puis écoutés."""
+        from . import voix as VX
+        e = e or self.courante
+        ref = self._reference_voix(e or {})
+        if not ref or not os.path.exists(ref):
+            self.etat.setText(_("Cette voix n'a pas de timbre gardé : « Garder son timbre… » d'abord."))
+            return None
+        sortie = os.path.join(e["dossier"], "essai_voix.wav") if e.get("dossier") else os.path.join(B.dossier(self.params),
+                                                                                                   "essai_voix.wav")
+        params = self.params
+        texte = _("Bonjour, c'est ma voix dans PhilCut. Voici comment je sonne quand vous m'utilisez.")
+        self._lacher_son()
+        t = Tache(lambda tache: VX.lire_ma_voix(texte, sortie, params, ref), _("Essai de la voix"))
+        self._tache_essai = t
+        self.etat.setText(_("La voix de « {n} » dit quelques mots (sur ce poste)…", n=e.get("nom", "")))
+
+        def fini(r, err):
+            try:
+                if err or not r:
+                    self.etat.setText(_("✕ Essai impossible : {e}", e=texte_erreur(err)[:250] if err else "?"))
+                    return
+                self.ecouter(r)
+                self.etat.setText(_("▶ La voix de « {n} », telle que PhilCut l'utilise.", n=e.get("nom", "")))
+            except RuntimeError:
+                pass
+        t.fini.connect(fini, Qt.QueuedConnection)
+        t.start()
+        return t
 
     def ecouter(self, ch):
         from PySide6.QtCore import QUrl

@@ -12397,5 +12397,12 @@
  "Retirer « {f} » de cette fiche ? Il va dans la corbeille de la bibliothèque.": "Remove “{f}” from this sheet? It goes to the library bin.",
  "« {f} » retiré de la fiche.": "“{f}” removed from the sheet.",
  "« {n} » est dans la corbeille de la bibliothèque.": "“{n}” is in the library bin.",
- "✕ « {n} » n'a pas pu être retiré : {e}": "✕ “{n}” could not be removed: {e}"
+ "✕ « {n} » n'a pas pu être retiré : {e}": "✕ “{n}” could not be removed: {e}",
+ "Bonjour, c'est ma voix dans PhilCut. Voici comment je sonne quand vous m'utilisez.": "Hello, this is my voice in PhilCut. This is how I sound when you use me.",
+ "Cette voix n'a pas de timbre gardé : « Garder son timbre… » d'abord.": "This voice has no kept timbre: “Keep its timbre…” first.",
+ "Essai de la voix": "Voice trial",
+ "Fichier de la fiche : {l}": "Sheet file: {l}",
+ "La voix de la fiche, telle que PhilCut l'utilise (essai dit, sur ce poste)": "The sheet's voice, as PhilCut uses it (spoken trial, on this computer)",
+ "La voix de « {n} » dit quelques mots (sur ce poste)…": "The voice of “{n}” says a few words (on this computer)…",
+ "▶ La voix de « {n} », telle que PhilCut l'utilise.": "▶ The voice of “{n}”, as PhilCut uses it."
 }

@@ -12388,5 +12388,12 @@
  "Retirer « {f} » de cette fiche ? Il va dans la corbeille de la bibliothèque.": "Togliere «{f}» da questa scheda? Va nel cestino della libreria.",
  "« {f} » retiré de la fiche.": "«{f}» tolto dalla scheda.",
  "« {n} » est dans la corbeille de la bibliothèque.": "«{n}» è nel cestino della libreria.",
- "✕ « {n} » n'a pas pu être retiré : {e}": "✕ «{n}» non ha potuto essere tolto: {e}"
+ "✕ « {n} » n'a pas pu être retiré : {e}": "✕ «{n}» non ha potuto essere tolto: {e}",
+ "Bonjour, c'est ma voix dans PhilCut. Voici comment je sonne quand vous m'utilisez.": "Ciao, questa è la mia voce in PhilCut. Ecco come suono quando mi usate.",
+ "Cette voix n'a pas de timbre gardé : « Garder son timbre… » d'abord.": "Questa voce non ha un timbro tenuto: prima «Tenere il suo timbro…».",
+ "Essai de la voix": "Prova della voce",
+ "Fichier de la fiche : {l}": "File della scheda: {l}",
+ "La voix de la fiche, telle que PhilCut l'utilise (essai dit, sur ce poste)": "La voce della scheda, come la usa PhilCut (prova parlata, su questo computer)",
+ "La voix de « {n} » dit quelques mots (sur ce poste)…": "La voce di «{n}» dice qualche parola (su questo computer)…",
+ "▶ La voix de « {n} », telle que PhilCut l'utilise.": "▶ La voce di «{n}», come la usa PhilCut."
 }
