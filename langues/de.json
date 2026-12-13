@@ -12204,5 +12204,6 @@
  "Utile pour une voix prise dans une vidéo ou une chanson ; inutile pour une voix déjà seule": "Nützlich für eine Stimme aus einem Video oder Lied; unnötig bei einer bereits isolierten Stimme",
  "Voix isolée de l'enregistrement (sur ce poste)…": "Stimme der Aufnahme wird isoliert (auf diesem Rechner)…",
  "« {f} » n'a pas de son : choisissez un morceau, ou créez-en un.": "„{f}“ hat keinen Ton: wählen Sie einen Song oder erstellen Sie einen.",
- "« {n} » n'a pas d'enregistrement de voix gardé (seulement une description).": "„{n}“ hat keine gespeicherte Sprachaufnahme (nur eine Beschreibung)."
+ "« {n} » n'a pas d'enregistrement de voix gardé (seulement une description).": "„{n}“ hat keine gespeicherte Sprachaufnahme (nur eine Beschreibung).",
+ "Lecture en continu refusée : nouvel essai, son relayé par yt-dlp…": "Streaming abgelehnt: neuer Versuch, Ton über yt-dlp weitergeleitet…"
 }

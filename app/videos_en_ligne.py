@@ -306,6 +306,18 @@ def flux(url, video=True):
     raise RuntimeError(_("Pas de flux lisible pour ce titre."))
 
 
+def flux_ytdlp(url):
+    """1.4.113 : second recours de l'écoute en continu : yt-dlp envoie le son seul sur sa sortie, relayé au lecteur."""
+    from . import flux_local, moteur
+    if not ytdlp_installe():
+        raise RuntimeError(_("yt-dlp n'est pas encore installé."))
+    cmd = [chemin_ytdlp(), "--no-colors", "--quiet", "--no-playlist", "--ffmpeg-location", moteur.ffmpeg()]
+    if deno_installe():
+        cmd += ["--js-runtimes", f"deno:{chemin_deno()}"]
+    cmd += ["-f", "bestaudio[ext=m4a]/bestaudio[acodec^=mp4a]/bestaudio", "-o", "-", url]
+    return flux_local.ouvrir_processus(cmd)
+
+
 def copie_lecture(url, video=True, progression=None, arret=lambda: False):
     """1.4.69 : YouTube refuse désormais la lecture directe de ses adresses par un lecteur extérieur (rien ne se lit, 0:00) :
     une version légère (vidéo 480p au plus, ou le son seul) est copiée dans un dossier d'écoute temporaire de ce poste, et

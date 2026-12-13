@@ -21,7 +21,14 @@ class _Relais(http.server.BaseHTTPRequestHandler):
     def log_message(self, *_a):
         pass
 
-    def _demande(self, adresse, entetes, a, b, methode="GET"):
+    def _demande(self, adresse, entetes, a, b, methode="GET", par_parametre=False):
+        """1.4.113 (Philippe, 13/12 01h19 : « lecture en continu refusée » sur YouTube Music) : les serveurs vidéo de YouTube
+        refusent souvent l'en-tête « Range » pour les clients que choisit yt-dlp ; ils acceptent la plage dans l'adresse
+        (« &range=a-b »), comme le fait yt-dlp lui-même."""
+        if par_parametre:
+            sep = "&" if "?" in adresse else "?"
+            return urllib.request.urlopen(urllib.request.Request(f"{adresse}{sep}range={a}-{b}", headers=dict(entetes), method=methode),
+                                          timeout=30)
         return urllib.request.urlopen(urllib.request.Request(adresse, headers=dict(entetes, Range=f"bytes={a}-{b}"), method=methode),
                                       timeout=30)
 
@@ -34,7 +41,10 @@ class _Relais(http.server.BaseHTTPRequestHandler):
         if not flux:
             self.send_error(404)
             return
-        adresse, entetes = flux
+        if len(flux) == 3 and flux[2] == "processus":
+            return self._repondre_processus(flux[0], tete_seule)
+        adresse, entetes = flux[0], flux[1]
+        par_param = len(flux) > 2 and flux[2] == "parametre"
         plage = (self.headers.get("Range") or "bytes=0-").replace("bytes=", "")
         try:
             a, _sep, b = plage.partition("-")
@@ -43,7 +53,7 @@ class _Relais(http.server.BaseHTTPRequestHandler):
         except ValueError:
             debut, fin_voulue = 0, None
         try:
-            r = self._demande(adresse, entetes, debut, debut + MORCEAU - 1)
+            r = self._demande(adresse, entetes, debut, debut + MORCEAU - 1, par_parametre=par_param)
         except urllib.error.HTTPError as e:
             self.send_response(416 if e.code == 416 else 502)
             self.send_header("Content-Length", "0")
@@ -58,7 +68,9 @@ class _Relais(http.server.BaseHTTPRequestHandler):
         try:
             total = int(cr.rsplit("/", 1)[1])
         except (IndexError, ValueError):
-            total = debut + int(r.headers.get("Content-Length") or 0)
+            import re as _re
+            m = _re.search(r"[?&]clen=(\d+)", adresse)          # la taille totale est dans l'adresse de YouTube
+            total = int(m.group(1)) if m else debut + int(r.headers.get("Content-Length") or 0)
         fin = min(total - 1, fin_voulue if fin_voulue is not None else total - 1)
         self.send_response(206)
         self.send_header("Content-Type", r.headers.get("Content-Type") or "application/octet-stream")
@@ -80,7 +92,7 @@ class _Relais(http.server.BaseHTTPRequestHandler):
                     pos += len(bloc)
                 r.close()
                 if pos <= fin:
-                    r = self._demande(adresse, entetes, pos, min(fin, pos + MORCEAU - 1))
+                    r = self._demande(adresse, entetes, pos, min(fin, pos + MORCEAU - 1), par_parametre=par_param)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             pass                                       # le lecteur a cherché ailleurs : demande abandonnée
         except Exception:      # noqa: BLE001
@@ -90,6 +102,32 @@ class _Relais(http.server.BaseHTTPRequestHandler):
                 r.close()
             except Exception:      # noqa: BLE001
                 pass
+
+    def _repondre_processus(self, cmd, tete_seule=False):
+        """1.4.113 : second recours, yt-dlp lui-même envoie le son sur sa sortie (« -o - ») : il connaît toutes les ruses de
+        YouTube ; le lecteur lit au fil de l'eau (pas d'avance rapide avant la fin), rien n'est écrit sur le disque."""
+        import subprocess
+        self.protocol_version = "HTTP/1.0"
+        self.send_response(200)
+        self.send_header("Content-Type", "audio/mp4")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        if tete_seule:
+            return
+        opts = {}
+        if hasattr(subprocess, "CREATE_NO_WINDOW"):
+            opts["creationflags"] = subprocess.CREATE_NO_WINDOW
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **opts)
+        try:
+            while True:
+                bloc = proc.stdout.read(65536)
+                if not bloc:
+                    break
+                self.wfile.write(bloc)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass
+        finally:
+            proc.kill()
 
     def do_GET(self):
         self._repondre()
@@ -111,12 +149,25 @@ def _serveur():
     return _SERVEUR
 
 
-def ouvrir(adresse, entetes=None):
-    """L'adresse locale (http://127.0.0.1:port/…) que le lecteur lit ; le relais y ajoute les en-têtes du flux."""
+def ouvrir(adresse, entetes=None, par_parametre=None):
+    """L'adresse locale (http://127.0.0.1:port/…) que le lecteur lit ; le relais y ajoute les en-têtes du flux. Pour YouTube
+    (googlevideo), la plage passe dans l'adresse (« &range= »), sauf si par_parametre=False."""
     import hashlib
     cle = hashlib.sha1(adresse.encode("utf-8")).hexdigest()[:16]
+    if par_parametre is None:
+        par_parametre = "googlevideo.com" in adresse
     with _VERROU:
-        _FLUX[cle] = (adresse, dict(entetes or {}))
+        _FLUX[cle] = (adresse, dict(entetes or {}), "parametre" if par_parametre else "entete")
+    s = _serveur()
+    return f"http://127.0.0.1:{s.server_address[1]}/flux/{cle}"
+
+
+def ouvrir_processus(cmd):
+    """L'adresse locale d'un son que yt-dlp envoie lui-même (commande complète, « -o - »)."""
+    import hashlib
+    cle = "p" + hashlib.sha1(" ".join(cmd).encode("utf-8")).hexdigest()[:15]
+    with _VERROU:
+        _FLUX[cle] = (list(cmd), {}, "processus")
     s = _serveur()
     return f"http://127.0.0.1:{s.server_address[1]}/flux/{cle}"
 

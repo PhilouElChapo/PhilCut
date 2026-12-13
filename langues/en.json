@@ -12213,5 +12213,6 @@
  "Utile pour une voix prise dans une vidéo ou une chanson ; inutile pour une voix déjà seule": "Useful for a voice taken from a video or a song; useless for a voice already alone",
  "Voix isolée de l'enregistrement (sur ce poste)…": "Isolating the voice of the recording (on this computer)…",
  "« {f} » n'a pas de son : choisissez un morceau, ou créez-en un.": "“{f}” has no sound: choose a song, or create one.",
- "« {n} » n'a pas d'enregistrement de voix gardé (seulement une description).": "“{n}” has no kept voice recording (only a description)."
+ "« {n} » n'a pas d'enregistrement de voix gardé (seulement une description).": "“{n}” has no kept voice recording (only a description).",
+ "Lecture en continu refusée : nouvel essai, son relayé par yt-dlp…": "Streaming refused: new try, sound relayed by yt-dlp…"
 }

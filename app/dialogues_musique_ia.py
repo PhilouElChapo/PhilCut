@@ -1638,9 +1638,15 @@ class DialogueMusiqueEnLigne(QDialog):
             # 1.4.71 (Philippe, 09/12 : « à la méthode SmartTube… streamer ») : lecture en continu par le relais local ;
             # si le flux ne se lit pas, copie du son pour l'écoute (1.4.69), effacée à la fermeture
             from . import videos_en_ligne as VL
-            if not getattr(self, "_copie_plutot", False):
+            recours = getattr(self, "_recours", 0)     # 1.4.113 : 0 relais direct, 1 yt-dlp en direct, 2 copie
+            if recours == 0:
                 try:
                     return VL.flux(x["page"], video=False)
+                except Exception:      # noqa: BLE001
+                    recours = 1
+            if recours == 1:
+                try:
+                    return VL.flux_ytdlp(x["page"])
                 except Exception:      # noqa: BLE001
                     pass
             t.avancer(0.05, _("Le son est copié pour l'écoute (quelques secondes)…"))
@@ -1658,10 +1664,11 @@ class DialogueMusiqueEnLigne(QDialog):
 
     def _erreur_lecture(self, _e, txt=""):
         """Le flux continu ne se lit pas : une fois, on repasse par la copie du son pour l'écoute."""
-        if str(self.lecteur.source().toString()).startswith("http://127.0.0.1") and not getattr(self, "_copie_plutot", False):
-            self._copie_plutot = True
+        if str(self.lecteur.source().toString()).startswith("http://127.0.0.1") and getattr(self, "_recours", 0) < 2:
+            self._recours = getattr(self, "_recours", 0) + 1
             self._ecoute = None
-            self.info.setText(_("Lecture en continu refusée : le son est copié pour l'écoute…"))
+            self.info.setText(_("Lecture en continu refusée : nouvel essai, son relayé par yt-dlp…") if self._recours == 1 else
+                              _("Lecture en continu refusée : le son est copié pour l'écoute…"))
             self.ecouter()
             return
         self.info.setText(_("✕ Ecoute impossible : {e}", e=txt or "?"))
