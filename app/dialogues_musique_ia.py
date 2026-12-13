@@ -28,6 +28,7 @@ class Hote:
     garder = None             # garder(chemin) : dans les médias / la bibliothèque
     remplacer = None          # remplacer(chemin, reglages) : à la place du morceau repris
     clip = False              # le logiciel sait faire le clip vidéo d'après le morceau (PhilCut)
+    bibliotheque = None       # 1.4.122 : bibliotheque() ouvre « Ma bibliothèque » (pour y ranger sa voix)
 
 
 def _dossier_sorties():
@@ -191,6 +192,21 @@ class DialogueFabriqueMusique(QDialog):
         self.b_voix_style.clicked.connect(self.mes_voix)
         hv.addWidget(self.b_voix_style)
         f.addRow(_("Voix"), hv)
+        # 1.4.122 (Philippe, 13/12 21h27 : « c'est lourd … il faut que ce soit intégré ») : le morceau créé est aussitôt rechanté
+        # avec ma vraie voix (gardée dans la bibliothèque), sans passer par « Chanter avec ma voix… »
+        hmv = QHBoxLayout()
+        self.ma_voix = QComboBox()
+        self.ma_voix.setToolTip(_("Après la création, la voix du morceau est refaite avec votre vrai timbre (sur ce poste, "
+                                  "gratuit). Votre voix se range une fois : Ma bibliothèque › Nouveau › Voix, avec un "
+                                  "enregistrement de vous et l'accord coché."))
+        hmv.addWidget(self.ma_voix, 1)
+        b_mv = QPushButton(_("Ranger ma voix…"))
+        b_mv.setToolTip(_("Ouvre la bibliothèque pour garder un enregistrement de votre voix (une seule fois)."))
+        b_mv.clicked.connect(self._ranger_ma_voix)
+        hmv.addWidget(b_mv)
+        f.addRow(_("Chantée avec"), hmv)
+        self._remplir_ma_voix()
+        self.ma_voix.currentIndexChanged.connect(self._ma_voix_change)
         self.voix_decrite, self.voix_choisie = None, None
         self.voix_decrite_info = QLabel("")
         self.voix_decrite_info.setWordWrap(True)
@@ -473,11 +489,115 @@ class DialogueFabriqueMusique(QDialog):
         self.style.blockSignals(False)
         self._maj()
 
+    # ------------------------------------------------------------------ 1.4.122 : chantée avec ma vraie voix
+    def _voix_enregistrees(self):
+        """Les voix de la bibliothèque qui ont un enregistrement gardé (avec l'accord), [(entrée, fichier)]."""
+        from . import bibliotheque_creations as B
+        out = []
+        try:
+            entrees = B.lister(self.params, "voix")
+        except Exception:      # noqa: BLE001
+            return out
+        for e in entrees:
+            fi = e.get("fichiers") or {}
+            ch = fi.get("voix_seule") or next((v for k, v in sorted(fi.items()) if k == "parole" or k.startswith("parole_")), None)
+            if ch and os.path.exists(ch) and ((e.get("donnees") or {}).get("accord") or e.get("accord")):
+                out.append((e, ch))
+        return out
+
+    def _remplir_ma_voix(self):
+        garde = self.params.get("musique_ma_voix") or ""
+        self.ma_voix.blockSignals(True)
+        self.ma_voix.clear()
+        self.ma_voix.addItem(_("La voix créée par le moteur"), "")
+        for e, ch in self._voix_enregistrees():
+            self.ma_voix.addItem(_("Ma voix : {n}", n=e.get("nom", "")), e["id"])
+        i = self.ma_voix.findData(garde)
+        self.ma_voix.setCurrentIndex(max(0, i))
+        self.ma_voix.blockSignals(False)
+
+    def _ma_voix_change(self, *_a):
+        self.params["musique_ma_voix"] = self.ma_voix.currentData() or ""
+        try:
+            self.params.enregistrer()
+        except AttributeError:
+            pass
+
+    def _ranger_ma_voix(self):
+        if self.hote.bibliotheque:
+            self.hote.bibliotheque()
+            self.info.setText(_("Dans la bibliothèque : Nouveau › Voix, donnez un enregistrement de vous, cochez l'accord, "
+                                "gardez ; elle apparaît ensuite dans « Chantée avec »."))
+        else:
+            self.info.setText(_("Ouvrez Ma bibliothèque › Nouveau › Voix, gardez un enregistrement de vous, cochez l'accord."))
+        self._remplir_ma_voix()
+
+    def changeEvent(self, e):                    # revenue de la bibliothèque : la liste des voix à jour
+        super().changeEvent(e)
+        from PySide6.QtCore import QEvent
+        if e.type() == QEvent.ActivationChange and self.isActiveWindow():
+            try:
+                self._remplir_ma_voix()
+            except (AttributeError, RuntimeError):
+                pass
+
+    def ref_ma_voix(self):
+        """Le fichier de ma voix choisie, ou None (voix du moteur)."""
+        i = self.ma_voix.currentData()
+        if not i:
+            return None
+        return next((ch for e, ch in self._voix_enregistrees() if e["id"] == i), None)
+
+    def _rechanter(self, chemin, ref):
+        """Le morceau créé, rechanté aussitôt avec ma voix ; l'original reste écoutable."""
+        from . import labo_local as LL
+        manque = LL.manque("voixchant")
+        if manque:
+            self.info.setText(_("Musique créée avec la voix du moteur : pour votre voix, il manque : {m}", m=manque))
+            return None
+        params = self.params
+        sortie = os.path.splitext(chemin)[0] + "_ma_voix.wav"
+        self._original = chemin
+        t = Tache(lambda tache: LL.chanter_avec_ma_voix(chemin, ref, sortie, 0.72, 0, 0.0, params, tache.avancer,
+                                                        lambda: tache.arret, pas=30), _("Chantée avec ma voix"))
+        self.tache_voix = t
+        from .widgets import suivre_en_fond
+        suivre_en_fond(self, t, _("Fabrique musique : le chant refait avec votre voix"))
+        t.progression.connect(self._progression, Qt.QueuedConnection)
+        self.b_creer.setEnabled(False)
+        self.barre.setValue(0)
+        self.barre.show()
+        self.etape.show()
+        self._t0 = time.monotonic()
+        self._horloge.start()
+        self.info.setText(_("Morceau créé ; le chant est refait avec votre voix (sur ce poste)…"))
+
+        def fini(r, err):
+            try:
+                self._horloge.stop()
+                self.barre.hide()
+                self.etape.hide()
+                self.b_creer.setEnabled(True)
+                if err or not r:
+                    self.info.setText(_("Le chant avec votre voix n'a pas abouti ({e}) : le morceau garde la voix du moteur.",
+                                        e=texte_erreur(err)[:200] if err else "?"))
+                    return
+                self.resultat = r
+                self.apercu.charger(r, video=False)
+                self.info.setText(_("✓ Morceau chanté avec votre voix. Écoutez-le, puis choisissez :"))
+                self._action(_("Écouter avec la voix du moteur"), lambda: self.apercu.charger(self._original, video=False))
+            except RuntimeError:
+                pass
+        t.fini.connect(fini, Qt.QueuedConnection)
+        t.start()
+        return t
+
     def _bascule_paroles(self, sans):
         self.boite_paroles.setVisible(not sans)
         self.voix.setEnabled(not sans and not self.voix_decrite)
         self.langue.setEnabled(not sans)
         self.b_voix_style.setEnabled(not sans)
+        self.ma_voix.setEnabled(not sans)
 
     def fiche(self):
         f = MI.fiche_vide()
@@ -1083,6 +1203,9 @@ class DialogueFabriqueMusique(QDialog):
         self._action(_("☆ Garder dans ma bibliothèque"), lambda: self._garder_biblio(fiche))
         self._action(_("Chanter avec ma voix…"), self._chanter)            # 1.4.73 : vraie conversion, sur ce poste
         self._action(_("Recréer"), self.creer)
+        ref = self.ref_ma_voix()
+        if ref and not fiche.get("instrumental"):          # 1.4.122 : enchaîné tout seul
+            self._rechanter(chemin, ref)
 
     def _chanter(self):
         """1.4.73 : la voix du morceau créé prend le timbre de votre enregistrement (Seed-VC, sur ce poste) ; le morceau

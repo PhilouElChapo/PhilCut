@@ -12311,5 +12311,20 @@
  "OmniPart n'a renvoyé aucun objet : {r}": "OmniPart hat kein Objekt geliefert: {r}",
  "Pièces 3D déjà fabriquées pour ce dessin : reprises, gratuit.": "3D-Teile für diese Zeichnung bereits erstellt: wiederverwendet, kostenlos.",
  "Pièces 3D par l'IA d'après le dessin (OmniPart, {p} $ par sujet)": "3D-Teile per KI aus der Zeichnung (OmniPart, {p} $ pro Motiv)",
- "pièces 3D de « {i} » : {e} ; brouillon en formes simples": "3D-Teile von „{i}“: {e}; Entwurf in einfachen Formen"
+ "pièces 3D de « {i} » : {e} ; brouillon en formes simples": "3D-Teile von „{i}“: {e}; Entwurf in einfachen Formen",
+ "Après la création, la voix du morceau est refaite avec votre vrai timbre (sur ce poste, gratuit). Votre voix se range une fois : Ma bibliothèque › Nouveau › Voix, avec un enregistrement de vous et l'accord coché.": "Nach der Erstellung wird die Stimme des Titels mit Ihrer echten Klangfarbe neu gemacht (auf diesem Rechner, kostenlos). Ihre Stimme wird einmal abgelegt: Meine Bibliothek › Neu › Stimme, mit einer Aufnahme von Ihnen und angehakter Zustimmung.",
+ "Chantée avec": "Gesungen mit",
+ "Chantée avec ma voix": "Mit meiner Stimme gesungen",
+ "Dans la bibliothèque : Nouveau › Voix, donnez un enregistrement de vous, cochez l'accord, gardez ; elle apparaît ensuite dans « Chantée avec ».": "In der Bibliothek: Neu › Stimme, eine Aufnahme von Ihnen geben, Zustimmung anhaken, behalten; sie erscheint dann unter „Gesungen mit“.",
+ "Fabrique musique : le chant refait avec votre voix": "Musikfabrik: Gesang mit Ihrer Stimme neu gemacht",
+ "La voix créée par le moteur": "Die von der Engine erzeugte Stimme",
+ "Le chant avec votre voix n'a pas abouti ({e}) : le morceau garde la voix du moteur.": "Der Gesang mit Ihrer Stimme ist nicht gelungen ({e}): Der Titel behält die Engine-Stimme.",
+ "Ma voix : {n}": "Meine Stimme: {n}",
+ "Morceau créé ; le chant est refait avec votre voix (sur ce poste)…": "Titel erstellt; der Gesang wird mit Ihrer Stimme neu gemacht (auf diesem Rechner)…",
+ "Musique créée avec la voix du moteur : pour votre voix, il manque : {m}": "Musik mit der Engine-Stimme erstellt: Für Ihre Stimme fehlt: {m}",
+ "Ouvre la bibliothèque pour garder un enregistrement de votre voix (une seule fois).": "Öffnet die Bibliothek, um eine Aufnahme Ihrer Stimme zu behalten (nur einmal).",
+ "Ouvrez Ma bibliothèque › Nouveau › Voix, gardez un enregistrement de vous, cochez l'accord.": "Öffnen Sie Meine Bibliothek › Neu › Stimme, behalten Sie eine Aufnahme von sich, haken Sie die Zustimmung an.",
+ "Ranger ma voix…": "Meine Stimme ablegen…",
+ "Écouter avec la voix du moteur": "Mit der Engine-Stimme anhören",
+ "✓ Morceau chanté avec votre voix. Écoutez-le, puis choisissez :": "✓ Titel mit Ihrer Stimme gesungen. Hören Sie ihn an, dann wählen Sie:"
 }

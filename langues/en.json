@@ -12320,5 +12320,20 @@
  "OmniPart n'a renvoyé aucun objet : {r}": "OmniPart returned no object: {r}",
  "Pièces 3D déjà fabriquées pour ce dessin : reprises, gratuit.": "3D parts already made for this drawing: reused, free.",
  "Pièces 3D par l'IA d'après le dessin (OmniPart, {p} $ par sujet)": "3D parts by AI from the drawing (OmniPart, ${p} per subject)",
- "pièces 3D de « {i} » : {e} ; brouillon en formes simples": "3D parts of “{i}”: {e}; draft in simple shapes"
+ "pièces 3D de « {i} » : {e} ; brouillon en formes simples": "3D parts of “{i}”: {e}; draft in simple shapes",
+ "Après la création, la voix du morceau est refaite avec votre vrai timbre (sur ce poste, gratuit). Votre voix se range une fois : Ma bibliothèque › Nouveau › Voix, avec un enregistrement de vous et l'accord coché.": "After creation, the track's voice is redone with your real timbre (on this computer, free). Your voice is stored once: My library › New › Voice, with a recording of you and consent ticked.",
+ "Chantée avec": "Sung with",
+ "Chantée avec ma voix": "Sung with my voice",
+ "Dans la bibliothèque : Nouveau › Voix, donnez un enregistrement de vous, cochez l'accord, gardez ; elle apparaît ensuite dans « Chantée avec ».": "In the library: New › Voice, give a recording of you, tick consent, keep; it then appears in “Sung with”.",
+ "Fabrique musique : le chant refait avec votre voix": "Music factory: singing redone with your voice",
+ "La voix créée par le moteur": "The voice created by the engine",
+ "Le chant avec votre voix n'a pas abouti ({e}) : le morceau garde la voix du moteur.": "Singing with your voice did not succeed ({e}): the track keeps the engine voice.",
+ "Ma voix : {n}": "My voice: {n}",
+ "Morceau créé ; le chant est refait avec votre voix (sur ce poste)…": "Track created; the singing is being redone with your voice (on this computer)…",
+ "Musique créée avec la voix du moteur : pour votre voix, il manque : {m}": "Music created with the engine voice: for your voice, missing: {m}",
+ "Ouvre la bibliothèque pour garder un enregistrement de votre voix (une seule fois).": "Opens the library to keep a recording of your voice (only once).",
+ "Ouvrez Ma bibliothèque › Nouveau › Voix, gardez un enregistrement de vous, cochez l'accord.": "Open My library › New › Voice, keep a recording of you, tick consent.",
+ "Ranger ma voix…": "Store my voice…",
+ "Écouter avec la voix du moteur": "Listen with the engine voice",
+ "✓ Morceau chanté avec votre voix. Écoutez-le, puis choisissez :": "✓ Track sung with your voice. Listen to it, then choose:"
 }

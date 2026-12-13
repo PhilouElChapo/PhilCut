@@ -12311,5 +12311,20 @@
  "OmniPart n'a renvoyé aucun objet : {r}": "OmniPart no devolvió ningún objeto: {r}",
  "Pièces 3D déjà fabriquées pour ce dessin : reprises, gratuit.": "Piezas 3D ya fabricadas para este dibujo: reutilizadas, gratis.",
  "Pièces 3D par l'IA d'après le dessin (OmniPart, {p} $ par sujet)": "Piezas 3D por IA según el dibujo (OmniPart, {p} $ por sujeto)",
- "pièces 3D de « {i} » : {e} ; brouillon en formes simples": "piezas 3D de «{i}»: {e}; borrador en formas simples"
+ "pièces 3D de « {i} » : {e} ; brouillon en formes simples": "piezas 3D de «{i}»: {e}; borrador en formas simples",
+ "Après la création, la voix du morceau est refaite avec votre vrai timbre (sur ce poste, gratuit). Votre voix se range une fois : Ma bibliothèque › Nouveau › Voix, avec un enregistrement de vous et l'accord coché.": "Tras la creación, la voz de la pieza se rehace con su timbre real (en este equipo, gratis). Su voz se guarda una vez: Mi biblioteca › Nuevo › Voz, con una grabación suya y el consentimiento marcado.",
+ "Chantée avec": "Cantada con",
+ "Chantée avec ma voix": "Cantada con mi voz",
+ "Dans la bibliothèque : Nouveau › Voix, donnez un enregistrement de vous, cochez l'accord, gardez ; elle apparaît ensuite dans « Chantée avec ».": "En la biblioteca: Nuevo › Voz, dé una grabación suya, marque el consentimiento, guarde; luego aparece en «Cantada con».",
+ "Fabrique musique : le chant refait avec votre voix": "Fábrica de música: el canto rehecho con su voz",
+ "La voix créée par le moteur": "La voz creada por el motor",
+ "Le chant avec votre voix n'a pas abouti ({e}) : le morceau garde la voix du moteur.": "El canto con su voz no salió ({e}): la pieza conserva la voz del motor.",
+ "Ma voix : {n}": "Mi voz: {n}",
+ "Morceau créé ; le chant est refait avec votre voix (sur ce poste)…": "Pieza creada; el canto se rehace con su voz (en este equipo)…",
+ "Musique créée avec la voix du moteur : pour votre voix, il manque : {m}": "Música creada con la voz del motor: para su voz, falta: {m}",
+ "Ouvre la bibliothèque pour garder un enregistrement de votre voix (une seule fois).": "Abre la biblioteca para guardar una grabación de su voz (una sola vez).",
+ "Ouvrez Ma bibliothèque › Nouveau › Voix, gardez un enregistrement de vous, cochez l'accord.": "Abra Mi biblioteca › Nuevo › Voz, guarde una grabación suya, marque el consentimiento.",
+ "Ranger ma voix…": "Guardar mi voz…",
+ "Écouter avec la voix du moteur": "Escuchar con la voz del motor",
+ "✓ Morceau chanté avec votre voix. Écoutez-le, puis choisissez :": "✓ Pieza cantada con su voz. Escúchela y luego elija:"
 }

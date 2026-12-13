@@ -3764,6 +3764,7 @@ class Editeur(QWidget):
         from .dialogues_musique_ia import DialogueFabriqueMusique, Hote
         ed = self
         h = Hote()
+        h.bibliotheque = self.bibliotheque_creations
 
         def poser(chemin, r, a_la_ligne):
             ed._piste_depot = ("audio", float(ed.timeline.position if a_la_ligne else 0.0), dict(r, volume=0.8, _couper_fin=True))

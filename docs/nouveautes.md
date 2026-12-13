@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.121 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.122 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.122 (chantee avec ma voix, integre)
+- Fabrique IA > Musique : ligne « Chantee avec » sous « Voix » : « Ma voix : ... » (une voix gardee dans la bibliotheque, avec son enregistrement et l'accord). Le morceau cree est aussitot rechante avec votre vrai timbre, sur ce poste, gratuit ; « Ecouter avec la voix du moteur » garde l'original. Le choix reste. « Ranger ma voix... » ouvre la bibliotheque pour la ranger une fois.
 
 ### 1.4.121 (eclate en vraies pieces)
 - Motion design > plan 3D : « Pieces 3D par l'IA d'apres le dessin » (OmniPart, 0,20 $ par sujet, compris dans le prix annonce, repris gratuitement pour le meme dessin) : le sujet dessine (le Piper) devient un objet 3D deja decoupe en ses vraies pieces ; le brouillon Blender l'eclate piece par piece puis le remonte, au lieu de formes simples. Gris par defaut ; avec « Plaquer les dessins », ses vraies couleurs.
