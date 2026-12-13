@@ -12326,5 +12326,13 @@
  "Ouvrez Ma bibliothèque › Nouveau › Voix, gardez un enregistrement de vous, cochez l'accord.": "Aprite La mia libreria › Nuovo › Voce, tenete una vostra registrazione, spuntate il consenso.",
  "Ranger ma voix…": "Salvare la mia voce…",
  "Écouter avec la voix du moteur": "Ascoltare con la voce del motore",
- "✓ Morceau chanté avec votre voix. Écoutez-le, puis choisissez :": "✓ Brano cantato con la vostra voce. Ascoltatelo, poi scegliete:"
+ "✓ Morceau chanté avec votre voix. Écoutez-le, puis choisissez :": "✓ Brano cantato con la vostra voce. Ascoltatelo, poi scegliete:",
+ "Dessin par l'IA de ce poste": "Disegno dall'IA di questo computer",
+ "Dessin par l'IA de ce poste (gratuit)…": "Disegno dall'IA di questo computer (gratis)…",
+ "Décrivez le dessin de la marque (sans le nom, il est posé en vraie police) :": "Descrivete il disegno del marchio (senza il nome, è posato con un vero carattere):",
+ "Finir dans l'atelier de logo (nom en vraie police)…": "Finire nel laboratorio del logo (nome con vero carattere)…",
+ "L'IA de ce poste dessine la marque…": "L'IA di questo computer disegna il marchio…",
+ "Le dessin de la marque, sans texte, fait sur ce poste ; le nom reste écrit en vraie police par PhilCut : les lettres sont toujours nettes.": "Il disegno del marchio, senza testo, fatto su questo computer; il nome resta scritto da PhilCut con un vero carattere: le lettere sono sempre nitide.",
+ "Le nom à écrire sous le dessin, en vraie police :": "Il nome da scrivere sotto il disegno, con un vero carattere:",
+ "✓ Nouveau dessin ; le nom n'a pas bougé.": "✓ Nuovo disegno; il nome non si è mosso."
 }

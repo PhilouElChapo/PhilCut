@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.122 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.123 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.123 (mise a jour du moteur motion, vrai logo)
+- Mises a jour des IA : le moteur « motion » (et « levres ») ne se dit plus « archive incomplete » ; son programme est dans un sous-dossier, la verification le cherchait a la racine.
+- Vrai logo : Atelier IA > un effet logo > « Finir dans l'atelier de logo (nom en vraie police) » : le dessin en haut, le nom ecrit par PhilCut dessous, dans la couleur du dessin. Dans l'atelier de logo : « Dessin par l'IA de ce poste (gratuit) » (dessin sans lettres ; le nom ne bouge pas).
 
 ### 1.4.122 (chantee avec ma voix, integre)
 - Fabrique IA > Musique : ligne « Chantee avec » sous « Voix » : « Ma voix : ... » (une voix gardee dans la bibliotheque, avec son enregistrement et l'accord). Le morceau cree est aussitot rechante avec votre vrai timbre, sur ce poste, gratuit ; « Ecouter avec la voix du moteur » garde l'original. Le choix reste. « Ranger ma voix... » ouvre la bibliotheque pour la ranger une fois.

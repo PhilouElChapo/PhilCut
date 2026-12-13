@@ -123,7 +123,9 @@ def _maj_moteur(g, progression, arret):
     os.makedirs(neuf, exist_ok=True)
     P.extraire(archive, neuf)
     os.remove(archive)
-    exe = os.path.join(neuf, os.path.basename(P.executable(g)))
+    # 1.4.123 (Philippe, 13/12 21h37 : « archive incomplète » à chaque essai) : le programme du moteur peut être dans un
+    # sous-dossier (motion : node\node.exe ; lèvres : python\python.exe) ; on le cherchait à la racine, l'archive était bonne
+    exe = os.path.join(neuf, os.path.relpath(P.executable(g), cible))
     if not os.path.exists(exe):
         shutil.rmtree(neuf, ignore_errors=True)
         raise P.ErreurIA(_("Archive du moteur « {g} » incomplète : rien n'a été changé.", g=g))

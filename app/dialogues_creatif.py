@@ -400,6 +400,23 @@ class DialogueAtelierIA(QDialog):
         self._remplir()
         self.info.setText(_("Effet enregistré."))
 
+    def _finir_logo(self, nom=None):
+        """1.4.123 (Philippe, 13/12 : « un vrai logo ») : le dessin de l'IA, puis le nom écrit par PhilCut en vraie police dans
+        l'atelier de logo (les lettres de l'IA de ce poste sont abîmées)."""
+        from PySide6.QtWidgets import QInputDialog
+        from .dialogues_logo import DialogueLogo
+        if nom is None:
+            nom, ok = QInputDialog.getText(self, _("Nom du logo"), _("Le nom à écrire sous le dessin, en vraie police :"),
+                                           text=self.ed.params.get("chaine_nom") or "")
+            if not ok or not nom.strip():
+                return None
+        d = DialogueLogo(self, self.ed.params, nom=nom.strip(), dessin=self.resultat)
+        if getattr(self, "_test_logo", False):
+            return d
+        d.accepted.connect(lambda: d.png and self.ed.window().fabrique(image=d.png, texte=d.logo.get("nom")))
+        d.exec()
+        return d
+
     def _retablir(self):
         e = self.effet()
         if e:
@@ -1029,6 +1046,8 @@ class DialogueAtelierIA(QDialog):
             self._action(_("Poser au-dessus du film (3 s)"), lambda: self.ed.poser_au_dessus(self.resultat, self._pose or 0.0, e["nom"], 3.0))
             self._action(_("Insérer dans le film (3 s, décale la suite)"), lambda: self.ed.inserer_image(self.resultat, self._pose, 3.0, e["nom"]))
             self._action(_("Ajouter aux médias"), lambda: self.ed.importer([self.resultat]))
+            if e.get("famille") == "logo":           # 1.4.123 : le dessin, puis le nom en vraie police
+                self._action(_("Finir dans l'atelier de logo (nom en vraie police)…"), self._finir_logo)
             self._action(_("Logo dans la Fabrique…"), lambda: self.ed.window().fabrique(image=self.resultat))
             self._action(_("Enregistrer en JPG (miniature)…"), self._enregistrer_jpg)
             self._action(_("Enregistrer sous…"), self._enregistrer_sous)

@@ -378,5 +378,61 @@ def image_ia(params, consigne, sortie):
     return sortie
 
 
+def avec_marque(nom, image, largeur=1024, hauteur=1024, police="Poppins"):
+    """1.4.123 (Philippe, 13/12 : « un vrai logo ») : le dessin de l'IA (sans texte) en haut, le nom posé dessous en vraie
+    police : les lettres sont toujours nettes et bien écrites. Couleur du nom tirée du dessin."""
+    from PySide6.QtGui import QImage
+    q = QImage(image)
+    lg = nouveau(nom or "Logo", largeur, hauteur)
+    h_img = hauteur * 0.66
+    if not q.isNull():
+        e = min(largeur * 0.8 / max(1, q.width()), h_img / max(1, q.height()))
+        lg["elements"].append({"type": "image", "chemin": image, "x": largeur / 2, "y": hauteur * 0.04 + h_img / 2,
+                               "l": round(q.width() * e), "h": round(q.height() * e), "rotation": 0, "opacite": 1.0})
+    couleur = couleur_dominante(image) if not q.isNull() else "#222222"
+    n = max(1, len(nom or ""))
+    taille = int(max(48, min(170, largeur * 1.55 / n)))
+    lg["elements"].append(texte(nom or "Logo", largeur / 2, hauteur * 0.86, taille, couleur, police=police, effet="contour",
+                                couleur2="#ffffff", epaisseur=6))
+    return lg
+
+
+def couleur_dominante(image):
+    """La couleur la plus présente du dessin, hors fond clair et gris : celle qui donne au nom l'air d'aller avec."""
+    from PySide6.QtGui import QImage, QColor
+    q = QImage(image)
+    if q.isNull():
+        return "#222222"
+    q = q.scaled(48, 48)
+    compte = {}
+    for y in range(q.height()):
+        for x in range(q.width()):
+            c = QColor(q.pixelColor(x, y))
+            if c.alpha() < 128 or c.lightness() > 225 or c.hsvSaturation() < 70:
+                continue
+            k = (c.red() // 32, c.green() // 32, c.blue() // 32)
+            compte[k] = compte.get(k, 0) + 1
+    if not compte:
+        return "#222222"
+    r, g, b = max(compte, key=compte.get)
+    c = QColor(r * 32 + 16, g * 32 + 16, b * 32 + 16)
+    if c.lightness() > 170:                       # trop clair pour un nom lisible : assombri
+        c = c.darker(160)
+    return c.name()
+
+
+CONSIGNE_DESSIN_LOCAL = ("logo emblem for a brand, {c}, flat vector illustration, bold simple shapes, centered, plain white background, "
+                         "NO text, no letters, no words")
+
+
+def image_locale(params, consigne, sortie, progression=None, arret=lambda: False):
+    """1.4.123 : le dessin du logo par l'IA de ce poste (gratuit), SANS texte : le nom est posé ensuite en vraie police."""
+    from . import creatif as C, traduction_recherche as TR
+    en, _c, manque = TR.phrase_en_anglais(consigne)
+    C.image(CONSIGNE_DESSIN_LOCAL.format(c=en or consigne), sortie, params, negatif="text, letters, words, watermark, signature",
+            largeur=768, hauteur=768, progression=progression, arret=arret)
+    return sortie
+
+
 def copie(logo):
     return copy.deepcopy(logo)

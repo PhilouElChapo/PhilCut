@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QDialog, QHBoxLayout, QVBoxLayout, QListWidget, Q
 
 from . import logo as LG
 from .langue import _
-from .taches import Tache
+from .taches import Tache, texte_erreur
 
 
 class _Toile(QWidget):
@@ -83,8 +83,10 @@ class _Toile(QWidget):
 
 
 class DialogueLogo(QDialog):
-    def __init__(self, parent, params, logo=None, nom=""):
+    def __init__(self, parent, params, logo=None, nom="", dessin=None):
         super().__init__(parent)
+        if dessin and not logo:                   # 1.4.123 : le dessin de l'Atelier IA, le nom en vraie police dessous
+            logo = LG.avec_marque(nom or params.get("chaine_nom") or "Logo", dessin)
         self.setWindowTitle(_("Atelier de logo"))
         self.resize(1080, 680)
         self.params = params
@@ -113,6 +115,11 @@ class DialogueLogo(QDialog):
         b_ia.setToolTip(_("Claude ou Gemini proposent trois logos que vous pouvez ensuite modifier ici (quelques centimes, prix affiché)."))
         b_ia.clicked.connect(self._idees_ia)
         h.addWidget(b_ia)
+        b_loc = QPushButton(_("Dessin par l'IA de ce poste (gratuit)…"))
+        b_loc.setToolTip(_("Le dessin de la marque, sans texte, fait sur ce poste ; le nom reste écrit en vraie police par "
+                           "PhilCut : les lettres sont toujours nettes."))
+        b_loc.clicked.connect(self._image_locale)
+        h.addWidget(b_loc)
         b_img = QPushButton(_("Image dessinée par Gemini…"))
         b_img.clicked.connect(self._image_ia)
         h.addWidget(b_img)
@@ -438,6 +445,43 @@ class DialogueLogo(QDialog):
         self.etat.setText(_("Gemini dessine…"))
         t.fini.connect(lambda r, e: (self.etat.setText(""), QMessageBox.warning(self, _("Gemini"), str(e)) if e else self._image_prete(r)))
         t.start()
+
+    def _image_locale(self, consigne=None):
+        if consigne is None:
+            consigne, ok = QInputDialog.getText(self, _("Dessin par l'IA de ce poste"),
+                                                _("Décrivez le dessin de la marque (sans le nom, il est posé en vraie police) :"))
+            if not ok or not consigne.strip():
+                return None
+        sortie = os.path.join(LG.dossier(), f"local_{len(os.listdir(LG.dossier()))}.png")
+        t = Tache(lambda tache: LG.image_locale(self.params, consigne, sortie, tache.avancer, tache.arret_demande), _("Logo"))
+        self.taches.append(t)
+        self.etat.setText(_("L'IA de ce poste dessine la marque…"))
+
+        def fin(r, e):
+            try:
+                self.etat.setText("")
+                if e:
+                    QMessageBox.warning(self, _("Dessin par l'IA de ce poste"), texte_erreur(e)[:300])
+                    return
+                self._marque_prete(r)
+            except RuntimeError:
+                pass
+        t.fini.connect(fin, Qt.QueuedConnection)
+        t.start()
+        return t
+
+    def _marque_prete(self, chemin):
+        """Le dessin prend la place du dessin précédent (ou rejoint le logo) au-dessus du nom ; le nom reste."""
+        images = [i for i, el in enumerate(self.logo["elements"]) if el.get("type") == "image"]
+        if images:
+            el = self.logo["elements"][images[0]]
+            el["chemin"] = chemin
+            self._remplir_liste()
+            self.toile.update()
+            self.etat.setText(_("✓ Nouveau dessin ; le nom n'a pas bougé."))
+        else:
+            neuf = LG.avec_marque(self.logo.get("nom") or "Logo", chemin, self.logo["largeur"], self.logo["hauteur"])
+            self._ajouter(neuf["elements"][0])
 
     def _image_prete(self, chemin):
         q = QImage(chemin)

@@ -12335,5 +12335,13 @@
  "Ouvrez Ma bibliothèque › Nouveau › Voix, gardez un enregistrement de vous, cochez l'accord.": "Open My library › New › Voice, keep a recording of you, tick consent.",
  "Ranger ma voix…": "Store my voice…",
  "Écouter avec la voix du moteur": "Listen with the engine voice",
- "✓ Morceau chanté avec votre voix. Écoutez-le, puis choisissez :": "✓ Track sung with your voice. Listen to it, then choose:"
+ "✓ Morceau chanté avec votre voix. Écoutez-le, puis choisissez :": "✓ Track sung with your voice. Listen to it, then choose:",
+ "Dessin par l'IA de ce poste": "Drawing by the AI on this computer",
+ "Dessin par l'IA de ce poste (gratuit)…": "Drawing by the AI on this computer (free)…",
+ "Décrivez le dessin de la marque (sans le nom, il est posé en vraie police) :": "Describe the brand drawing (without the name, it is set in a real font):",
+ "Finir dans l'atelier de logo (nom en vraie police)…": "Finish in the logo workshop (name in a real font)…",
+ "L'IA de ce poste dessine la marque…": "The AI on this computer is drawing the brand…",
+ "Le dessin de la marque, sans texte, fait sur ce poste ; le nom reste écrit en vraie police par PhilCut : les lettres sont toujours nettes.": "The brand drawing, without text, made on this computer; the name stays written in a real font by PhilCut: the letters are always sharp.",
+ "Le nom à écrire sous le dessin, en vraie police :": "The name to write under the drawing, in a real font:",
+ "✓ Nouveau dessin ; le nom n'a pas bougé.": "✓ New drawing; the name has not moved."
 }
