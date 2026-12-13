@@ -279,12 +279,53 @@ def correspond(requete, texte):
     return True
 
 
+# 1.4.115 (Philippe, 13/12 10h07 : un seul rangement) : « Mes styles » = les styles de la bibliothèque (Style musical, Style
+# visuel). Les anciens « Mes styles » des préférences restent lus.
+GENRE_STYLE = {"musique": "style_musical", "voix": "style_musical", "video": "style_visuel", "image": "style_visuel"}
+
+
+def description_biblio(e):
+    """Ce que le moteur reçoit d'un style de la bibliothèque : la description pour le moteur (anglais), ses instruments
+    en plus ou en moins ; sinon la description écrite."""
+    d = e.get("donnees") or {}
+    insp = d.get("inspiration") or {}
+    desc = insp.get("caption_en") or e.get("description") or insp.get("resume") or ""
+    if d.get("instruments"):
+        desc += f", featuring {d['instruments']}"
+    if d.get("sans"):
+        desc += f", without {d['sans']}"
+    return desc.strip(" ,")
+
+
+def _biblio(params):
+    if params is None:
+        return {}
+    try:
+        from . import bibliotheque_creations as B
+        entrees = B.lister(params, ("style_musical", "style_visuel"))
+    except Exception:      # noqa: BLE001 : bibliothèque illisible : les styles livrés suffisent
+        return {}
+    out = {}
+    for e in entrees:
+        desc = description_biblio(e)
+        if desc:
+            out[_net(e["nom"]).strip()] = (e["nom"], {"perso": desc, "biblio": (e["genre"], e["id"]),
+                                                       "famille": "musique" if e["genre"] == "style_musical" else "video"})
+    return out
+
+
 def _toutes(params=None):
     refs = dict(_catalogue())
     refs.update(REFERENCES)                            # la liste livrée garde la main sur ses propres noms
     for k, v in ((params or {}).get("styles_perso") or {}).items():
         refs[_net(k).strip()] = (k, {"perso": v})
+    refs.update(_biblio(params))                       # vos styles de la bibliothèque passent avant tout
     return refs
+
+
+def _de_la_famille(d, famille):
+    f = d.get("famille")
+    return not f or f == ("musique" if famille in ("musique", "voix") else "video")
 
 
 def _description(d, famille, avant=""):
@@ -319,6 +360,8 @@ def transposer(texte, famille="musique", params=None):
                 continue
             a_retirer.append((debut, m.end()))
             nom, d = refs[cle]
+            if not _de_la_famille(d, famille):
+                continue
             desc = _description(d, famille, net[max(0, debut - 50):debut])
             if desc and all(desc != x[2] for x in trouves):
                 trouves.append((debut, nom, desc))
@@ -399,23 +442,40 @@ def transposer_ia(noms, famille, contexte="", params=None, niveau="locale"):
     return lire_reponse(r if isinstance(r, str) else str(r), noms)
 
 
-def retenir(params, styles):
-    """Garde les transpositions dans « Mes styles » (suivent sur vos autres postes)."""
-    perso = dict(params.get("styles_perso") or {})
-    perso.update(styles)
-    params["styles_perso"] = perso
-    try:
-        params.enregistrer()
-    except AttributeError:
-        pass
+def retenir(params, styles, famille="musique"):
+    """Garde des styles (nom → description pour le moteur) dans la bibliothèque (1.4.115 : un seul rangement) ; un style du
+    même nom est mis à jour."""
+    from . import bibliotheque_creations as B
+    genre = GENRE_STYLE.get(famille, "style_musical")
+    for nom, desc in styles.items():
+        e = trouver(params, nom, genre)
+        insp = dict(((e or {}).get("donnees") or {}).get("inspiration") or {})
+        insp.update(caption_en=desc)
+        insp.setdefault("resume", desc)
+        B.garder(params, genre, nom, (e or {}).get("description") or desc, None, {"inspiration": insp}, (e or {}).get("id"))
+
+
+def trouver(params, nom, genre=None):
+    """Le style de la bibliothèque qui porte ce nom (accents et majuscules ignorés), ou None."""
+    from . import bibliotheque_creations as B
+    for e in B.lister(params, genre or ("style_musical", "style_visuel")):
+        if _net(e["nom"]).strip() == _net(nom).strip():
+            return e
+    return None
 
 
 def oublier(params, nom):
-    """1.4.114 : retire un style de « Mes styles »."""
+    """Retire un style : de la bibliothèque (il part dans sa corbeille) et des anciens « Mes styles »."""
+    from . import bibliotheque_creations as B
+    e = trouver(params, nom)
+    if e:
+        B.retirer(params, e)
     perso = dict(params.get("styles_perso") or {})
-    perso.pop(nom, None)
-    params["styles_perso"] = perso
-    try:
-        params.enregistrer()
-    except AttributeError:
-        pass
+    for k in [k for k in perso if _net(k).strip() == _net(nom).strip()]:
+        perso.pop(k)
+    if perso != (params.get("styles_perso") or {}):
+        params["styles_perso"] = perso
+        try:
+            params.enregistrer()
+        except AttributeError:
+            pass

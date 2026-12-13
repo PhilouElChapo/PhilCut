@@ -43,11 +43,12 @@ class MesStyles(unittest.TestCase):
         w = QWidget()
         w._test_mon_style = ("Valse de Vienne", "Viennese waltz, lush strings, 3/4, elegant")
         self.assertEqual(editer_style(w, params), ("Valse de Vienne", "Viennese waltz, lush strings, 3/4, elegant"))
-        self.assertIn("Valse de Vienne", params["styles_perso"])
+        e = S.trouver(params, "Valse de Vienne")              # 1.4.115 : rangé dans la bibliothèque
+        self.assertEqual(e["genre"], "style_musical")
         r = S.transposer("une musique à la manière de Valse de Vienne", "musique", params)
         self.assertIn("Viennese waltz", r["ajout"])
         S.oublier(params, "Valse de Vienne")
-        self.assertNotIn("Valse de Vienne", params["styles_perso"])
+        self.assertIsNone(S.trouver(params, "Valse de Vienne"))
 
     def test_dans_la_fenetre_des_styles(self):
         from app.dialogues_creatif import choisir_style
@@ -62,7 +63,8 @@ class MesStyles(unittest.TestCase):
             self.assertTrue(any(it.text(0) == "Mon groupe" for it in items))
         w._test_style = essai
         choisir_style(w, params, "musique")
-        self.assertEqual(params["styles_perso"]["Mon groupe"], "garage rock, fuzzy guitars")
+        self.assertEqual(S.description_biblio(S.trouver(params, "Mon groupe")), "garage rock, fuzzy guitars")
+        S.oublier(params, "Mon groupe")
 
 
 class ModeleMusique(unittest.TestCase):

@@ -670,7 +670,7 @@ class DialogueAtelierIA(QDialog):
                 if err or not r:
                     self.info.setText(_("✕ Style non transposé : {e}", e=str(err or _("réponse vide"))[:300]))
                     return
-                S.retenir(params, r)
+                S.retenir(params, r, fam)
                 self._maj_style()
                 self.info.setText(_("Style transposé et gardé dans vos styles : relisez la description, puis « Créer »."))
             except RuntimeError:
@@ -1389,7 +1389,7 @@ def enregistrer_copie(parent, chemin, params=None):
     return cible
 
 
-def editer_style(parent, params, fam="musique", nom="", description=""):
+def editer_style(parent, params, fam="musique", nom="", description="", ancien=""):
     """1.4.114 : créer ou modifier un de « Mes styles » : un nom, la description (en anglais de préférence : c'est elle que
     reçoit le moteur) ; « Proposer avec l'IA » l'écrit d'après le nom (IA locale gratuite, ou cloud sur votre clef). Renvoie
     (nom, description) ou None. Essais : parent._test_mon_style = (nom, description)."""
@@ -1399,7 +1399,7 @@ def editer_style(parent, params, fam="musique", nom="", description=""):
                                                                 "_test_mon_style", None)
     if essai:
         n, desc = essai
-        S.retenir(params, {n: desc})
+        _garder_style(params, fam, n, desc, ancien)
         return n, desc
     d = QDialog(parent)
     d.setWindowTitle(_("Mon style « à la manière de »"))
@@ -1457,8 +1457,18 @@ def editer_style(parent, params, fam="musique", nom="", description=""):
     n, desc = e_nom.text().strip(), " ".join(e_desc.toPlainText().split())
     if not n or not desc:
         return None
-    S.retenir(params, {n: desc})
+    _garder_style(params, fam, n, desc, ancien)
     return n, desc
+
+
+def _garder_style(params, fam, nom, desc, ancien=""):
+    """1.4.115 : dans la bibliothèque ; un style renommé garde sa fiche (ses morceaux écoutés)."""
+    from . import bibliotheque_creations as B, styles_ia as S
+    if ancien and S._net(ancien).strip() != S._net(nom).strip():
+        e = S.trouver(params, ancien)
+        if e:
+            B.renommer(params, e, nom)
+    S.retenir(params, {nom: desc}, fam)
 
 
 def choisir_style(parent, params, fam="video", bouton=None):
@@ -1488,6 +1498,8 @@ def choisir_style(parent, params, fam="video", bouton=None):
         if nom in vus:
             continue
         vus.add(nom)
+        if not S._de_la_famille(asp, asp_fam):          # 1.4.115 : un style visuel ne vient pas dans les musiques
+            continue
         desc = asp.get("voix", "") if fam == "voix" and "perso" not in asp else S._description(asp, asp_fam)
         if not desc:
             continue
@@ -1553,10 +1565,11 @@ def choisir_style(parent, params, fam="video", bouton=None):
     # 1.4.114 (Philippe, 13/12 01h25 : « comment je peux créer moi-même, je ne veux pas te demander à chaque fois ») : mes
     # styles, créés, modifiés ou retirés ici ; la description s'écrit soi-même ou l'IA la propose (sur votre clic)
     b_mien = QPushButton(_("+ Mon style…"))
-    b_mien.setToolTip(_("Un nom (un compositeur, un groupe, une ambiance à vous) et sa description ; il rejoint « Mes styles »"))
+    b_mien.setToolTip(_("Un nom (un compositeur, un groupe, une ambiance à vous) et sa description ; il rejoint « Mes styles », "
+                        "rangés dans votre bibliothèque (Style musical ou Style visuel)"))
 
-    def mon_style(nom_depart="", desc_depart=""):
-        r = editer_style(d, params, fam, nom_depart or cherche.text().strip(), desc_depart)
+    def mon_style(nom_depart="", desc_depart="", ancien=""):
+        r = editer_style(d, params, fam, nom_depart or cherche.text().strip(), desc_depart, ancien)
         if r:
             nom, desc = r
             it = QTreeWidgetItem([nom, desc])
@@ -1567,6 +1580,7 @@ def choisir_style(parent, params, fam="video", bouton=None):
             if genre.findData("perso") < 0:
                 genre.addItem(_("Mes styles"), "perso")
             filtrer()
+        return r
     b_mien.clicked.connect(lambda: mon_style())
     h.addWidget(b_mien)
     b_modif = QPushButton(_("Modifier"))
@@ -1583,12 +1597,13 @@ def choisir_style(parent, params, fam="video", bouton=None):
         if it is not None:
             idx = arbre.indexOfTopLevelItem(it)
             arbre.takeTopLevelItem(idx)
-            mon_style(it.text(0), it.text(1))
+            if not mon_style(it.text(0), it.text(1), it.text(0)):
+                arbre.insertTopLevelItem(idx, it)          # annulé : la ligne revient
 
     def retirer():
         it = courant_perso()
         if it is not None:
-            S.oublier(params, next((k for k in (params.get("styles_perso") or {}) if S._net(k) == S._net(it.text(0))), it.text(0)))
+            S.oublier(params, it.text(0))
             arbre.takeTopLevelItem(arbre.indexOfTopLevelItem(it))
             filtrer()
     b_modif.clicked.connect(modifier)

@@ -1136,6 +1136,48 @@ class DialogueMotion(QDialog):
         super().done(r)
 
 
+def demander_style_musique(parent, params):
+    """1.4.115 : le style de la musique sur mesure (facultatif). Renvoie le texte (vide = d'après l'animation seulement) ou
+    None si annulé. Essais : parent._test_style_musique."""
+    if hasattr(parent, "_test_style_musique"):
+        return parent._test_style_musique
+    from PySide6.QtWidgets import QLabel, QLineEdit
+    d = QDialog(parent)
+    d.setWindowTitle(_("Musique sur mesure"))
+    v = QVBoxLayout(d)
+    l = QLabel(_("L'ambiance, la durée et le tempo viennent de l'animation. Un style en plus ? (facultatif)"))
+    l.setWordWrap(True)
+    v.addWidget(l)
+    h = QHBoxLayout()
+    e = QLineEdit()
+    e.setPlaceholderText(_("ex. : à la manière d'AC/DC, Valse de Vienne, jazz manouche"))
+    h.addWidget(e, 1)
+    b = QPushButton(_("Mes styles…"))
+
+    def styles():
+        from .dialogues_creatif import choisir_style
+        n = choisir_style(d, params, "musique")
+        if n:
+            e.setText(n)
+    b.clicked.connect(styles)
+    h.addWidget(b)
+    v.addLayout(h)
+    a = QLabel(_("Le moteur ne reçoit que la description du style, jamais un nom ni une voix. Un nom inconnu est décrit par l'IA "
+                 "de ce poste et gardé dans « Mes styles »."))
+    a.setWordWrap(True)
+    a.setStyleSheet("color:gray")
+    v.addWidget(a)
+    bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+    boutons_fr(bb)
+    bb.button(QDialogButtonBox.Ok).setText(_("Créer (sur ce poste, gratuit)"))
+    bb.accepted.connect(d.accept)
+    bb.rejected.connect(d.reject)
+    v.addWidget(bb)
+    if d.exec() != QDialog.Accepted:
+        return None
+    return e.text().strip()
+
+
 class ResultatAnimation(QDialog):
     """L'animation fabriquée : on la regarde avant de la poser (au-dessus du film, ou insérée à la ligne rouge)."""
 
@@ -1161,6 +1203,18 @@ class ResultatAnimation(QDialog):
         hm.addWidget(self.l_musique, 1)
         hm.addWidget(bm)
         v.addLayout(hm)
+        # 1.4.115 (Philippe, 13/12 10h07 : « la générer en fonction de ce que tu as vu pour faire quelque chose de raccord … jouée
+        # à la manière d'AC/DC par exemple ») : créée sur ce poste d'après l'animation (ambiance, durée, tempo calé sur les plans)
+        hm2 = QHBoxLayout()
+        self.b_sur_mesure = QPushButton(_("✨ Créer la musique sur mesure d'après l'animation…"))
+        self.b_sur_mesure.setToolTip(_("Ambiance d'après ce que montre l'animation, à sa durée, tempo calé sur les changements de "
+                                       "plan ; un style au choix (« à la manière de … ») ; IA musique de ce poste, gratuit"))
+        self.b_sur_mesure.clicked.connect(self.musique_sur_mesure)
+        self.l_sur_mesure = QLabel("")
+        self.l_sur_mesure.setWordWrap(True)
+        hm2.addWidget(self.b_sur_mesure)
+        hm2.addWidget(self.l_sur_mesure, 1)
+        v.addLayout(hm2)
         h = QHBoxLayout()
         b1 = QPushButton(_("Poser au-dessus du film (ligne rouge)"))
         b1.setToolTip(_("Sur une piste vidéo libre, sans couper ni décaler le film (idéal en transparent)"))
@@ -1236,6 +1290,39 @@ class ResultatAnimation(QDialog):
             self.l_musique.setText(os.path.basename(ch))
             self.avec_musique.setChecked(True)
         return ch
+
+    def musique_sur_mesure(self, style=None):
+        """Demande le style (facultatif), puis crée la musique sur ce poste ; elle devient la musique de fond du fichier gardé."""
+        from . import musique_animation as MA, packs_ia as P
+        params = self.ed.params
+        if not P.modele_actif("musique", params):
+            self.l_sur_mesure.setText(_("Aucune IA musique sur ce poste : Préférences › IA locale › « Musique de qualité »."))
+            return None
+        if style is None:
+            style = demander_style_musique(self, params)
+            if style is None:
+                return None
+        anim, video = self.anim, self.chemin
+        t = Tache(lambda tache: MA.creer(anim, video, style, params, tache.avancer, tache.arret_demande), _("Musique sur mesure"))
+        self._tache_musique = t
+        self.b_sur_mesure.setEnabled(False)
+        self.l_sur_mesure.setText(_("Création sur ce poste…"))
+        t.progression.connect(lambda f, tx="": self.l_sur_mesure.setText(f"{tx or ''} {int(f * 100)} %"), Qt.QueuedConnection)
+
+        def fini(r, err):
+            try:
+                self.b_sur_mesure.setEnabled(True)
+                if err or not r:
+                    self.l_sur_mesure.setText("✕ " + texte_erreur(err)[:200] if err else _("Pas de musique produite."))
+                    return
+                self.choisir_musique(r["chemin"])
+                self.l_sur_mesure.setText(_("✓ Créée : {d} s, {b} bpm calé sur {n} changement(s) de plan. Ecoutez-la, ou recommencez.",
+                                            d=int(r["duree"]), b=r["bpm"], n=len(r["coupures"])))
+            except RuntimeError:
+                pass
+        t.fini.connect(fini, Qt.QueuedConnection)
+        t.start()
+        return t
 
     def chemin_avec_sons(self):
         """1.4.110 : le fichier avec ses bruitages mêlés dedans (gardé dans les médias ou la bibliothèque, il les emporte)."""

@@ -466,6 +466,92 @@ def analyser(chemin, params=None, progression=None, arret=lambda: False, ecouter
     return res
 
 
+# ------------------------------------------------------------------ un style fait de plusieurs morceaux (1.4.115)
+# Philippe (13/12 10h07) : « pour trouver le vrai style il faut plusieurs fichiers … cela permet de faire le style pour un
+# type de compo ». Les points communs (présents dans la moitié des morceaux au moins) et les plages (tempo de … à …) ; un
+# écart trop grand est signalé (une ballade et un rock ne font pas un style).
+def _morceau_de(r, chemin=""):
+    """Ce qui est gardé d'une analyse dans un style : jamais les paroles ni le son, seulement le style."""
+    out = {k: r[k] for k in ("caption_en", "resume", "bpm", "tonalite", "mesure") if r.get(k) not in (None, "")}
+    out["fichier"] = r.get("fichier") or os.path.basename(chemin or "")
+    if chemin:
+        out["chemin"] = chemin
+    return out
+
+
+def _termes(cap):
+    return [t.strip().lower() for t in re.split(r"[,;]", cap or "") if t.strip()]
+
+
+def fusionner(morceaux):
+    """[analyses] → {"caption_en", "resume", "bpm", "bpm_min", "bpm_max", "tonalite", "mesure", "ecart", "n"}."""
+    from collections import Counter
+    ms = [m for m in (morceaux or []) if m.get("caption_en") or m.get("bpm")]
+    n = len(ms)
+    if not n:
+        return {}
+    if n == 1:
+        m = dict(ms[0])
+        m.update(n=1, ecart="", bpm_min=m.get("bpm") or 0, bpm_max=m.get("bpm") or 0)
+        return m
+    seuil = (n + 1) // 2                                   # la moitié au moins
+    compte = Counter(t for m in ms for t in dict.fromkeys(_termes(m.get("caption_en"))))
+    communs = [t for t, c in compte.most_common() if c >= seuil]
+    bpms = sorted(int(m["bpm"]) for m in ms if m.get("bpm"))
+    bpm = bpms[len(bpms) // 2] if bpms else 0
+    tons = Counter(m.get("tonalite") for m in ms if m.get("tonalite"))
+    mineur = sum(1 for m in ms if "minor" in str(m.get("tonalite") or ""))
+    ton = tons.most_common(1)[0][0] if tons else ""
+    mes = Counter(m.get("mesure") for m in ms if m.get("mesure"))
+    mesure = mes.most_common(1)[0][0] if mes else ""
+    en = list(communs)
+    if bpms and bpms[-1] - bpms[0] >= 8:
+        en.append(f"tempo around {bpms[0]}-{bpms[-1]} bpm")
+    fr_communs = Counter(t.strip() for m in ms for t in dict.fromkeys((m.get("resume") or "").split(" ; "))
+                         if t.strip() and not re.match(r"^(tempo|tonalit|mesure)", t.strip(), re.I))
+    fr = [_("{n} morceaux écoutés", n=n)]
+    if bpms:
+        fr.append(_("tempo {a} à {b} (le plus souvent {m})", a=bpms[0], b=bpms[-1], m=bpm) if bpms[-1] != bpms[0] else
+                  _("tempo {b} battements par minute", b=bpm))
+    if ton:
+        fr.append(_("tonalité la plus fréquente : {t}", t=tonalite_fr(ton)) + (" " + _("(mineur dans {k} sur {n})", k=mineur, n=n)
+                                                                               if 0 < mineur < n else ""))
+    if mesure:
+        fr.append(_("mesure {m}", m=mesure))
+    fr += [t for t, c in fr_communs.most_common() if c >= seuil]
+    # écart : tempos très éloignés, ou peu de points communs entre les morceaux
+    ecart = ""
+    tous = [set(_termes(m.get("caption_en"))) for m in ms]
+    moyen = sum(len(x) for x in tous) / n if n else 0
+    if bpms and bpms[-1] - bpms[0] > 45:
+        ecart = _("Les tempos vont de {a} à {b} : ces morceaux ne sont peut-être pas du même type. Un style par type de compo "
+                  "(ballades, rock…) sera plus juste.", a=bpms[0], b=bpms[-1])
+    elif moyen >= 4 and len(communs) < max(2, moyen * 0.25):
+        ecart = _("Ces morceaux ont peu de points communs : le style risque d'être flou. Un style par type de compo sera plus juste.")
+    return {"caption_en": _propre(", ".join(en))[:900], "resume": " ; ".join(fr), "bpm": bpm, "bpm_min": bpms[0] if bpms else 0,
+            "bpm_max": bpms[-1] if bpms else 0, "tonalite": ton, "mesure": mesure, "ecart": ecart, "n": n}
+
+
+CONSIGNE_STYLE = """Several songs by the same composer were analysed. Write ONE music style description in English for an AI music
+generator: genre, era, instrumentation, tempo range, mood, harmony, production. Keep only what the songs share. 25 to 45 words,
+comma-separated, no names, no song titles, no lyrics. Answer only with the description.
+Common points measured: {communs}
+Each song: {chacun}"""
+
+
+def rediger_style(fusion, morceaux, params=None):
+    """L'IA de ce poste rédige la description d'après les points communs ; rien ne sort. Renvoie le texte, ou "" ."""
+    from . import ia_locale
+    modele = ia_locale.modele_actif(params)
+    if not modele:
+        return ""
+    chacun = " | ".join(f"{m.get('bpm', '?')} bpm, {m.get('tonalite', '')}, {m.get('caption_en', '')[:200]}" for m in morceaux[:8])
+    r = ia_locale.generer(modele, CONSIGNE_STYLE.format(communs=fusion.get("caption_en", ""), chacun=chacun), [],
+                          systeme="You describe musical styles without naming anyone.", params=params)
+    t = _propre(re.sub(r"[\"\n]+", " ", r if isinstance(r, str) else str(r or "")))
+    t = re.sub(r"\b(by|from|like|inspired by)\s+[A-Z][\w'\-]+(\s+[A-Z][\w'\-]+)*", "", t)
+    return t[:600] if len(t.split()) >= 6 else ""
+
 # ------------------------------------------------------------------ passage, voix d'un morceau (0.9.63)
 def extraire_passage(chemin, debut, fin, sortie=None):
     """Le passage choisi d'un morceau (WAV), pour s'en inspirer ou en décrire la voix ; la déclaration de droits suit.

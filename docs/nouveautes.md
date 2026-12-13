@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.114 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.115 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.115 (styles de plusieurs morceaux, musique sur mesure de l'animation)
+- Un seul rangement des styles : « Mes styles » sont ceux de la bibliotheque (Style musical, Style visuel) ; ils apparaissent dans « a la maniere de ».
+- Un style musical se fait avec plusieurs de vos morceaux : « Ajouter un morceau », points communs (instruments, tempo de ... a ..., tonalite), description redigee par l'IA du poste et relue par vous (« Pour le moteur ») ; un ecart trop grand est signale ; « Retirer ce morceau du style ».
+- Animation : « Creer la musique sur mesure d'apres l'animation » : ambiance d'apres ce qu'elle montre, a sa duree, tempo cale sur les changements de plan, style au choix (« a la maniere d'AC/DC ») ; gratuit, sur ce poste.
 
 ### 1.4.114 (sonoriser d'apres les images, mes styles, modele de musique)
 - Montage > Son > Sonoriser le film d'apres les images : musique de fond, ambiance par scene et bruitages d'un coup ; vous ecoutez et decochez avant de poser.

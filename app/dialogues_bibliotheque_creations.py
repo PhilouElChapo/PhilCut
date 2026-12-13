@@ -389,6 +389,39 @@ class DialogueBibliothequeCreations(QDialog):
         if e["genre"] == "style_musical" and (d.get("inspiration") or {}).get("resume"):
             self.v_detail.addWidget(aide(_("Entendu : {r}", r=d["inspiration"]["resume"])))
         if e["genre"] == "style_musical":
+            # 1.4.115 (Philippe, 13/12 10h07 : « il faut plusieurs fichiers pour trouver le vrai style … le style pour un type
+            # de compo ») : les morceaux écoutés (on en ajoute, on en retire), les points communs, et ce que reçoit le moteur
+            ms = morceaux_du_style(e)
+            if ms:
+                self.v_detail.addWidget(QLabel(_("Morceaux écoutés ({n}) :", n=len(ms))))
+                lm = QListWidget()
+                lm.setMaximumHeight(96)
+                for m in ms:
+                    it = QListWidgetItem(f"{m.get('fichier') or '?'} — {m.get('bpm', '?')} bpm, {m.get('tonalite', '')}")
+                    it.setData(Qt.UserRole, m)
+                    lm.addItem(it)
+                self.extra["morceaux"] = lm
+                self.v_detail.addWidget(lm)
+                br = QPushButton(_("Retirer ce morceau du style"))
+                br.clicked.connect(self.retirer_morceau)
+                hr = QHBoxLayout()
+                hr.addWidget(br)
+                hr.addStretch(1)
+                self.v_detail.addLayout(hr)
+            ecart = (d.get("inspiration") or {}).get("ecart")
+            if ecart:
+                l_e = aide("⚠ " + ecart)
+                l_e.setStyleSheet("color:#b26a00")
+                self.v_detail.addWidget(l_e)
+            le = QLineEdit((d.get("inspiration") or {}).get("caption_en") or "")
+            le.setPlaceholderText(_("ex. : hard rock, crunchy riffs, steady drums, 120-130 bpm"))
+            le.setToolTip(_("La description que reçoit le moteur de musique (en anglais, sans nom) : relisez et corrigez si besoin"))
+            self.extra["caption_en"] = le
+            hc = QHBoxLayout()
+            hc.addWidget(QLabel(_("Pour le moteur :")))
+            hc.addWidget(le, 1)
+            self.v_detail.addLayout(hc)
+        if e["genre"] == "style_musical":
             # 1.4.69 (Philippe, 08/12 : « rajouter des instruments ou en enlever… quand et où vais-je l'utiliser ») : des
             # instruments en plus ou en moins, gardés avec le style ; et la réponse à « où sert-il ? »
             from PySide6.QtWidgets import QFormLayout
@@ -465,7 +498,9 @@ class DialogueBibliothequeCreations(QDialog):
             b.setMenu(m)
             h.addWidget(b)
         if e["genre"] == "style_musical":
-            b = QPushButton(_("Ecouter un morceau (sur ce poste)…"))
+            b = QPushButton(_("Ajouter un morceau (sur ce poste)…") if morceaux_du_style(e) else _("Ecouter un morceau (sur ce poste)…"))
+            b.setToolTip(_("Chaque morceau écouté précise le style : PhilCut garde les points communs (instruments, tempo de … à …, "
+                           "tonalité). Mettez des morceaux du même type de compo"))
             b.clicked.connect(lambda: self.style_depuis_morceau())
             h.addWidget(b)
             b = QPushButton(_("Chercher en ligne…"))
@@ -534,6 +569,10 @@ class DialogueBibliothequeCreations(QDialog):
         for cle in ("instruments", "sans"):          # 1.4.69 : style musical
             if cle in self.extra:
                 d[cle] = self.extra[cle].text().strip()
+        if "caption_en" in self.extra:               # 1.4.115 : ce que reçoit le moteur, relu par vous
+            insp = dict(d.get("inspiration") or {})
+            insp["caption_en"] = " ".join(self.extra["caption_en"].text().split())
+            d["inspiration"] = insp
         if "role" in self.extra:
             d["role"] = self.extra["role"].currentData()
         if "accord" in self.extra:
@@ -1327,22 +1366,71 @@ class DialogueBibliothequeCreations(QDialog):
             return
         params = self.params
 
+        avant = morceaux_du_style(self.courante) if self.courante else []
+
         def travail(t):
-            r = MI.analyser(MI.extraire_passage(ch, *passage), params, t.avancer, t.arret_demande)
-            out = {k: r[k] for k in ("caption_en", "resume", "bpm", "tonalite", "mesure") if k in r}
-            out["chemin"] = ch                      # 1.4.69 : le morceau d'origine, pour en rester proche plus tard
-            return out
+            r = MI.analyser(MI.extraire_passage(ch, *passage), params, lambda f, tx="": t.avancer(0.85 * f, tx), t.arret_demande)
+            r["fichier"] = os.path.basename(ch)
+            ms = [m for m in avant if m.get("chemin") != ch] + [MI._morceau_de(r, ch)]
+            return calculer_style(ms, params, t)
 
         def fin(r):
-            if not self.desc.texte():
-                self.desc.mettre(r.get("resume", ""))
-            self.enregistrer(None, {"inspiration": r})
+            if not self.desc.texte() or len(r["morceaux"]) > 1:
+                self.desc.mettre(r["inspiration"].get("resume", ""))
+            self.enregistrer(None, r)
+            if r["inspiration"].get("ecart"):
+                self.etat.setText("⚠ " + r["inspiration"]["ecart"])
         self._lancer(travail, _("Ecoute du morceau sur ce poste"), fin)
+
+    def retirer_morceau(self):
+        lm = self.extra.get("morceaux")
+        if lm is None or lm.currentRow() < 0:
+            self.etat.setText(_("Choisissez d'abord le morceau dans la liste."))
+            return
+        ms = [lm.item(i).data(Qt.UserRole) for i in range(lm.count()) if i != lm.currentRow()]
+        r = calculer_style(ms, None, None)               # sans IA : le calcul des points communs suffit pour retirer
+        self.desc.mettre(r["inspiration"].get("resume", ""))
+        self.extra.pop("caption_en", None)
+        self.enregistrer(None, r)
 
     def done(self, r):
         if garder_calcul(self, self._en_calcul()):
             return
         super().done(r)
+
+
+# ------------------------------------------------------------------ style fait de plusieurs morceaux (1.4.115)
+def morceaux_du_style(e):
+    """Les morceaux écoutés d'un style ; un style d'avant 1.4.115 (un seul morceau) en compte un."""
+    d = (e or {}).get("donnees") or {}
+    if d.get("morceaux"):
+        return list(d["morceaux"])
+    insp = d.get("inspiration") or {}
+    if insp.get("caption_en") and insp.get("bpm"):
+        m = {k: insp[k] for k in ("caption_en", "resume", "bpm", "tonalite", "mesure", "chemin") if insp.get(k)}
+        m["fichier"] = insp.get("fichier") or os.path.basename(insp.get("chemin") or "") or e.get("nom", "")
+        return [m]
+    return []
+
+
+def calculer_style(ms, params=None, tache=None):
+    """Morceaux → {"morceaux", "inspiration"} : les points communs ; à partir de deux morceaux, l'IA de ce poste en rédige
+    la description (si elle est installée ; sinon le calcul reste). Un seul morceau : son chemin, pour en rester proche."""
+    from . import musique_ia as MI
+    insp = MI.fusionner(ms)
+    if len(ms) == 1 and ms[0].get("chemin"):
+        insp["chemin"] = ms[0]["chemin"]
+    if len(ms) > 1 and params is not None:
+        if tache is not None:
+            tache.avancer(0.9, _("L'IA de ce poste rédige le style d'après les points communs"))
+        try:
+            t = MI.rediger_style(insp, ms, params)
+        except Exception:      # noqa: BLE001 : sans IA locale, les points communs calculés suffisent
+            t = ""
+        if t:
+            insp["caption_calcul"], insp["caption_en"] = insp.get("caption_en", ""), t
+    insp.pop("n", None)
+    return {"morceaux": ms, "inspiration": insp}
 
 
 # ------------------------------------------------------------------ pour les autres fenêtres (Séquence IA, clip, Fabrique musique)
