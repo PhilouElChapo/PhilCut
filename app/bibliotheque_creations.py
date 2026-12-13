@@ -173,7 +173,10 @@ def renommer(params, e, nom):
 
 
 def retirer(params, e):
-    """Rien n'est effacé : l'entrée part dans _corbeille (elle se remet à la main si besoin)."""
+    """Rien n'est effacé : l'entrée part dans _corbeille (elle se remet à la main si besoin).
+    1.4.125 (Philippe, 13/12 22h07 : « Retirer ne fonctionne plus ») : sous Windows, un dossier dont un fichier est encore
+    ouvert (un son qu'on vient d'écouter) ne se déplace pas ; on copie alors dans la corbeille et on retire la fiche
+    (fiche.json renommée), les fichiers encore ouverts partent au prochain lancement. Une erreur n'est jamais muette."""
     src = _dossier_entree(params, e["genre"], e["id"])
     if not os.path.isdir(src):
         return False
@@ -181,8 +184,41 @@ def retirer(params, e):
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     if os.path.exists(dst):
         shutil.rmtree(dst, ignore_errors=True)
-    shutil.move(src, dst)
+    try:
+        shutil.move(src, dst)
+        return True
+    except OSError:
+        pass
+    shutil.copytree(src, dst, dirs_exist_ok=True)
+    fiche = os.path.join(src, "fiche.json")
+    if os.path.exists(fiche):
+        os.replace(fiche, fiche + ".retiree")              # n'apparaît plus dans la bibliothèque
+    shutil.rmtree(src, ignore_errors=True)               # ce qui est libre part tout de suite, le reste au prochain lancement
     return True
+
+
+def retirer_fichier(params, e, role):
+    """1.4.125 (Philippe, 13/12 22h07 : « reprendre proprement la fiche en supprimant des informations ») : un fichier de la
+    fiche part dans la corbeille de la bibliothèque ; la fiche reste. Renvoie l'entrée à jour."""
+    d = _dossier_entree(params, e["genre"], e["id"])
+    fiche = lire(params, e["genre"], e["id"]) or e
+    gardes = dict(fiche.get("_fichiers") or {})
+    nom = gardes.pop(role, None)
+    if nom:
+        src = os.path.join(d, nom)
+        dst = os.path.join(dossier(params), "_corbeille", "_fichiers", e["genre"], e["id"])
+        os.makedirs(dst, exist_ok=True)
+        for f in (src, src + ".droits.json"):
+            if os.path.exists(f):
+                try:
+                    shutil.move(f, os.path.join(dst, os.path.basename(f)))
+                except OSError:
+                    shutil.copy2(f, os.path.join(dst, os.path.basename(f)))
+    brut = {k: v for k, v in fiche.items() if k not in ("dossier", "fichiers")}
+    brut["_fichiers"] = gardes
+    brut["modifie"] = time.strftime("%Y-%m-%d %H:%M")
+    _ecrire(brut, d)
+    return _complet(brut, d)
 
 
 def apercu(e):

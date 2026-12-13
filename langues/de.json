@@ -12381,5 +12381,12 @@
  "✓ Animée sur le film de {a} s à {b} s, au-dessus du film ; Ctrl+Z pour revenir.": "✓ Auf dem Film animiert von {a} s bis {b} s, über dem Film; Strg+Z zum Rückgängigmachen.",
  "✓ Garder ce plan": "✓ Diese Einstellung behalten",
  "✓ Plan {n} gardé.": "✓ Einstellung {n} behalten.",
- "✓ Tous les plans sont gardés : « Poser le clip sous la chanson ».": "✓ Alle Einstellungen sind behalten: „Clip unter das Lied legen“."
+ "✓ Tous les plans sont gardés : « Poser le clip sous la chanson ».": "✓ Alle Einstellungen sind behalten: „Clip unter das Lied legen“.",
+ "Le fichier choisi part dans la corbeille de la bibliothèque ; la fiche reste.": "Die gewählte Datei kommt in den Papierkorb der Bibliothek; die Karte bleibt.",
+ "Retirer un fichier": "Eine Datei entfernen",
+ "Retirer un fichier ▾": "Eine Datei entfernen ▾",
+ "Retirer « {f} » de cette fiche ? Il va dans la corbeille de la bibliothèque.": "„{f}“ von dieser Karte entfernen? Sie kommt in den Papierkorb der Bibliothek.",
+ "« {f} » retiré de la fiche.": "„{f}“ von der Karte entfernt.",
+ "« {n} » est dans la corbeille de la bibliothèque.": "„{n}“ ist im Papierkorb der Bibliothek.",
+ "✕ « {n} » n'a pas pu être retiré : {e}": "✕ „{n}“ konnte nicht entfernt werden: {e}"
 }

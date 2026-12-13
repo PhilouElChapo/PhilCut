@@ -12381,5 +12381,12 @@
  "✓ Animée sur le film de {a} s à {b} s, au-dessus du film ; Ctrl+Z pour revenir.": "✓ Animata sul film da {a} s a {b} s, sopra il film; Ctrl+Z per tornare.",
  "✓ Garder ce plan": "✓ Tenere questa inquadratura",
  "✓ Plan {n} gardé.": "✓ Inquadratura {n} tenuta.",
- "✓ Tous les plans sont gardés : « Poser le clip sous la chanson ».": "✓ Tutte le inquadrature sono tenute: «Posare il clip sotto la canzone»."
+ "✓ Tous les plans sont gardés : « Poser le clip sous la chanson ».": "✓ Tutte le inquadrature sono tenute: «Posare il clip sotto la canzone».",
+ "Le fichier choisi part dans la corbeille de la bibliothèque ; la fiche reste.": "Il file scelto va nel cestino della libreria; la scheda resta.",
+ "Retirer un fichier": "Togliere un file",
+ "Retirer un fichier ▾": "Togliere un file ▾",
+ "Retirer « {f} » de cette fiche ? Il va dans la corbeille de la bibliothèque.": "Togliere «{f}» da questa scheda? Va nel cestino della libreria.",
+ "« {f} » retiré de la fiche.": "«{f}» tolto dalla scheda.",
+ "« {n} » est dans la corbeille de la bibliothèque.": "«{n}» è nel cestino della libreria.",
+ "✕ « {n} » n'a pas pu être retiré : {e}": "✕ «{n}» non ha potuto essere tolto: {e}"
 }

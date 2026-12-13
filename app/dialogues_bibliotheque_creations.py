@@ -439,7 +439,17 @@ class DialogueBibliothequeCreations(QDialog):
                                            "proche.")))
         fich = e.get("fichiers") or {}
         if fich:
-            self.v_detail.addWidget(aide(_("Fichiers : {l}", l=", ".join(sorted(os.path.basename(x) for x in fich.values())))))
+            hf = QHBoxLayout()
+            hf.addWidget(aide(_("Fichiers : {l}", l=", ".join(sorted(os.path.basename(x) for x in fich.values())))), 1)
+            # 1.4.125 (Philippe : « comment reprendre proprement la fiche en supprimant des informations ») : retirer un fichier
+            bf = QPushButton(_("Retirer un fichier ▾"))
+            bf.setToolTip(_("Le fichier choisi part dans la corbeille de la bibliothèque ; la fiche reste."))
+            mf = QMenu(bf)
+            for role, ch in sorted(fich.items()):
+                mf.addAction(os.path.basename(ch), lambda r=role: self.retirer_fichier(r))
+            bf.setMenu(mf)
+            hf.addWidget(bf)
+            self.v_detail.addLayout(hf)
         h = QHBoxLayout()
         b = QPushButton(_("Enregistrer"))
         b.setStyleSheet("font-weight:600")
@@ -630,9 +640,37 @@ class DialogueBibliothequeCreations(QDialog):
                 self, _("Retirer"), _("Retirer « {n} » de la bibliothèque ? Il reste dans la corbeille de la bibliothèque.", n=e["nom"])) \
                 != QMessageBox.Yes:
             return
-        B.retirer(self.params, e)
+        self._lacher_son()                             # 1.4.125 : le son écouté ne doit plus tenir son fichier ouvert
+        try:
+            B.retirer(self.params, e)
+        except OSError as err:
+            self.etat.setText(_("✕ « {n} » n'a pas pu être retiré : {e}", n=e["nom"], e=texte_erreur(err)[:200]))
+            return
         self.courante = None
         self.remplir()
+        self.etat.setText(_("« {n} » est dans la corbeille de la bibliothèque.", n=e["nom"]))
+
+    def _lacher_son(self):
+        from PySide6.QtCore import QUrl
+        if getattr(self, "_lecteur", None) is not None:
+            self._lecteur.stop()
+            self._lecteur.setSource(QUrl())
+
+    def retirer_fichier(self, role):
+        """1.4.125 : un fichier de la fiche part dans la corbeille ; la fiche reste."""
+        e = self.courante
+        if e is None or role not in (e.get("fichiers") or {}):
+            return None
+        nom = os.path.basename(e["fichiers"][role])
+        if getattr(self, "_test_oui", None) is None and QMessageBox.question(
+                self, _("Retirer un fichier"), _("Retirer « {f} » de cette fiche ? Il va dans la corbeille de la bibliothèque.",
+                                                 f=nom)) != QMessageBox.Yes:
+            return None
+        self._lacher_son()
+        neuve = B.retirer_fichier(self.params, e, role)
+        self.remplir(neuve["id"])
+        self.etat.setText(_("« {f} » retiré de la fiche.", f=nom))
+        return neuve
 
     # ------------------------------------------------------------------ photos, tenues, planches (0.9.88)
     @staticmethod

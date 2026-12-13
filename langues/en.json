@@ -12390,5 +12390,12 @@
  "✓ Animée sur le film de {a} s à {b} s, au-dessus du film ; Ctrl+Z pour revenir.": "✓ Animated on the film from {a} s to {b} s, above the film; Ctrl+Z to undo.",
  "✓ Garder ce plan": "✓ Keep this shot",
  "✓ Plan {n} gardé.": "✓ Shot {n} kept.",
- "✓ Tous les plans sont gardés : « Poser le clip sous la chanson ».": "✓ All shots are kept: “Place the clip under the song”."
+ "✓ Tous les plans sont gardés : « Poser le clip sous la chanson ».": "✓ All shots are kept: “Place the clip under the song”.",
+ "Le fichier choisi part dans la corbeille de la bibliothèque ; la fiche reste.": "The chosen file goes to the library bin; the sheet stays.",
+ "Retirer un fichier": "Remove a file",
+ "Retirer un fichier ▾": "Remove a file ▾",
+ "Retirer « {f} » de cette fiche ? Il va dans la corbeille de la bibliothèque.": "Remove “{f}” from this sheet? It goes to the library bin.",
+ "« {f} » retiré de la fiche.": "“{f}” removed from the sheet.",
+ "« {n} » est dans la corbeille de la bibliothèque.": "“{n}” is in the library bin.",
+ "✕ « {n} » n'a pas pu être retiré : {e}": "✕ “{n}” could not be removed: {e}"
 }
