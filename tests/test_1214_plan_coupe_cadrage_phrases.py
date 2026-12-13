@@ -111,5 +111,29 @@ class BruitagesDansLeFilm(unittest.TestCase):
         self.assertEqual(ra.chemin_avec_sons(), r)
 
 
+class StylesGraphiques(unittest.TestCase):
+    def test_logo_saul_bass(self):
+        from app import styles_ia as S
+        tr = S.transposer("logo d'une compagnie aérienne, à la manière de Saul Bass", "logo", {})
+        self.assertIn("cut-paper", tr["ajout"])
+        self.assertNotIn("Saul", tr["ajout"])
+        self.assertEqual(S.genre("bauhaus"), "graphisme")
+
+    def test_liste_logo(self):
+        from app.dialogues_creatif import choisir_style
+        from PySide6.QtWidgets import QWidget
+        w = QWidget()
+        vu = {}
+
+        def essai(d):
+            items = [d._arbre.topLevelItem(i).text(0) for i in range(d._arbre.topLevelItemCount())]
+            vu["items"] = items
+        w._test_style = essai
+        choisir_style(w, {}, "logo")
+        self.assertIn("Saul Bass", vu["items"])
+        self.assertNotIn("Debussy", vu["items"])
+        self.assertNotIn("Tim Burton", vu["items"])
+
+
 if __name__ == "__main__":
     unittest.main()

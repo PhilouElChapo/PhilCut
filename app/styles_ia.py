@@ -169,7 +169,26 @@ _R = [
     (["tontons flingueurs"], {"image": "1960s French black and white crime comedy, smoky kitchens", "jeu": "gangsters in suits trading sharp witty insults"}),
     (["grande vadrouille"], {"image": "1960s French wartime comedy, countryside chases, bright colors"}),
     (["film noir"], {"image": "1940s film noir, high contrast black and white, rain, venetian blind shadows"}),
+    # 1.4.118 (Philippe, 13/12 20h55) : styles graphiques pour logos, intros, miniatures (une manière de dessiner, jamais une marque)
+    (["saul bass"], {"graphisme": "mid-century cut-paper graphic style, bold flat silhouettes, two or three colors, jagged hand-cut edges, strong negative space"}),
+    (["bauhaus"], {"graphisme": "Bauhaus graphic design, primary colors, circles squares and triangles, geometric sans-serif lettering, strict grid"}),
+    (["art deco", "art déco"], {"graphisme": "Art Deco emblem, symmetrical geometric ornaments, sunburst rays, gold and black, elegant tall lettering"}),
+    (["style suisse", "swiss style"], {"graphisme": "Swiss international typographic style, clean grid, bold sans-serif, flat color blocks, lots of white space"}),
+    (["art nouveau", "mucha"], {"graphisme": "Art Nouveau poster style, flowing organic lines, floral frames, ornate curved lettering, soft muted colors"}),
+    (["memphis", "style memphis"], {"graphisme": "1980s Memphis design, playful squiggles and confetti shapes, bright pastel and neon colors, bold black outlines"}),
+    (["pop art"], {"graphisme": "pop art print, halftone dots, bold black outlines, flat saturated primary colors, comic punch"}),
+    (["constructivisme", "constructivisme russe", "constructivism"], {"graphisme": "Russian constructivist poster, diagonal composition, red black and cream, bold geometric blocks, heavy sans-serif"}),
+    (["écusson américain", "ecusson americain", "americana"], {"graphisme": "vintage Americana patch, arched lettering, stars and banners, distressed print texture, limited retro palette"}),
+    (["minimalisme japonais"], {"graphisme": "Japanese minimalist logo, single bold brush stroke or simple geometric mark, red and black on off-white, calm balance"}),
+    (["paul rand"], {"graphisme": "playful modernist corporate logo, simple geometric shapes, witty visual pun, few flat colors"}),
+    (["vignelli", "massimo vignelli"], {"graphisme": "rigorous modernist identity, Helvetica-like sans-serif, black white and one accent color, strict grid"}),
+    (["flat design"], {"graphisme": "flat vector design, simple shapes, no gradients, long subtle shadow, friendly bright colors"}),
+    (["line art", "trait fin"], {"graphisme": "monoline line art logo, single continuous thin stroke, minimal, one color on plain background"}),
 ]
+GRAPHISME = ("saul bass", "bauhaus", "art deco", "art déco", "style suisse", "swiss style", "art nouveau", "mucha", "memphis",
+             "style memphis", "pop art", "constructivisme", "constructivisme russe", "constructivism", "écusson américain",
+             "ecusson americain", "americana", "minimalisme japonais", "paul rand", "vignelli", "massimo vignelli", "flat design",
+             "line art", "trait fin")
 
 REFERENCES = {}
 AVEC_LIEN = set()          # noms courants ailleurs (« une jarre », « queen », « cash ») : reconnus seulement après « comme », « à la manière de »…
@@ -183,7 +202,8 @@ for noms, d in _R:
 # mots qui annoncent un style : ils partent avec le nom
 LIENS = (r"(?:(?:dans\s+le\s+)?style\s+(?:de\s+|d'|du\s+)?|à\s+la\s+manière\s+(?:de\s+|d'|du\s+|des\s+)|façon\s+|comme\s+(?:dans\s+)?|"
          r"à\s+la\s+|(?:(?:dans|avec)\s+(?:un|le)\s+)?look\s+(?:de\s+|d'|du\s+)?|genre\s+|inspiré\s+(?:de\s+|d'|du\s+|par\s+))")
-_ASPECTS = {"musique": ("voix", "musique"), "image": ("image", "jeu"), "logo": ("image", "jeu"), "video": ("image", "jeu")}
+_ASPECTS = {"musique": ("voix", "musique"), "image": ("image", "jeu", "graphisme"), "logo": ("graphisme", "image"),
+            "video": ("image", "jeu", "graphisme")}
 _VOIX = re.compile(r"chant|voix|vocal|sing|interpr", re.I)
 _ORCH = re.compile(r"musique|orchestr|arrange|instrument|style\s+musical|accompagn", re.I)
 
@@ -196,7 +216,7 @@ def _net(t):
 GENRES = {"chanson": _("Chanson française"), "classique": _("Classique"), "cinema": _("Cinéma : acteurs, films (image, vidéo)"),
           "electro": _("Electro"), "film": _("Musiques de film, de série, de jeu"), "folk_country": _("Folk, country"),
           "jazz_soul": _("Jazz, soul, funk, blues"), "monde": _("Musiques du monde"), "pop": _("Pop"), "rap": _("Rap"),
-          "rock_metal": _("Rock, metal, punk"), "chant": _("Chanteurs d'hier")}
+          "rock_metal": _("Rock, metal, punk"), "chant": _("Chanteurs d'hier"), "graphisme": _("Graphisme : logos, affiches")}
 _GENRE_R = {"hans zimmer": "film", "john williams": "film", "ennio morricone": "film", "vangelis": "film", "jean-michel jarre": "electro",
             "mozart": "classique", "vivaldi": "classique", "debussy": "classique", "claude debussy": "classique", "ravel": "classique", "maurice ravel": "classique", "tchaikovsky": "classique", "tchaïkovski": "classique", "tchaikovski": "classique", "chopin": "classique", "satie": "classique", "erik satie": "classique", "bach": "classique", "jean-sébastien bach": "classique", "j.s. bach": "classique", "beethoven": "classique", "rachmaninov": "classique", "rachmaninoff": "classique", "grieg": "classique", "saint-saëns": "classique", "saint-saens": "classique", "bizet": "classique", "stravinsky": "classique", "stravinski": "classique", "dvořák": "classique", "dvorak": "classique", "mahler": "classique", "wagner": "classique", "puccini": "classique", "verdi": "classique", "schubert": "classique", "liszt": "classique", "brahms": "classique", "fauré": "classique", "faure": "classique", "prokofiev": "classique", "prokofiev": "classique", "holst": "classique", "moussorgski": "classique", "mussorgsky": "classique", "einaudi": "classique", "ludovico einaudi": "classique", "philip glass": "classique", "daft punk": "electro", "ac/dc": "rock_metal", "pink floyd": "rock_metal",
             "nirvana": "rock_metal", "queen": "rock_metal", "beatles": "rock_metal", "abba": "pop", "bob marley": "monde",
@@ -216,6 +236,8 @@ def genre(nom):
         return _CATALOGUE["genres"][n]
     if n in _GENRE_R:
         return _GENRE_R[n]
+    if n in GRAPHISME:
+        return "graphisme"
     d = REFERENCES.get(n, ("", {}))[1]
     return "cinema" if not (d.get("voix") or d.get("musique")) else "chant"
 

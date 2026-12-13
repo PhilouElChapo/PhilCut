@@ -81,6 +81,7 @@ class DialogueAtelierIA(QDialog):
         self.b_styles = QPushButton(_("Style « à la manière de »…"))
         self.b_styles.setToolTip(_("Choisir un chanteur, un groupe, un acteur, un film ou un réalisateur : PhilCut ajoute « à la manière de … » "
                                    "à la phrase et le remplace par la description de son style (voix, orchestre, image, jeu)"))
+        self._aide_styles, self._exemple_phrase = self.b_styles.toolTip(), self.prompt.placeholderText()
         self.b_styles.clicked.connect(self._choisir_style)
         hp_.addWidget(self.b_styles, 0, Qt.AlignTop)
         vd.addLayout(hp_)
@@ -327,6 +328,14 @@ class DialogueAtelierIA(QDialog):
         self.lbl_prompt.setVisible(avec_phrase)
         self.b_styles.setVisible(avec_phrase)
         self.prompt.setPlainText(e.get("phrase_montree") or e.get("prompt", ""))       # 1.4.116 : dans votre langue
+        if e["famille"] == "logo":                       # 1.4.118 : à quoi sert « à la manière de » pour un logo
+            self.b_styles.setToolTip(_("Pour un logo : un style graphique (« à la manière de Saul Bass », « Art déco », « Bauhaus », "
+                                       "« écusson américain »…) ou un de vos styles visuels (votre charte, rangée dans la "
+                                       "bibliothèque). Le moteur reçoit la description, jamais le nom."))
+            self.prompt.setPlaceholderText(_("ex. : logo de Phimax Airlines, avion jaune, à la manière de Saul Bass"))
+        else:
+            self.b_styles.setToolTip(self._aide_styles)
+            self.prompt.setPlaceholderText(self._exemple_phrase)
         self.boite_musique.setVisible(e["moteur"] == "musique")
         self.boite_replique.setVisible(e["famille"] == "video")
         reglable = e["moteur"] in ("image", "profondeur", "photo3d", "upscale", "interpolation", "video", "transition3d")
@@ -1514,7 +1523,10 @@ def choisir_style(parent, params, fam="video", bouton=None):
         desc = asp.get("voix", "") if fam == "voix" and "perso" not in asp else S._description(asp, asp_fam)
         if not desc:
             continue
-        lignes.append((nom.title() if nom.islower() else nom, desc, S.genre(nom) if "perso" not in asp else "perso", S.mots_cles(nom)))
+        g = S.genre(nom) if "perso" not in asp else "perso"
+        if fam == "logo" and g not in ("graphisme", "perso"):   # 1.4.118 : un logo, c'est du graphisme ou votre style visuel
+            continue
+        lignes.append((nom.title() if nom.islower() else nom, desc, g, S.mots_cles(nom)))
     presents = {g for _n, _d, g, _m in lignes}
     for k, lib in sorted(S.GENRES.items(), key=lambda kv: S._net(kv[1])):
         if k in presents:

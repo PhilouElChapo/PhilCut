@@ -12298,5 +12298,8 @@
  "style bande dessinée, contours épais à l'encre, trame de points, aplats de couleurs": "Comicstil, dicke Tuschekonturen, Rasterpunkte, flächige Farben",
  "surf rock ensoleillé, guitare à réverbération qui claque, batterie entraînante, virée d'été": "sonniger Surfrock, twangige Hall-Gitarre, mitreißendes Schlagzeug, Sommerausflug",
  "version futuriste, architecture épurée, véhicules volants, science-fiction propre, cinématographique": "futuristische Version, klare Architektur, fliegende Fahrzeuge, saubere Science-Fiction, filmisch",
- "ville cyberpunk, néons, lueurs rose et cyan, nuit, cinématographique": "Cyberpunk-Stadt, Neonlichter, rosa und cyan Schimmer, Nacht, filmisch"
+ "ville cyberpunk, néons, lueurs rose et cyan, nuit, cinématographique": "Cyberpunk-Stadt, Neonlichter, rosa und cyan Schimmer, Nacht, filmisch",
+ "Graphisme : logos, affiches": "Grafikdesign: Logos, Plakate",
+ "Pour un logo : un style graphique (« à la manière de Saul Bass », « Art déco », « Bauhaus », « écusson américain »…) ou un de vos styles visuels (votre charte, rangée dans la bibliothèque). Le moteur reçoit la description, jamais le nom.": "Für ein Logo: ein Grafikstil („im Stil von Saul Bass“, „Art déco“, „Bauhaus“, „amerikanischer Aufnäher“…) oder einer Ihrer Bildstile (Ihre Charta, in der Bibliothek abgelegt). Die Engine erhält die Beschreibung, nie den Namen.",
+ "ex. : logo de Phimax Airlines, avion jaune, à la manière de Saul Bass": "z. B. Logo von Phimax Airlines, gelbes Flugzeug, im Stil von Saul Bass"
 }
