@@ -4,9 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.119 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.120 (comprend tout ce qui est sorti depuis la 0.4.4)
 
-### 1.4.119 (styles graphiques pour les logos ; 1.4.116 a 1.4.118 reunies)
+### 1.4.120 (styles graphiques pour les logos ; 1.4.116 a 1.4.119 reunies)
+- Fabrique IA > Musique : plus de doublons « Separer voix, musique et bruits du plan » et « Continuer avec cette voix » (les entrees du menu prennent deja le plan choisi).
 - Atelier IA > Logo, intro, miniature : « a la maniere de » propose des styles graphiques (Saul Bass, Bauhaus, Art deco, style suisse, Art nouveau, Memphis, pop art, constructivisme, ecusson americain, minimalisme japonais, Paul Rand, Vignelli, flat design, line art) et vos styles visuels de la bibliotheque, rien d'autre ; exemple dans le champ et l'aide du bouton.
 
 ### 1.4.117 (bruitages dans le film fabrique)

@@ -1193,14 +1193,14 @@ class Fenetre(QMainWindow):
                      _("Une image animée par idée, sous les mots.")),
                 plan(_("Aplatir ce plan (le refaire en un seul fichier)…"), "aplatir", "image",
                      _("Effets et réglages calculés une fois pour toutes."))],
+            # 1.4.119 (Philippe, 13/12 20h58 : « les deux dernières lignes du menu sont identiques ») : « Séparer… » et
+            # « Continuer avec ma voix… » du menu Musique prennent déjà le plan choisi ; pas de doublon « du plan »
             _("Musique"): [
                 plan(_("Atelier son : modifier le son du plan…"), "atelier_son", "son",
                      _("Couper, nettoyer, voix, effets ; le son d'une vidéo est détaché d'abord.")),
-                plan(_("Séparer voix, musique et bruits du plan…"), "separer", "son", _("Sur ce poste, gratuit.")),
                 plan(_("Créer le clip du groupe d'après ce morceau…"), "clip_groupe", "son",
                      _("Le clip calé sur les mesures du morceau choisi.")),
                 plan(_("Chanter avec ma voix…"), "chanter", "son", _("Le chant du morceau refait avec votre voix.")),
-                plan(_("Continuer avec cette voix…"), "voix_suite", "son", _("Une phrase de plus dite avec la voix du plan.")),
                 plan(_("Couper ce son à la fin de la vidéo"), "son_fin", "son", _("La musique s'arrête avec la vidéo, en fondu."))],
         }
         for ic, titre, explication, entrees in sorted(groupes, key=lambda g: alpha(g[1])):
