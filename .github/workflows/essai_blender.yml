@@ -9,6 +9,7 @@ on:
       - app/blender_scene.py
       - app/brouillon3d.py
       - outils_dev/essai_blender.py
+      - outils_dev/sonde_glb.py
   workflow_dispatch:
 
 jobs:
@@ -26,6 +27,10 @@ jobs:
           pip install -q PySide6 numpy
       - name: Brouillon 3D
         run: python outils_dev/essai_blender.py essai_blender
+      - name: Sonde des pièces OmniPart (GLB)
+        if: always()
+        continue-on-error: true
+        run: python outils_dev/sonde_glb.py essai_blender
       - uses: actions/upload-artifact@v4
         if: always()
         with:
