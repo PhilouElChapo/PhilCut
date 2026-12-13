@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.116 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.117 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.117 (bruitages dans le film fabrique)
+- Motion design : le film fabrique en qualite a ses bruitages dans son son, comme l'apercu (on les entend dans la fenetre du resultat, ils partent avec le fichier) ; ils ne sont plus poses en double.
 
 ### 1.4.116 (brouillon 3D cadre, plan jamais coupe, phrases dans votre langue)
 - Motion design : la reponse de l'IA n'est plus coupee (plus de place, une seconde demande si besoin) ; un plan 3D coupe (« Full-fr ») est refuse au lieu d'etre garde.

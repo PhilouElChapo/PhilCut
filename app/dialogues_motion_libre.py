@@ -552,6 +552,18 @@ class DialogueMotionLibre(QDialog):
                             lambda f, x: t.avancer(0.6 + 0.4 * f, _("Aperçu léger : {x}", x=x)), t.arret_demande)
         return a, self._avec_sons(a, r), []
 
+    def _sons_dans_le_film(self, a, video):
+        if not a.get("bruitages", True) or not (a.get("libre") or {}).get("sons") or not video:
+            return video
+        try:
+            from . import bruitages
+            r = bruitages.melanger(video, a["libre"]["sons"], os.path.splitext(video)[0] + "_son.mp4")
+        except Exception:      # noqa: BLE001 : sans mélange, les bruitages se posent à part comme avant
+            return video
+        if r != video:
+            a["sons_dans_fichier"] = True
+        return r
+
     def _avec_sons(self, a, video):
         """L'aperçu avec ses bruitages, pour les entendre ; un échec laisse l'aperçu muet."""
         if not a.get("bruitages", True) or not (a.get("libre") or {}).get("sons") or not video:
@@ -1218,6 +1230,9 @@ class DialogueMotionLibre(QDialog):
                     RC.fondre(r, [c["t"] for c in coupes])
             except Exception:       # noqa: BLE001 : le film reste bon sans fondu
                 coupes = []
+            # 1.4.116 (Philippe, 13/12 20h32 : « les bruitages créés dans le brouillon n'ont pas été gardés une fois de plus ») :
+            # le film fabriqué les a dans son son, comme l'aperçu ; ils ne sont plus posés à part en plus
+            r = self._sons_dans_le_film(a, r)
             return r, coupes
 
         def fin(rc, e):

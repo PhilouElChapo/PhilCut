@@ -1241,7 +1241,8 @@ class ResultatAnimation(QDialog):
         """1.1.6 : les bruitages du plan de l'animation libre, posés sur des pistes de son libres (plans ordinaires)."""
         from . import bruitages
         sons = (self.anim.get("libre") or {}).get("sons") or []
-        if self.anim.get("genre") != "libre" or not self.anim.get("bruitages", True) or not sons:
+        if self.anim.get("genre") != "libre" or not self.anim.get("bruitages", True) or not sons \
+                or self.anim.get("sons_dans_fichier"):            # 1.4.116 : déjà dans le son du film
             return 0
         n = 0
         for t, ident in sons:
@@ -1328,7 +1329,7 @@ class ResultatAnimation(QDialog):
         """1.4.110 : le fichier avec ses bruitages mêlés dedans (gardé dans les médias ou la bibliothèque, il les emporte)."""
         from . import bruitages
         sons = (self.anim.get("libre") or {}).get("sons") or []
-        if self.anim.get("genre") != "libre" or not self.anim.get("bruitages", True):
+        if self.anim.get("genre") != "libre" or not self.anim.get("bruitages", True) or self.anim.get("sons_dans_fichier"):
             sons = []
         musique = self.musique if getattr(self, "avec_musique", None) is not None and self.avec_musique.isChecked() else None
         if not sons and not musique:

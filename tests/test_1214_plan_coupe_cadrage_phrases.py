@@ -84,5 +84,32 @@ class PhraseDansMaLangue(unittest.TestCase):
         d.close()
 
 
+class BruitagesDansLeFilm(unittest.TestCase):
+    def test_film_fabrique_avec_ses_sons(self):
+        import tempfile
+        from app import moteur
+        from app.fenetre import Fenetre
+        from app.dialogues_motion_libre import DialogueMotionLibre
+        from app.dialogues_motion import ResultatAnimation
+        from app import bruitages
+        f = Fenetre()
+        f.bienvenue = lambda *a, **k: None
+        ed = f.nouveau_projet("16:9")
+        d = tempfile.mkdtemp()
+        v = commun.video_test(d, "a.mp4", duree=2, son=False)
+        ident = next(iter(bruitages.SONS))
+        if not os.path.exists(bruitages.chemin(ident)):
+            self.skipTest("sons livrés absents")
+        a = {"genre": "libre", "bruitages": True, "libre": {"sons": [(0.5, ident)]}, "duree": 2}
+        dl = DialogueMotionLibre(ed)
+        r = dl._sons_dans_le_film(a, v)
+        self.assertTrue(r.endswith("_son.mp4"))
+        self.assertTrue(moteur.sonder(r)["audio"])
+        self.assertTrue(a["sons_dans_fichier"])
+        ra = ResultatAnimation(ed, r, a)
+        self.assertEqual(ra._poser_bruitages(0), 0)                    # pas en double
+        self.assertEqual(ra.chemin_avec_sons(), r)
+
+
 if __name__ == "__main__":
     unittest.main()
