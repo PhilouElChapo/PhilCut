@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.111 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.112 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.112
+- Style « a la maniere de » : 26 compositeurs ajoutes, rubrique Classique (Debussy, Ravel, Tchaikovski, Chopin, Satie, Bach, Beethoven, Rachmaninov, Grieg, Saint-Saens, Bizet, Stravinski, Dvorak, Mahler, Wagner, Puccini, Verdi, Schubert, Liszt, Brahms, Faure, Prokofiev, Holst, Moussorgski, Einaudi, Philip Glass). Le moteur ne recoit jamais le nom, seulement la description du style.
+
 
 ### 1.4.111 (Chanter avec ma voix)
 - « Votre voix » se prend aussi dans la bibliotheque (« Ma bibliotheque… ») : timbre garde ou voix parlee, avec l'accord deja donne.
