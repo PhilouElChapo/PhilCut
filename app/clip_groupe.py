@@ -561,6 +561,84 @@ def refaire_levres(clip, i, params, cloud=False, progression=None, arret=lambda:
     return lv
 
 
+# ------------------------------------------------------------------ 1.4.124 : plan par plan, avec les raccords
+# Philippe (01/12 : « la fabrication à partir de la musique a le même problème que l'assistant vidéo … générer les plans un
+# par un en prévoyant les raccords » ; 13/12 21h34 : arrêt après chaque plan, raccords « selon le cas »). Comme la Directrice :
+# on fabrique un plan, on le regarde, on le garde (ou une autre prise), puis le suivant. Le plan qui continue la même action
+# part de la dernière image du plan gardé juste avant (gratuit) ; sinon une image de départ composée avec les visages du
+# groupe (Gemini, environ 0,04 $), regardée avant de payer la vidéo.
+def prochain(clip):
+    """Le prochain plan à fabriquer dans l'ordre du clip (les plans repris d'un refrain ne se fabriquent pas), ou None."""
+    for i, p in enumerate(clip["plans"]):
+        if p.get("reprend") is None and not p.get("garde"):
+            return i
+    return None
+
+
+def continue_de(clip, i):
+    """L'indice du plan dont le plan i continue l'action (même partie de la chanson, mêmes musiciens, plan juste avant,
+    gardé, sans chant à caler), ou None : il lui faut alors une image de départ composée."""
+    pl = clip["plans"][i]
+    j = i - 1
+    while j >= 0 and clip["plans"][j].get("reprend") is not None:
+        j -= 1
+    if j < 0 or pl.get("chant"):
+        return None
+    av = clip["plans"][j]
+    if not (av.get("garde") and av.get("fichier") and os.path.exists(av["fichier"])):
+        return None
+    if av["groupe"] != pl["groupe"] or sorted(av.get("qui") or []) != sorted(pl.get("qui") or []):
+        return None
+    return j
+
+
+def preparer_depart(clip, i, params, nouvelle=False):
+    """L'image de départ du plan i : la dernière image du plan qu'il continue (gratuit), ou une image composée (payante).
+    Renvoie (chemin, "raccord" | "composee")."""
+    from . import moteur
+    pl = clip["plans"][i]
+    j = None if nouvelle else continue_de(clip, i)
+    if j is not None:
+        src = clip["plans"][j].get("video_brute") or clip["plans"][j]["fichier"]
+        ch = os.path.join(dossier(clip), f"plan{i + 1:02d}_depart_raccord.png")
+        moteur.lancer(["-y", "-v", "error", "-sseof", "-0.15", "-i", src, "-frames:v", "1", "-q:v", "2", ch])
+        pl["image"], pl["depart"] = ch, "raccord"
+        enregistrer(clip)
+        return ch, "raccord"
+    image_depart(clip, i, params)
+    pl["depart"] = "composee"
+    enregistrer(clip)
+    return pl["image"], "composee"
+
+
+def garder(clip, i):
+    clip["plans"][i]["garde"] = True
+    enregistrer(clip)
+
+
+def autre_prise(clip, i):
+    """Le plan raté est mis de côté (fichier gardé dans « prises »), l'image de départ reste : on refait la vidéo."""
+    pl = clip["plans"][i]
+    for k in ("fichier", "levres", "video_brute"):
+        if pl.get(k):
+            pl.setdefault("prises", []).append(pl[k])
+            pl[k] = ""
+    pl["garde"] = False
+    enregistrer(clip)
+
+
+def prix_plan(clip, i, params):
+    """Prix de la vidéo (et des lèvres par le cloud) du plan i."""
+    from . import generateurs_video as GV, levres as LV
+    p = clip["plans"][i]
+    m = GV.modele(clip.get("moteur") or "", params)
+    d = int(math.ceil(p["fin"] - p["debut"]))
+    v = GV.prix(m, d) if m else 0.0
+    if p.get("chant") and ou_levres(params, p) == "cloud":
+        v += LV.prix("latentsync", d)
+    return round(v, 2)
+
+
 def fichier_du_plan(clip, i):
     p = clip["plans"][i]
     if p.get("reprend") is not None:

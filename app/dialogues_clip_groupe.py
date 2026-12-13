@@ -256,6 +256,42 @@ class DialogueClipGroupe(QDialog):
         from .credit_ia import LignesCredit           # 0.9.95
         self.credits = LignesCredit(self.ed.params, ["google", "fal"], self).surveiller(self.etat)
         racine.addWidget(self.credits)
+        # 1.4.124 (Philippe, 13/12 21h34 : arrêt après chaque plan ; raccords « selon le cas ») : plan par plan
+        self.pas = QCheckBox(_("Plan par plan : je regarde et je garde chaque plan avant le suivant (conseillé)"))
+        self.pas.setChecked(bool(self.ed.params.get("clip_pas_a_pas", True)))
+        self.pas.toggled.connect(lambda v: (self.ed.params.__setitem__("clip_pas_a_pas", bool(v)), self._maj()))
+        racine.addWidget(self.pas)
+        self.boite_pas = QWidget()
+        bp = QHBoxLayout(self.boite_pas)
+        bp.setContentsMargins(0, 0, 0, 0)
+        self.img_depart = QLabel()
+        self.img_depart.setFixedSize(240, 136)
+        self.img_depart.setAlignment(Qt.AlignCenter)
+        self.img_depart.setStyleSheet("background:#111;border:1px solid #333")
+        bp.addWidget(self.img_depart)
+        cp = QVBoxLayout()
+        self.l_pas = QLabel("")
+        self.l_pas.setWordWrap(True)
+        cp.addWidget(self.l_pas)
+        hp = QHBoxLayout()
+        self.b_depart = QPushButton(_("Préparer le plan suivant"))
+        self.b_depart.clicked.connect(lambda: self.pas_depart(False))
+        self.b_autre_img = QPushButton(_("Autre image de départ (environ 0,04 $)"))
+        self.b_autre_img.clicked.connect(lambda: self.pas_depart(True))
+        self.b_video = QPushButton(_("Fabriquer le plan"))
+        self.b_video.setStyleSheet("font-weight:600")
+        self.b_video.clicked.connect(self.pas_video)
+        self.b_garder = QPushButton(_("✓ Garder ce plan"))
+        self.b_garder.setStyleSheet("font-weight:600")
+        self.b_garder.clicked.connect(self.pas_garder)
+        self.b_prise = QPushButton(_("Une autre prise"))
+        self.b_prise.clicked.connect(self.pas_autre_prise)
+        for b in (self.b_depart, self.b_autre_img, self.b_video, self.b_garder, self.b_prise):
+            hp.addWidget(b)
+        hp.addStretch(1)
+        cp.addLayout(hp)
+        bp.addLayout(cp, 1)
+        racine.addWidget(self.boite_pas)
         hb = QHBoxLayout()
         self.b_fabriquer = QPushButton(_("Fabriquer les plans"))
         self.b_fabriquer.setStyleSheet("font-weight:600")
@@ -360,6 +396,143 @@ class DialogueClipGroupe(QDialog):
         self.b_fabriquer.setEnabled(pret and not manque and self.accord.isChecked() and not self._en_calcul()
                                     and bool(CG.a_fabriquer(self.clip)))
         self.b_ecouter.setEnabled(not self._en_calcul())
+        self._maj_pas()
+
+    # ------------------------------------------------------------------ 1.4.124 : plan par plan
+    def _oui(self, titre, texte):
+        if getattr(self, "_test_oui", False):
+            return True
+        return QMessageBox.question(self, titre, texte) == QMessageBox.Yes
+
+    def _maj_pas(self):
+        if not hasattr(self, "boite_pas"):              # pendant la construction de la fenêtre
+            return
+        pas = self.pas.isChecked() and self.clip is not None
+        self.boite_pas.setVisible(pas)
+        self.b_fabriquer.setVisible(not self.pas.isChecked())
+        if not pas:
+            return
+        libre = not self._en_calcul() and self.accord.isChecked() and bool(self.moteur.count())
+        i = CG.prochain(self.clip)
+        for b in (self.b_depart, self.b_autre_img, self.b_video, self.b_garder, self.b_prise):
+            b.hide()
+            b.setEnabled(libre)
+        if i is None:
+            self.l_pas.setText(_("✓ Tous les plans sont gardés : « Poser le clip sous la chanson »."))
+            self.img_depart.clear()
+            return
+        pl = self.clip["plans"][i]
+        n_tot = sum(1 for p in self.clip["plans"] if p.get("reprend") is None)
+        n = sum(1 for p in self.clip["plans"][:i + 1] if p.get("reprend") is None)
+        tete = _("Plan {n} sur {t} ({p}, {d:.1f} s) : {a}", n=n, t=n_tot, p=CG.PARTIES.get(pl["partie"], pl["partie"]),
+                 d=pl["fin"] - pl["debut"], a=pl.get("action", ""))
+        prix = CG.prix_plan(self.clip, i, self.params)
+        if pl.get("fichier") and os.path.exists(pl["fichier"]):
+            self.l_pas.setText(tete + "\n" + _("Regardez-le : bon, « Garder » ; sinon « Une autre prise » (même image de départ)."))
+            self.b_prise.setText(_("Une autre prise ({p} $)", p=_d(prix)))
+            for b in (self.b_garder, self.b_prise):
+                b.show()
+        elif pl.get("image") and os.path.exists(pl["image"]):
+            orig = _("part de la dernière image du plan d'avant (raccord, gratuit)") if pl.get("depart") == "raccord" else \
+                _("image de départ composée avec les visages du groupe")
+            self.l_pas.setText(tete + "\n" + orig + ". " + _("Elle vous va ? Alors seulement la vidéo est payée."))
+            self.b_video.setText(_("Cette image me va : fabriquer le plan ({p} $)", p=_d(prix)))
+            for b in (self.b_video, self.b_autre_img):
+                b.show()
+        else:
+            j = CG.continue_de(self.clip, i)
+            self.l_pas.setText(tete + "\n" + (_("Il continue le plan d'avant : il partira de sa dernière image (gratuit).")
+                                                if j is not None else
+                                                _("Nouvel angle ou autres musiciens : une image de départ sera composée (environ 0,04 $).")))
+            self.b_depart.setText(_("Préparer le plan suivant (gratuit)") if j is not None else
+                                  _("Préparer le plan suivant (environ 0,04 $)"))
+            self.b_depart.show()
+        self._montrer_depart(pl)
+
+    def _montrer_depart(self, pl):
+        from PySide6.QtGui import QPixmap
+        ch = pl.get("image")
+        if ch and os.path.exists(ch):
+            self.img_depart.setPixmap(QPixmap(ch).scaled(self.img_depart.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        else:
+            self.img_depart.clear()
+
+    def pas_depart(self, nouvelle=False):
+        """L'image de départ du plan suivant : raccord (gratuit) ou composée (payante, demandée avant)."""
+        if not self.clip or self._en_calcul():
+            return None
+        self._lire_tables()
+        i = CG.prochain(self.clip)
+        if i is None:
+            return None
+        payant = nouvelle or CG.continue_de(self.clip, i) is None
+        avec = self.images.isChecked()
+        portraits = [k for k, g in enumerate(self.clip["groupe"]) if avec and g["role"] in self.clip["plans"][i]["qui"]
+                     and not (g.get("image") and os.path.exists(g["image"]))]
+        if payant:
+            from .recettes_ia import PRIX_GEMINI
+            p = PRIX_GEMINI["image"] * (1 + len(portraits))
+            if not self._oui(_("Image de départ"), _("Composer l'image de départ du plan (et {n} portrait(s) du groupe) : environ "
+                                                    "{p} $ chez Gemini ?", n=len(portraits), p=_d(p))):
+                return None
+        clip, params = self.clip, self.params
+        self._noter_dossier()
+
+        def travail(t):
+            if payant:
+                for k in portraits:
+                    t.avancer(0.1, _("Portrait : {m}", m=clip["groupe"][k]["nom"]))
+                    CG.portrait(clip, k, params)
+            t.avancer(0.5, _("Image de départ du plan {n}…", n=i + 1))
+            return CG.preparer_depart(clip, i, params, nouvelle=nouvelle)
+
+        def fin(r, err):
+            if not err:
+                self.etat.setText(_("Image de départ prête : regardez-la, puis « Fabriquer le plan »."))
+        self._lancer(travail, _("Clip : image de départ"), fin)
+        return self.tache
+
+    def pas_video(self):
+        if not self.clip or self._en_calcul():
+            return None
+        i = CG.prochain(self.clip)
+        if i is None:
+            return None
+        prix = CG.prix_plan(self.clip, i, self.params)
+        if not self._oui(_("Fabriquer le plan"), _("Fabriquer ce plan pour environ {p} $, facturé sur votre compte ?", p=_d(prix))):
+            return None
+        clip, params = self.clip, self.params
+
+        def travail(t):
+            return CG.fabriquer_plan(clip, i, params, True, t.avancer, lambda: t.arret)
+
+        def fin(r, err):
+            if not err:
+                self.table.selectRow(i)
+                self._voir_plan(i)
+                self.etat.setText(_("Plan fabriqué : regardez-le, puis « Garder » ou « Une autre prise »."))
+            for row in range(self.table.rowCount()):
+                self._etat_plan(row)
+        self._lancer(travail, _("Clip : plan {n}", n=i + 1), fin)
+        return self.tache
+
+    def pas_garder(self):
+        i = CG.prochain(self.clip) if self.clip else None
+        if i is None:
+            return
+        CG.garder(self.clip, i)
+        self.etat.setText(_("✓ Plan {n} gardé.", n=i + 1))
+        self._maj()
+
+    def pas_autre_prise(self):
+        i = CG.prochain(self.clip) if self.clip else None
+        if i is None:
+            return
+        CG.autre_prise(self.clip, i)
+        self.apercu.arreter()
+        self.apercu.hide()
+        self._maj()
+        self.pas_video()
 
     def _lire_tables(self):
         if not self.clip:

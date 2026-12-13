@@ -4,7 +4,8 @@
 Une « mission » (« fais le plan 3 du tarmac ») ; à chaque « Suivant », PhilCut fait l'étape en cours (comme l'utilisateur :
 ouvrir, cocher, remplir, choisir), relit l'écran, puis demande à l'IA l'étape d'après. L'IA peut poser une question (avec des
 choix). Elle ne clique JAMAIS un bouton payant : elle le montre et c'est l'utilisateur qui clique (prix affiché par la fenêtre).
-Premier domaine : la Fabrique IA (assistant de création, Séquence IA, bibliothèque).
+Premier domaine : la Fabrique IA (assistant de création, Séquence IA, bibliothèque). 1.4.124 (Philippe, 13/12 21h34) : motion
+design, bibliothèque, pantin, Fabrique musique et clip, avec les noms exacts de leurs éléments (FENETRES ci-dessous).
 """
 import re
 
@@ -38,6 +39,22 @@ Règles :
 - Ne demande jamais une clef d'API ni un mot de passe.
 - "dire" : une à deux phrases courtes, dans la langue de l'utilisateur, ce que tu fais et pourquoi.
 
+FENETRES (noms exacts de leurs éléments ; ouvre-les par les chemins du manuel) :
+- Motion design IA (look pro) : champ « Description » (tout le texte de l'animation), listes « Format », « Durée », « Charte »,
+  « Ecrite pour », « Style » (Standard, Shorts animés…), cases « Bruitages placés par l'IA », « Vrais dessins (Nano Banana,
+  Gemini) », « Plan 3D guidé (Blender, puis Kling ou Grok) », « Pièces 3D par l'IA d'après le dessin… » ; boutons « + Personnage
+  de ma bibliothèque… », « + Mon image… » ; « ✨ Construire l'animation » est PAYANT ; ensuite champ « Ce qu'il faut changer »
+  puis « Changer » (payant) ; « Fabriquer en qualité et poser… » termine.
+- Ma bibliothèque de créations : liste « Afficher » (genre), champ « Chercher… », boutons « Nouveau… » (puis le genre :
+  Personnage, Voix, Style musical…), « Toute faite… », « Retirer » ; une fiche ouverte a ses champs Nom, Description.
+- Fabrique musique : listes « Famille de style », « Style », « Ambiance », « Voix », « Langue », « Chantée avec » (« Ma voix :
+  … » refait le chant avec la vraie voix de l'utilisateur, gratuit), « Modèle sur ce poste » ; champs « Phrase »,
+  « Instruments », « Durée » ; case « Sans paroles » ; « Créer la musique » est gratuit (sur ce poste).
+- Personnage animé (pantin) : onglets « Personnages », « Mouvements », « Visage », « Scène » ; « + Nouveau personnage… »,
+  « ▶ Lire » ; « Fabriquer et poser… » termine.
+- Clip du groupe : listes « Lieu », « Format », « Moteur vidéo », « Les plans, calés sur les mesures » ; « Ajouter un
+  musicien », « Prendre un groupe de ma bibliothèque… », « Refaire le découpage » ; « Fabriquer les plans » est PAYANT.
+
 Réponds par un objet JSON :
 {"dire": "…",
  "etape": {"texte": "…", "montrer": {"menu": [...]} ou {"clic_droit": [...], "plan": "video"} ou {"bouton": "…"}
@@ -54,7 +71,8 @@ _MOTS_PAYANTS = ("$", "€", "payer", "pay ")
 _DEBUTS_PAYANTS = ("fabriquer les plans", "fabriquer le plan", "tout me convient", "tout me va", "préparer les images",
                    "faire sa fiche", "faire sa planche", "une autre prise", "lèvres par le cloud", "tout refaire avec",
                    "corriger par l'ia", "proposer une correction", "embellir par l'ia", "construire l'animation",
-                   "fabriquer en qualité", "faire parler", "créer le tampon")
+                   "fabriquer en qualité", "faire parler", "créer le tampon", "fabriquer le plan suivant",
+                   "image de départ par gemini", "changer (environ")
 
 
 def bibliotheque_texte(params, maxi=12):

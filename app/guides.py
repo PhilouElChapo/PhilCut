@@ -70,6 +70,38 @@ def guides():
 
 def _guides_integres():
     G = [
+        {"id": "chantee_ma_voix", "etat": "ok",                                                           # 1.4.122
+         "titre": _("Une chanson chantée avec ma vraie voix, sans m'enregistrer (Fabrique musique)"),
+         "mots": "chanter chantee chanson ma voix vraie voix timbre bibliotheque seed-vc fabrique musique sans enregistrer "
+                 "moi chanteur rechanter",
+         "intro": _("Votre voix se range une fois dans la bibliothèque ; ensuite chaque chanson créée est rechantée avec votre "
+                    "vrai timbre, toute seule, sur ce poste, gratuitement."),
+         "etapes": [
+             {"texte": _("Une seule fois : Fabrique IA › Ma bibliothèque de créations › « Nouveau… » › Voix : donnez un "
+                         "enregistrement de vous (un plan où vous parlez ou chantez), cochez l'accord, gardez."),
+              "montrer": {"menu": [_("Fabrique IA"), _("Ma bibliothèque de créations (personnages, lieux, voix, styles…)…")]}},
+             {"texte": _("Fabrique IA › Musique › « Créer une musique par IA (Fabrique musique)… »."),
+              "montrer": {"menu": [_("Fabrique IA"), _("Musique"), _("Créer une musique par IA (Fabrique musique)…")]},
+              "fait": "fenetre:DialogueFabriqueMusique"},
+             {"texte": _("Décochez « Sans paroles », puis dans « Chantée avec », choisissez « Ma voix : … » (le choix reste)."),
+              "montrer": {"liste": _("Chantée avec")}},
+             {"texte": _("Style, paroles, durée comme d'habitude, puis « Créer la musique » : le morceau est fait, puis le chant est "
+                         "refait avec votre voix. « Écouter avec la voix du moteur » fait réentendre l'original."),
+              "montrer": {"bouton": _("Créer la musique")}}]},
+        {"id": "vrai_logo", "etat": "ok",                                                                 # 1.4.123
+         "titre": _("Un vrai logo : le dessin par l'IA, le nom en vraie police (lettres toujours nettes)"),
+         "mots": "logo vrai nom police lettres nettes mascotte embleme badge dessin marque atelier de logo ia de ce poste gratuit",
+         "intro": _("L'IA de ce poste dessine bien une marque mais écrit mal les lettres : PhilCut pose le nom en vraie police "
+                    "sous le dessin, dans sa couleur."),
+         "etapes": [
+             {"texte": _("Fabrique IA › Logo, intro et vignette › « Image ou logo dessiné par l'IA de ce poste… » ; choisissez un "
+                         "effet (mascotte, emblème, badge) et « Créer »."),
+              "montrer": {"menu": [_("Fabrique IA"), _("Logo, intro et vignette"), _("Image ou logo dessiné par l'IA de ce poste…")]}},
+             {"texte": _("« Finir dans l'atelier de logo (nom en vraie police)… » : écrivez le nom ; le dessin va en haut, le nom "
+                         "dessous. Tout se déplace, se recolore et se change de police à la souris."),
+              "montrer": {"bouton": _("Finir dans l'atelier de logo (nom en vraie police)…")}},
+             {"texte": _("Dans l'atelier de logo, « Dessin par l'IA de ce poste (gratuit)… » refait seulement le dessin ; le nom ne "
+                         "bouge pas. « Enregistrer » le garde dans Mes logos, proposé ensuite pour le logo animé et la vignette.")}]},
         {"id": "brouillon3d", "etat": "ok",                                                               # 1.4.88
          "titre": _("Un objet qui s'éclate, tourne ou une caméra qui traverse, dans une animation (brouillon 3D)"),
          "mots": "brouillon 3d blender eclate eclater demonter tourner rotation camera traverse survol kling grok seedance "
@@ -90,6 +122,10 @@ def _guides_integres():
                          "première fois, PhilCut propose de télécharger Blender (gratuit, environ 400 Mo).")},
              {"texte": _("Le brouillon gris s'affiche : regardez la caméra et les mouvements. Pour changer, écrivez-le en clair "
                          "(« les ailes s'écartent plus ») puis « Corriger ». Ensuite « Ce brouillon me va : fabriquer le plan ».")},
+             {"texte": _("Pour un vrai éclaté (1.4.121) : cochez « Pièces 3D par l'IA d'après le dessin » (0,20 $ par sujet, "
+                         "compris dans le prix annoncé) : le sujet dessiné devient un objet 3D déjà découpé en ses vraies pièces, "
+                         "que Blender écarte puis remonte. Payé une fois par dessin ; le même dessin est repris gratuitement."),
+              "montrer": {"bouton": _("Pièces 3D par l'IA d'après le dessin (OmniPart, {p} $ par sujet)", p="0,20")}},
              {"texte": _("PhilCut fabrique le plan, puis l'IA écrit l'animation autour : le sujet dessiné arrive à la place exacte "
                          "où commence le plan, pour un raccord propre. Regardez l'aperçu, corrigez par une remarque si besoin.")},
              {"texte": _("Un personnage de votre bibliothèque (la directrice, le pilote) : « + Personnage de ma bibliothèque… » "

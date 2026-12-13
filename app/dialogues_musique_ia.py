@@ -464,6 +464,7 @@ class DialogueFabriqueMusique(QDialog):
     def _choix_niveau(self):
         """Pour écrire (consigne, paroles) : Claude d'abord, le meilleur pour cela ; Gemini ou l'IA locale au choix."""
         c = QComboBox()
+        c.setAccessibleName(_("Ecrire avec"))
         from . import ia
         clefs = {m for m, _k in ia.moteurs(dict(self.params, ia_moteur="claude"))}
         if "claude" in clefs:

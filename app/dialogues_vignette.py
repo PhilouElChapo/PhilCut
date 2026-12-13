@@ -470,6 +470,13 @@ class DialogueVignette(QDialog):
                         "ligne, le médaillon, les flèches qui se tracent. Vous la regardez avant de la poser"))
         b3.clicked.connect(self.animer)
         hb.addWidget(b3)
+        # 1.4.124 (Philippe, 13/12 21h34 : 3e étape des zones de couleur) : animée par-dessus le film, sur la partie jaune
+        self.b_sur_film = QPushButton(_("Animer sur le film (partie jaune)…"))
+        self.b_sur_film.setToolTip(_("Sur la partie jaune de la timeline, le film continue et les éléments arrivent par-dessus ; la "
+                                     "flèche suit la zone jaune, le cerne suit la zone rouge (suivi gratuit, sur ce poste) ; le "
+                                     "titre, la liste et le logo restent fixes. Posé au-dessus du film, rien n'est coupé."))
+        self.b_sur_film.clicked.connect(self.animer_sur_film)
+        hb.addWidget(self.b_sur_film)
         hb.addStretch(1)
         lb_duree = QLabel(_("Durée dans le film"))
         hb.addWidget(lb_duree)
@@ -979,6 +986,48 @@ class DialogueVignette(QDialog):
                 ed.biblio.remplir(ed.projet)
                 ed.rafraichir()
                 self.etat.setText(_("✓ Intro insérée à la ligne rouge ; Ctrl+Z pour revenir."))
+
+    def animer_sur_film(self):
+        """1.4.124 : les éléments animés par-dessus le film sur la partie jaune (vidéo transparente posée au-dessus)."""
+        if self.resultat is None:
+            return None
+        ed = self.ed
+        a, b = (ed.timeline.zone + [None, None])[:2] if hasattr(ed, "timeline") else (None, None)
+        if a is None or b is None or b - a < 0.5:
+            self.etat.setText(_("Choisissez d'abord la partie du film en jaune dans la timeline (début et fin par double-clic), "
+                                "puis « Animer sur le film »."))
+            return None
+        from . import vignette_film as VF
+        rec = copy.deepcopy(self.recette)
+        if rec.get("source_t") is not None and not (a <= float(rec["source_t"]) <= b):
+            self.etat.setText(_("Attention : l'image de la vignette est prise hors de la partie jaune ; prenez-la dedans pour que "
+                                "les zones tombent juste."))
+        sortie = self._fichier("mov")
+        projet = ed.projet
+        t = Tache(lambda tache: VF.fabriquer(projet, rec, a, b, sortie, progression=tache.avancer, arret=tache.arret_demande),
+                  _("Animation sur le film"))
+        self._tache_film = t
+        self.b_sur_film.setEnabled(False)
+        t.progression.connect(lambda f, tx="": self.etat.setText(f"{tx or ''} {int(f * 100)} %"), Qt.QueuedConnection)
+
+        def fini(r, err):
+            try:
+                self.b_sur_film.setEnabled(True)
+                if err or not r:
+                    self.etat.setText("✕ " + (texte_erreur(err)[:300] if err else _("rien n'a été fabriqué")))
+                    return
+                self._garder_recette()
+                c = ed.poser_au_dessus(r, a, self.recette.get("nom") or _("Animation sur le film"), b - a)
+                if c:
+                    c["vignette"] = self.recette["id"]
+                ed.rafraichir()
+                self.etat.setText(_("✓ Animée sur le film de {a} s à {b} s, au-dessus du film ; Ctrl+Z pour revenir.",
+                                    a=round(a, 1), b=round(b, 1)))
+            except RuntimeError:
+                pass
+        t.fini.connect(fini, Qt.QueuedConnection)
+        t.start()
+        return t
 
     def poser(self):
         if self.resultat is None:

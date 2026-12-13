@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.123 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.124 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.124 (clip plan par plan, vignette animee sur le film, assistante etendue)
+- Clip d'apres une chanson : « Plan par plan » (coche par defaut) : on prepare l'image de depart du plan (la derniere image du plan d'avant s'il continue l'action, gratuit ; sinon composee avec les visages du groupe, environ 0,04 $), on la regarde, on paie la video, puis « Garder ce plan » ou « Une autre prise » ; ensuite le suivant. Les plans repris d'un refrain ne se fabriquent pas.
+- Vignette / image fixe : « Animer sur le film (partie jaune) » : le film continue, les elements arrivent par-dessus ; la fleche suit la zone jaune, un cerne lumineux suit la zone rouge (suivi gratuit) ; titre, liste et logo fixes ; transparence exacte (aucun reste de l'image de depart) ; pose au-dessus du film.
+- Assistante qui pilote PhilCut : connait maintenant le motion design, la bibliotheque, le pantin, la Fabrique musique et le clip (noms exacts de leurs elements), sans jamais cliquer ce qui paie. Guides : « Une chanson chantee avec ma vraie voix », « Un vrai logo », eclate en vraies pieces.
 
 ### 1.4.123 (mise a jour du moteur motion, vrai logo)
 - Mises a jour des IA : le moteur « motion » (et « levres ») ne se dit plus « archive incomplete » ; son programme est dans un sous-dossier, la verification le cherchait a la racine.
