@@ -326,7 +326,7 @@ class DialogueAtelierIA(QDialog):
         self.prompt_en.setVisible(avec_phrase and (e["famille"] in ("musique", "image", "logo") or e["moteur"] == "video"))
         self.lbl_prompt.setVisible(avec_phrase)
         self.b_styles.setVisible(avec_phrase)
-        self.prompt.setPlainText(e.get("prompt", ""))
+        self.prompt.setPlainText(e.get("phrase_montree") or e.get("prompt", ""))       # 1.4.116 : dans votre langue
         self.boite_musique.setVisible(e["moteur"] == "musique")
         self.boite_replique.setVisible(e["famille"] == "video")
         reglable = e["moteur"] in ("image", "profondeur", "photo3d", "upscale", "interpolation", "video", "transition3d")
@@ -384,7 +384,10 @@ class DialogueAtelierIA(QDialog):
             nom, ok = QInputDialog.getText(self, _("Mon effet"), _("Nom de l'effet"), text=e["nom"])
             if not ok or not nom.strip():
                 return
-        EI.enregistrer(self.ed.params, e, self.prompt.toPlainText().strip(), self._valeur_force(e), nom, nouveau)
+        phrase = self.prompt.toPlainText().strip()
+        if e.get("phrase_montree") and phrase == e["phrase_montree"].strip():
+            phrase = e.get("prompt", phrase)            # 1.4.116 : inchangée : l'anglais d'origine reste la référence
+        EI.enregistrer(self.ed.params, e, phrase, self._valeur_force(e), nom, nouveau)
         self._remplir()
         self.info.setText(_("Effet enregistré."))
 
@@ -622,7 +625,11 @@ class DialogueAtelierIA(QDialog):
         """L'anglais qui partira au moteur : la phrase traduite, plus la description du style « à la manière de »."""
         from . import traduction_recherche as TR
         tr = self._transposition()
-        en, _c, manque = TR.phrase_en_anglais(tr["texte"]) if tr["texte"] else ("", "deja", [])
+        e = self.effet() or {}
+        if e.get("phrase_montree") and e.get("prompt") and tr["texte"].strip() == e["phrase_montree"].strip():
+            en, manque = e["prompt"], []                 # 1.4.116 : la phrase livrée, inchangée : son anglais d'origine, exact
+        else:
+            en, _c, manque = TR.phrase_en_anglais(tr["texte"]) if tr["texte"] else ("", "deja", [])
         if tr.get("ajout"):
             en = ", ".join(x for x in (en, tr["ajout"]) if x)
         return en, list(dict.fromkeys(manque))
@@ -825,6 +832,7 @@ class DialogueAtelierIA(QDialog):
         base = travail
 
         en_main = self.prompt_en.texte() if (a_traduire and self.prompt_en.retouche()) else ""
+        livre = bool(e.get("phrase_montree") and e.get("prompt") and tr["texte"].strip() == e["phrase_montree"].strip())
 
         def travail(t, base=base):
             if a_traduire and en_main:           # traduction corrigée à la main : c'est elle qui part
@@ -832,7 +840,10 @@ class DialogueAtelierIA(QDialog):
                 t.avancer(0.0, _("Phrase envoyée au moteur, en anglais : « {t} »", t=en_main[:160]))
             elif a_traduire:                     # les moteurs ne comprennent bien que l'anglais
                 t.avancer(0.0, _("Traduction de la phrase en anglais…"))
-                en, comment, manque = TR.phrase_en_anglais(tr["texte"]) if tr["texte"] else ("", "deja", [])
+                if livre:                        # 1.4.116 : la phrase livrée, inchangée : son anglais d'origine, sans réseau
+                    en, comment, manque = e["prompt"], "deja", []
+                else:
+                    en, comment, manque = TR.phrase_en_anglais(tr["texte"]) if tr["texte"] else ("", "deja", [])
                 if manque and comment != "service":
                     raise C.ErreurCreatif(_("Pas de traduction pour « {m} » (pas de réseau ?) : écrivez ces mots en anglais dans la phrase.",
                                             m=", ".join(dict.fromkeys(manque))))

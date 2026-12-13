@@ -758,7 +758,7 @@ def verifier_etapes(params, anim, video):
     with open(planche_controle(images, plan[:8], os.path.join(d, "planche.jpg")), "rb") as x:
         octets = [x.read()]
     r = ia.demander(params, CONSIGNE_VERIFIER.replace("{langue}", _langue_ui()), "Steps:\n" + etapes, images=octets,
-                    json_attendu=True, max_jetons=1500)
+                    json_attendu=True, max_jetons=3000)
     vus = {int(x.get("n", 0)): x for x in (r if isinstance(r, list) else []) if isinstance(x, dict)}
     return [dict(n=k + 1, a=a, b=b, texte=t, vue=bool((vus.get(k + 1) or {}).get("vue", True)),
                  remarque=(vus.get(k + 1) or {}).get("remarque", "")) for k, (a, b, t) in enumerate(plan[:8])]

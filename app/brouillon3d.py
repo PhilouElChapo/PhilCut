@@ -235,7 +235,7 @@ def ameliorer(params, texte, langue="fr"):
                  "dans l'image, chaque mouvement avec ses secondes, la caméra (où elle est, ce qu'elle vise, comment elle bouge), "
                  "la durée totale. Garde l'idée et le ton de l'auteur, n'invente pas d'histoire. Réponds par le texte amélioré "
                  f"seulement, en {'français' if langue == 'fr' else langue}.")
-    return ia.demander(params, consignes, texte, max_jetons=1200)
+    return ia.demander(params, consignes, texte, max_jetons=3000)
 
 
 def ecrire(params, description, taille=(1280, 720), duree=6.0, objets_glb=None, dossiers_glb=(), personnages=None,
@@ -396,7 +396,7 @@ def consigne_video(params, scene, description, legendes):
              "a \"mannequin\" is a grey jointed figure standing for a real person who does the listed gestures; its \"fiche\" "
              "names the reference image that gives that person's face and clothes):\n"
              + json.dumps(replier(scene), ensure_ascii=False))
-    return ia.demander(params, CONSIGNE_VIDEO.replace("{images}", roles), texte, max_jetons=1500).strip()
+    return ia.demander(params, CONSIGNE_VIDEO.replace("{images}", roles), texte, max_jetons=3000).strip()
 
 
 def exemple_montre():

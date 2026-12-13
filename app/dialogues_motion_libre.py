@@ -859,7 +859,8 @@ class DialogueMotionLibre(QDialog):
             lignes.append(_("Plans tout prêts (Video ShotCraft) : {l}.", l=", ".join(prep["plans"])))
         if prep["images"]:
             lignes.append(_("Dessins ({p} $) : {l}.", p=_prix(prix["dessins"]), l=", ".join(x["id"] for x in prep["images"])))
-            fiches = [x["nom_biblio"] for x in prep["images"] if x.get("nom_biblio") and not x.get("modele_fourni")]
+            # 1.4.116 : chaque dessin avec sa fiche (« maxime_corps → Pilote Maxime ») : on voit qui est lié à quoi
+            fiches = [f"{x['id']} → {x['nom_biblio']}" for x in prep["images"] if x.get("nom_biblio") and not x.get("modele_fourni")]
             telles = [x["id"] for x in prep["images"] if x.get("telle")]
             modeles = [x["id"] for x in prep["images"] if x.get("modele_fourni")]
             if telles:                                           # 1.4.93

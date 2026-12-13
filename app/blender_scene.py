@@ -232,7 +232,69 @@ def construire(bpy, scene):
     soleil.rotation_euler = (math.radians(50), 0, math.radians(35))
     soleil.data.energy = 3.0
     sc.collection.objects.link(soleil)
+    try:
+        recadrer(bpy, scene, objets, cam, cible, cad)
+    except Exception as e:      # noqa: BLE001 : le cadrage d'origine reste
+        print(f"PHILCUT_RECADRAGE_RATE {e}", flush=True)
     return objets, cam
+
+
+def _cadre(bpy, cam, ob):
+    """Cadre (x0, y0, x1, y1 de 0 à 1) de l'objet et de ses pièces vus par la caméra, None s'il est derrière elle."""
+    from bpy_extras.object_utils import world_to_camera_view
+    from mathutils import Vector
+    sc = bpy.context.scene
+    coins = []
+    for x in [ob] + list(ob.children_recursive):
+        if x.type == "MESH":
+            coins += [x.matrix_world @ Vector(c) for c in x.bound_box]
+    if not coins:
+        coins = [ob.matrix_world.translation]
+    pts = [world_to_camera_view(sc, cam, c) for c in coins]
+    devant = [p for p in pts if p.z > 0]
+    if len(devant) < len(pts) / 2:
+        return None, coins
+    xs, ys = [p.x for p in devant], [p.y for p in devant]
+    return (min(xs), min(ys), max(xs), max(ys)), coins
+
+
+def recadrer(bpy, scene, objets, cam, cible, cad):
+    """1.4.116 (Philippe, 13/12 : « brouillon déplorable on voit pas l'avion », seulement une roue en gros plan) : à chaque
+    clef de la caméra, le sujet principal doit se voir. Trop près (il déborde des deux côtés) : la caméra recule dans son axe
+    jusqu'à ce qu'il tienne dans 70 % de l'image ; hors champ ou derrière elle : elle le vise. Un sujet qui entre par un bord
+    (« vient du haut et de la gauche ») reste permis : seul l'excès est corrigé."""
+    from mathutils import Vector
+    sc = bpy.context.scene
+    ob = objets.get(scene.get("principal") or "")
+    if ob is None:
+        return
+    for c in scene["camera"]["cles"]:
+        image = 1 + round(float(c["t"]) * cad)
+        sc.frame_set(image)
+        cadre, coins = _cadre(bpy, cam, ob)
+        centre = sum(coins, Vector()) / len(coins)
+        change = False
+        if cadre is None or cadre[2] < -0.25 or cadre[0] > 1.25 or cadre[3] < -0.25 or cadre[1] > 1.25:
+            cible.location = centre                    # perdu : on le vise
+            cible.keyframe_insert("location", frame=image)
+            sc.frame_set(image)
+            cadre, coins = _cadre(bpy, cam, ob)
+            change = True
+        for _k in range(10):                           # trop près : on recule dans l'axe de visée
+            if cadre is None:
+                break
+            larg, haut = cadre[2] - cadre[0], cadre[3] - cadre[1]
+            if larg <= 0.9 and haut <= 0.9:
+                break
+            axe = cam.matrix_world.translation - cible.matrix_world.translation
+            facteur = min(2.5, max(1.15, max(larg, haut) / 0.7))
+            cam.location = cible.matrix_world.translation + axe * facteur
+            cam.keyframe_insert("location", frame=image)
+            sc.frame_set(image)
+            cadre, coins = _cadre(bpy, cam, ob)
+            change = True
+        if change:
+            print(f"PHILCUT_RECADRAGE t={c['t']} cadre={[round(v, 2) for v in cadre] if cadre else None}", flush=True)
 
 
 def habiller(bpy, scene, objets, cam):

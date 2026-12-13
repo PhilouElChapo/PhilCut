@@ -241,6 +241,8 @@ def lire_preparation(d, noms_blocs, avec_images=True, avec_videos=True, noms_pix
         except (TypeError, ValueError):
             duree = 5
         refs = [_slug(r, "") for r in (x.get("refs") or []) if isinstance(r, str)]
+        if not plan3d_complet(x["en"]):                # 1.4.116 : un plan coupé (« Full-fr ») n'est jamais gardé
+            continue
         plans3d.append({"id": i, "en": str(x["en"]).strip()[:900], "duree": duree,
                         "refs": [r for r in refs if r in {im["id"] for im in images}]})
     return {"complexite": cx, "blocs": blocs, "images": images[:MAX_IMAGES], "videos": videos[:MAX_VIDEOS],
@@ -291,12 +293,19 @@ def _texte_biblio(biblio):
             + "\n".join(f"- {b['id']}: {b['nom']} ({b['genre']}) — {b['description'][:160]}" for b in biblio))
 
 
+AUTRE_PERSONNAGE = re.compile(r"(\d+|bis|b|co_?pilot\w*|copilote\w*|second\w*|other\w*|autre\w*|friend\w*|ami\w*|"
+                              r"partner\w*|buddy\w*|twin\w*)$", re.I)
+
+
 def lier_biblio(prep, biblio):
     """Les dessins qui sont des fiches de la bibliothèque le savent (fiche, nom) ; les plans 3D aussi."""
     par_id = {b["id"]: b for b in biblio or []}
     for img in prep.get("images") or []:
         # 1.4.110 : « maxime_body », « maxime_arm » : les morceaux d'un personnage de la bibliothèque gardent sa fiche
-        b = par_id.get(img["id"]) or next((x for i, x in par_id.items() if img["id"].startswith(i + "_")), None)
+        # 1.4.116 (Philippe, 13/12 : « Pilote Maxime, Pilote Maxime ») : « pilote_maxime_2 », « …_copilot » sont un AUTRE
+        # personnage, jamais lié à la fiche
+        b = par_id.get(img["id"]) or next((x for i, x in par_id.items() if img["id"].startswith(i + "_")
+                                           and not AUTRE_PERSONNAGE.match(img["id"][len(i) + 1:])), None)
         if b:
             img.update(fiche=b["fiche"], nom_biblio=b["nom"], genre_biblio=b["genre"])
     return prep
@@ -362,6 +371,11 @@ def lier_mes_images(prep, mes):
     return prep
 
 
+def plan3d_complet(en):
+    """Une description de plan 3D utilisable : au moins une phrase (6 mots) ; « Full-fr » ou « A plane » ne suffisent pas."""
+    return len(re.findall(r"[A-Za-zÀ-ÿ]{2,}", str(en or ""))) >= 6
+
+
 def preparer(params, anim, avec_images=True, avec_videos=True, avec_3d=False, biblio=None):
     from . import ia
     from .motion import _langue_ui
@@ -375,10 +389,27 @@ def preparer(params, anim, avec_images=True, avec_videos=True, avec_3d=False, bi
                 .replace("{pixel}", ", ".join(f"{e['id']} ({e.get('nom', '')})" for e in pixel) or "(none)")
                 .replace("{plans}", "\n".join(f"{p['nom']} [{p['famille']}]: {p.get('resume', '')[:70]}" for p in plans) or "(none)"))
     mes = mes_images_valides(anim.get("mes_images")) if avec_images else []
-    r = ia.demander(params, consigne, anim.get("description", "") + _texte_biblio(biblio if avec_images else None)
-                    + _texte_mes_images(mes), json_attendu=True, max_jetons=1500)
+    texte = anim.get("description", "") + _texte_biblio(biblio if avec_images else None) + _texte_mes_images(mes)
+    # 1.4.116 (Philippe, 13/12 20h21 : « c quoi ce full fr ») : 1500 jetons ne suffisaient plus (dessins + plan 3D décrits en
+    # anglais) ; la réponse coupée était « réparée » et le plan 3D gardé avec « Full-fr » pour toute description. Plus de
+    # place, et si l'IA est encore coupée : une seconde demande avec le double, puis on refuse un plan coupé.
+    r = demander_entier(params, consigne, texte, 6000)
     return lier_mes_images(lier_biblio(lire_preparation(r, {b["nom"] for b in blocs}, avec_images, avec_videos,
                                                         {e["id"] for e in pixel}, {p["nom"] for p in plans}, avec_3d), biblio), mes)
+
+
+def demander_entier(params, consigne, texte, max_jetons, **k):
+    """ia.demander (JSON) ; une réponse coupée par la longueur est redemandée une fois avec deux fois plus de place."""
+    from . import ia
+    ia.dernier["coupe"] = False
+    r = ia.demander(params, consigne, texte, json_attendu=True, max_jetons=max_jetons, **k)
+    if ia.dernier.get("coupe"):
+        ia.dernier["coupe"] = False
+        r = ia.demander(params, consigne, texte, json_attendu=True, max_jetons=max_jetons * 2, **k)
+        if ia.dernier.get("coupe"):
+            raise ia.ErreurIA(_("La réponse de l'IA était trop longue et a été coupée deux fois : raccourcissez la description, "
+                                "ou retirez un élément (moins de dessins, pas de plan 3D)."))
+    return r
 
 
 def modele(params, complexite, choix="auto"):

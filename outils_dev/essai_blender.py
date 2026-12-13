@@ -111,6 +111,20 @@ def essai_dessin(d):
                    os.path.join(d, "avion_planche.png")])
     assert jaunes > 20, "le dessin n'est pas projeté sur l'avion"
     print("✓ dessin projeté")
+    essai_recadrage(d, objets)
+
+
+def essai_recadrage(d, objets):
+    """1.4.116 : la caméra collée sous l'avion (seule une roue se voyait) est reculée : l'avion entier tient dans l'image."""
+    from app import brouillon3d as B3
+    sc = {"duree": 2, "cadence": 8, "taille": [960, 540], "fond": "#a9c4dd", "sol": True, "principal": "fuselage",
+          "objets": [dict(o, dessin=None, cles=[o["cles"][0]]) for o in objets],
+          "camera": {"cles": [{"t": 0, "pos": [0.8, -1.2, -0.2], "vise": [0.8, 0, 0.3], "focale": 35}]}}
+    r = B3.fabriquer(sc, os.path.join(d, "recadre.mp4"), {}, lambda f, txt="": None)
+    f = B3.position(r["positions"], 0.5, "fuselage")
+    print("fuselage recadré :", f)
+    assert f and 0.0 <= f[2] and f[4] <= 1.0 and 0.0 <= f[3] and f[5] <= 1.0, "l'avion déborde encore de l'image"
+    print("✓ caméra recadrée")
 
 
 if __name__ == "__main__":

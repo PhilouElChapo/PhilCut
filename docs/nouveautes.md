@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.115 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.116 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.116 (brouillon 3D cadre, plan jamais coupe, phrases dans votre langue)
+- Motion design : la reponse de l'IA n'est plus coupee (plus de place, une seconde demande si besoin) ; un plan 3D coupe (« Full-fr ») est refuse au lieu d'etre garde.
+- Brouillon 3D : la camera recule ou vise le sujet quand il deborde de l'image ou en sort (plus de roue en gros plan a la place de l'avion).
+- Un 2e personnage (« pilote_maxime_2 », « copilote ») n'est plus lie a la fiche de la bibliotheque ; la liste montre chaque dessin avec sa fiche.
+- Atelier IA : la phrase des effets livres est ecrite dans votre langue ; son anglais d'origine part tel quel tant que vous ne la changez pas.
 
 ### 1.4.115 (styles de plusieurs morceaux, musique sur mesure de l'animation)
 - Un seul rangement des styles : « Mes styles » sont ceux de la bibliotheque (Style musical, Style visuel) ; ils apparaissent dans « a la maniere de ».

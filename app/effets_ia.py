@@ -80,6 +80,87 @@ for _k, _n, _c in __import__("app.creatif", fromlist=["STYLES_MUSIQUE"]).STYLES_
     EFFETS.append({"id": "m_" + _k, "famille": "musique", "moteur": "musique", "nom": _n, "prompt": _c, "force": 1.0})
 
 
+# 1.4.116 (Philippe, 13/12 20h21 : « dans le cadre ce n'est pas écrit dans ma langue ») : la phrase de chaque effet livré, dans
+# la langue de PhilCut ; l'anglais d'origine (réglé à la main pour le moteur) part tel quel tant que la phrase n'est pas changée.
+def phrases():
+    """Evaluées à l'appel : la langue choisie au démarrage est déjà en place."""
+    return {
+        "3d animated movie style, pixar style character, soft lighting, vibrant colors, highly detailed":
+            _("personnage façon film d'animation 3D, lumière douce, couleurs vives, très détaillé"),
+        "anime style, studio ghibli, cel shading, beautiful clouds, vivid colors":
+            _("style anime japonais, aplats de couleurs, beaux nuages, couleurs vives"),
+        "comic book style, bold ink outlines, halftone dots, flat colors": _("style bande dessinée, contours épais à l'encre, trame de points, aplats de couleurs"),
+        "watercolor painting, soft washes, paper texture, delicate": _("peinture à l'aquarelle, lavis doux, grain du papier, délicat"),
+        "oil painting, thick brush strokes, impressionist, rich colors": _("peinture à l'huile, coups de pinceau épais, impressionniste, couleurs riches"),
+        "pencil sketch, graphite drawing, cross hatching, white paper": _("croquis au crayon, mine de plomb, hachures croisées, papier blanc"),
+        "cyberpunk city style, neon lights, pink and cyan glow, night, cinematic":
+            _("ville cyberpunk, néons, lueurs rose et cyan, nuit, cinématographique"),
+        "toy figurine, plastic action figure, miniature diorama, tilt shift":
+            _("figurine jouet, personnage articulé en plastique, diorama miniature, effet maquette"),
+        "retro travel poster, flat vector illustration, limited palette, bold shapes":
+            _("affiche de voyage rétro, illustration vectorielle en aplats, peu de couleurs, formes franches"),
+        "cute cartoon mascot, sticker style, thick white outline, simple flat colors, centered, plain background":
+            _("mascotte cartoon mignonne, style autocollant, épais contour blanc, aplats simples, centrée, fond uni"),
+        "minimalist round emblem logo, flat vector, two colors, centered, plain white background":
+            _("emblème rond minimaliste, vectoriel en aplats, deux couleurs, centré, fond blanc uni"),
+        "youtube thumbnail style, dramatic lighting, high contrast, saturated colors, sharp details":
+            _("miniature YouTube, éclairage spectaculaire, fort contraste, couleurs saturées, détails nets"),
+        "abstract gradient background, soft light, bokeh, modern, clean": _("fond abstrait en dégradé, lumière douce, flou lumineux, moderne, épuré"),
+        "Turn the whole video into a hand-drawn Japanese anime, cel shading, vivid colors":
+            _("Transforme toute la vidéo en anime japonais dessiné à la main, aplats de couleurs, couleurs vives"),
+        "Turn the whole video into a 3D animated movie, soft lighting, stylized characters":
+            _("Transforme toute la vidéo en film d'animation 3D, lumière douce, personnages stylisés"),
+        "Turn the whole video into claymation, plasticine textures, stop-motion look":
+            _("Transforme toute la vidéo en pâte à modeler, matières de plasticine, aspect image par image"),
+        "Turn the whole video into a pencil sketch drawing on white paper, graphite lines":
+            _("Transforme toute la vidéo en croquis au crayon sur papier blanc, traits de mine de plomb"),
+        "Turn the whole video into a watercolor painting, soft washes, paper texture":
+            _("Transforme toute la vidéo en aquarelle, lavis doux, grain du papier"),
+        "Turn the whole video into a cyberpunk night scene with neon lights, pink and cyan glow":
+            _("Transforme toute la vidéo en nuit cyberpunk avec néons, lueurs rose et cyan"),
+        "Make it a snowy winter day: snow falling, snow covering the ground and objects":
+            _("Fais-en un jour d'hiver enneigé : neige qui tombe, neige sur le sol et les objets"),
+        "slow cinematic camera push in, gentle natural motion": _("lente avancée de caméra cinématographique, mouvements doux et naturels"),
+        "travel sketchbook illustration, loose ink lines, watercolor washes, paper texture, hand drawn":
+            _("illustration de carnet de voyage, traits d'encre libres, lavis d'aquarelle, grain du papier, dessiné à la main"),
+        "16-bit pixel art, retro video game scene, limited palette, crisp pixels":
+            _("pixel art 16 bits, scène de jeu vidéo rétro, peu de couleurs, pixels nets"),
+        "made of plastic toy bricks, brick built diorama, studio lighting, playful":
+            _("fait de briques de jouet en plastique, diorama en briques, éclairage studio, ludique"),
+        "layered paper cut art, papercraft, soft shadows, pastel colors, handmade":
+            _("papier découpé en couches, maquette en papier, ombres douces, couleurs pastel, fait main"),
+        "same scene covered in fresh snow, winter, soft falling snow, cold light":
+            _("même scène sous la neige fraîche, hiver, flocons qui tombent doucement, lumière froide"),
+        "same scene at golden hour sunset, dramatic orange and pink sky, warm rim light":
+            _("même scène au coucher du soleil, ciel orange et rose spectaculaire, contre-jour chaud"),
+        "same scene at night under a starry sky, milky way, moonlight, long exposure":
+            _("même scène la nuit sous un ciel étoilé, Voie lactée, clair de lune, pose longue"),
+        "futuristic version, sleek architecture, flying vehicles, clean sci-fi, cinematic":
+            _("version futuriste, architecture épurée, véhicules volants, science-fiction propre, cinématographique"),
+        "die-cut sticker, thick white border, flat colors, cute, centered, plain background":
+            _("autocollant découpé, épais bord blanc, aplats de couleurs, mignon, centré, fond uni"),
+        "vintage club badge logo, embroidered patch style, two colors, centered, plain background":
+            _("logo badge de club rétro, style écusson brodé, deux couleurs, centré, fond uni"),
+        "sunny surf rock, twangy reverb guitar, upbeat drums, summer road trip":
+            _("surf rock ensoleillé, guitare à réverbération qui claque, batterie entraînante, virée d'été"),
+        "suspenseful documentary underscore, pulsing low strings, ticking percussion, tension":
+            _("musique de fond de documentaire à suspense, cordes graves pulsées, percussions comme une horloge, tension"),
+        "8-bit chiptune, cheerful retro game music, square wave melody, fast arpeggios":
+            _("chiptune 8 bits, musique joyeuse de jeu rétro, mélodie en ondes carrées, arpèges rapides"),
+        "festive brass band, trumpets and tuba, joyful march, celebration":
+            _("fanfare festive, trompettes et tuba, marche joyeuse, fête"),
+    }
+
+
+def phrase(e):
+    """La phrase montrée : dans la langue de PhilCut quand l'effet est tel que livré, sinon ce que l'utilisateur a écrit."""
+    from .catalogue_ligne import localise
+    p = e.get("prompt", "")
+    if e.get("modifie") and not e.get("prompt_livre"):
+        return p
+    return localise(e.get("phrase")) if isinstance(e.get("phrase"), dict) else (phrases().get(p) or p)
+
+
 def tous(params=None):
     """Effets du catalogue, avec les changements de l'utilisateur et ses effets à lui (params « effets_ia_perso »)."""
     perso = (params or {}).get("effets_ia_perso") or {}
@@ -92,6 +173,8 @@ def tous(params=None):
         x = copy.deepcopy(e)
         x.update({k: v for k, v in (perso.get(e["id"]) or {}).items() if k in ("prompt", "force", "nom")})
         x["modifie"] = e["id"] in perso
+        x["prompt_livre"] = x.get("prompt") == e.get("prompt")          # la phrase d'origine, gardée telle quelle
+        x["phrase_montree"] = phrase(x)
         out.append(x)
     for k, v in perso.items():
         if k not in vus and v.get("famille"):
