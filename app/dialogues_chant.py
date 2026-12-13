@@ -43,13 +43,29 @@ class DialogueChanter(QDialog):
         self.l_ref = QLabel()
         self.l_ref.setWordWrap(True)
         g.addWidget(self.l_ref, 1, 1)
+        hb = QHBoxLayout()
         b = QPushButton(_("Choisir…"))
         b.clicked.connect(self.choisir_reference)
-        g.addWidget(b, 1, 2)
+        hb.addWidget(b)
+        # 1.4.111 (Philippe, 13/12 01h02 : « choisir voix provient d'un fichier mais cela peut être de la bibliothèque »)
+        b = QPushButton(_("Ma bibliothèque…"))
+        b.setToolTip(_("Une voix gardée dans votre bibliothèque (timbre ou voix parlée), avec l'accord déjà donné"))
+        b.clicked.connect(self.choisir_voix_biblio)
+        hb.addWidget(b)
+        g.addLayout(hb, 1, 2)
         conseil = QLabel(_("10 à 25 secondes de la voix seule, sans musique ni écho ; chantée, c'est encore mieux."))
         conseil.setWordWrap(True)
         conseil.setStyleSheet("color:#888")
         g.addWidget(conseil, 2, 1, 1, 2)
+        # 1.4.111 (Philippe : « quand on met un enregistrement de voix il faut se servir des outils pour séparer la voix du
+        # reste ») : la voix est isolée (musique, bruits, écho retirés) sur ce poste avant d'en prendre le timbre
+        from . import separation as SEP
+        self.isoler = QCheckBox(_("Isoler la voix de l'enregistrement (musique et bruits retirés, gratuit, sur ce poste)"))
+        m_sep = SEP.manquant(self.params)
+        self.isoler.setChecked(not m_sep)
+        self.isoler.setEnabled(not m_sep)
+        self.isoler.setToolTip(m_sep or _("Utile pour une voix prise dans une vidéo ou une chanson ; inutile pour une voix déjà "
+                                          "seule"))
         self.accord = QCheckBox(_("C'est ma voix, ou celle d'une personne qui a donné son accord"))
         self.accord.toggled.connect(self._maj)
         g.addWidget(self.accord, 3, 0, 1, 3)
@@ -91,6 +107,7 @@ class DialogueChanter(QDialog):
         self.qualite.addItem(_("Soignée (plus long)"), 50)
         self.qualite.setCurrentIndex(1)
         g.addWidget(self.qualite, 7, 1, 1, 2)
+        g.addWidget(self.isoler, 8, 0, 1, 3)
         v.addLayout(g)
         h = QHBoxLayout()
         h.addWidget(QLabel(_("Essai à partir de")))
@@ -141,12 +158,55 @@ class DialogueChanter(QDialog):
         self._maj()
 
     # ------------------------------------------------------------------ choix
-    def choisir_morceau(self):
+    def choisir_morceau(self, ch=None):
         from .widgets import ouvrir_fichier
-        ch = ouvrir_fichier(self, _("Morceau à chanter avec votre voix"), _("Sons") + SONS, "musique", self.params)
+        if ch is None:
+            ch = ouvrir_fichier(self, _("Morceau à chanter avec votre voix"), _("Sons") + SONS, "musique", self.params)
         if ch:
+            # 1.4.111 (Philippe : « le morceau choisit une vidéo, mais si vidéo muette, peut-on lier cela à la Fabrique IA ») :
+            # un fichier sans son n'est pas pris ; PhilCut propose de créer le morceau
+            from . import moteur
+            try:
+                sans_son = not (moteur.sonder(ch) or {}).get("audio")
+            except Exception:      # noqa: BLE001
+                sans_son = False
+            if sans_son:
+                self.morceau = None
+                self._vider_actions()
+                self.etat.setText(_("« {f} » n'a pas de son : choisissez un morceau, ou créez-en un.", f=os.path.basename(ch)))
+                self._action(_("Créer le morceau : Fabrique IA › Musique…"), self.creer_morceau)
+                self._maj()
+                return None
             self.morceau = ch
             self._maj()
+        return ch
+
+    def creer_morceau(self):
+        """La Fabrique musique du projet ouvert ; le morceau créé se choisit ensuite ici."""
+        f = self.parent().window() if self.parent() else None
+        ed = getattr(f, "editeur_courant", lambda: None)() if f is not None else None
+        if ed is not None and hasattr(ed, "fabrique_musique"):
+            ed.fabrique_musique()
+        elif f is not None and hasattr(f, "menu_fabrique"):
+            f.menu_fabrique(None, _("Musique"))
+
+    def choisir_voix_biblio(self, entree=None):
+        """Une voix de la bibliothèque : son timbre gardé, sinon une voix parlée ; l'accord a été donné en la gardant."""
+        from .dialogues_bibliotheque_creations import choisir_entree
+        e = entree or choisir_entree(self, self.params, ("voix",), _("Ma voix, depuis la bibliothèque"))
+        if not e:
+            return None
+        fi = e.get("fichiers") or {}
+        ch = fi.get("voix_seule") or next((v for k, v in sorted(fi.items()) if k == "parole" or k.startswith("parole_")), None)
+        if not ch or not os.path.exists(ch):
+            self.etat.setText(_("« {n} » n'a pas d'enregistrement de voix gardé (seulement une description).", n=e.get("nom", "")))
+            return None
+        self.reference = ch
+        accord = bool((e.get("donnees") or {}).get("accord") or e.get("accord"))
+        self.accord.setChecked(accord)
+        self.isoler.setChecked(False)                    # une voix gardée est déjà seule
+        self._maj()
+        return ch
 
     def choisir_reference(self):
         from .widgets import ouvrir_fichier
@@ -190,12 +250,18 @@ class DialogueChanter(QDialog):
             self.lecteur.stop()
         morceau, ref = self.morceau, self.reference
         cfg = 0.3 + 0.7 * self.ressemblance.value() / 100.0
+        isoler = self.isoler.isChecked() and self.isoler.isEnabled()
         garder, demi, pas = self.garder.value() / 100.0, int(self.hauteur.currentData()), int(self.qualite.currentData())
         depart, params = self.depart.value(), self.params
         base = os.path.splitext(os.path.basename(morceau))[0][:40]
         sortie = os.path.join(LL.dossier_sorties(), f"{base} {'essai ' if essai else ''}ma voix {int(time.time())}.wav")
 
         def faire(t):
+            nonlocal ref
+            if isoler:                                  # 1.4.111 : la voix seule, comme « Séparer voix, musique et bruits »
+                from . import levres
+                t.avancer(0.0, _("Voix isolée de l'enregistrement (sur ce poste)…"))
+                ref = levres.isoler_voix(ref, params, lambda f, txt="": t.avancer(0.1 * f, txt), lambda: t.arret)
             src = morceau
             if essai:
                 src = os.path.join(tempfile.mkdtemp(prefix="philcut-essai-chant-"), "essai.wav")

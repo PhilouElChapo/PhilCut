@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.110 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.111 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.111 (Chanter avec ma voix)
+- « Votre voix » se prend aussi dans la bibliotheque (« Ma bibliotheque… ») : timbre garde ou voix parlee, avec l'accord deja donne.
+- La voix de l'enregistrement est isolee sur ce poste avant d'en prendre le timbre (musique, bruits et echo retires), comme « Separer voix, musique et bruits » ; case cochee par defaut, decochee pour une voix de la bibliotheque, deja seule.
+- Un fichier sans son (video muette) n'est plus pris comme morceau : PhilCut le dit et propose « Creer le morceau : Fabrique IA › Musique… ».
+
 
 ### 1.4.110 (shorts animes, bibliotheque d'animations, bruitages gardes)
 - Motion design : nouveau reglage « Style » › « Shorts animes ». Des personnages 2D de dessin anime dans un monde 3D a traits d'encre (couleurs vives, lumiere chaude, ombres bleutees, etalonnage, flou d'objectif sur les gros plans, camera qui glisse et pousse doucement). Deux versions : gratuite (tout en code, personnages dessines par le code) ou enrichie (vos personnages et objets dessines par Nano Banana, un ou deux effets video). Inspire du skill libre claude-animated-shorts (licence MIT).

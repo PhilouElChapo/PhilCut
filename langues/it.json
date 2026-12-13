@@ -12196,5 +12196,13 @@
  "Une animation ou un plan fini, prêt à poser dans n'importe quel projet ; sa recette le rouvre pour le retoucher.": "Un'animazione o inquadratura finita, pronta per qualsiasi progetto; la sua ricetta la riapre per ritoccarla.",
  "{d:.1f} s": "{d:.1f} s",
  "« {n} » gardé dans votre bibliothèque : Médias › clic droit › « Depuis ma bibliothèque… » dans n'importe quel projet.": "«{n}» tenuto nella vostra libreria: Media › clic destro › «Dalla mia libreria…» in qualsiasi progetto.",
- "☆ Garder dans ma bibliothèque (pour d'autres projets)…": "☆ Tenere nella mia libreria (per altri progetti)…"
+ "☆ Garder dans ma bibliothèque (pour d'autres projets)…": "☆ Tenere nella mia libreria (per altri progetti)…",
+ "Créer le morceau : Fabrique IA › Musique…": "Creare il brano: Fabbrica IA › Musica…",
+ "Isoler la voix de l'enregistrement (musique et bruits retirés, gratuit, sur ce poste)": "Isolare la voce della registrazione (musica e rumori tolti, gratis, su questo computer)",
+ "Ma voix, depuis la bibliothèque": "La mia voce, dalla libreria",
+ "Une voix gardée dans votre bibliothèque (timbre ou voix parlée), avec l'accord déjà donné": "Una voce tenuta nella vostra libreria (timbro o voce parlata), con l'accordo già dato",
+ "Utile pour une voix prise dans une vidéo ou une chanson ; inutile pour une voix déjà seule": "Utile per una voce presa da un video o da una canzone; inutile per una voce già sola",
+ "Voix isolée de l'enregistrement (sur ce poste)…": "Isolamento della voce della registrazione (su questo computer)…",
+ "« {f} » n'a pas de son : choisissez un morceau, ou créez-en un.": "«{f}» non ha suono: scegliete un brano, o createne uno.",
+ "« {n} » n'a pas d'enregistrement de voix gardé (seulement une description).": "«{n}» non ha registrazione vocale tenuta (solo una descrizione)."
 }

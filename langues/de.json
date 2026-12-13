@@ -12196,5 +12196,13 @@
  "Une animation ou un plan fini, prêt à poser dans n'importe quel projet ; sa recette le rouvre pour le retoucher.": "Eine Animation oder fertige Einstellung, bereit für jedes Projekt; ihr Rezept öffnet sie zum Nachbearbeiten.",
  "{d:.1f} s": "{d:.1f} s",
  "« {n} » gardé dans votre bibliothèque : Médias › clic droit › « Depuis ma bibliothèque… » dans n'importe quel projet.": "„{n}“ in Ihrer Bibliothek behalten: Medien › Rechtsklick › „Aus meiner Bibliothek…“ in jedem Projekt.",
- "☆ Garder dans ma bibliothèque (pour d'autres projets)…": "☆ In meiner Bibliothek behalten (für andere Projekte)…"
+ "☆ Garder dans ma bibliothèque (pour d'autres projets)…": "☆ In meiner Bibliothek behalten (für andere Projekte)…",
+ "Créer le morceau : Fabrique IA › Musique…": "Den Song erstellen: KI-Fabrik › Musik…",
+ "Isoler la voix de l'enregistrement (musique et bruits retirés, gratuit, sur ce poste)": "Stimme der Aufnahme isolieren (Musik und Geräusche entfernt, kostenlos, auf diesem Rechner)",
+ "Ma voix, depuis la bibliothèque": "Meine Stimme, aus der Bibliothek",
+ "Une voix gardée dans votre bibliothèque (timbre ou voix parlée), avec l'accord déjà donné": "Eine in Ihrer Bibliothek gespeicherte Stimme (Klangfarbe oder Sprechstimme), mit bereits erteiltem Einverständnis",
+ "Utile pour une voix prise dans une vidéo ou une chanson ; inutile pour une voix déjà seule": "Nützlich für eine Stimme aus einem Video oder Lied; unnötig bei einer bereits isolierten Stimme",
+ "Voix isolée de l'enregistrement (sur ce poste)…": "Stimme der Aufnahme wird isoliert (auf diesem Rechner)…",
+ "« {f} » n'a pas de son : choisissez un morceau, ou créez-en un.": "„{f}“ hat keinen Ton: wählen Sie einen Song oder erstellen Sie einen.",
+ "« {n} » n'a pas d'enregistrement de voix gardé (seulement une description).": "„{n}“ hat keine gespeicherte Sprachaufnahme (nur eine Beschreibung)."
 }

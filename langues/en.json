@@ -12205,5 +12205,13 @@
  "Une animation ou un plan fini, prêt à poser dans n'importe quel projet ; sa recette le rouvre pour le retoucher.": "An animation or finished shot, ready to place in any project; its recipe reopens it for retouching.",
  "{d:.1f} s": "{d:.1f} s",
  "« {n} » gardé dans votre bibliothèque : Médias › clic droit › « Depuis ma bibliothèque… » dans n'importe quel projet.": "“{n}” kept in your library: Media › right-click › “From my library…” in any project.",
- "☆ Garder dans ma bibliothèque (pour d'autres projets)…": "☆ Keep in my library (for other projects)…"
+ "☆ Garder dans ma bibliothèque (pour d'autres projets)…": "☆ Keep in my library (for other projects)…",
+ "Créer le morceau : Fabrique IA › Musique…": "Create the song: AI Factory › Music…",
+ "Isoler la voix de l'enregistrement (musique et bruits retirés, gratuit, sur ce poste)": "Isolate the voice in the recording (music and noise removed, free, on this computer)",
+ "Ma voix, depuis la bibliothèque": "My voice, from the library",
+ "Une voix gardée dans votre bibliothèque (timbre ou voix parlée), avec l'accord déjà donné": "A voice kept in your library (timbre or spoken voice), with consent already given",
+ "Utile pour une voix prise dans une vidéo ou une chanson ; inutile pour une voix déjà seule": "Useful for a voice taken from a video or a song; useless for a voice already alone",
+ "Voix isolée de l'enregistrement (sur ce poste)…": "Isolating the voice of the recording (on this computer)…",
+ "« {f} » n'a pas de son : choisissez un morceau, ou créez-en un.": "“{f}” has no sound: choose a song, or create one.",
+ "« {n} » n'a pas d'enregistrement de voix gardé (seulement une description).": "“{n}” has no kept voice recording (only a description)."
 }
