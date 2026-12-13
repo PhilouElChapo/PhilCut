@@ -372,8 +372,8 @@ def lier_mes_images(prep, mes):
 
 
 def plan3d_complet(en):
-    """Une description de plan 3D utilisable : au moins une phrase (6 mots) ; « Full-fr » ou « A plane » ne suffisent pas."""
-    return len(re.findall(r"[A-Za-zÀ-ÿ]{2,}", str(en or ""))) >= 6
+    """Une description de plan 3D utilisable : au moins deux mots et dix lettres ; « Full-fr » ne suffit pas."""
+    return len(re.findall(r"[A-Za-zÀ-ÿ]", str(en or ""))) >= 10 and len(str(en).split()) >= 2
 
 
 def preparer(params, anim, avec_images=True, avec_videos=True, avec_3d=False, biblio=None):
