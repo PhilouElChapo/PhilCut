@@ -331,6 +331,10 @@ class Fenetre(QMainWindow):
                 (icone("musique"), _("Ambiance sonore d'après l'image…"), _("Un fond par scène (mer, forêt, ville, pluie…) et des "
                                                                             "bruitages, d'après ce que montrent les plans"),
                  lambda: self._ed(lambda ed: ed.ambiance()), None),
+                (icone("musique"), _("Sonoriser le film d'après les images (musique, ambiance, bruitages)…"),
+                 _("Tout d'un coup : la musique de fond, un fond sonore par scène et les bruitages, d'après ce que montrent les plans ; "
+                   "vous écoutez et décochez avant de poser"),
+                 lambda: self._ed(lambda ed: ed.ambiance(sonoriser=True)), None),
                 (icone("ia"), _("Continuer avec ma voix…"),
                  _("Une nouvelle phrase dite avec votre voix (ou celle d'une personne d'accord), à partir d'un extrait du film"),
                  lambda: self._ed(lambda ed: ed.continuer_voix()), None),

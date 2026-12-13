@@ -4412,10 +4412,10 @@ class Editeur(QWidget):
         from .dialogues_shorts import DialogueShorts
         DialogueShorts(self).exec()
 
-    def ambiance(self):
-        """1.4.65 : ambiance sonore d'après l'image (fond par scène et bruitages)."""
+    def ambiance(self, sonoriser=False):
+        """1.4.65 : ambiance sonore d'après l'image (fond par scène et bruitages) ; 1.4.114 : avec la musique (« Sonoriser »)."""
         from .dialogues_ambiance import DialogueAmbiance
-        DialogueAmbiance(self).exec()
+        DialogueAmbiance(self, sonoriser).exec()
 
     def enchainements(self, choisir=None, lancer=False):
         """1.4.64 : Mes enchaînements."""

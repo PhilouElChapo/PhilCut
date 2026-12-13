@@ -69,6 +69,23 @@ def fond_pour(mots):
     return meilleurs[0][1] if meilleurs and meilleurs[0][0] > 0 else None
 
 
+# 1.4.114 (Philippe, 13/12 : « Sonoriser le film d'après les images » : musique, ambiance et bruitages ensemble) : l'ambiance
+# musicale qui va avec ce que montrent les plans (le fond le plus présent décide)
+MUSIQUE_DU_FOND = {"mer": "calme", "foret": "acoustique", "vent": "aventure", "pluie": "piano", "ville": "electro",
+                   "cabine": "aventure", "foule": "joyeuse", "interieur": "piano", "campagne": "acoustique"}
+
+
+def musique_pour(scenes_):
+    """L'ambiance musicale (musiques.AMBIANCES) la plus juste pour ces scènes : celle du fond qui dure le plus."""
+    duree = {}
+    for s in scenes_ or []:
+        if s.get("fond"):
+            duree[s["fond"]] = duree.get(s["fond"], 0.0) + float(s["fin"]) - float(s["debut"])
+    if not duree:
+        return "cinema"
+    return MUSIQUE_DU_FOND.get(max(duree, key=duree.get), "cinema")
+
+
 def scenes(projet):
     """[{"plans": [clips], "debut", "fin", "mots", "fond"}] : plans à la suite, même rush ou mots proches."""
     from .projet import fin_clip

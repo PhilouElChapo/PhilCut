@@ -408,3 +408,14 @@ def retenir(params, styles):
         params.enregistrer()
     except AttributeError:
         pass
+
+
+def oublier(params, nom):
+    """1.4.114 : retire un style de « Mes styles »."""
+    perso = dict(params.get("styles_perso") or {})
+    perso.pop(nom, None)
+    params["styles_perso"] = perso
+    try:
+        params.enregistrer()
+    except AttributeError:
+        pass

@@ -64,10 +64,10 @@ class LigneScene(QFrame):
 
 
 class DialogueAmbiance(QDialog):
-    def __init__(self, ed):
+    def __init__(self, ed, sonoriser=False):
         super().__init__(ed)
         self.ed = ed
-        self.setWindowTitle(_("Ambiance sonore d'après l'image"))
+        self.setWindowTitle(_("Sonoriser le film d'après les images") if sonoriser else _("Ambiance sonore d'après l'image"))
         self.resize(860, 620)
         self.lecteur = None
         self.taches = []
@@ -108,6 +108,21 @@ class DialogueAmbiance(QDialog):
         hp.addWidget(self.b_poser)
         v.addLayout(hp)
         self.sc = A.scenes(ed.projet)
+        # 1.4.114 : la musique de fond aussi, d'après les images (mes dossiers, sinon IA musique sur ce poste, sinon libre)
+        from . import musiques as MU
+        hm = QHBoxLayout()
+        self.avec_musique = QCheckBox(_("Ajouter une musique de fond, ambiance :"))
+        self.avec_musique.setChecked(bool(sonoriser))
+        hm.addWidget(self.avec_musique)
+        self.ambiance_musique = QComboBox()
+        for k, lib, _m in MU.AMBIANCES:
+            self.ambiance_musique.addItem(lib, k)
+        self.ambiance_musique.setCurrentIndex(max(0, self.ambiance_musique.findData(A.musique_pour(self.sc))))
+        self.ambiance_musique.setToolTip(_("Proposée d'après les fonds des scènes ; prise dans vos dossiers de musiques, sinon créée "
+                                           "par l'IA musique sur ce poste, sinon une musique libre téléchargée"))
+        hm.addWidget(self.ambiance_musique)
+        hm.addStretch(1)
+        v.insertLayout(2, hm)
         self.remplir()
 
     def remplir(self):
@@ -201,7 +216,12 @@ class DialogueAmbiance(QDialog):
 
     def poser(self):
         choix = [c for c in (l.choix() for l in self.lignes) if c and (c.get("fond") or c.get("ponctuels"))]
+        musique = self.ambiance_musique.currentData() if self.avec_musique.isChecked() else None
         if not choix:
+            if musique:
+                self.ed.musique_auto(musique)
+                self.accept()
+                return
             self.reject()
             return
         projet = self.ed.projet
@@ -220,6 +240,8 @@ class DialogueAmbiance(QDialog):
             self.ed.biblio.remplir(projet)
             self.ed.rafraichir()
             self.ed.encart.message(_("Ambiance posée : {n} son(s) sur la piste « Ambiance ». Edition › Annuler défait tout.", n=n), 8000)
+            if musique:
+                self.ed.musique_auto(musique)
             self.accept()
         self._tache(faire, _("Ambiance sonore"), fin)
 

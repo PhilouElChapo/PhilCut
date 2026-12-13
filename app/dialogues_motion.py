@@ -1148,6 +1148,19 @@ class ResultatAnimation(QDialog):
         self.apercu = ApercuCreation(self)
         self.apercu.charger(chemin, video=True)
         v.addWidget(self.apercu)
+        # 1.4.114 (Philippe, 13/12 01h25 : « les bruitages gardés dans le fichier, et la musique aussi ») : une musique de fond
+        # mêlée dans le fichier gardé (médias, bibliothèque), avec les bruitages, fondu à la fin
+        from PySide6.QtWidgets import QCheckBox, QLabel
+        hm = QHBoxLayout()
+        self.avec_musique = QCheckBox(_("Avec une musique de fond dans le fichier gardé :"))
+        self.l_musique = QLabel(_("(aucune)"))
+        self.musique = None
+        bm = QPushButton(_("Choisir…"))
+        bm.clicked.connect(self.choisir_musique)
+        hm.addWidget(self.avec_musique)
+        hm.addWidget(self.l_musique, 1)
+        hm.addWidget(bm)
+        v.addLayout(hm)
         h = QHBoxLayout()
         b1 = QPushButton(_("Poser au-dessus du film (ligne rouge)"))
         b1.setToolTip(_("Sur une piste vidéo libre, sans couper ni décaler le film (idéal en transparent)"))
@@ -1213,16 +1226,30 @@ class ResultatAnimation(QDialog):
         self._poser_bruitages(t0)
         self.accept()
 
+    def choisir_musique(self, ch=None):
+        from .widgets import ouvrir_fichier
+        if ch is None:
+            ch = ouvrir_fichier(self, _("Musique de fond de l'animation"),
+                                _("Sons") + " (*.mp3 *.wav *.m4a *.flac *.ogg *.aac *.opus)", "musique", self.ed.params)
+        if ch:
+            self.musique = ch
+            self.l_musique.setText(os.path.basename(ch))
+            self.avec_musique.setChecked(True)
+        return ch
+
     def chemin_avec_sons(self):
         """1.4.110 : le fichier avec ses bruitages mêlés dedans (gardé dans les médias ou la bibliothèque, il les emporte)."""
         from . import bruitages
         sons = (self.anim.get("libre") or {}).get("sons") or []
-        if self.anim.get("genre") != "libre" or not self.anim.get("bruitages", True) or not sons:
+        if self.anim.get("genre") != "libre" or not self.anim.get("bruitages", True):
+            sons = []
+        musique = self.musique if getattr(self, "avec_musique", None) is not None and self.avec_musique.isChecked() else None
+        if not sons and not musique:
             return self.chemin
         base, ext = os.path.splitext(self.chemin)
         sortie = base + "_son" + (ext if ext.lower() == ".mp4" else ".mov")
         try:
-            return bruitages.melanger(self.chemin, sons, sortie)
+            return bruitages.melanger(self.chemin, sons, sortie, musique=musique)
         except Exception:      # noqa: BLE001 : sans le mélange, le film reste (les bruitages se posent à part)
             return self.chemin
 

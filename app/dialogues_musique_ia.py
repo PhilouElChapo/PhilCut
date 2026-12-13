@@ -132,6 +132,22 @@ class DialogueFabriqueMusique(QDialog):
         ht.addWidget(QLabel(_("Mesure")))
         ht.addWidget(self.mesure)
         f.addRow(_("Tonalité"), ht)
+        # 1.4.114 (Philippe, 13/12 01h16 : musique locale « moins bonne ») : le modèle de ce poste se choisit ici et reste choisi
+        # (avant : le dernier téléchargé passait en service sans que rien ne le dise)
+        from . import packs_ia as P
+        self.modele_local = QComboBox()
+        self.modele_local.setAccessibleName(_("Modèle sur ce poste"))
+        installes = [c for c in P.installes("musique") if not c.endswith("_test")]
+        for c in sorted(installes, key=lambda c: 0 if "qualite" in c else 1):
+            self.modele_local.addItem((P.modeles(avec_essai=True).get(c) or {}).get("nom", c), c)
+        if not installes:
+            self.modele_local.addItem(_("Aucun installé (Préférences › IA locale)"), "")
+            self.modele_local.setEnabled(False)
+        actif = P.modele_actif("musique", self.params)
+        self.modele_local.setCurrentIndex(max(0, self.modele_local.findData(actif)))
+        self.modele_local.setToolTip(_("« Musique de qualité » compose mieux ; « Musique rapide » va plus vite. Le choix reste."))
+        self.modele_local.currentIndexChanged.connect(self._modele_change)
+        f.addRow(_("Modèle (sur ce poste)"), self.modele_local)
         self.instruments = QLineEdit()
         self.instruments.setPlaceholderText(_("ex. : violoncelle, piano, cor"))
         f.addRow(_("Instruments"), self.instruments)
@@ -417,6 +433,17 @@ class DialogueFabriqueMusique(QDialog):
                   lambda: self.phrase.toPlainText().strip()[:60] or self.style.currentText())
 
     # ---- petits outils
+
+    def _modele_change(self, _i=None):
+        k = self.modele_local.currentData()
+        if k:
+            choix = dict(self.params.get("ia_locale_modeles") or {})
+            choix["musique"] = k
+            self.params["ia_locale_modeles"] = choix
+            try:
+                self.params.enregistrer()
+            except Exception:      # noqa: BLE001 : réglages sans fichier (essais)
+                pass
 
     def _choix_niveau(self):
         """Pour écrire (consigne, paroles) : Claude d'abord, le meilleur pour cela ; Gemini ou l'IA locale au choix."""

@@ -371,6 +371,7 @@ def modele_actif(genre, params=None):
     if choix and installe(choix):
         return choix
     ins = [c for c in installes(genre) if not c.endswith("_test")] or installes(genre)
+    ins = sorted(ins, key=lambda c: 0 if "qualite" in c else 1)      # 1.4.114 : sans choix, le modèle « de qualité » d'abord
     return ins[0] if ins else None
 
 

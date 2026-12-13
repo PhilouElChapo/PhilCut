@@ -7,7 +7,7 @@ import os, time
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSlider, QSplitter, QVBoxLayout,
                                QWidget)
 
@@ -1389,6 +1389,78 @@ def enregistrer_copie(parent, chemin, params=None):
     return cible
 
 
+def editer_style(parent, params, fam="musique", nom="", description=""):
+    """1.4.114 : créer ou modifier un de « Mes styles » : un nom, la description (en anglais de préférence : c'est elle que
+    reçoit le moteur) ; « Proposer avec l'IA » l'écrit d'après le nom (IA locale gratuite, ou cloud sur votre clef). Renvoie
+    (nom, description) ou None. Essais : parent._test_mon_style = (nom, description)."""
+    from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFormLayout, QLineEdit, QPlainTextEdit
+    from . import styles_ia as S
+    essai = getattr(parent, "_test_mon_style", None) or getattr(parent.parent() if parent is not None else None,
+                                                                "_test_mon_style", None)
+    if essai:
+        n, desc = essai
+        S.retenir(params, {n: desc})
+        return n, desc
+    d = QDialog(parent)
+    d.setWindowTitle(_("Mon style « à la manière de »"))
+    d.resize(620, 360)
+    v = QVBoxLayout(d)
+    aide = QLabel(_("Le nom sert à le retrouver et à l'écrire dans vos phrases (« à la manière de Debussy »). Le moteur ne reçoit "
+                    "jamais le nom, seulement la description : genre, époque, instruments, tempo, ambiance, production (en anglais, "
+                    "c'est mieux compris). Décrivez un style, jamais une voix ou un visage précis."))
+    aide.setWordWrap(True)
+    v.addWidget(aide)
+    f = QFormLayout()
+    e_nom = QLineEdit(nom)
+    e_nom.setPlaceholderText(_("ex. : Debussy, mon groupe, valse de Vienne"))
+    f.addRow(_("Nom"), e_nom)
+    e_desc = QPlainTextEdit(description)
+    e_desc.setPlaceholderText(_("ex. : French impressionist piano, floating chords, harp and flute shimmer, slow and dreamy"))
+    f.addRow(_("Description"), e_desc)
+    v.addLayout(f)
+    etat = QLabel("")
+    etat.setWordWrap(True)
+    v.addWidget(etat)
+    hb = QHBoxLayout()
+    b_ia = QPushButton(_("Proposer avec l'IA (sur ce poste, gratuit)"))
+    b_ia.setToolTip(_("L'IA locale décrit le style d'après le nom ; vous relisez avant de garder"))
+
+    def proposer():
+        n = e_nom.text().strip()
+        if not n:
+            etat.setText(_("Ecrivez d'abord le nom."))
+            return
+        etat.setText(_("L'IA décrit le style…"))
+        QApplication.processEvents()
+        try:
+            r = S.transposer_ia([n], "musique" if fam in ("musique", "voix") else "video", "", params, "locale")
+        except Exception as e:      # noqa: BLE001 : IA locale absente : on peut écrire soi-même
+            etat.setText(_("L'IA n'a pas pu : {e}. Ecrivez la description vous-même.", e=str(e)[:160]))
+            return
+        desc = next(iter(r.values()), "")
+        if desc:
+            e_desc.setPlainText(desc)
+            etat.setText(_("Relisez, corrigez si besoin, puis « Garder »."))
+        else:
+            etat.setText(_("Pas de proposition : écrivez la description vous-même."))
+    b_ia.clicked.connect(proposer)
+    hb.addWidget(b_ia)
+    hb.addStretch(1)
+    v.addLayout(hb)
+    bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+    bb.button(QDialogButtonBox.Ok).setText(_("Garder dans Mes styles"))
+    bb.accepted.connect(d.accept)
+    bb.rejected.connect(d.reject)
+    v.addWidget(bb)
+    if d.exec() != QDialog.Accepted:
+        return None
+    n, desc = e_nom.text().strip(), " ".join(e_desc.toPlainText().split())
+    if not n or not desc:
+        return None
+    S.retenir(params, {n: desc})
+    return n, desc
+
+
 def choisir_style(parent, params, fam="video", bouton=None):
     """Fenêtre des styles « à la manière de » (chanteurs, groupes, compositeurs, acteurs, films…) avec ce que reçoit le
     moteur ; renvoie le nom choisi. fam="voix" : seulement les références qui décrivent une manière de chanter (0.9.63)."""
@@ -1478,6 +1550,56 @@ def choisir_style(parent, params, fam="video", bouton=None):
     b_nom.clicked.connect(lambda: (choix.append(cherche.text().strip()), d.accept()))
     b_nom.hide()
     h.addWidget(b_nom)
+    # 1.4.114 (Philippe, 13/12 01h25 : « comment je peux créer moi-même, je ne veux pas te demander à chaque fois ») : mes
+    # styles, créés, modifiés ou retirés ici ; la description s'écrit soi-même ou l'IA la propose (sur votre clic)
+    b_mien = QPushButton(_("+ Mon style…"))
+    b_mien.setToolTip(_("Un nom (un compositeur, un groupe, une ambiance à vous) et sa description ; il rejoint « Mes styles »"))
+
+    def mon_style(nom_depart="", desc_depart=""):
+        r = editer_style(d, params, fam, nom_depart or cherche.text().strip(), desc_depart)
+        if r:
+            nom, desc = r
+            it = QTreeWidgetItem([nom, desc])
+            it.setData(0, Qt.UserRole, "perso")
+            it.setData(1, Qt.UserRole, "")
+            arbre.addTopLevelItem(it)
+            arbre.setCurrentItem(it)
+            if genre.findData("perso") < 0:
+                genre.addItem(_("Mes styles"), "perso")
+            filtrer()
+    b_mien.clicked.connect(lambda: mon_style())
+    h.addWidget(b_mien)
+    b_modif = QPushButton(_("Modifier"))
+    b_modif.setToolTip(_("Changer la description d'un de « Mes styles »"))
+    b_retirer = QPushButton(_("Retirer"))
+    b_retirer.setToolTip(_("Retirer de « Mes styles »"))
+
+    def courant_perso():
+        it = arbre.currentItem()
+        return it if it is not None and it.data(0, Qt.UserRole) == "perso" else None
+
+    def modifier():
+        it = courant_perso()
+        if it is not None:
+            idx = arbre.indexOfTopLevelItem(it)
+            arbre.takeTopLevelItem(idx)
+            mon_style(it.text(0), it.text(1))
+
+    def retirer():
+        it = courant_perso()
+        if it is not None:
+            S.oublier(params, next((k for k in (params.get("styles_perso") or {}) if S._net(k) == S._net(it.text(0))), it.text(0)))
+            arbre.takeTopLevelItem(arbre.indexOfTopLevelItem(it))
+            filtrer()
+    b_modif.clicked.connect(modifier)
+    b_retirer.clicked.connect(retirer)
+    arbre.currentItemChanged.connect(lambda *_a: (b_modif.setEnabled(courant_perso() is not None),
+                                                   b_retirer.setEnabled(courant_perso() is not None)))
+    b_modif.setEnabled(False)
+    b_retirer.setEnabled(False)
+    h.addWidget(b_modif)
+    h.addWidget(b_retirer)
+    d._mon_style = mon_style
     h.addStretch(1)
     b_ok = QPushButton(bouton or _("Ajouter à la phrase"))
     b_ok.clicked.connect(lambda: arbre.currentItem() and not arbre.currentItem().isHidden() and prendre(arbre.currentItem()))

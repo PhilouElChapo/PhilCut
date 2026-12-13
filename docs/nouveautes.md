@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.113 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.114 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.114 (sonoriser d'apres les images, mes styles, modele de musique)
+- Montage > Son > Sonoriser le film d'apres les images : musique de fond, ambiance par scene et bruitages d'un coup ; vous ecoutez et decochez avant de poser.
+- Mes styles « a la maniere de » : bouton « + Mon style... » dans la liste des styles (nom, description, proposition gratuite par l'IA du poste), « Modifier » et « Retirer ».
+- Fabrique IA > Musique : choix visible du modele du poste (« Musique de qualite » ou « Musique rapide ») ; le choix reste, la qualite passe en premier.
+- Animation gardee : la musique de fond peut etre melangee dans le fichier, avec les bruitages.
 
 ### 1.4.113 (ecoute en continu de YouTube et YouTube Music)
 - Le relais d'ecoute passe la plage demandee dans l'adresse (« &range= »), comme yt-dlp, au lieu de l'en-tete que les serveurs de YouTube refusent : l'ecoute demarre sans copier le morceau.

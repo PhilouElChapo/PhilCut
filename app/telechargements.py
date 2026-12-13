@@ -189,8 +189,10 @@ class GestionTelechargements(QObject):
             t["etat"], t["fraction"], t["reste"] = FINI, 1.0, 0
             from . import packs_ia
             genre = (packs_ia.modeles(avec_essai=True).get(t["cle"]) or {}).get("genre") if t["cle"] != "blender" else None
-            if genre:
-                choix = dict(self.params.get("ia_locale_modeles") or {})
+            choix = dict(self.params.get("ia_locale_modeles") or {})
+            # 1.4.114 : un modèle de musique déjà choisi (Fabrique musique) reste en service quand un autre arrive
+            if genre and not (genre == "musique" and "qualite" not in t["cle"] and choix.get("musique")
+                              and packs_ia.installe(choix["musique"])):
                 choix[genre] = t["cle"]
                 self.params["ia_locale_modeles"] = choix
                 self.params.enregistrer()
