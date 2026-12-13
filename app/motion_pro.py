@@ -439,6 +439,10 @@ def prix(prep, modele_id, params=None, tours=2):
     relecture = tours * (0.03 + prix_ecrire(modele_id) * 0.8)
     g = modele_guide(params or {})
     p3 = sum(GV.prix_guide(g, x["duree"]) + PRIX_SCENE for x in prep.get("plans3d") or []) if g else 0.0
+    if g and avec_pieces(params or {}):                    # 1.4.121 : un objet 3D en pièces par sujet dessiné (OmniPart)
+        from . import pieces3d as P3
+        objets = {im["id"] for im in prep.get("images") or [] if not im.get("telle") and not _personne(im)}
+        p3 += P3.PRIX * sum(min(2, len([r for r in x.get("refs") or [] if r in objets])) for x in prep.get("plans3d") or [])
     out = {"dessins": PRIX_IMAGE * len([i for i in prep.get("images") or [] if not i.get("telle")
                                         and i.get("id") not in deja.get("images", {})]), "videos": pv, "plans3d": p3, "ecrire": ecrire,
            "relecture": relecture}
@@ -626,7 +630,28 @@ def modele_guide(params):
     return next((m for m in dispo if m["id"] == voulu), dispo[0] if dispo else None)
 
 
-def scene_plan3d(params, plan, taille, dossier, images=None, habiller=None):
+def avec_pieces(params):
+    """1.4.121 : le réglage « Pièces 3D par l'IA d'après le dessin » (oui par défaut) et une clef fal.ai."""
+    from . import pieces3d as P3
+    return bool((params or {}).get("motion_pro_pieces", True)) and P3.disponible(params)
+
+
+def _personne(v):
+    """Un dessin d'après une fiche de personnage de la bibliothèque (pas un objet)."""
+    return ("fiche" in v or bool(v.get("genre_biblio"))) and v.get("genre_biblio") != "objet"
+
+
+def refs_objets(plan, images):
+    """Les dessins du plan 3D qui sont des objets (pas des personnes) : ceux qui deviennent des objets 3D en pièces (2 au plus)."""
+    out = []
+    for i in plan.get("refs") or []:
+        v = (images or {}).get(i) or {}
+        if v.get("chemin") and os.path.isfile(v["chemin"]) and not _personne(v) and not v.get("telle"):
+            out.append(i)
+    return out[:2]
+
+
+def scene_plan3d(params, plan, taille, dossier, images=None, habiller=None, pieces=None):
     """La scène du brouillon écrite par l'IA d'après le plan (dessins de référence décrits) ; rien n'est rendu ici.
     habiller : projeter les dessins sur les pièces (réglage « motion_pro_habiller », non par défaut depuis la 1.4.109)."""
     from . import brouillon3d as B3
@@ -637,6 +662,7 @@ def scene_plan3d(params, plan, taille, dossier, images=None, habiller=None):
         k2 = 720 / min(t)
         t = (int(t[0] * k2) // 2 * 2, int(t[1] * k2) // 2 * 2)
     desc = plan["en"]
+    pieces = {i: g for i, g in (pieces or {}).items() if g and os.path.isfile(g)}      # 1.4.121 : {dessin: GLB en pièces}
     # 1.4.109 (Philippe, 13/12 00h28 : l'avion était une seule boîte, « le mouvement ne donne rien ») : de vraies pièces
     desc += ("\nBuild every moving subject from its real separate parts with recognisable shapes (for a plane: fuselage, two "
              "wings, tailplane, fin, propeller, wheels), never one single box; when it breaks apart, every part moves clearly "
@@ -656,7 +682,20 @@ def scene_plan3d(params, plan, taille, dossier, images=None, habiller=None):
     dessins = [(i, v.get("en", "")) for i, v in (images or {}).items()
                if i in plan.get("refs", []) and i not in ids_persos and v.get("chemin") and os.path.isfile(v["chemin"])][:3] \
         if habiller else []
-    scene = B3.ecrire(params, desc, t, plan["duree"], personnages=persos, dessins=dessins)
+    if habiller is None:
+        habiller = bool((params or {}).get("motion_pro_habiller", False))
+    objets_glb = {}
+    if pieces:
+        from . import pieces3d as P3
+        for i, g in pieces.items():
+            objets_glb[i] = {"fichier": g, "nb": P3.compter(g), "textures": habiller,
+                             "en": (images or {}).get(i, {}).get("en", "")}
+        dessins = [d for d in dessins if d[0] not in pieces]       # déjà l'aspect du dessin : rien à projeter dessus
+    scene = B3.ecrire(params, desc, t, plan["duree"], objets_glb=objets_glb or None,
+                      dossiers_glb=tuple({os.path.dirname(g) for g in pieces.values()}), personnages=persos, dessins=dessins)
+    if objets_glb:
+        scene["pieces_glb"] = objets_glb
+        B3.marquer_pieces(scene, objets_glb)
     if dessins:
         scene["dessins_ref"] = [list(x) for x in dessins]
         scene["fichiers_dessins"] = {i: images[i]["chemin"] for i, _en in dessins}

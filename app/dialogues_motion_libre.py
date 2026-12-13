@@ -377,6 +377,14 @@ class DialogueMotionLibre(QDialog):
                                        "du brouillon ; à réserver aux objets dont les pièces ont déjà la bonne forme."))
         self.pro_habiller.setChecked(bool(p.get("motion_pro_habiller", False)))
         gl.addWidget(self.pro_habiller, 9, 0, 1, 2)
+        # 1.4.121 (Philippe, 13/12 20h55 : l'éclaté en formes simples « moyen » ; choix : modèle 3D créé par l'IA depuis le dessin)
+        from . import pieces3d as P3
+        self.pro_pieces = QCheckBox(_("Pièces 3D par l'IA d'après le dessin (OmniPart, {p} $ par sujet)", p=_prix(P3.PRIX)))
+        self.pro_pieces.setToolTip(_("Le sujet dessiné (un avion, une montre…) devient un objet 3D déjà découpé en ses vraies "
+                                     "pièces ; le brouillon Blender l'éclate pièce par pièce au lieu de formes simples. Payé une "
+                                     "fois par dessin (repris ensuite), compris dans le prix annoncé avant."))
+        self.pro_pieces.setChecked(bool(p.get("motion_pro_pieces", True)))
+        gl.addWidget(self.pro_pieces, 10, 0, 1, 2)
         for r, (lib, cb, cle) in enumerate(((_("Effets vidéo par"), self.pro_video_par, "motion_pro_video"),
                                             (_("Plan 3D par"), self.pro_guide_par, "motion_pro_guide"))):
             hx = QHBoxLayout()
@@ -404,7 +412,8 @@ class DialogueMotionLibre(QDialog):
         gl.addLayout(hm, 5, 0, 1, 2)
         for w, cle in ((self.pro_dessins, "motion_pro_dessins"), (self.pro_videos, "motion_pro_videos"),
                        (self.pro_blocs, "motion_pro_blocs"), (self.pro_3d, "motion_pro_3d"),
-                       (self.pro_guide, "motion_pro_guide_actif"), (self.pro_habiller, "motion_pro_habiller")):
+                       (self.pro_guide, "motion_pro_guide_actif"), (self.pro_habiller, "motion_pro_habiller"),
+                       (self.pro_pieces, "motion_pro_pieces")):
             w.toggled.connect(lambda v, c=cle: self.params.__setitem__(c, bool(v)))
         self.pro_tours.valueChanged.connect(lambda v: self.params.__setitem__("motion_pro_tours", int(v)))
         self.pro_modele.currentIndexChanged.connect(lambda _i: self.params.__setitem__("motion_pro_modele",
@@ -1040,8 +1049,21 @@ class DialogueMotionLibre(QDialog):
                 blender.installer(lambda f, txt="": t.avancer(0.35 + 0.3 * f, txt), t.arret_demande)
             brouillons = {}
             for plan in prep["plans3d"]:
+                pieces = {}
+                if MP.avec_pieces(params):       # 1.4.121 : le sujet dessiné devient un objet 3D en vraies pièces (OmniPart)
+                    from . import pieces3d as P3
+                    for i in MP.refs_objets(plan, res["images"]):
+                        t.avancer(0.66, _("Objet 3D en pièces d'après le dessin « {i} » (OmniPart, {p} $)…", i=i,
+                                          p=_prix(P3.PRIX)))
+                        try:
+                            pieces[i] = P3.creer(params, res["images"][i]["chemin"],
+                                                 lambda f, txt="": t.avancer(0.66 + 0.04 * f, txt), t.arret_demande)
+                        except InterruptedError:
+                            raise
+                        except Exception as err:      # noqa: BLE001 : sans pièces, le brouillon en formes simples reste
+                            ratees.append(_("pièces 3D de « {i} » : {e} ; brouillon en formes simples", i=i, e=texte_erreur(err)[:120]))
                 t.avancer(0.7, _("L'IA construit la scène du brouillon 3D « {i} »…", i=plan["id"]))
-                scene = MP.scene_plan3d(params, plan, a["taille"], dossier, res["images"])
+                scene = MP.scene_plan3d(params, plan, a["taille"], dossier, res["images"], pieces=pieces)
                 brouillons[plan["id"]] = MP.brouillon_plan3d(params, plan, scene, dossier,
                                                              lambda f, txt="": t.avancer(0.75 + 0.24 * f, txt), t.arret_demande)
             return res, ratees, brouillons

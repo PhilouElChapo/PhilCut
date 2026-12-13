@@ -111,6 +111,12 @@ def valider(scene, dossiers_glb=()):
                 ob["forme"] = "cube"                        # un fichier inconnu n'est jamais ouvert
             else:
                 ob["fichier"] = reel
+                # 1.4.121 : un objet déjà en vraies pièces (OmniPart) s'éclate pièce par pièce : 0 = monté, 1 = pièces écartées
+                ob["eclatement"] = [{"t": round(_nombre(c.get("t"), 0, duree, 0), 3), "ecart": round(_nombre(c.get("ecart"), 0, 3, 0), 3)}
+                                    for c in sorted([c for c in (o.get("eclatement") or []) if isinstance(c, dict)],
+                                                    key=lambda c: _nombre(c.get("t"), 0, duree, 0))[:20]]
+                if o.get("textures"):
+                    ob["textures"] = True
         for c in sorted([c for c in (o.get("cles") or []) if isinstance(c, dict)],
                         key=lambda c: _nombre(c.get("t"), 0, duree, 0))[:MAX_CLES_PIECE if o.get("partie_de") else MAX_CLES]:
             k = {"t": round(_nombre(c.get("t"), 0, duree, 0), 3)}
@@ -224,8 +230,22 @@ def _personnages(personnages):
 def _bibliotheque(objets_glb):
     if not objets_glb:
         return ""
-    return ("\n\nLIBRARY OBJECTS you may place with forme \"glb\" and their \"fichier\" (they are already modelled; dims are the "
-            "size to give them):\n" + "\n".join(f"- {n}: fichier \"{f}\"" for n, f in objets_glb.items()))
+    simples = {n: f for n, f in objets_glb.items() if not isinstance(f, dict)}
+    pieces = {n: f for n, f in objets_glb.items() if isinstance(f, dict)}
+    t = ""
+    if simples:
+        t += ("\n\nLIBRARY OBJECTS you may place with forme \"glb\" and their \"fichier\" (they are already modelled; dims are "
+              "the size to give them):\n" + "\n".join(f"- {n}: fichier \"{f}\"" for n, f in simples.items()))
+    if pieces:                                       # 1.4.121 : objets 3D déjà en vraies pièces, faits d'après le dessin
+        t += ("\n\nREAL 3D MODELS made from the drawings, ALREADY SPLIT INTO THEIR REAL PARTS. Use each one as ONE object with "
+              "forme \"glb\", its \"fichier\", \"dims\" = its size in metres (largest side), and NEVER rebuild that subject "
+              "from boxes or simple shapes. Move, turn and scale it with \"cles\" like any object. To break it apart and put it "
+              "back together, give it \"eclatement\": [{\"t\": seconds, \"ecart\": 0 to 3}] (0 = assembled, 1 = every part "
+              "clearly pulled away from the centre, 2 = wide exploded view); hold each state with two keys at the same ecart; "
+              "PhilCut moves every real part outwards itself. Keep it whole in frame while it is exploded:\n"
+              + "\n".join(f"- {n}: fichier \"{f['fichier']}\" ({f.get('nb', '?')} parts){' — ' + f['en'][:140] if f.get('en') else ''}"
+                           for n, f in pieces.items()))
+    return t
 
 
 def ameliorer(params, texte, langue="fr"):
@@ -236,6 +256,16 @@ def ameliorer(params, texte, langue="fr"):
                  "la durée totale. Garde l'idée et le ton de l'auteur, n'invente pas d'histoire. Réponds par le texte amélioré "
                  f"seulement, en {'français' if langue == 'fr' else langue}.")
     return ia.demander(params, consignes, texte, max_jetons=3000)
+
+
+def marquer_pieces(scene, pieces):
+    """1.4.121 : les objets faits d'un GLB en pièces reprennent l'option « textures » (aspect du dessin) de leur fiche."""
+    par_fichier = {os.path.realpath(v["fichier"]): v for v in (pieces or {}).values() if isinstance(v, dict)}
+    for ob in scene.get("objets") or []:
+        v = par_fichier.get(os.path.realpath(ob.get("fichier") or "")) if ob.get("forme") == "glb" else None
+        if v is not None and v.get("textures"):
+            ob["textures"] = True
+    return scene
 
 
 def ecrire(params, description, taille=(1280, 720), duree=6.0, objets_glb=None, dossiers_glb=(), personnages=None,
@@ -256,12 +286,19 @@ def corriger(params, scene, remarque, objets_glb=None, dossiers_glb=(), personna
     L, H = scene["taille"]
     if dessins is None and scene.get("dessins_ref"):
         dessins = [tuple(x) for x in scene["dessins_ref"]]
+    if objets_glb is None and scene.get("pieces_glb"):         # 1.4.121 : les objets en vraies pièces restent après correction
+        objets_glb = scene["pieces_glb"]
+        dossiers_glb = tuple(dossiers_glb or ()) + tuple({os.path.dirname(v["fichier"]) for v in objets_glb.values()
+                                                          if isinstance(v, dict)})
     texte = ("CURRENT SCENE:\n" + json.dumps(replier(scene), ensure_ascii=False) + "\n\nCHANGE ASKED BY THE USER (keep everything else):\n"
              + remarque)
     r = ia.demander(params, _consigne(L, H, scene["duree"], bool(objets_glb)) + _bibliotheque(objets_glb) + _personnages(personnages),
                     texte + "\n" + _dessins(dessins),
                     json_attendu=True, max_jetons=6000)
     neuve = valider(r, dossiers_glb)
+    if scene.get("pieces_glb"):
+        neuve["pieces_glb"] = scene["pieces_glb"]
+        marquer_pieces(neuve, scene["pieces_glb"])
     for k in ("dessins_ref", "fichiers_dessins"):
         if scene.get(k):
             neuve[k] = scene[k]

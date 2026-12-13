@@ -118,19 +118,69 @@ def _capot(bpy):
 FORMES_PROFILEES = {"fuseau": _fuseau, "aile": _aile, "helice": _helice, "roue": _roue, "capot": _capot}
 
 
+def _glb(bpy, o):
+    """1.4.121 : un objet 3D (bibliothèque, ou OmniPart en vraies pièces) : ses pièces aplaties sous une racine, centré, mis à
+    la taille voulue (dims : son plus grand côté), gris comme le reste du brouillon sauf « textures » ; chaque pièce garde sa
+    place de repos et son centre (pour l'éclater)."""
+    from mathutils import Matrix, Vector
+    avant = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=o["fichier"])
+    neufs = [x for x in bpy.data.objects if x not in avant]
+    bpy.context.view_layer.update()
+    pieces = [x for x in neufs if x.type == "MESH"]
+    racine = bpy.data.objects.new(o["id"], None)
+    bpy.context.scene.collection.objects.link(racine)
+    for x in pieces:                                  # aplatir : chaque pièce directement sous la racine, à sa place
+        m = x.matrix_world.copy()
+        x.parent = None
+        x.matrix_world = m
+    for x in neufs:
+        if x.type != "MESH":
+            bpy.data.objects.remove(x, do_unlink=True)
+    if not pieces:
+        return racine
+    coins = [x.matrix_world @ Vector(c) for x in pieces for c in x.bound_box]
+    mn = Vector((min(c.x for c in coins), min(c.y for c in coins), min(c.z for c in coins)))
+    mx = Vector((max(c.x for c in coins), max(c.y for c in coins), max(c.z for c in coins)))
+    centre, cote = (mn + mx) / 2, max(mx - mn)
+    voulu = max(float(v) for v in (o.get("dims") or [1, 1, 1]))
+    k = voulu / cote if cote > 1e-6 else 1.0
+    gris = None if o.get("textures") else _materiau(bpy, "m_" + o["id"], o.get("couleur"))
+    for i, x in enumerate(pieces):
+        x.matrix_world = Matrix.Scale(k, 4) @ Matrix.Translation(-centre) @ x.matrix_world
+        x.parent = racine
+        x.name = f"{o['id']}_p{i:02d}"
+        if gris is not None:
+            x.data.materials.clear()
+            x.data.materials.append(gris)
+        cs = [x.matrix_local @ Vector(c) for c in x.bound_box]
+        x["repos"] = list(x.location)
+        x["centre"] = list(sum(cs, Vector()) / len(cs))
+    racine["taille"] = voulu
+    return racine
+
+
+def eclater(racine, cles, cadence):
+    """1.4.121 : « eclatement » [{t, ecart}] : chaque pièce s'éloigne du centre de l'objet, d'autant plus qu'elle en est loin
+    (et toujours un peu : les pièces du milieu bougent aussi) ; 0 = monté, 1 = écarté, jusqu'à 3."""
+    from mathutils import Vector
+    taille = float(racine.get("taille", 1.0))
+    for x in racine.children:
+        if "repos" not in x:
+            continue
+        repos, c = Vector(x["repos"]), Vector(x["centre"])
+        d = c.normalized() if c.length > 1e-4 else Vector((0, 0, 1))
+        pas = c + d * 0.2 * taille
+        for k in cles:
+            x.location = repos + pas * float(k["ecart"])
+            x.keyframe_insert("location", frame=1 + round(float(k["t"]) * cadence))
+
+
 def _forme(bpy, o):
     f = o.get("forme", "cube")
     dims = o.get("dims") or [1, 1, 1]
     if f == "glb" and o.get("fichier") and os.path.exists(o["fichier"]):
-        avant = set(bpy.data.objects)
-        bpy.ops.import_scene.gltf(filepath=o["fichier"])
-        neufs = [x for x in bpy.data.objects if x not in avant]
-        racine = bpy.data.objects.new(o["id"], None)
-        bpy.context.scene.collection.objects.link(racine)
-        for x in neufs:
-            if x.parent is None:
-                x.parent = racine
-        return racine
+        return _glb(bpy, o)
     if f in ("pivot", "mannequin"):                     # articulation (1.4.89) : un repère invisible que les pièces suivent
         vide = bpy.data.objects.new(o["id"], None)
         bpy.context.scene.collection.objects.link(vide)
@@ -204,6 +254,8 @@ def construire(bpy, scene):
             objets[o["id"]].parent = objets[o["parent"]]
     for o in scene["objets"]:
         _cles(objets[o["id"]], o.get("cles") or [], cad)
+        if o.get("eclatement"):
+            eclater(objets[o["id"]], o["eclatement"], cad)
     if scene.get("sol", True):
         bpy.ops.mesh.primitive_plane_add(size=200)
         sol = bpy.context.active_object
@@ -400,7 +452,7 @@ def rendre(bpy, scene, dossier, moteur="workbench"):
     objets, cam = construire(bpy, scene)
     habilles = habiller(bpy, scene, objets, cam)
     print(f"PHILCUT_DESSINS {habilles}", flush=True)
-    _moteur(bpy, moteur, bool(habilles))
+    _moteur(bpy, moteur, bool(habilles) or any(o.get("textures") for o in scene["objets"]))   # 1.4.121 : GLB texturé
     sc = bpy.context.scene
     n = sc.frame_end
     pos = {"cadence": sc.render.fps, "images": []}

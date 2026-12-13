@@ -12310,5 +12310,15 @@
  "ville cyberpunk, néons, lueurs rose et cyan, nuit, cinématographique": "cyberpunk city style, neon lights, pink and cyan glow, night, cinematic",
  "Graphisme : logos, affiches": "Graphic design: logos, posters",
  "Pour un logo : un style graphique (« à la manière de Saul Bass », « Art déco », « Bauhaus », « écusson américain »…) ou un de vos styles visuels (votre charte, rangée dans la bibliothèque). Le moteur reçoit la description, jamais le nom.": "For a logo: a graphic style (“in the style of Saul Bass”, “Art Deco”, “Bauhaus”, “Americana patch”…) or one of your visual styles (your brand guide, kept in the library). The engine receives the description, never the name.",
- "ex. : logo de Phimax Airlines, avion jaune, à la manière de Saul Bass": "e.g. Phimax Airlines logo, yellow plane, in the style of Saul Bass"
+ "ex. : logo de Phimax Airlines, avion jaune, à la manière de Saul Bass": "e.g. Phimax Airlines logo, yellow plane, in the style of Saul Bass",
+ "Dessin illisible : {f}": "Unreadable drawing: {f}",
+ "Le dessin part chez OmniPart (fal.ai) : objet 3D en pièces…": "The drawing is going to OmniPart (fal.ai): 3D object in parts…",
+ "Le sujet dessiné (un avion, une montre…) devient un objet 3D déjà découpé en ses vraies pièces ; le brouillon Blender l'éclate pièce par pièce au lieu de formes simples. Payé une fois par dessin (repris ensuite), compris dans le prix annoncé avant.": "The drawn subject (a plane, a watch…) becomes a 3D object already split into its real parts; the Blender draft explodes it part by part instead of simple shapes. Paid once per drawing (reused afterwards), included in the price shown beforehand.",
+ "Objet 3D en pièces d'après le dessin « {i} » (OmniPart, {p} $)…": "3D object in parts from the drawing “{i}” (OmniPart, ${p})…",
+ "Objet 3D en pièces reçu.": "3D object in parts received.",
+ "Objet 3D en vraies pièces depuis un dessin (éclatés du brouillon 3D)": "3D object in real parts from a drawing (3D draft exploded views)",
+ "OmniPart n'a renvoyé aucun objet : {r}": "OmniPart returned no object: {r}",
+ "Pièces 3D déjà fabriquées pour ce dessin : reprises, gratuit.": "3D parts already made for this drawing: reused, free.",
+ "Pièces 3D par l'IA d'après le dessin (OmniPart, {p} $ par sujet)": "3D parts by AI from the drawing (OmniPart, ${p} per subject)",
+ "pièces 3D de « {i} » : {e} ; brouillon en formes simples": "3D parts of “{i}”: {e}; draft in simple shapes"
 }

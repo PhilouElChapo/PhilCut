@@ -12301,5 +12301,15 @@
  "ville cyberpunk, néons, lueurs rose et cyan, nuit, cinématographique": "Cyberpunk-Stadt, Neonlichter, rosa und cyan Schimmer, Nacht, filmisch",
  "Graphisme : logos, affiches": "Grafikdesign: Logos, Plakate",
  "Pour un logo : un style graphique (« à la manière de Saul Bass », « Art déco », « Bauhaus », « écusson américain »…) ou un de vos styles visuels (votre charte, rangée dans la bibliothèque). Le moteur reçoit la description, jamais le nom.": "Für ein Logo: ein Grafikstil („im Stil von Saul Bass“, „Art déco“, „Bauhaus“, „amerikanischer Aufnäher“…) oder einer Ihrer Bildstile (Ihre Charta, in der Bibliothek abgelegt). Die Engine erhält die Beschreibung, nie den Namen.",
- "ex. : logo de Phimax Airlines, avion jaune, à la manière de Saul Bass": "z. B. Logo von Phimax Airlines, gelbes Flugzeug, im Stil von Saul Bass"
+ "ex. : logo de Phimax Airlines, avion jaune, à la manière de Saul Bass": "z. B. Logo von Phimax Airlines, gelbes Flugzeug, im Stil von Saul Bass",
+ "Dessin illisible : {f}": "Zeichnung nicht lesbar: {f}",
+ "Le dessin part chez OmniPart (fal.ai) : objet 3D en pièces…": "Die Zeichnung geht an OmniPart (fal.ai): 3D-Objekt in Teilen…",
+ "Le sujet dessiné (un avion, une montre…) devient un objet 3D déjà découpé en ses vraies pièces ; le brouillon Blender l'éclate pièce par pièce au lieu de formes simples. Payé une fois par dessin (repris ensuite), compris dans le prix annoncé avant.": "Das gezeichnete Motiv (ein Flugzeug, eine Uhr…) wird ein 3D-Objekt, bereits in seine echten Teile zerlegt; der Blender-Entwurf zerlegt es Teil für Teil statt einfacher Formen. Einmal pro Zeichnung bezahlt (danach wiederverwendet), im vorher angezeigten Preis enthalten.",
+ "Objet 3D en pièces d'après le dessin « {i} » (OmniPart, {p} $)…": "3D-Objekt in Teilen nach der Zeichnung „{i}“ (OmniPart, {p} $)…",
+ "Objet 3D en pièces reçu.": "3D-Objekt in Teilen erhalten.",
+ "Objet 3D en vraies pièces depuis un dessin (éclatés du brouillon 3D)": "3D-Objekt in echten Teilen aus einer Zeichnung (Explosionsansichten des 3D-Entwurfs)",
+ "OmniPart n'a renvoyé aucun objet : {r}": "OmniPart hat kein Objekt geliefert: {r}",
+ "Pièces 3D déjà fabriquées pour ce dessin : reprises, gratuit.": "3D-Teile für diese Zeichnung bereits erstellt: wiederverwendet, kostenlos.",
+ "Pièces 3D par l'IA d'après le dessin (OmniPart, {p} $ par sujet)": "3D-Teile per KI aus der Zeichnung (OmniPart, {p} $ pro Motiv)",
+ "pièces 3D de « {i} » : {e} ; brouillon en formes simples": "3D-Teile von „{i}“: {e}; Entwurf in einfachen Formen"
 }

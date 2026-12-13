@@ -125,6 +125,51 @@ def essai_recadrage(d, objets):
     print("fuselage recadré :", f)
     assert f and 0.0 <= f[2] and f[4] <= 1.0 and 0.0 <= f[3] and f[5] <= 1.0, "l'avion déborde encore de l'image"
     print("✓ caméra recadrée")
+    essai_glb_en_pieces(d)
+
+
+FAIRE_GLB = r'''
+import bpy, sys
+bpy.ops.wm.read_factory_settings(use_empty=True)
+for i, (x, z) in enumerate([(0, 0), (0.6, 0), (-0.6, 0), (0, 0.5)]):
+    bpy.ops.mesh.primitive_cube_add(size=0.4, location=(x, 0, z))
+    bpy.context.active_object.name = f"piece{i}"
+bpy.ops.export_scene.gltf(filepath=sys.argv[sys.argv.index("--") + 1], export_format="GLB")
+'''
+
+
+def essai_glb_en_pieces(d):
+    """1.4.121 : un objet en vraies pièces (comme OmniPart) : importé à la taille voulue, gris, éclaté puis remonté."""
+    import subprocess
+    from app import blender as BL, brouillon3d as B3, pieces3d as P3
+    glb = os.path.join(d, "pieces", "objet.glb")
+    os.makedirs(os.path.dirname(glb), exist_ok=True)
+    script = os.path.join(d, "faire_glb.py")
+    open(script, "w").write(FAIRE_GLB)
+    subprocess.run([BL.trouver({}), "-b", "--factory-startup", "-noaudio", "-P", script, "--", glb], check=True,
+                   capture_output=True)
+    print("pièces dans le GLB :", P3.compter(glb))
+    assert P3.compter(glb) == 4
+    sc = {"duree": 3, "cadence": 8, "taille": [960, 540], "fond": "#a9c4dd", "sol": True, "principal": "avion",
+          "objets": [{"id": "avion", "forme": "glb", "fichier": glb, "dims": [3, 3, 3], "cles": [{"t": 0, "pos": [0, 0, 1.5]}],
+                      "eclatement": [{"t": 0, "ecart": 0}, {"t": 0.5, "ecart": 0}, {"t": 1.5, "ecart": 1.5},
+                                     {"t": 2, "ecart": 1.5}, {"t": 3, "ecart": 0}]}],
+          "camera": {"cles": [{"t": 0, "pos": [0, -12, 3], "vise": [0, 0, 1.5], "focale": 35}]}}
+    sc = B3.valider(sc, [os.path.dirname(glb)])
+    assert sc["objets"][0]["forme"] == "glb" and sc["objets"][0]["eclatement"], sc["objets"][0]
+    r = B3.fabriquer(sc, os.path.join(d, "eclate.mp4"), {}, lambda f, txt="": None)
+    a0, a1, a3 = (B3.position(r["positions"], t, "avion") for t in (0.2, 1.8, 2.95))
+    l0, l1, l3 = (x[4] - x[2] for x in (a0, a1, a3))
+    print(f"largeur de l'objet à l'image : monté {l0:.3f}, éclaté {l1:.3f}, remonté {l3:.3f}")
+    assert l1 > l0 * 1.4, "les pièces ne s'écartent pas"
+    assert abs(l3 - l0) < 0.02, "l'objet ne se remonte pas"
+    moteur_planche(r["video"], os.path.join(d, "eclate_planche.png"))
+    print("✓ objet en pièces éclaté et remonté")
+
+
+def moteur_planche(video, sortie):
+    from app import moteur
+    moteur.lancer(["-y", "-v", "error", "-i", video, "-vf", "fps=2,scale=480:-2,tile=3x2", "-frames:v", "1", sortie])
 
 
 if __name__ == "__main__":

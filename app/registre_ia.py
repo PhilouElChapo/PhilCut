@@ -49,6 +49,8 @@ ROLES = {
     "video_zone": {"nom": "LTX 2.3 (fal.ai)", "defaut": "fal-ai/ltx-2.3-quality/inpaint", "usage": _("Changer une zone d'une vidéo")},
     # 3D, son
     "objet3d_trellis": {"nom": "TRELLIS (fal.ai)", "defaut": "fal-ai/trellis", "usage": _("Objet en vraie 3D")},
+    "pieces3d": {"nom": "OmniPart (fal.ai)", "defaut": "fal-ai/omnipart",
+                 "usage": _("Objet 3D en vraies pièces depuis un dessin (éclatés du brouillon 3D)")},
     "objet3d_hunyuan": {"nom": "Hunyuan 3D (fal.ai)", "defaut": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
                         "usage": _("Objet en vraie 3D, plus fin")},
     "musique_ace": {"nom": "ACE-Step (fal.ai)", "defaut": "fal-ai/ace-step", "usage": _("Essai d'une voix chantée")},
