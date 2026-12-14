@@ -49,5 +49,20 @@ class Duo(unittest.TestCase):
         self.assertFalse(CG.est_duo({"groupe": [{"role": "chant"}]}))
 
 
+
+class PartChantee(unittest.TestCase):
+    def test_part(self):
+        d = tempfile.mkdtemp(prefix="philcut-t1236-")
+        sr = 48000
+        t = np.arange(sr * 8) / sr
+        x = (0.3 * np.sin(2 * np.pi * 220 * t)).astype(np.float32)
+        x[sr * 4:] = 0.0                                          # chanté de 0 à 4 s, muet ensuite
+        clip = {"analyse": {"voix": S.ecrire_wav(np.stack([x, x], 1), os.path.join(d, "v.wav")), "chante": True},
+                "groupe": [{"role": "chant"}], "plans": []}
+        self.assertGreater(CG.part_chantee(clip, 0.0, 4.0), 0.9)
+        self.assertLess(CG.part_chantee(clip, 4.5, 8.0), 0.1)
+        self.assertIsNone(CG.part_chantee({"analyse": {}}, 0, 4))
+
+
 if __name__ == "__main__":
     unittest.main()

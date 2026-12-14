@@ -387,15 +387,35 @@ def _seuil_grave_aigu(hs):
     return float(2 ** ((a + b) / 2))
 
 
-def qui_chante(clip, debut, fin):
-    """« chant », « chant2 », « les_deux » ou « » (personne) entre debut et fin, deviné d'après la voix isolée."""
+def _hauteurs_du_clip(clip):
     an = clip.get("analyse") or {}
-    hs = an.get("_hauteurs")
-    if hs is None:
+    if an.get("_hauteurs") is None:
         ch = an.get("voix")
         hs = hauteurs(ch) if ch and os.path.exists(ch) else []
         an["_hauteurs"] = hs
         an["_seuil_voix"] = _seuil_grave_aigu(hs)
+    return an["_hauteurs"]
+
+
+def part_chantee(clip, debut, fin):
+    """1.4.141 (Philippe, 14/12 23h42 : « positionnement du personnage alors que rien n'est chanté ») : la part du plan où
+    l'on entend vraiment chanter (0 à 1), mesurée sur la voix isolée ; None si la voix n'a pas été isolée."""
+    hs = _hauteurs_du_clip(clip)
+    if not hs:
+        return None
+    zone = [x for x in hs if debut <= x[0] < fin]
+    if not zone:
+        return 0.0
+    return round(sum(1 for x in zone if x[1] > 0) / len(zone), 2)
+
+
+CHANTE_MINI = 0.6                     # un plan face caméra qui chante : on chante au moins 60 % du plan
+
+
+def qui_chante(clip, debut, fin):
+    """« chant », « chant2 », « les_deux » ou « » (personne) entre debut et fin, deviné d'après la voix isolée."""
+    an = clip.get("analyse") or {}
+    hs = _hauteurs_du_clip(clip)
     seuil = an.get("_seuil_voix") or 180.0
     zone = [x for x in hs if debut <= x[0] < fin and x[1] > 0]
     if len(zone) < 3:
@@ -437,6 +457,7 @@ def decouper(clip):
     mes = an["mesures"]
     roles = {m["role"] for m in clip["groupe"]}
     plans, premiers = [], {}
+    candidats = [0]
     for s in an["sections"]:
         bornes = [t for t in mes if s["debut"] - 1e-3 <= t <= s["fin"] + 1e-3]
         if len(bornes) < 2:
@@ -459,11 +480,16 @@ def decouper(clip):
         for k, (a, b) in enumerate(zip(coupes[:-1], coupes[1:])):
             # 1.3.12 : on ne voit chanter qu'un plan sur quatre environ (lèvres synchronisées) ; ailleurs, personne ne chante
             # face caméra, et les instruments restent en partie cachés (le rythme vient des coupes)
-            libres = sum(1 for x in plans if x["reprend"] is None)
-            fr, en, qui, cam, chant = PLAN_CHANT if chante_ici and libres % UN_SUR == 1 else sans_chant[k % len(sans_chant)]
+            # 1.4.141 : seulement là où l'on chante vraiment (mesuré sur la voix isolée), plus « d'après la partie »
+            part = part_chantee(clip, a, b) if chante_ici else 0.0
+            vrai = chante_ici and (part is None or part >= CHANTE_MINI)
+            if vrai:
+                candidats[0] += 1
+            fr, en, qui, cam, chant = PLAN_CHANT if vrai and candidats[0] % UN_SUR == 1 else sans_chant[k % len(sans_chant)]
             pl = {"debut": round(a, 3), "fin": round(b, 3), "partie": s["type"], "groupe": s["groupe"], "energie": s["energie"],
                   "action": fr, "action_en": en, "qui": sorted(roles) if "*" in qui else list(qui), "camera": cam,
-                  "chant": bool(chant and an.get("chante")), "reprend": None, "consigne": "", "image": "", "fichier": "", "levres": ""}
+                  "chant": bool(chant and an.get("chante")), "reprend": None, "consigne": "", "image": "", "fichier": "", "levres": "",
+                  "chante_part": part}
             if deja and not pl["chant"]:
                 src = deja[(k + 1) % len(deja)]                 # même plans, autre ordre
                 # 1.3.12 : jamais un plan qui chante : ses lèvres suivent une autre phrase de la chanson
@@ -611,6 +637,10 @@ def fabriquer_plan(clip, i, params, avec_images=True, progression=None, arret=la
                pl.get("image") if avec_images else None, lambda f: av(0.1 + 0.7 * f, _("Plan {n} : vidéo", n=i + 1)), arret)
     pl["fichier"] = sortie
     ou = ou_levres(params, pl)
+    part = part_chantee(clip, pl["debut"], pl["fin"])
+    if pl.get("chant") and ou and part is not None and part < 0.3:      # 1.4.141 : pas de lèvres sur un passage muet
+        av(0.82, _("Plan {n} : on ne chante presque pas ici, lèvres non refaites", n=i + 1))
+        ou = ""
     if pl.get("chant") and ou:
         av(0.82, _("Plan {n} : lèvres sur la voix ({o})", n=i + 1, o=_("sur ce poste") if ou == "local" else "fal.ai"))
         dv = float((moteur.sonder(sortie) or {}).get("duree") or d)

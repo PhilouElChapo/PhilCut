@@ -4,7 +4,14 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.140 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.141 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.141 (clip : on ne chante face camera que la ou l'on chante)
+
+- Les plans ou le chanteur chante face camera ne sont plus choisis d'apres la partie (couplet, refrain) mais la ou la voix isolee chante vraiment, au moins 60 % du plan.
+- Colonne « Chant » : la part chantee du plan est affichee (« chante 85 % ») ; en orange sous 60 %.
+- Les levres ne sont jamais refaites sur un passage ou l'on chante moins de 30 % du plan.
+- A refaire : « Refaire le decoupage » pour un clip deja decoupe.
 
 ### 1.4.140 (clip d'une chanson en duo)
 

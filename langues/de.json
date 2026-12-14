@@ -12793,5 +12793,8 @@
  "Les deux chanteurs ensemble, plan large": "Beide Sänger zusammen, weite Einstellung",
  "Les deux, plan large": "Beide, weite Einstellung",
  "Personne face caméra": "Niemand frontal zur Kamera",
- "{n} (lèvres)": "{n} (Lippen)"
+ "{n} (lèvres)": "{n} (Lippen)",
+ "chanté {p} %": "gesungen {p} %",
+ "Lèvres calées sur la voix. Le pourcentage est la part du plan où l'on entend chanter : en dessous de 60 %, la bouche bougerait sur un silence (déconseillé ; sous 30 %, les lèvres ne sont pas refaites).": "Lippen auf die Stimme abgestimmt. Der Prozentsatz ist der Anteil der Einstellung, in dem Gesang zu hören ist: unter 60 % würde sich der Mund auf Stille bewegen (nicht empfohlen; unter 30 % werden die Lippen nicht neu gemacht).",
+ "Plan {n} : on ne chante presque pas ici, lèvres non refaites": "Einstellung {n}: hier wird kaum gesungen, Lippen nicht neu gemacht"
 }

@@ -12802,5 +12802,8 @@
  "Les deux chanteurs ensemble, plan large": "Both singers together, wide shot",
  "Les deux, plan large": "Both, wide shot",
  "Personne face caméra": "Nobody facing the camera",
- "{n} (lèvres)": "{n} (lips)"
+ "{n} (lèvres)": "{n} (lips)",
+ "chanté {p} %": "sung {p} %",
+ "Lèvres calées sur la voix. Le pourcentage est la part du plan où l'on entend chanter : en dessous de 60 %, la bouche bougerait sur un silence (déconseillé ; sous 30 %, les lèvres ne sont pas refaites).": "Lips synced to the voice. The percentage is the share of the shot where singing is heard: below 60 %, the mouth would move over silence (not advised; below 30 %, lips are not redone).",
+ "Plan {n} : on ne chante presque pas ici, lèvres non refaites": "Shot {n}: there is almost no singing here, lips not redone"
 }

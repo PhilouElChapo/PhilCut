@@ -12793,5 +12793,8 @@
  "Les deux chanteurs ensemble, plan large": "I due cantanti insieme, campo largo",
  "Les deux, plan large": "Entrambi, campo largo",
  "Personne face caméra": "Nessuno di fronte alla camera",
- "{n} (lèvres)": "{n} (labbra)"
+ "{n} (lèvres)": "{n} (labbra)",
+ "chanté {p} %": "cantato {p} %",
+ "Lèvres calées sur la voix. Le pourcentage est la part du plan où l'on entend chanter : en dessous de 60 %, la bouche bougerait sur un silence (déconseillé ; sous 30 %, les lèvres ne sont pas refaites).": "Labbra sincronizzate sulla voce. La percentuale è la parte dell'inquadratura in cui si sente cantare: sotto il 60 %, la bocca si muoverebbe su un silenzio (sconsigliato; sotto il 30 %, le labbra non vengono rifatte).",
+ "Plan {n} : on ne chante presque pas ici, lèvres non refaites": "Inquadratura {n}: qui non si canta quasi, labbra non rifatte"
 }

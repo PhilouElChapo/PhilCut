@@ -624,9 +624,15 @@ class DialogueClipGroupe(QDialog):
                 cb.currentIndexChanged.connect(lambda _i, r=r, cb=cb: self.choisir_voix(r, cb.currentData()))
                 self.table.setCellWidget(r, 3, cb)
             elif p.get("reprend") is None and c["analyse"].get("chante") and "chant" in p["qui"]:
-                ch = QCheckBox()
+                # 1.4.141 (Philippe, 14/12 23h42 : « quand tu le coches on ne peut pas savoir ») : la part chantée est dite
+                part = CG.part_chantee(c, p["debut"], p["fin"])
+                ch = QCheckBox(_("chanté {p} %", p=int(round(part * 100))) if part is not None else "")
                 ch.setChecked(bool(p.get("chant")))
-                ch.setToolTip(_("Lèvres calées sur la voix (LatentSync, fal.ai)"))
+                ch.setToolTip(_("Lèvres calées sur la voix. Le pourcentage est la part du plan où l'on entend chanter : en dessous "
+                                "de 60 %, la bouche bougerait sur un silence (déconseillé ; sous 30 %, les lèvres ne sont pas "
+                                "refaites)."))
+                if part is not None and part < CG.CHANTE_MINI:
+                    ch.setStyleSheet("color:#e0a040")
                 ch.toggled.connect(lambda _c: (self._lire_tables(), self._maj()))
                 self.table.setCellWidget(r, 3, ch)
             else:

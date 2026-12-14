@@ -12793,5 +12793,8 @@
  "Les deux chanteurs ensemble, plan large": "Los dos cantantes juntos, plano amplio",
  "Les deux, plan large": "Los dos, plano amplio",
  "Personne face caméra": "Nadie de cara a la cámara",
- "{n} (lèvres)": "{n} (labios)"
+ "{n} (lèvres)": "{n} (labios)",
+ "chanté {p} %": "cantado {p} %",
+ "Lèvres calées sur la voix. Le pourcentage est la part du plan où l'on entend chanter : en dessous de 60 %, la bouche bougerait sur un silence (déconseillé ; sous 30 %, les lèvres ne sont pas refaites).": "Labios ajustados a la voz. El porcentaje es la parte del plano en la que se oye cantar: por debajo del 60 %, la boca se movería sobre un silencio (desaconsejado; por debajo del 30 %, los labios no se rehacen).",
+ "Plan {n} : on ne chante presque pas ici, lèvres non refaites": "Plano {n}: aquí casi no se canta, labios no rehechos"
 }
