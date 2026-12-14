@@ -171,8 +171,11 @@ def essai_glb_en_pieces(d):
 def _boite(img, fond):
     """Largeur et hauteur (0 à 1) de ce qui n'est pas le fond dans l'image rendue."""
     import numpy as np
-    r, g, b = (int(fond[i:i + 2], 16) for i in (1, 3, 5))
-    ecart = np.abs(img[:, :, :3].astype(int) - np.array([b, g, r])).sum(axis=2) > 30
+    coins = np.concatenate([img[:4, :4, :3].reshape(-1, 3), img[:4, -4:, :3].reshape(-1, 3), img[-4:, :4, :3].reshape(-1, 3),
+                            img[-4:, -4:, :3].reshape(-1, 3)])
+    ref = np.median(coins, axis=0)                     # le fond tel que Blender l'a rendu
+    print("fond attendu", fond, "rendu (BGR)", ref.tolist())
+    ecart = np.abs(img[:, :, :3].astype(int) - ref).sum(axis=2) > 30
     ys, xs = np.nonzero(ecart)
     if not len(xs):
         return 0.0, 0.0

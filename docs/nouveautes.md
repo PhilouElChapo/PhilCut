@@ -4,7 +4,16 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.132 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.133 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.133 (deformer, selections fines, variantes ; son : wah-wah, dosage, voix par l'IA)
+
+- Atelier image, onglet « Deformer » : fluidite (pousser, gonfler, pincer, tourner ; chaque trait est une etape), marionnette (epingles : ce qui est epingle tient, le reste suit sans se tordre), perspective (quatre coins d'un plan : redresser une facade ou un tableau pris de biais, ou poser un objet dans ce plan comme une affiche sur un mur).
+- Onglet « Selection » : plume (points relies en courbes douces), affiner le contour (cheveux, fourrure, feuillage : bord progressif garde par « Detacher »), choix par couleur avec tolerance, hautes lumieres, tons moyens, ombres.
+- « Variantes proches de la derniere retouche » : la meme demande refaite trois fois, on choisit la meilleure ou l'on garde l'actuelle. « Force du style » pour « Redessiner dans un style ».
+- « Poussieres et rayures » : petites taches et rayures fines bouchees, sur ce poste et gratuitement.
+- Atelier son : effet wah-wah ; « Dosage (direct / traite) » pour tous les effets ; « Voix par l'IA cloud » (fal.ai, prix annonce) : voix studio, bruit de fond retire, voix sourde ou de telephone rendue claire ; le resultat est garde et rejoue sans nouvel envoi.
+- Eclate en vraie 3D : le fond et les textures sont rendus avec leurs vraies couleurs.
 
 ### 1.4.132 (eclate en vraie 3D : Blender, puis l'IA d'apres la photo)
 

@@ -464,18 +464,26 @@ STYLES = (("cartoon", _("Cartoon"), "a clean cartoon illustration, bold smooth o
           ("libre", _("Autre (écrit à côté)"), ""))
 
 
-def consigne_style(style, libre="", couleurs=""):
+def consigne_style(style, libre="", couleurs="", force=1.0):
+    """1.4.133 : force du style (Philippe, 14/12 : « curseur de force du restyle ») : faible = une touche du style, le dessin et
+    les couleurs d'origine presque gardés ; forte = le style entier."""
     desc = next((d for k, _l, d in STYLES if k == style), "")
     if style == "charte" and couleurs:
         desc += f" ({couleurs})"
     libre = (libre or "").strip()
     if not desc and not libre:
         desc = STYLES[0][2]
-    return ", ".join(x for x in (desc, libre) if x)
+    texte = ", ".join(x for x in (desc, libre) if x)
+    f = float(force)
+    if f < 0.4:
+        return f"a subtle touch of this style ({texte}), keeping the original drawing, details and colours almost unchanged"
+    if f < 0.75:
+        return f"a moderate version of this style ({texte}), keeping the original shapes and most details"
+    return texte
 
 
 def styliser_zone(params, img, masque=None, style="cartoon", libre="", transparent=True, moteur="nano3", dossier=None,
-                  couleurs=""):
+                  couleurs="", force=1.0):
     """1.4.95 (Philippe, 11/12 : « j'ai des photos, je me sers d'une partie de la photo et on crée ensuite un cartoon de cette
     sélection, ou les visages en cartoon vus de côté ») : la zone choisie (ou toute l'image) redessinée dans un style, SEULE ;
     fond transparent si demandé. Renvoie une image BGRA."""
@@ -497,7 +505,7 @@ def styliser_zone(params, img, masque=None, style="cartoon", libre="", transpare
     fond = ("on a fully transparent background" if transparent and moteur == "nano3" and _cle_fal(params)
             else "on a perfectly uniform pure green (#00FF00) background with no shadow" if transparent
             else "on a simple plain background")
-    consigne = (f"Redraw the subject of this image as {consigne_style(style, libre, couleurs)}. Keep it recognisable: same "
+    consigne = (f"Redraw the subject of this image as {consigne_style(style, libre, couleurs, force)}. Keep it recognisable: same "
                 f"subject, same shape, colours, markings, face and pose unless asked otherwise. The subject alone, whole and "
                 f"centred, {fond}, no text, no frame.")
     if moteur == "nano3":
@@ -669,7 +677,10 @@ def detacher(img, masque, params=None, remplir=True):
     if not len(xs):
         raise ValueError(_("Choisissez d'abord la zone (pinceau, lasso ou un clic sur l'objet)."))
     x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
-    alpha = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 0.8)
+    if ((masque > 12) & (masque < 243)).mean() > 0.0005:      # 1.4.133 : bord progressif (contour affiné) gardé tel quel
+        alpha = masque.astype(np.float32) / 255.0
+    else:
+        alpha = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 0.8)
     obj = img[y0:y1, x0:x1].copy()
     obj[:, :, 3] = (np.clip(alpha[y0:y1, x0:x1], 0, 1) * img[y0:y1, x0:x1, 3]).astype(np.uint8)
     fond = effacer_local(img, m * 255, params=params) if remplir else img.copy()
@@ -889,6 +900,38 @@ def trouver_effets(img, masque):
     except Exception:      # noqa: BLE001
         halo = None
     return {"ombre": ombre, "reflet": reflet, "lumiere": halo}
+
+
+def poussieres(img, force=0.6, masque=None):
+    """1.4.133 (Philippe, 14/12 : « poussières et rayures automatiques en local ») : les petites taches claires ou sombres et
+    les rayures fines (photo scannée, vieux tirage, capteur sale) repérées par comparaison avec leur voisinage, puis bouchées
+    à partir des pixels autour. Les détails plus gros (yeux, lettres, textures) ne sont pas touchés. Renvoie (image, nombre)."""
+    import cv2
+    H, L = img.shape[:2]
+    gris = cv2.cvtColor(np.ascontiguousarray(img[:, :, :3]), cv2.COLOR_BGR2GRAY)
+    k = max(5, int(max(H, L) / 300) | 1)
+    noyau = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
+    seuil = 18 + 40 * (1 - max(0.0, min(1.0, float(force))))
+    clair = cv2.morphologyEx(gris, cv2.MORPH_TOPHAT, noyau) > seuil
+    sombre = cv2.morphologyEx(gris, cv2.MORPH_BLACKHAT, noyau) > seuil
+    brut = (clair | sombre).astype(np.uint8)
+    n, etiq, stats, _c = cv2.connectedComponentsWithStats(brut, connectivity=8)
+    aire_max = max(6, int(k * k * 0.6))
+    garde = np.zeros(n, bool)
+    for i in range(1, n):
+        w, h, a = stats[i, 2], stats[i, 3], stats[i, 4]
+        fin = max(w, h) >= 4 * max(1, min(w, h)) and a <= max(w, h) * max(2, k // 3)     # une rayure : longue et fine
+        garde[i] = a <= aire_max or fin
+    defauts = garde[etiq].astype(np.uint8) * 255
+    if masque is not None and (masque > 127).any():
+        defauts = np.where(masque > 127, defauts, 0).astype(np.uint8)
+    nb = int(garde.sum())
+    if not nb:
+        return img.copy(), 0
+    defauts = cv2.dilate(defauts, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)))
+    out = img.copy()
+    out[:, :, :3] = cv2.inpaint(np.ascontiguousarray(img[:, :, :3]), defauts, 3, cv2.INPAINT_TELEA)
+    return out, nb
 
 
 def debruiter(img, force=1.0, params=None):

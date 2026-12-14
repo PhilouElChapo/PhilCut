@@ -64,6 +64,7 @@ def scene(glb, taille, fond, ecart=1.0, mouvement="pile", azimut=0, hauteur=0.38
     if mouvement == "pile":
         ob["eclatement_axe"] = "z"
     return {"duree": duree, "cadence": 24 if video else 12, "taille": taille_rendu(taille), "fond": fond, "sol": False,
+            "couleurs_exactes": True,
             "principal": "objet", "objets": [ob], "camera": {"cles": cam}}
 
 

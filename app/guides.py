@@ -140,6 +140,35 @@ def _guides_integres():
               "montrer": {"bouton": _("Poser ce texte sur l'image")}},
              {"texte": _("« Avant / après » compare ; « Garder cette image » la pose dans le film ; « Enregistrer sous (JPEG, PNG, "
                          "WebP, PDF)… » en fait une copie à part.")}]},
+        {"id": "deformer_image", "etat": "ok",                                                            # 1.4.133
+         "titre": _("Déformer une image : fluidité, marionnette, perspective"),
+         "mots": "deformer fluidite liquify pousser gonfler pincer marionnette puppet epingles posture perspective point de fuite "
+                 "redresser facade plan affiche mur",
+         "intro": _("L'onglet « Déformer » de l'Atelier image : chaque déformation est une étape, « Revenir d'une étape » "
+                    "l'annule."),
+         "etapes": [
+             {"texte": _("Clic droit sur une photo › « Retoucher l'image (effacer, ajouter, lumière)… », onglet « Déformer »."),
+              "montrer": {"onglet": _("Déformer")}},
+             {"texte": _("Fluidité : outil « Fluidité » à gauche, mode (pousser, gonfler, pincer, tourner) et force, puis glissez "
+                         "dans l'image ; « Taille du pinceau » règle la zone.")},
+             {"texte": _("Marionnette : outil « Epingles (marionnette) », épinglez ce qui ne doit pas bouger, glissez une autre "
+                         "épingle ; « Appliquer la marionnette »."),
+              "montrer": {"bouton": _("Appliquer la marionnette")}},
+             {"texte": _("Perspective : outil « Plan (perspective) », quatre clics aux coins d'une surface plate ; « Redresser la "
+                         "perspective », ou « Poser l'objet choisi dans ce plan » pour une affiche ou un logo sur un mur."),
+              "montrer": {"bouton": _("Redresser la perspective")}}]},
+        {"id": "selection_fine", "etat": "ok",                                                            # 1.4.133
+         "titre": _("Choisir finement une zone : plume, cheveux, couleur, lumière"),
+         "mots": "selection plume trace bezier contour cheveux fourrure affiner detourer couleur plage tolerance ombres lumieres "
+                 "masque luminosite",
+         "intro": _("L'onglet « Sélection » de l'Atelier image complète le pinceau, le lasso et le clic sur l'objet."),
+         "etapes": [
+             {"texte": _("Plume : outil « Plume », un clic par point le long du contour, un clic sur le premier point ferme."),
+              "montrer": {"onglet": _("Sélection")}},
+             {"texte": _("Cheveux : choisissez grossièrement la personne, puis « Affiner le contour (cheveux, fourrure, "
+                         "feuillage) » ; « Détacher en objet » garde ce bord.")},
+             {"texte": _("Par couleur : outil « Par couleur », un clic sur la couleur, « Tolérance » pour élargir. Par lumière : "
+                         "« Hautes lumières », « Tons moyens » ou « Ombres », puis l'onglet « Réglages » pour les régler à part.")}]},
         {"id": "eclate_image", "etat": "ok",                                                              # 1.4.129
          "titre": _("L'éclaté d'une image : l'objet en couches qui s'écartent (image et vidéo)"),
          "mots": "eclate eclater vue eclatee pile d'images couches tranches hamburger exploser explosion separer ecarter objet "

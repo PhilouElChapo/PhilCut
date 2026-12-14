@@ -59,7 +59,10 @@ FENETRES (noms exacts de leurs éléments ; ouvre-les par les chemins du manuel)
   « Hautes lumières », « Saturation », « Vibrance », « Température », « Teinte », « Netteté », boutons « Auto », « Remettre à
   zéro », « Appliquer les réglages » ; liste des formats puis « Recadrer » ; champ « Largeur » puis « Changer la taille » ;
   « ↺ Quart de tour », « ↻ Quart de tour », « Redresser » ; champ du texte puis « Poser ce texte sur l'image » ; « Enregistrer
-  sous (JPEG, PNG, WebP, PDF)… ». Onglet « Effacer » : liste « Retouches toutes prêtes… » (ciel, colorisation, vieille photo,
+  sous (JPEG, PNG, WebP, PDF)… ». Onglets « Déformer » (outils « Fluidité », « Epingles
+  (marionnette) », « Plan (perspective) » à gauche ; « Appliquer la marionnette », « Redresser la perspective », « Poser
+  l'objet choisi dans ce plan ») et « Sélection » (outil « Plume », « Affiner le contour (cheveux… », outil « Par couleur »,
+  « Hautes lumières », « Ombres »). « Variantes proches de la dernière retouche » et « Poussières et rayures ». Onglet « Effacer » : liste « Retouches toutes prêtes… » (ciel, colorisation, vieille photo,
   portrait, esquisse, vue éclatée) puis « Retoucher en cloud » (PAYANT). Onglet « Objets » : « Couches », « Découper en
   couches », curseur « Ecart », « Vidéo de l'éclaté (les couches s'écartent)… » (gratuits) ;
   « Dupliquer la zone (tampon) », curseur « Opacité de l'objet choisi » ; « Eclater en 3D (pièces par l'IA… » (PAYANT),
@@ -68,7 +71,8 @@ FENETRES (noms exacts de leurs éléments ; ouvre-les par les chemins du manuel)
 - Atelier son (clic droit sur un son › « Modifier le son (Atelier son)… ») : groupes « Effets » et « Nettoyer » (une liste, un curseur « Force »,
   « Appliquer ») ; dans « Nettoyer » : bruit par IA, voix plus claire, réverbération, bourdonnement, « Atténuer une fréquence
   précise » (champ « Fréquence »), bruit d'après un passage, limiteur ; « Voir le spectre… » puis « Atténuer cette fréquence » ;
-  compresseur : « seuil », « rapport », « attaque », « relâchement » ; « Normaliser au volume de diffusion ▾ », « Couper les silences
+  « Dosage (direct ← → traité) » des effets, effet « Wah-wah » ; groupe « Voix par l'IA cloud » (liste,
+  bouton « Envoyer … à l'IA » PAYANT) ; compresseur : « seuil », « rapport », « attaque », « relâchement » ; « Normaliser au volume de diffusion ▾ », « Couper les silences
   longs », « Trouver les saturations » ; « Ecouter le résultat », « Garder ce son ».
 
 Réponds par un objet JSON :

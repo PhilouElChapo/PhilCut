@@ -280,6 +280,7 @@ class Onde(QWidget):
 class DialogueAtelierSon(QDialog):
     def __init__(self, parent, fichier, hote=None, dossier_sortie=None):
         super().__init__(parent)
+        self.params = getattr(hote, "params", None) or getattr(parent, "params", None) or {}     # 1.4.134 : clefs des IA
         self.hote = hote or Hote()
         d = S.lire_liste(fichier)                       # rouvrir un rendu : on retrouve la source et ses retouches
         self.source, self.retouches = d["source"], d["retouches"]
@@ -469,11 +470,31 @@ class DialogueAtelierSon(QDialog):
                 self.b_spectre.clicked.connect(self.voir_spectre)
                 ve.addWidget(self.b_spectre, 5, 0, 1, 2)
                 combo.currentIndexChanged.connect(lambda _i: self._maj_nettoyer())
-            if famille == "effet":
+            if famille == "effet":                       # 1.4.134 : dosage direct / traité
+                self.f_dosage = self._curseur(0, 100, 100)
+                self.f_dosage.setAccessibleName(_("Dosage"))
+                self.f_dosage.setToolTip(_("A gauche : le son d'origine ; à droite : tout l'effet. Entre les deux, le mélange (wet / "
+                                           "dry), pour un écho ou une réverbération qui ne noie pas la voix"))
+                ve.addWidget(QLabel(_("Dosage (direct ← → traité)")), 3, 0)
+                ve.addWidget(self.f_dosage, 3, 1)
                 self.c_effet, self.f_effet, self.b_effet = combo, force, b
             else:
                 self.c_nettoyer, self.f_nettoyer, self.b_nettoyer = combo, force, b
             vr.addWidget(ge)
+        # 1.4.134 : la voix par un vrai modèle d'IA (fal.ai, payant, prix annoncé)
+        gi = QGroupBox(_("Voix par l'IA cloud (fal.ai, sur le passage ou tout le son)"))
+        vi = QGridLayout(gi)
+        self.c_voix_ia = QComboBox()
+        for k, lib in S.MODELES_VOIX:
+            self.c_voix_ia.addItem(lib, k)
+        self.c_voix_ia.setToolTip(_("Un vrai modèle d'IA nettoie ou reconstruit la voix ; le résultat est gardé et rejoué au rendu "
+                                    "sans nouvel envoi. Pour une voix, pas pour une musique"))
+        self.c_voix_ia.currentIndexChanged.connect(lambda _i: self._maj_prix_voix())
+        vi.addWidget(self.c_voix_ia, 0, 0, 1, 2)
+        self.b_voix_ia = QPushButton("")
+        self.b_voix_ia.clicked.connect(lambda: self.voix_ia())
+        vi.addWidget(self.b_voix_ia, 1, 0, 1, 2)
+        vr.addWidget(gi)
         # tout le son
         gt = QGroupBox(_("Tout le son"))
         gt_l = QGridLayout(gt)
@@ -593,6 +614,7 @@ class DialogueAtelierSon(QDialog):
         self._charger()
         self._reprendre_reglages()
         self._maj_nettoyer()
+        self._maj_prix_voix()
         for w in (self.f_debut, self.f_fin, self.vitesse, self.hauteur, self.seuil, self.ratio, self.attaque, self.relache):
             w.editingFinished.connect(self._reglages_changes)
         for w in [self.bruit, self.pan] + self.eq:
@@ -768,10 +790,51 @@ class DialogueAtelierSon(QDialog):
             sel = None
         elif nom == "coupe_bande":
             x["freq"] = int(self.freq.value())
+        if S.EFFETS.get(nom, ("", ""))[1] == "effet" and self.f_dosage.value() < 100:
+            x["dosage"] = round(self.f_dosage.value() / 100.0, 2)
         if sel and sel[1] - sel[0] >= 0.02:
             x.update(a=round(sel[0], 3), b=round(sel[1], 3))
         self._changer(self.retouches + [x])
         self.etat.setText(_("« {r} » ajouté. « Ecouter le résultat » pour l'entendre.", r=S.libelle(x)))
+
+    def _passage_voix(self):
+        sel = self.onde.sel
+        return (round(sel[0], 3), round(sel[1], 3)) if sel and sel[1] - sel[0] >= 0.2 else (None, None)
+
+    def _maj_prix_voix(self):
+        if not hasattr(self, "b_voix_ia"):
+            return
+        a, b = self._passage_voix()
+        d = (b - a) if a is not None else float(getattr(self, "duree", 0) or 0)
+        p = S.prix_voix(self.c_voix_ia.currentData(), d)
+        self.b_voix_ia.setText(_("Envoyer {q} à l'IA (environ {p} $)", q=_("le passage") if a is not None else _("tout le son"),
+                                 p=f"{max(p, 0.01):.2f}".replace(".", ",")))
+
+    def _confirmer_voix(self, texte):
+        if self.params.get("ia_confirmer_cout", True) is False:
+            return True
+        from PySide6.QtWidgets import QMessageBox
+        return QMessageBox.question(self, _("Envoi à l'IA cloud"), texte) == QMessageBox.Yes
+
+    def voix_ia(self):
+        role = self.c_voix_ia.currentData()
+        a, b = self._passage_voix()
+        d = (b - a) if a is not None else float(self.duree or 0)
+        p = f"{max(S.prix_voix(role, d), 0.01):.2f}".replace(".", ",")
+        if not self._confirmer_voix(_("{m}\n{d} s de son envoyées à fal.ai, environ {p} $ (facturé sur votre clef). Envoyer ?",
+                                      m=self.c_voix_ia.currentText(), d=f"{d:.1f}".replace(".", ","), p=p)):
+            return None
+        source, params = self.source, self.params
+        nom = dict(S.MODELES_VOIX)[role]
+
+        def fini(f):
+            x = {"op": "effet", "nom": "ia_cloud", "force": 1.0, "fichier": f, "modele": nom}
+            if a is not None:
+                x.update(a=a, b=b)
+            self._changer(self.retouches + [x])
+            self.etat.setText(_("Voix rendue par l'IA. « Ecouter le résultat » pour comparer ; la retouche se retire dans la liste."))
+        return self._tache(lambda t: S.voix_cloud(params, source, role, a, b, progression=lambda f, txt="": t.avancer(f, txt),
+                                                  arret=lambda: t.arret), fini)
 
     def keyPressEvent(self, e):
         from PySide6.QtGui import QKeySequence
@@ -896,6 +959,7 @@ class DialogueAtelierSon(QDialog):
         self.onde.update()
 
     def _maj_selection(self):
+        self._maj_prix_voix()
         lg = max(0.05, self.onde.v1 - self.onde.v0)
         self.defil.blockSignals(True)
         self.defil.setRange(0, max(0, int((self.duree - lg) * 100)))

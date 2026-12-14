@@ -314,6 +314,10 @@ class Toile(QGraphicsView):
         if o == "clic":
             self.dlg.choisir_objet(pos.x(), pos.y(), e.button() == Qt.RightButton)
             return
+        if o in ("plume", "couleur", "fluidite", "epingles", "plan"):      # 1.4.133
+            self._outil_actif = o
+            self.dlg.outil_presse(o, pos, e.button() == Qt.RightButton)
+            return
         super().mousePressEvent(e)
         self.dlg.selection_changee()
 
@@ -338,6 +342,9 @@ class Toile(QGraphicsView):
             self._lasso.lineTo(pos)
             self.trace.setPath(self._lasso)
             return
+        if getattr(self, "_outil_actif", None):
+            self.dlg.outil_tire(self._outil_actif, pos)
+            return
         super().mouseMoveEvent(e)
         self.dlg.projecteurs_bougent()
 
@@ -361,7 +368,18 @@ class Toile(QGraphicsView):
             if ch.elementCount() > 2:
                 self.fermer_lasso(ch, self._efface)
             return
+        if getattr(self, "_outil_actif", None):
+            o, self._outil_actif = self._outil_actif, None
+            self.dlg.outil_lache(o, self.mapToScene(e.position().toPoint()))
+            return
         super().mouseReleaseEvent(e)
+
+    def mouseDoubleClickEvent(self, e):
+        o = self.dlg.outil()
+        if o == "plume":
+            self.dlg.outil_double_clic(o, self.mapToScene(e.position().toPoint()))
+            return
+        super().mouseDoubleClickEvent(e)
         self.dlg.projecteurs_bougent()
 
 
@@ -431,13 +449,26 @@ class DialogueAtelierImage(QDialog):
                               ("deplacer", _("Placer les objets et les projecteurs"), _("Glisser les objets ajoutés ou détachés, et les "
                                                                                        "projecteurs de lumière")),
                               ("pipette", _("Pipette (couleur de la lumière)"), _("Un clic dans l'image : sa couleur devient celle "
-                                                                                 "du projecteur choisi"))):
+                                                                                 "du projecteur choisi")),
+                              # 1.4.133 : outils des onglets « Déformer » et « Sélection »
+                              ("plume", _("Plume"), _("Un clic par point le long du contour ; un clic sur le premier point ferme la "
+                                                      "zone (onglet Sélection)")),
+                              ("couleur", _("Par couleur"), _("Un clic choisit tout ce qui a cette couleur (clic droit : retirer)")),
+                              ("fluidite", _("Fluidité"), _("Glisser pour pousser, gonfler, pincer ou tourner (onglet Déformer)")),
+                              ("epingles", _("Epingles (marionnette)"), _("Un clic pose une épingle, glisser la déplace (onglet "
+                                                                          "Déformer)")),
+                              ("plan", _("Plan (perspective)"), _("Quatre clics aux coins d'une surface plate (onglet Déformer)"))):
             r = QRadioButton(lib)
             r.setToolTip(bulle)
             g.addButton(r)
             col.addWidget(r)
             self.outils[k] = r
         self.outils["pinceau"].setChecked(True)
+        # 1.4.133 : quitter l'outil « Epingles » garde la déformation en cours
+        self.outils["epingles"].toggled.connect(lambda on: None if on or not getattr(self, "epingles", None)
+                                                else (self.appliquer_marionnette() if any(math.dist(d, a) > 0.5
+                                                                                          for d, a in self.epingles)
+                                                      else self.retirer_epingles()))
         self.r_pinceau, self.r_deplacer = self.outils["pinceau"], self.outils["deplacer"]
         self.taille = QSlider(Qt.Horizontal)
         self.taille.setRange(3, 120)
@@ -530,6 +561,11 @@ class DialogueAtelierImage(QDialog):
         self.c_recette.activated.connect(lambda i: self.phrase.setText(self.c_recette.itemText(i)) if self.c_recette.itemData(i)
                                          else None)
         ve.addWidget(self.c_recette)
+        b_var = QPushButton(_("Variantes proches de la dernière retouche (3, environ {p} $)…",
+                                p=f"{3 * AI.PRIX_CLOUD:.2f}".replace(".", ",")))      # 1.4.133
+        b_var.setToolTip(_("La même demande refaite trois fois : on choisit la meilleure, ou l'on garde l'actuelle"))
+        b_var.clicked.connect(lambda: self.variantes_proches())
+        self._b_variantes = b_var
         b_ph = QPushButton(_("Retoucher en cloud (environ {p} $)", p=prix))
         b_ph.clicked.connect(self.retoucher_phrase)
         ve.addWidget(b_ph)
@@ -554,11 +590,21 @@ class DialogueAtelierImage(QDialog):
         self.style_transparent = QCheckBox(_("Fond transparent"))
         self.style_transparent.setChecked(True)
         ve.addWidget(self.style_transparent)
+        hf = QHBoxLayout()                                 # 1.4.133 : force du style
+        hf.addWidget(QLabel(_("Force du style")))
+        self.s_force_style = QSlider(Qt.Horizontal)
+        self.s_force_style.setRange(10, 100)
+        self.s_force_style.setValue(100)
+        self.s_force_style.setToolTip(_("A gauche : une touche du style, le dessin et les couleurs d'origine presque gardés ; à "
+                                        "droite : le style entier"))
+        hf.addWidget(self.s_force_style, 1)
+        ve.addLayout(hf)
         b_st = QPushButton(_("Redessiner (environ {p} $)", p=prix))
         b_st.setToolTip(_("La zone choisie (ou toute l'image) redessinée seule dans ce style ; elle arrive comme un objet à placer, "
                           "à enregistrer, ou à garder dans la bibliothèque si vous le voulez"))
         b_st.clicked.connect(self.styliser_zone)
         ve.addWidget(b_st)
+        ve.addWidget(self._b_variantes)                  # 1.4.133
         # 1.4.127 (Philippe, 14/12) : la tête d'une personne en logo, de profil, fond transparent, en un seul passage
         b_tl = QPushButton(_("Tête en logo : profil, fond transparent (environ {p} $)…", p=prix))
         b_tl.setToolTip(_("Entourez un visage : il est redessiné seul dans le style choisi, tourné vers la droite, la gauche ou de "
@@ -634,8 +680,14 @@ class DialogueAtelierImage(QDialog):
         b_df.setToolTip(_("Flou de bougé ou de mise au point réduit. Avec une zone choisie, seulement la zone ; sinon toute "
                           "l'image. NAFNet s'il est sur ce poste (Préférences › IA locale), sinon OpenCV (plus modeste)"))
         b_df.clicked.connect(self.deflouter)
+        self._b_poussieres = QPushButton(_("Poussières et rayures"))          # 1.4.133
+        self._b_poussieres.setToolTip(_("Petites taches et rayures fines (photo scannée, vieux tirage) repérées et bouchées, sur ce "
+                                        "poste et gratuitement. « Force » : plus haut, plus de défauts trouvés. Avec une zone, "
+                                        "seulement la zone"))
+        self._b_poussieres.clicked.connect(self.enlever_poussieres)
         hd.addWidget(b_df)
         ve.addLayout(hd)
+        ve.addWidget(self._b_poussieres)
         b_dfc = QPushButton(_("Déflouter en cloud (environ {p} $)", p=prix))     # 1.4.84 : plus net que NAFNet, payant
         b_dfc.setToolTip(_("L'IA cloud choisie en haut (Gemini ou Grok) rend la photo nette : plus fort que sur ce poste, "
                            "surtout pour un gros bougé ou du texte. Avec une zone peinte, seulement cette zone ; prix demandé "
@@ -826,6 +878,8 @@ class DialogueAtelierImage(QDialog):
         vl.addWidget(nl)
         vl.addStretch(1)
         self.onglets.addTab(wl, _("Lumière"))
+        # ---- 1.4.133 : déformer (fluidité, marionnette, perspective) et sélections fines
+        self._onglets_deformer_selection()
         # ---- bibliothèque : placer ou remplacer
         wbib = QWidget()
         vbib = QVBoxLayout(wbib)
@@ -996,6 +1050,7 @@ class DialogueAtelierImage(QDialog):
     def _remettre(self, e):
         avant = self.img.shape[:2]
         self.img = e["img"]
+        self.toile.fond.setScale(1.0)
         self.toile.charger(self.img) if self.img.shape[:2] != avant else self.toile.fond.setPixmap(_qpix(self.img))
         for c in list(self.calques):
             self.toile.scene_.removeItem(c)
@@ -1024,6 +1079,7 @@ class DialogueAtelierImage(QDialog):
         self.historique.append(self._etat())
         self.refaire.clear()
         self.img = img
+        self.toile.fond.setScale(1.0)                 # 1.4.133 : fin d'un aperçu réduit (fluidité, marionnette)
         self.toile.fond.setPixmap(_qpix(img))
         self.toile.vider_masque()
         self._maj_boutons()
@@ -1261,6 +1317,17 @@ class DialogueAtelierImage(QDialog):
                     lambda r: (self._changer(r), self.etat.setText(_("Défloué par {m}. « Avant / après » pour comparer.",
                                                                      m=self.moteur.currentText()))))
 
+    def enlever_poussieres(self):
+        m = self._masque(obligatoire=False)
+        img, f = self._image_reglee(), self.s_debruit.value() / 100.0
+        r, n = AI.poussieres(img, f, m)
+        if not n:
+            self.etat.setText(_("Aucune poussière ni rayure trouvée ; montez la « Force » pour être plus sévère."))
+            return
+        self._changer(r)
+        self.etat.setText(_("{n} défaut(s) bouché(s). « Avant / après » pour vérifier ; trop ? « Revenir d'une étape » et baissez "
+                            "la force.", n=n))
+
     def debruiter(self):
         m = self._masque(obligatoire=False)
         img, params, force = self.img, self.params, self.s_debruit.value() / 100.0
@@ -1301,6 +1368,8 @@ class DialogueAtelierImage(QDialog):
                         lambda r: (self._changer(r), self.etat.setText(_("Effacé par {m}, avec ce qu'il laisse autour.",
                                                                          m=self.moteur.currentText()))))
             return
+        self._derniere_ia = {"appel": lambda: AI.effacer_cloud(params, img, m, mot), "objet": False,
+                             "titre": _("Effacement en cloud…")}
         self._tache(lambda t: AI.effacer_cloud(params, img, m, mot), _("Effacement en cloud…"),
                     lambda r: (self._changer(r), self.etat.setText(_("Effacé par {m}.", m=self.moteur.currentText()))))
 
@@ -1325,9 +1394,46 @@ class DialogueAtelierImage(QDialog):
         img, params, mot = self.img, self.params, self.moteur.currentData()
         garder = self.garder_reste.isChecked()
         envoi = AI.consigne_recette(demande)           # 1.4.129 : une retouche toute prête part dans sa consigne en anglais
-        self._tache(lambda t: AI.retoucher_phrase(params, img, m, envoi, mot, garder_reste=garder), _("Retouche en cloud…"),
+        appel = lambda: AI.retoucher_phrase(params, img, m, envoi, mot, garder_reste=garder)     # noqa: E731
+        self._derniere_ia = {"appel": appel, "objet": False, "titre": _("Retouche en cloud…")}
+        self._tache(lambda t: appel(), _("Retouche en cloud…"),
                     lambda r: (self._changer(r), self.etat.setText(_("Retouché par {m}. Pas comme voulu ? « Revenir d'une étape ».",
                                                                      m=self.moteur.currentText()))))
+
+    def variantes_proches(self, n=3):
+        """1.4.133 (Philippe, 14/12 : « variations proches d'un résultat ») : la dernière retouche par l'IA cloud refaite n fois
+        avec la même demande ; on choisit parmi elles (ou on garde l'actuelle)."""
+        d = getattr(self, "_derniere_ia", None)
+        if not d:
+            self.etat.setText(_("Faites d'abord une retouche par l'IA cloud (effacer, par une phrase, redessiner) : ses variantes "
+                                "viendront ensuite."))
+            return None
+        if not self._confirmer(n, _("Variantes proches de la dernière retouche")):
+            return None
+
+        def calcul(t):
+            out = []
+            for k in range(n):
+                t.avancer(k / n, _("Variante {k} sur {n}…", k=k + 1, n=n))
+                out.append(d["appel"]())
+            return out
+
+        def fini(vs):
+            actuelle = self.calques[-1].img if d["objet"] and self.calques else self.img
+            k = self._choisir_vue([actuelle] + list(vs))
+            if not k:
+                self.etat.setText(_("Retouche actuelle gardée."))
+                return
+            if d["objet"] and self.calques:
+                c = self.calques[-1]
+                self.memoriser()
+                c.img = vs[k - 1]
+                c.setPixmap(_qpix(c.img))
+                c.appliquer()
+            else:
+                self._changer(vs[k - 1])
+            self.etat.setText(_("Variante {k} gardée (« Revenir d'une étape » rend la précédente).", k=k))
+        return self._tache(calcul, d["titre"], fini)
 
     def retourner_image(self):
         """1.4.127 : l'image et les objets posés retournés gauche-droite ; une étape de l'historique."""
@@ -1418,7 +1524,10 @@ class DialogueAtelierImage(QDialog):
             self._nouveau_calque(r, ch, (L / 2, H / 2), min(1.0, 0.6 * min(L / w, H / h)))
             self.etat.setText(_("Redessiné par {m} : un objet à placer. Pas comme voulu ? Changez le style ou les précisions, et "
                                 "recommencez.", m=self.moteur.currentText()))
-        self._tache(lambda t: AI.styliser_zone(params, img, m, style, libre, tr, mot, d, couleurs), _("Redessin en cloud…"), fini)
+        force = self.s_force_style.value() / 100.0
+        appel = lambda: AI.styliser_zone(params, img, m, style, libre, tr, mot, d, couleurs, force)   # noqa: E731
+        self._derniere_ia = {"appel": appel, "objet": True, "titre": _("Redessin en cloud…")}
+        self._tache(lambda t: appel(), _("Redessin en cloud…"), fini)
 
     # ---------------------------------------------------------------- objets
     def _nouveau_calque(self, img, chemin, pos=None, k=None):
@@ -2646,6 +2755,385 @@ class DialogueAtelierImage(QDialog):
         return self._tache(lambda t: E3.video(params, e["glb"], (photo.shape[1], photo.shape[0]), e["fond"], sortie, ecart, mvt,
                                               e["azimut"], H, progression=lambda f, txt="": t.avancer(f, txt)),
                            _("Blender fabrique la vidéo de l'explosion…"), fait)
+
+    # ---------------------------------------------------------------- déformer et sélectionner finement (1.4.133)
+    # Philippe, 14/12 15h25 : « fluidité, marionnette, point de fuite ; sélections fines (plume, cheveux) : de suite à faire ».
+    def _onglets_deformer_selection(self):
+        from . import deformer_image as DF
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.addWidget(QLabel("<b>" + _("Fluidité") + "</b>"))
+        lb = QLabel(_("Outil « Fluidité » (à gauche), puis glissez dans l'image : chaque trait est une étape (« Revenir » "
+                      "l'annule). Taille : le curseur « Taille du pinceau »."))
+        lb.setWordWrap(True)
+        v.addWidget(lb)
+        h = QHBoxLayout()
+        self.c_fluide = QComboBox()
+        for k, lib in zip(DF.MODES, (_("Pousser"), _("Gonfler"), _("Pincer"), _("Tourner"))):
+            self.c_fluide.addItem(lib, k)
+        h.addWidget(self.c_fluide, 1)
+        h.addWidget(QLabel(_("Force")))
+        self.s_fluide = QSlider(Qt.Horizontal)
+        self.s_fluide.setRange(5, 100)
+        self.s_fluide.setValue(50)
+        h.addWidget(self.s_fluide, 1)
+        v.addLayout(h)
+        v.addSpacing(4)
+        v.addWidget(QLabel("<b>" + _("Marionnette") + "</b>"))
+        lb = QLabel(_("Outil « Epingles » : un clic pose une épingle, glisser la déplace, clic droit la retire. Posez-en sur ce "
+                      "qui ne doit pas bouger, puis déplacez les autres : le reste suit sans se tordre."))
+        lb.setWordWrap(True)
+        v.addWidget(lb)
+        h = QHBoxLayout()
+        self.b_mario_ok = QPushButton(_("Appliquer la marionnette"))
+        self.b_mario_ok.clicked.connect(self.appliquer_marionnette)
+        h.addWidget(self.b_mario_ok)
+        b = QPushButton(_("Retirer les épingles"))
+        b.clicked.connect(self.retirer_epingles)
+        h.addWidget(b)
+        v.addLayout(h)
+        v.addSpacing(4)
+        v.addWidget(QLabel("<b>" + _("Perspective et point de fuite") + "</b>"))
+        lb = QLabel(_("Outil « Plan » : quatre clics aux coins d'une surface plate (façade, tableau, sol, écran) ; les coins se "
+                      "déplacent ensuite, clic droit en retire un."))
+        lb.setWordWrap(True)
+        v.addWidget(lb)
+        b = QPushButton(_("Redresser la perspective"))
+        b.setToolTip(_("Le plan devient un rectangle droit : une façade penchée se redresse, un tableau pris de biais se remet "
+                       "de face"))
+        b.clicked.connect(self.redresser_plan)
+        v.addWidget(b)
+        b = QPushButton(_("Poser l'objet choisi dans ce plan"))
+        b.setToolTip(_("L'objet ajouté (onglet Objets : image, logo, texte) est posé dans le plan, en perspective, comme une "
+                       "affiche sur un mur"))
+        b.clicked.connect(self.poser_dans_plan)
+        v.addWidget(b)
+        b = QPushButton(_("Effacer le plan"))
+        b.clicked.connect(self.effacer_plan)
+        v.addWidget(b)
+        v.addStretch(1)
+        self.onglets.addTab(w, _("Déformer"))
+        # ---- sélection
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.addWidget(QLabel("<b>" + _("Plume") + "</b>"))
+        lb = QLabel(_("Outil « Plume » : un clic par point le long du contour ; un clic sur le premier point (ou un double-clic) "
+                      "ferme la zone. Clic droit : retirer le dernier point."))
+        lb.setWordWrap(True)
+        v.addWidget(lb)
+        self.x_plume_douce = QCheckBox(_("Courbes douces entre les points"))
+        self.x_plume_douce.setChecked(True)
+        self.x_plume_douce.toggled.connect(lambda _on: self._dessiner_plume())
+        v.addWidget(self.x_plume_douce)
+        b = QPushButton(_("Fermer le tracé en zone"))
+        b.clicked.connect(lambda: self.fermer_plume())
+        v.addWidget(b)
+        v.addSpacing(4)
+        v.addWidget(QLabel("<b>" + _("Affiner") + "</b>"))
+        b = QPushButton(_("Affiner le contour (cheveux, fourrure, feuillage)"))
+        b.setToolTip(_("Le bord de la zone choisie suit les détails de l'image et devient progressif ; « Détacher », « Effacer » "
+                       "et « Retirer le fond » s'en servent"))
+        b.clicked.connect(self.affiner_contour)
+        v.addWidget(b)
+        v.addSpacing(4)
+        v.addWidget(QLabel("<b>" + _("Par couleur ou par lumière") + "</b>"))
+        lb = QLabel(_("Outil « Par couleur » : un clic sur une couleur choisit tout ce qui lui ressemble (clic droit : retirer)."))
+        lb.setWordWrap(True)
+        v.addWidget(lb)
+        h = QHBoxLayout()
+        h.addWidget(QLabel(_("Tolérance")))
+        self.s_tolerance = QSlider(Qt.Horizontal)
+        self.s_tolerance.setRange(3, 80)
+        self.s_tolerance.setValue(22)
+        h.addWidget(self.s_tolerance, 1)
+        self.x_contigu = QCheckBox(_("Seulement la tache cliquée"))
+        h.addWidget(self.x_contigu)
+        v.addLayout(h)
+        h = QHBoxLayout()
+        for k, lib in (("lumieres", _("Hautes lumières")), ("moyens", _("Tons moyens")), ("ombres", _("Ombres"))):
+            b = QPushButton(lib)
+            b.setToolTip(_("Choisit les zones claires, moyennes ou sombres de l'image, à bord progressif (pour les régler à part "
+                           "dans l'onglet « Réglages »)"))
+            b.clicked.connect(lambda _c=False, k=k: self.choisir_luminosite(k))
+            h.addWidget(b)
+        v.addLayout(h)
+        v.addStretch(1)
+        self.onglets.addTab(w, _("Sélection"))
+        self._fluide = None
+        self.epingles, self._epingle_tenue = [], None
+        self.plan, self._plan_tenu, self._plan_items = [], None, []
+        self.plume, self._plume_items = [], []
+
+    # ---- outils de la toile (appelés par Toile)
+    def outil_presse(self, o, pos, droit):
+        x, y = pos.x(), pos.y()
+        if o == "fluidite":
+            from . import deformer_image as DF
+            self._fluide = DF.Fluidite(self._image_reglee())
+            self._fluide_dernier = (x, y)
+            self._fluide_pas((x, y))
+        elif o == "epingles":
+            self._epingle_presse(x, y, droit)
+        elif o == "plan":
+            self._plan_presse(x, y, droit)
+        elif o == "plume":
+            self._plume_presse(x, y, droit)
+        elif o == "couleur":
+            from . import selection_image as SI
+            m = SI.par_couleur(self._image_reglee(), x, y, self.s_tolerance.value(), self.x_contigu.isChecked())
+            self.toile.ajouter_masque(m, retirer=droit)
+            self.etat.setText(_("Couleur choisie ; un autre clic ajoute, clic droit retire. « Tolérance » : plus ou moins large."))
+
+    def outil_tire(self, o, pos):
+        x, y = pos.x(), pos.y()
+        if o == "fluidite" and self._fluide is not None:
+            self._fluide_pas((x, y))
+        elif o == "epingles" and self._epingle_tenue is not None:
+            self.epingles[self._epingle_tenue][1] = (x, y)
+            self._dessiner_epingles()
+            self._apercu_marionnette()
+        elif o == "plan" and self._plan_tenu is not None:
+            self.plan[self._plan_tenu] = (x, y)
+            self._dessiner_plan()
+
+    def outil_lache(self, o, pos):
+        if o == "fluidite" and self._fluide is not None:
+            f, self._fluide = self._fluide, None
+            self.toile.fond.setScale(1.0)
+            if f.change:
+                self._changer(f.finale())
+                self.etat.setText(_("Trait de fluidité appliqué (« Revenir d'une étape » l'annule)."))
+            else:
+                self.toile.fond.setPixmap(_qpix(self.img))
+        self._epingle_tenue = None
+        self._plan_tenu = None
+
+    def outil_double_clic(self, o, pos):
+        if o == "plume":
+            self.fermer_plume()
+
+    # ---- fluidité
+    def _fluide_pas(self, b):
+        f = self._fluide
+        f.trait(self.c_fluide.currentData(), self._fluide_dernier, b, self.taille.value() * 2.5, self.s_fluide.value() / 100.0)
+        self._fluide_dernier = b
+        self.toile.fond.setPixmap(_qpix(f.apercu()))
+        self.toile.fond.setScale(1.0 / f.k)
+
+    # ---- marionnette
+    def _epingle_proche(self, x, y):
+        r = 14 / max(0.05, self.toile.facteur())
+        for i, (_d, a) in enumerate(self.epingles):
+            if math.dist(a, (x, y)) <= r:
+                return i
+        return None
+
+    def _epingle_presse(self, x, y, droit):
+        i = self._epingle_proche(x, y)
+        if droit:
+            if i is not None:
+                self.epingles.pop(i)
+                self._dessiner_epingles()
+                self._apercu_marionnette()
+            return
+        if i is None:
+            if not self.epingles:
+                self._mario_base = self._image_reglee()
+            self.epingles.append([(x, y), (x, y)])
+            i = len(self.epingles) - 1
+        self._epingle_tenue = i
+        self._dessiner_epingles()
+        self.etat.setText(_("{n} épingle(s). Glissez-en une pour déformer ; « Appliquer la marionnette » garde le résultat.",
+                            n=len(self.epingles)))
+
+    def _dessiner_epingles(self):
+        sc = self.toile.scene_
+        for it in getattr(self, "_epingle_items", []):
+            sc.removeItem(it)
+        self._epingle_items = []
+        for d, a in self.epingles:
+            p = _ici(QGraphicsEllipseItem(-6, -6, 12, 12))
+            bouge = math.dist(d, a) > 0.5
+            p.setBrush(QBrush(QColor(255, 200, 0) if bouge else QColor(255, 255, 255)))
+            p.setPen(QPen(QColor(20, 20, 20), 2))
+            p.setPos(*a)
+            sc.addItem(p)
+            self._epingle_items.append(p)
+
+    def _apercu_marionnette(self):
+        from . import deformer_image as DF
+        if not self.epingles or getattr(self, "_mario_base", None) is None:
+            return
+        base = self._mario_base
+        k = min(1.0, 900 / max(base.shape[:2]))
+        import cv2
+        petite = base if k >= 1 else cv2.resize(base, (int(base.shape[1] * k), int(base.shape[0] * k)), interpolation=cv2.INTER_AREA)
+        dep = [(d[0] * k, d[1] * k) for d, _a in self.epingles]
+        arr = [(a[0] * k, a[1] * k) for _d, a in self.epingles]
+        self.toile.fond.setPixmap(_qpix(DF.marionnette(petite, dep, arr, pas=10)))
+        self.toile.fond.setScale(1.0 / k)
+
+    def appliquer_marionnette(self):
+        from . import deformer_image as DF
+        if not self.epingles or not any(math.dist(d, a) > 0.5 for d, a in self.epingles):
+            self.etat.setText(_("Posez des épingles puis déplacez-en au moins une (outil « Epingles »)."))
+            return
+        img = DF.marionnette(self._mario_base, [d for d, _a in self.epingles], [a for _d, a in self.epingles])
+        self.epingles, self._mario_base = [], None
+        self._dessiner_epingles()
+        self.toile.fond.setScale(1.0)
+        self._changer(img)
+        self.etat.setText(_("Marionnette appliquée (« Revenir d'une étape » l'annule)."))
+
+    def retirer_epingles(self):
+        self.epingles, self._mario_base = [], None
+        self._dessiner_epingles()
+        self.toile.fond.setScale(1.0)
+        self.toile.fond.setPixmap(_qpix(self._image_reglee()))
+
+    # ---- perspective
+    def _plan_presse(self, x, y, droit):
+        r = 14 / max(0.05, self.toile.facteur())
+        i = next((k for k, p in enumerate(self.plan) if math.dist(p, (x, y)) <= r), None)
+        if droit:
+            if i is not None:
+                self.plan.pop(i)
+        elif i is not None:
+            self._plan_tenu = i
+        elif len(self.plan) < 4:
+            self.plan.append((x, y))
+            self._plan_tenu = len(self.plan) - 1
+        self._dessiner_plan()
+        if len(self.plan) < 4:
+            self.etat.setText(_("Plan : {n} coin(s) sur 4.", n=len(self.plan)))
+        else:
+            self.etat.setText(_("Plan posé : « Redresser la perspective » ou « Poser l'objet choisi dans ce plan » (onglet Déformer)."))
+
+    def _dessiner_plan(self):
+        sc = self.toile.scene_
+        for it in self._plan_items:
+            sc.removeItem(it)
+        self._plan_items = []
+        if len(self.plan) >= 2:
+            from . import deformer_image as DF
+            pts = DF.ordonner(self.plan) if len(self.plan) == 4 else self.plan
+            ch = QPainterPath(QPointF(*pts[0]))
+            for p in pts[1:]:
+                ch.lineTo(QPointF(*p))
+            if len(self.plan) == 4:
+                ch.closeSubpath()
+            it = QGraphicsPathItem(ch)
+            it.setPen(QPen(QColor(0, 220, 255), 0, Qt.DashLine))
+            it.setZValue(25)
+            sc.addItem(it)
+            self._plan_items.append(it)
+        for p in self.plan:
+            c = _ici(QGraphicsRectItem(-6, -6, 12, 12))
+            c.setBrush(QBrush(QColor(0, 220, 255)))
+            c.setPen(QPen(QColor(20, 20, 20), 1.5))
+            c.setPos(*p)
+            sc.addItem(c)
+            self._plan_items.append(c)
+
+    def _plan_pret(self):
+        if len(self.plan) != 4:
+            self.etat.setText(_("Posez d'abord les quatre coins du plan (outil « Plan »)."))
+            return False
+        return True
+
+    def redresser_plan(self):
+        from . import deformer_image as DF
+        if not self._plan_pret() or not self._forme_possible():
+            return
+        img = DF.redresser_perspective(self._image_reglee(), self.plan)
+        self.effacer_plan()
+        self._changer(img)
+        self.etat.setText(_("Perspective redressée (« Revenir d'une étape » l'annule)."))
+
+    def poser_dans_plan(self):
+        from . import deformer_image as DF
+        if not self._plan_pret():
+            return
+        c = self._calque()
+        if c is None:
+            return
+        src, _q = c.pour_poser()
+        img = DF.poser_dans_plan(self._image_reglee(), src, self.plan)
+        avant = self._etat()                          # une seule étape : l'objet revient avec « Revenir »
+        self._retirer_calque(c)
+        self.effacer_plan()
+        self._changer(img)
+        self.historique[-1] = avant
+        self.etat.setText(_("Objet posé dans le plan, en perspective (« Revenir d'une étape » le rend)."))
+
+    def effacer_plan(self):
+        self.plan = []
+        self._dessiner_plan()
+
+    # ---- plume
+    def _plume_presse(self, x, y, droit):
+        if droit:
+            if self.plume:
+                self.plume.pop()
+            self._dessiner_plume()
+            return
+        r = 12 / max(0.05, self.toile.facteur())
+        if len(self.plume) >= 3 and math.dist(self.plume[0], (x, y)) <= r:
+            self.fermer_plume()
+            return
+        self.plume.append((x, y))
+        self._dessiner_plume()
+        self.etat.setText(_("Plume : {n} point(s). Un clic sur le premier point ferme la zone.", n=len(self.plume)))
+
+    def _dessiner_plume(self):
+        from . import selection_image as SI
+        sc = self.toile.scene_
+        for it in self._plume_items:
+            sc.removeItem(it)
+        self._plume_items = []
+        if len(self.plume) >= 2:
+            pts = SI.courbe(self.plume, self.x_plume_douce.isChecked(), fermee=False)
+            ch = QPainterPath(QPointF(*pts[0]))
+            for p in pts[1:]:
+                ch.lineTo(QPointF(*p))
+            it = QGraphicsPathItem(ch)
+            it.setPen(QPen(QColor(255, 220, 0), 0))
+            it.setZValue(25)
+            sc.addItem(it)
+            self._plume_items.append(it)
+        for i, p in enumerate(self.plume):
+            c = _ici(QGraphicsEllipseItem(-5, -5, 10, 10))
+            c.setBrush(QBrush(QColor(255, 220, 0) if i == 0 else QColor(255, 255, 255)))
+            c.setPen(QPen(QColor(20, 20, 20), 1.5))
+            c.setPos(*p)
+            sc.addItem(c)
+            self._plume_items.append(c)
+
+    def fermer_plume(self):
+        from . import selection_image as SI
+        if len(self.plume) < 3:
+            self.etat.setText(_("Il faut au moins trois points pour fermer le tracé."))
+            return
+        H, L = self.img.shape[:2]
+        self.toile.ajouter_masque(SI.masque_plume((L, H), self.plume, self.x_plume_douce.isChecked()))
+        self.plume = []
+        self._dessiner_plume()
+        self.etat.setText(_("Zone fermée et ajoutée à la sélection (rouge)."))
+
+    # ---- affiner, luminosité
+    def affiner_contour(self):
+        from . import selection_image as SI
+        m = self._masque()
+        if m is None:
+            return
+        self.toile.poser_masque(SI.affiner(self._image_reglee(), m))
+        self.etat.setText(_("Contour affiné : le bord suit les détails de l'image. « Détacher », « Effacer » ou « Retirer le fond » "
+                            "s'en servent."))
+
+    def choisir_luminosite(self, quoi):
+        from . import selection_image as SI
+        self.toile.poser_masque(SI.luminosite(self._image_reglee(), quoi))
+        self.etat.setText(_("Zone choisie d'après la lumière : réglez-la à part dans l'onglet « Réglages »."))
 
     # ---------------------------------------------------------------- garder
     def garder(self):

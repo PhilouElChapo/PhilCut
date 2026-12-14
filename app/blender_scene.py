@@ -463,6 +463,12 @@ def rendre(bpy, scene, dossier, moteur="workbench"):
     habilles = habiller(bpy, scene, objets, cam)
     print(f"PHILCUT_DESSINS {habilles}", flush=True)
     _moteur(bpy, moteur, bool(habilles) or any(o.get("textures") for o in scene["objets"]))   # 1.4.121 : GLB texturé
+    if scene.get("couleurs_exactes"):                 # 1.4.132 : éclaté d'une photo : fond et textures sans courbe de rendu
+        try:
+            bpy.context.scene.view_settings.view_transform = "Standard"
+            bpy.context.scene.view_settings.exposure = 0.0
+        except Exception as e:      # noqa: BLE001
+            print(f"PHILCUT_COULEURS {e}", flush=True)
     sc = bpy.context.scene
     n = sc.frame_end
     pos = {"cadence": sc.render.fps, "images": []}

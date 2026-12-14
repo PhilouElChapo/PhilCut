@@ -57,6 +57,9 @@ EFFETS = {
     "decalage": (_("Corriger le décalage continu"), "nettoyer", 0.0),
     # 1.4.131 (Philippe, 14/12 13h35 : dé-esseur, porte de bruit)
     "deesser": (_("Adoucir les « s » qui sifflent (dé-esseur)"), "nettoyer", 0.0),
+    # 1.4.134 (Philippe, 14/12 15h25 : wah-wah, dosage direct / traité, voix par un vrai modèle d'IA)
+    "wahwah": (_("Wah-wah"), "effet", 0.0),
+    "ia_cloud": (_("Voix par l'IA cloud"), "ia", 0.0),
     "porte": (_("Porte de bruit (silence entre les phrases)"), "nettoyer", 0.0),
 }
 FILTRE_REQUIS = {"deesser": "deesser", "porte": "agate", "multibande": "mcompand", "limiteur": "alimiter", "bourdonnement": "bandreject", "coupe_bande": "bandreject"}
@@ -114,7 +117,12 @@ def libelle(x):
                                                               " " + _("(tout le son)"))
         if x.get("freq"):
             nom += f" {int(round(float(x['freq'])))} Hz"
-        nom += f" : {int(round(float(x.get('force', 0.5)) * 100))} %"
+        if x.get("nom") == "ia_cloud":
+            nom += f" ({x.get('modele', '')})"
+        else:
+            nom += f" : {int(round(float(x.get('force', 0.5)) * 100))} %"
+        if float(x.get("dosage", 1.0)) < 0.999:
+            nom += " " + _("(dosage {d} %)", d=int(round(float(x["dosage"]) * 100)))
     elif op == "coller":
         nom = _("Coller {a} → {b} à {t}", a=_tc(x["a"]), b=_tc(x["b"]), t=_tc(x["t"]))
     elif op == "silence":
@@ -450,7 +458,29 @@ def frequence_a(y, hauteur, taux=16000):
     return float(40 * ((taux / 2) / 40) ** (1 - (y + 0.5) / max(1, hauteur)))
 
 
-def appliquer_effet(x, nom, force=0.5, a=None, b=None, taux=TAUX, freq=None, profil=None):
+def wahwah(x, force=0.5, taux=TAUX, vitesse=None):
+    """1.4.134 : une bande de fréquences résonante qui monte et descend (de 450 à 2 200 Hz, une à trois fois par seconde),
+    comme la pédale wah-wah ; calculée trame par trame (fenêtres de 2048 points)."""
+    import numpy as np
+    f = max(0.0, min(1.0, float(force)))
+    hz = vitesse or (1.0 + 2.0 * f)
+    pas = 512
+    freqs = np.fft.rfftfreq(2048, 1.0 / taux).astype(np.float32)
+    trame = [0]
+
+    def un(S):
+        n = S.shape[0]
+        t = (np.arange(n) * pas) / taux
+        lfo = 0.5 - 0.5 * np.cos(2 * np.pi * hz * t)
+        fc = 450.0 * (2200.0 / 450.0) ** lfo                                   # (n,)
+        q = 2.5 + 3.0 * f
+        g = 1.0 / (1.0 + (q * (freqs[None, :] / fc[:, None] - fc[:, None] / np.maximum(freqs[None, :], 1.0))) ** 2)
+        trame[0] += 1
+        return S * (0.25 + 2.4 * g)
+    return _par_trames(x, un)
+
+
+def appliquer_effet(x, nom, force=0.5, a=None, b=None, taux=TAUX, freq=None, profil=None, dosage=1.0, fichier=None):
     """L'effet sur le passage [a, b] (secondes) ou sur tout le son ; la traîne (écho, réverbération) déborde après le passage
     et s'ajoute au son qui suit. Renvoie un nouveau tableau, de même longueur."""
     import numpy as np
@@ -465,6 +495,13 @@ def appliquer_effet(x, nom, force=0.5, a=None, b=None, taux=TAUX, freq=None, pro
         n, z = _reverb(morceau, traine, force, taux)
     elif nom == "dereverb":
         n, z = morceau.shape[0], dereverberer(morceau, force, taux)
+    elif nom == "wahwah":
+        n, z = morceau.shape[0], wahwah(morceau, force, taux)
+    elif nom == "ia_cloud":                               # 1.4.134 : le passage rendu par l'IA cloud (fichier gardé à côté)
+        n = morceau.shape[0]
+        z = lire_tableau(fichier, taux)[:n] if fichier and os.path.exists(fichier) else morceau.copy()
+        if z.shape[0] < n:
+            z = np.pad(z, ((0, n - z.shape[0]), (0, 0)))
     elif nom == "bruit_profil":
         if profil:
             bruit = x[int(float(profil[0]) * taux):int(float(profil[1]) * taux)]
@@ -486,6 +523,10 @@ def appliquer_effet(x, nom, force=0.5, a=None, b=None, taux=TAUX, freq=None, pro
         # garde toujours sa longueur exacte (complété par du silence)
         if z.shape[0] < n + pad:
             z = np.pad(z, ((0, n + pad - z.shape[0]), (0, 0)))
+    d = max(0.0, min(1.0, float(dosage)))
+    if d < 0.999:                                         # 1.4.134 : dosage direct / traité
+        sec = np.pad(morceau, ((0, max(0, z.shape[0] - n)), (0, 0)))[:z.shape[0]]
+        z = sec + d * (z - sec)
     y[i0:i1] = z[:n]
     reste = z[n:]
     if reste.size and i1 < y.shape[0]:
@@ -519,7 +560,7 @@ def rendre_tableau(source, retouches, progression=None):
     for k, r in enumerate(retouches):
         if r["op"] == "effet":
             x = appliquer_effet(x, r.get("nom"), float(r.get("force", 0.5)), r.get("a"), r.get("b"), freq=r.get("freq"),
-                                profil=r.get("profil"))
+                                profil=r.get("profil"), dosage=float(r.get("dosage", 1.0)), fichier=r.get("fichier"))
         elif r["op"] == "inverser":
             i0, i1 = int(float(r["a"]) * TAUX), int(float(r["b"]) * TAUX)
             x[i0:i1] = x[i0:i1][::-1].copy()
@@ -620,6 +661,58 @@ def normaliser(retouches, fichier=None, crete=-1.0, lufs=None):
 
 DIFFUSIONS = ((-14.0, _("YouTube, Spotify, réseaux (-14 LUFS)")), (-16.0, _("Podcast (-16 LUFS)")),
               (-23.0, _("Télévision, radio (-23 LUFS)")))
+
+
+# ------------------------------------------------------------------ 1.4.134 : la voix par un vrai modèle d'IA (fal.ai)
+MODELES_VOIX = (("voix_studio_ia", _("Voix studio : bruit retiré, voix nette et présente")),
+                ("voix_debruit_ia", _("Bruit de fond retiré (DeepFilterNet 3)")),
+                ("voix_hd_ia", _("Voix sourde ou de téléphone rendue claire (fréquences recréées)")))
+
+
+def prix_voix(role, secondes):
+    """Le prix annoncé par fal.ai (décembre 2026) pour `secondes` de son."""
+    s = max(0.0, float(secondes))
+    if role == "voix_studio_ia":
+        return 0.0125 * max(1, math.ceil(s / 60.0))         # à la minute entamée, une minute au moins
+    return (0.001 if role == "voix_debruit_ia" else 0.00015) * s
+
+
+def voix_cloud(params, source, role, a=None, b=None, dossier=None, progression=None, arret=lambda: False):
+    """Le passage [a, b] (ou tout le son) envoyé au modèle de voix choisi chez fal.ai ; renvoie le fichier WAV reçu, gardé
+    dans `dossier` (la retouche « Voix par l'IA cloud » le relit au rendu, sans nouvel envoi)."""
+    import hashlib
+    from . import generateurs_video as GV, moteur, registre_ia as REG
+    cle = GV.clef(params, "fal")
+    if not cle:
+        raise RuntimeError(_("Il faut une clef fal.ai : Préférences › IA › Connecter une IA."))
+    if dossier is None:
+        from .creations import dossier as _d
+        dossier = os.path.join(_d(), "son_ia")
+    os.makedirs(dossier, exist_ok=True)
+    marque = hashlib.sha1(f"{os.path.abspath(source)}|{os.path.getsize(source)}|{role}|{a}|{b}".encode()).hexdigest()[:12]
+    sortie = os.path.join(dossier, f"{role}_{marque}.wav")
+    if os.path.exists(sortie):
+        return sortie
+    envoi = os.path.join(dossier, f"envoi_{marque}.wav")
+    args = (["-ss", f"{float(a):.3f}", "-t", f"{float(b) - float(a):.3f}"] if a is not None and b is not None else [])
+    moteur.lancer(["-y", "-v", "error"] + args + ["-i", source, "-vn", "-ac", "2", "-ar", "48000", "-c:a", "pcm_s16le", envoi])
+    progression and progression(0.1, _("Envoi du son à fal.ai…"))
+    corps = {"audio_url": GV.televerser(cle, envoi)}
+    if role == "voix_studio_ia":
+        corps.update(output_format="wav", target_lufs=None)   # le niveau reste celui du son (pas de normalisation)
+    else:
+        corps["audio_format"] = "wav"
+    r = GV.demande_fal(cle, REG.modele(role), corps, progression, arret, attente=900.0)
+    url = ((r or {}).get("audio") or (r or {}).get("audio_file") or {}).get("url")
+    if not url:
+        raise RuntimeError(_("Le modèle n'a renvoyé aucun son : {r}", r=str(r)[:200]))
+    GV.telecharger(url, sortie + ".part")
+    os.replace(sortie + ".part", sortie)
+    try:
+        os.remove(envoi)
+    except OSError:
+        pass
+    return sortie
 
 
 def silences(fichier, seuil_db=-40.0, mini=0.7, marge=0.2, taux=8000):

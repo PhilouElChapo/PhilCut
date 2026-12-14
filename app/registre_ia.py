@@ -49,6 +49,13 @@ ROLES = {
     "video_zone": {"nom": "LTX 2.3 (fal.ai)", "defaut": "fal-ai/ltx-2.3-quality/inpaint", "usage": _("Changer une zone d'une vidéo")},
     # 3D, son
     "objet3d_trellis": {"nom": "TRELLIS (fal.ai)", "defaut": "fal-ai/trellis", "usage": _("Objet en vraie 3D")},
+    # 1.4.134 (Philippe, 14/12 : « reconstruction de voix par un vrai modèle d'IA ») : la voix nettoyée par l'IA cloud (fal)
+    "voix_studio_ia": {"nom": "VEED Clean Audio (fal.ai)", "defaut": "veed/clean-audio",
+                       "usage": _("Voix nettoyée façon studio (MossFormer2), 48 kHz")},
+    "voix_debruit_ia": {"nom": "DeepFilterNet 3 (fal.ai)", "defaut": "fal-ai/deepfilternet3",
+                        "usage": _("Bruit de fond retiré d'une voix, 48 kHz")},
+    "voix_hd_ia": {"nom": "Lava SR (fal.ai)", "defaut": "fal-ai/lava-sr",
+                   "usage": _("Voix sourde ou téléphonique rendue claire : fréquences manquantes recréées, 48 kHz")},
     "pieces3d": {"nom": "OmniPart (fal.ai)", "defaut": "fal-ai/omnipart",
                  "usage": _("Objet 3D en vraies pièces depuis un dessin (éclatés du brouillon 3D)")},
     "objet3d_hunyuan": {"nom": "Hunyuan 3D (fal.ai)", "defaut": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
