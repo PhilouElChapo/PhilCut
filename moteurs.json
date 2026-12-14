@@ -1,9 +1,9 @@
 {
- "ffmpeg": "2026-12-07",
+ "ffmpeg": "2026-12-14",
  "pyside6": "6.12.1",
  "opencv": "5.1.0.95",
- "llama.cpp": "b13046",
+ "llama.cpp": "b13269",
  "whisper.cpp": "v1.9.6",
- "stable-diffusion.cpp": "master-1203-da1c031",
- "acestep.cpp": "973517be024f"
+ "stable-diffusion.cpp": "master-1247-bb5af6a",
+ "acestep.cpp": "dea01b490beb"
 }
