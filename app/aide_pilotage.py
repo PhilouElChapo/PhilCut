@@ -54,6 +54,19 @@ FENETRES (noms exacts de leurs éléments ; ouvre-les par les chemins du manuel)
   « ▶ Lire » ; « Fabriquer et poser… » termine.
 - Clip du groupe : listes « Lieu », « Format », « Moteur vidéo », « Les plans, calés sur les mesures » ; « Ajouter un
   musicien », « Prendre un groupe de ma bibliothèque… », « Refaire le découpage » ; « Fabriquer les plans » est PAYANT.
+- Atelier image (clic droit sur une photo › « Retoucher l'image (effacer, ajouter, lumière)… ») : onglets « Effacer », « Objets »,
+  « Lumière », « Réglages », « Bibliothèque », « Labo ». Onglet « Réglages » : curseurs « Luminosité », « Contraste », « Ombres »,
+  « Hautes lumières », « Saturation », « Vibrance », « Température », « Teinte », « Netteté », boutons « Auto », « Remettre à
+  zéro », « Appliquer les réglages » ; liste des formats puis « Recadrer » ; champ « Largeur » puis « Changer la taille » ;
+  « ↺ Quart de tour », « ↻ Quart de tour », « Redresser » ; champ du texte puis « Poser ce texte sur l'image » ; « Enregistrer
+  sous (JPEG, PNG, WebP, PDF)… ». Onglet « Effacer » : liste « Retouches toutes prêtes… » (ciel, colorisation, vieille photo,
+  portrait, esquisse, vue éclatée) puis « Retoucher en cloud » (PAYANT). Onglet « Objets » : « Couches », « Découper en
+  couches », curseur « Ecart », « Vidéo de l'éclaté (les couches s'écartent)… » (gratuits). En bas : « ⇋ Retourner l'image
+  (miroir) », « Avant / après », « Garder cette image ».
+- Atelier son (clic droit sur un son › « Modifier le son (Atelier son)… ») : groupes « Effets » et « Nettoyer » (une liste, un curseur « Force »,
+  « Appliquer ») ; dans « Nettoyer » : bruit par IA, voix plus claire, réverbération, bourdonnement, « Atténuer une fréquence
+  précise » (champ « Fréquence »), bruit d'après un passage, limiteur ; « Voir le spectre… » puis « Atténuer cette fréquence » ;
+  compresseur : « seuil », « rapport », « attaque », « relâchement » ; « Ecouter le résultat », « Garder ce son ».
 
 Réponds par un objet JSON :
 {"dire": "…",

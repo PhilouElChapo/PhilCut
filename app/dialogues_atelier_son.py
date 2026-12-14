@@ -443,7 +443,7 @@ class DialogueAtelierSon(QDialog):
             combo = QComboBox()
             combo.setAccessibleName(_("Effet") if famille == "effet" else _("Nettoyage"))
             for k, (lib, fam, _t) in S.EFFETS.items():
-                if fam == famille:
+                if fam == famille and S.effet_disponible(k):         # 1.4.129 : seulement ce que le FFmpeg du poste sait faire
                     combo.addItem(lib, k)
             force = self._curseur(0, 100, 50)
             force.setAccessibleName(_("Force"))
@@ -453,6 +453,22 @@ class DialogueAtelierSon(QDialog):
             ve.addWidget(QLabel(_("Force")), 1, 0)
             ve.addWidget(force, 1, 1)
             ve.addWidget(b, 2, 0, 1, 2)
+            if famille == "nettoyer":                    # 1.4.129 : fréquence à atténuer, passage de bruit, spectre
+                self.l_freq = QLabel(_("Fréquence"))
+                self.freq = self._spin(20, 20000, 1000, " Hz", 10)
+                self.freq.setDecimals(0)
+                self.freq.setToolTip(_("La fréquence à atténuer ; « Voir le spectre… » la trouve pour vous"))
+                ve.addWidget(self.l_freq, 3, 0)
+                ve.addWidget(self.freq, 3, 1)
+                self.l_aide_nettoyer = QLabel("")
+                self.l_aide_nettoyer.setWordWrap(True)
+                ve.addWidget(self.l_aide_nettoyer, 4, 0, 1, 2)
+                self.b_spectre = QPushButton(_("Voir le spectre…"))
+                self.b_spectre.setToolTip(_("Montre les fréquences du son au fil du temps (spectrogramme) et celles qui "
+                                            "dépassent : un sifflement ou un bourdonnement s'y repère et s'atténue d'un clic"))
+                self.b_spectre.clicked.connect(self.voir_spectre)
+                ve.addWidget(self.b_spectre, 5, 0, 1, 2)
+                combo.currentIndexChanged.connect(lambda _i: self._maj_nettoyer())
             if famille == "effet":
                 self.c_effet, self.f_effet, self.b_effet = combo, force, b
             else:
@@ -485,6 +501,16 @@ class DialogueAtelierSon(QDialog):
         gt_l.addWidget(self.seuil, 4, 1)
         gt_l.addWidget(QLabel(_("rapport")), 4, 2)
         gt_l.addWidget(self.ratio, 4, 3)
+        self.attaque = self._spin(0.1, 500, 10, " ms", 1)          # 1.4.129 : attaque et relâchement du compresseur
+        self.attaque.setToolTip(_("Temps que met le compresseur à agir : court, il écrase les attaques ; long, il les laisse "
+                                  "passer"))
+        self.relache = self._spin(10, 3000, 150, " ms", 10)
+        self.relache.setDecimals(0)
+        self.relache.setToolTip(_("Temps que met le compresseur à relâcher après un passage fort"))
+        gt_l.addWidget(QLabel(_("attaque")), 5, 0)
+        gt_l.addWidget(self.attaque, 5, 1)
+        gt_l.addWidget(QLabel(_("relâchement")), 5, 2)
+        gt_l.addWidget(self.relache, 5, 3)
         he2 = QHBoxLayout()
         self.eq = []
         for fr, lib in zip(S.BANDES, (_("Graves"), _("Bas médiums"), _("Médiums"), _("Présence"), _("Aigus"))):
@@ -500,10 +526,10 @@ class DialogueAtelierSon(QDialog):
             he2.addLayout(col)
         geq = QGroupBox(_("Egaliseur"))
         geq.setLayout(he2)
-        gt_l.addWidget(geq, 5, 0, 1, 4)
+        gt_l.addWidget(geq, 6, 0, 1, 4)
         self.b_norm = QPushButton(_("Normaliser (crête à -1 dB)"))
         self.b_norm.clicked.connect(self.normaliser)
-        gt_l.addWidget(self.b_norm, 6, 0, 1, 4)
+        gt_l.addWidget(self.b_norm, 7, 0, 1, 4)
         vr.addWidget(gt)
         sp.addWidget(gauche)
         # les retouches
@@ -547,7 +573,8 @@ class DialogueAtelierSon(QDialog):
         self._niveaux = {}
         self._charger()
         self._reprendre_reglages()
-        for w in (self.f_debut, self.f_fin, self.vitesse, self.hauteur, self.seuil, self.ratio):
+        self._maj_nettoyer()
+        for w in (self.f_debut, self.f_fin, self.vitesse, self.hauteur, self.seuil, self.ratio, self.attaque, self.relache):
             w.editingFinished.connect(self._reglages_changes)
         for w in [self.bruit, self.pan] + self.eq:
             w.sliderReleased.connect(self._reglages_changes)
@@ -597,6 +624,8 @@ class DialogueAtelierSon(QDialog):
         self.hauteur.setValue(float(par.get("hauteur", {}).get("demi_tons", 0)))
         self.seuil.setValue(float(par.get("compresseur", {}).get("seuil", 0)))
         self.ratio.setValue(float(par.get("compresseur", {}).get("ratio", 1)))
+        self.attaque.setValue(float(par.get("compresseur", {}).get("attaque", 10)))
+        self.relache.setValue(float(par.get("compresseur", {}).get("relache", 150)))
         for c, g in zip(self.eq, par.get("egaliseur", {}).get("gains") or []):
             c.setValue(int(round(float(g))))
         self.onde.points = [tuple(p) for p in par.get("courbe", {}).get("points") or []]
@@ -680,9 +709,46 @@ class DialogueAtelierSon(QDialog):
         self._changer(self.retouches + [{"op": "silence", "t": round(t, 3), "duree": round(self.d_silence.value(), 2)}])
         self.etat.setText(_("« {r} » ajouté.", r=S.libelle(self.retouches[-1])))
 
+    def _maj_nettoyer(self):
+        """1.4.129 : la fréquence n'est montrée que pour « Atténuer une fréquence » ; une phrase dit quoi faire."""
+        nom = self.c_nettoyer.currentData()
+        self.l_freq.setVisible(nom == "coupe_bande")
+        self.freq.setVisible(nom == "coupe_bande")
+        aide = {"bruit_profil": _("Choisissez un passage où l'on n'entend QUE le bruit, puis « Appliquer » : tout le son est "
+                                  "nettoyé d'après lui."),
+                "coupe_bande": _("Indiquez la fréquence, ou laissez « Voir le spectre… » la trouver."),
+                "bruit_ia": _("Pour une voix : le bruit qui change (rue, clavier, vent) est retiré sans passage de bruit seul."),
+                "dereverb": _("Pour une voix prise dans une pièce qui résonne ; essayez d'abord à mi-force.")}.get(nom, "")
+        self.l_aide_nettoyer.setText(aide)
+        self.l_aide_nettoyer.setVisible(bool(aide))
+
+    def voir_spectre(self):
+        d = DialogueSpectre(self, self.source, self.onde.sel if self.onde.sel and self.onde.sel[1] - self.onde.sel[0] >= 0.05
+                            else None)
+        d.attenuer.connect(self.attenuer_frequence)
+        d.exec()
+
+    def attenuer_frequence(self, freq):
+        """Une fréquence choisie dans le spectre : elle est atténuée sur le passage choisi, ou sur tout le son."""
+        self.freq.setValue(float(freq))
+        i = self.c_nettoyer.findData("coupe_bande")
+        if i < 0:
+            self.etat.setText(_("✕ Le FFmpeg de ce poste ne sait pas atténuer une fréquence."))
+            return
+        self.c_nettoyer.setCurrentIndex(i)
+        self.appliquer_effet("coupe_bande", max(0.5, self.f_nettoyer.value() / 100.0))
+
     def appliquer_effet(self, nom, force):
         x = {"op": "effet", "nom": nom, "force": round(float(force), 2)}
         sel = self.onde.sel
+        if nom == "bruit_profil":                         # le passage choisi est le bruit ; tout le son est nettoyé
+            if not sel or sel[1] - sel[0] < 0.25:
+                self.etat.setText(_("Choisissez d'abord un passage d'au moins un quart de seconde où l'on n'entend que le bruit."))
+                return
+            x["profil"] = [round(sel[0], 3), round(sel[1], 3)]
+            sel = None
+        elif nom == "coupe_bande":
+            x["freq"] = int(self.freq.value())
         if sel and sel[1] - sel[0] >= 0.02:
             x.update(a=round(sel[0], 3), b=round(sel[1], 3))
         self._changer(self.retouches + [x])
@@ -734,7 +800,8 @@ class DialogueAtelierSon(QDialog):
         if abs(self.hauteur.value()) >= 0.05:
             r = S.ajouter(r, "hauteur", demi_tons=self.hauteur.value())
         if self.ratio.value() > 1.01 and self.seuil.value() < 0:
-            r = S.ajouter(r, "compresseur", seuil=self.seuil.value(), ratio=self.ratio.value())
+            r = S.ajouter(r, "compresseur", seuil=self.seuil.value(), ratio=self.ratio.value(), attaque=self.attaque.value(),
+                          relache=self.relache.value())
         gains = [c.value() for c in self.eq]
         if any(gains):
             r = S.ajouter(r, "egaliseur", gains=gains)
@@ -906,3 +973,102 @@ class DialogueAtelierSon(QDialog):
             if t.isRunning():
                 t.wait(5000)
         super().done(r)
+
+
+class DialogueSpectre(QDialog):
+    """1.4.129 (Philippe, 14/12 : spectrogramme, tracé du spectre, filtre spectral) : les fréquences du son au fil du temps,
+    celles qui dépassent, et un clic pour en atténuer une. Rien n'est modifié tant qu'on n'a pas cliqué « Atténuer »."""
+    attenuer = Signal(float)
+
+    def __init__(self, parent, source, passage=None):
+        super().__init__(parent)
+        from PySide6.QtGui import QImage, QPixmap
+        self.setWindowTitle(_("Spectre du son"))
+        a, b = passage or (None, None)
+        v = QVBoxLayout(self)
+        quoi = _("du passage choisi") if passage else _("de tout le son")
+        lb = QLabel(_("En haut : les fréquences {q} au fil du temps (graves en bas, aigus en haut ; plus c'est clair, plus c'est "
+                      "fort). Un trait horizontal net est un sifflement ou un bourdonnement. Un clic sur l'image choisit sa "
+                      "fréquence.", q=quoi))
+        lb.setWordWrap(True)
+        v.addWidget(lb)
+        self.H, self.L = 260, 760
+        img = S.spectrogramme(source, self.L, self.H, a, b)
+        self.image = QLabel()
+        self.image.setPixmap(QPixmap.fromImage(QImage(img.tobytes(), self.L, self.H, 3 * self.L, QImage.Format_RGB888).copy()))
+        self.image.setCursor(Qt.CrossCursor)
+        self.image.mousePressEvent = lambda e: self.choisir(S.frequence_a(e.position().y(), self.H))
+        v.addWidget(self.image)
+        lb = QLabel(_("En bas : la répartition des fréquences (de 40 Hz à gauche à 12 000 Hz à droite). Les pointes rouges "
+                      "dépassent nettement leurs voisines."))
+        lb.setWordWrap(True)
+        v.addWidget(lb)
+        self.freqs, self.db = S.spectre(source, a, b)
+        self.pics = S.pics_spectre(self.freqs, self.db)
+        self.courbe = QLabel()
+        self.courbe.setPixmap(self._dessin())
+        v.addWidget(self.courbe)
+        h = QHBoxLayout()
+        h.addWidget(QLabel(_("Fréquence choisie")))
+        from PySide6.QtWidgets import QSpinBox
+        self.freq = QSpinBox()
+        self.freq.setRange(20, 20000)
+        self.freq.setSuffix(" Hz")
+        self.freq.setValue(int(round(self.pics[0][0])) if self.pics else 1000)
+        h.addWidget(self.freq)
+        for f, _e in self.pics:
+            bp = QPushButton(_("{f} Hz", f=int(round(f))))
+            bp.setToolTip(_("Fréquence qui dépasse : la choisir"))
+            bp.clicked.connect(lambda _c=False, f=f: self.choisir(f))
+            h.addWidget(bp)
+        h.addStretch(1)
+        v.addLayout(h)
+        self.etat = QLabel(_("Fréquences qui dépassent : {l}.", l=", ".join(f"{int(round(f))} Hz" for f, _e in self.pics))
+                           if self.pics else _("Aucune fréquence ne dépasse nettement : rien à atténuer."))
+        self.etat.setWordWrap(True)
+        v.addWidget(self.etat)
+        hb = QHBoxLayout()
+        hb.addStretch(1)
+        bf = QPushButton(_("Fermer"))
+        bf.clicked.connect(self.reject)
+        self.b_attenuer = QPushButton(_("Atténuer cette fréquence"))
+        self.b_attenuer.setToolTip(_("Ajoute la retouche « Atténuer une fréquence précise » sur le passage choisi (ou tout le "
+                                     "son) ; elle se retire dans la liste des retouches"))
+        self.b_attenuer.setDefault(True)
+        self.b_attenuer.clicked.connect(self._attenuer)
+        hb.addWidget(bf)
+        hb.addWidget(self.b_attenuer)
+        v.addLayout(hb)
+
+    def _dessin(self):
+        import math
+        from PySide6.QtGui import QPixmap
+        L, H = self.L, 150
+        px = QPixmap(L, H)
+        px.fill(QColor("#16181d"))
+        p = QPainter(px)
+        p.setRenderHint(QPainter.Antialiasing)
+        fx = lambda f: (math.log(max(40.0, f) / 40.0) / math.log(12000 / 40.0)) * (L - 1)      # noqa: E731
+        haut, bas = float(self.db.max()) + 3, float(self.db.max()) - 75
+        fy = lambda d: (haut - max(bas, d)) / (haut - bas) * (H - 16)                          # noqa: E731
+        p.setPen(QPen(QColor("#3a3f4a"), 1))
+        for f in (100, 1000, 10000):
+            p.drawLine(int(fx(f)), 0, int(fx(f)), H)
+            p.drawText(int(fx(f)) + 3, H - 3, f"{f} Hz")
+        p.setPen(QPen(QColor("#8fd0ff"), 1.4))
+        pts = [QPointF(fx(f), fy(d)) for f, d in zip(self.freqs, self.db) if 40 <= f <= 12000]
+        p.drawPolyline(QPolygonF(pts))
+        p.setPen(QPen(QColor("#ff5a4f"), 2))
+        for f, _e in self.pics:
+            if f <= 12000:
+                p.drawLine(int(fx(f)), 0, int(fx(f)), 14)
+        p.end()
+        return px
+
+    def choisir(self, f):
+        self.freq.setValue(int(round(f)))
+        self.etat.setText(_("Fréquence choisie : {f} Hz. « Atténuer cette fréquence » l'ajoute aux retouches.", f=int(round(f))))
+
+    def _attenuer(self):
+        self.attenuer.emit(float(self.freq.value()))
+        self.accept()

@@ -1030,6 +1030,44 @@ CONSIGNE_PHRASE = ("Edit the first image as asked: {demande}. {zone}Keep everyth
                    "colors, framing, size). The result must look like an untouched photograph.")
 
 
+# 1.4.129 (Philippe, 14/12 10h26 : ciel, vieilles photos, colorisation, portrait, esquisse) : des retouches toutes prêtes,
+# envoyées par le même chemin que la phrase libre ; le libellé est montré dans la langue du logiciel, la consigne part en anglais.
+RECETTES = (
+    ("ciel_bleu", _("Remplacer le ciel : bleu avec quelques nuages"),
+     "replace the sky with a bright blue sky with a few white clouds, and match the light and colours of the landscape to it"),
+    ("ciel_couchant", _("Remplacer le ciel : coucher de soleil"),
+     "replace the sky with a warm sunset sky, and match the light and colours of the landscape to it"),
+    ("coloriser", _("Coloriser une photo en noir et blanc"),
+     "colorize this black and white photograph with natural, realistic colours; keep every detail and the grain"),
+    ("restaurer", _("Restaurer une vieille photo (rayures, déchirures, taches)"),
+     "restore this old damaged photograph: remove scratches, tears, stains and dust, recover faded contrast, keep the faces "
+     "exactly as they are, do not colorize"),
+    ("peau", _("Portrait : peau adoucie, grain naturel gardé"),
+     "gently smooth the skin of the face while keeping natural skin texture, pores and all facial features unchanged"),
+    ("regard", _("Portrait : le regard vers l'objectif"),
+     "make the person look straight at the camera; change only the direction of the eyes"),
+    ("sourire", _("Portrait : un léger sourire"),
+     "give the person a slight natural smile; keep the identity and everything else unchanged"),
+    ("eclate", _("Vue éclatée de l'objet : ses éléments entiers, séparés et empilés"),
+     "create an exploded view of the main object: separate each of its layers or components and stack them vertically with "
+     "clear gaps between them, floating in the air, each component complete and visible, same style, same lighting and same "
+     "background"),
+    ("esquisse", _("Esquisse ou croquis : en faire une image réaliste"),
+     "turn this sketch into a realistic, detailed photograph, keeping exactly the same composition, shapes and proportions"),
+    ("esquisse_dessin", _("Esquisse ou croquis : en faire une illustration propre"),
+     "turn this rough sketch into a clean, finished colour illustration, keeping exactly the same composition and shapes"),
+)
+
+
+def consigne_recette(texte):
+    """La consigne en anglais si « texte » est le libellé d'une retouche toute prête, sinon le texte tel quel."""
+    t = (texte or "").strip()
+    for _k, lib, c in RECETTES:
+        if t == lib:
+            return c
+    return t
+
+
 def retoucher_phrase(params, img, masque, demande, moteur="gemini", dossier=None, garder_reste=True):
     """Une retouche dite en clair (« enlève les fils électriques », « ajoute un oiseau dans la zone rouge ») ; la zone peinte,
     s'il y en a une, dit où agir ; 1.4.95 : hors de la zone, l'image d'origine est recollée (rien d'autre ne change)."""

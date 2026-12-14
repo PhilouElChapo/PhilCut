@@ -21,6 +21,7 @@ from .taches import Tache, texte_erreur
 
 class Hote:
     garder = None            # garder(chemin_png)
+    garder_video = None      # 1.4.129 : garder_video(chemin_mp4), la vidéo de l'éclaté
     titre = ""
 
 
@@ -515,6 +516,15 @@ class DialogueAtelierImage(QDialog):
         self.phrase.setToolTip(_("Ce qu'il faut enlever, ajouter ou changer. Avec une zone choisie, l'IA ne change que la zone ; sans "
                                  "zone, toute l'image."))
         ve.addWidget(self.phrase)
+        self.c_recette = QComboBox()                       # 1.4.129 : ciel, vieille photo, colorisation, portrait, esquisse
+        self.c_recette.addItem(_("Retouches toutes prêtes…"), "")
+        for k, lib, _c in sorted(AI.RECETTES, key=lambda x: x[1].lower()):
+            self.c_recette.addItem(lib, k)
+        self.c_recette.setToolTip(_("Choisissez une retouche : elle s'écrit dans la case au-dessus, que vous pouvez compléter ; "
+                                    "rien ne part avant « Retoucher en cloud »"))
+        self.c_recette.activated.connect(lambda i: self.phrase.setText(self.c_recette.itemText(i)) if self.c_recette.itemData(i)
+                                         else None)
+        ve.addWidget(self.c_recette)
         b_ph = QPushButton(_("Retoucher en cloud (environ {p} $)", p=prix))
         b_ph.clicked.connect(self.retoucher_phrase)
         ve.addWidget(b_ph)
@@ -748,6 +758,7 @@ class DialogueAtelierImage(QDialog):
                           "résultats différents."))
         b_ic.clicked.connect(self.refaire_lumiere)
         va.addWidget(b_ic)
+        self._groupe_eclate(va)                          # 1.4.129 : éclaté en couches
         va.addStretch(1)
         self.onglets.addTab(wa, _("Objets"))
         # ---- lumière
@@ -840,6 +851,7 @@ class DialogueAtelierImage(QDialog):
         vbib.addWidget(b_rep)
         vbib.addStretch(1)
         self.onglets.addTab(wbib, _("Bibliothèque"))
+        self._onglet_reglages()                          # 1.4.129 : réglages de base (lumière, couleurs, format, texte)
         # ---- labo
         wb = QWidget()
         vb = QVBoxLayout(wb)
@@ -959,7 +971,8 @@ class DialogueAtelierImage(QDialog):
         return {"img": self.img, "calques": [
             {"img": c.img, "chemin": c.chemin, "pos": (c.pos().x(), c.pos().y()), "k": c.k, "rot": c.rot, "lacet": c.lacet,
              "tangage": c.tangage, "miroir": c.miroir, "glb": getattr(c, "glb", None), "obj3d": getattr(c, "obj3d", None),
-             "angles3d": getattr(c, "angles3d", None)} for c in self.calques]}
+             "angles3d": getattr(c, "angles3d", None), "repos": getattr(c, "repos", None),
+             "rang": getattr(c, "rang", None)} for c in self.calques]}
 
     def _remettre(self, e):
         avant = self.img.shape[:2]
@@ -972,12 +985,14 @@ class DialogueAtelierImage(QDialog):
             c = Calque(d["img"], d["chemin"], self)
             c.k, c.rot, c.lacet, c.tangage, c.miroir = d["k"], d["rot"], d["lacet"], d["tangage"], d["miroir"]
             c.glb, c.obj3d, c.angles3d = d["glb"], d["obj3d"], d["angles3d"]
+            c.repos, c.rang = d.get("repos"), d.get("rang")
             c.appliquer()
             c.setPos(*d["pos"])
             c.setZValue(10)
             self.toile.scene_.addItem(c)
             self.calques.append(c)
         self.maj_poignees()
+        self._apercu_reglages()
 
     def memoriser(self):
         """Une étape avant de changer les objets posés (l'image ne change pas)."""
@@ -992,6 +1007,7 @@ class DialogueAtelierImage(QDialog):
         self.toile.fond.setPixmap(_qpix(img))
         self.toile.vider_masque()
         self._maj_boutons()
+        self._apercu_reglages()
 
     def revenir(self):
         if self.historique:
@@ -1018,6 +1034,9 @@ class DialogueAtelierImage(QDialog):
             t.compare.hide()
             return
         ref = self.img0 if self.c_ref.currentData() == "ouverture" or not self.historique else self.historique[-1]["img"]
+        if ref.shape[:2] != self.img.shape[:2]:                 # 1.4.129 : après un recadrage ou une rotation, même taille
+            import cv2
+            ref = cv2.resize(ref, (self.img.shape[1], self.img.shape[0]), interpolation=cv2.INTER_AREA)
         t.compare.regler(_qpix(ref), self.c_compare.currentData())
         t.compare.montrer_avant = True
         t.compare.show()
@@ -1285,7 +1304,8 @@ class DialogueAtelierImage(QDialog):
             return
         img, params, mot = self.img, self.params, self.moteur.currentData()
         garder = self.garder_reste.isChecked()
-        self._tache(lambda t: AI.retoucher_phrase(params, img, m, demande, mot, garder_reste=garder), _("Retouche en cloud…"),
+        envoi = AI.consigne_recette(demande)           # 1.4.129 : une retouche toute prête part dans sa consigne en anglais
+        self._tache(lambda t: AI.retoucher_phrase(params, img, m, envoi, mot, garder_reste=garder), _("Retouche en cloud…"),
                     lambda r: (self._changer(r), self.etat.setText(_("Retouché par {m}. Pas comme voulu ? « Revenir d'une étape ».",
                                                                      m=self.moteur.currentText()))))
 
@@ -1943,9 +1963,464 @@ class DialogueAtelierImage(QDialog):
                     lambda ch: (self._changer(AI._a_la_taille(AI.lire(ch), self.img)),
                                 self.etat.setText(_("Placé. Pas comme voulu ? « Revenir d'une étape », corrigez le cadre ou la phrase."))))
 
+    # ---------------------------------------------------------------- réglages de base (1.4.129)
+    # Philippe, 14/12 10h26 : « on a oublié des choses simples » ; rangé ici (sa réponse), brique reglages_image reprise par
+    # PhilPic. Les curseurs montrent le résultat tout de suite, sans rien changer : « Appliquer » en fait une étape.
+    def _onglet_reglages(self):
+        from PySide6.QtCore import QTimer
+        from PySide6.QtWidgets import QFontComboBox, QSpinBox
+        from . import reglages_image as RI
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.addWidget(QLabel("<b>" + _("Lumière et couleurs") + "</b>"))
+        lb = QLabel(_("Glissez un curseur : l'image change tout de suite, rien n'est encore modifié. Avec une zone peinte, seule "
+                      "la zone change."))
+        lb.setWordWrap(True)
+        v.addWidget(lb)
+        self.s_reglages, self._l_reglages = {}, {}
+        self._minuteur_reglages = QTimer(self)
+        self._minuteur_reglages.setSingleShot(True)
+        self._minuteur_reglages.setInterval(60)
+        self._minuteur_reglages.timeout.connect(self._apercu_reglages)
+        for k, lib, bulle in (
+                ("luminosite", _("Luminosité"), _("Eclaircit ou assombrit toute l'image")),
+                ("contraste", _("Contraste"), _("Ecarte ou rapproche les tons clairs et les tons foncés")),
+                ("ombres", _("Ombres"), _("Eclaircit ou assombrit seulement les parties sombres")),
+                ("lumieres", _("Hautes lumières"), _("Eclaircit ou assombrit seulement les parties claires")),
+                ("saturation", _("Saturation"), _("Couleurs plus vives ou plus ternes ; tout à gauche : noir et blanc")),
+                ("vibrance", _("Vibrance"), _("Ravive surtout les couleurs ternes, sans forcer celles déjà vives (la peau reste "
+                                              "naturelle)")),
+                ("temperature", _("Température"), _("Balance des blancs : vers la gauche plus froid (bleu), vers la droite plus "
+                                                    "chaud (orangé)")),
+                ("teinte", _("Teinte"), _("Balance des blancs : vers la gauche plus vert, vers la droite plus magenta")),
+                ("nettete", _("Netteté"), _("Vers la droite : contours plus nets ; vers la gauche : flou doux"))):
+            h = QHBoxLayout()
+            l1 = QLabel(lib)
+            l1.setMinimumWidth(110)
+            l1.setToolTip(bulle)
+            s = QSlider(Qt.Horizontal)
+            s.setRange(-100, 100)
+            s.setToolTip(bulle)
+            l2 = QLabel("0")
+            l2.setMinimumWidth(34)
+            l2.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            s.valueChanged.connect(lambda val, l2=l2: (l2.setText(f"{val:+d}" if val else "0"), self._minuteur_reglages.start()))
+            h.addWidget(l1)
+            h.addWidget(s, 1)
+            h.addWidget(l2)
+            v.addLayout(h)
+            self.s_reglages[k], self._l_reglages[k] = s, l2
+        h = QHBoxLayout()
+        b = QPushButton(_("Auto"))
+        b.setToolTip(_("Propose des réglages : tons étalés du plus sombre au plus clair, dominante de couleur adoucie ; les "
+                       "curseurs se placent, vous corrigez"))
+        b.clicked.connect(self.reglages_auto)
+        h.addWidget(b)
+        b = QPushButton(_("Remettre à zéro"))
+        b.clicked.connect(self.reglages_zero)
+        h.addWidget(b)
+        self.b_appliquer_reglages = QPushButton(_("Appliquer les réglages"))
+        self.b_appliquer_reglages.setToolTip(_("Les réglages deviennent une étape de l'image (« Revenir d'une étape » l'annule) ; "
+                                               "les curseurs reviennent à zéro"))
+        self.b_appliquer_reglages.clicked.connect(self.appliquer_reglages)
+        h.addWidget(self.b_appliquer_reglages)
+        v.addLayout(h)
+        # ---- format
+        v.addWidget(QLabel("<b>" + _("Format et taille") + "</b>"))
+        h = QHBoxLayout()
+        self.c_format = QComboBox()
+        self.c_format.addItem(_("La zone peinte"), None)
+        for nom, ratio in RI.FORMATS:
+            self.c_format.addItem(nom, ratio)
+        self.c_format.setToolTip(_("« La zone peinte » : le cadre qui entoure la zone. Un format : le plus grand cadre à ce "
+                                   "format, centré sur la zone peinte s'il y en a une, sinon au milieu"))
+        h.addWidget(self.c_format, 1)
+        b = QPushButton(_("Recadrer"))
+        b.setToolTip(_("Coupe les bords ; « Revenir d'une étape » les rend"))
+        b.clicked.connect(self.recadrer)
+        h.addWidget(b)
+        v.addLayout(h)
+        h = QHBoxLayout()
+        h.addWidget(QLabel(_("Largeur")))
+        self.sp_largeur = QSpinBox()
+        self.sp_largeur.setRange(16, 16000)
+        self.sp_largeur.setSuffix(" px")
+        self.sp_largeur.valueChanged.connect(lambda _v: self._maj_taille())
+        h.addWidget(self.sp_largeur)
+        self.l_hauteur = QLabel("")
+        h.addWidget(self.l_hauteur, 1)
+        b = QPushButton(_("Changer la taille"))
+        b.setToolTip(_("L'image entière à cette largeur ; la hauteur suit, sans déformation"))
+        b.clicked.connect(self.changer_taille)
+        h.addWidget(b)
+        v.addLayout(h)
+        h = QHBoxLayout()
+        for lib, bulle, f_ in ((_("↺ Quart de tour"), _("Un quart de tour vers la gauche"), lambda: self.tourner(-1)),
+                               (_("↻ Quart de tour"), _("Un quart de tour vers la droite"), lambda: self.tourner(1)),
+                               (_("⇅ Haut-bas"), _("Retourne l'image de haut en bas (gauche-droite : bouton « Retourner l'image "
+                                                   "(miroir) » en bas)"), lambda: self.tourner(0))):
+            b = QPushButton(lib)
+            b.setToolTip(bulle)
+            b.clicked.connect(f_)
+            h.addWidget(b)
+        v.addLayout(h)
+        h = QHBoxLayout()
+        h.addWidget(QLabel(_("Redresser")))
+        self.s_redresser = QSlider(Qt.Horizontal)
+        self.s_redresser.setRange(-150, 150)
+        self.s_redresser.setToolTip(_("Pour un horizon penché : de -15° à +15° ; les coins vides sont coupés"))
+        self.l_redresser = QLabel("0°")
+        self.l_redresser.setMinimumWidth(40)
+        self.s_redresser.valueChanged.connect(lambda val: self.l_redresser.setText(f"{val / 10:+.1f}°".replace(".", ",") if val
+                                                                                   else "0°"))
+        h.addWidget(self.s_redresser, 1)
+        h.addWidget(self.l_redresser)
+        b = QPushButton(_("Redresser"))
+        b.clicked.connect(self.redresser)
+        h.addWidget(b)
+        v.addLayout(h)
+        # ---- texte
+        v.addWidget(QLabel("<b>" + _("Texte") + "</b>"))
+        self.e_texte = QLineEdit()
+        self.e_texte.setPlaceholderText(_("Titre, légende, mention…"))
+        v.addWidget(self.e_texte)
+        h = QHBoxLayout()
+        self.c_police = QFontComboBox()
+        h.addWidget(self.c_police, 1)
+        self._couleur_texte = "#ffffff"
+        self.b_couleur_texte = QPushButton(_("Couleur"))
+        self.b_couleur_texte.setStyleSheet("background:#ffffff; color:#000000")
+        self.b_couleur_texte.clicked.connect(self.choisir_couleur_texte)
+        h.addWidget(self.b_couleur_texte)
+        self.x_contour = QCheckBox(_("Contour"))
+        self.x_contour.setChecked(True)
+        self.x_contour.setToolTip(_("Un contour sombre (ou clair sous un texte foncé) : lisible sur n'importe quel fond"))
+        h.addWidget(self.x_contour)
+        v.addLayout(h)
+        b = QPushButton(_("Poser ce texte sur l'image"))
+        b.setToolTip(_("Le texte arrive comme un objet : glissez-le, coins pour la taille, rond pour l'angle ; il reste modifiable "
+                       "jusqu'à « Fusionner » ou « Garder cette image »"))
+        b.clicked.connect(self.poser_texte)
+        v.addWidget(b)
+        # ---- copie
+        v.addWidget(QLabel("<b>" + _("Enregistrer une copie") + "</b>"))
+        b = QPushButton(_("Enregistrer sous (JPEG, PNG, WebP, PDF)…"))
+        b.setToolTip(_("JPEG : photo légère ; PNG : transparence gardée ; WebP : léger pour le web ; PDF : à imprimer. L'atelier "
+                       "reste ouvert"))
+        b.clicked.connect(lambda: self.enregistrer_sous())
+        v.addWidget(b)
+        v.addStretch(1)
+        self.onglets.addTab(w, _("Réglages"))
+        self._maj_taille(initial=True)
+
+    def _reglages(self):
+        return {k: s.value() for k, s in getattr(self, "s_reglages", {}).items()}
+
+    def _image_reglee(self):
+        """L'image avec les réglages des curseurs (la zone peinte seule s'il y en a une)."""
+        from . import reglages_image as RI
+        r = self._reglages()
+        if RI.est_neutre(r):
+            return self.img
+        m = self.toile.masque_np()
+        return RI.appliquer(self.img, r, m if (m > 127).any() else None)
+
+    def _apercu_reglages(self):
+        from . import reglages_image as RI
+        if not getattr(self, "s_reglages", None) or RI.est_neutre(self._reglages()):
+            if getattr(self, "_apercu_actif", False):
+                self._apercu_actif = False
+                self.toile.fond.setPixmap(_qpix(self.img))
+            return
+        self._apercu_actif = True
+        self.toile.fond.setPixmap(_qpix(self._image_reglee()))
+
+    def reglages_zero(self):
+        for s in self.s_reglages.values():
+            s.setValue(0)
+        self._apercu_reglages()
+
+    def reglages_auto(self):
+        from . import reglages_image as RI
+        for k, val in RI.auto(self.img).items():
+            self.s_reglages[k].setValue(val)
+        self._apercu_reglages()
+        self.etat.setText(_("Réglages proposés : corrigez les curseurs, puis « Appliquer les réglages »."))
+
+    def appliquer_reglages(self):
+        from . import reglages_image as RI
+        if RI.est_neutre(self._reglages()):
+            self.etat.setText(_("Aucun réglage à appliquer : glissez d'abord un curseur."))
+            return
+        img = self._image_reglee()
+        for s in self.s_reglages.values():
+            s.blockSignals(True)
+            s.setValue(0)
+            s.blockSignals(False)
+        for l2 in self._l_reglages.values():
+            l2.setText("0")
+        self._apercu_actif = False
+        self._changer(img)
+        self.etat.setText(_("Réglages appliqués. « Avant / après » pour comparer ; « Revenir d'une étape » pour annuler."))
+
+    def _changer_forme(self, img, texte):
+        """Une étape qui change la taille de l'image (recadrage, taille, rotation)."""
+        self.historique.append(self._etat())
+        self.refaire.clear()
+        self.img = img
+        self.toile.charger(img)
+        self._maj_boutons()
+        self._maj_taille(initial=True)
+        self._apercu_reglages()
+        self.etat.setText(texte)
+
+    def _forme_possible(self):
+        if self.calques:
+            self.etat.setText(_("Fusionnez d'abord les objets posés (onglet Objets › « Fusionner les objets dans l'image »)."))
+            return False
+        return True
+
+    def _maj_taille(self, initial=False):
+        H, L = self.img.shape[:2]
+        if initial:
+            self.sp_largeur.blockSignals(True)
+            self.sp_largeur.setValue(L)
+            self.sp_largeur.blockSignals(False)
+        self.l_hauteur.setText(_("× {h} px (à présent {l} × {H})", h=max(1, round(H * self.sp_largeur.value() / L)), l=L, H=H))
+
+    def recadrer(self):
+        from . import reglages_image as RI
+        if not self._forme_possible():
+            return
+        m = self.toile.masque_np()
+        zone = RI.boite_du_masque(m)
+        ratio = self.c_format.currentData()
+        H, L = self.img.shape[:2]
+        if ratio is None:
+            if zone is None:
+                self.etat.setText(_("Peignez d'abord la zone à garder (pinceau ou lasso), ou choisissez un format dans la liste."))
+                return
+            boite = zone
+        else:
+            boite = RI.boite_format((L, H), ratio, ((zone[0] + zone[2]) / 2, (zone[1] + zone[3]) / 2) if zone else None)
+        if (boite[2] - boite[0], boite[3] - boite[1]) == (L, H):
+            self.etat.setText(_("✕ L'image est déjà à ce format."))
+            return
+        try:
+            img = RI.recadrer(self._image_sans_apercu(), boite)
+        except ValueError:
+            self.etat.setText(_("✕ La zone est trop petite pour recadrer."))
+            return
+        self._changer_forme(img, _("Recadrée : {l} × {h} px. « Revenir d'une étape » rend les bords.", l=img.shape[1],
+                                   h=img.shape[0]))
+
+    def _image_sans_apercu(self):
+        return self.img
+
+    def changer_taille(self):
+        from . import reglages_image as RI
+        if not self._forme_possible():
+            return
+        if self.sp_largeur.value() == self.img.shape[1]:
+            self.etat.setText(_("✕ L'image a déjà cette largeur : changez d'abord le nombre."))
+            return
+        img = RI.redimensionner(self.img, largeur=self.sp_largeur.value())
+        self._changer_forme(img, _("Nouvelle taille : {l} × {h} px.", l=img.shape[1], h=img.shape[0]))
+
+    def tourner(self, quarts):
+        from . import reglages_image as RI
+        if not self._forme_possible():
+            return
+        img = RI.tourner(self.img, quarts) if quarts else RI.retourner_haut_bas(self.img)
+        self._changer_forme(img, _("Image tournée.") if quarts else _("Image retournée de haut en bas."))
+
+    def redresser(self):
+        from . import reglages_image as RI
+        if not self._forme_possible():
+            return
+        a = self.s_redresser.value() / 10.0
+        if not a:
+            self.etat.setText(_("Glissez d'abord le curseur « Redresser » (de -15° à +15°)."))
+            return
+        img = RI.redresser(self.img, a)
+        self.s_redresser.setValue(0)
+        self._changer_forme(img, _("Image redressée ; les coins vides ont été coupés."))
+
+    def choisir_couleur_texte(self, couleur=None):
+        if not couleur:
+            from PySide6.QtWidgets import QColorDialog
+            c = QColorDialog.getColor(QColor(self._couleur_texte), self, _("Couleur du texte"))
+            if not c.isValid():
+                return
+            couleur = c.name()
+        self._couleur_texte = couleur
+        clair = QColor(couleur).lightness() > 140
+        self.b_couleur_texte.setStyleSheet(f"background:{couleur}; color:{'#000000' if clair else '#ffffff'}")
+
+    def poser_texte(self):
+        from . import reglages_image as RI
+        t = self.e_texte.text().strip()
+        if not t:
+            self.etat.setText(_("Ecrivez d'abord le texte."))
+            return
+        clair = QColor(self._couleur_texte).lightness() > 140
+        contour = ("#000000" if clair else "#ffffff") if self.x_contour.isChecked() else ""
+        H, L = self.img.shape[:2]
+        img = RI.texte_image(t, self.c_police.currentFont().family(), max(24, int(min(L, H) / 8)), self._couleur_texte, contour)
+        self.memoriser()
+        self._nouveau_calque(img, "", k=min(1.0, 0.8 * L / img.shape[1]))
+        self.etat.setText(_("Texte posé : glissez-le, coins pour la taille. « Fusionner » ou « Garder cette image » le fixe."))
+
+    def enregistrer_sous(self, chemin=None):
+        from . import reglages_image as RI
+        if not chemin:
+            from .widgets import enregistrer_fichier
+            chemin = enregistrer_fichier(self, _("Enregistrer une copie"), "image.jpg",
+                                         _("JPEG (*.jpg);;PNG (*.png);;WebP (*.webp);;PDF (*.pdf)"), "images", self.params)
+            if not chemin:
+                return None
+        if os.path.splitext(chemin)[1].lower() not in RI.EXTENSIONS:
+            chemin += ".jpg"
+        img = self._image_reglee()
+        for c in list(self.calques):
+            img, _m = self._poser(img, c)
+        try:
+            RI.enregistrer(img, chemin)
+        except Exception as e:
+            self.etat.setText(_("✕ {e}", e=texte_erreur(e)))
+            return None
+        self.etat.setText(_("Copie enregistrée : {f}", f=chemin))
+        return chemin
+
+    # ---------------------------------------------------------------- éclaté en couches (1.4.129)
+    # Philippe, 14/12 : l'effet « pile d'images » (le hamburger). Réponse : les couches de la photo, gratuit, sur ce poste.
+    def _groupe_eclate(self, va):
+        from PySide6.QtWidgets import QSpinBox
+        va.addSpacing(6)
+        va.addWidget(QLabel("<b>" + _("Eclaté en couches (pile d'images)") + "</b>"))
+        lb = QLabel(_("L'objet est coupé en tranches là où sa couleur change (le pain, la salade, la viande…), puis les tranches "
+                      "s'écartent. Gratuit, sur ce poste. Peignez l'objet, ou rien si son fond est uni ou transparent."))
+        lb.setWordWrap(True)
+        va.addWidget(lb)
+        h = QHBoxLayout()
+        h.addWidget(QLabel(_("Couches")))
+        self.sp_couches = QSpinBox()
+        self.sp_couches.setRange(2, 12)
+        self.sp_couches.setValue(5)
+        h.addWidget(self.sp_couches)
+        self.c_sens_eclate = QComboBox()
+        self.c_sens_eclate.addItem(_("De haut en bas"), "vertical")
+        self.c_sens_eclate.addItem(_("De gauche à droite"), "horizontal")
+        h.addWidget(self.c_sens_eclate, 1)
+        va.addLayout(h)
+        b = QPushButton(_("Découper en couches"))
+        b.setToolTip(_("Chaque couche devient un objet : vous pouvez encore la déplacer, l'agrandir ou la retirer. « Revenir "
+                       "d'une étape » rend l'image entière"))
+        b.clicked.connect(self.decouper_couches)
+        va.addWidget(b)
+        h = QHBoxLayout()
+        h.addWidget(QLabel(_("Ecart")))
+        self.s_ecart = QSlider(Qt.Horizontal)
+        self.s_ecart.setRange(0, 100)
+        self.s_ecart.setValue(60)
+        self.s_ecart.setToolTip(_("A gauche : l'objet assemblé ; à droite : les couches écartées au plus large"))
+        self.s_ecart.valueChanged.connect(lambda _v: self._ecarter())
+        h.addWidget(self.s_ecart, 1)
+        va.addLayout(h)
+        self.b_video_eclate = QPushButton(_("Vidéo de l'éclaté (les couches s'écartent)…"))
+        self.b_video_eclate.setToolTip(_("Une vidéo de 3,5 s : l'objet assemblé, les couches qui s'écartent jusqu'à leur place "
+                                         "actuelle, puis l'éclaté qui tient. Gratuit, sur ce poste"))
+        self.b_video_eclate.clicked.connect(lambda: self.video_eclate())
+        va.addWidget(self.b_video_eclate)
+
+    def _couches(self):
+        return sorted((c for c in self.calques if getattr(c, "rang", None) is not None), key=lambda c: c.rang)
+
+    def _masque_sujet(self, img, m):
+        """Le sujet à éclater : la zone peinte, sinon ce qui n'est pas transparent, sinon le sujet trouvé sur ce poste."""
+        import numpy as np
+        if m is not None and (m > 127).any():
+            return m
+        if img.shape[2] == 4 and (img[:, :, 3] < 16).mean() > 0.05:
+            return np.where(img[:, :, 3] > 16, 255, 0).astype(np.uint8)
+        from . import fond
+        return np.where(fond.retirer_fond(img)[0][:, :, 3] > 127, 255, 0).astype(np.uint8)
+
+    def decouper_couches(self):
+        from . import eclate_image as E
+        if not self._forme_possible():
+            return
+        img, m = self._image_reglee(), self.toile.masque_np()
+        n, sens = self.sp_couches.value(), self.c_sens_eclate.currentData()
+
+        def calcul(t):
+            masque = self._masque_sujet(img, m)
+            if (masque > 127).mean() > 0.97 or not (masque > 127).any():
+                raise ValueError(_("Je ne trouve pas l'objet : peignez-le (pinceau, lasso ou un clic dessus), puis recommencez."))
+            try:
+                return masque, E.tranches(img, masque, n, sens)
+            except ValueError:
+                raise ValueError(_("L'objet est trop petit pour {n} couches : peignez-le en entier ou demandez moins de couches.",
+                                   n=n)) from None
+        return self._tache(calcul, _("Découpage en couches…"), lambda r: self._poser_couches(img, r[0], r[1], sens))
+
+    def _poser_couches(self, img, masque, tr, sens):
+        from . import eclate_image as E
+        H, L = img.shape[:2]
+        toile, dx, dy = E.toile((L, H), E.couleur_fond(img, masque), 1.0, sens)
+        self.historique.append(self._etat())
+        self.refaire.clear()
+        for s in getattr(self, "s_reglages", {}).values():          # les réglages visibles sont déjà dans les couches
+            s.blockSignals(True), s.setValue(0), s.blockSignals(False)
+        for l2 in getattr(self, "_l_reglages", {}).values():
+            l2.setText("0")
+        self._apercu_actif = False
+        self.img = toile
+        self.toile.charger(toile)
+        self._eclate = {"sens": sens, "etendue": float(H if sens == "vertical" else L)}
+        for i, (c, cx, cy) in enumerate(tr):
+            q = self._nouveau_calque(c, "", pos=(cx + dx, cy + dy), k=1.0)
+            q.repos, q.rang = (cx + dx, cy + dy), i
+        self._maj_boutons()
+        self._maj_taille(initial=True)
+        self._ecarter()
+        self.etat.setText(_("{n} couches. Réglez « Ecart », déplacez une couche à la main si besoin ; puis « Garder cette image » "
+                            "ou « Vidéo de l'éclaté… ».", n=len(tr)))
+
+    def _ecarter(self):
+        from . import eclate_image as E
+        cs, e = self._couches(), getattr(self, "_eclate", None)
+        if not cs or not e:
+            return
+        for c, (x, y) in zip(cs, E.positions([c.repos for c in cs], self.s_ecart.value() / 100.0, e["etendue"], e["sens"])):
+            c.setPos(x, y)
+        self.maj_poignees()
+
+    def video_eclate(self, sortie=None):
+        from . import eclate_image as E
+        cs = self._couches()
+        if len(cs) < 2:
+            self.etat.setText(_("Découpez d'abord l'objet en couches (« Découper en couches »)."))
+            return None
+        if not sortie:
+            from .creations import dossier
+            sortie = os.path.join(dossier(), f"éclaté {len(os.listdir(dossier()))}.mp4")
+        fond, couches = self.img, [c.img for c in cs]
+        depart, arrivee = [c.repos for c in cs], [(c.pos().x(), c.pos().y()) for c in cs]
+
+        def fait(f):
+            self.video_resultat = f
+            if getattr(self.hote, "garder_video", None):
+                self.hote.garder_video(f)
+                self.etat.setText(_("Vidéo de l'éclaté ajoutée aux médias du projet : {f}", f=os.path.basename(f)))
+            else:
+                self.etat.setText(_("Vidéo de l'éclaté enregistrée : {f}", f=f))
+        return self._tache(lambda t: E.video(fond, couches, depart, arrivee, sortie, progression=lambda fr: t.avancer(fr, "")),
+                           _("Fabrication de la vidéo de l'éclaté…"), fait)
+
     # ---------------------------------------------------------------- garder
     def garder(self):
-        img = self.img
+        img = self._image_reglee()                  # 1.4.129 : les réglages visibles à l'écran sont gardés
         for c in list(self.calques):                # des objets encore posés : collés tels quels
             img, _m = self._poser(img, c)
         from .creations import dossier

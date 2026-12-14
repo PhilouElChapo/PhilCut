@@ -4270,6 +4270,7 @@ class Editeur(QWidget):
             ed.rafraichir()
             ed.encart.message(_("Image retouchée posée. Le fichier d'origine n'a pas changé (Ctrl+Z revient)."), 8000)
         h.garder = garder
+        h.garder_video = lambda ch: ed.importer([ch])       # 1.4.129 : la vidéo de l'éclaté arrive dans les médias
         DialogueAtelierImage(self, source, h, self.params, onglet=onglet).exec()
 
     def poser_decor(self, cid, chemin=None, debut_film=None):

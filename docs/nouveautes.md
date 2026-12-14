@@ -4,7 +4,20 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.128 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.129 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.129 (reglages de base d'une image, spectre et nettoyage du son, eclate en couches)
+
+- Atelier image, nouvel onglet « Reglages » : luminosite, contraste, ombres, hautes lumieres, saturation, vibrance, temperature, teinte, nettete ou flou doux. Les curseurs montrent le resultat tout de suite ; avec une zone peinte, seule la zone change ; « Auto » propose, « Appliquer les reglages » en fait une etape.
+- Format et taille : recadrer (zone peinte ou format 16:9, 9:16, 1:1, 4:3, 3:2, 4:5, A4), changer la taille en pixels, quarts de tour, haut-bas, redresser un horizon penche.
+- Texte pose sur l'image (police, couleur, contour), deplacable comme un objet.
+- « Enregistrer sous (JPEG, PNG, WebP, PDF)… » : une copie a part, l'atelier reste ouvert.
+- Retouches toutes pretes par l'IA cloud : remplacer le ciel, coloriser, restaurer une vieille photo, portrait (peau, regard, sourire), esquisse vers image, vue eclatee de l'objet.
+- Eclate en couches (pile d'images), gratuit et sur ce poste : onglet « Objets » › « Decouper en couches », curseur « Ecart », « Video de l'eclate… ». Les tranches sont droites : pour des elements entiers, la retouche toute prete « Vue eclatee » (cloud).
+- Atelier son, « Nettoyer » : bruit par IA (voix), voix plus claire (studio), reverberation reduite, bourdonnement 50 / 60 Hz, frequence precise attenuee, bruit d'apres un passage de bruit seul, limiteur, decalage continu. « Effets » : compresseur multi-bande.
+- « Voir le spectre… » : spectrogramme, repartition des frequences, frequences qui depassent ; un clic puis « Attenuer cette frequence ».
+- Compresseur : attaque et relachement reglables.
+- Guides et assistante : « Regler une image », « L'eclate d'une image », « Nettoyer un son ».
 
 ### 1.4.128 (cas PhiMax : tetes en logo, miroir, vignette avec mes images ; la 1.4.127 n'est pas sortie)
 - Atelier image : « Tete en logo : profil, fond transparent » : le visage entoure, redessine seul dans le style choisi, tourne a droite, a gauche ou de face, en un seul passage (environ 0,04 $) ; « Garder dans ma bibliotheque (Logo) ». Styles « Cartoon americain annees 60 » et « Ligne claire ».

@@ -45,7 +45,28 @@ EFFETS = {
     "declic": (_("Enlever les clics et craquements"), "nettoyer", 0.0),
     "souffle": (_("Enlever le souffle"), "nettoyer", 0.0),
     "saturation": (_("Réparer la saturation"), "nettoyer", 0.0),
+    # 1.4.129 (Philippe, 14/12 10h26 : la liste « simple, complexe, IA » du traitement du son)
+    "multibande": (_("Compresseur multi-bande (graves, médiums, aigus)"), "effet", 0.0),
+    "bruit_ia": (_("Enlever le bruit par IA (voix : rue, clavier, vent)"), "nettoyer", 0.0),
+    "voix_studio": (_("Voix plus claire et présente (studio)"), "nettoyer", 0.0),
+    "dereverb": (_("Réduire la réverbération (pièce qui résonne)"), "nettoyer", 0.0),
+    "bourdonnement": (_("Enlever un bourdonnement électrique (50 / 60 Hz)"), "nettoyer", 0.0),
+    "coupe_bande": (_("Atténuer une fréquence précise (sifflement)"), "nettoyer", 0.0),
+    "bruit_profil": (_("Enlever le bruit d'après un passage de bruit seul"), "nettoyer", 0.0),
+    "limiteur": (_("Limiteur (bloque les pics)"), "nettoyer", 0.0),
+    "decalage": (_("Corriger le décalage continu"), "nettoyer", 0.0),
 }
+FILTRE_REQUIS = {"multibande": "mcompand", "limiteur": "alimiter", "bourdonnement": "bandreject", "coupe_bande": "bandreject"}
+CALCULES = ("dereverb", "bruit_profil")              # calculés par PhilCut (numpy), pas par FFmpeg
+
+
+def effet_disponible(nom):
+    """1.4.129 : l'effet est proposé seulement si le FFmpeg de ce poste connaît son filtre."""
+    f = FILTRE_REQUIS.get(nom)
+    if not f:
+        return True
+    from . import moteur
+    return moteur.filtre_disponible(f)
 TAUX = 48000
 BANDES = (60, 250, 1000, 4000, 12000)          # égaliseur : graves, bas médiums, médiums, présence, aigus (Hz)
 UNIQUES = ("normaliser", "debruiter", "egaliseur", "compresseur", "pan", "vitesse", "hauteur", "courbe")   # une seule de chaque
@@ -88,6 +109,8 @@ def libelle(x):
     elif op == "effet":
         nom = EFFETS.get(x.get("nom"), (x.get("nom"),))[0] + (f" {_tc(x['a'])} → {_tc(x['b'])}" if "a" in x else
                                                               " " + _("(tout le son)"))
+        if x.get("freq"):
+            nom += f" {int(round(float(x['freq'])))} Hz"
         nom += f" : {int(round(float(x.get('force', 0.5)) * 100))} %"
     elif op == "coller":
         nom = _("Coller {a} → {b} à {t}", a=_tc(x["a"]), b=_tc(x["b"]), t=_tc(x["t"]))
@@ -156,7 +179,9 @@ def filtres(retouches, duree, rubberband=None):
     if "compresseur" in par:
         c = par["compresseur"]
         f.append(f"acompressor=threshold={float(c.get('seuil', -20)):.1f}dB:ratio={max(1.0, float(c.get('ratio', 3))):.2f}"
-                 f":attack=10:release=150:makeup={max(1.0, float(c.get('gain', 2))):.1f}")
+                 f":attack={max(0.1, min(2000.0, float(c.get('attaque', 10)))):.1f}"
+                 f":release={max(1.0, min(9000.0, float(c.get('relache', 150)))):.0f}"
+                 f":makeup={max(1.0, float(c.get('gain', 2))):.1f}")
     for x in retouches:
         if x["op"] == "gain":
             f.append(f"volume={_db(x.get('db', 0)):.5f}:enable='between(t,{float(x['a']):.4f},{float(x['b']):.4f})'")
@@ -257,9 +282,34 @@ def _reverb(x, duree, force, taux=TAUX):
     return (x.shape[0], (1 - mouille * 0.5) * np.pad(x, ((0, n - 1), (0, 0))) + mouille * y.astype(np.float32))
 
 
-def chaine_effet(nom, force):
+def _chaine_voix(nom, f):
+    from . import export
+    if nom == "voix_studio":
+        return export.chaine_studio(0.5 + f)
+    m = export.modele_rnnoise("parole")
+    return f"arnndn=m={m}:mix={0.4 + 0.6 * f:.2f}" if m else f"afftdn=nr={int(10 + 26 * f)}:nf=-35:tn=1"
+
+
+def chaine_effet(nom, force, freq=None):
     """La chaîne FFmpeg d'un effet (None pour ceux calculés autrement)."""
     f = max(0.0, min(1.0, float(force)))
+    if nom in ("bruit_ia", "voix_studio"):
+        return _chaine_voix(nom, f)
+    if nom == "bourdonnement":                           # le secteur (50 Hz en Europe, 60 Hz ailleurs) et ses harmoniques
+        return ",".join(f"bandreject=f={h}:t=q:w={int(18 + 30 * (1 - f))}" for h in (50, 60, 100, 120, 150, 180, 200, 240))
+    if nom == "coupe_bande":
+        fr = max(20.0, min(20000.0, float(freq or 1000)))
+        return ",".join([f"bandreject=f={fr:.0f}:t=q:w={4 + 26 * (1 - f):.1f}"] * (1 + int(f >= 0.5)))
+    if nom == "limiteur":
+        return f"alimiter=limit={10 ** (-(0.5 + 8 * f) / 20):.3f}:level=false:attack=5:release=60"
+    if nom == "decalage":
+        return "highpass=f=8:p=2"
+    if nom == "multibande":
+        r = 1.5 + 4.5 * f                                # rapport de 1,5:1 à 6:1 au-dessus de -24 dB, par bande
+        haut = -24 + 24 / r
+        return ("mcompand='" + " | ".join(f"0.005,0.12 6 -90/-90,-24/-24,0/{haut:.1f} {coupe} 0 {gain:.1f}"
+                                          for coupe, gain in ((200, 0), (2500, 0), (20000, 0))) + "'"
+                + f",volume={10 ** ((24 - 24 / r) * 0.35 / 20):.3f},alimiter=limit=0.95:level=false")
     return {
         "echo": f"aecho=0.8:0.85:{int(180 + 420 * f)}|{int(360 + 840 * f)}:{0.25 + 0.35 * f:.2f}|{0.12 + 0.2 * f:.2f}",
         "chorus": f"chorus=0.6:0.9:45|55|40:{0.25 + 0.3 * f:.2f}|{0.2 + 0.25 * f:.2f}|{0.2 + 0.2 * f:.2f}:0.25|0.4|0.3:2|2.3|1.3",
@@ -279,7 +329,121 @@ def chaine_effet(nom, force):
     }.get(nom)
 
 
-def appliquer_effet(x, nom, force=0.5, a=None, b=None, taux=TAUX):
+def _par_trames(x, f):
+    """Applique f(spectre d'un canal) → spectre, canal par canal (fenêtres de 2048 points, comme la séparation)."""
+    import numpy as np
+    from .separation import _istft, _stft
+    y = np.empty_like(x)
+    for c in (0, 1):
+        S, fen, lx = _stft(x[:, c])
+        y[:, c] = _istft(f(S), fen, lx)
+    return y
+
+
+def dereverberer(x, force=0.5, taux=TAUX):
+    """1.4.129 : réverbération tardive réduite sur ce poste. La queue d'une salle est estimée, fréquence par fréquence, par
+    l'énergie d'il y a 40 à 60 ms qui décroît ; ce qui en dépasse (la voix directe) est gardé. Résultat honnête sur une voix
+    dans une pièce qui résonne ; ne remplace pas une prise de son proche."""
+    import numpy as np
+    f = max(0.0, min(1.0, float(force)))
+    retard = max(2, int(0.05 * taux / 512))
+
+    def un(S):
+        m = np.abs(S).astype(np.float32)
+        queue = np.zeros_like(m)
+        dec = 0.86 + 0.08 * f                             # décroissance de la queue d'une trame à l'autre
+        for i in range(retard, m.shape[0]):
+            queue[i] = np.maximum(dec * queue[i - 1], m[i - retard])
+        g = np.clip(1 - (0.6 + 1.2 * f) * queue / np.maximum(m, 1e-9) * 0.5, 0.12 + 0.3 * (1 - f), 1.0)
+        g[1:] = 0.6 * g[1:] + 0.4 * g[:-1]                 # gain lissé : pas de bruit « musical »
+        return S * g
+    return _par_trames(x, un)
+
+
+def debruiter_profil(x, bruit, force=0.5):
+    """1.4.129 : le bruit mesuré sur un passage de bruit seul (comme le « profil de bruit » d'Audacity) est retiré de `x`."""
+    import numpy as np
+    from .separation import _stft
+    if bruit.shape[0] < 4096:
+        raise ValueError(_("Le passage de bruit est trop court : choisissez au moins un quart de seconde de bruit seul."))
+    f = max(0.0, min(1.0, float(force)))
+    profils = []
+    for c in (0, 1):
+        m = np.abs(_stft(bruit[:, c])[0])
+        profils.append((m.mean(0) + 1.5 * m.std(0)).astype(np.float32))
+    canal = iter(profils)
+
+    def un(S):
+        n = next(canal)
+        m = np.abs(S).astype(np.float32)
+        g = np.clip((m - (1.0 + 2.0 * f) * n) / np.maximum(m, 1e-9), 10 ** (-(8 + 28 * f) / 20), 1.0)
+        g[1:-1] = (g[:-2] + 2 * g[1:-1] + g[2:]) / 4
+        return S * g
+    return _par_trames(x, un)
+
+
+def spectre(fichier, a=None, b=None, taux=24000):
+    """1.4.129 : (fréquences en Hz, niveaux en dB) du passage [a, b] ou de tout le son : la répartition des fréquences."""
+    import numpy as np
+    from .separation import _stft
+    x = echantillons(fichier, taux)
+    if a is not None and b is not None and b > a:
+        x = x[int(a * taux):int(b * taux)]
+    if x.size < 4096:
+        x = np.pad(x, (0, 4096 - x.size))
+    m = np.abs(_stft(x, 4096, 1024)[0]).mean(0)
+    return np.fft.rfftfreq(4096, 1.0 / taux), 20 * np.log10(np.maximum(m / 1024.0, 1e-7))
+
+
+def pics_spectre(freqs, db, n=4, mini=40.0):
+    """Les fréquences qui dépassent nettement leurs voisines (bourdonnement, sifflement, résonance), les plus fortes d'abord."""
+    import numpy as np
+    k = max(8, len(db) // 60)
+    fond = np.convolve(np.pad(db, k, mode="edge"), np.ones(2 * k + 1) / (2 * k + 1), mode="valid")
+    ecart = db - fond
+    trouves = []
+    for i in np.argsort(-ecart):
+        if ecart[i] < 9 or freqs[i] < mini:
+            continue
+        if all(abs(freqs[i] - f) > max(30.0, 0.06 * f) for f, _e in trouves):
+            trouves.append((float(freqs[i]), float(ecart[i])))
+        if len(trouves) >= n:
+            break
+    return trouves
+
+
+def spectrogramme(fichier, largeur=900, hauteur=260, a=None, b=None, taux=16000):
+    """1.4.129 : l'énergie des fréquences au fil du temps, en image (hauteur × largeur × 3, uint8 RVB) ; graves en bas,
+    échelle des fréquences logarithmique de 40 Hz à taux / 2. Un sifflement y trace un trait horizontal."""
+    import numpy as np
+    from .separation import _stft
+    x = echantillons(fichier, taux)
+    if a is not None and b is not None and b > a:
+        x = x[int(a * taux):int(b * taux)]
+    if x.size < 2048:
+        x = np.pad(x, (0, 2048 - x.size))
+    pas = max(64, int(x.size / max(1, largeur)))
+    m = np.abs(_stft(x, 1024, pas)[0])
+    db = 20 * np.log10(np.maximum(m, 1e-6))
+    db = np.clip((db - (db.max() - 80)) / 80.0, 0, 1)
+    fr = np.fft.rfftfreq(1024, 1.0 / taux)
+    cibles = np.geomspace(40, taux / 2, hauteur)
+    lignes = np.clip(np.searchsorted(fr, cibles), 0, len(fr) - 1)
+    cols = np.clip((np.arange(largeur) * db.shape[0] / largeur).astype(int), 0, db.shape[0] - 1)
+    v = db[cols][:, lignes].T[::-1]                         # (hauteur, largeur), graves en bas
+    img = np.empty((hauteur, largeur, 3), np.uint8)
+    img[:, :, 0] = np.clip(v * 3.0, 0, 1) * 255             # du noir au violet, à l'orange puis au jaune clair
+    img[:, :, 1] = np.clip(v * 3.0 - 1.0, 0, 1) * 255
+    img[:, :, 2] = np.clip(np.where(v < 0.4, v * 2.2, 1.2 - v), 0, 1) * 255
+    return img
+
+
+def frequence_a(y, hauteur, taux=16000):
+    """La fréquence (Hz) de la ligne y d'un spectrogramme de `hauteur` lignes."""
+    return float(40 * ((taux / 2) / 40) ** (1 - (y + 0.5) / max(1, hauteur)))
+
+
+def appliquer_effet(x, nom, force=0.5, a=None, b=None, taux=TAUX, freq=None, profil=None):
     """L'effet sur le passage [a, b] (secondes) ou sur tout le son ; la traîne (écho, réverbération) déborde après le passage
     et s'ajoute au son qui suit. Renvoie un nouveau tableau, de même longueur."""
     import numpy as np
@@ -292,8 +456,20 @@ def appliquer_effet(x, nom, force=0.5, a=None, b=None, taux=TAUX):
     morceau = y[i0:i1]
     if nom.startswith("reverb_"):
         n, z = _reverb(morceau, traine, force, taux)
+    elif nom == "dereverb":
+        n, z = morceau.shape[0], dereverberer(morceau, force, taux)
+    elif nom == "bruit_profil":
+        if profil:
+            bruit = x[int(float(profil[0]) * taux):int(float(profil[1]) * taux)]
+        else:                                             # sans passage désigné : la demi-seconde la plus calme du son
+            import numpy as _np
+            k = taux // 2
+            e = _np.add.reduceat(_np.abs(x[:, 0]), _np.arange(0, max(1, x.shape[0] - k), k))
+            i = int(_np.argmin(e)) * k
+            bruit = x[i:i + k]
+        n, z = morceau.shape[0], debruiter_profil(morceau, bruit, force)
     else:
-        ch = chaine_effet(nom, force)
+        ch = chaine_effet(nom, force, freq)
         if ch is None:
             raise ValueError(nom)
         pad = int(traine * taux)
@@ -335,7 +511,8 @@ def rendre_tableau(source, retouches, progression=None):
     copie = x.copy()                                  # ce que « Coller » reprend : le son d'origine du passage copié…
     for k, r in enumerate(retouches):
         if r["op"] == "effet":
-            x = appliquer_effet(x, r.get("nom"), float(r.get("force", 0.5)), r.get("a"), r.get("b"))
+            x = appliquer_effet(x, r.get("nom"), float(r.get("force", 0.5)), r.get("a"), r.get("b"), freq=r.get("freq"),
+                                profil=r.get("profil"))
         elif r["op"] == "inverser":
             i0, i1 = int(float(r["a"]) * TAUX), int(float(r["b"]) * TAUX)
             x[i0:i1] = x[i0:i1][::-1].copy()

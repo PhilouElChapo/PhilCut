@@ -119,6 +119,62 @@ def _guides_integres():
              {"texte": _("« Utiliser comme vignette de la vidéo » : jointe à l'export et à la publication YouTube. « Enregistrer et "
                          "animer… » en fait ensuite une animation (motion design)."),
               "montrer": {"bouton": _("Utiliser comme vignette de la vidéo")}}]},
+        {"id": "reglages_image", "etat": "ok",                                                            # 1.4.129
+         "titre": _("Régler une image : recadrer, taille, lumière, couleurs, texte, enregistrer en JPEG ou PDF"),
+         "mots": "image photo recadrer rogner taille redimensionner tourner rotation redresser luminosite contraste ombres "
+                 "saturation vibrance balance des blancs temperature nettete flou texte titre legende jpeg png webp pdf export",
+         "intro": _("Les réglages de base d'une image fixe sont dans l'Atelier image, onglet « Réglages ». Rien ne change tant "
+                    "que vous n'avez pas cliqué « Appliquer » ; le fichier d'origine n'est jamais modifié."),
+         "etapes": [
+             {"texte": _("Clic droit sur une photo de la timeline › « Retoucher l'image (effacer, ajouter, lumière)… », onglet "
+                         "« Réglages »."),
+              "montrer": {"onglet": _("Réglages")}},
+             {"texte": _("Lumière et couleurs : glissez les curseurs (ou « Auto »), l'image change tout de suite ; avec une zone "
+                         "peinte, seule la zone change. « Appliquer les réglages » en fait une étape."),
+              "montrer": {"bouton": _("Appliquer les réglages")}},
+             {"texte": _("Format et taille : un format dans la liste (ou la zone peinte) puis « Recadrer » ; une largeur puis "
+                         "« Changer la taille » ; quarts de tour et « Redresser » pour un horizon penché."),
+              "montrer": {"bouton": _("Recadrer")}},
+             {"texte": _("Texte : écrivez-le, choisissez police et couleur, « Poser ce texte sur l'image » ; il se déplace comme "
+                         "un objet."),
+              "montrer": {"bouton": _("Poser ce texte sur l'image")}},
+             {"texte": _("« Avant / après » compare ; « Garder cette image » la pose dans le film ; « Enregistrer sous (JPEG, PNG, "
+                         "WebP, PDF)… » en fait une copie à part.")}]},
+        {"id": "eclate_image", "etat": "ok",                                                              # 1.4.129
+         "titre": _("L'éclaté d'une image : l'objet en couches qui s'écartent (image et vidéo)"),
+         "mots": "eclate eclater vue eclatee pile d'images couches tranches hamburger exploser explosion separer ecarter objet "
+                 "video photoshop",
+         "intro": _("Deux façons. Gratuite, sur ce poste : l'objet est coupé en tranches droites qui s'écartent, en image et en "
+                    "vidéo. Par l'IA cloud (payante) : une vraie vue éclatée, chaque élément redessiné en entier."),
+         "etapes": [
+             {"texte": _("Clic droit sur la photo › « Retoucher l'image (effacer, ajouter, lumière)… ». Peignez l'objet (ou un clic "
+                         "dessus) ; inutile si son fond est uni ou transparent.")},
+             {"texte": _("Onglet « Objets » : nombre de « Couches », sens, puis « Découper en couches ». Réglez « Ecart » ; une "
+                         "couche se déplace aussi à la main."),
+              "montrer": {"bouton": _("Découper en couches")}},
+             {"texte": _("« Vidéo de l'éclaté (les couches s'écartent)… » : la vidéo arrive dans les médias du projet. « Garder "
+                         "cette image » garde l'image éclatée."),
+              "montrer": {"bouton": _("Vidéo de l'éclaté (les couches s'écartent)…")}},
+             {"texte": _("Vraie vue éclatée (éléments entiers) : onglet « Effacer » › « Retouches toutes prêtes… » › « Vue "
+                         "éclatée de l'objet… » › « Retoucher en cloud ». Pour un objet qui tourne dans l'espace : le brouillon "
+                         "3D du motion design et ses pièces 3D.")}]},
+        {"id": "spectre_son", "etat": "ok",                                                               # 1.4.129
+         "titre": _("Nettoyer un son : sifflement, bourdonnement, bruit, réverbération (avec le spectre)"),
+         "mots": "son audio spectre spectrogramme frequence sifflement bourdonnement ronflement bruit profil reverberation "
+                 "echo piece limiteur compresseur attaque relachement multibande voix claire nettoyer audacity",
+         "intro": _("L'Atelier son montre les fréquences du son et retire ce qui gêne ; tout se retire de la liste des "
+                    "retouches, le fichier d'origine ne change pas."),
+         "etapes": [
+             {"texte": _("Clic droit sur un son › « Modifier le son (Atelier son)… » ; sur un plan vidéo : « Détacher le son et le "
+                         "modifier (Atelier son)… ».")},
+             {"texte": _("« Voir le spectre… » : un trait horizontal net est un sifflement ou un bourdonnement. Cliquez dessus (ou "
+                         "sur une fréquence proposée), puis « Atténuer cette fréquence »."),
+              "montrer": {"bouton": _("Voir le spectre…")}},
+             {"texte": _("Groupe « Nettoyer » : bruit par IA pour une voix, bruit d'après un passage de bruit seul (choisissez "
+                         "d'abord ce passage), réverbération réduite, bourdonnement électrique, limiteur. Un curseur « Force », "
+                         "puis « Appliquer »."),
+              "montrer": {"bouton": _("Appliquer")}},
+             {"texte": _("« Ecouter le résultat » et « Ecouter l'original » pour comparer, puis « Garder ce son ».")}]},
         {"id": "vrai_logo", "etat": "ok",                                                                 # 1.4.123
          "titre": _("Un vrai logo : le dessin par l'IA, le nom en vraie police (lettres toujours nettes)"),
          "mots": "logo vrai nom police lettres nettes mascotte embleme badge dessin marque atelier de logo ia de ce poste gratuit",
