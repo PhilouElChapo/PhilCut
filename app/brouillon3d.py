@@ -172,6 +172,8 @@ def valider(scene, dossiers_glb=()):
         out["camera"]["cles"] = [{"t": 0.0, "pos": [6, -8, 3], "vise": [0, 0, 0.5], "focale": 35}]
     if scene.get("couleurs_exactes"):                        # 1.4.132 : éclaté d'une photo (couleurs telles quelles)
         out["couleurs_exactes"] = True
+    if scene.get("fond_transparent"):                        # 1.4.134 : fond posé ensuite (couleur exacte de la photo)
+        out["fond_transparent"] = True
     p = _slug(scene.get("principal")) if scene.get("principal") else ""
     out["principal"] = p if p in vus else out["objets"][0]["id"]
     return out

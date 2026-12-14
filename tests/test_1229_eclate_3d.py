@@ -35,6 +35,13 @@ class Brique(unittest.TestCase):
         self.assertEqual(sv["taille"], [1280, 720])
         self.assertEqual([c["ecart"] for c in sv["objets"][0]["eclatement"]], [0, 0, 1.2, 1.2])
         self.assertEqual(E3.couleur_fond(photo()), "#1e1e1e")
+        self.assertTrue(v["fond_transparent"] and v["couleurs_exactes"])
+        rgba = np.zeros((10, 10, 4), np.uint8)
+        rgba[2:5, 2:5] = (0, 0, 255, 255)
+        ch = AI.ecrire(rgba, os.path.join(d, "r.png"))
+        lu = E3._lire(ch, "#102030")
+        self.assertEqual(tuple(int(x) for x in lu[0, 0]), (48, 32, 16, 255))        # le fond de la photo (BGR)
+        self.assertEqual(tuple(int(x) for x in lu[3, 3, :3]), (0, 0, 255))
 
     def test_sujet_et_realiser(self):
         d = tempfile.mkdtemp(prefix="philcut-t1229-")

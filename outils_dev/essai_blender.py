@@ -198,6 +198,7 @@ def essai_eclate_3d(d, glb):
     hp, hpile, (lx, _hx) = _boite(peu, fond)[1], _boite(pile, fond)[1], _boite(expl, fond)
     print(f"pile : hauteur {hp:.3f} (écart 0,2) → {hpile:.3f} (écart 1,5) ; explosion : largeur {lx:.3f} ; image {pile.shape}")
     assert pile.shape[:2] == (400, 600)
+    assert tuple(int(v) for v in pile[2, 2, :3]) == (32, 32, 32), ("fond", pile[2, 2])      # 1.4.134 : le fond de la photo
     assert hpile > hp * 1.15, "la pile ne monte pas"
     v = E3.video({}, glb, (600, 400), fond, os.path.join(d, "explosion3d.mp4"), 1.2, "explosion")
     print("vidéo :", moteur.sonder(v).get("duree"))

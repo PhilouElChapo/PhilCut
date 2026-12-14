@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.133 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.134 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.134 (eclate 3D : le fond de la photo)
+
+- Eclate en vraie 3D : Blender rend l'objet sur un fond transparent, puis PhilCut pose derriere la couleur exacte du decor de la photo (image et video). Essaye avec un vrai objet OmniPart : en pile et en explosion, textures gardees.
 
 ### 1.4.133 (deformer, selections fines, variantes ; son : wah-wah, dosage, voix par l'IA)
 

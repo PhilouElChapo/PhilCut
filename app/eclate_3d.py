@@ -64,7 +64,7 @@ def scene(glb, taille, fond, ecart=1.0, mouvement="pile", azimut=0, hauteur=0.38
     if mouvement == "pile":
         ob["eclatement_axe"] = "z"
     return {"duree": duree, "cadence": 24 if video else 12, "taille": taille_rendu(taille), "fond": fond, "sol": False,
-            "couleurs_exactes": True,
+            "couleurs_exactes": True, "fond_transparent": True,
             "principal": "objet", "objets": [ob], "camera": {"cles": cam}}
 
 
@@ -83,9 +83,17 @@ def _rendre(sc, params=None, progression=None, arret=lambda: False):
     return d, images
 
 
-def _lire(ch):
+def _lire(ch, fond=None):
+    """L'image rendue ; 1.4.134 : le fond transparent de Blender remplacé par la couleur exacte du décor de la photo."""
     from .atelier_image import lire
-    return lire(ch)
+    img = lire(ch)
+    if fond and img.shape[2] == 4 and img[:, :, 3].min() < 250:
+        r, g, b = (int(fond[i:i + 2], 16) for i in (1, 3, 5))
+        a = img[:, :, 3:4].astype(np.float32) / 255.0
+        img = img.copy()
+        img[:, :, :3] = (img[:, :, :3].astype(np.float32) * a + np.array([b, g, r], np.float32) * (1 - a) + 0.5).astype(np.uint8)
+        img[:, :, 3] = 255
+    return img
 
 
 def vues(params, glb, taille, fond, hauteur=0.38, progression=None, arret=lambda: False):
@@ -96,7 +104,7 @@ def vues(params, glb, taille, fond, hauteur=0.38, progression=None, arret=lambda
     sc["camera"]["cles"] = [_camera(az, hauteur, k * 0.25) for k, (az, _n) in enumerate(VUES)]
     d, images = _rendre(sc, params, progression, arret)
     try:
-        return [_lire(images[min(len(images) - 1, 3 * k)]) for k in range(4)]   # images 1, 4, 7 et 10 : t = 0 ; 0,25 ; 0,5 ; 0,75
+        return [_lire(images[min(len(images) - 1, 3 * k)], fond) for k in range(4)]   # images 1, 4, 7, 10 : t = 0 ; 0,25 ; 0,5 ; 0,75
     finally:
         shutil.rmtree(d, ignore_errors=True)
 
@@ -106,27 +114,27 @@ def image(params, glb, taille, fond, ecart=1.0, mouvement="pile", azimut=0, haut
     """L'image finale de l'éclaté (BGRA), rendue par Blender."""
     d, images = _rendre(scene(glb, taille, fond, ecart, mouvement, azimut, hauteur), params, progression, arret)
     try:
-        return _lire(images[-1])
+        return _lire(images[-1], fond)
     finally:
         shutil.rmtree(d, ignore_errors=True)
 
 
 def video(params, glb, taille, fond, sortie, ecart=1.0, mouvement="pile", azimut=0, hauteur=0.38, duree=3.0,
           progression=None, arret=lambda: False):
-    """La vidéo de l'explosion (MP4) : l'objet monté, les pièces qui partent, l'éclaté qui tient."""
-    from . import brouillon3d as B3
-    r = B3.fabriquer(scene(glb, taille, fond, ecart, mouvement, azimut, hauteur, True, duree), sortie, params, progression, arret)
-    for k in ("premiere", "derniere"):
-        try:
-            os.remove(r[k])
-        except OSError:
-            pass
-    for suffixe in ("_positions.json", "_scene.json"):
-        try:
-            os.remove(os.path.splitext(sortie)[0] + suffixe)
-        except OSError:
-            pass
-    return r["video"]
+    """La vidéo de l'explosion (MP4) : l'objet monté, les pièces qui partent, l'éclaté qui tient ; fond de la couleur de la
+    photo (posé image par image sur le rendu transparent de Blender)."""
+    from . import atelier_image as AI, moteur
+    sc = scene(glb, taille, fond, ecart, mouvement, azimut, hauteur, True, duree)
+    d, images = _rendre(sc, params, progression, arret)
+    try:
+        for ch in images:
+            AI.ecrire(_lire(ch, fond), ch)
+        moteur.lancer(["-y", "-v", "error", "-framerate", str(sc["cadence"]), "-i", os.path.join(d, "img_%04d.png"),
+                       "-vf", "format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-movflags", "+faststart",
+                       sortie])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    return sortie
 
 
 def realiser(params, rendu, photo, moteur="nano3", dossier=None):

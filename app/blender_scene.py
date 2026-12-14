@@ -463,6 +463,9 @@ def rendre(bpy, scene, dossier, moteur="workbench"):
     habilles = habiller(bpy, scene, objets, cam)
     print(f"PHILCUT_DESSINS {habilles}", flush=True)
     _moteur(bpy, moteur, bool(habilles) or any(o.get("textures") for o in scene["objets"]))   # 1.4.121 : GLB texturé
+    if scene.get("fond_transparent"):                 # 1.4.134 : fond transparent, la couleur de la photo est posée ensuite
+        bpy.context.scene.render.film_transparent = True
+        bpy.context.scene.render.image_settings.color_mode = "RGBA"
     if scene.get("couleurs_exactes"):                 # 1.4.132 : éclaté d'une photo : fond et textures sans courbe de rendu
         try:
             bpy.context.scene.view_settings.view_transform = "Standard"
