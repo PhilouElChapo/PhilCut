@@ -24,7 +24,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg libegl1 libgl1 libxi6 libxrender1 libxkbcommon0 libsm6 libxxf86vm1 libxfixes3
-          pip install -q PySide6 numpy
+          pip install -q PySide6 numpy opencv-python-headless
       - name: Brouillon 3D
         run: python outils_dev/essai_blender.py essai_blender
       - name: Sonde des pièces OmniPart (GLB)
