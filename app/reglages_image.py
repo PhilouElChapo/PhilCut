@@ -217,3 +217,31 @@ def enregistrer(img, chemin, qualite=92, dpi=300):
         raise ValueError(chemin)
     buf.tofile(chemin)
     return chemin
+
+
+def par_lots(fichiers, dossier, reglages=None, largeur=None, ext=".jpg", progression=None, arret=lambda: False):
+    """1.4.131 (Philippe, 14/12 13h34 : traitement par lots) : les mêmes réglages, la même largeur maximale et le même format
+    appliqués à une série d'images, écrites dans `dossier` ; un original n'est jamais écrasé. Renvoie (faits, [(fichier, erreur)])."""
+    from .atelier_image import lire
+    os.makedirs(dossier, exist_ok=True)
+    faits, rates = [], []
+    for i, f in enumerate(fichiers):
+        if arret():
+            break
+        try:
+            img = lire(f)
+            if reglages and not est_neutre(reglages):
+                img = appliquer(img, reglages)
+            if largeur and img.shape[1] > int(largeur):
+                img = redimensionner(img, largeur=int(largeur))
+            base = os.path.splitext(os.path.basename(f))[0]
+            sortie, k = os.path.join(dossier, base + ext), 1
+            while os.path.exists(sortie):
+                k += 1
+                sortie = os.path.join(dossier, f"{base} ({k}){ext}")
+            faits.append(enregistrer(img, sortie))
+        except Exception as e:        # noqa: BLE001 — une image illisible n'arrête pas la série
+            rates.append((f, str(e)))
+        if progression:
+            progression((i + 1) / max(1, len(fichiers)))
+    return faits, rates

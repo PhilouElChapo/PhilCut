@@ -1052,6 +1052,13 @@ RECETTES = (
      "create an exploded view of the main object: separate each of its layers or components and stack them vertically with "
      "clear gaps between them, floating in the air, each component complete and visible, same style, same lighting and same "
      "background"),
+    ("fond_flou", _("Flou d'arrière-plan (le sujet reste net, comme un grand objectif)"),
+     "blur the background with a natural shallow depth of field (bokeh), keeping the main subject perfectly sharp and unchanged"),
+    ("visage", _("Visage flou ou abîmé : le rendre net"),
+     "restore the blurry or low-quality face so it is sharp and natural, keeping exactly the same person, expression and pose"),
+    ("fond_studio", _("Nouveau fond : studio uni et propre"),
+     "replace the whole background with a clean, plain studio backdrop with soft light, keeping the main subject unchanged and "
+     "matching its lighting"),
     ("esquisse", _("Esquisse ou croquis : en faire une image réaliste"),
      "turn this sketch into a realistic, detailed photograph, keeping exactly the same composition, shapes and proportions"),
     ("esquisse_dessin", _("Esquisse ou croquis : en faire une illustration propre"),

@@ -55,8 +55,11 @@ EFFETS = {
     "bruit_profil": (_("Enlever le bruit d'après un passage de bruit seul"), "nettoyer", 0.0),
     "limiteur": (_("Limiteur (bloque les pics)"), "nettoyer", 0.0),
     "decalage": (_("Corriger le décalage continu"), "nettoyer", 0.0),
+    # 1.4.131 (Philippe, 14/12 13h35 : dé-esseur, porte de bruit)
+    "deesser": (_("Adoucir les « s » qui sifflent (dé-esseur)"), "nettoyer", 0.0),
+    "porte": (_("Porte de bruit (silence entre les phrases)"), "nettoyer", 0.0),
 }
-FILTRE_REQUIS = {"multibande": "mcompand", "limiteur": "alimiter", "bourdonnement": "bandreject", "coupe_bande": "bandreject"}
+FILTRE_REQUIS = {"deesser": "deesser", "porte": "agate", "multibande": "mcompand", "limiteur": "alimiter", "bourdonnement": "bandreject", "coupe_bande": "bandreject"}
 CALCULES = ("dereverb", "bruit_profil")              # calculés par PhilCut (numpy), pas par FFmpeg
 
 
@@ -105,7 +108,7 @@ def libelle(x):
     elif op == "courbe":
         nom += f" : {len(x.get('points') or [])} point(s)"
     elif op == "normaliser":
-        nom += f" : {float(x.get('crete', -1)):.0f} dB"
+        nom += f" : {float(x['lufs']):.0f} LUFS" if x.get("lufs") is not None else f" : {float(x.get('crete', -1)):.0f} dB"
     elif op == "effet":
         nom = EFFETS.get(x.get("nom"), (x.get("nom"),))[0] + (f" {_tc(x['a'])} → {_tc(x['b'])}" if "a" in x else
                                                               " " + _("(tout le son)"))
@@ -304,6 +307,10 @@ def chaine_effet(nom, force, freq=None):
         return f"alimiter=limit={10 ** (-(0.5 + 8 * f) / 20):.3f}:level=false:attack=5:release=60"
     if nom == "decalage":
         return "highpass=f=8:p=2"
+    if nom == "deesser":
+        return f"deesser=i={0.2 + 0.7 * f:.2f}:m=0.5:f=0.5"
+    if nom == "porte":                                   # sous le seuil (de -50 à -26 dB), le son est fortement baissé
+        return f"agate=threshold={10 ** ((-50 + 24 * f) / 20):.4f}:ratio=4:range=0.06:attack=5:release=180"
     if nom == "multibande":
         r = 1.5 + 4.5 * f                                # rapport de 1,5:1 à 6:1 au-dessus de -24 dB, par bande
         haut = -24 + 24 / r
@@ -533,7 +540,9 @@ def rendre_tableau(source, retouches, progression=None):
         i = min(y.shape[0], int(t * TAUX))
         y = np.concatenate([y[:i], morceau, y[i:]])
     norm = next((r for r in retouches if r["op"] == "normaliser"), None)
-    if norm is not None and y.size:
+    if norm is not None and y.size and norm.get("lufs") is not None:      # 1.4.131 : volume de diffusion (LUFS), crête ≤ -1 dB
+        y = _filtrer(y, f"loudnorm=I={float(norm['lufs']):.1f}:TP=-1.0:LRA=11,aresample={TAUX}")
+    elif norm is not None and y.size:
         crete = float(np.max(np.abs(y)))
         if crete > 1e-6:
             y = y * (10 ** (float(norm.get("crete", -1.0)) / 20) / crete)
@@ -602,10 +611,58 @@ def mesurer_crete(fichier):
     return float(m.group(1)) if m else 0.0
 
 
-def normaliser(retouches, fichier=None, crete=-1.0):
-    """Ajoute « Normaliser » : au rendu, la crête du son fini est portée au niveau voulu (mesure en deux passes)."""
+def normaliser(retouches, fichier=None, crete=-1.0, lufs=None):
+    """Ajoute « Normaliser » : au rendu, la crête du son fini est portée au niveau voulu (mesure en deux passes) ;
+    1.4.131 : avec `lufs`, c'est le volume perçu qui est porté au niveau de diffusion (-14 YouTube, -16 podcast…)."""
     sans = [x for x in retouches if x["op"] != "normaliser"]
-    return ajouter(sans, "normaliser", crete=float(crete))
+    return ajouter(sans, "normaliser", crete=float(crete)) if lufs is None else ajouter(sans, "normaliser", lufs=float(lufs))
+
+
+DIFFUSIONS = ((-14.0, _("YouTube, Spotify, réseaux (-14 LUFS)")), (-16.0, _("Podcast (-16 LUFS)")),
+              (-23.0, _("Télévision, radio (-23 LUFS)")))
+
+
+def silences(fichier, seuil_db=-40.0, mini=0.7, marge=0.2, taux=8000):
+    """1.4.131 : les silences d'au moins `mini` secondes (niveau sous `seuil_db`), en gardant `marge` secondes de respiration
+    de chaque côté : liste de (début, fin) à couper."""
+    import numpy as np
+    x = np.abs(echantillons(fichier, taux))
+    pas = taux // 50                                      # fenêtres de 20 ms
+    n = x.size // pas
+    if n < 2:
+        return []
+    calme = x[:n * pas].reshape(n, pas).max(axis=1) < 10 ** (seuil_db / 20)
+    res, i = [], 0
+    while i < n:
+        if calme[i]:
+            j = i
+            while j < n and calme[j]:
+                j += 1
+            a, b = i * pas / taux + marge, j * pas / taux - marge
+            if (j - i) * pas / taux >= mini and b - a >= 0.05:
+                res.append((round(a, 3), round(b, 3)))
+            i = j
+        else:
+            i += 1
+    return res
+
+
+def saturations(fichier):
+    """1.4.131 : les passages écrêtés (au moins 3 échantillons de suite au maximum) : liste de (début, fin) en secondes,
+    regroupés quand ils se suivent à moins d'un dixième de seconde."""
+    import numpy as np
+    x = np.abs(lire_tableau(fichier)).max(axis=1)
+    plein = x >= 0.985
+    trois = plein[:-2] & plein[1:-1] & plein[2:]
+    idx = np.nonzero(trois)[0]
+    res = []
+    for i in idx:
+        t = i / TAUX
+        if res and t - res[-1][1] < 0.1:
+            res[-1][1] = t + 3 / TAUX
+        else:
+            res.append([t, t + 3 / TAUX])
+    return [(round(a, 3), round(b, 3)) for a, b in res]
 
 
 # ------------------------------------------------------------------ rendu, liste gardée à côté

@@ -2150,6 +2150,20 @@ class DialogueAtelierImage(QDialog):
                        "reste ouvert"))
         b.clicked.connect(lambda: self.enregistrer_sous())
         v.addWidget(b)
+        # ---- par lots (1.4.131)
+        v.addWidget(QLabel("<b>" + _("Les mêmes réglages sur d'autres images (par lots)") + "</b>"))
+        h = QHBoxLayout()
+        h.addWidget(QLabel(_("Enregistrées en")))
+        self.c_lot = QComboBox()
+        for nom, e in (("JPEG", ".jpg"), ("PNG", ".png"), ("WebP", ".webp")):
+            self.c_lot.addItem(nom, e)
+        h.addWidget(self.c_lot)
+        b = QPushButton(_("Choisir les images…"))
+        b.setToolTip(_("Les curseurs tels qu'ils sont, et la « Largeur » si elle est plus petite que l'image, sont appliqués à "
+                       "chaque image choisie ; les copies vont dans un dossier que vous indiquez, les originaux ne changent pas"))
+        b.clicked.connect(lambda: self.par_lots())
+        h.addWidget(b, 1)
+        v.addLayout(h)
         v.addStretch(1)
         self.onglets.addTab(w, _("Réglages"))
         self._maj_taille(initial=True)
@@ -2311,6 +2325,31 @@ class DialogueAtelierImage(QDialog):
         self.memoriser()
         self._nouveau_calque(img, "", k=min(1.0, 0.8 * L / img.shape[1]))
         self.etat.setText(_("Texte posé : glissez-le, coins pour la taille. « Fusionner » ou « Garder cette image » le fixe."))
+
+    def par_lots(self, fichiers=None, dossier=None):
+        """1.4.131 : les réglages des curseurs, la largeur et le format, sur une série d'images."""
+        from . import reglages_image as RI
+        if fichiers is None:
+            from .widgets import ouvrir_fichiers
+            fichiers = ouvrir_fichiers(self, _("Images à régler"), _("Images (*.png *.jpg *.jpeg *.webp)"), "images", self.params)
+        if not fichiers:
+            return None
+        if dossier is None:
+            from .choix_dossier import choisir_dossier
+            dossier = choisir_dossier(self, _("Dossier où ranger les copies"), os.path.dirname(fichiers[0]))
+        if not dossier:
+            return None
+        r, ext = self._reglages(), self.c_lot.currentData()
+        largeur = self.sp_largeur.value() if self.sp_largeur.value() < self.img.shape[1] else None
+
+        def fait(res):
+            faits, rates = res
+            self.lot_resultat = res
+            self.etat.setText(_("{n} image(s) enregistrée(s) dans {d}.", n=len(faits), d=dossier)
+                              + (" " + _("{k} illisible(s) : {l}.", k=len(rates),
+                                         l=", ".join(os.path.basename(f) for f, _e in rates[:4])) if rates else ""))
+        return self._tache(lambda t: RI.par_lots(fichiers, dossier, r, largeur, ext, lambda fr: t.avancer(fr, ""), lambda: t.arret),
+                           _("Réglage des images…"), fait)
 
     def enregistrer_sous(self, chemin=None):
         from . import reglages_image as RI

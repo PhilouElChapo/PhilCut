@@ -67,7 +67,8 @@ FENETRES (noms exacts de leurs éléments ; ouvre-les par les chemins du manuel)
 - Atelier son (clic droit sur un son › « Modifier le son (Atelier son)… ») : groupes « Effets » et « Nettoyer » (une liste, un curseur « Force »,
   « Appliquer ») ; dans « Nettoyer » : bruit par IA, voix plus claire, réverbération, bourdonnement, « Atténuer une fréquence
   précise » (champ « Fréquence »), bruit d'après un passage, limiteur ; « Voir le spectre… » puis « Atténuer cette fréquence » ;
-  compresseur : « seuil », « rapport », « attaque », « relâchement » ; « Ecouter le résultat », « Garder ce son ».
+  compresseur : « seuil », « rapport », « attaque », « relâchement » ; « Normaliser au volume de diffusion ▾ », « Couper les silences
+  longs », « Trouver les saturations » ; « Ecouter le résultat », « Garder ce son ».
 
 Réponds par un objet JSON :
 {"dire": "…",

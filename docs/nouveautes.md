@@ -4,7 +4,15 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.130 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.131 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.131 (son : de-esseur, volume de diffusion, silences ; images : par lots)
+
+- Atelier son, « Nettoyer » : adoucir les « s » qui sifflent (de-esseur), porte de bruit.
+- « Normaliser au volume de diffusion » : YouTube et Spotify (-14 LUFS), podcast (-16), television (-23) ; la crete reste sous -1 dB.
+- « Couper les silences longs » : chaque coupe apparait dans la liste et se retire une a une. « Trouver les saturations » choisit le premier passage ecrete.
+- Atelier image, onglet « Reglages » : les memes reglages, la meme largeur et le meme format sur une serie d'images (par lots) ; les originaux ne changent pas.
+- Retouches toutes pretes : flou d'arriere-plan, visage flou rendu net, nouveau fond de studio.
 
 ### 1.4.130 (opacite des objets, tampon de duplication, instruments separes)
 

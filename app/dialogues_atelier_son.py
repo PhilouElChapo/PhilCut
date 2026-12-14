@@ -530,6 +530,25 @@ class DialogueAtelierSon(QDialog):
         self.b_norm = QPushButton(_("Normaliser (crête à -1 dB)"))
         self.b_norm.clicked.connect(self.normaliser)
         gt_l.addWidget(self.b_norm, 7, 0, 1, 4)
+        from PySide6.QtWidgets import QMenu                       # 1.4.131 : volume de diffusion, silences, saturations
+        self.b_lufs = QPushButton(_("Normaliser au volume de diffusion ▾"))
+        self.b_lufs.setToolTip(_("Règle le volume perçu (et non la seule crête) au niveau attendu par la plateforme ; la crête "
+                                 "reste sous -1 dB"))
+        ml = QMenu(self.b_lufs)
+        for val, lib in S.DIFFUSIONS:
+            ml.addAction(lib, lambda val=val: self.normaliser_diffusion(val))
+        self.b_lufs.setMenu(ml)
+        gt_l.addWidget(self.b_lufs, 8, 0, 1, 4)
+        self.b_silences = QPushButton(_("Couper les silences longs"))
+        self.b_silences.setToolTip(_("Repère les silences de plus de 0,7 s et les coupe en gardant une respiration ; chaque coupe "
+                                     "apparaît dans la liste des retouches et se retire une à une"))
+        self.b_silences.clicked.connect(self.couper_silences)
+        gt_l.addWidget(self.b_silences, 9, 0, 1, 2)
+        self.b_satures = QPushButton(_("Trouver les saturations"))
+        self.b_satures.setToolTip(_("Cherche les passages où le son tape au maximum ; le premier est choisi, « Réparer la "
+                                    "saturation » (Nettoyer) le corrige"))
+        self.b_satures.clicked.connect(self.trouver_saturations)
+        gt_l.addWidget(self.b_satures, 9, 2, 1, 2)
         vr.addWidget(gt)
         sp.addWidget(gauche)
         # les retouches
@@ -811,6 +830,38 @@ class DialogueAtelierSon(QDialog):
     def normaliser(self):
         self._changer(S.normaliser(self.retouches, None, -1.0))
         self.etat.setText(_("Normalisé : crête à -1 dB."))
+
+    def normaliser_diffusion(self, lufs):
+        self._changer(S.normaliser(self.retouches, None, lufs=lufs))
+        self.etat.setText(_("Volume de diffusion : {l} LUFS, crête sous -1 dB. « Ecouter le résultat » pour l'entendre.",
+                            l=int(lufs)))
+
+    def couper_silences(self):
+        sil = S.silences(self.source)
+        if not sil:
+            self.etat.setText(_("Aucun silence de plus de 0,7 s dans ce son."))
+            return
+        r = list(self.retouches)
+        for a, b in sil:
+            r = S.ajouter(r, "couper", a=a, b=b)
+        self._changer(r)
+        self.etat.setText(_("{n} silence(s) coupé(s), {d} s en moins. Chaque coupe se retire dans la liste des retouches.",
+                            n=len(sil), d=f"{sum(b - a for a, b in sil):.1f}".replace(".", ",")))
+
+    def trouver_saturations(self):
+        sat = S.saturations(self.source)
+        if not sat:
+            self.etat.setText(_("Aucune saturation : le son ne tape jamais au maximum."))
+            return
+        a, b = sat[0]
+        self.onde.sel = (max(0.0, a - 0.05), min(self.duree, b + 0.05))
+        self.onde.update()
+        self._maj_selection()
+        i = self.c_nettoyer.findData("saturation")
+        if i >= 0:
+            self.c_nettoyer.setCurrentIndex(i)
+        self.etat.setText(_("{n} passage(s) saturé(s) ; le premier est choisi. « Réparer la saturation » puis « Appliquer » le "
+                            "corrige (ou sur tout le son, sans passage choisi).", n=len(sat)))
 
     def retirer(self):
         k = self.liste.currentRow()
