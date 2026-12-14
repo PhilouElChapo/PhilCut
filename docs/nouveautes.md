@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.134 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.135 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.135 (garder un resultat ; detourer puis corriger a la main)
+
+- Atelier image, en bas : « Enregistrer ▾ » : l'objet choisi (une tete en cartoon, un logo…) ou toute l'image, dans Ma bibliotheque (Logo, Objet, Personnage ou Image) ou sur le disque (PNG transparent, JPEG, WebP, PDF). L'atelier reste ouvert.
+- Onglet « Selection », « Detourer » : « Choisir le sujet automatiquement » (en rouge), corriger au pinceau, a la gomme ou au lasso, « Affiner le contour » pour coller au bord, puis « Garder seulement la zone (fond transparent) », recadree au sujet.
+- « Retirer le fond de la photo » : nouveau bouton « Corriger a la main (pinceau, lasso)… » qui ouvre l'Atelier image avec le sujet trouve deja choisi.
 
 ### 1.4.134 (eclate 3D : le fond de la photo)
 

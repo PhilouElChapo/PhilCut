@@ -67,7 +67,9 @@ FENETRES (noms exacts de leurs éléments ; ouvre-les par les chemins du manuel)
   couches », curseur « Ecart », « Vidéo de l'éclaté (les couches s'écartent)… » (gratuits) ;
   « Dupliquer la zone (tampon) », curseur « Opacité de l'objet choisi » ; « Eclater en 3D (pièces par l'IA… » (PAYANT),
   « Refaire (écart, vue) — gratuit », « Vidéo de l'explosion 3D… », « Rendre réaliste d'après la photo » (PAYANT). En bas : « ⇋ Retourner l'image
-  (miroir) », « Avant / après », « Garder cette image ».
+  (miroir) », « Avant / après », « Enregistrer ▾ » (l'objet choisi ou l'image, vers Ma bibliothèque ou le disque),
+  « Garder cette image ». Onglet « Sélection » : « Choisir le sujet automatiquement », puis pinceau, gomme ou lasso,
+  « Affiner le contour », « Garder seulement la zone (fond transparent) ».
 - Atelier son (clic droit sur un son › « Modifier le son (Atelier son)… ») : groupes « Effets » et « Nettoyer » (une liste, un curseur « Force »,
   « Appliquer ») ; dans « Nettoyer » : bruit par IA, voix plus claire, réverbération, bourdonnement, « Atténuer une fréquence
   précise » (champ « Fréquence »), bruit d'après un passage, limiteur ; « Voir le spectre… » puis « Atténuer cette fréquence » ;

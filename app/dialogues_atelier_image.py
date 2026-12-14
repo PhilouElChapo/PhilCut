@@ -400,7 +400,7 @@ ANGLES = (("trois_quarts_gauche", _("Trois quarts vers la gauche")), ("trois_qua
 
 
 class DialogueAtelierImage(QDialog):
-    def __init__(self, parent, chemin, hote=None, params=None, onglet=None):
+    def __init__(self, parent, chemin, hote=None, params=None, onglet=None, masque=None):
         super().__init__(parent)
         self.hote = hote or Hote()
         self.params = params or {}
@@ -996,6 +996,11 @@ class DialogueAtelierImage(QDialog):
         self.c_ref.currentIndexChanged.connect(lambda _i: self.comparer(self.b_compare.isChecked()))
         hb.addWidget(self.c_ref)
         hb.addStretch(1)
+        self.b_enregistrer = QPushButton(_("Enregistrer ▾"))          # 1.4.135
+        self.b_enregistrer.setToolTip(_("L'objet choisi (une tête en cartoon, un logo…) ou toute l'image, dans Ma bibliothèque "
+                                        "ou sur le disque ; l'atelier reste ouvert"))
+        self.b_enregistrer.clicked.connect(self._menu_enregistrer)
+        hb.addWidget(self.b_enregistrer)
         b_f = QPushButton(_("Fermer sans garder"))
         b_f.clicked.connect(self.reject)
         self.b_garder = QPushButton(_("Garder cette image"))
@@ -1009,6 +1014,8 @@ class DialogueAtelierImage(QDialog):
         QShortcut(QKeySequence(Qt.Key_Delete), self, self.retirer_calque_choisi)
         QShortcut(QKeySequence(Qt.Key_Backspace), self, self.retirer_calque_choisi)
         self.toile.charger(self.img)
+        if masque is not None:                       # 1.4.135 : une zone déjà choisie (sujet trouvé par « Retirer le fond »)
+            self.toile.poser_masque(masque)
         self.r_deplacer.toggled.connect(self._outil_change)
         self._outil_change(False)
         self._maj_boutons()
@@ -1522,8 +1529,9 @@ class DialogueAtelierImage(QDialog):
             H, L = self.img.shape[:2]
             self.memoriser()
             self._nouveau_calque(r, ch, (L / 2, H / 2), min(1.0, 0.6 * min(L / w, H / h)))
-            self.etat.setText(_("Redessiné par {m} : un objet à placer. Pas comme voulu ? Changez le style ou les précisions, et "
-                                "recommencez.", m=self.moteur.currentText()))
+            self.etat.setText(_("Redessiné par {m} : un objet à placer. « Enregistrer ▾ » le range dans la bibliothèque ou sur le "
+                                "disque. Pas comme voulu ? Changez le style ou les précisions, et recommencez.",
+                                m=self.moteur.currentText()))
         force = self.s_force_style.value() / 100.0
         appel = lambda: AI.styliser_zone(params, img, m, style, libre, tr, mot, d, couleurs, force)   # noqa: E731
         self._derniere_ia = {"appel": appel, "objet": True, "titre": _("Redessin en cloud…")}
@@ -2830,6 +2838,23 @@ class DialogueAtelierImage(QDialog):
         v.addWidget(b)
         v.addSpacing(4)
         v.addWidget(QLabel("<b>" + _("Affiner") + "</b>"))
+        v.addWidget(QLabel("<b>" + _("Détourer (retirer le fond)") + "</b>"))          # 1.4.135
+        lb = QLabel(_("Le sujet est trouvé tout seul (en rouge) ; corrigez au pinceau, à la gomme ou au lasso, collez au contour "
+                      "avec « Affiner le contour », puis gardez seulement la zone."))
+        lb.setWordWrap(True)
+        v.addWidget(lb)
+        b = QPushButton(_("Choisir le sujet automatiquement"))
+        b.clicked.connect(lambda: self.sujet_automatique())
+        v.addWidget(b)
+        h = QHBoxLayout()
+        b = QPushButton(_("Garder seulement la zone (fond transparent)"))
+        b.setToolTip(_("Tout ce qui n'est pas en rouge devient transparent ; le bord progressif de « Affiner le contour » est gardé"))
+        b.clicked.connect(self.garder_zone_seule)
+        h.addWidget(b, 1)
+        self.x_recadrer_sujet = QCheckBox(_("Recadrer au sujet"))
+        self.x_recadrer_sujet.setChecked(True)
+        h.addWidget(self.x_recadrer_sujet)
+        v.addLayout(h)
         b = QPushButton(_("Affiner le contour (cheveux, fourrure, feuillage)"))
         b.setToolTip(_("Le bord de la zone choisie suit les détails de l'image et devient progressif ; « Détacher », « Effacer » "
                        "et « Retirer le fond » s'en servent"))
@@ -3134,6 +3159,108 @@ class DialogueAtelierImage(QDialog):
         from . import selection_image as SI
         self.toile.poser_masque(SI.luminosite(self._image_reglee(), quoi))
         self.etat.setText(_("Zone choisie d'après la lumière : réglez-la à part dans l'onglet « Réglages »."))
+
+    # ---------------------------------------------------------------- 1.4.135 : garder un résultat (bibliothèque ou disque)
+    # Philippe, 14/12 22h39 : « j'arrive à faire les deux visages en cartoon et c'est réussi ; il aurait fallu pouvoir
+    # enregistrer les résultats soit sur le disque soit dans la bibliothèque ».
+    GENRES_GARDER = ("logo", "objet", "personnage", "image")
+
+    def _a_garder(self, quoi):
+        """(image BGRA, nom proposé) : l'objet choisi (ou le dernier posé), ou l'image entière avec ses objets."""
+        if quoi == "objet":
+            c = self._calque(dire=False) or (self.calques[-1] if self.calques else None)
+            if c is None:
+                return None, ""
+            src, _q = c.pour_poser()
+            return src, ""
+        img = self._image_reglee()
+        for c in list(self.calques):
+            img, _m = self._poser(img, c)
+        return img, self.hote.titre or ""
+
+    def _menu_enregistrer(self):
+        from PySide6.QtWidgets import QMenu
+        m = QMenu(self)
+        a_obj = self._calque(dire=False) is not None or bool(self.calques)
+        x = m.addAction(_("L'objet choisi dans ma bibliothèque…"), lambda: self.vers_bibliotheque("objet"))
+        x.setEnabled(a_obj)
+        m.addAction(_("Toute l'image dans ma bibliothèque…"), lambda: self.vers_bibliotheque("image"))
+        m.addSeparator()
+        x = m.addAction(_("L'objet choisi sur le disque (PNG transparent)…"), lambda: self.vers_disque("objet"))
+        x.setEnabled(a_obj)
+        m.addAction(_("Toute l'image sur le disque (JPEG, PNG, WebP, PDF)…"), lambda: self.enregistrer_sous())
+        m.exec(self.b_enregistrer.mapToGlobal(self.b_enregistrer.rect().bottomLeft()))
+
+    def vers_bibliotheque(self, quoi, genre=None, nom=None):
+        from . import bibliotheque_creations as B
+        img, propose = self._a_garder(quoi)
+        if img is None:
+            self.etat.setText(_("Choisissez d'abord un objet (outil « Déplacer », un clic dessus)."))
+            return None
+        if genre is None:
+            from PySide6.QtWidgets import QInputDialog
+            libs = [B.GENRES[g][0] for g in self.GENRES_GARDER]
+            lib, ok = QInputDialog.getItem(self, _("Ma bibliothèque"), _("Ranger comme :"), libs, 0, False)
+            if not ok:
+                return None
+            genre = self.GENRES_GARDER[libs.index(lib)]
+        if nom is None:
+            from PySide6.QtWidgets import QInputDialog
+            nom, ok = QInputDialog.getText(self, _("Ma bibliothèque"), _("Nom (ex. : Pilote Maxime, profil) :"), text=propose)
+            if not ok or not nom.strip():
+                return None
+        d = tempfile.mkdtemp(prefix="atelier-garder-")
+        ch = AI.ecrire(img, os.path.join(d, "image.png"))
+        e = B.garder(self.params, genre, nom.strip(), _("Gardé depuis l'Atelier image"), {"image": ch})
+        self.etat.setText(_("✓ « {n} » est dans Ma bibliothèque › {g}.", n=e["nom"], g=B.GENRES[genre][0]))
+        return e
+
+    def vers_disque(self, quoi, chemin=None):
+        img, _p = self._a_garder(quoi)
+        if img is None:
+            self.etat.setText(_("Choisissez d'abord un objet (outil « Déplacer », un clic dessus)."))
+            return None
+        if not chemin:
+            from .widgets import enregistrer_fichier
+            chemin = enregistrer_fichier(self, _("Enregistrer l'objet"), "objet.png", _("PNG transparent (*.png);;WebP (*.webp)"),
+                                         "images", self.params)
+            if not chemin:
+                return None
+        from . import reglages_image as RI
+        if os.path.splitext(chemin)[1].lower() not in (".png", ".webp"):
+            chemin += ".png"
+        RI.enregistrer(img, chemin)
+        self.etat.setText(_("Enregistré : {f}", f=chemin))
+        return chemin
+
+    # ---------------------------------------------------------------- 1.4.135 : détourer, puis corriger à la main
+    # Philippe, 14/12 22h39 : « retirer le fond en automatique pas mal mais permettre de lisser en pinceau ou lasso, ou générer
+    # l'automatique et améliorer, puis coller au contour, car la méthode ne marche pas à 100 % ».
+    def sujet_automatique(self):
+        from . import fond as F
+        img = self._image_reglee()
+
+        def calcul(t):
+            out, _m = F.retirer_fond(img, "auto", progression=t.avancer)
+            return (out[:, :, 3] > 127).astype("uint8") * 255
+        return self._tache(calcul, _("Recherche du sujet…"),
+                           lambda m: (self.toile.poser_masque(m), self.outils["pinceau"].setChecked(True),
+                                      self.etat.setText(_("Sujet choisi en rouge. Corrigez : pinceau pour ajouter, gomme (ou clic droit) "
+                                                          "pour retirer, lasso pour une grande zone ; puis « Affiner le contour » et "
+                                                          "« Garder seulement la zone (fond transparent) »."))))
+
+    def garder_zone_seule(self):
+        import numpy as np
+        m = self._masque()
+        if m is None:
+            return
+        img = self._image_reglee().copy()
+        img[:, :, 3] = np.minimum(img[:, :, 3], m)
+        if self.x_recadrer_sujet.isChecked():
+            from . import fond as F
+            img = F.recadrer_au_sujet(img)
+        self._changer_forme(img, _("Fond retiré (damier = transparent). « Garder cette image » ou « Enregistrer ▾ » pour le "
+                                   "réutiliser ; « Revenir d'une étape » pour corriger encore."))
 
     # ---------------------------------------------------------------- garder
     def garder(self):

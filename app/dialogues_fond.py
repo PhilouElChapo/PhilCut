@@ -99,6 +99,12 @@ class DialogueFond(QDialog):
         self.etat.setStyleSheet("color:#9aa4b2")
         v.addWidget(self.etat)
         hb = QHBoxLayout()
+        self.b_main = QPushButton(_("Corriger à la main (pinceau, lasso)…"))      # 1.4.135
+        self.b_main.setToolTip(_("Ouvre l'Atelier image avec le sujet trouvé en rouge : corrigez au pinceau, à la gomme ou au lasso, "
+                                 "« Affiner le contour », puis « Garder seulement la zone » et « Garder cette image »"))
+        self.b_main.setEnabled(False)
+        self.b_main.clicked.connect(self.corriger_a_la_main)
+        hb.addWidget(self.b_main)
         hb.addStretch(1)
         self.b_ok = QPushButton(_("Garder l'image sans fond"))
         self.b_ok.setStyleSheet("font-weight:600;padding:6px 14px")
@@ -133,7 +139,7 @@ class DialogueFond(QDialog):
 
         def travail(t):
             out, utilisee = F.retirer_fond(img, m, tol, progression=t.avancer, enferme=enf)
-            return (F.recadrer_au_sujet(out) if rec else out), utilisee
+            return (F.recadrer_au_sujet(out) if rec else out), utilisee, out[:, :, 3].copy()
         self.tache = Tache(travail, _("Retirer le fond"))
         self.tache.progression.connect(lambda f, x: (self.barre.show(), self.barre.setValue(int(f * 1000)), self.etat.setText(x)),
                                        Qt.QueuedConnection)
@@ -146,11 +152,30 @@ class DialogueFond(QDialog):
         if err:
             self.etat.setText(_("✕ {e}", e=texte_erreur(err)[:300]))
             return
-        self.sortie, utilisee = r
+        self.sortie, utilisee, alpha = r
         self.vue_apres.setPixmap(_pixmap(self.sortie, 460, 380))
+        self._alpha = alpha
         self.b_ok.setEnabled(True)
+        self.b_main.setEnabled(True)
         self.etat.setText(_("Fait en {s:.1f} s ({m}). Pas parfait ? Changez la méthode ou la tolérance.",
                             s=time.monotonic() - self._t0, m=F.METHODES[utilisee]))
+
+    def corriger_a_la_main(self, ouvrir=None):
+        """1.4.135 (Philippe, 14/12 22h39 : « générer l'automatique et améliorer, puis coller au contour ») : l'Atelier image
+        s'ouvre sur l'image d'origine avec le sujet trouvé en rouge, prêt à corriger ; ce qu'il garde devient le résultat."""
+        import numpy as np
+        from .dialogues_atelier_image import DialogueAtelierImage, Hote
+        h = Hote()
+        h.titre = os.path.basename(self.chemin)
+        gardes = []
+        h.garder = gardes.append
+        masque = np.where(self._alpha > 127, 255, 0).astype(np.uint8)
+        params = getattr(self.parent(), "params", None) or {}
+        d = DialogueAtelierImage(self, self.chemin, h, params, onglet=_("Sélection"), masque=masque)
+        (ouvrir or (lambda dl: dl.exec()))(d)
+        if gardes:
+            self.resultat = gardes[0]
+            self.accept()
 
     def garder(self):
         if self.sortie is None:

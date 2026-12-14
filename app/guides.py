@@ -101,6 +101,9 @@ def _guides_integres():
                          "précisions à côté si besoin (« casque de pilote, sourire »).")},
              {"texte": _("« Tête en logo : profil, fond transparent… » › « Tournée vers la droite » : la tête arrive comme un objet."),
               "montrer": {"bouton": _("Tête en logo : profil, fond transparent (environ {p} $)…", p="0,04")}},
+             {"texte": _("Un résultat posé comme objet (tête, cartoon, logo) : choisissez-le, puis « Enregistrer ▾ » en bas › « L'objet "
+                         "choisi dans ma bibliothèque… » (Logo, Objet, Personnage ou Image) ou « … sur le disque »."),
+              "montrer": {"bouton": _("Enregistrer ▾")}},
              {"texte": _("« Garder dans ma bibliothèque (Logo)… » et donnez-lui un nom (ex. : Pilote Maxime, profil). Même chose pour "
                          "la deuxième personne.")}]},
         {"id": "vignette_chaine", "etat": "ok",                                                           # 1.4.127
