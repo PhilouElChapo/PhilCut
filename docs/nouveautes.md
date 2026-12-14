@@ -4,7 +4,14 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.131 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.132 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.132 (eclate en vraie 3D : Blender, puis l'IA d'apres la photo)
+
+- Atelier image, onglet « Objets » : « Eclater en 3D ». L'IA refait l'objet de la photo en pieces 3D (OmniPart, environ 0,20 $, gardees ensuite), on choisit la face qui ressemble a la photo, Blender ecarte les pieces en pile (comme un hamburger) ou en explosion et rend l'image, sur ce poste et gratuitement.
+- « Refaire (ecart, vue) » : un autre ecart, un autre mouvement ou une autre hauteur de vue, sans nouvel envoi.
+- « Rendre realiste d'apres la photo » (environ 0,04 $) : l'IA garde la place de chaque piece et lui donne la matiere de la photo ; « Avant / apres » compare avec le rendu 3D.
+- « Video de l'explosion 3D » : l'objet monte, les pieces qui partent, l'eclate qui tient (3 s), ajoutee aux medias du projet.
 
 ### 1.4.131 (son : de-esseur, volume de diffusion, silences ; images : par lots)
 

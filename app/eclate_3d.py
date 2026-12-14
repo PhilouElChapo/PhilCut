@@ -1,0 +1,173 @@
+"""1.4.132 — l'éclaté d'une image par la 3D (brique commune PhilCut / PhilPic, sans interface).
+
+Philippe, 14/12 15h25 : « c'est l'histoire du Blender » — comme l'éclaté du motion design : l'objet de la photo devient un objet
+3D en vraies pièces (OmniPart, payant), Blender les écarte (gratuit, sur ce poste) et rend l'image finale (ou la vidéo), puis,
+au choix, l'IA repeint ce rendu d'après la photo pour retrouver la vraie matière (« sur ce masque 3D on applique les images »).
+Les autres façons restent à côté pour comparer : couches de la photo (eclate_image) et retouche « Vue éclatée » directe.
+"""
+import json
+import math
+import os
+import shutil
+import tempfile
+
+import numpy as np
+
+from .langue import _
+
+VUES = ((0, _("De face")), (90, _("De droite")), (180, _("De dos")), (270, _("De gauche")))
+HAUTEURS = ((0.12, _("A hauteur")), (0.38, _("Un peu d'en haut")), (0.8, _("D'en haut")))
+MOUVEMENTS = (("pile", _("En pile, de bas en haut (comme un hamburger)")), ("explosion", _("Explosion dans tous les sens")))
+DISTANCE = 3.2
+CONSIGNE_REEL = (
+    "The first image is a rough 3D render of an exploded view: the parts of an object separated and floating apart. The second "
+    "image is the original photograph of the same object. Repaint the first image as a photorealistic photograph: keep EXACTLY "
+    "the position, size, outline and order of every separated part of the first image, but give each part the real materials, "
+    "textures, colours and lighting of the matching part in the second image. Use the background and the light of the second "
+    "image. Keep the parts separated with the same gaps; do not add, remove or merge any part.")
+
+
+def couleur_fond(img):
+    """La couleur du décor d'une photo (médiane des bords), en #rrggbb."""
+    h, w = img.shape[:2]
+    k = max(2, min(h, w) // 20)
+    bords = np.concatenate([img[:k, :, :3].reshape(-1, 3), img[-k:, :, :3].reshape(-1, 3), img[:, :k, :3].reshape(-1, 3),
+                            img[:, -k:, :3].reshape(-1, 3)])
+    b, g, r = (int(v) for v in np.median(bords, axis=0))
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
+def taille_rendu(taille, maxi=1280):
+    L, H = taille
+    k = min(maxi / max(L, H), max(1.0, 320 / min(L, H)))      # le format de la photo ; au moins 320 de côté
+    return [int(L * k) // 2 * 2, int(H * k) // 2 * 2]
+
+
+def _camera(azimut, hauteur, t=0.0):
+    a = math.radians(azimut)
+    return {"t": t, "pos": [round(DISTANCE * math.sin(a), 4), round(-DISTANCE * math.cos(a), 4), round(DISTANCE * hauteur, 4)],
+            "vise": [0, 0, 0], "focale": 50}
+
+
+def scene(glb, taille, fond, ecart=1.0, mouvement="pile", azimut=0, hauteur=0.38, video=False, duree=3.0):
+    """La scène du brouillon 3D (format de brouillon3d.valider) : l'objet en pièces, texturé, sans sol, vu de la vue choisie."""
+    e = max(0.0, min(3.0, float(ecart)))
+    if video:
+        cles = [{"t": 0, "ecart": 0}, {"t": 0.4, "ecart": 0}, {"t": duree - 0.6, "ecart": e}, {"t": duree, "ecart": e}]
+        cam = [_camera(azimut, hauteur, 0.0), _camera(azimut, hauteur, duree)]
+    else:
+        duree = 1.0
+        cles = [{"t": 0, "ecart": e}, {"t": duree, "ecart": e}]
+        cam = [_camera(azimut, hauteur, 0.0), _camera(azimut, hauteur, duree)]
+    ob = {"id": "objet", "forme": "glb", "fichier": glb, "dims": [1, 1, 1], "textures": True,
+          "cles": [{"t": 0, "pos": [0, 0, 0]}], "eclatement": cles}
+    if mouvement == "pile":
+        ob["eclatement_axe"] = "z"
+    return {"duree": duree, "cadence": 24 if video else 12, "taille": taille_rendu(taille), "fond": fond, "sol": False,
+            "principal": "objet", "objets": [ob], "camera": {"cles": cam}}
+
+
+def _rendre(sc, params=None, progression=None, arret=lambda: False):
+    """Les images PNG rendues par Blender (liste de chemins, dans un dossier temporaire à effacer par l'appelant)."""
+    from . import blender, brouillon3d as B3
+    sc = B3.valider(sc, [os.path.dirname(o["fichier"]) for o in sc["objets"] if o.get("fichier")])
+    d = tempfile.mkdtemp(prefix="eclate3d-")
+    with open(os.path.join(d, "scene.json"), "w", encoding="utf-8") as f:
+        json.dump(sc, f)
+    blender.rendre(os.path.join(d, "scene.json"), d, params, progression, arret)
+    images = sorted(os.path.join(d, x) for x in os.listdir(d) if x.startswith("img_") and x.endswith(".png"))
+    if not images:
+        shutil.rmtree(d, ignore_errors=True)
+        raise RuntimeError(_("Blender n'a rendu aucune image."))
+    return d, images
+
+
+def _lire(ch):
+    from .atelier_image import lire
+    return lire(ch)
+
+
+def vues(params, glb, taille, fond, hauteur=0.38, progression=None, arret=lambda: False):
+    """Les quatre faces de l'objet monté (de face, de droite, de dos, de gauche), en un seul passage de Blender, pour choisir
+    celle qui ressemble à la photo. Liste de 4 images BGRA."""
+    sc = scene(glb, (480, 480), fond, 0.0, "explosion", 0, hauteur)
+    sc["duree"], sc["cadence"] = 1.0, 12
+    sc["camera"]["cles"] = [_camera(az, hauteur, k * 0.25) for k, (az, _n) in enumerate(VUES)]
+    d, images = _rendre(sc, params, progression, arret)
+    try:
+        return [_lire(images[min(len(images) - 1, 3 * k)]) for k in range(4)]   # images 1, 4, 7 et 10 : t = 0 ; 0,25 ; 0,5 ; 0,75
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def image(params, glb, taille, fond, ecart=1.0, mouvement="pile", azimut=0, hauteur=0.38, progression=None,
+          arret=lambda: False):
+    """L'image finale de l'éclaté (BGRA), rendue par Blender."""
+    d, images = _rendre(scene(glb, taille, fond, ecart, mouvement, azimut, hauteur), params, progression, arret)
+    try:
+        return _lire(images[-1])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def video(params, glb, taille, fond, sortie, ecart=1.0, mouvement="pile", azimut=0, hauteur=0.38, duree=3.0,
+          progression=None, arret=lambda: False):
+    """La vidéo de l'explosion (MP4) : l'objet monté, les pièces qui partent, l'éclaté qui tient."""
+    from . import brouillon3d as B3
+    r = B3.fabriquer(scene(glb, taille, fond, ecart, mouvement, azimut, hauteur, True, duree), sortie, params, progression, arret)
+    for k in ("premiere", "derniere"):
+        try:
+            os.remove(r[k])
+        except OSError:
+            pass
+    for suffixe in ("_positions.json", "_scene.json"):
+        try:
+            os.remove(os.path.splitext(sortie)[0] + suffixe)
+        except OSError:
+            pass
+    return r["video"]
+
+
+def realiser(params, rendu, photo, moteur="nano3", dossier=None):
+    """Le rendu 3D repeint d'après la photo (IA cloud, environ 0,04 $) : la place des pièces vient de Blender, la matière de
+    la photo. Image BGRA à la taille du rendu."""
+    from . import atelier_image as AI, ia
+    d = dossier or tempfile.mkdtemp(prefix="eclate3d-ia-")
+    if moteur == "nano3":
+        from . import generateurs_video as GV
+        cle = GV.clef(params, "fal")
+        if cle:
+            corps = {"prompt": CONSIGNE_REEL, "output_format": "png", "num_images": 1,
+                     "image_urls": [GV.televerser(cle, AI.ecrire(rendu, os.path.join(d, "rendu.png"))),
+                                    GV.televerser(cle, AI.ecrire(photo, os.path.join(d, "photo.png")))]}
+            r = GV.demande_fal(cle, AI.NANO3_FAL, corps)
+            url = ((r.get("images") or [{}])[0]).get("url")
+            if not url:
+                raise ValueError(_("Nano Banana 3 n'a pas renvoyé d'image."))
+            return AI._a_la_taille(AI.lire(GV.telecharger(url, os.path.join(d, "reel.png"))), rendu)
+        moteur = "gemini"
+    if moteur == "grok":
+        refs = [AI.ecrire(rendu, os.path.join(d, "rendu.png")), AI.ecrire(photo, os.path.join(d, "photo.png"))]
+        r = ia.generer_image_refs_grok(params, "<IMAGE_0> is the 3D render, <IMAGE_1> the original photo. " + CONSIGNE_REEL, refs,
+                                       legendes=["the exploded 3D render", "the original photograph"])
+    else:
+        r = ia.retoucher_image(params, AI.png(rendu), CONSIGNE_REEL, AI.png(photo),
+                               modeles=[AI.NANO3] if moteur == "nano3" else None)
+    return AI._a_la_taille(AI.decoder(r), rendu)
+
+
+def sujet_pour_pieces(img, masque, dossier):
+    """L'objet détouré (PNG transparent) que l'on envoie à OmniPart : la zone peinte, sinon le sujet trouvé sur ce poste."""
+    from . import atelier_image as AI, fond as FD
+    if masque is None or not (masque > 127).any():
+        if img.shape[2] == 4 and (img[:, :, 3] < 16).mean() > 0.05:
+            masque = np.where(img[:, :, 3] > 16, 255, 0).astype(np.uint8)
+        else:
+            masque = np.where(FD.retirer_fond(img)[0][:, :, 3] > 127, 255, 0).astype(np.uint8)
+    obj = img.copy()
+    obj[:, :, 3] = np.minimum(obj[:, :, 3], masque)
+    ys, xs = np.nonzero(masque > 127)
+    if not len(xs):
+        raise ValueError(_("Je ne trouve pas l'objet : peignez-le (pinceau, lasso ou un clic dessus), puis recommencez."))
+    obj = obj[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    return AI.ecrire(obj, os.path.join(dossier, "objet.png"))

@@ -2412,6 +2412,48 @@ class DialogueAtelierImage(QDialog):
                                          "actuelle, puis l'éclaté qui tient. Gratuit, sur ce poste"))
         self.b_video_eclate.clicked.connect(lambda: self.video_eclate())
         va.addWidget(self.b_video_eclate)
+        # ---- 1.4.132 : l'éclaté par la vraie 3D (Philippe, 14/12 15h25 : « c'est l'histoire du Blender »)
+        va.addSpacing(4)
+        va.addWidget(QLabel("<b>" + _("Eclaté en vraie 3D (Blender), puis l'IA d'après la photo") + "</b>"))
+        lb = QLabel(_("L'IA refait l'objet en pièces 3D d'après la photo, Blender les écarte et rend l'image (gratuit, sur ce "
+                      "poste) ; au choix, l'IA repeint ce rendu avec la vraie matière de la photo. « Avant / après » compare."))
+        lb.setWordWrap(True)
+        va.addWidget(lb)
+        h = QHBoxLayout()
+        self.c_mouvement = QComboBox()
+        from . import eclate_3d as E3
+        for k, lib in E3.MOUVEMENTS:
+            self.c_mouvement.addItem(lib, k)
+        h.addWidget(self.c_mouvement, 1)
+        self.c_hauteur_vue = QComboBox()
+        for v, lib in E3.HAUTEURS:
+            self.c_hauteur_vue.addItem(lib, v)
+        self.c_hauteur_vue.setCurrentIndex(1)
+        h.addWidget(self.c_hauteur_vue)
+        va.addLayout(h)
+        from . import pieces3d as P3
+        self.b_e3d = QPushButton(_("Eclater en 3D (pièces par l'IA, environ {p} $)…", p=f"{P3.PRIX:.2f}".replace(".", ",")))
+        self.b_e3d.setToolTip(_("Peignez l'objet (ou rien si son fond est uni). Les pièces 3D sont gardées : refaire avec un autre "
+                                "écart ou une autre vue est ensuite gratuit"))
+        self.b_e3d.clicked.connect(lambda: self.eclater_3d())
+        va.addWidget(self.b_e3d)
+        h = QHBoxLayout()
+        self.b_e3d_refaire = QPushButton(_("Refaire (écart, vue) — gratuit"))
+        self.b_e3d_refaire.setToolTip(_("Le même objet 3D rendu de nouveau avec l'« Ecart », le mouvement et la hauteur de vue choisis"))
+        self.b_e3d_refaire.clicked.connect(lambda: self.rendre_3d())
+        h.addWidget(self.b_e3d_refaire)
+        self.b_e3d_video = QPushButton(_("Vidéo de l'explosion 3D…"))
+        self.b_e3d_video.setToolTip(_("L'objet monté, puis les pièces qui partent et l'éclaté qui tient (3 s, gratuit, sur ce poste)"))
+        self.b_e3d_video.clicked.connect(lambda: self.video_3d())
+        h.addWidget(self.b_e3d_video)
+        va.addLayout(h)
+        self.b_e3d_reel = QPushButton(_("Rendre réaliste d'après la photo (environ {p} $)", p=f"{AI.PRIX_CLOUD:.2f}".replace(".", ",")))
+        self.b_e3d_reel.setToolTip(_("L'IA cloud choisie en haut garde la place de chaque pièce et lui donne la matière de la photo "
+                                     "(pain, salade, métal…). « Avant / après » avec l'étape d'avant compare"))
+        self.b_e3d_reel.clicked.connect(lambda: self.realiser_3d())
+        va.addWidget(self.b_e3d_reel)
+        self._e3d = None
+        self._maj_e3d()
 
     def _couches(self):
         return sorted((c for c in self.calques if getattr(c, "rang", None) is not None), key=lambda c: c.rang)
@@ -2497,6 +2539,113 @@ class DialogueAtelierImage(QDialog):
                 self.etat.setText(_("Vidéo de l'éclaté enregistrée : {f}", f=f))
         return self._tache(lambda t: E.video(fond, couches, depart, arrivee, sortie, progression=lambda fr: t.avancer(fr, "")),
                            _("Fabrication de la vidéo de l'éclaté…"), fait)
+
+    # ---------------------------------------------------------------- éclaté en vraie 3D (1.4.132)
+    def _maj_e3d(self):
+        ok = self._e3d is not None
+        for b in (self.b_e3d_refaire, self.b_e3d_video, self.b_e3d_reel):
+            b.setEnabled(ok)
+
+    def _ecart_3d(self):
+        return 0.2 + 1.3 * self.s_ecart.value() / 100.0
+
+    def _blender_pret(self):
+        """Blender sur ce poste, ou l'accord pour l'installer (gratuit, depuis blender.org) pendant le calcul."""
+        from . import blender as BL
+        if BL.trouver(self.params) or getattr(self, "_test_sans_question", False):
+            return True
+        return QMessageBox.question(self, _("Blender"), _("Blender n'est pas encore sur ce poste. L'installer maintenant depuis "
+                                                          "blender.org (gratuit, environ {t} Mo) ?", t=BL.TAILLE_MO)) == QMessageBox.Yes
+
+    def _choisir_vue(self, images):
+        """L'indice de la face qui ressemble à la photo (None : abandon)."""
+        return ChoixVariante(self, images).choisir()
+
+    def eclater_3d(self):
+        from . import eclate_3d as E3, pieces3d as P3
+        if not self._forme_possible():
+            return None
+        m = self.toile.masque_np()
+        img = self._image_reglee()
+        d = tempfile.mkdtemp(prefix="atelier-eclate3d-")
+        try:
+            sujet = E3.sujet_pour_pieces(img, m if (m > 127).any() else None, d)
+        except ValueError as e:
+            self.etat.setText(str(e))
+            return None
+        paye = not P3.deja(sujet)
+        if paye and not self._confirmer(1, _("Objet 3D en pièces d'après la photo (OmniPart)"), prix=P3.PRIX):
+            return None
+        if not self._blender_pret():
+            return None
+        params, fond, H = self.params, E3.couleur_fond(img), self.c_hauteur_vue.currentData()
+
+        def calcul(t):
+            from . import blender as BL
+            if not BL.trouver(params):
+                BL.installer(lambda f, txt="": t.avancer(0.05 + 0.25 * f, txt), lambda: t.arret)
+            glb = P3.creer(params, sujet, lambda f, txt="": t.avancer(0.3 + 0.4 * f, txt), lambda: t.arret)
+            t.avancer(0.75, _("Les quatre faces de l'objet (Blender)…"))
+            return glb, E3.vues(params, glb, (img.shape[1], img.shape[0]), fond, H)
+
+        def fini(r):
+            glb, faces = r
+            k = self._choisir_vue(faces)
+            if k is None:
+                self.etat.setText(_("Objet 3D gardé : « Refaire (écart, vue) » le rend sans nouvel envoi."))
+                k = 0
+            self._e3d = {"glb": glb, "photo": img, "fond": fond, "azimut": E3.VUES[k][0]}
+            self._maj_e3d()
+            self.rendre_3d()
+        return self._tache(calcul, _("Objet 3D en pièces…"), fini)
+
+    def rendre_3d(self):
+        from . import eclate_3d as E3
+        e = self._e3d
+        if not e:
+            return None
+        params, ecart, mvt, H = self.params, self._ecart_3d(), self.c_mouvement.currentData(), self.c_hauteur_vue.currentData()
+        photo = e["photo"]
+        return self._tache(lambda t: E3.image(params, e["glb"], (photo.shape[1], photo.shape[0]), e["fond"], ecart, mvt,
+                                              e["azimut"], H, lambda f, txt="": t.avancer(f, txt)),
+                           _("Blender rend l'éclaté…"),
+                           lambda rendu: self._changer_forme(rendu, _("Eclaté rendu par Blender. « Rendre réaliste d'après la "
+                                                                      "photo » lui donne la vraie matière ; « Avant / après » "
+                                                                      "compare.")))
+
+    def realiser_3d(self):
+        from . import eclate_3d as E3
+        e = self._e3d
+        if not e or not self._confirmer(2, _("Eclaté 3D repeint d'après la photo")):
+            return None
+        params, rendu, mot = self.params, self.img, self.moteur.currentData()
+        self.c_ref.setCurrentIndex(self.c_ref.findData("etape"))
+        return self._tache(lambda t: E3.realiser(params, rendu, e["photo"], mot), _("L'IA repeint l'éclaté d'après la photo…"),
+                           lambda r: (self._changer(r), self.etat.setText(_("Eclaté repeint. « Avant / après » (étape d'avant) "
+                                                                            "compare avec le rendu 3D ; pas comme voulu : « Revenir "
+                                                                            "d'une étape »."))))
+
+    def video_3d(self, sortie=None):
+        from . import eclate_3d as E3
+        e = self._e3d
+        if not e:
+            return None
+        if not sortie:
+            from .creations import dossier
+            sortie = os.path.join(dossier(), f"explosion 3D {len(os.listdir(dossier()))}.mp4")
+        params, ecart, mvt, H = self.params, self._ecart_3d(), self.c_mouvement.currentData(), self.c_hauteur_vue.currentData()
+        photo = e["photo"]
+
+        def fait(f):
+            self.video_resultat = f
+            if getattr(self.hote, "garder_video", None):
+                self.hote.garder_video(f)
+                self.etat.setText(_("Vidéo de l'explosion 3D ajoutée aux médias du projet : {f}", f=os.path.basename(f)))
+            else:
+                self.etat.setText(_("Vidéo de l'explosion 3D enregistrée : {f}", f=f))
+        return self._tache(lambda t: E3.video(params, e["glb"], (photo.shape[1], photo.shape[0]), e["fond"], sortie, ecart, mvt,
+                                              e["azimut"], H, progression=lambda f, txt="": t.avancer(f, txt)),
+                           _("Blender fabrique la vidéo de l'explosion…"), fait)
 
     # ---------------------------------------------------------------- garder
     def garder(self):

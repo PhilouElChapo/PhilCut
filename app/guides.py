@@ -155,6 +155,10 @@ def _guides_integres():
              {"texte": _("« Vidéo de l'éclaté (les couches s'écartent)… » : la vidéo arrive dans les médias du projet. « Garder "
                          "cette image » garde l'image éclatée."),
               "montrer": {"bouton": _("Vidéo de l'éclaté (les couches s'écartent)…")}},
+             {"texte": _("En vraie 3D : « Eclater en 3D (pièces par l'IA…) », choisissez la face qui ressemble à la photo ; "
+                         "Blender rend l'éclaté (en pile ou en explosion). « Rendre réaliste d'après la photo » lui redonne la "
+                         "matière ; « Vidéo de l'explosion 3D… » pour le mouvement."),
+              "montrer": {"bouton": _("Vidéo de l'explosion 3D…")}},
              {"texte": _("Vraie vue éclatée (éléments entiers) : onglet « Effacer » › « Retouches toutes prêtes… » › « Vue "
                          "éclatée de l'objet… » › « Retoucher en cloud ». Pour un objet qui tourne dans l'espace : le brouillon "
                          "3D du motion design et ses pièces 3D.")}]},

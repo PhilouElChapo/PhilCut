@@ -165,6 +165,54 @@ def essai_glb_en_pieces(d):
     assert abs(l3 - l0) < 0.02, "l'objet ne se remonte pas"
     moteur_planche(r["video"], os.path.join(d, "eclate_planche.png"))
     print("✓ objet en pièces éclaté et remonté")
+    essai_eclate_3d(d, glb)
+
+
+def _boite(img, fond):
+    """Largeur et hauteur (0 à 1) de ce qui n'est pas le fond dans l'image rendue."""
+    import numpy as np
+    r, g, b = (int(fond[i:i + 2], 16) for i in (1, 3, 5))
+    ecart = np.abs(img[:, :, :3].astype(int) - np.array([b, g, r])).sum(axis=2) > 30
+    ys, xs = np.nonzero(ecart)
+    if not len(xs):
+        return 0.0, 0.0
+    return (xs.max() - xs.min()) / img.shape[1], (ys.max() - ys.min()) / img.shape[0]
+
+
+def essai_eclate_3d(d, glb):
+    """1.4.132 : l'éclaté d'une photo par la 3D : les quatre faces, l'image en pile et en explosion, la vidéo ; puis l'objet
+    OmniPart réel de l'exemple fal, s'il se télécharge."""
+    import cv2
+    from app import eclate_3d as E3, moteur
+    fond = "#202020"
+    faces = E3.vues({}, glb, (600, 400), fond)
+    larg = [round(_boite(f, fond)[0], 3) for f in faces]
+    print("faces (largeur de l'objet) :", larg)
+    assert len(faces) == 4 and max(larg) > 1.6 * min(larg), "les quatre faces ne tournent pas autour de l'objet"
+    peu = E3.image({}, glb, (600, 400), fond, 0.2, "pile")
+    pile = E3.image({}, glb, (600, 400), fond, 1.5, "pile")
+    expl = E3.image({}, glb, (600, 400), fond, 1.5, "explosion")
+    hp, hpile, (lx, _hx) = _boite(peu, fond)[1], _boite(pile, fond)[1], _boite(expl, fond)
+    print(f"pile : hauteur {hp:.3f} (écart 0,2) → {hpile:.3f} (écart 1,5) ; explosion : largeur {lx:.3f} ; image {pile.shape}")
+    assert pile.shape[:2] == (400, 600)
+    assert hpile > hp * 1.15, "la pile ne monte pas"
+    v = E3.video({}, glb, (600, 400), fond, os.path.join(d, "explosion3d.mp4"), 1.2, "explosion")
+    print("vidéo :", moteur.sonder(v).get("duree"))
+    cv2.imwrite(os.path.join(d, "eclate3d_pile.png"), pile)
+    try:
+        import urllib.request
+        from outils_dev.sonde_glb import EXEMPLES
+        vrai = os.path.join(d, "omnipart.glb")
+        urllib.request.urlretrieve(EXEMPLES["exploded_parts.glb"], vrai)
+        for mvt in ("pile", "explosion"):
+            im = E3.image({}, vrai, (800, 800), fond, 1.0, mvt, 0, 0.38)
+            lb, hb = _boite(im, fond)
+            couleurs = len(np.unique((im[:, :, :3] // 32).reshape(-1, 3), axis=0)) if (np := __import__("numpy")) else 0
+            print(f"OmniPart réel, {mvt} : objet {lb:.3f} × {hb:.3f} de l'image, {couleurs} teintes (textures)")
+            cv2.imwrite(os.path.join(d, f"omnipart_{mvt}.png"), im)
+    except Exception as e:      # noqa: BLE001 : l'exemple fal est un plus, pas une condition
+        print("OmniPart réel non essayé :", e)
+    print("✓ éclaté 3D d'une photo")
 
 
 def moteur_planche(video, sortie):

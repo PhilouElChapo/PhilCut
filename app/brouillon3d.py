@@ -117,6 +117,8 @@ def valider(scene, dossiers_glb=()):
                                                     key=lambda c: _nombre(c.get("t"), 0, duree, 0))[:20]]
                 if o.get("textures"):
                     ob["textures"] = True
+                if o.get("eclatement_axe") == "z":           # 1.4.132 : éclaté en pile (verticale seulement)
+                    ob["eclatement_axe"] = "z"
         for c in sorted([c for c in (o.get("cles") or []) if isinstance(c, dict)],
                         key=lambda c: _nombre(c.get("t"), 0, duree, 0))[:MAX_CLES_PIECE if o.get("partie_de") else MAX_CLES]:
             k = {"t": round(_nombre(c.get("t"), 0, duree, 0), 3)}

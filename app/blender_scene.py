@@ -160,17 +160,27 @@ def _glb(bpy, o):
     return racine
 
 
-def eclater(racine, cles, cadence):
+def eclater(racine, cles, cadence, axe=None):
     """1.4.121 : « eclatement » [{t, ecart}] : chaque pièce s'éloigne du centre de l'objet, d'autant plus qu'elle en est loin
-    (et toujours un peu : les pièces du milieu bougent aussi) ; 0 = monté, 1 = écarté, jusqu'à 3."""
+    (et toujours un peu : les pièces du milieu bougent aussi) ; 0 = monté, 1 = écarté, jusqu'à 3.
+    1.4.132 : axe « z » (pile, comme le hamburger éclaté) : les pièces, rangées de bas en haut, s'espacent à pas égaux sur la
+    verticale seulement ; celle du milieu reste en place."""
     from mathutils import Vector
     taille = float(racine.get("taille", 1.0))
-    for x in racine.children:
-        if "repos" not in x:
-            continue
+    pieces = [x for x in racine.children if "repos" in x]
+    rangs = {}
+    if axe == "z" and pieces:
+        ordre = sorted(pieces, key=lambda x: Vector(x["centre"]).z)
+        n = len(ordre)
+        for i, x in enumerate(ordre):
+            rangs[x.name] = (i - (n - 1) / 2.0) * (0.9 * taille / max(1, n - 1))
+    for x in pieces:
         repos, c = Vector(x["repos"]), Vector(x["centre"])
-        d = c.normalized() if c.length > 1e-4 else Vector((0, 0, 1))
-        pas = c + d * 0.2 * taille
+        if axe == "z":
+            pas = Vector((0, 0, rangs[x.name]))
+        else:
+            d = c.normalized() if c.length > 1e-4 else Vector((0, 0, 1))
+            pas = c + d * 0.2 * taille
         for k in cles:
             x.location = repos + pas * float(k["ecart"])
             x.keyframe_insert("location", frame=1 + round(float(k["t"]) * cadence))
@@ -255,7 +265,7 @@ def construire(bpy, scene):
     for o in scene["objets"]:
         _cles(objets[o["id"]], o.get("cles") or [], cad)
         if o.get("eclatement"):
-            eclater(objets[o["id"]], o["eclatement"], cad)
+            eclater(objets[o["id"]], o["eclatement"], cad, o.get("eclatement_axe"))
     if scene.get("sol", True):
         bpy.ops.mesh.primitive_plane_add(size=200)
         sol = bpy.context.active_object
