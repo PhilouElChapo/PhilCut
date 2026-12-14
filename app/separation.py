@@ -23,6 +23,7 @@ SEGMENT = 343980                     # 7,8 s : taille d'entrée fixe du modèle 
 CHEVAUCHEMENT = 0.25
 ORDRE = ("batterie", "basse", "autres", "voix")
 PISTES = ("voix", "musique", "bruits")
+INSTRUMENTS = ("batterie", "basse", "autres")     # 1.4.130 : les instruments à part, sur demande
 
 
 class ErreurSeparation(Exception):
@@ -201,7 +202,8 @@ def trois_pistes(stems):
     return {"voix": voix, "musique": musique, "bruits": bruits}
 
 
-def separer(source, dossier, debut=0.0, duree=None, params=None, progression=None, arret=lambda: False, executer=None):
+def separer(source, dossier, debut=0.0, duree=None, params=None, progression=None, arret=lambda: False, executer=None,
+            instruments=False):
     """Sépare le son d'un fichier (de debut à debut + duree) en voix, musique et bruits : trois WAV dans `dossier`.
     Renvoie {"voix": chemin, "musique": chemin, "bruits": chemin}."""
     if executer is None:
@@ -220,6 +222,9 @@ def separer(source, dossier, debut=0.0, duree=None, params=None, progression=Non
     out = {}
     for k in PISTES:
         out[k] = ecrire(os.path.join(dossier, f"{base}_{int(debut * 1000)}_{k}.wav"), pistes[k])
+    if instruments:                                       # 1.4.130 (Philippe, 14/12 : « batterie, basse, piano/guitare… »)
+        for k in INSTRUMENTS:                             # les pistes de Demucs telles quelles : leur somme est la musique
+            out[k] = ecrire(os.path.join(dossier, f"{base}_{int(debut * 1000)}_{k}.wav"), stems[ORDRE.index(k)])
     if progression:
         progression(1.0, _("Terminé"))
     return out

@@ -12579,5 +12579,13 @@
  "✕ L'image a déjà cette largeur : changez d'abord le nombre.": "✕ L'immagine ha già questa larghezza: cambiate prima il numero.",
  "✕ L'image est déjà à ce format.": "✕ L'immagine è già in questo formato.",
  "✕ La zone est trop petite pour recadrer.": "✕ La zona è troppo piccola per ritagliare.",
- "✕ Le FFmpeg de ce poste ne sait pas atténuer une fréquence.": "✕ L'FFmpeg di questo computer non sa attenuare una frequenza."
+ "✕ Le FFmpeg de ce poste ne sait pas atténuer une fréquence.": "✕ L'FFmpeg di questo computer non sa attenuare una frequenza.",
+ "A 100 %, l'objet cache ce qui est dessous ; moins, il le laisse voir (superposer sans écraser)": "Al 100 %, l'oggetto nasconde ciò che sta sotto; meno, lo lascia vedere (sovrapporre senza schiacciare)",
+ "Autres instruments": "Altri strumenti",
+ "Dupliquer la zone (tampon)": "Duplicare la zona (timbro)",
+ "La zone choisie est copiée en objet, l'image ne change pas : glissez la copie sur un défaut pour le cacher, ou ailleurs pour répéter un motif ; « Opacité » la fond dans l'image": "La zona scelta è copiata come oggetto, l'immagine non cambia: trascinate la copia su un difetto per nasconderlo, o altrove per ripetere un motivo; «Opacità» la fonde nell'immagine",
+ "Opacité de l'objet choisi": "Opacità dell'oggetto scelto",
+ "Pour remonter ou baisser un instrument, ou faire une version sans batterie. Ensemble, ces trois pistes font la musique : « Musique » est alors décochée pour ne pas l'avoir deux fois. A cocher avant « Séparer »": "Per alzare o abbassare uno strumento, o fare una versione senza batteria. Insieme, queste tre tracce fanno la musica: «Musica» viene quindi deselezionata per non averla due volte. Da spuntare prima di «Separare»",
+ "Séparer aussi les instruments : batterie, basse, autres (guitares, claviers…)": "Separare anche gli strumenti: batteria, basso, altri (chitarre, tastiere…)",
+ "Zone copiée : glissez la copie où il faut (sur un défaut, par exemple). « Fusionner » la fixe.": "Zona copiata: trascinate la copia dove serve (su un difetto, per esempio). «Unire» la fissa."
 }

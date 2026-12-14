@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.129 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.130 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.130 (opacite des objets, tampon de duplication, instruments separes)
+
+- Atelier image, onglet « Objets » : « Opacite de l'objet choisi » (superposer sans ecraser) ; l'opacite fait partie des etapes.
+- « Dupliquer la zone (tampon) » : la zone choisie est copiee en objet, a glisser sur un defaut ou ailleurs ; l'image ne change pas tant qu'on n'a pas fusionne.
+- Separer voix, musique et bruits : case « Separer aussi les instruments : batterie, basse, autres » ; chaque piste s'ecoute et se pose a part.
 
 ### 1.4.129 (reglages de base d'une image, spectre et nettoyage du son, eclate en couches)
 

@@ -12588,5 +12588,13 @@
  "✕ L'image a déjà cette largeur : changez d'abord le nombre.": "✕ The image already has this width: change the number first.",
  "✕ L'image est déjà à ce format.": "✕ The image is already in this format.",
  "✕ La zone est trop petite pour recadrer.": "✕ The zone is too small to crop.",
- "✕ Le FFmpeg de ce poste ne sait pas atténuer une fréquence.": "✕ The FFmpeg on this computer cannot attenuate a frequency."
+ "✕ Le FFmpeg de ce poste ne sait pas atténuer une fréquence.": "✕ The FFmpeg on this computer cannot attenuate a frequency.",
+ "A 100 %, l'objet cache ce qui est dessous ; moins, il le laisse voir (superposer sans écraser)": "At 100%, the object hides what is underneath; lower, it lets it show (overlay without overwriting)",
+ "Autres instruments": "Other instruments",
+ "Dupliquer la zone (tampon)": "Duplicate the zone (stamp)",
+ "La zone choisie est copiée en objet, l'image ne change pas : glissez la copie sur un défaut pour le cacher, ou ailleurs pour répéter un motif ; « Opacité » la fond dans l'image": "The chosen zone is copied as an object, the image does not change: drag the copy onto a flaw to hide it, or elsewhere to repeat a pattern; “Opacity” blends it into the image",
+ "Opacité de l'objet choisi": "Opacity of the chosen object",
+ "Pour remonter ou baisser un instrument, ou faire une version sans batterie. Ensemble, ces trois pistes font la musique : « Musique » est alors décochée pour ne pas l'avoir deux fois. A cocher avant « Séparer »": "To raise or lower an instrument, or make a version without drums. Together, these three tracks make the music: “Music” is then unchecked so as not to have it twice. Check before “Separate”",
+ "Séparer aussi les instruments : batterie, basse, autres (guitares, claviers…)": "Also separate the instruments: drums, bass, others (guitars, keyboards…)",
+ "Zone copiée : glissez la copie où il faut (sur un défaut, par exemple). « Fusionner » la fixe.": "Zone copied: drag the copy where needed (onto a flaw, for example). “Merge” fixes it."
 }

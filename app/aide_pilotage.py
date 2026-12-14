@@ -61,7 +61,8 @@ FENETRES (noms exacts de leurs éléments ; ouvre-les par les chemins du manuel)
   « ↺ Quart de tour », « ↻ Quart de tour », « Redresser » ; champ du texte puis « Poser ce texte sur l'image » ; « Enregistrer
   sous (JPEG, PNG, WebP, PDF)… ». Onglet « Effacer » : liste « Retouches toutes prêtes… » (ciel, colorisation, vieille photo,
   portrait, esquisse, vue éclatée) puis « Retoucher en cloud » (PAYANT). Onglet « Objets » : « Couches », « Découper en
-  couches », curseur « Ecart », « Vidéo de l'éclaté (les couches s'écartent)… » (gratuits). En bas : « ⇋ Retourner l'image
+  couches », curseur « Ecart », « Vidéo de l'éclaté (les couches s'écartent)… » (gratuits) ;
+  « Dupliquer la zone (tampon) », curseur « Opacité de l'objet choisi ». En bas : « ⇋ Retourner l'image
   (miroir) », « Avant / après », « Garder cette image ».
 - Atelier son (clic droit sur un son › « Modifier le son (Atelier son)… ») : groupes « Effets » et « Nettoyer » (une liste, un curseur « Force »,
   « Appliquer ») ; dans « Nettoyer » : bruit par IA, voix plus claire, réverbération, bourdonnement, « Atténuer une fréquence

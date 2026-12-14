@@ -12579,5 +12579,13 @@
  "✕ L'image a déjà cette largeur : changez d'abord le nombre.": "✕ Das Bild hat bereits diese Breite: Ändern Sie zuerst die Zahl.",
  "✕ L'image est déjà à ce format.": "✕ Das Bild hat bereits dieses Format.",
  "✕ La zone est trop petite pour recadrer.": "✕ Die Zone ist zu klein zum Zuschneiden.",
- "✕ Le FFmpeg de ce poste ne sait pas atténuer une fréquence.": "✕ Das FFmpeg dieses Rechners kann keine Frequenz abschwächen."
+ "✕ Le FFmpeg de ce poste ne sait pas atténuer une fréquence.": "✕ Das FFmpeg dieses Rechners kann keine Frequenz abschwächen.",
+ "A 100 %, l'objet cache ce qui est dessous ; moins, il le laisse voir (superposer sans écraser)": "Bei 100 % verdeckt das Objekt, was darunter liegt; weniger lässt es durchscheinen (überlagern ohne zu überschreiben)",
+ "Autres instruments": "Andere Instrumente",
+ "Dupliquer la zone (tampon)": "Zone duplizieren (Stempel)",
+ "La zone choisie est copiée en objet, l'image ne change pas : glissez la copie sur un défaut pour le cacher, ou ailleurs pour répéter un motif ; « Opacité » la fond dans l'image": "Die gewählte Zone wird als Objekt kopiert, das Bild ändert sich nicht: Ziehen Sie die Kopie auf einen Fehler, um ihn zu verdecken, oder woandershin, um ein Muster zu wiederholen; „Deckkraft“ lässt sie ins Bild übergehen",
+ "Opacité de l'objet choisi": "Deckkraft des gewählten Objekts",
+ "Pour remonter ou baisser un instrument, ou faire une version sans batterie. Ensemble, ces trois pistes font la musique : « Musique » est alors décochée pour ne pas l'avoir deux fois. A cocher avant « Séparer »": "Um ein Instrument lauter oder leiser zu machen oder eine Version ohne Schlagzeug zu erstellen. Zusammen ergeben diese drei Spuren die Musik: „Musik“ wird dann abgewählt, um sie nicht doppelt zu haben. Vor „Trennen“ ankreuzen",
+ "Séparer aussi les instruments : batterie, basse, autres (guitares, claviers…)": "Auch die Instrumente trennen: Schlagzeug, Bass, andere (Gitarren, Keyboards…)",
+ "Zone copiée : glissez la copie où il faut (sur un défaut, par exemple). « Fusionner » la fixe.": "Zone kopiert: Ziehen Sie die Kopie an die gewünschte Stelle (zum Beispiel auf einen Fehler). „Verschmelzen“ fixiert sie."
 }

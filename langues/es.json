@@ -12579,5 +12579,13 @@
  "✕ L'image a déjà cette largeur : changez d'abord le nombre.": "✕ La imagen ya tiene esta anchura: cambie primero el número.",
  "✕ L'image est déjà à ce format.": "✕ La imagen ya está en este formato.",
  "✕ La zone est trop petite pour recadrer.": "✕ La zona es demasiado pequeña para recortar.",
- "✕ Le FFmpeg de ce poste ne sait pas atténuer une fréquence.": "✕ El FFmpeg de este equipo no sabe atenuar una frecuencia."
+ "✕ Le FFmpeg de ce poste ne sait pas atténuer une fréquence.": "✕ El FFmpeg de este equipo no sabe atenuar una frecuencia.",
+ "A 100 %, l'objet cache ce qui est dessous ; moins, il le laisse voir (superposer sans écraser)": "Al 100 %, el objeto oculta lo que hay debajo; menos, lo deja ver (superponer sin aplastar)",
+ "Autres instruments": "Otros instrumentos",
+ "Dupliquer la zone (tampon)": "Duplicar la zona (tampón)",
+ "La zone choisie est copiée en objet, l'image ne change pas : glissez la copie sur un défaut pour le cacher, ou ailleurs pour répéter un motif ; « Opacité » la fond dans l'image": "La zona elegida se copia como objeto, la imagen no cambia: arrastre la copia sobre un defecto para ocultarlo, o a otro sitio para repetir un motivo; «Opacidad» la funde en la imagen",
+ "Opacité de l'objet choisi": "Opacidad del objeto elegido",
+ "Pour remonter ou baisser un instrument, ou faire une version sans batterie. Ensemble, ces trois pistes font la musique : « Musique » est alors décochée pour ne pas l'avoir deux fois. A cocher avant « Séparer »": "Para subir o bajar un instrumento, o hacer una versión sin batería. Juntas, estas tres pistas forman la música: «Música» se desmarca entonces para no tenerla dos veces. Marcar antes de «Separar»",
+ "Séparer aussi les instruments : batterie, basse, autres (guitares, claviers…)": "Separar también los instrumentos: batería, bajo, otros (guitarras, teclados…)",
+ "Zone copiée : glissez la copie où il faut (sur un défaut, par exemple). « Fusionner » la fixe.": "Zona copiada: arrastre la copia adonde haga falta (sobre un defecto, por ejemplo). «Fusionar» la fija."
 }

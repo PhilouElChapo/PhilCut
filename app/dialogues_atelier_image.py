@@ -54,6 +54,7 @@ class Calque(QGraphicsPixmapItem):
         super().__init__(_qpix(img))
         self.img, self.chemin, self.dlg = img, chemin, dlg
         self.k, self.rot, self.lacet, self.tangage, self.miroir = 1.0, 0.0, 0.0, 0.0, False
+        self.opacite = 1.0                                   # 1.4.130 : opacité du calque (0 à 1)
         self.setFlags(QGraphicsItem.ItemIsMovable | QGraphicsItem.ItemIsSelectable | QGraphicsItem.ItemSendsGeometryChanges)
         self.setTransformationMode(Qt.SmoothTransformation)
         self.setCursor(Qt.OpenHandCursor)
@@ -69,6 +70,7 @@ class Calque(QGraphicsPixmapItem):
         t.scale(-self.k if self.miroir else self.k, self.k)
         t.translate(-w / 2, -h / 2)
         self.setTransform(t)
+        self.setOpacity(self.opacite)
         if self.dlg is not None:
             self.dlg.maj_poignees()
 
@@ -105,6 +107,9 @@ class Calque(QGraphicsPixmapItem):
         if self.miroir:
             src = src[:, ::-1].copy()
             q = [q[1], q[0], q[3], q[2]]
+        if self.opacite < 0.995:                             # 1.4.130 : l'objet se fond dans l'image
+            src = src.copy()
+            src[:, :, 3] = (src[:, :, 3].astype("float32") * max(0.0, self.opacite)).astype("uint8")
         return src, q
 
 
@@ -655,6 +660,20 @@ class DialogueAtelierImage(QDialog):
         b_det.clicked.connect(self.detacher)
         ha.addWidget(b_det)
         va.addLayout(ha)
+        b_dup = QPushButton(_("Dupliquer la zone (tampon)"))            # 1.4.130 : le tampon de duplication, en objet
+        b_dup.setToolTip(_("La zone choisie est copiée en objet, l'image ne change pas : glissez la copie sur un défaut pour le "
+                           "cacher, ou ailleurs pour répéter un motif ; « Opacité » la fond dans l'image"))
+        b_dup.clicked.connect(self.dupliquer_zone)
+        va.addWidget(b_dup)
+        ho = QHBoxLayout()
+        ho.addWidget(QLabel(_("Opacité de l'objet choisi")))
+        self.s_opacite = QSlider(Qt.Horizontal)
+        self.s_opacite.setRange(5, 100)
+        self.s_opacite.setValue(100)
+        self.s_opacite.setToolTip(_("A 100 %, l'objet cache ce qui est dessous ; moins, il le laisse voir (superposer sans écraser)"))
+        self.s_opacite.valueChanged.connect(self.regler_opacite)
+        ho.addWidget(self.s_opacite, 1)
+        va.addLayout(ho)
         # 1.4.102 (Philippe, 11/12 22h11 : l'objet de départ « aurait dû être effacé alors que c'est comme flouté » ; « objet
         # effacé par IA pour reconstituer […] est le mieux ») : le trou laissé par l'objet détaché, refait par l'IA cloud
         self.b_reconstituer = QPushButton(_("Reconstituer le fond derrière l'objet (IA cloud, environ {p} $)",
@@ -972,7 +991,7 @@ class DialogueAtelierImage(QDialog):
             {"img": c.img, "chemin": c.chemin, "pos": (c.pos().x(), c.pos().y()), "k": c.k, "rot": c.rot, "lacet": c.lacet,
              "tangage": c.tangage, "miroir": c.miroir, "glb": getattr(c, "glb", None), "obj3d": getattr(c, "obj3d", None),
              "angles3d": getattr(c, "angles3d", None), "repos": getattr(c, "repos", None),
-             "rang": getattr(c, "rang", None)} for c in self.calques]}
+             "rang": getattr(c, "rang", None), "opacite": c.opacite} for c in self.calques]}
 
     def _remettre(self, e):
         avant = self.img.shape[:2]
@@ -986,6 +1005,7 @@ class DialogueAtelierImage(QDialog):
             c.k, c.rot, c.lacet, c.tangage, c.miroir = d["k"], d["rot"], d["lacet"], d["tangage"], d["miroir"]
             c.glb, c.obj3d, c.angles3d = d["glb"], d["obj3d"], d["angles3d"]
             c.repos, c.rang = d.get("repos"), d.get("rang")
+            c.opacite = d.get("opacite", 1.0)
             c.appliquer()
             c.setPos(*d["pos"])
             c.setZValue(10)
@@ -1470,6 +1490,27 @@ class DialogueAtelierImage(QDialog):
                             "est rempli sur ce poste (flou) : « Reconstituer le fond derrière l'objet » le fait redessiner "
                             "proprement par l'IA cloud."))
 
+    def dupliquer_zone(self):
+        """1.4.130 : la zone copiée en objet (l'image ne change pas), comme un tampon de duplication qu'on pose où l'on veut."""
+        m = self._masque()
+        if m is None:
+            return
+        _fond, obj, (x0, y0) = AI.detacher(self.img, m, self.params, remplir=False)
+        self.memoriser()
+        h, w = obj.shape[:2]
+        H, L = self.img.shape[:2]
+        dx = w * 0.6 if x0 + w * 1.6 < L else -w * 0.6
+        self._nouveau_calque(obj, "", (x0 + w / 2 + dx, y0 + h / 2), 1.0)
+        self.toile.vider_masque()
+        self.etat.setText(_("Zone copiée : glissez la copie où il faut (sur un défaut, par exemple). « Fusionner » la fixe."))
+
+    def regler_opacite(self, v):
+        c = self._calque(dire=False)
+        if c is None:
+            return
+        c.opacite = max(0.05, min(1.0, v / 100.0))
+        c.appliquer()
+
     def reconstituer_fond(self):
         """1.4.102 : le trou de l'objet détaché redessiné par l'IA cloud (le décor qu'il cachait), hors zone intact."""
         if self._trou is None or not self._confirmer(1, _("Reconstituer le fond derrière l'objet")):
@@ -1524,7 +1565,7 @@ class DialogueAtelierImage(QDialog):
     def selection_changee(self):
         c = self._calque(dire=False)
         if c is not None:
-            for sl, val in ((self.s_lacet, c.lacet), (self.s_tangage, c.tangage)):
+            for sl, val in ((self.s_lacet, c.lacet), (self.s_tangage, c.tangage), (self.s_opacite, c.opacite * 100)):
                 sl.blockSignals(True)
                 sl.setValue(int(val))
                 sl.blockSignals(False)

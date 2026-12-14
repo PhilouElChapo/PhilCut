@@ -10,7 +10,8 @@ from .langue import _
 from .taches import Tache
 
 
-NOMS = {"voix": _("Voix"), "musique": _("Musique"), "bruits": _("Bruits (fond continu)")}
+NOMS = {"voix": _("Voix"), "musique": _("Musique"), "bruits": _("Bruits (fond continu)"),
+        "batterie": _("Batterie"), "basse": _("Basse"), "autres": _("Autres instruments")}        # 1.4.130
 
 
 class DialogueSeparation(QDialog):
@@ -47,13 +48,20 @@ class DialogueSeparation(QDialog):
         v.addLayout(hp)
         self.cases = {}
         hc = QHBoxLayout()
-        for k in S.PISTES:
+        for k in S.PISTES + S.INSTRUMENTS:
             c = QCheckBox(NOMS[k])
-            c.setChecked(True)
+            c.setChecked(k in S.PISTES)
+            c.setVisible(k in S.PISTES)
             self.cases[k] = c
             hc.addWidget(c)
         hc.addStretch(1)
         v.addLayout(hc)
+        self.instruments = QCheckBox(_("Séparer aussi les instruments : batterie, basse, autres (guitares, claviers…)"))
+        self.instruments.setToolTip(_("Pour remonter ou baisser un instrument, ou faire une version sans batterie. Ensemble, ces "
+                                      "trois pistes font la musique : « Musique » est alors décochée pour ne pas l'avoir deux "
+                                      "fois. A cocher avant « Séparer »"))
+        self.instruments.toggled.connect(self._instruments_change)
+        v.addWidget(self.instruments)
         self.muet = QCheckBox(_("Couper le son d'origine du plan (les pistes séparées le remplacent)"))
         self.muet.setChecked(True)
         self.muet.setVisible(clip is not None)
@@ -69,9 +77,10 @@ class DialogueSeparation(QDialog):
         v.addWidget(self.etat)
         self.ecoutes = {}
         he = QHBoxLayout()
-        for k in S.PISTES:
+        for k in S.PISTES + S.INSTRUMENTS:
             b = QPushButton("▶ " + NOMS[k])
             b.setEnabled(False)
+            b.setVisible(k in S.PISTES)
             b.clicked.connect(lambda _c=False, k_=k: self._ecouter(k_))
             self.ecoutes[k] = b
             he.addWidget(b)
@@ -120,16 +129,26 @@ class DialogueSeparation(QDialog):
             return m.get("chemin", ""), float(self.clip["src_debut"]), float(self.clip["src_fin"]) - float(self.clip["src_debut"])
         return self.fichier, 0.0, None
 
+    def _instruments_change(self, on):
+        """1.4.130 : les trois instruments apparaissent ; « Musique » (leur somme) se décoche pour ne pas doubler."""
+        for k in S.INSTRUMENTS:
+            self.cases[k].setVisible(on)
+            self.cases[k].setChecked(on)
+            self.ecoutes[k].setVisible(on)
+        self.cases["musique"].setChecked(not on)
+
     def separer(self):
         if self._en_calcul():
             return
         src, debut, duree = self._source()
         params = self.ed.params
+        instruments = self.instruments.isChecked()
         self.b_separer.setEnabled(False)
         self.barre.show()
         self.barre.setValue(0)
         self.tache = Tache(lambda t: S.separer(src, S.dossier_sorties(), debut, duree, params,
-                                               progression=lambda f, txt="": t.avancer(f, txt), arret=lambda: t.arret),
+                                               progression=lambda f, txt="": t.avancer(f, txt), arret=lambda: t.arret,
+                                               instruments=instruments),
                            _("Séparation voix, musique et bruits"))
         self.tache.lier(self)
         self.tache.progression.connect(lambda f, txt: (self.barre.setValue(int(f * 1000)), self.etat.setText(txt)), Qt.QueuedConnection)
@@ -172,7 +191,7 @@ class DialogueSeparation(QDialog):
 
     # ------------------------------------------------------------------ pose
     def gardees(self):
-        return [k for k in S.PISTES if self.cases[k].isChecked() and (self.resultat or {}).get(k)]
+        return [k for k in S.PISTES + S.INSTRUMENTS if self.cases[k].isChecked() and (self.resultat or {}).get(k)]
 
     def poser(self):
         if not self.resultat:
@@ -228,7 +247,7 @@ def poser_pistes(projet, clip, medias, couper_origine=True):
     a = float(clip["debut"])
     b = a + (float(clip["src_fin"]) - float(clip["src_debut"])) / v
     poses = []
-    for k in ("voix", "musique", "bruits"):
+    for k in ("voix", "musique", "bruits", "batterie", "basse", "autres"):
         m = medias.get(k)
         if not m:
             continue
