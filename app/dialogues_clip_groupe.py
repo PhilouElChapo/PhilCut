@@ -223,12 +223,14 @@ class DialogueClipGroupe(QDialog):
         for mo in sorted(GV.disponibles(self.params), key=lambda x: CG._net(x["nom"])):
             self.moteur.addItem(mo["nom"], mo["id"])
         self.moteur.currentIndexChanged.connect(self._maj)
+        self.moteur.currentIndexChanged.connect(lambda _i: self._maj_credits())
         h.addWidget(self.moteur, 1)
         l4.addLayout(h)
         self.images = QCheckBox(_("Mêmes visages dans tous les plans : portraits et images de départ par Gemini (conseillé)"))
         self.images.setChecked(bool(self.params.get("clef_gemini")))
         self.images.setEnabled(bool(self.params.get("clef_gemini")))
         self.images.toggled.connect(self._maj)
+        self.images.toggled.connect(lambda _v: self._maj_credits())
         l4.addWidget(self.images)
         # 1.3.12 (Philippe, 27/11) : ses propres musiciens sont permis s'ils sont d'accord ; jamais une célébrité
         self.accord = QCheckBox(_("Musiciens inventés, ou réels et d'accord pour être animés (moi, mon groupe) ; jamais une "
@@ -255,6 +257,7 @@ class DialogueClipGroupe(QDialog):
         racine.addWidget(self.etat)
         from .credit_ia import LignesCredit           # 0.9.95
         self.credits = LignesCredit(self.ed.params, ["google", "fal"], self).surveiller(self.etat)
+        self._maj_credits()
         racine.addWidget(self.credits)
         # 1.4.124 (Philippe, 13/12 21h34 : arrêt après chaque plan ; raccords « selon le cas ») : plan par plan
         self.pas = QCheckBox(_("Plan par plan : je regarde et je garde chaque plan avant le suivant (conseillé)"))
@@ -364,6 +367,25 @@ class DialogueClipGroupe(QDialog):
             c.addItem(_("Gemini (cloud)"), "gemini")
         c.addItem(_("IA locale (sur ce poste, gratuit)"), "locale")
         return c
+
+    def _fournisseur_moteur(self):
+        from . import generateurs_video as GV
+        mid = self.moteur.currentData()
+        return next((m["fournisseur"] for m in GV.modeles(self.params, en_ligne=False) if m["id"] == mid), None)
+
+    def _maj_credits(self):
+        """1.4.138 : les lignes de crédit suivent les choix : Gemini pour les images de départ, le service du moteur vidéo
+        (Grok, Kling, Omni…), fal.ai si les lèvres y sont refaites."""
+        if not hasattr(self, "credits"):
+            return
+        from . import clip_groupe as CG
+        f = ["google" if self.images.isChecked() else None, self._fournisseur_moteur()]
+        try:
+            if CG.ou_levres(self.params) == "cloud":
+                f.append("fal")
+        except Exception:      # noqa: BLE001
+            pass
+        self.credits.regler(f)
 
     def _maj(self, *_a):
         pret = self.clip is not None

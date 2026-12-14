@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.137 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.138 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.138 (credit : les IA vraiment utilisees)
+
+- Clip d'apres une chanson et narration : les lignes de credit suivent le moteur video choisi (Grok, Kling, Omni…) et les cases cochees ; Grok (xAI) apparait quand il fabrique les plans.
 
 ### 1.4.137 (essai d'une voix : on voit ou il en est)
 

@@ -160,6 +160,7 @@ class DialogueNarration(QDialog):
         for mo in sorted(GV.disponibles(self.params), key=lambda x: NA._net(x["nom"])):
             self.moteur.addItem(mo["nom"], mo["id"])
         self.moteur.currentIndexChanged.connect(self._maj)
+        self.moteur.currentIndexChanged.connect(lambda _i: self._maj_credits())
         h.addWidget(self.moteur, 1)
         l4.addLayout(h)
         self.cout = QLabel("")
@@ -181,6 +182,7 @@ class DialogueNarration(QDialog):
         racine.addWidget(self.etat)
         from .credit_ia import LignesCredit           # 0.9.95
         self.credits = LignesCredit(self.ed.params, ["google", "fal"], self).surveiller(self.etat)
+        self._maj_credits()
         racine.addWidget(self.credits)
         hb = QHBoxLayout()
         self.b_fabriquer = QPushButton(_("Fabriquer les plans"))
@@ -245,6 +247,17 @@ class DialogueNarration(QDialog):
 
     def _en_calcul(self):
         return self.tache is not None and self.tache.isRunning()
+
+    def _maj_credits(self):
+        """1.4.138 : Gemini (images) et le service du moteur vidéo choisi (Grok, Kling, Omni…), plus fal.ai pour les lèvres."""
+        if not hasattr(self, "credits"):
+            return
+        from . import generateurs_video as GV, levres as LV
+        mid = self.moteur.currentData()
+        f = ["google", next((m["fournisseur"] for m in GV.modeles(self.params, en_ligne=False) if m["id"] == mid), None)]
+        if LV.clef(self.params):
+            f.append("fal")
+        self.credits.regler(f)
 
     def _maj(self, *_a):
         from .projet import fin_clip

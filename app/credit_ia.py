@@ -195,11 +195,29 @@ class LignesCredit(QWidget):
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(2)
+        self.params = params
+        self._v = v
         self.lignes = {}
         for f in fournisseurs:
             ligne = LigneCredit(params, f, self, compact=True)
             self.lignes[f] = ligne
             v.addWidget(ligne)
+
+    def regler(self, fournisseurs):
+        """1.4.138 (Philippe, 14/12 23h15 : « moteur vidéo Grok, donc tu devrais montrer Grok ») : seulement les services que
+        les choix de la fenêtre utilisent ; une ligne manquante est créée, les autres sont cachées (gardées pour plus tard)."""
+        voulus = [f for f in dict.fromkeys(fournisseurs) if f]
+        for f in voulus:
+            if f not in self.lignes:
+                ligne = LigneCredit(self.params, f, self, compact=True)
+                self.lignes[f] = ligne
+                self._v.addWidget(ligne)
+        for f, ligne in self.lignes.items():
+            ligne.setVisible(f in voulus)
+        return self
+
+    def visibles(self):
+        return [f for f, l in self.lignes.items() if not l.isHidden()]
 
     def signaler(self, texte):
         f = fournisseur_epuise(texte)
