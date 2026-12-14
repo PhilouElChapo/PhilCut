@@ -959,6 +959,10 @@ class DialogueClipGroupe(QDialog):
         if not self.clip or not 0 <= r < len(self.clip["plans"]):
             return
         f = CG.fichier_du_plan(self.clip, r)
+        try:                                            # 1.4.139 : le plan avec son passage de la chanson (lèvres)
+            f = CG.apercu_avec_chanson(self.clip, r) or f
+        except Exception:      # noqa: BLE001 : sans FFmpeg, le plan seul
+            pass
         if f and os.path.exists(f):
             self.apercu.show()
             self.apercu.charger(f, video=True)

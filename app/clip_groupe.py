@@ -646,6 +646,27 @@ def fichier_du_plan(clip, i):
     return p.get("fichier")
 
 
+def apercu_avec_chanson(clip, i):
+    """1.4.139 (Philippe, 14/12 23h18 : « quand tu fais écouter le morceau de la vidéo, mettre la musique jouée en même temps
+    pour bien voir les lèvres ») : la vidéo du plan (avec ses lèvres refaites s'il y en a) sur le passage de la chanson qui lui
+    revient. Copie à côté du clip, refaite seulement si le plan change ; None si le plan n'a pas encore de vidéo."""
+    from . import moteur
+    p = clip["plans"][i]
+    src = clip["plans"][p["reprend"]] if p.get("reprend") is not None else p
+    v = src.get("levres") if src.get("levres") and os.path.exists(src["levres"]) else src.get("fichier")
+    chanson = clip.get("chemin")
+    if not v or not os.path.exists(v):
+        return None
+    if not chanson or not os.path.exists(chanson):
+        return v
+    d = max(0.1, float(p["fin"]) - float(p["debut"]))
+    sortie = os.path.join(dossier(clip), f"apercu_plan{i + 1:02d}_{int(os.path.getmtime(v))}_{int(p['debut'] * 1000)}.mp4")
+    if not os.path.exists(sortie):
+        moteur.lancer(["-y", "-v", "error", "-i", v, "-ss", f"{float(p['debut']):.3f}", "-t", f"{d:.3f}", "-i", chanson,
+                       "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", sortie])
+    return sortie
+
+
 # ------------------------------------------------------------------ montage
 def piste_libre(projet, debut, fin):
     """Piste vidéo sans rien entre debut et fin (la Vidéo 1 si elle est vide là ; sinon une piste au-dessus)."""

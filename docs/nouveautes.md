@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.138 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.139 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.139 (clip : chaque plan regarde avec sa chanson)
+
+- Clip d'apres une chanson : un clic sur un plan le montre avec son passage de la chanson (et ses levres refaites s'il y en a), pour juger la bouche en meme temps que le chant.
 
 ### 1.4.138 (credit : les IA vraiment utilisees)
 
