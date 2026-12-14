@@ -7022,7 +7022,7 @@
  "Une phrase avec ma voix sur ce plan…": "Una frase con la mia voce su questa inquadratura…",
  "« Et maintenant, passons à autre chose… » : dite avec la voix du premier plan, posée au début du plan de liaison": "«E adesso passiamo ad altro…»: detta con la voce della prima inquadratura, inserita all'inizio dell'inquadratura di raccordo",
  "Continuer avec ma voix": "Continuare con la mia voce",
- "PhilCut fait dire une phrase avec la voix d'un extrait de 5 à 15 secondes : pratique pour continuer un commentaire (« Et maintenant, passons à autre chose… ») sans tout réenregistrer. Tout se fait sur ce poste.": "PhilCut fa dire una frase con la voce di un estratto da 5 a 15 secondi: comodo per continuare un commento («E adesso passiamo ad altro…») senza registrare tutto di nuovo. Tutto avviene su questo computer.",
+ "PhilCut fait dire une phrase avec la voix d'un extrait de 5 à 30 secondes : pratique pour continuer un commentaire (« Et maintenant, passons à autre chose… ») sans tout réenregistrer. Tout se fait sur ce poste.": "PhilCut fa dire una frase con la voce di un estratto da 5 a 30 secondi: comodo per continuare un commento («E adesso passiamo ad altro…») senza registrare tutto di nuovo. Tutto avviene su questo computer.",
  "Début de l'extrait": "Inizio dell'estratto",
  "Durée de l'extrait": "Durata dell'estratto",
  "▶ Ecouter l'extrait": "▶ Ascoltare l'estratto",
@@ -7057,7 +7057,7 @@
  "Continuer avec ma voix…": "Continuare con la mia voce…",
  "Une nouvelle phrase dite avec votre voix (ou celle d'une personne d'accord), à partir d'un extrait du film": "Una nuova frase detta con la vostra voce (o quella di una persona d'accordo), a partire da un estratto del film",
  "Une nouvelle phrase dite avec la voix d'un plan du film (la vôtre, ou celle d'une personne d'accord) : pour continuer un commentaire sans tout réenregistrer. Sur ce poste, gratuit.": "Una nuova frase detta con la voce di un'inquadratura del film (la vostra, o quella di una persona d'accordo): per continuare un commento senza registrare tutto di nuovo. Su questo computer, gratis.",
- "PhilCut fait dire une nouvelle phrase avec la voix d'un extrait de 5 à 15 secondes du film : votre voix, ou celle d'une personne qui vous a donné son accord (case à cocher), jamais une personne connue. Tout se fait sur ce poste, gratuitement (modèle d'environ 1,6 Go à installer une fois).": "PhilCut fa dire una nuova frase con la voce di un estratto da 5 a 15 secondi del film: la vostra voce, o quella di una persona che vi ha dato il suo consenso (casella), mai una persona famosa. Tutto avviene su questo computer, gratuitamente (un modello di circa 1,6 GB da installare una volta).",
+ "PhilCut fait dire une nouvelle phrase avec la voix d'un extrait de 5 à 30 secondes du film : votre voix, ou celle d'une personne qui vous a donné son accord (case à cocher), jamais une personne connue. Tout se fait sur ce poste, gratuitement (modèle d'environ 1,6 Go à installer une fois).": "PhilCut fa dire una nuova frase con la voce di un estratto da 5 a 30 secondi del film: la vostra voce, o quella di una persona che vi ha dato il suo consenso (casella), mai una persona famosa. Tutto avviene su questo computer, gratuitamente (un modello di circa 1,6 GB da installare una volta).",
  "Placez la ligne rouge là où le commentaire doit reprendre (juste après la voix à continuer).": "Mettete la linea rossa dove il commento deve riprendere (subito dopo la voce da continuare).",
  "Clic droit sur le plan qui porte la voix › « Continuer avec cette voix… » (ou Montage › Son › « Continuer avec ma voix… »).": "Clic destro sull'inquadratura con la voce › «Continuare con questa voce…» (o Montaggio › Audio › «Continuare con la mia voce…»).",
  "Ecoutez l'extrait proposé (les dernières secondes de voix avant la ligne rouge) ; déplacez-le si besoin. Musique derrière ? Cochez « Isoler d'abord la voix ».": "Ascoltate l'estratto proposto (gli ultimi secondi di voce prima della linea rossa); spostatelo se serve. Musica dietro? Spuntate «Isolare prima la voce».",
@@ -12796,5 +12796,11 @@
  "{n} (lèvres)": "{n} (labbra)",
  "chanté {p} %": "cantato {p} %",
  "Lèvres calées sur la voix. Le pourcentage est la part du plan où l'on entend chanter : en dessous de 60 %, la bouche bougerait sur un silence (déconseillé ; sous 30 %, les lèvres ne sont pas refaites).": "Labbra sincronizzate sulla voce. La percentuale è la parte dell'inquadratura in cui si sente cantare: sotto il 60 %, la bocca si muoverebbe su un silenzio (sconsigliato; sotto il 30 %, le labbra non vengono rifatte).",
- "Plan {n} : on ne chante presque pas ici, lèvres non refaites": "Inquadratura {n}: qui non si canta quasi, labbra non rifatte"
+ "Plan {n} : on ne chante presque pas ici, lèvres non refaites": "Inquadratura {n}: qui non si canta quasi, labbra non rifatte",
+ "Le plus récent de Sync : gère mieux un visage de profil ou caché par une main ou un micro. 8 $ la minute.": "Il più recente di Sync: gestisce meglio un volto di profilo o coperto da una mano o da un microfono. 8 $ al minuto.",
+ "Quel moteur ? Les plus fins rendent mieux la bouche et les dents, mais coûtent plus. Le choix est gardé pour tout le clip.": "Quale motore? I più fini rendono meglio bocca e denti, ma costano di più. La scelta vale per tutto il clip.",
+ "Refaire les lèvres du plan {i} avec {m} : environ {p} $, facturés sur votre compte fal.ai. Continuer ?": "Rifare le labbra dell'inquadratura {i} con {m}: circa {p} $, addebitati sul suo conto fal.ai. Continuare?",
+ "Refait la bouche avec plus de finesse (dents, détails du visage) : 5 $ la minute.": "Rifà la bocca con più finezza (denti, dettagli del volto): 5 $ al minuto.",
+ "Si le résultat ne va pas : choix du moteur dans le cloud (LatentSync, lipsync-2, lipsync-2-pro, sync-3), prix affiché avant": "Se il risultato non va: scelta del motore nel cloud (LatentSync, lipsync-2, lipsync-2-pro, sync-3), prezzo mostrato prima",
+ "{n} : environ {p} $ — {e}": "{n}: circa {p} $ — {e}"
 }

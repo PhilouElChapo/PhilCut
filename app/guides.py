@@ -523,7 +523,7 @@ def _guides_integres():
         {"id": "suite_voix", "etat": "ok",
          "titre": _("Continuer un commentaire avec la même voix"),
          "mots": "voix commentaire continuer suite clone ma voix narration phrase dire",
-         "intro": _("PhilCut fait dire une nouvelle phrase avec la voix d'un extrait de 5 à 15 secondes du film : votre voix, ou "
+         "intro": _("PhilCut fait dire une nouvelle phrase avec la voix d'un extrait de 5 à 30 secondes du film : votre voix, ou "
                     "celle d'une personne qui vous a donné son accord (case à cocher), jamais une personne connue. Tout se fait sur "
                     "ce poste, gratuitement (modèle d'environ 1,6 Go à installer une fois)."),
          "etapes": [

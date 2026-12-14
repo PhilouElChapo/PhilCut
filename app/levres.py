@@ -20,6 +20,14 @@ MOTEURS = {
                    "explication": _("Refait seulement la bouche du plan. Le moins cher : 0,20 $ jusqu'à 40 s.")},
     "lipsync2": {"nom": "Sync lipsync-2 (fal.ai)", "genre": "video", "modele": _CI.SERVICES["levres_lipsync2"]["point"], "prix_s": 0.05, "max_s": 300.0,
                  "explication": _("Refait seulement la bouche du plan. Le plus précis : 3 $ la minute.")},
+    # 1.4.142 : « suit le chant mais rend mal » : deux moteurs plus fins (dents, détails du visage), plus chers
+    "lipsync2pro": {"nom": "Sync lipsync-2-pro (fal.ai)", "genre": "video", "modele": _CI.SERVICES["levres_lipsync2pro"]["point"],
+                    "prix_s": 0.0834, "max_s": 300.0,
+                    "explication": _("Refait la bouche avec plus de finesse (dents, détails du visage) : 5 $ la minute.")},
+    "sync3": {"nom": "Sync sync-3 (fal.ai)", "genre": "video", "modele": _CI.SERVICES["levres_sync3"]["point"], "prix_s": 0.1334,
+              "max_s": 300.0,
+              "explication": _("Le plus récent de Sync : gère mieux un visage de profil ou caché par une main ou un micro. "
+                               "8 $ la minute.")},
     # 0.9.92 : sur ce poste, gratuit (LatentSync 1.5 dans un Python portable, carte NVIDIA de 8 Go)
     "latentsync_local": {"nom": "LatentSync 1.5 sur ce poste (gratuit)", "genre": "video", "local": True, "prix_s": 0.0,
                          "max_s": 120.0,
@@ -63,6 +71,9 @@ def prix(ident, duree):
     if "prix_fixe" in m:
         return round(m["prix_fixe"] + max(0.0, duree - m["seuil"]) * m["prix_s"], 2)
     return round(duree * m["prix_s"], 2)
+
+
+CLOUD_VIDEO = ("latentsync", "lipsync2", "lipsync2pro", "sync3")      # 1.4.142 : du moins cher au plus fin
 
 
 def clef(params):
@@ -169,7 +180,7 @@ def fabriquer(params, moteur_id, son, sortie, image=None, video=None, consigne="
     else:
         av(0.06, _("Envoi du plan…"))
         corps["video_url"] = GV.televerser(cle, video)
-        if moteur_id == "lipsync2":
+        if moteur_id in ("lipsync2", "lipsync2pro", "sync3"):
             corps["sync_mode"] = "cut_off"
         if moteur_id == "latentsync":
             corps["loop_mode"] = "loop"

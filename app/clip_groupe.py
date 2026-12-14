@@ -562,7 +562,7 @@ def prix_detail(clip, params, avec_images=True):
         if m:
             v += GV.prix(m, d)
         if p.get("chant") and ou_levres(params, p) == "cloud":      # 1.3.12 : sur ce poste, c'est gratuit
-            l += LV.prix("latentsync", d)
+            l += LV.prix(moteur_levres(clip), d)
         if avec_images:
             im += PRIX_GEMINI["image"]
     if avec_images:
@@ -642,7 +642,8 @@ def fabriquer_plan(clip, i, params, avec_images=True, progression=None, arret=la
         av(0.82, _("Plan {n} : on ne chante presque pas ici, lèvres non refaites", n=i + 1))
         ou = ""
     if pl.get("chant") and ou:
-        av(0.82, _("Plan {n} : lèvres sur la voix ({o})", n=i + 1, o=_("sur ce poste") if ou == "local" else "fal.ai"))
+        av(0.82, _("Plan {n} : lèvres sur la voix ({o})", n=i + 1, o=_("sur ce poste") if ou == "local"
+                                                                 else LV.moteur_ia(moteur_levres(clip))["nom"]))
         dv = float((moteur.sonder(sortie) or {}).get("duree") or d)
         video = _extrait(sortie, 0.0, min(d, dv), os.path.join(dossier(clip), f"plan{i + 1:02d}_court.mp4"))
         son = _extrait(clip["analyse"].get("voix") or clip["chemin"], pl["debut"], min(d, dv),
@@ -652,12 +653,19 @@ def fabriquer_plan(clip, i, params, avec_images=True, progression=None, arret=la
         if ou == "local":
             LV.fabriquer_local(params, son, video, lv, progression=lambda f, t="": av(0.82 + 0.16 * f, t), arret=arret)
         else:
-            LV.fabriquer(params, "latentsync", son, lv, video=video, arret=arret)
+            LV.fabriquer(params, moteur_levres(clip), son, lv, video=video, arret=arret)
         pl["levres"] = lv
         pl["fichier"] = lv
     av(1.0, _("Plan {n} prêt", n=i + 1))
     enregistrer(clip)
     return pl["fichier"]
+
+
+def moteur_levres(clip):
+    """1.4.142 : le moteur des lèvres par le cloud choisi pour ce clip (LatentSync par défaut, le moins cher)."""
+    from . import levres as LV
+    m = (clip or {}).get("levres_moteur") or "latentsync"
+    return m if m in LV.CLOUD_VIDEO else "latentsync"
 
 
 def ou_levres(params, pl=None):
@@ -688,11 +696,12 @@ def refaire_levres(clip, i, params, cloud=False, progression=None, arret=lambda:
     son = _extrait(clip["analyse"].get("voix") or clip["chemin"], pl["debut"], min(d, dv),
                    os.path.join(dossier(clip), f"plan{i + 1:02d}_voix.wav"), video=False)
     lv = os.path.join(dossier(clip), f"plan{i + 1:02d}_levres_{int(time.time())}.mp4")
-    av(0.05, _("Plan {n} : lèvres sur la voix ({o})", n=i + 1, o=_("sur ce poste") if ou == "local" else "fal.ai"))
+    av(0.05, _("Plan {n} : lèvres sur la voix ({o})", n=i + 1, o=_("sur ce poste") if ou == "local"
+                                                                 else LV.moteur_ia(moteur_levres(clip))["nom"]))
     if ou == "local":
         LV.fabriquer_local(params, son, video, lv, progression=lambda f, t="": av(0.05 + 0.93 * f, t), arret=arret)
     else:
-        LV.fabriquer(params, "latentsync", son, lv, video=video, arret=arret)
+        LV.fabriquer(params, moteur_levres(clip), son, lv, video=video, arret=arret)
     pl["video_brute"] = brute
     pl["prises_levres"] = [x for x in (pl.get("prises_levres") or []) if os.path.exists(x)] + \
         ([pl["levres"]] if pl.get("levres") and os.path.exists(pl["levres"]) else [])
@@ -776,7 +785,7 @@ def prix_plan(clip, i, params):
     d = int(math.ceil(p["fin"] - p["debut"]))
     v = GV.prix(m, d) if m else 0.0
     if p.get("chant") and ou_levres(params, p) == "cloud":
-        v += LV.prix("latentsync", d)
+        v += LV.prix(moteur_levres(clip), d)
     return round(v, 2)
 
 

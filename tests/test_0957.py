@@ -159,13 +159,13 @@ class TestChaine(unittest.TestCase):
         court, muet, bon = (os.path.join(d, n) for n in ("court.wav", "muet.wav", "bon.wav"))
         moteur.lancer(["-y", "-f", "lavfi", "-i", "sine=f=200:d=2", court])
         moteur.lancer(["-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono", "-t", "6", muet])
-        moteur.lancer(["-y", "-f", "lavfi", "-i", "sine=f=200:d=30", bon])
+        moteur.lancer(["-y", "-f", "lavfi", "-i", "sine=f=200:d=40", bon])
         with self.assertRaises(V.ErreurVoix):
             V.lire_reference(court)
         with self.assertRaises(V.ErreurVoix):
             V.lire_reference(muet)
         a = V.lire_reference(bon, 2.0, 40)
-        self.assertAlmostEqual(a.size / V.TAUX, V.REF_MAX, delta=0.05)              # 15 s au plus
+        self.assertAlmostEqual(a.size / V.TAUX, V.REF_MAX, delta=0.05)              # 30 s au plus (1.4.142)
         clip = {"debut": 10.0, "src_debut": 5.0, "src_fin": 35.0, "vitesse": 1.0}
         self.assertEqual(V.extrait_par_defaut(clip, 30.0), (13.0, 12.0))           # les 12 s avant la ligne rouge
         self.assertEqual(V.extrait_par_defaut(clip, None), (23.0, 12.0))           # sinon la fin du plan

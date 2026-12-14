@@ -7,7 +7,7 @@ import os
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPixmap
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QFrame, QGroupBox, QHBoxLayout, QHeaderView,
-                               QLabel, QLineEdit, QMessageBox, QProgressBar, QPushButton, QScrollArea, QTableWidget,
+                               QInputDialog, QLabel, QLineEdit, QMessageBox, QProgressBar, QPushButton, QScrollArea, QTableWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
 from . import clip_groupe as CG
@@ -207,7 +207,8 @@ class DialogueClipGroupe(QDialog):
         self.b_levres.clicked.connect(lambda: self.refaire_levres(False))
         h.addWidget(self.b_levres)
         self.b_levres_cloud = QPushButton(_("Lèvres par le cloud…"))
-        self.b_levres_cloud.setToolTip(_("Si le résultat sur ce poste ne va pas : LatentSync par fal.ai (payant, prix affiché)"))
+        self.b_levres_cloud.setToolTip(_("Si le résultat ne va pas : choix du moteur dans le cloud (LatentSync, lipsync-2, lipsync-2-pro, sync-3), "
+                                         "prix affiché avant"))
         self.b_levres_cloud.clicked.connect(lambda: self.refaire_levres(True))
         h.addWidget(self.b_levres_cloud)
         h.addStretch(1)
@@ -1010,6 +1011,28 @@ class DialogueClipGroupe(QDialog):
             self.apercu.arreter()
             self.apercu.hide()
 
+    def _choisir_moteur_levres(self, duree):
+        """1.4.142 : quel moteur de lèvres dans le cloud, avec le prix pour ce plan ; gardé pour tout le clip (et repris par
+        « Fabriquer »). Renvoie False si l'on annule."""
+        from . import levres as LV
+        noms = []
+        for k in LV.CLOUD_VIDEO:
+            m = LV.moteur_ia(k)
+            noms.append(_("{n} : environ {p} $ — {e}", n=m["nom"], p=f"{LV.prix(k, duree):.2f}", e=m["explication"]))
+        actuel = LV.CLOUD_VIDEO.index(CG.moteur_levres(self.clip))
+        if getattr(self, "_test_moteur_levres", None):
+            self.clip["levres_moteur"] = self._test_moteur_levres
+            return True
+        choix, ok = QInputDialog.getItem(self, _("Lèvres par le cloud"),
+                                         _("Quel moteur ? Les plus fins rendent mieux la bouche et les dents, mais coûtent "
+                                           "plus. Le choix est gardé pour tout le clip."), noms, actuel, False)
+        if not ok:
+            return False
+        self.clip["levres_moteur"] = LV.CLOUD_VIDEO[noms.index(choix)]
+        CG.enregistrer(self.clip)
+        self._maj()
+        return True
+
     def refaire_levres(self, cloud=False):
         """1.3.12 : nouvelles lèvres pour le plan choisi (qui chante), sans refaire sa vidéo."""
         r = self.table.currentRow()
@@ -1024,10 +1047,15 @@ class DialogueClipGroupe(QDialog):
             if not LV.clef(self.params):
                 self.etat.setText(_("Pas de clef fal.ai : « Mes clefs IA »."))
                 return
-            prix = LV.prix("latentsync", int(pl["fin"] - pl["debut"]) + 1)
+            d = int(pl["fin"] - pl["debut"]) + 1
+            if cloud and not self._choisir_moteur_levres(d):
+                return
+            m = CG.moteur_levres(self.clip)
+            prix = LV.prix(m, d)
             if not getattr(self, "_test_oui", False) and QMessageBox.question(
-                    self, _("Lèvres par le cloud"), _("Refaire les lèvres du plan {i} par fal.ai : environ {p} $, facturés sur "
-                                                      "votre compte fal.ai. Continuer ?", i=r + 1, p=f"{prix:.2f}")) != QMessageBox.Yes:
+                    self, _("Lèvres par le cloud"), _("Refaire les lèvres du plan {i} avec {m} : environ {p} $, facturés sur "
+                                                      "votre compte fal.ai. Continuer ?", i=r + 1, m=LV.moteur_ia(m)["nom"],
+                                                      p=f"{prix:.2f}")) != QMessageBox.Yes:
                 return
         clip, params = self.clip, self.params
 

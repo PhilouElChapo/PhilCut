@@ -1,4 +1,4 @@
-"""« Continuer avec ma voix » (0.9.57) : une phrase dite avec la voix d'un extrait de 5 à 15 secondes, sur ce poste.
+"""« Continuer avec ma voix » (0.9.57) : une phrase dite avec la voix d'un extrait de 5 à 30 secondes, sur ce poste.
 
 Modèle : Chatterbox Multilingual de Resemble AI (licence MIT, 23 langues dont le français), export ONNX de onnx-community :
 - speech_encoder : l'extrait de voix (24 kHz) -> empreinte de la voix (cond_emb, jetons de l'extrait, timbre, traits) ;
@@ -23,7 +23,7 @@ TAUX = 24000
 DEBUT_PAROLE, FIN_PAROLE = 6561, 6562
 COUCHES, TETES, DIM_TETE = 30, 16, 64
 PENALITE = 1.2
-REF_MIN, REF_MAX = 3.0, 15.0             # secondes d'extrait de voix
+REF_MIN, REF_MAX = 3.0, 30.0             # secondes d'extrait de voix (1.4.142 : 30 s, demande de Philippe)
 LANGUES = ("ar", "da", "de", "el", "en", "es", "fi", "fr", "he", "hi", "it", "ja", "ko", "ms", "nl", "no", "pl", "pt", "ru", "sv",
            "sw", "tr", "zh")
 LANGUES_SIMPLES = ("da", "de", "el", "en", "es", "fi", "fr", "it", "ms", "nl", "no", "pl", "pt", "ru", "sv", "sw", "tr")
@@ -157,7 +157,7 @@ def jetons_attendus(texte):
 
 # ---------------------------------------------------------------- son
 def lire_reference(source, debut=0.0, duree=None):
-    """L'extrait de voix : mono 24 kHz float32, 3 à 15 s (au-delà : les 15 premières secondes)."""
+    """L'extrait de voix : mono 24 kHz float32, 3 à 30 s (au-delà : les 30 premières secondes)."""
     import numpy as np
     from . import moteur
     duree = min(REF_MAX, duree) if duree else REF_MAX

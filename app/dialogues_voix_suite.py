@@ -43,7 +43,7 @@ class DialogueVoixSuite(QDialog):
         corps = QWidget()
         zone.setWidget(corps)
         v = QVBoxLayout(corps)
-        intro = QLabel(_("PhilCut fait dire une phrase avec la voix d'un extrait de 5 à 15 secondes : pratique pour continuer un "
+        intro = QLabel(_("PhilCut fait dire une phrase avec la voix d'un extrait de 5 à 30 secondes : pratique pour continuer un "
                          "commentaire (« Et maintenant, passons à autre chose… ») sans tout réenregistrer. Tout se fait sur ce poste."))
         intro.setWordWrap(True)
         v.addWidget(intro)

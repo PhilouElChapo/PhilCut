@@ -7031,7 +7031,7 @@
  "Une phrase avec ma voix sur ce plan…": "A sentence in my voice over this shot…",
  "« Et maintenant, passons à autre chose… » : dite avec la voix du premier plan, posée au début du plan de liaison": "“And now, let's move on to something else…”: said with the voice of the first shot, placed at the start of the bridge shot",
  "Continuer avec ma voix": "Continue with my voice",
- "PhilCut fait dire une phrase avec la voix d'un extrait de 5 à 15 secondes : pratique pour continuer un commentaire (« Et maintenant, passons à autre chose… ») sans tout réenregistrer. Tout se fait sur ce poste.": "PhilCut makes a voice from a 5 to 15 second extract say a sentence: handy for continuing a commentary (“And now, let's move on to something else…”) without re-recording everything. Everything happens on this computer.",
+ "PhilCut fait dire une phrase avec la voix d'un extrait de 5 à 30 secondes : pratique pour continuer un commentaire (« Et maintenant, passons à autre chose… ») sans tout réenregistrer. Tout se fait sur ce poste.": "PhilCut makes a voice from a 5 to 30 second extract say a sentence: handy for continuing a commentary (“And now, let's move on to something else…”) without re-recording everything. Everything happens on this computer.",
  "Début de l'extrait": "Start of the extract",
  "Durée de l'extrait": "Length of the extract",
  "▶ Ecouter l'extrait": "▶ Listen to the extract",
@@ -7066,7 +7066,7 @@
  "Continuer avec ma voix…": "Continue with my voice…",
  "Une nouvelle phrase dite avec votre voix (ou celle d'une personne d'accord), à partir d'un extrait du film": "A new sentence said in your voice (or that of a person who agreed), from an extract of the film",
  "Une nouvelle phrase dite avec la voix d'un plan du film (la vôtre, ou celle d'une personne d'accord) : pour continuer un commentaire sans tout réenregistrer. Sur ce poste, gratuit.": "A new sentence said with the voice of a shot of the film (yours, or that of a person who agreed): to continue a commentary without re-recording everything. On this computer, free.",
- "PhilCut fait dire une nouvelle phrase avec la voix d'un extrait de 5 à 15 secondes du film : votre voix, ou celle d'une personne qui vous a donné son accord (case à cocher), jamais une personne connue. Tout se fait sur ce poste, gratuitement (modèle d'environ 1,6 Go à installer une fois).": "PhilCut makes a voice from a 5 to 15 second extract of the film say a new sentence: your voice, or that of a person who has given you their consent (checkbox), never a famous person. Everything happens on this computer, free of charge (a model of about 1.6 GB to install once).",
+ "PhilCut fait dire une nouvelle phrase avec la voix d'un extrait de 5 à 30 secondes du film : votre voix, ou celle d'une personne qui vous a donné son accord (case à cocher), jamais une personne connue. Tout se fait sur ce poste, gratuitement (modèle d'environ 1,6 Go à installer une fois).": "PhilCut makes a voice from a 5 to 30 second extract of the film say a new sentence: your voice, or that of a person who has given you their consent (checkbox), never a famous person. Everything happens on this computer, free of charge (a model of about 1.6 GB to install once).",
  "Placez la ligne rouge là où le commentaire doit reprendre (juste après la voix à continuer).": "Put the red line where the commentary should resume (just after the voice to continue).",
  "Clic droit sur le plan qui porte la voix › « Continuer avec cette voix… » (ou Montage › Son › « Continuer avec ma voix… »).": "Right-click the shot carrying the voice › “Continue with this voice…” (or Editing › Sound › “Continue with my voice…”).",
  "Ecoutez l'extrait proposé (les dernières secondes de voix avant la ligne rouge) ; déplacez-le si besoin. Musique derrière ? Cochez « Isoler d'abord la voix ».": "Listen to the proposed extract (the last seconds of voice before the red line); move it if needed. Music behind? Tick “Isolate the voice first”.",
@@ -12805,5 +12805,11 @@
  "{n} (lèvres)": "{n} (lips)",
  "chanté {p} %": "sung {p} %",
  "Lèvres calées sur la voix. Le pourcentage est la part du plan où l'on entend chanter : en dessous de 60 %, la bouche bougerait sur un silence (déconseillé ; sous 30 %, les lèvres ne sont pas refaites).": "Lips synced to the voice. The percentage is the share of the shot where singing is heard: below 60 %, the mouth would move over silence (not advised; below 30 %, lips are not redone).",
- "Plan {n} : on ne chante presque pas ici, lèvres non refaites": "Shot {n}: there is almost no singing here, lips not redone"
+ "Plan {n} : on ne chante presque pas ici, lèvres non refaites": "Shot {n}: there is almost no singing here, lips not redone",
+ "Le plus récent de Sync : gère mieux un visage de profil ou caché par une main ou un micro. 8 $ la minute.": "Sync's newest: handles faces in profile or hidden by a hand or microphone better. $8 per minute.",
+ "Quel moteur ? Les plus fins rendent mieux la bouche et les dents, mais coûtent plus. Le choix est gardé pour tout le clip.": "Which engine? The finer ones render the mouth and teeth better, but cost more. The choice is kept for the whole clip.",
+ "Refaire les lèvres du plan {i} avec {m} : environ {p} $, facturés sur votre compte fal.ai. Continuer ?": "Redo the lips of shot {i} with {m}: about ${p}, billed to your fal.ai account. Continue?",
+ "Refait la bouche avec plus de finesse (dents, détails du visage) : 5 $ la minute.": "Redoes the mouth more finely (teeth, facial details): $5 per minute.",
+ "Si le résultat ne va pas : choix du moteur dans le cloud (LatentSync, lipsync-2, lipsync-2-pro, sync-3), prix affiché avant": "If the result isn't right: choose the cloud engine (LatentSync, lipsync-2, lipsync-2-pro, sync-3), price shown first",
+ "{n} : environ {p} $ — {e}": "{n}: about ${p} — {e}"
 }

@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.141 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.142 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.142 (levres plus fines, extrait de voix de 30 s)
+- Clip : « Levres par le cloud… » propose maintenant quatre moteurs, du moins cher au plus fin : LatentSync (0,20 $ jusqu'a 40 s), Sync lipsync-2 (3 $ la minute), Sync lipsync-2-pro (5 $ la minute, dents et details du visage) et Sync sync-3 (8 $ la minute, visage de profil ou cache par un micro). Le prix du plan est affiche avant ; le choix est garde pour tout le clip et repris par « Fabriquer ».
+- Voix : l'extrait de reference pour « Continuer avec ma voix » et les voix gardees va maintenant jusqu'a 30 secondes (15 avant). Pour « Chanter avec ma voix », le moteur (Seed-VC) n'utilise que 25 secondes au plus : c'est sa limite.
 
 ### 1.4.141 (clip : on ne chante face camera que la ou l'on chante)
 
