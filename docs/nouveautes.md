@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.135 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.136 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.136 (bibliotheque : arreter, ecouter un style ou un modele)
+
+- Ma bibliotheque : bouton « ■ Arreter » pendant une ecoute.
+- Style musical : « Ecouter » propose aussi les morceaux du style (s'ils sont sur ce poste) ; « Ecouter un essai (30 s) » fait jouer un court morceau dans ce style par l'IA musique de ce poste, garde ensuite dans la fiche.
+- Modele de musique : le meme essai, et une phrase qui dit ce qu'il contient. Un modele garde toute la fiche de la Fabrique musique (style, paroles, voix, duree) ; un style musical ne garde que le son.
 
 ### 1.4.135 (garder un resultat ; detourer puis corriger a la main)
 

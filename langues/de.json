@@ -12768,5 +12768,22 @@
  "Toute l'image dans ma bibliothèque…": "Das ganze Bild in meine Bibliothek…",
  "Toute l'image sur le disque (JPEG, PNG, WebP, PDF)…": "Das ganze Bild auf die Festplatte (JPEG, PNG, WebP, PDF)…",
  "Un résultat posé comme objet (tête, cartoon, logo) : choisissez-le, puis « Enregistrer ▾ » en bas › « L'objet choisi dans ma bibliothèque… » (Logo, Objet, Personnage ou Image) ou « … sur le disque ».": "Ein als Objekt platziertes Ergebnis (Kopf, Cartoon, Logo): Wählen Sie es, dann unten „Speichern ▾“ › „Das gewählte Objekt in meine Bibliothek…“ (Logo, Objekt, Figur oder Bild) oder „… auf die Festplatte“.",
- "✓ « {n} » est dans Ma bibliothèque › {g}.": "✓ „{n}“ ist in Meine Bibliothek › {g}."
+ "✓ « {n} » est dans Ma bibliothèque › {g}.": "✓ „{n}“ ist in Meine Bibliothek › {g}.",
+ "Arrête l'écoute en cours": "Beendet das laufende Anhören",
+ "Ecouter un essai (30 s, IA musique de ce poste)": "Eine Probe anhören (30 s, Musik-KI dieses Rechners)",
+ "Essai de musique": "Musikprobe",
+ "Essai de « {n} » : {p} %": "Probe von „{n}“: {p} %",
+ "L'IA musique de ce poste joue un essai de « {n} » (une à quelques minutes)…": "Die Musik-KI dieses Rechners spielt eine Probe von „{n}“ (eine bis einige Minuten)…",
+ "Morceau du style : {f}": "Stück des Stils: {f}",
+ "Un court morceau joué dans ce {q} par l'IA musique de ce poste (gratuit, une à quelques minutes) ; gardé dans la fiche, il se réécoute ensuite tout de suite": "Ein kurzes Stück in diesem {q}, gespielt von der Musik-KI dieses Rechners (kostenlos, eine bis einige Minuten); in der Karte behalten, lässt es sich danach sofort wieder anhören",
+ "Un modèle garde toute la fiche de la Fabrique musique (le style, mais aussi les paroles, la voix, la durée, l'inspiration) ; un style musical ne garde que le son. Ce modèle : {l}.": "Eine Vorlage behält die ganze Karte der Musikfabrik (den Stil, aber auch Text, Stimme, Dauer, Inspiration); ein Musikstil behält nur den Klang. Diese Vorlage: {l}.",
+ "chanté": "gesungen",
+ "demande : {t}": "Anfrage: {t}",
+ "durée {d} s": "Dauer {d} s",
+ "modèle": "Vorlage",
+ "paroles écrites": "Text geschrieben",
+ "style": "Stil",
+ "tempo {b}": "Tempo {b}",
+ "■ Ecoute arrêtée.": "■ Anhören beendet.",
+ "▶ Essai de « {n} » (30 s). « Arrêter » pour couper.": "▶ Probe von „{n}“ (30 s). „Anhalten“ zum Abbrechen."
 }

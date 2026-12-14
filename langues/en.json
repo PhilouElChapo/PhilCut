@@ -12777,5 +12777,22 @@
  "Toute l'image dans ma bibliothèque…": "The whole image into my library…",
  "Toute l'image sur le disque (JPEG, PNG, WebP, PDF)…": "The whole image onto the disk (JPEG, PNG, WebP, PDF)…",
  "Un résultat posé comme objet (tête, cartoon, logo) : choisissez-le, puis « Enregistrer ▾ » en bas › « L'objet choisi dans ma bibliothèque… » (Logo, Objet, Personnage ou Image) ou « … sur le disque ».": "A result placed as an object (head, cartoon, logo): choose it, then “Save ▾” at the bottom › “The chosen object into my library…” (Logo, Object, Character or Image) or “… onto the disk”.",
- "✓ « {n} » est dans Ma bibliothèque › {g}.": "✓ “{n}” is in My library › {g}."
+ "✓ « {n} » est dans Ma bibliothèque › {g}.": "✓ “{n}” is in My library › {g}.",
+ "Arrête l'écoute en cours": "Stops the current listening",
+ "Ecouter un essai (30 s, IA musique de ce poste)": "Listen to a trial (30 s, music AI of this computer)",
+ "Essai de musique": "Music trial",
+ "Essai de « {n} » : {p} %": "Trial of “{n}”: {p} %",
+ "L'IA musique de ce poste joue un essai de « {n} » (une à quelques minutes)…": "The music AI of this computer is playing a trial of “{n}” (one to a few minutes)…",
+ "Morceau du style : {f}": "Track of the style: {f}",
+ "Un court morceau joué dans ce {q} par l'IA musique de ce poste (gratuit, une à quelques minutes) ; gardé dans la fiche, il se réécoute ensuite tout de suite": "A short piece played in this {q} by the music AI of this computer (free, one to a few minutes); kept in the record, it can then be replayed at once",
+ "Un modèle garde toute la fiche de la Fabrique musique (le style, mais aussi les paroles, la voix, la durée, l'inspiration) ; un style musical ne garde que le son. Ce modèle : {l}.": "A template keeps the whole record of the Music factory (the style, but also the lyrics, the voice, the length, the inspiration); a music style keeps only the sound. This template: {l}.",
+ "chanté": "sung",
+ "demande : {t}": "request: {t}",
+ "durée {d} s": "length {d} s",
+ "modèle": "template",
+ "paroles écrites": "lyrics written",
+ "style": "style",
+ "tempo {b}": "tempo {b}",
+ "■ Ecoute arrêtée.": "■ Listening stopped.",
+ "▶ Essai de « {n} » (30 s). « Arrêter » pour couper.": "▶ Trial of “{n}” (30 s). “Stop” to cut."
 }

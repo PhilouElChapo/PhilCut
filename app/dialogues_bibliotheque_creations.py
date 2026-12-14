@@ -204,7 +204,14 @@ class DialogueBibliothequeCreations(QDialog):
         from .widgets import marquer_etat
         marquer_etat(self.etat)
         self.etat.setWordWrap(True)
-        v.addWidget(self.etat)
+        he = QHBoxLayout()                             # 1.4.136 (Philippe, 14/12 22h43 : « quand une voix est lue, bouton arrêter »)
+        he.addWidget(self.etat, 1)
+        self.b_arreter = QPushButton("■ " + _("Arrêter"))
+        self.b_arreter.setToolTip(_("Arrête l'écoute en cours"))
+        self.b_arreter.clicked.connect(self.arreter_ecoute)
+        self.b_arreter.hide()
+        he.addWidget(self.b_arreter)
+        v.addLayout(he)
         from .credit_ia import LignesCredit           # 0.9.95 : fiches et images par Gemini, textes par Claude ou Gemini
         self.credits = LignesCredit(self.params, ["google", "anthropic"], self).surveiller(self.etat)
         v.addWidget(self.credits)
@@ -457,6 +464,22 @@ class DialogueBibliothequeCreations(QDialog):
         h.addWidget(b)
         sons = self._sons(e)
         essai = e["genre"] in ("voix", "musicien") and self._reference_voix(e)
+        # 1.4.136 (Philippe, 14/12 22h43-44 : « style musical créé, mais il faudrait l'écouter » ; idem un modèle de musique) :
+        # les morceaux écoutés du style (s'ils sont sur ce poste), et un court essai joué par l'IA musique de ce poste
+        if e["genre"] == "style_musical":
+            for m_ in morceaux_du_style(e):
+                ch = m_.get("chemin")
+                if ch and os.path.exists(ch) and all(ch != x for _l, x in sons):
+                    sons.append((_("Morceau du style : {f}", f=m_.get("fichier") or os.path.basename(ch)), ch))
+        essai_musique = e["genre"] in ("style_musical", "modele_musique")
+        if essai_musique:
+            b = QPushButton("▶ " + _("Ecouter un essai (30 s, IA musique de ce poste)"))
+            b.setToolTip(_("Un court morceau joué dans ce {q} par l'IA musique de ce poste (gratuit, une à quelques minutes) ; "
+                           "gardé dans la fiche, il se réécoute ensuite tout de suite",
+                           q=_("style") if e["genre"] == "style_musical" else _("modèle")))
+            b.clicked.connect(lambda: self.essai_musique())
+            self.b_essai_musique = b
+            h.addWidget(b)
         if sons or essai:                                # 1.4.18 (Philippe, 01/12 : « on ne peut pas tester »)
             b = QPushButton("▶ " + _("Ecouter"))
             # 1.4.125 (Philippe, 13/12 22h05 : « tu n'écoutes pas ce qui est lié à la fiche mais les fichiers » ; choix : les
@@ -527,6 +550,10 @@ class DialogueBibliothequeCreations(QDialog):
                            "décrit ; il n'est jamais copié"))
             b.clicked.connect(lambda: self.chercher_en_ligne("style_musical"))
             h.addWidget(b)
+        if e["genre"] == "modele_musique":          # 1.4.136 : ce que contient le modèle, en clair
+            lb = QLabel(resume_modele(e))
+            lb.setWordWrap(True)
+            self.v_detail.addWidget(lb)
         if e["genre"] == "modele_musique":          # 1.4.14 (Philippe, 29/11) : le créer ou le changer d'ici
             b = QPushButton(_("Préparer dans la Fabrique musique…"))
             b.setToolTip(_("La Fabrique s'ouvre sur cette fiche (style, paroles, voix, inspiration, durée) ; « ☆ Garder cette "
@@ -1309,10 +1336,72 @@ class DialogueBibliothequeCreations(QDialog):
             self._lecteur = QMediaPlayer(self)
             self._sortie_son = QAudioOutput(self)
             self._lecteur.setAudioOutput(self._sortie_son)
+            self._lecteur.playbackStateChanged.connect(          # 1.4.136 : « Arrêter » visible pendant l'écoute
+                lambda st: self.b_arreter.setVisible(st == QMediaPlayer.PlayingState))
         self._lecteur.stop()
         self._lecteur.setSource(QUrl.fromLocalFile(ch))
         self._lecteur.play()
+        self.b_arreter.show()
         self.etat.setText(_("▶ Lecture de « {f} ».", f=os.path.basename(ch)))
+
+    def arreter_ecoute(self):
+        if getattr(self, "_lecteur", None) is not None:
+            self._lecteur.stop()
+        self.b_arreter.hide()
+        self.etat.setText(_("■ Ecoute arrêtée."))
+
+    def fiche_essai(self, e):
+        """La fiche de la Fabrique musique pour l'essai : le modèle tel quel (30 s), ou le style seul (instrumental)."""
+        from . import musique_ia as MI, styles_ia as SI
+        d = e.get("donnees") or {}
+        if e["genre"] == "modele_musique":
+            f = dict(MI.fiche_vide(), **(d.get("fiche") or {"phrase": e.get("description") or ""}))
+        else:
+            insp = d.get("inspiration") or {}
+            f = dict(MI.fiche_vide(), utiliser_ia=True, consigne_ia=SI.description_biblio(e), instrumental=True,
+                     tempo=int(insp.get("bpm") or 0), tonalite=insp.get("tonalite") or "", mesure=insp.get("mesure") or "")
+        f["duree"] = 30.0
+        return f
+
+    def essai_musique(self, e=None):
+        """1.4.136 : un court essai joué dans ce style ou ce modèle, sur ce poste ; gardé (et réécouté) tant que la fiche ne
+        change pas."""
+        import hashlib
+        import json as _json
+        from . import musique_ia as MI
+        e = e or self.courante
+        if e is None:
+            return None
+        f = self.fiche_essai(e)
+        marque = hashlib.sha1(_json.dumps(f, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:10]
+        dossier = e.get("dossier") or B.dossier(self.params)
+        sortie = os.path.join(dossier, f"essai_musique_{marque}.mp3")
+        if os.path.exists(sortie):
+            self.ecouter(sortie)
+            return None
+        params = self.params
+        self._lacher_son()
+        t = Tache(lambda tache: MI.creer(f, sortie, params, progression=tache.avancer, arret=lambda: tache.arret)[0],
+                  _("Essai de musique"))
+        self._tache_essai = t
+        self.etat.setText(_("L'IA musique de ce poste joue un essai de « {n} » (une à quelques minutes)…", n=e.get("nom", "")))
+        t.progression.connect(lambda fr, x: self.etat.setText(_("Essai de « {n} » : {p} %", n=e.get("nom", ""), p=int(fr * 100))),
+                              Qt.QueuedConnection)
+
+        def fini(r, err):
+            try:
+                if err or not r:
+                    self.etat.setText(_("✕ Essai impossible : {e}", e=texte_erreur(err)[:250] if err else "?"))
+                    return
+                if r != sortie and os.path.exists(r):
+                    os.replace(r, sortie)
+                self.ecouter(sortie)
+                self.etat.setText(_("▶ Essai de « {n} » (30 s). « Arrêter » pour couper.", n=e.get("nom", "")))
+            except RuntimeError:
+                pass
+        t.fini.connect(fini, Qt.QueuedConnection)
+        t.start()
+        return t
 
     def chercher_en_ligne(self, quoi):
         """1.4.9 (Philippe, 29/11) : la même recherche en ligne que pour créer une musique (ou les extraits vidéo libres et
@@ -1482,6 +1571,23 @@ class DialogueBibliothequeCreations(QDialog):
 
 
 # ------------------------------------------------------------------ style fait de plusieurs morceaux (1.4.115)
+def resume_modele(e):
+    """1.4.136 (Philippe, 14/12 22h44 : « différence entre modèle et style musical ? ») : ce que garde un modèle de musique."""
+    from . import musique_ia as MI
+    f = dict(MI.fiche_vide(), **(((e.get("donnees") or {}).get("fiche")) or {}))
+    morceaux = []
+    if f.get("phrase"):
+        morceaux.append(_("demande : {t}", t=f["phrase"][:120]))
+    if f.get("tempo"):
+        morceaux.append(_("tempo {b}", b=int(f["tempo"])))
+    morceaux.append(_("chanté") if not f.get("instrumental") else _("instrumental"))
+    if f.get("paroles"):
+        morceaux.append(_("paroles écrites"))
+    morceaux.append(_("durée {d} s", d=int(float(f.get("duree") or 0))))
+    return _("Un modèle garde toute la fiche de la Fabrique musique (le style, mais aussi les paroles, la voix, la durée, "
+             "l'inspiration) ; un style musical ne garde que le son. Ce modèle : {l}.", l=" ; ".join(morceaux))
+
+
 def morceaux_du_style(e):
     """Les morceaux écoutés d'un style ; un style d'avant 1.4.115 (un seul morceau) en compte un."""
     d = (e or {}).get("donnees") or {}
