@@ -78,5 +78,44 @@ class Bibliotheque(unittest.TestCase):
         self.assertEqual((f["duree"], f["phrase"], f["instrumental"]), (30.0, "ballade métal", False))
 
 
+
+class EssaiVoix(unittest.TestCase):
+    def test_avancement_et_arret(self):
+        from app.fenetre import Fenetre
+        from app.dialogues_bibliotheque_creations import DialogueBibliothequeCreations
+        d0 = tempfile.mkdtemp()
+        params = {}
+        e = B.garder(params, "voix", "Essai voix 1233", "", {"voix_seule": commun.musique_test(d0, "v.mp3", duree=2)},
+                     {"accord": True})
+        self.addCleanup(lambda: B.retirer(params, e))
+        f = Fenetre()
+        f.bienvenue = lambda *a, **k: None
+        d = DialogueBibliothequeCreations(f.nouveau_projet("16:9"))
+        d.remplir(e["id"])
+        d._lecteur = mock.Mock()
+        vu = {}
+
+        def lire(texte, sortie, params, ref, progression=None, arret=None):
+            progression(0.5, "Voix : phrase 1 sur 2")
+            t0 = time.time()
+            while not arret() and time.time() - t0 < 5:
+                time.sleep(0.02)
+            vu["arret"] = arret()
+            raise RuntimeError("arrêté")
+        with mock.patch("app.voix.lire_ma_voix", lire):
+            t = d.essai_voix()
+            t0 = time.time()
+            while "50 %" not in d.etat.text() and time.time() - t0 < 5:
+                app.processEvents()
+                time.sleep(0.02)
+            self.assertIn("phrase 1 sur 2 (50 %)", d.etat.text())
+            self.assertFalse(d.b_arreter.isHidden())
+            d.arreter_ecoute()
+            t.wait(6000)
+            app.processEvents()
+        self.assertTrue(vu["arret"])
+        self.assertTrue(d.b_arreter.isHidden())
+
+
 if __name__ == "__main__":
     unittest.main()

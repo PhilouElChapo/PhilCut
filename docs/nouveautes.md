@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.136 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.137 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.137 (essai d'une voix : on voit ou il en est)
+
+- Ma bibliotheque › Ecouter › « La voix de la fiche » : l'avancement s'affiche (chargement du modele, phrase 1 sur 2…), « ■ Arreter » coupe le calcul, et une erreur est toujours dite (avant, rien ne s'affichait pendant le calcul).
 
 ### 1.4.136 (bibliotheque : arreter, ecouter un style ou un modele)
 

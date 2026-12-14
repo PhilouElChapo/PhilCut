@@ -1312,13 +1312,21 @@ class DialogueBibliothequeCreations(QDialog):
         params = self.params
         texte = _("Bonjour, c'est ma voix dans PhilCut. Voici comment je sonne quand vous m'utilisez.")
         self._lacher_son()
-        t = Tache(lambda tache: VX.lire_ma_voix(texte, sortie, params, ref), _("Essai de la voix"))
+        # 1.4.136 (Philippe, 14/12 22h49 : « l'IA génère mais aucune info et on n'entend rien ») : l'avancement s'affiche,
+        # « Arrêter » coupe le calcul, et une erreur est toujours dite
+        t = Tache(lambda tache: VX.lire_ma_voix(texte, sortie, params, ref, progression=tache.avancer,
+                                                arret=lambda: tache.arret), _("Essai de la voix"))
         self._tache_essai = t
-        self.etat.setText(_("La voix de « {n} » dit quelques mots (sur ce poste)…", n=e.get("nom", "")))
+        self.etat.setText(_("La voix de « {n} » dit quelques mots (sur ce poste) : chargement du modèle de voix, cela peut "
+                            "prendre une minute la première fois…", n=e.get("nom", "")))
+        t.progression.connect(lambda fr, x: self.etat.setText(_("Essai de la voix « {n} » : {x} ({p} %)", n=e.get("nom", ""),
+                                                                x=x or "…", p=int(fr * 100))), Qt.QueuedConnection)
+        self.b_arreter.show()
 
         def fini(r, err):
             try:
                 if err or not r:
+                    self.b_arreter.hide()
                     self.etat.setText(_("✕ Essai impossible : {e}", e=texte_erreur(err)[:250] if err else "?"))
                     return
                 self.ecouter(r)
@@ -1345,6 +1353,9 @@ class DialogueBibliothequeCreations(QDialog):
         self.etat.setText(_("▶ Lecture de « {f} ».", f=os.path.basename(ch)))
 
     def arreter_ecoute(self):
+        t = getattr(self, "_tache_essai", None)
+        if t is not None and t.isRunning():                  # un essai en cours de calcul : il s'arrête
+            t.arret = True
         if getattr(self, "_lecteur", None) is not None:
             self._lecteur.stop()
         self.b_arreter.hide()
@@ -1385,12 +1396,14 @@ class DialogueBibliothequeCreations(QDialog):
                   _("Essai de musique"))
         self._tache_essai = t
         self.etat.setText(_("L'IA musique de ce poste joue un essai de « {n} » (une à quelques minutes)…", n=e.get("nom", "")))
+        self.b_arreter.show()
         t.progression.connect(lambda fr, x: self.etat.setText(_("Essai de « {n} » : {p} %", n=e.get("nom", ""), p=int(fr * 100))),
                               Qt.QueuedConnection)
 
         def fini(r, err):
             try:
                 if err or not r:
+                    self.b_arreter.hide()
                     self.etat.setText(_("✕ Essai impossible : {e}", e=texte_erreur(err)[:250] if err else "?"))
                     return
                 if r != sortie and os.path.exists(r):

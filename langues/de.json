@@ -12785,5 +12785,7 @@
  "style": "Stil",
  "tempo {b}": "Tempo {b}",
  "■ Ecoute arrêtée.": "■ Anhören beendet.",
- "▶ Essai de « {n} » (30 s). « Arrêter » pour couper.": "▶ Probe von „{n}“ (30 s). „Anhalten“ zum Abbrechen."
+ "▶ Essai de « {n} » (30 s). « Arrêter » pour couper.": "▶ Probe von „{n}“ (30 s). „Anhalten“ zum Abbrechen.",
+ "La voix de « {n} » dit quelques mots (sur ce poste) : chargement du modèle de voix, cela peut prendre une minute la première fois…": "Die Stimme von „{n}“ sagt ein paar Worte (auf diesem Rechner): Das Stimmmodell wird geladen, das kann beim ersten Mal eine Minute dauern…",
+ "Essai de la voix « {n} » : {x} ({p} %)": "Stimmprobe „{n}“: {x} ({p} %)"
 }

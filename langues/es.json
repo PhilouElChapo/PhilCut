@@ -12785,5 +12785,7 @@
  "style": "estilo",
  "tempo {b}": "tempo {b}",
  "■ Ecoute arrêtée.": "■ Escucha detenida.",
- "▶ Essai de « {n} » (30 s). « Arrêter » pour couper.": "▶ Prueba de «{n}» (30 s). «Detener» para cortar."
+ "▶ Essai de « {n} » (30 s). « Arrêter » pour couper.": "▶ Prueba de «{n}» (30 s). «Detener» para cortar.",
+ "La voix de « {n} » dit quelques mots (sur ce poste) : chargement du modèle de voix, cela peut prendre une minute la première fois…": "La voz de «{n}» dice unas palabras (en este equipo): carga del modelo de voz, puede tardar un minuto la primera vez…",
+ "Essai de la voix « {n} » : {x} ({p} %)": "Prueba de la voz «{n}»: {x} ({p} %)"
 }

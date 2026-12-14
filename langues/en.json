@@ -12794,5 +12794,7 @@
  "style": "style",
  "tempo {b}": "tempo {b}",
  "■ Ecoute arrêtée.": "■ Listening stopped.",
- "▶ Essai de « {n} » (30 s). « Arrêter » pour couper.": "▶ Trial of “{n}” (30 s). “Stop” to cut."
+ "▶ Essai de « {n} » (30 s). « Arrêter » pour couper.": "▶ Trial of “{n}” (30 s). “Stop” to cut.",
+ "La voix de « {n} » dit quelques mots (sur ce poste) : chargement du modèle de voix, cela peut prendre une minute la première fois…": "The voice of “{n}” says a few words (on this computer): loading the voice model, this can take a minute the first time…",
+ "Essai de la voix « {n} » : {x} ({p} %)": "Voice trial “{n}”: {x} ({p} %)"
 }
