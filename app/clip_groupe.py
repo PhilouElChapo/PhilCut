@@ -15,9 +15,9 @@ VERSION = 1
 LIEUX = {"concert": _("Concert sur scène"), "ailleurs": _("Clip tourné ailleurs")}
 PARTIES = {"intro": _("Intro"), "couplet": _("Couplet"), "montee": _("Montée"), "refrain": _("Refrain"), "solo": _("Solo, instrumental"),
            "fin": _("Fin")}
-ROLES = {"chant": _("Chant"), "guitare": _("Guitare"), "basse": _("Basse"), "batterie": _("Batterie"), "claviers": _("Claviers"),
+ROLES = {"chant": _("Chant"), "chant2": _("Chant (2e voix, duo)"), "guitare": _("Guitare"), "basse": _("Basse"), "batterie": _("Batterie"), "claviers": _("Claviers"),
          "machines": _("Machines, DJ"), "cordes": _("Cordes"), "cuivres": _("Cuivres, saxophone")}
-ROLES_EN = {"chant": "lead singer at the microphone", "guitare": "guitarist playing an electric guitar", "basse": "bass player",
+ROLES_EN = {"chant": "lead singer at the microphone", "chant2": "second lead singer at the microphone", "guitare": "guitarist playing an electric guitar", "basse": "bass player",
             "batterie": "drummer behind a drum kit", "claviers": "keyboard player", "machines": "DJ at the decks and synthesizers",
             "cordes": "violinist", "cuivres": "saxophone player"}
 # looks variés pour inventer les musiciens (modifiables ensuite)
@@ -324,6 +324,112 @@ PLAN_CHANT = (_("Le chanteur chante face caméra, plan moyen, visage bien éclai
 UN_SUR = 4                                            # 1.3.12 (choix de Philippe) : environ un plan sur quatre chante
 
 
+# ------------------------------------------------------------------ 1.4.140 : les duos
+# Philippe, 14/12 23h18 : « on a le problème des chansons où il y a un duo, comment gérer » ; réponses : PhilCut devine qui
+# chante (voix grave ou aiguë, ou les deux), on corrige d'un clic ; les deux ensemble : plan large, sans lèvres refaites ; une
+# fiche de la bibliothèque par chanteur (rôles « Chant » et « Chant (2e voix, duo) »).
+CHANTEURS = ("chant", "chant2")
+_MOTS_AIGUS = ("femme", "chanteuse", "fille", "soprano", "alto", "female", "woman", "girl")
+
+
+def est_duo(clip):
+    roles = {m["role"] for m in clip.get("groupe") or []}
+    return all(r in roles for r in CHANTEURS)
+
+
+def voix_aigue(clip):
+    """Le rôle (chant ou chant2) qui a la voix aiguë, d'après le nom et la description des deux chanteurs."""
+    for m in clip.get("groupe") or []:
+        if m["role"] in CHANTEURS and any(w in _net(f"{m.get('nom', '')} {m.get('description', '')}") for w in _MOTS_AIGUS):
+            return m["role"]
+    return "chant2"
+
+
+def hauteurs(chemin, pas=0.1, sr=16000):
+    """La voix isolée, tous les `pas` secondes : (temps, hauteur en Hz ou 0, netteté 0..1, niveau). La netteté baisse quand
+    deux voix chantent ensemble (deux hauteurs à la fois)."""
+    import numpy as np
+    from . import musique_ia as MI
+    x, sr = MI._lire_audio(chemin, sr=sr, max_s=900)
+    n, h = 2048, int(pas * sr)
+    seuil = max(1e-4, float(np.percentile(np.abs(x), 95)) * 0.08) if x.size else 1.0
+    out = []
+    lo, hi = sr // 800, sr // 70
+    fen = np.hanning(n)
+    for i in range(0, max(0, x.size - n), h):
+        w = x[i:i + n] * fen
+        rms = float(np.sqrt(np.mean(w * w)))
+        if rms < seuil:
+            out.append((i / sr, 0.0, 0.0, rms))
+            continue
+        f = np.fft.rfft(w, 2 * n)
+        ac = np.fft.irfft(f * np.conj(f))[:n]
+        ac = ac / max(ac[0], 1e-12)
+        k = lo + int(np.argmax(ac[lo:hi]))
+        out.append((i / sr, sr / k, float(max(0.0, ac[k])), rms))
+    return out
+
+
+def _seuil_grave_aigu(hs):
+    """La hauteur qui sépare les deux voix : deux groupes trouvés dans les hauteurs nettes (en échelle de demi-tons)."""
+    import numpy as np
+    f = np.array([np.log2(h) for _t, h, c, _r in hs if h > 0 and c > 0.55])
+    if f.size < 20:
+        return 180.0
+    a, b = np.percentile(f, 20), np.percentile(f, 80)
+    for _k in range(20):
+        g = np.abs(f - a) < np.abs(f - b)
+        if g.all() or not g.any():
+            break
+        a, b = f[g].mean(), f[~g].mean()
+    if abs(b - a) < 0.25:                             # moins de 3 demi-tons d'écart : une seule voix, on coupe au milieu
+        return 180.0
+    return float(2 ** ((a + b) / 2))
+
+
+def qui_chante(clip, debut, fin):
+    """« chant », « chant2 », « les_deux » ou « » (personne) entre debut et fin, deviné d'après la voix isolée."""
+    an = clip.get("analyse") or {}
+    hs = an.get("_hauteurs")
+    if hs is None:
+        ch = an.get("voix")
+        hs = hauteurs(ch) if ch and os.path.exists(ch) else []
+        an["_hauteurs"] = hs
+        an["_seuil_voix"] = _seuil_grave_aigu(hs)
+    seuil = an.get("_seuil_voix") or 180.0
+    zone = [x for x in hs if debut <= x[0] < fin and x[1] > 0]
+    if len(zone) < 3:
+        return ""
+    nets = [x for x in zone if x[2] > 0.55]
+    flou = 1 - len(nets) / len(zone)
+    aigus = sum(1 for x in nets if x[1] >= seuil)
+    graves = len(nets) - aigus
+    haut = voix_aigue(clip)
+    bas = "chant" if haut == "chant2" else "chant2"
+    if flou > 0.45 or (nets and min(aigus, graves) / len(nets) > 0.3):
+        return "les_deux"
+    return haut if aigus > graves else bas
+
+
+def regler_voix(clip, i, voix):
+    """Le chanteur d'un plan, deviné ou choisi : un seul (lèvres refaites sur lui), les deux (plan large, sans lèvres), ou
+    personne face caméra."""
+    pl = clip["plans"][i]
+    reste = [r for r in pl.get("qui") or [] if r not in CHANTEURS]
+    pl["voix"] = voix
+    if voix == "les_deux":
+        pl.update(qui=sorted(reste + list(CHANTEURS)), chant=False, action=_("Les deux chanteurs ensemble, plan large"),
+                  action_en="wide shot of both lead singers singing together on stage, their faces small in the frame",
+                  consigne="")
+    elif voix in CHANTEURS:
+        pl.update(qui=sorted(reste + [voix]), chant=bool((clip.get("analyse") or {}).get("chante")), consigne="")
+        if pl.get("action") == _("Les deux chanteurs ensemble, plan large"):
+            pl.update(action=PLAN_CHANT[0], action_en=PLAN_CHANT[1])
+    else:
+        pl.update(qui=reste or pl.get("qui") or [], chant=False)
+    return pl
+
+
 def decouper(clip):
     """Plans calés sur les mesures, idées tirées de la partie et du groupe ; un refrain qui revient reprend les plans du
     premier (« reprend »), si « reutiliser »."""
@@ -367,6 +473,11 @@ def decouper(clip):
             plans.append(pl)
         if s["groupe"] not in premiers:
             premiers[s["groupe"]] = [i for i, p in enumerate(plans) if p["groupe"] == s["groupe"] and p["reprend"] is None]
+    if est_duo(clip) and an.get("chante"):           # 1.4.140 : duo : qui chante dans chaque plan où l'on chante
+        tmp = dict(clip, plans=plans)
+        for i, pl in enumerate(plans):
+            if pl["reprend"] is None and pl.get("chant"):
+                regler_voix(tmp, i, qui_chante(clip, pl["debut"], pl["fin"]) or "chant")
     return plans
 
 

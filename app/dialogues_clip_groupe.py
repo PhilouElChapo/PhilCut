@@ -578,7 +578,7 @@ class DialogueClipGroupe(QDialog):
             if it and it.text().strip() and it.text().strip() != p["action"] and p.get("reprend") is None:
                 p.update(action=it.text().strip(), action_en="", consigne="")
             ch = self.table.cellWidget(r, 3)
-            if ch is not None and p.get("reprend") is None:
+            if isinstance(ch, QCheckBox) and p.get("reprend") is None:
                 p["chant"] = ch.isChecked()
         self.clip["lieu_texte"] = self.lieu_texte.text().strip() or self.clip.get("lieu_texte", "")
 
@@ -603,7 +603,27 @@ class DialogueClipGroupe(QDialog):
                 it.setForeground(QColor("#9aa4b2"))
                 it.setToolTip(_("Reprend le plan {n}", n=p["reprend"] + 1))
             self.table.setItem(r, 2, it)
-            if p.get("reprend") is None and c["analyse"].get("chante") and "chant" in p["qui"]:
+            duo = CG.est_duo(c) and c["analyse"].get("chante") and p.get("reprend") is None and \
+                (p.get("voix") or any(x in p["qui"] for x in CG.CHANTEURS))
+            if duo:                                      # 1.4.140 : duo : qui chante, deviné, corrigé d'un clic
+                cb = QComboBox()
+                noms = {m["role"]: m.get("nom") or CG.ROLES[m["role"]] for m in c["groupe"] if m["role"] in CG.CHANTEURS}
+                for k in CG.CHANTEURS:
+                    cb.addItem(_("{n} (lèvres)", n=noms.get(k, CG.ROLES[k])), k)
+                cb.addItem(_("Les deux, plan large"), "les_deux")
+                cb.addItem(_("Personne face caméra"), "")
+                if p.get("voix") == "les_deux":
+                    cur = "les_deux"
+                elif p.get("chant"):
+                    cur = p.get("voix") or next((x for x in CG.CHANTEURS if x in p["qui"]), "chant")
+                else:
+                    cur = ""
+                cb.setCurrentIndex(max(0, cb.findData(cur)))
+                cb.setToolTip(_("Deviné d'après la voix (grave ou aiguë, ou les deux) : corrigez si besoin. Les deux ensemble : "
+                                "plan large, sans lèvres refaites"))
+                cb.currentIndexChanged.connect(lambda _i, r=r, cb=cb: self.choisir_voix(r, cb.currentData()))
+                self.table.setCellWidget(r, 3, cb)
+            elif p.get("reprend") is None and c["analyse"].get("chante") and "chant" in p["qui"]:
                 ch = QCheckBox()
                 ch.setChecked(bool(p.get("chant")))
                 ch.setToolTip(_("Lèvres calées sur la voix (LatentSync, fal.ai)"))
@@ -616,6 +636,18 @@ class DialogueClipGroupe(QDialog):
         self.table.resizeColumnToContents(0)
         self.table.resizeRowsToContents()
         self.table.resizeColumnToContents(1)
+        self._maj()
+
+    def choisir_voix(self, r, voix):
+        """1.4.140 : le chanteur d'un plan de duo, choisi à la main."""
+        if not self.clip:
+            return
+        self._lire_tables()
+        CG.regler_voix(self.clip, r, voix)
+        it = self.table.item(r, 2)
+        if it is not None:
+            it.setText(self.clip["plans"][r]["action"])
+        CG.enregistrer(self.clip)
         self._maj()
 
     def _etat_plan(self, r):

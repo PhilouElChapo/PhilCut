@@ -12787,5 +12787,11 @@
  "■ Ecoute arrêtée.": "■ Anhören beendet.",
  "▶ Essai de « {n} » (30 s). « Arrêter » pour couper.": "▶ Probe von „{n}“ (30 s). „Anhalten“ zum Abbrechen.",
  "La voix de « {n} » dit quelques mots (sur ce poste) : chargement du modèle de voix, cela peut prendre une minute la première fois…": "Die Stimme von „{n}“ sagt ein paar Worte (auf diesem Rechner): Das Stimmmodell wird geladen, das kann beim ersten Mal eine Minute dauern…",
- "Essai de la voix « {n} » : {x} ({p} %)": "Stimmprobe „{n}“: {x} ({p} %)"
+ "Essai de la voix « {n} » : {x} ({p} %)": "Stimmprobe „{n}“: {x} ({p} %)",
+ "Chant (2e voix, duo)": "Gesang (2. Stimme, Duett)",
+ "Deviné d'après la voix (grave ou aiguë, ou les deux) : corrigez si besoin. Les deux ensemble : plan large, sans lèvres refaites": "Aus der Stimme erraten (tief oder hoch, oder beide): bei Bedarf korrigieren. Beide zusammen: weite Einstellung, ohne neu gemachte Lippen",
+ "Les deux chanteurs ensemble, plan large": "Beide Sänger zusammen, weite Einstellung",
+ "Les deux, plan large": "Beide, weite Einstellung",
+ "Personne face caméra": "Niemand frontal zur Kamera",
+ "{n} (lèvres)": "{n} (Lippen)"
 }

@@ -12787,5 +12787,11 @@
  "■ Ecoute arrêtée.": "■ Escucha detenida.",
  "▶ Essai de « {n} » (30 s). « Arrêter » pour couper.": "▶ Prueba de «{n}» (30 s). «Detener» para cortar.",
  "La voix de « {n} » dit quelques mots (sur ce poste) : chargement du modèle de voix, cela peut prendre une minute la première fois…": "La voz de «{n}» dice unas palabras (en este equipo): carga del modelo de voz, puede tardar un minuto la primera vez…",
- "Essai de la voix « {n} » : {x} ({p} %)": "Prueba de la voz «{n}»: {x} ({p} %)"
+ "Essai de la voix « {n} » : {x} ({p} %)": "Prueba de la voz «{n}»: {x} ({p} %)",
+ "Chant (2e voix, duo)": "Voz (2.ª voz, dúo)",
+ "Deviné d'après la voix (grave ou aiguë, ou les deux) : corrigez si besoin. Les deux ensemble : plan large, sans lèvres refaites": "Deducido de la voz (grave o aguda, o ambas): corrija si hace falta. Las dos juntas: plano amplio, sin labios rehechos",
+ "Les deux chanteurs ensemble, plan large": "Los dos cantantes juntos, plano amplio",
+ "Les deux, plan large": "Los dos, plano amplio",
+ "Personne face caméra": "Nadie de cara a la cámara",
+ "{n} (lèvres)": "{n} (labios)"
 }

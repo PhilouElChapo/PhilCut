@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.139 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.140 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.140 (clip d'une chanson en duo)
+
+- Clip d'apres une chanson : role « Chant (2e voix, duo) » pour le deuxieme chanteur (une fiche de la bibliotheque chacun).
+- PhilCut devine qui chante dans chaque plan d'apres la voix isolee (grave, aigue, ou les deux) ; colonne « Chant » : on corrige d'un clic. Un seul chanteur : il est a l'image et ses levres sont refaites ; les deux ensemble : plan large, sans levres refaites.
 
 ### 1.4.139 (clip : chaque plan regarde avec sa chanson)
 

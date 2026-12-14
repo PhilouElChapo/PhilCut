@@ -12796,5 +12796,11 @@
  "■ Ecoute arrêtée.": "■ Listening stopped.",
  "▶ Essai de « {n} » (30 s). « Arrêter » pour couper.": "▶ Trial of “{n}” (30 s). “Stop” to cut.",
  "La voix de « {n} » dit quelques mots (sur ce poste) : chargement du modèle de voix, cela peut prendre une minute la première fois…": "The voice of “{n}” says a few words (on this computer): loading the voice model, this can take a minute the first time…",
- "Essai de la voix « {n} » : {x} ({p} %)": "Voice trial “{n}”: {x} ({p} %)"
+ "Essai de la voix « {n} » : {x} ({p} %)": "Voice trial “{n}”: {x} ({p} %)",
+ "Chant (2e voix, duo)": "Vocals (2nd voice, duet)",
+ "Deviné d'après la voix (grave ou aiguë, ou les deux) : corrigez si besoin. Les deux ensemble : plan large, sans lèvres refaites": "Guessed from the voice (low or high, or both): correct if needed. Both together: wide shot, no lips redone",
+ "Les deux chanteurs ensemble, plan large": "Both singers together, wide shot",
+ "Les deux, plan large": "Both, wide shot",
+ "Personne face caméra": "Nobody facing the camera",
+ "{n} (lèvres)": "{n} (lips)"
 }
