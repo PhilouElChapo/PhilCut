@@ -4,9 +4,9 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.127 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.128 (comprend tout ce qui est sorti depuis la 0.4.4)
 
-### 1.4.127 (cas PhiMax : tetes en logo, miroir, vignette avec mes images)
+### 1.4.128 (cas PhiMax : tetes en logo, miroir, vignette avec mes images ; la 1.4.127 n'est pas sortie)
 - Atelier image : « Tete en logo : profil, fond transparent » : le visage entoure, redessine seul dans le style choisi, tourne a droite, a gauche ou de face, en un seul passage (environ 0,04 $) ; « Garder dans ma bibliotheque (Logo) ». Styles « Cartoon americain annees 60 » et « Ligne claire ».
 - Atelier image : « Retourner l'image (miroir) » (toute l'image, objets compris, annulable).
 - Vignette : « Avec mes propres images... » ouvre l'atelier de logo en 1280 x 720 avec le titre ; « + De ma bibliotheque... » pose une tete, un avion... ; chaque image peut etre « Retournee (miroir) » ; « Utiliser comme vignette de la video ». Formats « Vignette video 1280 x 720 » et « Vertical 1080 x 1920 ».

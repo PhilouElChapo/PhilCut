@@ -465,7 +465,7 @@ class DialogueVignette(QDialog):
         b_mes.setToolTip(_("Composer la vignette avec vos images (logos, personnages, objets détourés) et un titre, placés où vous "
                            "voulez, dans l'atelier de logo au format 1280 × 720"))
         b_mes.clicked.connect(self.avec_mes_images)
-        hb.addWidget(b_mes)
+        self._b_mes = b_mes                              # posé sur sa propre ligne, sous les boutons (G7 : largeur)
         b2 = QPushButton(_("Utiliser comme vignette de la vidéo"))
         b2.setToolTip(_("A l'export, cette image est jointe au MP4 et enregistrée à côté en JPG ; la publication sur YouTube l'envoie "
                         "comme vignette."))
@@ -498,6 +498,11 @@ class DialogueVignette(QDialog):
         bf = QPushButton(_("Fermer"))
         bf.clicked.connect(self.reject)
         hb.addWidget(bf)
+        hm = QHBoxLayout()
+        hm.addWidget(QLabel(_("Une vignette faite de vos images plutôt que d'une image du film :")))
+        hm.addWidget(self._b_mes)
+        hm.addStretch(1)
+        racine.addLayout(hm)
         racine.addLayout(hb)
         if vignette:                                  # la vignette sert à YouTube : c'est le bouton principal
             b2.setStyleSheet("font-weight:600;padding:6px 14px")
