@@ -544,6 +544,16 @@ class DialogueAtelierImage(QDialog):
                           "à enregistrer, ou à garder dans la bibliothèque si vous le voulez"))
         b_st.clicked.connect(self.styliser_zone)
         ve.addWidget(b_st)
+        # 1.4.127 (Philippe, 14/12) : la tête d'une personne en logo, de profil, fond transparent, en un seul passage
+        b_tl = QPushButton(_("Tête en logo : profil, fond transparent (environ {p} $)…", p=prix))
+        b_tl.setToolTip(_("Entourez un visage : il est redessiné seul dans le style choisi, tourné vers la droite, la gauche ou de "
+                          "face, sur fond transparent ; puis « Garder dans ma bibliothèque (Logo) » pour le réutiliser"))
+        b_tl.clicked.connect(lambda: self.tete_logo())
+        ve.addWidget(b_tl)
+        self.b_tete_biblio = QPushButton(_("Garder dans ma bibliothèque (Logo)…"))
+        self.b_tete_biblio.clicked.connect(lambda: self.tete_vers_biblio())
+        self.b_tete_biblio.hide()
+        ve.addWidget(self.b_tete_biblio)
         ve.addSpacing(6)                                   # 1.4.85 : agrandir le cadre, les bords inventés par l'IA
         ve.addWidget(QLabel("<b>" + _("Agrandir le cadre (l'IA invente les bords)") + "</b>"))
         hc = QHBoxLayout()
@@ -881,6 +891,10 @@ class DialogueAtelierImage(QDialog):
         self.b_refaire.clicked.connect(self.retablir)
         hb.addWidget(self.b_refaire)
         from .avant_apres import MODES
+        self.b_miroir = QPushButton(_("⇋ Retourner l'image (miroir)"))       # 1.4.127 : le Piper « pas du bon côté »
+        self.b_miroir.setToolTip(_("Toute l'image retournée gauche-droite, objets posés compris ; « Revenir d'une étape » annule"))
+        self.b_miroir.clicked.connect(self.retourner_image)
+        hb.addWidget(self.b_miroir)
         self.b_compare = QPushButton(_("Avant / après"))
         self.b_compare.setCheckable(True)
         self.b_compare.setToolTip(_("Montre l'image d'origine d'un côté d'une barre à glisser (ou en bascule d'un clic)"))
@@ -1015,6 +1029,7 @@ class DialogueAtelierImage(QDialog):
         t.progression.connect(lambda fr, txt: self.etat.setText(txt or titre))
         t.fini.connect(lambda r, e: self.etat.setText(_("✕ {e}", e=texte_erreur(e))) if e else fin(r))
         t.start()
+        return t
 
     def _masque(self, obligatoire=True):
         m = self.toile.masque_np()
@@ -1273,6 +1288,67 @@ class DialogueAtelierImage(QDialog):
         self._tache(lambda t: AI.retoucher_phrase(params, img, m, demande, mot, garder_reste=garder), _("Retouche en cloud…"),
                     lambda r: (self._changer(r), self.etat.setText(_("Retouché par {m}. Pas comme voulu ? « Revenir d'une étape ».",
                                                                      m=self.moteur.currentText()))))
+
+    def retourner_image(self):
+        """1.4.127 : l'image et les objets posés retournés gauche-droite ; une étape de l'historique."""
+        L = self.img.shape[1]
+        self._changer(AI.miroir(self.img))
+        for c in self.calques:
+            c.miroir = not c.miroir
+            c.appliquer()
+            c.setPos(L - c.pos().x(), c.pos().y())
+        self.maj_poignees()
+        self.etat.setText(_("Image retournée (miroir). « Garder cette image » l'enregistre ; l'original reste."))
+
+    def tete_logo(self, sens=None):
+        """1.4.127 : la tête entourée, redessinée seule en logo (style de la liste, profil ou face, fond transparent)."""
+        m = self._masque(obligatoire=False)
+        if m is None:
+            self.etat.setText(_("Entourez d'abord le visage (outil « Choisir une zone »), puis « Tête en logo »."))
+            return None
+        if sens is None:
+            from .widgets import choisir_element
+            libs = [_("Tournée vers la droite"), _("Tournée vers la gauche"), _("De face")]
+            lib, ok = choisir_element(self, _("Tête en logo"), _("Elle regarde :"), libs, 0, False)
+            if not ok:
+                return None
+            sens = ("droite", "gauche", "face")[libs.index(lib)]
+        style, libre = self.c_style.currentData(), self.style_libre.text().strip()
+        if style == "libre" and not libre:
+            style = "cartoon60"
+        if not self._confirmer(1, _("Tête en logo : {s}", s=self.c_style.currentText() + (f", {libre}" if libre else ""))):
+            return None
+        img, params, mot = self.img, self.params, self.moteur.currentData()
+        d = tempfile.mkdtemp(prefix="atelier-tete-")
+
+        def fini(r):
+            ch = AI.ecrire(r, os.path.join(d, f"tete_{sens}.png"))
+            self._derniere_tete = ch
+            h, w = r.shape[:2]
+            H, L = self.img.shape[:2]
+            self.memoriser()
+            self._nouveau_calque(r, ch, (L / 2, H / 2), min(1.0, 0.5 * min(L / w, H / h)))
+            self.etat.setText(_("Tête en logo prête (objet posé). « Garder dans ma bibliothèque (Logo) » pour la réutiliser "
+                                "(vignette, animation)."))
+            self._action_logo(ch)
+        return self._tache(lambda t: AI.tete_logo(params, img, m, sens, style, libre, mot, d), _("Tête en logo…"), fini)
+
+    def _action_logo(self, ch):
+        self.b_tete_biblio.show()
+
+    def tete_vers_biblio(self, nom=None):
+        from . import bibliotheque_creations as B
+        ch = getattr(self, "_derniere_tete", None)
+        if not ch or not os.path.exists(ch):
+            return None
+        if nom is None:
+            from PySide6.QtWidgets import QInputDialog
+            nom, ok = QInputDialog.getText(self, _("Ma bibliothèque"), _("Nom du logo (ex. : Pilote Maxime, profil) :"))
+            if not ok or not nom.strip():
+                return None
+        e = B.garder(self.params, "logo", nom.strip(), _("Tête en logo, faite dans l'Atelier image"), {"image": ch})
+        self.etat.setText(_("✓ « {n} » est dans Ma bibliothèque › Logo.", n=e["nom"]))
+        return e
 
     def styliser_zone(self):
         """1.4.95 : la zone (ou toute l'image) redessinée seule dans le style choisi ; posée comme un objet."""

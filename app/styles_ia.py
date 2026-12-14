@@ -183,12 +183,24 @@ _R = [
     (["paul rand"], {"graphisme": "playful modernist corporate logo, simple geometric shapes, witty visual pun, few flat colors"}),
     (["vignelli", "massimo vignelli"], {"graphisme": "rigorous modernist identity, Helvetica-like sans-serif, black white and one accent color, strict grid"}),
     (["flat design"], {"graphisme": "flat vector design, simple shapes, no gradients, long subtle shadow, friendly bright colors"}),
+    # 1.4.127 (Philippe, 14/12 : « cartoon type Warner des années 60 ») : des manières de dessiner, jamais un studio ni un personnage
+    (["cartoon américain années 60", "cartoon americain annees 60", "cartoon années 60", "cartoon des années 60"],
+     {"graphisme": "classic 1960s American theatrical cartoon style, thick black ink outlines, flat saturated colours, exaggerated "
+                   "friendly features, simple shapes", "image": "classic 1960s American theatrical cartoon style, thick black ink "
+                   "outlines, flat saturated colours, painted backgrounds, exaggerated friendly features"}),
+    (["cartoon rubber hose", "cartoon années 30", "rubber hose"],
+     {"graphisme": "1930s rubber-hose cartoon style, black and white with one accent colour, bendy limbs, pie-cut eyes, round shapes",
+      "image": "1930s rubber-hose cartoon style, bendy limbs, pie-cut eyes, grainy vintage film look"}),
+    (["ligne claire", "bd franco-belge"], {"graphisme": "Franco-Belgian clear-line comic style, even thin black outlines, flat colours, "
+                                                        "no hatching", "image": "Franco-Belgian clear-line comic style, even thin black "
+                                                                                "outlines, flat colours, detailed clean backgrounds"}),
     (["line art", "trait fin"], {"graphisme": "monoline line art logo, single continuous thin stroke, minimal, one color on plain background"}),
 ]
 GRAPHISME = ("saul bass", "bauhaus", "art deco", "art déco", "style suisse", "swiss style", "art nouveau", "mucha", "memphis",
              "style memphis", "pop art", "constructivisme", "constructivisme russe", "constructivism", "écusson américain",
              "ecusson americain", "americana", "minimalisme japonais", "paul rand", "vignelli", "massimo vignelli", "flat design",
-             "line art", "trait fin")
+             "line art", "trait fin", "cartoon américain années 60", "cartoon americain annees 60", "cartoon années 60",
+             "cartoon des années 60", "cartoon rubber hose", "cartoon années 30", "rubber hose", "ligne claire", "bd franco-belge")
 
 REFERENCES = {}
 AVEC_LIEN = set()          # noms courants ailleurs (« une jarre », « queen », « cash ») : reconnus seulement après « comme », « à la manière de »…

@@ -88,6 +88,37 @@ def _guides_integres():
              {"texte": _("Style, paroles, durée comme d'habitude, puis « Créer la musique » : le morceau est fait, puis le chant est "
                          "refait avec votre voix. « Écouter avec la voix du moteur » fait réentendre l'original."),
               "montrer": {"bouton": _("Créer la musique")}}]},
+        {"id": "personnage_logo", "etat": "ok",                                                           # 1.4.127
+         "titre": _("La tête d'une personne en logo cartoon, de profil, depuis une photo"),
+         "mots": "tete visage logo cartoon profil droite gauche photo pilote mascotte detourer fond transparent warner annees 60 "
+                 "personnage logo bibliotheque",
+         "intro": _("Un seul passage : la tête entourée est redessinée dans un style, tournée du côté voulu, sur fond transparent "
+                    "(environ 0,04 $), puis gardée dans la bibliothèque pour la vignette ou l'animation."),
+         "etapes": [
+             {"texte": _("Posez la photo dans la timeline ; clic droit sur le plan › « Retoucher l'image (effacer, ajouter, "
+                         "lumière)… ».")},
+             {"texte": _("Entourez le visage (pinceau ou lasso). Style : « Cartoon américain années 60 » (ou un autre) ; "
+                         "précisions à côté si besoin (« casque de pilote, sourire »).")},
+             {"texte": _("« Tête en logo : profil, fond transparent… » › « Tournée vers la droite » : la tête arrive comme un objet."),
+              "montrer": {"bouton": _("Tête en logo : profil, fond transparent (environ {p} $)…", p="0,04")}},
+             {"texte": _("« Garder dans ma bibliothèque (Logo)… » et donnez-lui un nom (ex. : Pilote Maxime, profil). Même chose pour "
+                         "la deuxième personne.")}]},
+        {"id": "vignette_chaine", "etat": "ok",                                                           # 1.4.127
+         "titre": _("La vignette de ma chaîne avec mes propres images (têtes, avion, nom)"),
+         "mots": "vignette chaine miniature youtube mes images logos tetes avion titre nom composer placer miroir retourner "
+                 "16:9 1280 720",
+         "intro": _("Quand la vignette n'est pas une image du film mais une composition de vos images (logos des personnes, un "
+                    "objet, le nom), on la compose dans l'atelier de logo au format 1280 × 720."),
+         "etapes": [
+             {"texte": _("Fabrique IA › Logo, intro et vignette › « Vignette de la vidéo (miniature YouTube)… » › « Avec mes propres "
+                         "images… » (ou l'atelier de logo, format « Vignette vidéo 1280 × 720 »)."),
+              "montrer": {"bouton": _("Avec mes propres images…")}},
+             {"texte": _("« + De ma bibliothèque… » pour chaque image (têtes en logo, avion) ; glissez-les à leur place, poignées "
+                         "pour la taille. Une image du mauvais côté : « Retournée (miroir gauche-droite) ».")},
+             {"texte": _("Le titre est déjà là : changez son texte, sa police (moderne), sa couleur et son contour à droite.")},
+             {"texte": _("« Utiliser comme vignette de la vidéo » : jointe à l'export et à la publication YouTube. « Enregistrer et "
+                         "animer… » en fait ensuite une animation (motion design)."),
+              "montrer": {"bouton": _("Utiliser comme vignette de la vidéo")}}]},
         {"id": "vrai_logo", "etat": "ok",                                                                 # 1.4.123
          "titre": _("Un vrai logo : le dessin par l'IA, le nom en vraie police (lettres toujours nettes)"),
          "mots": "logo vrai nom police lettres nettes mascotte embleme badge dessin marque atelier de logo ia de ce poste gratuit",

@@ -460,6 +460,12 @@ class DialogueVignette(QDialog):
         b1 = QPushButton(_("Enregistrer l'image…"))
         b1.clicked.connect(self.enregistrer_sous)
         hb.addWidget(b1)
+        # 1.4.127 (Philippe, 14/12) : une vignette faite de MES images (têtes, avion, nom), pas d'une image du film
+        b_mes = QPushButton(_("Avec mes propres images…"))
+        b_mes.setToolTip(_("Composer la vignette avec vos images (logos, personnages, objets détourés) et un titre, placés où vous "
+                           "voulez, dans l'atelier de logo au format 1280 × 720"))
+        b_mes.clicked.connect(self.avec_mes_images)
+        hb.addWidget(b_mes)
         b2 = QPushButton(_("Utiliser comme vignette de la vidéo"))
         b2.setToolTip(_("A l'export, cette image est jointe au MP4 et enregistrée à côté en JPG ; la publication sur YouTube l'envoie "
                         "comme vignette."))
@@ -823,6 +829,15 @@ class DialogueVignette(QDialog):
             self.logo.addItem(os.path.basename(actuel), actuel)
         self.logo.setCurrentIndex(max(0, self.logo.findData(actuel)))
         self.logo.blockSignals(False)
+
+    def avec_mes_images(self):
+        from .dialogues_logo import DialogueLogo
+        d = DialogueLogo(self, self.params, nom=self.recette.get("titre") or "", projet=getattr(self.ed, "projet", None),
+                         vignette=True)
+        if getattr(self, "_test_logo", False):
+            return d
+        d.exec()
+        return d
 
     def _atelier_logo(self):
         from .dialogues_logo import DialogueLogo

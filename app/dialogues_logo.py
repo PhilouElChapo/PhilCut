@@ -83,8 +83,14 @@ class _Toile(QWidget):
 
 
 class DialogueLogo(QDialog):
-    def __init__(self, parent, params, logo=None, nom="", dessin=None):
+    def __init__(self, parent, params, logo=None, nom="", dessin=None, projet=None, vignette=False):
         super().__init__(parent)
+        self.projet = projet                      # 1.4.127 : « Utiliser comme vignette de la vidéo »
+        if vignette and not logo:                 # une vignette composée avec mes images : 16:9, fond plein, le nom en titre
+            logo = LG.nouveau(nom or params.get("chaine_nom") or "Titre", 1280, 720)
+            logo["fond"] = "#101820"
+            logo["elements"].append(LG.texte(logo["nom"], 640, 590, 130, "#ffffff", effet="contour", couleur2="#2b6cb0",
+                                             epaisseur=5))
         if dessin and not logo:                   # 1.4.123 : le dessin de l'Atelier IA, le nom en vraie police dessous
             logo = LG.avec_marque(nom or params.get("chaine_nom") or "Logo", dessin)
         self.setWindowTitle(_("Atelier de logo"))
@@ -131,7 +137,8 @@ class DialogueLogo(QDialog):
         self.liste.setMaximumWidth(200)
         self.liste.currentRowChanged.connect(lambda r: self._choisir(r if r >= 0 else None, depuis_liste=True))
         g.addWidget(self.liste, 1)
-        for lib, f in ((_("+ Texte"), self._ajouter_texte), (_("+ Forme ▾"), self._ajouter_forme), (_("+ Image…"), self._ajouter_image)):
+        for lib, f in ((_("+ Texte"), self._ajouter_texte), (_("+ Forme ▾"), self._ajouter_forme), (_("+ Image…"), self._ajouter_image),
+                       (_("+ De ma bibliothèque…"), self._ajouter_biblio)):
             b = QPushButton(lib)
             b.clicked.connect(f)
             g.addWidget(b)
@@ -161,7 +168,8 @@ class DialogueLogo(QDialog):
         self.fond.toggled.connect(self._fond)
         hb2.addWidget(self.fond)
         self.taille = QComboBox()
-        for lib, (L, H) in ((_("Carré 1024 × 1024"), (1024, 1024)), (_("Large 1600 × 600"), (1600, 600)), (_("Large 1600 × 800"), (1600, 800))):
+        for lib, (L, H) in ((_("Carré 1024 × 1024"), (1024, 1024)), (_("Large 1600 × 600"), (1600, 600)), (_("Large 1600 × 800"), (1600, 800)),
+                            (_("Vignette vidéo 1280 × 720 (16:9)"), (1280, 720)), (_("Vertical 1080 × 1920 (Shorts)"), (1080, 1920))):
             self.taille.addItem(lib, (L, H))
             if (L, H) == (self.logo["largeur"], self.logo["hauteur"]):
                 self.taille.setCurrentIndex(self.taille.count() - 1)
@@ -175,6 +183,11 @@ class DialogueLogo(QDialog):
         for lib, f in ((_("Exporter en PNG…"), self._exporter), (_("Enregistrer"), self._enregistrer), (_("Enregistrer et animer…"), self._animer)):
             b = QPushButton(lib)
             b.clicked.connect(f)
+            hb2.addWidget(b)
+        if self.projet is not None:
+            b = QPushButton(_("Utiliser comme vignette de la vidéo"))
+            b.setToolTip(_("Jointe à l'export (MP4) et envoyée avec la publication YouTube, comme la vignette faite sur le film"))
+            b.clicked.connect(self.utiliser_comme_vignette)
             hb2.addWidget(b)
         b = QPushButton(_("Fermer"))
         b.clicked.connect(self.reject)
@@ -297,6 +310,11 @@ class DialogueLogo(QDialog):
         else:
             self.form.addRow(_("Largeur"), spin("l", 4, 4000, 10))
             self.form.addRow(_("Hauteur"), spin("h", 4, 4000, 10))
+            if el["type"] == "image":                     # 1.4.127 : « le Piper n'est pas du bon côté »
+                mi = QCheckBox(_("Retournée (miroir gauche-droite)"))
+                mi.setChecked(bool(el.get("miroir")))
+                mi.toggled.connect(lambda v: self._maj("miroir", bool(v)))
+                self.form.addRow("", mi)
         self.form.addRow(_("Rotation (°)"), spin("rotation", -180, 180, 5))
         el.setdefault("opacite", 1.0)
         self.form.addRow(_("Opacité"), spin("opacite", 0, 1, 0.05, 2))
@@ -323,6 +341,29 @@ class DialogueLogo(QDialog):
                                                                 min(self.logo["largeur"], self.logo["hauteur"]) * 0.6)))
         from .widgets import fenetre_choix
         fenetre_choix(self, m, _("Ajouter une forme"))
+
+    def _ajouter_biblio(self, ident=None):
+        """1.4.127 : une image de Ma bibliothèque (logo, objet, personnage, image), détourée si elle l'est, à sa place."""
+        from . import bibliotheque_creations as B
+        entrees = [e for e in B.lister(self.params, ("logo", "objet", "personnage", "image")) if B.apercu(e)]
+        if not entrees:
+            self.etat.setText(_("Rien dans la bibliothèque : gardez d'abord vos têtes en logo (Atelier image)."))
+            return None
+        if ident is None:
+            from .widgets import choisir_element
+            libs = [f"{e['nom']} ({B.GENRES[e['genre']][0]})" for e in entrees]
+            lib, ok = choisir_element(self, _("De ma bibliothèque"), _("Image à poser :"), libs, 0, False)
+            if not ok:
+                return None
+            e = entrees[libs.index(lib)]
+        else:
+            e = next(x for x in entrees if x["id"] == ident)
+        ch = B.apercu(e)
+        q = QImage(ch)
+        k = min(self.logo["largeur"] * 0.35 / max(1, q.width()), self.logo["hauteur"] * 0.35 / max(1, q.height()))
+        self._ajouter({"type": "image", "chemin": ch, "x": self.logo["largeur"] / 2, "y": self.logo["hauteur"] / 2,
+                       "l": round(q.width() * k), "h": round(q.height() * k), "rotation": 0, "opacite": 1.0})
+        return e
 
     def _ajouter_image(self):
         from .widgets import ouvrir_fichier
@@ -488,6 +529,25 @@ class DialogueLogo(QDialog):
         e = min(self.logo["largeur"] * 0.9 / max(1, q.width()), self.logo["hauteur"] * 0.9 / max(1, q.height()))
         self._ajouter({"type": "image", "chemin": chemin, "x": self.logo["largeur"] / 2, "y": self.logo["hauteur"] / 2,
                        "l": round(q.width() * e), "h": round(q.height() * e), "rotation": 0, "opacite": 1.0})
+
+    def utiliser_comme_vignette(self):
+        """1.4.127 (Philippe, 14/12 : la vignette PhiMax avec les deux têtes, le Piper et le nom) : l'image composée devient la
+        vignette de la vidéo (comme « Utiliser comme vignette de la vidéo » de la fenêtre Vignette)."""
+        self.png = LG.enregistrer(self.logo)
+        jpg = os.path.splitext(self.png)[0] + "_vignette.jpg"
+        img = LG.rendre(self.logo)
+        from PySide6.QtGui import QImage
+        fond = QImage(img.size(), QImage.Format_RGB32)
+        fond.fill(QColor(self.logo.get("fond") or "#000000"))
+        from PySide6.QtGui import QPainter
+        pt = QPainter(fond)
+        pt.drawImage(0, 0, img)
+        pt.end()
+        fond.save(jpg, "JPG", 92)
+        self.projet.marquer()
+        self.projet.d["vignette_image"] = jpg
+        self.etat.setText(_("✓ C'est la vignette de la vidéo : jointe à l'export et à la publication YouTube."))
+        return jpg
 
     def _enregistrer(self):
         self.png = LG.enregistrer(self.logo)

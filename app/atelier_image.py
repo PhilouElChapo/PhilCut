@@ -453,6 +453,12 @@ STYLES = (("cartoon", _("Cartoon"), "a clean cartoon illustration, bold smooth o
           ("dessin3d", _("Dessin animé 3D"), "a polished 3D animated-film character render, soft studio light"),
           ("manga", _("Manga"), "a Japanese manga and anime drawing, clean ink lines, cel shading"),
           ("aquarelle", _("Aquarelle"), "a delicate watercolour painting on paper"),
+          # 1.4.127 (Philippe, 14/12 : « cartoon type Warner des années 60 ») : une manière de dessiner, jamais un studio
+          ("cartoon60", _("Cartoon américain années 60"), "a classic 1960s American theatrical cartoon drawing: thick confident "
+                                                           "black ink outlines, flat saturated colours, exaggerated friendly features, "
+                                                           "simple shapes, limited-animation look"),
+          ("ligne_claire", _("Ligne claire (BD franco-belge)"), "a Franco-Belgian clear-line comic drawing: even thin black "
+                                                               "outlines, flat colours, no hatching, precise and readable"),
           ("realiste", _("Réaliste"), "a realistic, natural photograph"),
           ("charte", _("Ma charte"), "a clean modern flat illustration in the given brand colours"),
           ("libre", _("Autre (écrit à côté)"), ""))
@@ -508,6 +514,27 @@ def styliser_zone(params, img, masque=None, style="cartoon", libre="", transpare
         retirer_vert(brut, os.path.join(d, "style.png"))
         res = lire(os.path.join(d, "style.png"))
     return res
+
+
+SENS_TETE = {"droite": "seen in strict profile, facing to the RIGHT of the picture",
+             "gauche": "seen in strict profile, facing to the LEFT of the picture",
+             "face": "seen from the front, facing the camera"}
+
+
+def tete_logo(params, img, masque=None, sens="droite", style="cartoon60", libre="", moteur="nano3", dossier=None):
+    """1.4.127 (Philippe, 14/12 : « de cette photo, seulement les visages, en cartoon, de profil regardant vers la droite ») :
+    la tête de la zone choisie, en UN passage (style, angle, fond transparent) : moins cher et le visage ne dérive pas entre
+    deux retouches. Image BGRA."""
+    quoi = ("only the head (with a hint of neck), " + SENS_TETE.get(sens, SENS_TETE["droite"]) +
+            ", as a character logo / mascot head with clean edges; keep the person recognisable (hair, glasses, beard, "
+            "headset, cap…)")
+    return styliser_zone(params, img, masque, style, (libre + "; " if libre else "") + quoi, True, moteur, dossier)
+
+
+def miroir(img):
+    """1.4.127 : l'image retournée gauche-droite (miroir) ; garde la transparence."""
+    import cv2
+    return cv2.flip(img, 1)
 
 
 def _cle_fal(params):

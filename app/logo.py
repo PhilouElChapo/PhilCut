@@ -106,6 +106,8 @@ def rendre(logo, largeur=None, selection=None):
             src = QI(el.get("chemin") or "")
             if not src.isNull():
                 w, h = float(el.get("l", src.width())), float(el.get("h", src.height()))
+                if el.get("miroir"):                       # 1.4.127 : l'image retournée gauche-droite
+                    p.scale(-1, 1)
                 p.drawImage(QRectF(-w / 2, -h / 2, w, h), src)
         if selection == i:
             r = boite(el)
