@@ -12940,5 +12940,7 @@
  "{n} repère(s) exportés : {f}": "{n} Marke(n) exportiert: {f}",
  "{n} repère(s) importé(s).": "{n} Marke(n) importiert.",
  "{n} son(s) enregistré(s) dans {d}.": "{n} Ton/Töne in {d} gespeichert.",
- "✓ Plan {i} : lèvres du cloud gardées.": "✓ Einstellung {i}: Cloud-Lippen behalten."
+ "✓ Plan {i} : lèvres du cloud gardées.": "✓ Einstellung {i}: Cloud-Lippen behalten.",
+ "Envoi à xAI, modèle {m}…": "Senden an xAI, Modell {m}…",
+ "modèle plus récent trouvé chez xAI : {v} (prix de la version précédente, à vérifier)": "neueres Modell bei xAI gefunden: {v} (Preis der Vorversion, zu prüfen)"
 }

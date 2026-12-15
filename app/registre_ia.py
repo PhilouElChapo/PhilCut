@@ -30,14 +30,15 @@ ROLES = {
     "image_objet": {"nom": "Nano Banana 3", "defaut": "gemini-nano-banana-3", "usage": _("Changer un seul objet d'une image")},
     "image_objet_fal": {"nom": "Nano Banana 3 (fal.ai)", "defaut": "google/nano-banana-3/edit",
                         "usage": _("Changer un seul objet d'une image (fal.ai)")},
-    "image_grok": {"nom": "Grok Imagine Image", "defaut": "grok-imagine-image-2.0", "usage": _("Images (xAI)")},
+    "image_grok": {"nom": "Grok Imagine Image", "defaut": "grok-imagine-image-2.0", "auto": "grok_image", "usage": _("Images (xAI)")},
     "image_seedream": {"nom": "Seedream 4.5 (fal.ai)", "defaut": "fal-ai/bytedance/seedream/v4.5/edit",
                        "usage": _("Images de départ d'une séquence")},
     # vidéo
     "video_omni": {"nom": "Gemini Omni Flash", "defaut": "gemini-omni-1.2-flash", "repli": "gemini-omni-1.1-flash",
                    "usage": _("Plans vidéo (Google)")},
-    "video_grok": {"nom": "Grok Imagine Video", "defaut": "grok-imagine-video-1.5", "usage": _("Plans vidéo (xAI)")},
-    "video_grok_lite": {"nom": "Grok Imagine Video Lite", "defaut": "grok-imagine-video-1.5-lite", "usage": _("Brouillons vidéo (xAI)")},
+    "video_grok": {"nom": "Grok Imagine Video", "defaut": "grok-imagine-video-1.5", "auto": "grok_video", "usage": _("Plans vidéo (xAI)")},
+    "video_grok_lite": {"nom": "Grok Imagine Video Lite", "defaut": "grok-imagine-video-1.5-lite", "auto": "grok_video_lite",
+                        "usage": _("Brouillons vidéo (xAI)")},
     "video_grok_retouche": {"nom": "Grok Imagine (retouche)", "defaut": "grok-imagine-video",
                             "usage": _("Retoucher une vidéo, rendre un brouillon réel (xAI)")},
     "video_guide_kling": {"nom": "Kling O3 vidéo vers vidéo (fal.ai)", "defaut": "fal-ai/kling-video/o3/pro/video-to-video/reference",
@@ -112,6 +113,8 @@ def _auto(role, famille, clef):
     """Le plus récent de la famille chez Google (liste des modèles ouverts à cette clef), stables avant les aperçus."""
     if (role, clef) in _trouves:
         return _trouves[(role, clef)]
+    if famille.startswith("grok"):
+        return _auto_xai(role, famille, clef)
     from . import ia
     try:
         d = ia._http(f"{ia.GEMINI_API}/models?pageSize=200&key={clef}", delai=20)
@@ -139,6 +142,44 @@ def choisir(ids, famille):
         choix = [i for i in ids if famille in i and "image" not in i and "nano-banana" not in i
                  and (famille != "flash" or "lite" not in i)]
     return sorted(choix, key=lambda i: ("exp" not in i and "preview" not in i, version(i)), reverse=True)
+
+
+# 1.4.144 (Philippe, 15/12 11h49 : « nous passons par Grok, mais si le modèle change on doit avoir le meilleur modèle, comme
+# avec Gemini ») : les modèles d'images et de vidéo de xAI suivent la liste de la clef (GET /v1/models), comme Gemini.
+def _auto_xai(role, famille, clef):
+    from . import ia
+    try:
+        d = ia._http(f"{ia.XAI_API}/models", None, {"Authorization": f"Bearer {clef}"}, methode="GET", delai=20)
+        ids = []
+        for x in d.get("data") or []:
+            if isinstance(x, dict):
+                ids += [x.get("id", "")] + list(x.get("aliases") or [])
+    except Exception:      # noqa: BLE001 : hors ligne ou clef refusée : la valeur livrée
+        return []
+    _trouves[(role, clef)] = choisir_xai(ids, famille)
+    return _trouves[(role, clef)]
+
+
+def deja_trouve(role, clef):
+    """Le modèle trouvé chez le fournisseur pendant cette session (sans appel réseau), sinon ""."""
+    r = _trouves.get((role, clef)) or []
+    return r[0] if r else ""
+
+
+def choisir_xai(ids, famille):
+    """Classement des modèles Grok Imagine d'une famille (« grok_image », « grok_video », « grok_video_lite ») : la plus haute
+    version d'abord, les versions stables avant les aperçus (preview, beta) ; « grok-imagine-video » sans numéro en dernier."""
+    def version(i):
+        m = re.search(r"-(\d+(?:\.\d+)?)(?:-|$)", i)
+        return float(m.group(1)) if m else 0.0
+    ids = [i for i in dict.fromkeys(ids) if i and i.startswith("grok-imagine")]
+    if famille == "grok_image":
+        choix = [i for i in ids if "image" in i]
+    elif famille == "grok_video_lite":
+        choix = [i for i in ids if "video" in i and "lite" in i]
+    else:
+        choix = [i for i in ids if "video" in i and "lite" not in i and "ref" not in i]
+    return sorted(choix, key=lambda i: ("preview" not in i and "beta" not in i, version(i)), reverse=True)
 
 
 def liste():

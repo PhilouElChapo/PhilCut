@@ -690,7 +690,8 @@ def generer_image_refs_grok(params, consigne, images, delai=240, format_=None, l
     texte = GV.positiver(consigne)
     if lignes:
         texte = "\n".join(lignes) + "\n" + texte
-    corps = {"model": MODELE_IMAGE_GROK, "prompt": texte[:8000], "response_format": "b64_json"}
+    modele = REG.modele("image_grok", params, cle) or MODELE_IMAGE_GROK      # 1.4.144 : le plus récent ouvert à la clef
+    corps = {"model": modele, "prompt": texte[:8000], "response_format": "b64_json"}
     if len(images) == 1:
         corps["image"] = {"type": "image_url", "url": GV.image_xai(images[0])}
     elif images:
@@ -709,8 +710,8 @@ def generer_image_refs_grok(params, consigne, images, delai=240, format_=None, l
                 octets = r.read()
         else:
             continue
-        dernier.update(moteur="grok", modele=MODELE_IMAGE_GROK)
-        return _verifier_format(params, octets, format_, MODELE_IMAGE_GROK, delai) if format_ else octets
+        dernier.update(moteur="grok", modele=modele)
+        return _verifier_format(params, octets, format_, modele, delai) if format_ else octets
     raise ErreurIA(_("Grok n'a renvoyé aucune image : {r}", r=str(d)[:200]))
 
 

@@ -12949,5 +12949,7 @@
  "{n} repère(s) exportés : {f}": "{n} marker(s) exported: {f}",
  "{n} repère(s) importé(s).": "{n} marker(s) imported.",
  "{n} son(s) enregistré(s) dans {d}.": "{n} sound(s) saved in {d}.",
- "✓ Plan {i} : lèvres du cloud gardées.": "✓ Shot {i}: cloud lips kept."
+ "✓ Plan {i} : lèvres du cloud gardées.": "✓ Shot {i}: cloud lips kept.",
+ "Envoi à xAI, modèle {m}…": "Sending to xAI, model {m}…",
+ "modèle plus récent trouvé chez xAI : {v} (prix de la version précédente, à vérifier)": "newer model found at xAI: {v} (price of the previous version, to be checked)"
 }

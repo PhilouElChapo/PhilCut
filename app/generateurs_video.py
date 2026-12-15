@@ -80,15 +80,17 @@ MODELES = [
     # de départ), dernière image imposée (« last_frame ») ; Lite : 0,03 $/s en 720p, sans références. Pas encore essayé avec une
     # vraie clef.
     {"id": "grok-15-ref", "fournisseur": "xai", "nom": "Grok Imagine 1.5 Référence : jusqu'à 14 images (xAI)",
-     "modele": REG.modele("video_grok"), "references": True, "ref_images": True, "image_fin": True, "max_images": 14,
+     "modele": REG.modele("video_grok"), "role": "video_grok", "references": True, "ref_images": True, "image_fin": True, "max_images": 14,
      "duree_entiere": True, "resolution": "720p", "prix_s": 0.14, "prix_image": 0.01, "durees": list(range(1, 16)),
      "son_param": "generate_audio",
      "note": _("nouveau : gros plans, fiches, objets et lieu ensemble (14 images), départ et fin imposés, jusqu'à 15 s, 720p ; pas "
                "encore essayé avec une vraie clef")},
     {"id": "grok-15", "fournisseur": "xai", "nom": "Grok Imagine 1.5 (xAI)", "modele": REG.modele("video_grok"),
+     "role": "video_grok",
      "duree_entiere": True, "resolution": "720p", "prix_s": 0.14, "prix_image": 0.01, "durees": list(range(1, 16)),
      "son_param": "generate_audio", "note": _("texte ou image de départ, jusqu'à 15 s, 720p")},
     {"id": "grok-15-lite", "fournisseur": "xai", "nom": "Grok Imagine 1.5 Lite (xAI, brouillon)", "modele": REG.modele("video_grok_lite"),
+     "role": "video_grok_lite",
      "duree_entiere": True, "resolution": "720p", "prix_s": 0.03, "prix_image": 0.01, "durees": list(range(1, 16)),
      "son_param": "generate_audio", "note": _("le moins cher, pour essayer une idée : texte ou image de départ, sans références")},
     {"id": "seedance-2", "fournisseur": "fal", "nom": "Seedance 2.0 (fal)", "modele": "bytedance/seedance-2.0/text-to-video",
@@ -165,8 +167,20 @@ def clef(params, fournisseur):
 
 
 def disponibles(params):
-    """Modèles utilisables avec les clefs saisies sur ce poste."""
-    return [m for m in modeles(params) if clef(params, m["fournisseur"])]
+    """Modèles utilisables avec les clefs saisies sur ce poste. 1.4.144 : un modèle Grok plus récent déjà trouvé chez xAI
+    (pendant cette session) est montré sous son vrai nom, sans appel réseau à l'ouverture d'une fenêtre."""
+    out = []
+    for m in modeles(params):
+        k = clef(params, m["fournisseur"])
+        if not k:
+            continue
+        if m.get("role") and not ((params or {}).get("modeles_ia") or {}).get(m["role"]):
+            vu = REG.deja_trouve(m["role"], k)
+            if vu and vu != m["modele"]:
+                m = dict(m, modele=vu, nom=f"{m['nom']} → {vu}",
+                         note=_("modèle plus récent trouvé chez xAI : {v} (prix de la version précédente, à vérifier)", v=vu))
+        out.append(m)
+    return out
 
 
 def prix(m, duree, son=False, images=0):
@@ -231,7 +245,7 @@ def generer(params, ident, consigne, sortie, duree=5, format_="16:9", image=None
             raise
     if m["fournisseur"] == "xai":
         return generer_xai(k, m, consigne, sortie, duree, format_, image, image_fin, references, progression, arret, son,
-                           instants=instants)
+                           instants=instants, params=params)
     if m["fournisseur"] == "higgsfield":
         return generer_higgsfield(k, m, consigne, sortie, duree, image, progression, arret, format_=format_, son=son)
     if m.get("references"):
@@ -571,7 +585,7 @@ def noter_demande(sortie, empreinte, info):
 
 
 def generer_xai(cle, m, consigne, sortie, duree=5, format_="16:9", image=None, image_fin=None, references=None,
-                progression=None, arret=lambda: False, son=False, attente=300.0, instants=None):
+                progression=None, arret=lambda: False, son=False, attente=300.0, instants=None, params=None):
     """xAI : envoi, suivi de l'état (GET /v1/videos/{id}) jusqu'à « done », vidéo téléchargée (l'adresse est temporaire).
     xAI ne permet pas d'annuler : un arrêt demandé laisse le calcul finir chez eux (et le facturer)."""
     # 1.4.44 (Philippe, 03/12 22h58 : TypeError « <lambda>() takes 1 positional argument but 2 were given » pendant une
@@ -592,6 +606,9 @@ def generer_xai(cle, m, consigne, sortie, duree=5, format_="16:9", image=None, i
     fin = image_xai(image_fin) if (m.get("image_fin") and image_fin and os.path.exists(image_fin)) else None
     d_reelle = float(duree_reelle(m, duree))
     cles = [(image_xai(x), t) for x, t in (instants or []) if x and os.path.exists(x) and 0 < float(t) < d_reelle]
+    if m.get("role"):              # 1.4.144 : le plus récent de la famille ouvert à cette clef (sauf choix de l'utilisateur)
+        m = dict(m, modele=REG.modele(m["role"], params, cle) or m["modele"])
+        av(0.02, _("Envoi à xAI, modèle {m}…", m=m["modele"]))
     corps = corps_xai(m, consigne, duree, format_, depart, fin, images, son, cles if m.get("references") else None)
     import hashlib
     empreinte = hashlib.sha1(json.dumps(corps, sort_keys=True).encode("utf-8")).hexdigest()[:16]

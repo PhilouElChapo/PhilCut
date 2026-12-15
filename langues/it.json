@@ -12940,5 +12940,7 @@
  "{n} repère(s) exportés : {f}": "{n} segnaposto/i esportato/i: {f}",
  "{n} repère(s) importé(s).": "{n} segnaposto/i importato/i.",
  "{n} son(s) enregistré(s) dans {d}.": "{n} suono/i salvato/i in {d}.",
- "✓ Plan {i} : lèvres du cloud gardées.": "✓ Inquadratura {i}: labbra del cloud tenute."
+ "✓ Plan {i} : lèvres du cloud gardées.": "✓ Inquadratura {i}: labbra del cloud tenute.",
+ "Envoi à xAI, modèle {m}…": "Invio a xAI, modello {m}…",
+ "modèle plus récent trouvé chez xAI : {v} (prix de la version précédente, à vérifier)": "modello più recente trovato presso xAI: {v} (prezzo della versione precedente, da verificare)"
 }
