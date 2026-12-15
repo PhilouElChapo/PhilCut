@@ -1075,7 +1075,9 @@ def extrait(projet, debut, fin):
         if x.get("cles") and x["debut"] < debut < x["fin"]:
             from . import cles as K
             K.decaler(x, debut - x["debut"], x["fin"] - debut)
-        x["debut"], x["fin"] = max(0.0, x["debut"] - debut), max(0.0, min(fin, x["fin"]) - debut)
+        # 1.4.150 : la fin n'est plus ramenée à celle de l'extrait (sinon le fondu de sortie d'un texte se voyait sur
+        # l'image à l'arrêt : textes à moitié transparents dans l'aperçu)
+        x["debut"], x["fin"] = max(0.0, x["debut"] - debut), max(0.0, x["fin"] - debut)
         decaler_suivi(x, lambda t: t - debut)
     p.d["titres"] = [t for t in p.titres if t["fin"] > 0.05]
     p.d["goodies"] = [g for g in p.goodies if g["fin"] > 0.05]

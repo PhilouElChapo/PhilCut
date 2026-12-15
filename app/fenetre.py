@@ -1143,6 +1143,11 @@ class Fenetre(QMainWindow):
                     _("PhilCut écoute la chanson (parties, mesures, voix), invente le groupe, propose les plans calés sur les "
                       "mesures ; fabrication par le cloud, prix total demandé avant, lèvres du chanteur sur la voix."),
                     quand(lambda e: e.clip_groupe())),
+                ent(icone("ia"), _("Reel face caméra (une vidéo où vous parlez)…"),
+                    _("Blancs et « euh » coupés, son au niveau des réseaux, grands mots, accents, sous-titres mot à mot, plans "
+                      "de coupe (vos rushes, Pexels, ou l'IA, prix demandé), écrans partagés : un reel 9:16 dans un nouveau "
+                      "projet, modifiable à la main, retouché par une phrase."),
+                    quand(lambda e: self.reel_face(e))),
                 ent(icone("ia"), _("Vidéo de narration d'après ce qui est dit…"),
                     _("La voix est transcrite sur ce poste et découpée en idées ; une image animée par idée (proposée, modifiable), "
                       "posée exactement sous les mots ; un présentateur peut apparaître. Cloud, prix total demandé avant."),
@@ -1645,6 +1650,14 @@ class Fenetre(QMainWindow):
             ed.encart.message(_("Doublage posé sur la piste Voix ; la voix d'origine est baissée (Voix › Volume pour la régler)."))
         t.fini.connect(fini)
         t.start()
+
+    def reel_face(self, ed=None):
+        """1.4.150 : l'assistant « Reel face caméra » (non bloquant)."""
+        from .dialogues_reel_face import DialogueReelFace
+        d = DialogueReelFace(self, self.params, ed or self.editeur_courant())
+        self._reel_face = d
+        d.show()
+        return d
 
     def lire_sous_titres(self):
         """1.4.146 (Philippe, 15/12 12h41) : la narration fabriquée d'après les sous-titres, avec une voix gardée (celle de la

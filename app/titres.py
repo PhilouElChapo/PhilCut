@@ -3,7 +3,7 @@
 ASS sait tout faire sans images intermédiaires : fondu, déplacement, rotation, zoom, machine à écrire, karaoké,
 et une position par image pour une étiquette qui suit une personne. Un titre du projet :
   {"texte", "debut", "fin", "style", "x", "y" (0..1 : position du centre), "taille" (1 = normal), "couleur", "police",
-   "animation": fondu | zoom | glisse | machine | neon | feu | tournoyant | cinetique | aucune,
+   "animation": fondu | zoom | glisse | machine | neon | feu | tournoyant | cinetique | construit | doux | pop | mots | aucune,
    "suivi": {"positions": [(t, x, y), ...]} pour une étiquette accrochée}
 """
 import html, os, re, sys
@@ -49,7 +49,7 @@ def ass(projet_titres, largeur, hauteur, cadence=30, sous_titres=(), radio=()):
               f"Style: Etiquette,{POLICE_DEFAUT},{int(base * 0.7)},&H00FFFFFF,&H000000FF,&H00000000,&HA0000000,1,0,0,0,100,100,0,0,3,{max(3, base // 10)},0,5,10,10,10,1",
               "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
     for t in projet_titres:
-        lignes.extend(_evenements(t, largeur, hauteur, cadence))
+        lignes.extend(_avec_lueur(t, int(hauteur * 0.055 * float(t.get("taille") or 1.0)), _evenements(t, largeur, hauteur, cadence)))
     for st in sous_titres:
         d, f, texte = st[0], st[1], st[2]
         mots = st[3] if len(st) > 3 else None
@@ -99,7 +99,28 @@ def tags_effet(t, fs, duree_ms):
         return f"\\bord{max(1, fs // 30)}\\3c&H202020&\\shad{max(2, fs // 16)}\\4c{c2}\\4a&H00&\\be1"
     if e == "couleur_animee":
         return f"\\t(0,{duree_ms},\\1c{c2})"
+    if e == "halo":                         # 1.4.150 : ombre douce sans décalage (reels) : lisible sur tout fond
+        return f"\\bord{max(2, fs // 12)}\\3c&H000000&\\3a&H90&\\blur{max(3, fs // 9)}\\shad0"
+    if e == "lueur_douce":                  # le texte net ; la lueur est une copie floue dessous (voir _avec_lueur)
+        return "\\bord0\\shad0"
     return ""
+
+
+def _avec_lueur(t, fs, evenements):
+    """1.4.150 : « lueur douce » : chaque événement est doublé dessous (couche 0) par une copie floue de la couleur2,
+    large et douce, sans décalage ; le texte net reste au-dessus."""
+    if t.get("effet_texte") != "lueur_douce":
+        return evenements
+    c2 = _ass_couleur(t.get("couleur2") or t.get("couleur") or "#ED3B22")
+    out = []
+    for ev in evenements:
+        i = ev.find("{")
+        if ev.startswith("Dialogue: 1,") and i > 0:
+            copie = ev[:i + 1].replace("Dialogue: 1,", "Dialogue: 0,", 1) + \
+                f"\\1c{c2}\\3c{c2}\\bord{max(4, fs // 8)}\\blur{max(8, fs // 4)}\\alpha&H48&\\shad0" + ev[i + 1:]
+            out.append(copie.replace("\\alpha&H00&", "\\alpha&H48&"))
+        out.append(ev)
+    return out
 
 
 RTL = re.compile("[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]")
@@ -161,7 +182,7 @@ def _evenements(t, L, H, cadence):
     d, f = float(t["debut"]), float(t["fin"])
     duree_ms = max(1, int((f - d) * 1000))
     fx = tags_effet(t, fs, duree_ms)
-    base = f"\\fn{police}\\fs{fs}\\c{coul}\\pos({x},{y})" + fx
+    base = f"\\fn{police}\\fs{fs}\\c{coul}\\pos({x},{y})" + fx + ("\\b0" if t.get("gras") is False else "")
     out = []
     if t.get("cles"):
         # images clefs : un événement par intervalle entre deux clefs, déplacement (\move), taille (\t\fscx) et
@@ -193,6 +214,48 @@ def _evenements(t, L, H, cadence):
             dx, dy = int(float(px) * L), int(float(py) * H) - int(fs * 1.4)
             out.append(f"Dialogue: 1,{_t(max(ti, d))},{_t(min(tf, f))},{style_nom},,0,0,0,,{{\\fn{police}\\fs{fs}\\c{coul}\\pos({dx},{dy}){fx}}}{texte}")
         return out
+    # 1.4.150 : animations des reels (assistant « Reel face caméra », Philippe 15/12) ; les règles du style viennent du
+    # skill « talking-head-reels » qu'il a envoyé (lu pour s'en inspirer, rien n'en est recopié)
+    if anim == "construit":                 # lettres dans le désordre, étirées et en contour, puis pleines et en place
+        import random
+        brut = t.get("texte", "")
+        rnd = random.Random(f"{brut}{d}")
+        ordre = list(range(len(brut)))
+        rnd.shuffle(ordre)
+        rang = {k: i for i, k in enumerate(ordre)}
+        pas = min(45, max(12, 260 / max(1, len(brut))))
+        lueur = t.get("effet_texte") in ("lueur", "lueur_douce", "halo")
+        trait = max(2, fs // 28)
+        morceaux = []
+        for i, ch in enumerate(brut):
+            if ch == "\n":
+                morceaux.append("\\N")
+                continue
+            ti = int(rang[i] * pas)
+            if lueur:
+                tg = f"\\alpha&HFF&\\fscy175\\t({ti},{ti + 1},\\alpha&H00&)\\t({ti},{ti + 140},\\fscy100)"
+            else:
+                tg = (f"\\1a&HFF&\\3a&HFF&\\bord{trait}\\3c{coul}\\fscy175\\t({ti},{ti + 1},\\3a&H00&)"
+                      f"\\t({ti + 70},{ti + 150},\\1a&H00&\\fscy100)\\t({ti + 150},{ti + 151},\\bord0)")
+            morceaux.append(f"{{{tg}}}{_echapper(ch)}")
+        tete = f"{base}\\fscx106\\t(0,{duree_ms},\\fscx100)\\fad(0,220)"
+        return [f"Dialogue: 1,{_t(d)},{_t(f)},{style_nom},,0,0,0,,{{{tete}}}" + "".join(morceaux)]
+    if anim == "doux":                      # arrive d'un flou en grandissant un peu
+        tags = base + "\\alpha&HFF&\\blur10\\fscx94\\fscy94\\t(0,320,\\alpha&H00&\\blur0\\fscx100\\fscy100)\\fad(0,180)"
+        out.append(f"Dialogue: 1,{_t(d)},{_t(f)},{style_nom},,0,0,0,,{{{tags}}}{texte}")
+        return out
+    if anim == "pop":
+        tags = base + "\\fscx118\\fscy118\\t(0,120,\\fscx100\\fscy100)\\fad(60,160)"
+        out.append(f"Dialogue: 1,{_t(d)},{_t(f)},{style_nom},,0,0,0,,{{{tags}}}{texte}")
+        return out
+    if anim == "mots":                      # chaque mot apparaît quand il est dit ([[instant, mot], ...] en temps du montage)
+        liste = [(float(a), str(m)) for a, m in (t.get("mots_t") or [])] or [(d, w) for w in t.get("texte", "").split()]
+        morceaux = []
+        for a, m in liste:
+            ms = max(0, int((a - d) * 1000))
+            morceaux.append(f"{{\\alpha&HFF&\\t({ms},{ms + 1},\\alpha&H00&)}}{_echapper(m)} ")
+        tags = base + "\\fscx108\\fscy108\\t(0,110,\\fscx100\\fscy100)\\fad(0,160)"
+        return [f"Dialogue: 1,{_t(d)},{_t(f)},{style_nom},,0,0,0,,{{{tags}}}" + "".join(morceaux).rstrip()]
     if anim == "fondu":
         tags = base + "\\fad(300,300)"
     elif anim == "zoom":

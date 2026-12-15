@@ -4,7 +4,15 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.149 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.150 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.150 (Reel face camera)
+- Fabrique IA › Video › « Reel face camera (une video ou vous parlez)… » : la video est transcrite sur ce poste, les blancs resserres (0,22 s entre deux phrases, 0,14 s dans une phrase), les « euh » et les faux departs coupes, le son porte vers -14 LUFS.
+- Le plan est propose par temps forts (par l'IA en ligne, prix demande, sinon par des regles simples) et se corrige dans un tableau : ce qu'on voit (presentateur large ou serre, plan de coupe plein cadre, ecran partage), grand mot (Anton), accent (serif), amorce, sous-titres mot a mot.
+- Plans de coupe : un melange choisi par PhilCut : vos rushes (projet et bibliotheque de plans) s'ils montrent ce qui est dit, sinon Pexels (gratuit), et la video IA seulement pour ce que rien d'autre ne montre (moteur xAI d'abord, prix total demande avant). Noir et blanc par defaut.
+- Le reel arrive dans un nouvel onglet 9:16, sur la ligne de temps (modifiable a la main). « Retoucher (nouvelle version) » : une phrase (« 15 % plus serre », « grands mots 25 % plus grands ») fait une nouvelle version, l'ancienne reste.
+- Textes : nouvelles animations « construit » (lettres dans le desordre qui se mettent en place), « doux », « pop », « mots » (chaque mot quand il est dit), ombre douce et lueur rouge ; police serif DM Serif Display (licence OFL) ajoutee.
+- Apercu a l'arret : les textes n'y paraissent plus a moitie transparents.
 
 ### 1.4.149 (voix entrainee, sous-titres lus)
 - Bibliotheque, fiche Voix : « Entrainer cette voix… ». PhilCut prend tous les sons de la fiche, retire la musique (sur ce poste), coupe aux silences et trie chant et parole, montre ce qu'il a trouve et le prix, puis entraine la voix chez Modal (une fois, environ 0,10 a 0,30 $ pris sur les 30 $ offerts chaque mois ; essai reel : 100 pas en 3 minutes). Le modele revient dans la fiche (« voix entrainee »).
