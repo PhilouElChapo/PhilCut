@@ -82,8 +82,10 @@ if vrai and reussi and os.environ.get("ESSAI_VOIX", "0") == "1":   # 1.4.146 : e
     d = tempfile.mkdtemp()
     sortie = os.path.join(d, "voix.pth")
     t0 = time.time()
-    _f, secondes = CM.entrainer_voix({"clef_modal": vrai}, extraits, sortie, int(os.environ.get("ESSAI_VOIX_PAS", "100")),
-                                     lambda f, t="": print(f"  {int(f * 100)} % {t}", flush=True))
+    import modal                                    # journal de Modal (construction de la machine, calcul) dans l'essai
+    with modal.enable_output():
+        _f, secondes = CM.entrainer_voix({"clef_modal": vrai}, extraits, sortie, int(os.environ.get("ESSAI_VOIX_PAS", "100")),
+                                         lambda f, t="": print(f"  {int(f * 100)} % {t}", flush=True))
     taille = os.path.getsize(sortie) if os.path.exists(sortie) else 0
     print(f"Voix entraînée chez Modal : {len(extraits)} extraits, {secondes:.0f} s de carte, {time.time() - t0:.0f} s en tout, "
           f"modèle {taille / 1e6:.0f} Mo, zip torch : {zipfile.is_zipfile(sortie) if taille else False}")
