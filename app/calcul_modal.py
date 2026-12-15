@@ -237,7 +237,7 @@ def prix_entrainer(pas):
 
 def _app_voix():
     import modal
-    image = (modal.Image.debian_slim(python_version="3.10").apt_install("git", "ffmpeg", "libsndfile1")
+    image = (modal.Image.debian_slim(python_version="3.11").apt_install("git", "ffmpeg", "libsndfile1")
              .pip_install("torch==2.4.0", "torchaudio==2.4.0", "numpy==1.26.4", "scipy==1.13.1", "librosa==0.10.2",
                           "huggingface-hub>=0.28.1", "munch==4.0.0", "einops==0.8.0", "descript-audio-codec==1.0.0",
                           "transformers==4.46.3", "soundfile==0.12.1", "hydra-core==1.3.2", "pyyaml", "accelerate", "tqdm")
