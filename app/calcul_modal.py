@@ -222,8 +222,8 @@ SEEDVC_CONFIG = "configs/presets/config_dit_mel_seed_uvit_whisper_base_f0_44k.ym
 SEEDVC_DEPART = "DiT_seed_v2_uvit_whisper_base_f0_44k_bigvgan_pruned_ft_ema_v2.pth"
 CARTE_VOIX = "L4"
 PRIX_L4_SECONDE = 0.000206             # $ par seconde de carte L4 chez Modal (prix relevé le 15/12/2026)
-SECONDES_PAR_PAS = 0.55                # estimation (à corriger d'après le premier essai réel)
-DEMARRAGE_VOIX = 240.0                 # secondes : machine, modèles de départ (la première fois, plus : l'image se construit)
+SECONDES_PAR_PAS = 1.2                 # essai réel du 15/12 (L4, lots de 2) : 1,2 s par pas
+DEMARRAGE_VOIX = 90.0                  # secondes de carte : modèles de départ (essai réel : 191 s pour 100 pas, 393 Mo)
 
 
 def pas_conseilles(secondes_de_voix):
