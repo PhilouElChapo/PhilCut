@@ -241,6 +241,9 @@ def _app_voix():
              .pip_install("torch==2.4.0", "torchaudio==2.4.0", "numpy==1.26.4", "scipy==1.13.1", "librosa==0.10.2",
                           "huggingface-hub>=0.28.1", "munch==4.0.0", "einops==0.8.0", "descript-audio-codec==1.0.0",
                           "transformers==4.46.3", "soundfile==0.12.1", "hydra-core==1.3.2", "pyyaml", "accelerate", "tqdm")
+             # descript-audio-codec ramène un vieux protobuf (< 3.20) qui empêche Modal de démarrer la fonction
+             # (essai réel du 15/12 : « cannot import name 'builder' from google.protobuf.internal ») : on le remonte
+             .pip_install("protobuf>=4.25,<6")
              .run_commands(f"git clone {SEEDVC_DEPOT} /seedvc && cd /seedvc && git checkout {SEEDVC_VERSION}")
              .env({"HF_HOME": "/cache/hf"}))
     app = modal.App("philcut-voix")
@@ -268,14 +271,22 @@ def _app_voix():
             shutil.rmtree("/seedvc/checkpoints/hf_cache", ignore_errors=True)
             os.makedirs("/cache/hf/seedvc", exist_ok=True)
             os.symlink("/cache/hf/seedvc", "/seedvc/checkpoints/hf_cache")
+        if not torch.cuda.is_available():
+            raise RuntimeError("Seed-VC : pas de carte graphique visible (CUDA)")
+        print("carte :", torch.cuda.get_device_name(0), "| extraits :", len(extraits), "| pas :", pas, flush=True)
         run = f"philcut_{nom}"
-        r = subprocess.run(["python", "train.py", "--config", SEEDVC_CONFIG, "--pretrained-ckpt", depart,
-                            "--dataset-dir", donnees, "--run-name", run, "--batch-size", "2", "--max-steps", str(int(pas)),
-                            "--max-epochs", "100000", "--save-every", str(int(pas) + 1), "--num-workers", "0"],
-                           cwd="/seedvc", capture_output=True, text=True)
+        p = subprocess.Popen(["python", "-u", "train.py", "--config", SEEDVC_CONFIG, "--pretrained-ckpt", depart,
+                              "--dataset-dir", donnees, "--run-name", run, "--batch-size", "2", "--max-steps", str(int(pas)),
+                              "--max-epochs", "100000", "--save-every", str(int(pas) + 1), "--num-workers", "0"],
+                             cwd="/seedvc", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        fin_lignes = []
+        for ligne in p.stdout:                          # le journal de l'entraînement, visible chez Modal
+            print(ligne.rstrip()[:300], flush=True)
+            fin_lignes = (fin_lignes + [ligne])[-40:]
+        p.wait()
         fin = f"/seedvc/runs/{run}/ft_model.pth"
-        if r.returncode != 0 or not os.path.exists(fin):
-            raise RuntimeError("Seed-VC : " + (r.stderr or r.stdout)[-1500:])
+        if p.returncode != 0 or not os.path.exists(fin):
+            raise RuntimeError("Seed-VC : " + "".join(fin_lignes)[-1500:])
         etat = torch.load(fin, map_location="cpu")
         net = {k: {n: (v.half() if v.is_floating_point() else v) for n, v in m.items()} for k, m in etat["net"].items()}
         os.makedirs("/cache/voix", exist_ok=True)
