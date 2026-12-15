@@ -1148,6 +1148,11 @@ class Fenetre(QMainWindow):
                       "de coupe (vos rushes, Pexels, ou l'IA, prix demandé), écrans partagés : un reel 9:16 dans un nouveau "
                       "projet, modifiable à la main, retouché par une phrase."),
                     quand(lambda e: self.reel_face(e))),
+                ent(icone("ia"), _("Reel d'après ma voix (voix off, cadres de verre)…"),
+                    _("Une voix off devient un reel documentaire : plans dans des cadres de verre, grille pendant les "
+                      "énumérations, pages machine à écrire, grand mot et cartes, présentateur dans une vieille télévision, "
+                      "bruitages ; 9:16 ou 16:9, dans un nouveau projet, retouché par une phrase."),
+                    quand(lambda e: self.reel_voix(e))),
                 ent(icone("ia"), _("Vidéo de narration d'après ce qui est dit…"),
                     _("La voix est transcrite sur ce poste et découpée en idées ; une image animée par idée (proposée, modifiable), "
                       "posée exactement sous les mots ; un présentateur peut apparaître. Cloud, prix total demandé avant."),
@@ -1656,6 +1661,14 @@ class Fenetre(QMainWindow):
         from .dialogues_reel_face import DialogueReelFace
         d = DialogueReelFace(self, self.params, ed or self.editeur_courant())
         self._reel_face = d
+        d.show()
+        return d
+
+    def reel_voix(self, ed=None):
+        """1.4.151 : l'assistant « Reel d'après ma voix » (non bloquant)."""
+        from .dialogues_reel_voix import DialogueReelVoix
+        d = DialogueReelVoix(self, self.params, ed or self.editeur_courant())
+        self._reel_voix = d
         d.show()
         return d
 

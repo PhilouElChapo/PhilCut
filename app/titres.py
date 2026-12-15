@@ -101,6 +101,8 @@ def tags_effet(t, fs, duree_ms):
         return f"\\t(0,{duree_ms},\\1c{c2})"
     if e == "halo":                         # 1.4.150 : ombre douce sans décalage (reels) : lisible sur tout fond
         return f"\\bord{max(2, fs // 12)}\\3c&H000000&\\3a&H90&\\blur{max(3, fs // 9)}\\shad0"
+    if e == "boite":                        # 1.4.151 : étiquette dans une boîte pleine de couleur2 (style Etiquette)
+        return f"\\3c{c2}\\bord{max(6, fs // 4)}\\shad0"
     if e == "lueur_douce":                  # le texte net ; la lueur est une copie floue dessous (voir _avec_lueur)
         return "\\bord0\\shad0"
     return ""
@@ -182,7 +184,8 @@ def _evenements(t, L, H, cadence):
     d, f = float(t["debut"]), float(t["fin"])
     duree_ms = max(1, int((f - d) * 1000))
     fx = tags_effet(t, fs, duree_ms)
-    base = f"\\fn{police}\\fs{fs}\\c{coul}\\pos({x},{y})" + fx + ("\\b0" if t.get("gras") is False else "")
+    base = (f"\\fn{police}\\fs{fs}\\c{coul}\\pos({x},{y})" + fx + ("\\b0" if t.get("gras") is False else "")
+            + ("\\i1" if t.get("italique") else ""))
     out = []
     if t.get("cles"):
         # images clefs : un événement par intervalle entre deux clefs, déplacement (\move), taille (\t\fscx) et
@@ -256,6 +259,8 @@ def _evenements(t, L, H, cadence):
             morceaux.append(f"{{\\alpha&HFF&\\t({ms},{ms + 1},\\alpha&H00&)}}{_echapper(m)} ")
         tags = base + "\\fscx108\\fscy108\\t(0,110,\\fscx100\\fscy100)\\fad(0,160)"
         return [f"Dialogue: 1,{_t(d)},{_t(f)},{style_nom},,0,0,0,,{{{tags}}}" + "".join(morceaux).rstrip()]
+    if anim == "voix":                      # 1.4.151 : sous-titre du « Reel d'après ma voix » (voir _voix)
+        return [_voix(t, d, base, fs)]
     if anim == "fondu":
         tags = base + "\\fad(300,300)"
     elif anim == "zoom":
@@ -296,6 +301,27 @@ def _evenements(t, L, H, cadence):
         tags = base
     out.append(f"Dialogue: 1,{_t(d)},{_t(f)},{style_nom},,0,0,0,,{{{tags}}}{texte}")
     return out
+
+
+def _voix(t, d, base, fs):
+    """Chaque mot apparaît quand il est dit (mots_t = [[instant, mot, genre]]) ; genre "cle" : plus grand, gras, entre
+    en clignant (35 / 100 %) ; genre "bascule" : le mot s'aplatit puis revient dans la couleur2 (énumérations)."""
+    c2 = _ass_couleur(t.get("couleur2") or "#FFD23F")
+    morceaux = []
+    for x in t.get("mots_t") or []:
+        a, m = float(x[0]), str(x[1])
+        genre = x[2] if len(x) > 2 else ""
+        ms = max(0, int((a - d) * 1000))
+        tg = f"\\alpha&HFF&\\t({ms},{ms + 1},\\alpha&H00&)"
+        if genre == "cle":
+            tg = (f"\\fs{int(fs * 1.42)}\\b1\\alpha&HFF&" + "".join(
+                f"\\t({ms + 33 * i},{ms + 33 * i + 1},\\alpha&H{'A6' if i % 2 == 0 else '00'}&)" for i in range(6)))
+        elif genre == "bascule":
+            tg += (f"\\t({ms},{ms + 66},\\fscy0)\\t({ms + 66},{ms + 67},\\1c{c2})\\t({ms + 67},{ms + 133},\\fscy100)")
+        fin = "\\fs{fs}\\b0".replace("{fs}", str(fs)) if genre == "cle" else ""
+        morceaux.append(f"{{{tg}}}{_echapper(m)}{{\\fscy100{fin}}} ")
+    tags = base + "\\fad(0,120)"
+    return f"Dialogue: 1,{_t(d)},{_t(float(t['fin']))},Titre,,0,0,0,,{{{tags}}}" + "".join(morceaux).rstrip()
 
 
 def filtre_ass(chemin_ass):

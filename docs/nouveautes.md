@@ -4,7 +4,18 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.150 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.151 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.151 (Reel d'apres ma voix)
+- Fabrique IA › Video › « Reel d'apres ma voix (voix off, cadres de verre)… » : une voix off (son, memo vocal, ou video ou l'on parle) est transcrite sur ce poste ; blancs, respirations, « euh » et faux departs retires ; la voix coupee est l'horloge du montage.
+- Les plans sont proposes (par l'IA en ligne, prix demande, sinon par des regles simples) et se corrigent dans un tableau : plan dans un cadre de verre flottant (bord lumineux, poussee lente, meme plan flou derriere), page machine a ecrire, page grand mot (etiquette rouge, sous-titre serif), page de cartes photo qui tombent, presentateur dans une vieille television.
+- Pendant une enumeration, une grille en perspective defile derriere les plans et les mots-clefs changent de couleur quand ils sont dits ; mots-clefs grossis ; eclair a l'entree des plans ; coups negatif, stroboscope, brule.
+- Presentateur : aucun, la video d'origine (gratuit) ou une photo qui parle (levres par l'IA OmniHuman, prix demande, accord coche).
+- Images des plans : vos rushes, Pexels (gratuit), puis la video IA (prix demande) ; un plan sans image devient une page machine a ecrire.
+- Bruitages fabriques par PhilCut (souffle, impact, machine, declic, pop, glitch), musique facultative a -17 dB ; format 9:16 ou 16:9 ; chaque retouche par une phrase donne une nouvelle version.
+- Correction : dans l'apercu a l'arret, les sous-titres mot a mot apparaissent au bon moment (les mots suivent le decalage de l'extrait).
+- Police Courier Prime ajoutee (licence OFL).
+
 
 ### 1.4.150 (Reel face camera)
 - Fabrique IA › Video › « Reel face camera (une video ou vous parlez)… » : la video est transcrite sur ce poste, les blancs resserres (0,22 s entre deux phrases, 0,14 s dans une phrase), les « euh » et les faux departs coupes, le son porte vers -14 LUFS.

@@ -318,7 +318,7 @@ def devis(beats, params, ia_permise=True):
 
 
 def sourcer(beats, params, rushes, dossier, ia_permise=True, progression=None, arret=lambda: False, chercher=None,
-            telecharger=None, generer=None):
+            telecharger=None, generer=None, format_="9:16"):
     """Un fichier pour chaque plan de coupe : rush choisi, sinon Pexels, sinon l'IA (si permise), sinon le présentateur.
     Renvoie la liste des remarques (ce qui n'a pas pu être trouvé)."""
     from . import coffre, tampons
@@ -355,7 +355,7 @@ def sourcer(beats, params, rushes, dossier, ia_permise=True, progression=None, a
                 try:
                     from . import generateurs_video as GV
                     (generer or GV.generer)(params, m["id"], p.get("consigne") or p.get("recherche") or b.get("grand", ""),
-                                             sortie, 5, "9:16", None, lambda f, t="": av((k + f) / max(1, len(a_faire)), t), arret)
+                                             sortie, 5, format_, None, lambda f, t="": av((k + f) / max(1, len(a_faire)), t), arret)
                     fichier = sortie
                 except Exception as e:      # noqa: BLE001
                     remarques.append(_("Plan généré « {q} » : {e}", q=(p.get("consigne") or "")[:40], e=str(e)[:120]))

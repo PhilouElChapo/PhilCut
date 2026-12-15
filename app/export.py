@@ -1078,6 +1078,8 @@ def extrait(projet, debut, fin):
         # 1.4.150 : la fin n'est plus ramenée à celle de l'extrait (sinon le fondu de sortie d'un texte se voyait sur
         # l'image à l'arrêt : textes à moitié transparents dans l'aperçu)
         x["debut"], x["fin"] = max(0.0, x["debut"] - debut), max(0.0, x["fin"] - debut)
+        if x.get("mots_t"):                  # 1.4.151 : les mots dits (sous-titres mot à mot) suivent aussi le décalage
+            x["mots_t"] = [[round(float(m[0]) - debut, 3)] + list(m[1:]) for m in x["mots_t"]]
         decaler_suivi(x, lambda t: t - debut)
     p.d["titres"] = [t for t in p.titres if t["fin"] > 0.05]
     p.d["goodies"] = [g for g in p.goodies if g["fin"] > 0.05]
