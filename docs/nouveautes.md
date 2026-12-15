@@ -4,7 +4,14 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.142 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.143 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.143 (listes image et son du 14/12, une voix ou deux, comparer les levres)
+- Atelier image, nouvel onglet « Retouche » : peau lissee par separation de frequences (grain garde), maquillage (teinte sur levres, paupieres, joues en gardant la lumiere), deplacer un objet (sa place est remplie), filigrane (texte ou logo, coin, centre ou mosaique), export en plusieurs tailles d'un coup (web, mail, Instagram, story, Facebook, YouTube, icones .ico), suites d'actions enregistrees et rejouees sur une image ou un dossier.
+- Atelier image : selection par couche de couleur (rouge, vert, bleu, luminosite, saturation) ; plume avec poignees de courbe (cliquer-glisser, Maj + glisser) ; zone protegee pendant la fluidite.
+- Atelier son : son de test (ton pur, carre, dent de scie, balayage, bruits blanc / rose / brun, bip de censure) ; contraste voix / fond (20 dB conseilles) ; reperes nommes (touche M), exportes et importes au format d'Audacity ; suites d'actions sur un son ou des fichiers.
+- Fabrique musique : si la consigne parle d'une voix d'homme et d'une voix de femme (par ex. voix decrite d'un fichier + « chanteuse »), PhilCut demande : homme seul, femme seule ou duo.
+- Clip : « Comparer ce poste / cloud (20 s) » : un essai de 20 s au plus dans le cloud, cote a cote avec les levres faites sur ce poste et la chanson ; « Garder la version du cloud » si c'est mieux.
 
 ### 1.4.142 (levres plus fines, extrait de voix de 30 s)
 - Clip : « Levres par le cloud… » propose maintenant quatre moteurs, du moins cher au plus fin : LatentSync (0,20 $ jusqu'a 40 s), Sync lipsync-2 (3 $ la minute), Sync lipsync-2-pro (5 $ la minute, dents et details du visage) et Sync sync-3 (8 $ la minute, visage de profil ou cache par un micro). Le prix du plan est affiche avant ; le choix est garde pour tout le clip et repris par « Fabriquer ».

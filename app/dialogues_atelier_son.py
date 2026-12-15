@@ -42,6 +42,7 @@ class Onde(QWidget):
         self.tete = None
         self.mode_courbe = False
         self.points = []                 # [(t, dB)]
+        self.reperes = []                # 1.4.143 : [{"t", "fin", "nom"}] étiquettes posées sur le son
         self._glisse, self._point = None, None
 
     def charger(self, pics, duree, ech=None):
@@ -171,6 +172,15 @@ class Onde(QWidget):
             p.setBrush(QColor("#b9a6ff"))
             for t, g in self.points:
                 p.drawEllipse(QPointF(self.x_de(t), self.y_de_db(g)), 4, 4)
+        for r in self.reperes:                           # 1.4.143 : repères nommés (fanion jaune + nom)
+            x = self.x_de(r["t"])
+            if -40 <= x <= w:
+                if r.get("fin", r["t"]) > r["t"] + 0.01:
+                    p.fillRect(QRectF(x, 0, max(1.0, self.x_de(r["fin"]) - x), h), QColor(255, 214, 90, 35))
+                p.setPen(QPen(QColor("#ffd65a"), 1.2, Qt.DashLine))
+                p.drawLine(QPointF(x, 0), QPointF(x, h))
+                p.setPen(QColor("#ffd65a"))
+                p.drawText(QPointF(x + 3, 12), r.get("nom") or "•")
         if self.tete is not None:
             p.setPen(QPen(QColor("#ff4d4d"), 2))
             xt = self.x_de(self.tete)
@@ -571,6 +581,7 @@ class DialogueAtelierSon(QDialog):
         self.b_satures.clicked.connect(self.trouver_saturations)
         gt_l.addWidget(self.b_satures, 9, 2, 1, 2)
         vr.addWidget(gt)
+        self._groupe_outils(vr)                                     # 1.4.143 : son de test, contraste, repères, suites
         sp.addWidget(gauche)
         # les retouches
         droite = QWidget()
@@ -612,6 +623,9 @@ class DialogueAtelierSon(QDialog):
         self._minuteur.timeout.connect(self._suivre_lecture)
         self._niveaux = {}
         self._charger()
+        from . import son_plus as SP
+        self.onde.reperes = SP.lire_reperes(self.source)
+        self._maj_reperes()
         self._reprendre_reglages()
         self._maj_nettoyer()
         self._maj_prix_voix()
@@ -619,6 +633,269 @@ class DialogueAtelierSon(QDialog):
             w.editingFinished.connect(self._reglages_changes)
         for w in [self.bruit, self.pan] + self.eq:
             w.sliderReleased.connect(self._reglages_changes)
+
+    # ---------------------------------------------------------------- 1.4.143 : liste son du 14/12
+    def _groupe_outils(self, vr):
+        from . import son_plus as SP
+        # son de test
+        g = QGroupBox(_("Son de test"))
+        gl = QGridLayout(g)
+        self.c_test = QComboBox()
+        for k, lib in SP.GENRES:
+            self.c_test.addItem(lib, k)
+        gl.addWidget(self.c_test, 0, 0, 1, 4)
+        self.t_freq = self._spin(20, 20000, 440, " Hz", 10)
+        self.t_freq.setDecimals(0)
+        self.t_duree = self._spin(0.1, 600, 3, " s", 0.5)
+        self.t_niveau = self._spin(-60, 0, -12, " dB", 1)
+        for i, (lib, w) in enumerate(((_("Fréquence"), self.t_freq), (_("Durée"), self.t_duree), (_("Niveau"), self.t_niveau))):
+            gl.addWidget(QLabel(lib), 1 + i // 2, (i % 2) * 2)
+            gl.addWidget(w, 1 + i // 2, (i % 2) * 2 + 1)
+        b = QPushButton(_("Créer et écouter"))
+        b.setToolTip(_("Le son est enregistré dans les données de PhilCut ; « Bip de censure » se pose ensuite sur un mot à cacher"))
+        b.clicked.connect(lambda: self.creer_son_test())
+        gl.addWidget(b, 2, 2, 1, 2)
+        vr.addWidget(g)
+        # contraste
+        g = QGroupBox(_("Contraste voix / fond"))
+        gv = QVBoxLayout(g)
+        lb = QLabel(_("Mesure si la voix ressort du fond (musique, bruit) : 20 dB d'écart ou plus, elle se comprend bien. "
+                      "Choisissez un passage où l'on parle (sinon : mesure automatique)."))
+        lb.setWordWrap(True)
+        gv.addWidget(lb)
+        b = QPushButton(_("Mesurer le contraste"))
+        b.clicked.connect(lambda: self.mesurer_contraste())
+        gv.addWidget(b)
+        vr.addWidget(g)
+        # repères
+        g = QGroupBox(_("Repères (étiquettes)"))
+        gv = QVBoxLayout(g)
+        h = QHBoxLayout()
+        b = QPushButton(_("Poser un repère (M)"))
+        b.setToolTip(_("A la tête de lecture, ou sur tout le passage choisi ; il reste avec le fichier"))
+        b.clicked.connect(lambda: self.poser_repere())
+        h.addWidget(b)
+        self.c_reperes = QComboBox()
+        self.c_reperes.activated.connect(self.aller_repere)
+        h.addWidget(self.c_reperes, 1)
+        gv.addLayout(h)
+        h = QHBoxLayout()
+        for lib, fn in ((_("Renommer"), self.renommer_repere), (_("Retirer"), self.retirer_repere),
+                        (_("Exporter (Audacity)…"), lambda: self.exporter_reperes()),
+                        (_("Importer…"), lambda: self.importer_reperes())):
+            b = QPushButton(lib)
+            b.clicked.connect(lambda _c=False, fn=fn: fn())
+            h.addWidget(b)
+        gv.addLayout(h)
+        vr.addWidget(g)
+        # suites d'actions
+        g = QGroupBox(_("Suites d'actions"))
+        gv = QVBoxLayout(g)
+        lb = QLabel(_("Les retouches « sur tout le son » (égaliseur, compresseur, bruit, effets, volume de diffusion…) gardées "
+                      "sous un nom, puis rejouées sur un autre son ou sur des fichiers. Les coupes et passages ne se gardent pas."))
+        lb.setWordWrap(True)
+        gv.addWidget(lb)
+        h = QHBoxLayout()
+        b = QPushButton(_("Garder comme suite…"))
+        b.clicked.connect(lambda: self.garder_suite())
+        h.addWidget(b)
+        self.c_suites = QComboBox()
+        h.addWidget(self.c_suites, 1)
+        gv.addLayout(h)
+        h = QHBoxLayout()
+        for lib, fn in ((_("Appliquer à ce son"), self.appliquer_suite), (_("Appliquer à des fichiers…"), lambda: self.suite_lots()),
+                        (_("Oublier"), self.oublier_suite)):
+            b = QPushButton(lib)
+            b.clicked.connect(lambda _c=False, fn=fn: fn())
+            h.addWidget(b)
+        gv.addLayout(h)
+        vr.addWidget(g)
+        self._remplir_suites()
+
+    def creer_son_test(self):
+        from . import son_plus as SP
+        g = self.c_test.currentData()
+        f = SP.ecrire_test(SP.nom_test(g, self.t_freq.value(), self.t_duree.value()), g, self.t_duree.value(),
+                           self.t_freq.value(), self.t_niveau.value())
+        self.son_test = f
+        if not getattr(self, "_test_muet", False):
+            self._jouer(f, 0.0, suivre=False)
+        self.etat.setText(_("Son de test créé : {f}. Pour le poser : importez-le dans les médias.", f=f))
+        return f
+
+    def mesurer_contraste(self):
+        from . import son_plus as SP
+        from .taches import texte_erreur
+        sel = self.onde.sel if self.onde.sel and self.onde.sel[1] - self.onde.sel[0] > 0.3 else None
+        try:
+            r = SP.contraste(self.source, voix=sel)
+        except Exception as e:      # noqa: BLE001
+            self.etat.setText(_("✕ {e}", e=texte_erreur(e)))
+            return None
+        self.contraste = r
+        self.etat.setText((_("Voix {v} dB, fond {f} dB.", v=r["voix"], f=r["fond"]) + " " + SP.conseil_contraste(r)
+                           + ("" if not r["auto"] else " " + _("(mesure automatique : choisissez un passage parlé pour "
+                                                                "plus de précision)"))))
+        return r
+
+    def _maj_reperes(self):
+        from .atelier_son import _tc
+        self.c_reperes.clear()
+        if not self.onde.reperes:
+            self.c_reperes.addItem(_("(aucun repère : touche M)"), None)
+        for i, r in enumerate(self.onde.reperes):
+            self.c_reperes.addItem(f"{_tc(r['t'])}  {r.get('nom') or ''}", i)
+        self.onde.update()
+
+    def _garder_reperes(self):
+        from . import son_plus as SP
+        SP.ecrire_reperes(self.source, self.onde.reperes)
+        self._maj_reperes()
+
+    def poser_repere(self, nom=None):
+        sel = self.onde.sel
+        t0, t1 = (sel if sel and sel[1] - sel[0] > 0.05 else (self.onde.tete or 0.0, self.onde.tete or 0.0))
+        if nom is None:
+            from PySide6.QtWidgets import QInputDialog, QLineEdit
+            nom, ok = QInputDialog.getText(self, _("Repère"), _("Nom du repère (refrain, prise 2, à couper…) :"), QLineEdit.Normal,
+                                           _("Repère {n}", n=len(self.onde.reperes) + 1))
+            if not ok:
+                return None
+        self.onde.reperes.append({"t": round(float(t0), 3), "fin": round(float(t1), 3), "nom": nom.strip()})
+        self.onde.reperes.sort(key=lambda x: x["t"])
+        self._garder_reperes()
+        self.etat.setText(_("Repère « {n} » posé.", n=nom.strip()))
+        return self.onde.reperes
+
+    def aller_repere(self, i=None):
+        k = self.c_reperes.itemData(self.c_reperes.currentIndex() if i is None or isinstance(i, int) and i < 0 else i)
+        if k is None or not 0 <= k < len(self.onde.reperes):
+            return
+        r = self.onde.reperes[k]
+        self.onde.tete = r["t"]
+        if r.get("fin", r["t"]) > r["t"] + 0.01:
+            self.onde.sel = (r["t"], r["fin"])
+            self._maj_selection()
+        larg = self.onde.v1 - self.onde.v0
+        if not self.onde.v0 <= r["t"] <= self.onde.v1:
+            self.onde.v0 = max(0.0, r["t"] - larg / 4)
+            self.onde.v1 = min(self.duree, self.onde.v0 + larg)
+        self.onde.update()
+
+    def renommer_repere(self, nom=None):
+        k = self.c_reperes.currentData()
+        if k is None:
+            return
+        if nom is None:
+            from PySide6.QtWidgets import QInputDialog, QLineEdit
+            nom, ok = QInputDialog.getText(self, _("Repère"), _("Nouveau nom :"), QLineEdit.Normal, self.onde.reperes[k].get("nom", ""))
+            if not ok:
+                return
+        self.onde.reperes[k]["nom"] = nom.strip()
+        self._garder_reperes()
+        self.c_reperes.setCurrentIndex(k)
+
+    def retirer_repere(self):
+        k = self.c_reperes.currentData()
+        if k is not None:
+            del self.onde.reperes[k]
+            self._garder_reperes()
+
+    def exporter_reperes(self, chemin=None):
+        from . import son_plus as SP
+        if not self.onde.reperes:
+            self.etat.setText(_("Aucun repère à exporter."))
+            return None
+        if chemin is None:
+            from .widgets import enregistrer_fichier
+            chemin = enregistrer_fichier(self, _("Etiquettes (Audacity)"),
+                                         os.path.splitext(self.source)[0] + " - repères.txt", _("Etiquettes (*.txt)"))
+        if not chemin:
+            return None
+        SP.exporter_audacity(self.onde.reperes, chemin)
+        self.etat.setText(_("{n} repère(s) exportés : {f}", n=len(self.onde.reperes), f=chemin))
+        return chemin
+
+    def importer_reperes(self, chemin=None):
+        from . import son_plus as SP
+        if chemin is None:
+            from .widgets import ouvrir_fichier
+            chemin = ouvrir_fichier(self, _("Etiquettes (Audacity)"), _("Etiquettes (*.txt)"), "sons", self.params)
+        if not chemin:
+            return
+        lus = SP.importer_audacity(chemin)
+        self.onde.reperes = sorted(self.onde.reperes + lus, key=lambda x: x["t"])
+        self._garder_reperes()
+        self.etat.setText(_("{n} repère(s) importé(s).", n=len(lus)))
+
+    def _remplir_suites(self, choisir=None):
+        from . import son_plus as SP
+        self.c_suites.clear()
+        for nom in sorted(SP.actions(), key=str.lower):
+            self.c_suites.addItem(nom, nom)
+        if not self.c_suites.count():
+            self.c_suites.addItem(_("(aucune suite gardée)"), None)
+        if choisir:
+            self.c_suites.setCurrentIndex(max(0, self.c_suites.findData(choisir)))
+
+    def garder_suite(self, nom=None):
+        from . import son_plus as SP
+        if not SP.globales(self.retouches):
+            self.etat.setText(_("Aucune retouche « sur tout le son » à garder (égaliseur, compresseur, effets…)."))
+            return None
+        if nom is None:
+            from PySide6.QtWidgets import QInputDialog, QLineEdit
+            nom, ok = QInputDialog.getText(self, _("Suite d'actions"), _("Nom de la suite :"), QLineEdit.Normal, _("Ma voix podcast"))
+            if not ok or not nom.strip():
+                return None
+        g = SP.garder_action(nom.strip(), self.retouches)
+        self._remplir_suites(nom.strip())
+        self.etat.setText(_("Suite « {n} » gardée ({k} retouche(s)).", n=nom.strip(), k=len(g)))
+        return g
+
+    def appliquer_suite(self):
+        from . import son_plus as SP
+        suite = SP.actions().get(self.c_suites.currentData() or "")
+        if not suite:
+            self.etat.setText(_("Choisissez d'abord une suite gardée."))
+            return
+        self._changer(SP.appliquer_action(self.retouches, suite))
+        self._reprendre_reglages()
+        self.etat.setText(_("Suite « {n} » ajoutée : « Ecouter le résultat ».", n=self.c_suites.currentData()))
+
+    def suite_lots(self, fichiers=None, dossier=None):
+        from . import son_plus as SP
+        suite = SP.actions().get(self.c_suites.currentData() or "")
+        if not suite:
+            self.etat.setText(_("Choisissez d'abord une suite gardée."))
+            return None
+        if fichiers is None:
+            from .widgets import ouvrir_fichiers
+            fichiers = ouvrir_fichiers(self, _("Sons à traiter"), _("Sons (*.wav *.mp3 *.flac *.ogg *.m4a *.aac)"), "sons",
+                                       self.params)
+        if not fichiers:
+            return None
+        if dossier is None:
+            from .choix_dossier import choisir_dossier
+            dossier = choisir_dossier(self, _("Dossier où ranger les copies"), os.path.dirname(fichiers[0]))
+        if not dossier:
+            return None
+        self.etat.setText(_("Suite d'actions sur les sons…"))
+
+        def fait(res):
+            faits, rates = res
+            self.lot_resultat = res
+            self.etat.setText(_("{n} son(s) enregistré(s) dans {d}.", n=len(faits), d=dossier)
+                              + (" " + _("{k} illisible(s) : {l}.", k=len(rates),
+                                         l=", ".join(os.path.basename(f) for f, _e in rates[:4])) if rates else ""))
+        return self._tache(lambda t: SP.jouer_lots(fichiers, dossier, suite, ".wav", lambda f: t.avancer(f), lambda: t.arret), fait)
+
+    def oublier_suite(self):
+        from . import son_plus as SP
+        nom = self.c_suites.currentData()
+        if nom:
+            SP.oublier_action(nom)
+            self._remplir_suites()
 
     # ---------------------------------------------------------------- petits widgets
     def _spin(self, a, b, val, suffixe="", pas=0.1):
@@ -849,6 +1126,8 @@ class DialogueAtelierSon(QDialog):
             self._sur_passage("couper")
         elif e.key() in (Qt.Key_Delete, Qt.Key_Backspace) and self.onde.sel:
             self._sur_passage("couper")
+        elif e.key() == Qt.Key_M and not e.modifiers():                 # 1.4.143 : repère à la tête de lecture
+            self.poser_repere()
         else:
             super().keyPressEvent(e)
 

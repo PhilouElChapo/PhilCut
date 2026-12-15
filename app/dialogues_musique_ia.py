@@ -1112,6 +1112,11 @@ class DialogueFabriqueMusique(QDialog):
         if self.tache is not None and self.tache.isRunning():
             return
         fiche, params = self.fiche(), self.params
+        if MI.contradiction_voix(fiche, params):           # 1.4.143 (Philippe, 15/12 : « C ») : homme ET femme demandés
+            choix = self._choisir_voix_unique()
+            if not choix:
+                return
+            fiche["voix_force"] = choix
         horo = time.strftime("%Y%m%d_%H%M%S")
         sortie = os.path.join(_dossier_sorties(), f"musique_{horo}.mp3")
         from . import traduction_recherche as TR
@@ -1144,6 +1149,23 @@ class DialogueFabriqueMusique(QDialog):
         self.barre.show()
         self._horloge.start()
         self.tache.start()
+
+    def _choisir_voix_unique(self):
+        """La consigne parle d'une voix d'homme et d'une voix de femme (souvent : la voix décrite d'un fichier et le texte) :
+        le moteur ferait un duo. On demande."""
+        if getattr(self, "_test_voix_force", None):
+            return self._test_voix_force
+        from PySide6.QtWidgets import QMessageBox
+        q = QMessageBox(self)
+        q.setWindowTitle(_("Une voix ou deux ?"))
+        q.setText(_("La consigne parle à la fois d'une voix d'homme et d'une voix de femme (par exemple la voix décrite d'un "
+                    "fichier et « chanteuse » dans le texte). Le moteur ferait alors souvent un duo. Que voulez-vous ?"))
+        bh = q.addButton(_("Voix d'homme seule"), QMessageBox.AcceptRole)
+        bf = q.addButton(_("Voix de femme seule"), QMessageBox.AcceptRole)
+        bd = q.addButton(_("Un duo homme / femme"), QMessageBox.AcceptRole)
+        q.addButton(_("Annuler"), QMessageBox.RejectRole)
+        q.exec()
+        return {bh: "homme", bf: "femme", bd: "duo"}.get(q.clickedButton())
 
     def _progression(self, f, texte):
         self._fraction = max(0.0, min(1.0, f))

@@ -26,7 +26,7 @@ class Fluidite:
     """Une séance de fluidité sur une image : le champ se modifie trait après trait ; apercu() est rapide, finale() est en
     pleine taille."""
 
-    def __init__(self, img, travail=TRAVAIL):
+    def __init__(self, img, travail=TRAVAIL, protege=None):
         import cv2
         H, L = img.shape[:2]
         self.img = img
@@ -38,6 +38,11 @@ class Fluidite:
         self.fx = np.zeros((h, w), np.float32)
         self.fy = np.zeros((h, w), np.float32)
         self.change = False
+        # 1.4.143 : zone protégée (masque peint) : rien n'y bouge, le pinceau s'arrête doucement à son bord
+        self.libre = None
+        if protege is not None and (protege > 0).any():
+            p = protege if self.k >= 1.0 else cv2.resize(protege, (w, h), interpolation=cv2.INTER_AREA)
+            self.libre = 1.0 - cv2.GaussianBlur(p.astype(np.float32) / 255.0, (0, 0), 2.0)
 
     def _roi(self, cx, cy, r):
         h, w = self.fx.shape
@@ -63,6 +68,8 @@ class Fluidite:
             return
         qx, qy = self.gx[y0:y1, x0:x1], self.gy[y0:y1, x0:x1]
         w = _poids(qx - bx, qy - by, r)
+        if self.libre is not None:
+            w = w * self.libre[y0:y1, x0:x1]
         if not w.any():
             return
         if mode == "pousser":

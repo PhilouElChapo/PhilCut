@@ -711,6 +711,60 @@ def refaire_levres(clip, i, params, cloud=False, progression=None, arret=lambda:
     return lv
 
 
+COMPARER_S = 20.0           # 1.4.143 (Philippe, 15/12 : « comparer 20 s oui avec le cloud »)
+
+
+def comparer_levres(clip, i, params, progression=None, arret=lambda: False, duree=COMPARER_S):
+    """Les lèvres du cloud (moteur choisi pour le clip) sur les 20 premières secondes du plan i, à côté de celles de ce
+    poste : renvoie (lèvres du cloud, vidéo côte à côte avec la chanson : à gauche ce poste, à droite le cloud). Le plan
+    n'est pas changé : `garder_levres_cloud` le fait si la version du cloud est meilleure."""
+    from . import levres as LV, moteur
+    pl = clip["plans"][i]
+    brute = pl.get("video_brute") or pl.get("fichier")
+    if not brute or not os.path.exists(brute):
+        raise ValueError(_("La vidéo de ce plan n'est plus là : fabriquez-le d'abord."))
+    local = pl.get("levres") if pl.get("levres") and os.path.exists(pl["levres"]) else brute
+    av = lambda f, t: progression and progression(f, t)
+    dv = float((moteur.sonder(brute) or {}).get("duree") or 0) or (pl["fin"] - pl["debut"])
+    d = min(float(duree), pl["fin"] - pl["debut"], dv)
+    dos = dossier(clip)
+    video = _extrait(brute, 0.0, d, os.path.join(dos, f"plan{i + 1:02d}_essai_video.mp4"))
+    son = _extrait(clip["analyse"].get("voix") or clip["chemin"], pl["debut"], d,
+                   os.path.join(dos, f"plan{i + 1:02d}_essai_voix.wav"), video=False)
+    m = moteur_levres(clip)
+    nuage = os.path.join(dos, f"plan{i + 1:02d}_essai_{m}_{int(time.time())}.mp4")
+    av(0.05, _("Plan {n} : lèvres par {m} ({s} s)", n=i + 1, m=LV.moteur_ia(m)["nom"], s=int(round(d))))
+    LV.fabriquer(params, m, son, nuage, video=video, arret=arret)
+    av(0.9, _("Côte à côte : ce poste à gauche, le cloud à droite"))
+    cote = os.path.join(dos, f"plan{i + 1:02d}_comparaison_{int(time.time())}.mp4")
+    chanson = clip.get("chemin") if clip.get("chemin") and os.path.exists(clip["chemin"]) else son
+    deb = pl["debut"] if chanson == clip.get("chemin") else 0.0
+    moteur.lancer(["-y", "-v", "error", "-t", f"{d:.3f}", "-i", local, "-t", f"{d:.3f}", "-i", nuage,
+                   "-ss", f"{deb:.3f}", "-t", f"{d:.3f}", "-i", chanson,
+                   "-filter_complex", "[0:v]scale=-2:540,setsar=1[a];[1:v]scale=-2:540,setsar=1[b];[a][b]hstack=inputs=2[v]",
+                   "-map", "[v]", "-map", "2:a:0", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+                   "-c:a", "aac", "-b:a", "192k", "-shortest", cote])
+    pl["essai_cloud"] = {"fichier": nuage, "moteur": m, "duree": round(d, 2), "comparaison": cote}
+    enregistrer(clip)
+    av(1.0, _("Comparaison prête"))
+    return nuage, cote
+
+
+def garder_levres_cloud(clip, i, params, progression=None, arret=lambda: False):
+    """La version du cloud gagne : si l'essai couvrait tout le plan, il devient ses lèvres (rien à repayer) ; sinon le plan
+    entier est refait avec ce moteur (payant, prix demandé avant par la fenêtre)."""
+    pl = clip["plans"][i]
+    e = pl.get("essai_cloud") or {}
+    if e.get("fichier") and os.path.exists(e["fichier"]) and e.get("duree", 0) >= (pl["fin"] - pl["debut"]) - 0.25:
+        pl["prises_levres"] = [x for x in (pl.get("prises_levres") or []) if os.path.exists(x)] + \
+            ([pl["levres"]] if pl.get("levres") and os.path.exists(pl["levres"]) else [])
+        pl["video_brute"] = pl.get("video_brute") or pl.get("fichier")
+        pl["levres"] = pl["fichier"] = e["fichier"]
+        enregistrer(clip)
+        return e["fichier"]
+    return refaire_levres(clip, i, params, True, progression, arret)
+
+
 # ------------------------------------------------------------------ 1.4.124 : plan par plan, avec les raccords
 # Philippe (01/12 : « la fabrication à partir de la musique a le même problème que l'assistant vidéo … générer les plans un
 # par un en prévoyant les raccords » ; 13/12 21h34 : arrêt après chaque plan, raccords « selon le cas »). Comme la Directrice :

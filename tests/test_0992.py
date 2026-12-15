@@ -92,13 +92,14 @@ class TestLevresLocales(unittest.TestCase):
             parties.append({"fichier": os.path.basename(f), "url": "file://" + f, "taille": len(morceau),
                             "sha256": P.empreinte(f)})
         info = {"fichier": os.path.basename(archive), "taille": len(octets), "parties": parties}
-        anc = P.moteur_info
+        anc, anc_m = P.moteur_info, P.manifeste
         P.moteur_info = lambda g: info if g == "levres" else anc(g)
+        P.manifeste = lambda *a, **k: {"moteurs": {}}      # 1.4.143 : pas de réseau (catalogue en cours de remplacement = 404)
         vu = []
         try:
             P.installer_moteur("levres", vu.append)
         finally:
-            P.moteur_info = anc
+            P.moteur_info, P.manifeste = anc, anc_m
         self.assertTrue(os.path.exists(exe))
         self.assertTrue(os.path.exists(os.path.join(P.dossier_moteur("levres"), "philcut_levres.py")))
         self.assertTrue(P.moteur_installe("levres"))

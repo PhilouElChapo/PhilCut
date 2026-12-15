@@ -154,12 +154,56 @@ def consigne(fiche, params=None, traduire=None):
             parties.append(v)
     else:
         parties.append("instrumental")
+    cap = _propre(", ".join(p for p in parties if p))
+    if f.get("voix_force") and not f.get("instrumental"):     # 1.4.143 : homme, femme ou duo choisi par l'utilisateur
+        cap = forcer_voix(cap, f["voix_force"])
     insp = f.get("inspiration") or {}
     bpm = int(f.get("tempo") or insp.get("bpm") or st[4] or 0)
     key = f.get("tonalite") or insp.get("tonalite") or st[5] or ""
     mesure = f.get("mesure") or insp.get("mesure") or st[6] or "4/4"
-    return {"caption": _propre(", ".join(p for p in parties if p)), "bpm": bpm, "keyscale": key.replace("♭", "b"),
+    return {"caption": cap, "bpm": bpm, "keyscale": key.replace("♭", "b"),
             "timesignature": mesure.split("/")[0], "mesure": mesure, "styles": tr["styles"], "inconnus": tr["inconnus"]}
+
+
+# ------------------------------------------------------------------ 1.4.143 : voix d'homme ET de femme dans la consigne
+# Philippe, 15/12 : une chanson sortie en duo homme / femme alors qu'il voulait une seule voix. Cause probable : la voix
+# décrite d'un fichier (« voix d'homme ») et le descriptif (« chanteuse ») partent ensemble au moteur, qui fait un duo.
+_HOMME = r"\b(male|man|men|boys?|baritone|tenor|bass voice|basso|homme|hommes|chanteur|chanteurs|masculine?|masculin)\b"
+_FEMME = r"\b(female|woman|women|girls?|soprano|mezzo(?:-soprano)?|alto|contralto|femme|femmes|chanteuse|chanteuses|" \
+         r"f[ée]minine?|diva)\b"
+_DUO = r"\b(duet|duo|duos|duets|choir|ch[oœ]ur|chorale|chorus vocals|group vocals)\b"
+
+
+def genres_voix(texte):
+    """{"homme", "femme"} trouvés dans le texte (anglais ou français)."""
+    t = (texte or "").lower()
+    return {g for g, rx in (("homme", _HOMME), ("femme", _FEMME)) if re.search(rx, t)}
+
+
+def contradiction_voix(fiche, params=None):
+    """Les deux genres demandés en même temps, sans duo voulu : renvoie le texte où on les a trouvés, sinon None."""
+    f = dict(fiche_vide(), **(fiche or {}))
+    if f.get("instrumental") or f.get("voix_force"):
+        return None
+    f2 = dict(f)
+    f2.pop("voix_force", None)
+    texte = " ".join([consigne(f2, params, None)["caption"], f.get("phrase") or "", f.get("consigne_ia") or ""])
+    if re.search(_DUO, texte.lower()):
+        return None
+    return texte if genres_voix(texte) == {"homme", "femme"} else None
+
+
+def forcer_voix(caption, choix):
+    """La consigne nettoyée : « homme » enlève les mots de voix de femme (et l'inverse) et le dit clairement au moteur ;
+    « duo » demande un duo homme / femme."""
+    if choix == "duo":
+        return _propre(caption + ", male and female duet vocals, alternating verses, harmonies together on the chorus")
+    enlever = _FEMME if choix == "homme" else _HOMME
+    c = re.sub(enlever, "", caption, flags=re.I)
+    c = re.sub(r"\b(vocals?)\s*,\s*(?:to\s+)?range\b", r"\1", c)
+    c = re.sub(r"\s{2,}", " ", re.sub(r"(,\s*){2,}", ", ", c)).strip(" ,")
+    fin = "solo male lead vocals only, no female voice" if choix == "homme" else "solo female lead vocals only, no male voice"
+    return _propre(c + ", " + fin)
 
 
 # ------------------------------------------------------------------ amélioration par l'IA

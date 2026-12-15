@@ -2,6 +2,7 @@
 musiciens inventés ; 3. plans calés sur les mesures, modifiables (idées par l'IA sur clic) ; 4. fabrication par le cloud,
 prix total demandé avant ; 5. aperçu de chaque plan, puis pose sous la chanson (un seul Annuler)."""
 import copy
+import math
 import os
 
 from PySide6.QtCore import QRectF, Qt
@@ -211,6 +212,15 @@ class DialogueClipGroupe(QDialog):
                                          "prix affiché avant"))
         self.b_levres_cloud.clicked.connect(lambda: self.refaire_levres(True))
         h.addWidget(self.b_levres_cloud)
+        self.b_comparer = QPushButton(_("Comparer ce poste / cloud (20 s)…"))       # 1.4.143
+        self.b_comparer.setToolTip(_("Un essai payant de 20 s au plus dans le cloud, à côté des lèvres faites sur ce poste, "
+                                     "avec la chanson : vous jugez avant de payer tout le clip"))
+        self.b_comparer.clicked.connect(lambda: self.comparer_levres())
+        h.addWidget(self.b_comparer)
+        self.b_garder_cloud = QPushButton(_("Garder la version du cloud"))
+        self.b_garder_cloud.clicked.connect(lambda: self.garder_levres_cloud())
+        self.b_garder_cloud.hide()
+        h.addWidget(self.b_garder_cloud)
         h.addStretch(1)
         l3.addLayout(h)
         v.addWidget(g3)
@@ -1064,6 +1074,65 @@ class DialogueClipGroupe(QDialog):
                 self.etat.setText(_("✓ Lèvres refaites pour le plan {i}.", i=r + 1))
                 self._voir_plan(r)
         self._lancer(lambda t: CG.refaire_levres(clip, r, params, cloud, lambda f, x: t.avancer(f, x), lambda: t.arret),
+                     _("Lèvres du plan {i}", i=r + 1), fin)
+
+    def comparer_levres(self):
+        r = self.table.currentRow()
+        if not self.clip or self._en_calcul() or not 0 <= r < len(self.clip["plans"]):
+            return
+        pl = self.clip["plans"][r]
+        if not pl.get("chant"):
+            self.etat.setText(_("Ce plan ne chante pas : cochez « Chant » sur sa ligne (un plan moyen, de face)."))
+            return
+        from . import levres as LV
+        if not LV.clef(self.params):
+            self.etat.setText(_("Pas de clef fal.ai : « Mes clefs IA »."))
+            return
+        d = int(math.ceil(min(CG.COMPARER_S, pl["fin"] - pl["debut"])))
+        if not self._choisir_moteur_levres(d):
+            return
+        m = CG.moteur_levres(self.clip)
+        if not getattr(self, "_test_oui", False) and QMessageBox.question(
+                self, _("Comparer les lèvres"), _("Essai de {s} s avec {m} : environ {p} $, facturés sur votre compte fal.ai. "
+                                                  "Continuer ?", s=d, m=LV.moteur_ia(m)["nom"], p=f"{LV.prix(m, d):.2f}")) \
+                != QMessageBox.Yes:
+            return
+        clip, params = self.clip, self.params
+
+        def fin(res, e):
+            if res and not e:
+                self.apercu.show()
+                self.apercu.charger(res[1], video=True)
+                self.b_garder_cloud.show()
+                self._essai_ligne = r
+                self.etat.setText(_("Comparaison du plan {i} : à gauche ce poste, à droite {m}. Si la droite est mieux : "
+                                    "« Garder la version du cloud ».", i=r + 1, m=LV.moteur_ia(m)["nom"]))
+        self._lancer(lambda t: CG.comparer_levres(clip, r, params, lambda f, x: t.avancer(f, x), lambda: t.arret),
+                     _("Comparaison des lèvres du plan {i}", i=r + 1), fin)
+
+    def garder_levres_cloud(self):
+        r = getattr(self, "_essai_ligne", None)
+        if not self.clip or r is None or self._en_calcul():
+            return
+        from . import levres as LV
+        pl = self.clip["plans"][r]
+        e = pl.get("essai_cloud") or {}
+        if e.get("duree", 0) < (pl["fin"] - pl["debut"]) - 0.25:
+            m = e.get("moteur") or CG.moteur_levres(self.clip)
+            d = int(pl["fin"] - pl["debut"]) + 1
+            if not getattr(self, "_test_oui", False) and QMessageBox.question(
+                    self, _("Lèvres par le cloud"), _("L'essai ne couvrait qu'une partie du plan : refaire tout le plan {i} avec "
+                                                      "{m}, environ {p} $. Continuer ?", i=r + 1, m=LV.moteur_ia(m)["nom"],
+                                                      p=f"{LV.prix(m, d):.2f}")) != QMessageBox.Yes:
+                return
+        clip, params = self.clip, self.params
+
+        def fin(res, e):
+            if res and not e:
+                self.b_garder_cloud.hide()
+                self.etat.setText(_("✓ Plan {i} : lèvres du cloud gardées.", i=r + 1))
+                self._voir_plan(r)
+        self._lancer(lambda t: CG.garder_levres_cloud(clip, r, params, lambda f, x: t.avancer(f, x), lambda: t.arret),
                      _("Lèvres du plan {i}", i=r + 1), fin)
 
     def poser(self):

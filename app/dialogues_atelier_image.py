@@ -410,6 +410,7 @@ class DialogueAtelierImage(QDialog):
         self.resize(min(1280, ecran.width() - 40) if ecran else 1280, min(860, ecran.height() - 60) if ecran else 860)
         self.taches = []
         self.img = AI.lire(chemin)
+        self.chemin_source = chemin                      # 1.4.143 : nom des copies exportées
         self.img0 = self.img
         self.historique, self.refaire = [], []
         self.calques, self.projecteurs = [], []
@@ -880,6 +881,7 @@ class DialogueAtelierImage(QDialog):
         self.onglets.addTab(wl, _("Lumière"))
         # ---- 1.4.133 : déformer (fluidité, marionnette, perspective) et sélections fines
         self._onglets_deformer_selection()
+        self._onglet_retouche()                          # 1.4.143 : peau, maquillage, déplacer, filigrane, tailles, actions
         # ---- bibliothèque : placer ou remplacer
         wbib = QWidget()
         vbib = QVBoxLayout(wbib)
@@ -2325,6 +2327,9 @@ class DialogueAtelierImage(QDialog):
             self.etat.setText(_("Aucun réglage à appliquer : glissez d'abord un curseur."))
             return
         img = self._image_reglee()
+        m = self.toile.masque_np()
+        if not (m > 127).any():
+            self._noter({"quoi": "reglages", "r": dict(self._reglages())})
         for s in self.s_reglages.values():
             s.blockSignals(True)
             s.setValue(0)
@@ -2397,6 +2402,7 @@ class DialogueAtelierImage(QDialog):
             self.etat.setText(_("✕ L'image a déjà cette largeur : changez d'abord le nombre."))
             return
         img = RI.redimensionner(self.img, largeur=self.sp_largeur.value())
+        self._noter({"quoi": "taille", "largeur": int(self.sp_largeur.value())})
         self._changer_forme(img, _("Nouvelle taille : {l} × {h} px.", l=img.shape[1], h=img.shape[0]))
 
     def tourner(self, quarts):
@@ -2404,6 +2410,7 @@ class DialogueAtelierImage(QDialog):
         if not self._forme_possible():
             return
         img = RI.tourner(self.img, quarts) if quarts else RI.retourner_haut_bas(self.img)
+        self._noter({"quoi": "tourner", "quarts": int(quarts)} if quarts else {"quoi": "retourner"})
         self._changer_forme(img, _("Image tournée.") if quarts else _("Image retournée de haut en bas."))
 
     def redresser(self):
@@ -2764,6 +2771,340 @@ class DialogueAtelierImage(QDialog):
                                               e["azimut"], H, progression=lambda f, txt="": t.avancer(f, txt)),
                            _("Blender fabrique la vidéo de l'explosion…"), fait)
 
+    # ---------------------------------------------------------------- 1.4.143 : retouche (liste de Philippe du 15/12)
+    def _onglet_retouche(self):
+        from . import retouche_plus as RP
+        w = QWidget()
+        v = QVBoxLayout(w)
+        # ---- peau
+        v.addWidget(QLabel("<b>" + _("Peau (séparation de fréquences)") + "</b>"))
+        lb = QLabel(_("Les taches et rougeurs sont lissées, le grain et les pores gardés : la peau reste vraie. Peignez le visage "
+                      "(sans les yeux ni la bouche) ; sans zone, toute l'image."))
+        lb.setWordWrap(True)
+        v.addWidget(lb)
+        h = QHBoxLayout()
+        h.addWidget(QLabel(_("Lissage")))
+        self.s_peau = QSlider(Qt.Horizontal)
+        self.s_peau.setRange(10, 100)
+        self.s_peau.setValue(60)
+        h.addWidget(self.s_peau, 1)
+        h.addWidget(QLabel(_("Grain gardé")))
+        self.s_grain = QSlider(Qt.Horizontal)
+        self.s_grain.setRange(0, 150)
+        self.s_grain.setValue(100)
+        h.addWidget(self.s_grain, 1)
+        v.addLayout(h)
+        b = QPushButton(_("Lisser la peau"))
+        b.clicked.connect(self.lisser_peau)
+        v.addWidget(b)
+        v.addSpacing(4)
+        # ---- maquillage
+        v.addWidget(QLabel("<b>" + _("Maquillage") + "</b>"))
+        lb = QLabel(_("Peignez les lèvres, les paupières ou les joues, choisissez une teinte : la lumière et le grain restent. "
+                      "Pour un maquillage complet par l'IA : onglet Effacer, retouche dite en clair (« maquillage de soirée »)."))
+        lb.setWordWrap(True)
+        v.addWidget(lb)
+        h = QHBoxLayout()
+        self.c_teinte = QComboBox()
+        for k, lib, bgr in RP.TEINTES:
+            self.c_teinte.addItem(lib, bgr)
+        self.c_teinte.addItem(_("Autre couleur…"), None)
+        h.addWidget(self.c_teinte, 1)
+        h.addWidget(QLabel(_("Intensité")))
+        self.s_teinte = QSlider(Qt.Horizontal)
+        self.s_teinte.setRange(5, 100)
+        self.s_teinte.setValue(45)
+        h.addWidget(self.s_teinte, 1)
+        v.addLayout(h)
+        b = QPushButton(_("Teinter la zone"))
+        b.clicked.connect(self.maquiller)
+        v.addWidget(b)
+        v.addSpacing(4)
+        # ---- déplacer
+        v.addWidget(QLabel("<b>" + _("Déplacer un objet") + "</b>"))
+        lb = QLabel(_("Peignez l'objet : il devient un objet à glisser, et sa place vide est remplie (LaMa sur ce poste s'il est "
+                      "installé). « Fusionner » le pose à sa nouvelle place."))
+        lb.setWordWrap(True)
+        v.addWidget(lb)
+        b = QPushButton(_("Déplacer la zone (sa place est remplie)"))
+        b.clicked.connect(self.deplacer_zone)
+        v.addWidget(b)
+        v.addSpacing(4)
+        # ---- filigrane
+        v.addWidget(QLabel("<b>" + _("Filigrane") + "</b>"))
+        h = QHBoxLayout()
+        self.e_filigrane = QLineEdit()
+        self.e_filigrane.setPlaceholderText(_("Texte (ex. : © Philippe Delaye 2026)"))
+        h.addWidget(self.e_filigrane, 1)
+        self.b_logo_filigrane = QPushButton(_("Logo…"))
+        self.b_logo_filigrane.setToolTip(_("Une image (PNG transparent de préférence) à la place du texte ; cliquez encore pour "
+                                           "revenir au texte"))
+        self.b_logo_filigrane.clicked.connect(self.choisir_logo_filigrane)
+        h.addWidget(self.b_logo_filigrane)
+        v.addLayout(h)
+        h = QHBoxLayout()
+        self.c_pos_filigrane = QComboBox()
+        for k, lib in RP.POSITIONS:
+            self.c_pos_filigrane.addItem(lib, k)
+        h.addWidget(self.c_pos_filigrane, 1)
+        h.addWidget(QLabel(_("Opacité")))
+        self.s_op_filigrane = QSlider(Qt.Horizontal)
+        self.s_op_filigrane.setRange(5, 100)
+        self.s_op_filigrane.setValue(35)
+        h.addWidget(self.s_op_filigrane, 1)
+        h.addWidget(QLabel(_("Taille")))
+        self.s_t_filigrane = QSlider(Qt.Horizontal)
+        self.s_t_filigrane.setRange(5, 80)
+        self.s_t_filigrane.setValue(22)
+        h.addWidget(self.s_t_filigrane, 1)
+        v.addLayout(h)
+        b = QPushButton(_("Poser le filigrane"))
+        b.clicked.connect(self.poser_filigrane)
+        v.addWidget(b)
+        self._logo_filigrane = ""
+        v.addSpacing(4)
+        # ---- exports
+        v.addWidget(QLabel("<b>" + _("Exporter en plusieurs tailles") + "</b>"))
+        from PySide6.QtWidgets import QGridLayout
+        grille = QGridLayout()
+        self.x_tailles = {}
+        for n, (k, lib, _L, _H) in enumerate(RP.TAILLES):
+            x = QCheckBox(lib)
+            x.setChecked(k in ("web", "insta"))
+            self.x_tailles[k] = x
+            grille.addWidget(x, n // 2, n % 2)
+        v.addLayout(grille)
+        h = QHBoxLayout()
+        self.c_ext_tailles = QComboBox()
+        for e, lib in ((".jpg", "JPEG"), (".png", "PNG"), (".webp", "WebP")):
+            self.c_ext_tailles.addItem(lib, e)
+        h.addWidget(self.c_ext_tailles)
+        b = QPushButton(_("Exporter les tailles cochées…"))
+        b.clicked.connect(lambda: self.exporter_tailles())
+        h.addWidget(b, 1)
+        v.addLayout(h)
+        v.addSpacing(4)
+        # ---- suites d'actions
+        v.addWidget(QLabel("<b>" + _("Suites d'actions") + "</b>"))
+        lb = QLabel(_("« Enregistrer » puis faites vos retouches (réglages, peau, filigrane, taille, rotation) ; « Arrêter » les "
+                      "garde sous un nom. Rejouez-les sur une image ou sur un dossier entier. Les retouches d'une zone peinte "
+                      "ne s'enregistrent pas (elles dépendent de l'image)."))
+        lb.setWordWrap(True)
+        v.addWidget(lb)
+        h = QHBoxLayout()
+        self.b_enreg = QPushButton(_("● Enregistrer"))
+        self.b_enreg.clicked.connect(self.basculer_enregistrement)
+        h.addWidget(self.b_enreg)
+        self.c_actions = QComboBox()
+        h.addWidget(self.c_actions, 1)
+        v.addLayout(h)
+        h = QHBoxLayout()
+        b = QPushButton(_("Jouer sur cette image"))
+        b.clicked.connect(lambda: self.jouer_action())
+        h.addWidget(b)
+        b = QPushButton(_("Jouer sur des fichiers…"))
+        b.clicked.connect(lambda: self.jouer_action_lots())
+        h.addWidget(b)
+        b = QPushButton(_("Oublier"))
+        b.clicked.connect(self.oublier_action)
+        h.addWidget(b)
+        v.addLayout(h)
+        self.l_action = QLabel("")
+        self.l_action.setWordWrap(True)
+        self.l_action.setStyleSheet("color:#999")
+        v.addWidget(self.l_action)
+        self.c_actions.currentIndexChanged.connect(lambda _i: self._maj_action())
+        v.addStretch(1)
+        self._enreg = None
+        self._remplir_actions()
+        self.onglets.addTab(w, _("Retouche"))
+
+    def _noter(self, etape):
+        if getattr(self, "_enreg", None) is not None:
+            self._enreg.append(etape)
+            self.b_enreg.setText(_("■ Arrêter ({n})", n=len(self._enreg)))
+
+    def lisser_peau(self):
+        from . import retouche_plus as RP
+        m = self.toile.masque_np()
+        zone = m if (m > 127).any() else None
+        f, g = self.s_peau.value() / 100.0, self.s_grain.value() / 100.0
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            img = RP.lisser_peau(self._image_reglee(), zone, f, g)
+        finally:
+            QApplication.restoreOverrideCursor()
+        if zone is None:
+            self._noter({"quoi": "peau", "force": f, "grain": g})
+        self._changer(img)
+        self.etat.setText(_("Peau lissée, grain gardé. « Avant / après » pour comparer ; trop lisse : baissez « Lissage » ou montez "
+                            "« Grain gardé » et recommencez après « Revenir d'une étape »."))
+
+    def maquiller(self):
+        from . import retouche_plus as RP
+        m = self.toile.masque_np()
+        if not (m > 127).any():
+            self.etat.setText(_("Peignez d'abord la zone à maquiller (lèvres, paupières, joues)."))
+            return
+        bgr = self.c_teinte.currentData()
+        if bgr is None:
+            from PySide6.QtWidgets import QColorDialog
+            c = getattr(self, "_test_teinte", None) or QColorDialog.getColor(QColor(190, 30, 40), self, _("Teinte du maquillage"))
+            if not c.isValid():
+                return
+            bgr = (c.blue(), c.green(), c.red())
+        self._changer(RP.teinter(self._image_reglee(), m, tuple(int(x) for x in bgr), self.s_teinte.value() / 100.0))
+        self.etat.setText(_("Zone teintée. Trop fort : « Revenir d'une étape » et baissez « Intensité »."))
+
+    def deplacer_zone(self):
+        """La zone devient un objet à glisser ; sa place est remplie (LaMa sur ce poste s'il est installé, sinon OpenCV) :
+        c'est « Détacher » de l'onglet Objets, mis ici sous son nom de Photoshop (« déplacement basé sur le contenu »)."""
+        self.detacher()
+
+    def choisir_logo_filigrane(self, chemin=None):
+        if self._logo_filigrane and not chemin:
+            self._logo_filigrane = ""
+            self.b_logo_filigrane.setText(_("Logo…"))
+            return
+        if not chemin:
+            from .widgets import ouvrir_fichier
+            chemin = ouvrir_fichier(self, _("Logo du filigrane"), _("Images (*.png *.jpg *.jpeg *.webp)"), "images", self.params)
+        if chemin:
+            self._logo_filigrane = chemin
+            self.b_logo_filigrane.setText(_("Logo : {f} ✕", f=os.path.basename(chemin)[:18]))
+
+    def poser_filigrane(self):
+        from . import retouche_plus as RP
+        texte = self.e_filigrane.text().strip()
+        if not texte and not self._logo_filigrane:
+            self.etat.setText(_("Ecrivez le texte du filigrane, ou choisissez un logo."))
+            return
+        etape = {"quoi": "filigrane", "texte": texte, "logo": self._logo_filigrane, "couleur": self._couleur_texte
+                 if getattr(self, "_couleur_texte", None) else "#ffffff",
+                 "position": self.c_pos_filigrane.currentData(), "opacite": self.s_op_filigrane.value() / 100.0,
+                 "taille": self.s_t_filigrane.value() / 100.0}
+        try:
+            img = RP.jouer(self._image_reglee(), [etape])
+        except Exception as e:      # noqa: BLE001
+            self.etat.setText(_("✕ {e}", e=texte_erreur(e)))
+            return
+        self._noter(etape)
+        self._changer(img)
+        self.etat.setText(_("Filigrane posé. La couleur du texte est celle de l'onglet Réglages (« Couleur du texte »)."))
+
+    def exporter_tailles(self, dossier=None):
+        from . import retouche_plus as RP
+        cles = [k for k, x in self.x_tailles.items() if x.isChecked()]
+        if not cles:
+            self.etat.setText(_("Cochez au moins une taille."))
+            return None
+        if dossier is None:
+            from .choix_dossier import choisir_dossier
+            dossier = choisir_dossier(self, _("Dossier des copies"), os.path.dirname(self.chemin_source or ""))
+        if not dossier:
+            return None
+        img = self._image_reglee()
+        for c in list(self.calques):
+            img, _m = self._poser(img, c)
+        nom = os.path.splitext(os.path.basename(self.chemin_source or "image"))[0] or "image"
+        try:
+            faits = RP.exporter_tailles(img, dossier, nom, cles, self.c_ext_tailles.currentData())
+        except Exception as e:      # noqa: BLE001
+            self.etat.setText(_("✕ {e}", e=texte_erreur(e)))
+            return None
+        self.etat.setText(_("{n} copie(s) enregistrée(s) dans {d}.", n=len(faits), d=dossier))
+        return faits
+
+    def _remplir_actions(self, choisir=None):
+        from . import retouche_plus as RP
+        self.c_actions.blockSignals(True)
+        self.c_actions.clear()
+        for nom in sorted(RP.actions(), key=str.lower):
+            self.c_actions.addItem(nom, nom)
+        if not self.c_actions.count():
+            self.c_actions.addItem(_("(aucune suite enregistrée)"), None)
+        i = self.c_actions.findData(choisir) if choisir else 0
+        self.c_actions.setCurrentIndex(max(0, i))
+        self.c_actions.blockSignals(False)
+        self._maj_action()
+
+    def _maj_action(self):
+        from . import retouche_plus as RP
+        nom = self.c_actions.currentData()
+        self.l_action.setText(RP.resume(RP.actions().get(nom, [])) if nom else "")
+
+    def basculer_enregistrement(self, nom=None):
+        from . import retouche_plus as RP
+        if self._enreg is None:
+            self._enreg = []
+            self.b_enreg.setText(_("■ Arrêter (0)"))
+            self.etat.setText(_("Enregistrement : faites vos retouches, puis « Arrêter »."))
+            return None
+        etapes, self._enreg = self._enreg, None
+        self.b_enreg.setText(_("● Enregistrer"))
+        if not etapes:
+            self.etat.setText(_("Rien n'a été enregistré."))
+            return None
+        if nom is None:
+            from PySide6.QtWidgets import QInputDialog
+            nom, ok = QInputDialog.getText(self, _("Suite d'actions"), _("Nom de la suite :"), QLineEdit.Normal,
+                                           _("Ma suite"))
+            if not ok or not nom.strip():
+                return None
+        RP.garder_action(nom.strip(), etapes)
+        self._remplir_actions(nom.strip())
+        self.etat.setText(_("Suite « {n} » gardée : {r}.", n=nom.strip(), r=RP.resume(etapes)))
+        return nom.strip()
+
+    def jouer_action(self):
+        from . import retouche_plus as RP
+        etapes = RP.actions().get(self.c_actions.currentData() or "", [])
+        if not etapes:
+            self.etat.setText(_("Choisissez d'abord une suite enregistrée."))
+            return
+        if not self._forme_possible():
+            return
+        img = RP.jouer(self.img, etapes)
+        self._changer_forme(img, _("Suite « {n} » jouée : {r}.", n=self.c_actions.currentData(), r=RP.resume(etapes)))
+
+    def jouer_action_lots(self, fichiers=None, dossier=None):
+        from . import retouche_plus as RP
+        etapes = RP.actions().get(self.c_actions.currentData() or "", [])
+        if not etapes:
+            self.etat.setText(_("Choisissez d'abord une suite enregistrée."))
+            return None
+        if fichiers is None:
+            from .widgets import ouvrir_fichiers
+            fichiers = ouvrir_fichiers(self, _("Images à traiter"), _("Images (*.png *.jpg *.jpeg *.webp)"), "images", self.params)
+        if not fichiers:
+            return None
+        if dossier is None:
+            from .choix_dossier import choisir_dossier
+            dossier = choisir_dossier(self, _("Dossier où ranger les copies"), os.path.dirname(fichiers[0]))
+        if not dossier:
+            return None
+        ext = self.c_ext_tailles.currentData()
+
+        def fait(res):
+            faits, rates = res
+            self.lot_resultat = res
+            self.etat.setText(_("{n} image(s) enregistrée(s) dans {d}.", n=len(faits), d=dossier)
+                              + (" " + _("{k} illisible(s) : {l}.", k=len(rates),
+                                         l=", ".join(os.path.basename(f) for f, _e in rates[:4])) if rates else ""))
+        return self._tache(lambda t: RP.jouer_lots(fichiers, dossier, etapes, ext, lambda fr: t.avancer(fr, ""), lambda: t.arret),
+                           _("Suite d'actions sur les images…"), fait)
+
+    def oublier_action(self):
+        from . import retouche_plus as RP
+        nom = self.c_actions.currentData()
+        if not nom:
+            return
+        if not getattr(self, "_test_oui", False) and QMessageBox.question(
+                self, _("Suite d'actions"), _("Oublier la suite « {n} » ?", n=nom)) != QMessageBox.Yes:
+            return
+        RP.oublier_action(nom)
+        self._remplir_actions()
+
     # ---------------------------------------------------------------- déformer et sélectionner finement (1.4.133)
     # Philippe, 14/12 15h25 : « fluidité, marionnette, point de fuite ; sélections fines (plume, cheveux) : de suite à faire ».
     def _onglets_deformer_selection(self):
@@ -2786,6 +3127,10 @@ class DialogueAtelierImage(QDialog):
         self.s_fluide.setValue(50)
         h.addWidget(self.s_fluide, 1)
         v.addLayout(h)
+        self.x_proteger = QCheckBox(_("Protéger la zone rouge (rien n'y bouge)"))
+        self.x_proteger.setToolTip(_("Peignez d'abord ce qui ne doit pas se déformer (un visage, un logo, un bord droit) : la "
+                                     "fluidité s'arrête doucement à son bord"))
+        v.addWidget(self.x_proteger)
         v.addSpacing(4)
         v.addWidget(QLabel("<b>" + _("Marionnette") + "</b>"))
         lb = QLabel(_("Outil « Epingles » : un clic pose une épingle, glisser la déplace, clic droit la retire. Posez-en sur ce "
@@ -2825,8 +3170,9 @@ class DialogueAtelierImage(QDialog):
         w = QWidget()
         v = QVBoxLayout(w)
         v.addWidget(QLabel("<b>" + _("Plume") + "</b>"))
-        lb = QLabel(_("Outil « Plume » : un clic par point le long du contour ; un clic sur le premier point (ou un double-clic) "
-                      "ferme la zone. Clic droit : retirer le dernier point."))
+        lb = QLabel(_("Outil « Plume » : un clic par point le long du contour ; cliquer-glisser en posant un point tire ses "
+                      "poignées de courbe ; glisser un point le déplace, Maj + glisser refait ses poignées. Un clic sur le premier "
+                      "point (ou un double-clic) ferme la zone. Clic droit : retirer le dernier point."))
         lb.setWordWrap(True)
         v.addWidget(lb)
         self.x_plume_douce = QCheckBox(_("Courbes douces entre les points"))
@@ -2882,19 +3228,46 @@ class DialogueAtelierImage(QDialog):
             b.clicked.connect(lambda _c=False, k=k: self.choisir_luminosite(k))
             h.addWidget(b)
         v.addLayout(h)
+        v.addSpacing(4)
+        v.addWidget(QLabel("<b>" + _("Par couche de couleur") + "</b>"))           # 1.4.143
+        lb = QLabel(_("Une couche (rouge, vert, bleu, luminosité, saturation) devient la sélection : le ciel dans le bleu, la "
+                      "peau dans le rouge, des cheveux sur un fond clair dans la luminosité."))
+        lb.setWordWrap(True)
+        v.addWidget(lb)
+        from . import retouche_plus as RP
+        h = QHBoxLayout()
+        self.c_couche = QComboBox()
+        for k, lib in RP.COUCHES:
+            self.c_couche.addItem(lib, k)
+        h.addWidget(self.c_couche, 1)
+        h.addWidget(QLabel(_("Seuil")))
+        self.s_couche = QSlider(Qt.Horizontal)
+        self.s_couche.setRange(0, 255)
+        self.s_couche.setValue(128)
+        h.addWidget(self.s_couche, 1)
+        self.x_couche_sombre = QCheckBox(_("Le sombre"))
+        self.x_couche_sombre.setToolTip(_("Coché : ce qui est sous le seuil ; décoché : ce qui est au-dessus"))
+        h.addWidget(self.x_couche_sombre)
+        v.addLayout(h)
+        b = QPushButton(_("Choisir par couche"))
+        b.clicked.connect(self.choisir_par_couche)
+        v.addWidget(b)
         v.addStretch(1)
         self.onglets.addTab(w, _("Sélection"))
         self._fluide = None
         self.epingles, self._epingle_tenue = [], None
         self.plan, self._plan_tenu, self._plan_items = [], None, []
         self.plume, self._plume_items = [], []
+        self.plume_poignees, self._plume_tenu = {}, None
 
     # ---- outils de la toile (appelés par Toile)
     def outil_presse(self, o, pos, droit):
         x, y = pos.x(), pos.y()
         if o == "fluidite":
             from . import deformer_image as DF
-            self._fluide = DF.Fluidite(self._image_reglee())
+            m = self.toile.masque_np() if self.x_proteger.isChecked() else None
+            self._protege = m if m is not None and (m > 127).any() else None
+            self._fluide = DF.Fluidite(self._image_reglee(), protege=self._protege)
             self._fluide_dernier = (x, y)
             self._fluide_pas((x, y))
         elif o == "epingles":
@@ -2920,6 +3293,17 @@ class DialogueAtelierImage(QDialog):
         elif o == "plan" and self._plan_tenu is not None:
             self.plan[self._plan_tenu] = (x, y)
             self._dessiner_plan()
+        elif o == "plume" and self._plume_tenu is not None:
+            i, quoi, depart = self._plume_tenu
+            if quoi == "point":
+                dx, dy = x - self.plume[i][0], y - self.plume[i][1]
+                self.plume[i] = (x, y)
+                if i in self.plume_poignees:                 # la poignée suit son point
+                    hx, hy = self.plume_poignees[i]
+                    self.plume_poignees[i] = (hx + dx, hy + dy)
+            elif math.dist(depart, (x, y)) > 3 / max(0.05, self.toile.facteur()):
+                self.plume_poignees[i] = (x, y)
+            self._dessiner_plume()
 
     def outil_lache(self, o, pos):
         if o == "fluidite" and self._fluide is not None:
@@ -2927,11 +3311,14 @@ class DialogueAtelierImage(QDialog):
             self.toile.fond.setScale(1.0)
             if f.change:
                 self._changer(f.finale())
+                if getattr(self, "_protege", None) is not None:
+                    self.toile.poser_masque(self._protege)          # la zone protégée reste pour le trait suivant
                 self.etat.setText(_("Trait de fluidité appliqué (« Revenir d'une étape » l'annule)."))
             else:
                 self.toile.fond.setPixmap(_qpix(self.img))
         self._epingle_tenue = None
         self._plan_tenu = None
+        self._plume_tenu = None
 
     def outil_double_clic(self, o, pos):
         if o == "plume":
@@ -3100,13 +3487,20 @@ class DialogueAtelierImage(QDialog):
         if droit:
             if self.plume:
                 self.plume.pop()
+                self.plume_poignees.pop(len(self.plume), None)
             self._dessiner_plume()
             return
         r = 12 / max(0.05, self.toile.facteur())
-        if len(self.plume) >= 3 and math.dist(self.plume[0], (x, y)) <= r:
+        maj = bool(QApplication.keyboardModifiers() & Qt.ShiftModifier)
+        proche = next((i for i, p in enumerate(self.plume) if math.dist(p, (x, y)) <= r), None)
+        if proche == 0 and len(self.plume) >= 3 and not maj:
             self.fermer_plume()
             return
+        if proche is not None:                           # 1.4.143 : déplacer un point, ou (Maj) refaire ses poignées
+            self._plume_tenu = (proche, "poignee" if maj else "point", (x, y))
+            return
         self.plume.append((x, y))
+        self._plume_tenu = (len(self.plume) - 1, "poignee", (x, y))
         self._dessiner_plume()
         self.etat.setText(_("Plume : {n} point(s). Un clic sur le premier point ferme la zone.", n=len(self.plume)))
 
@@ -3116,8 +3510,9 @@ class DialogueAtelierImage(QDialog):
         for it in self._plume_items:
             sc.removeItem(it)
         self._plume_items = []
+        from . import retouche_plus as RP
         if len(self.plume) >= 2:
-            pts = SI.courbe(self.plume, self.x_plume_douce.isChecked(), fermee=False)
+            pts = RP.courbe_bezier(self.plume, self.plume_poignees, self.x_plume_douce.isChecked(), fermee=False)
             ch = QPainterPath(QPointF(*pts[0]))
             for p in pts[1:]:
                 ch.lineTo(QPointF(*p))
@@ -3126,6 +3521,25 @@ class DialogueAtelierImage(QDialog):
             it.setZValue(25)
             sc.addItem(it)
             self._plume_items.append(it)
+        for i, (hx, hy) in self.plume_poignees.items():       # 1.4.143 : les poignées (sortie et entrée symétrique)
+            if i >= len(self.plume):
+                continue
+            px, py = self.plume[i]
+            ligne = QGraphicsPathItem()
+            ch = QPainterPath(QPointF(2 * px - hx, 2 * py - hy))
+            ch.lineTo(QPointF(hx, hy))
+            ligne.setPath(ch)
+            ligne.setPen(QPen(QColor(120, 200, 255), 0))
+            ligne.setZValue(25)
+            sc.addItem(ligne)
+            self._plume_items.append(ligne)
+            for q in ((hx, hy), (2 * px - hx, 2 * py - hy)):
+                b = _ici(QGraphicsEllipseItem(-3.5, -3.5, 7, 7))
+                b.setBrush(QBrush(QColor(120, 200, 255)))
+                b.setPen(QPen(QColor(20, 20, 20), 1))
+                b.setPos(*q)
+                sc.addItem(b)
+                self._plume_items.append(b)
         for i, p in enumerate(self.plume):
             c = _ici(QGraphicsEllipseItem(-5, -5, 10, 10))
             c.setBrush(QBrush(QColor(255, 220, 0) if i == 0 else QColor(255, 255, 255)))
@@ -3140,8 +3554,9 @@ class DialogueAtelierImage(QDialog):
             self.etat.setText(_("Il faut au moins trois points pour fermer le tracé."))
             return
         H, L = self.img.shape[:2]
-        self.toile.ajouter_masque(SI.masque_plume((L, H), self.plume, self.x_plume_douce.isChecked()))
-        self.plume = []
+        from . import retouche_plus as RP
+        self.toile.ajouter_masque(RP.masque_bezier((L, H), self.plume, self.plume_poignees, self.x_plume_douce.isChecked()))
+        self.plume, self.plume_poignees = [], {}
         self._dessiner_plume()
         self.etat.setText(_("Zone fermée et ajoutée à la sélection (rouge)."))
 
@@ -3154,6 +3569,16 @@ class DialogueAtelierImage(QDialog):
         self.toile.poser_masque(SI.affiner(self._image_reglee(), m))
         self.etat.setText(_("Contour affiné : le bord suit les détails de l'image. « Détacher », « Effacer » ou « Retirer le fond » "
                             "s'en servent."))
+
+    def choisir_par_couche(self):
+        from . import retouche_plus as RP
+        s = self.s_couche.value()
+        sombre = self.x_couche_sombre.isChecked()
+        m = RP.par_couche(self._image_reglee(), self.c_couche.currentData(), 0 if sombre else s, s if sombre else 255)
+        self.toile.poser_masque(m)
+        self.etat.setText(_("Sélection tirée de la couche « {c} » ({p} % de l'image). Changez le seuil et recommencez si besoin.",
+                            c=self.c_couche.currentText(), p=int(round((m > 127).mean() * 100))))
+        return m
 
     def choisir_luminosite(self, quoi):
         from . import selection_image as SI
