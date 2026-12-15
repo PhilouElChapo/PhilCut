@@ -1549,6 +1549,7 @@ class Fenetre(QMainWindow):
         m.addAction(_("Voix off lue par une voix de synthèse…"), self.voix_synthese)
         m.addAction(_("Continuer avec ma voix…"), lambda: ed.continuer_voix(c))
         m.addAction(_("Doubler la vidéo dans une autre langue…"), self.doubler)
+        m.addAction(_("Lire les sous-titres avec une voix (narration)…"), self.lire_sous_titres)    # 1.4.146
         if c:
             m.addAction(_("Transformer la voix (plus grave, plus aiguë, masculine, féminine)…"), lambda: ed.transformer_voix(c))
             m.addAction(_("Autotune : corriger la justesse du chant de ce plan…"), lambda: ed.autotune(c))
@@ -1642,6 +1643,47 @@ class Fenetre(QMainWindow):
                 ed.projet.d["sous_titres"] = st
             self._poser_voix(ed, chemin, 0.0)
             ed.encart.message(_("Doublage posé sur la piste Voix ; la voix d'origine est baissée (Voix › Volume pour la régler)."))
+        t.fini.connect(fini)
+        t.start()
+
+    def lire_sous_titres(self):
+        """1.4.146 (Philippe, 15/12 12h41) : la narration fabriquée d'après les sous-titres, avec une voix gardée (celle de la
+        personne qui fait la narration) ou une voix de synthèse ; traduite si on le veut."""
+        ed = self.editeur_courant()
+        if not ed:
+            return
+        from .dialogues_voix import DialogueSousTitresLus
+        from . import voix as V
+        if not ed.projet.d.get("sous_titres"):
+            QMessageBox.information(self, _("Lire les sous-titres"), _("Ce projet n'a pas de sous-titres : faites-les d'abord "
+                                                                       "(Sous-titres automatiques, ou importez un fichier .srt)."))
+            return
+        d = DialogueSousTitresLus(self, self.params)
+        if d.exec() != QDialog.Accepted:
+            return
+        r = d.reglages
+        sortie = V.nouveau_nom(self.params, f"sous_titres_lus_{r['langue']}")
+        import copy
+        projet = copy.deepcopy(ed.projet)
+        t = Tache(lambda tache: V.lire_sous_titres(projet, self.params, sortie, r["voix"], r["moteur"], r["langue"],
+                                                   r["en_ligne"], r["langue_source"], progression=tache.avancer,
+                                                   arret=lambda: tache.arret), _("Sous-titres lus"))
+        self.taches.append(t)
+        ed.encart.suivre(t, _("Lecture des sous-titres"))
+
+        def fini(res, e):
+            if e or not res:
+                if e:
+                    QMessageBox.warning(self, _("Lire les sous-titres"), texte_erreur(e))
+                return
+            chemin, st = res
+            ed.projet.marquer()
+            if r["remplacer"]:
+                ed.projet.d["sous_titres"] = [list(x) for x in st]
+            if r["baisser"]:
+                V.baisser_originaux(ed.projet)
+            self._poser_voix(ed, chemin, 0.0)
+            ed.encart.message(_("Narration posée sur la piste Voix, chaque phrase au moment de son sous-titre."))
         t.fini.connect(fini)
         t.start()
 

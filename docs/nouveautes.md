@@ -4,7 +4,14 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.145 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.146 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.146 (voix entrainee, sous-titres lus)
+- Bibliotheque, fiche Voix : « Entrainer cette voix… ». PhilCut prend tous les sons de la fiche, retire la musique (sur ce poste), coupe aux silences et trie chant et parole, montre ce qu'il a trouve et le prix, puis entraine la voix chez Modal (une fois, pris sur les 30 $ offerts chaque mois). Le modele revient dans la fiche (« voix entrainee »).
+- Une voix entrainee sert ensuite partout, sur ce poste et gratuitement : « Chantee avec » (Fabrique musique et « Chanter avec ma voix »), voix off, doublage, sous-titres lus.
+- Voix › « Lire les sous-titres avec une voix (narration)… » : chaque sous-titre dit a son moment par une voix gardee (la personne qui fait la narration) ou de synthese, traduit si on veut (les sous-titres peuvent etre remplaces par leur traduction).
+- Doublage : une voix gardee de la bibliotheque peut doubler (elle parle aussi les autres langues).
+- Fabrique musique, « Chantee avec » : les voix sont listees par leur nom, avec « (voix entrainee) » quand elles le sont.
 
 ### 1.4.145 (Grok toujours au plus recent ; comprend la 1.4.143, non publiee)
 - Grok comme Gemini : PhilCut lit la liste des modeles ouverts a votre clef xAI et prend le plus recent pour les images (Grok Imagine Image) et la video (Grok Imagine Video et Lite), versions stables avant les apercus. Votre choix dans « Modeles des IA » passe toujours avant. Le nom du modele vraiment utilise s'affiche pendant l'envoi et dans la liste des moteurs (« Grok Imagine 1.5 (xAI) → grok-imagine-video-2.0 ») ; le prix affiche reste celui de la version precedente, a verifier.

@@ -27,9 +27,16 @@ jobs:
         env:
           MODAL_JETON: ${{ secrets.MODAL_JETON }}
           ESSAI_SAM2: '0'
-          ESSAI_SEEDVR2: ${{ matrix.os == 'ubuntu-latest' && '1' || '0' }}
+          ESSAI_SEEDVR2: '0'
           ESSAI_SEEDVR2_HAUTEURS: '1080,2160'
-        run: python outils_dev/essai_modal.py
+          # 1.4.146 : entraîner une voix (100 pas sur les exemples de Seed-VC), une seule fois (Linux)
+          ESSAI_VOIX: ${{ matrix.os == 'ubuntu-latest' && '1' || '0' }}
+          ESSAI_VOIX_EXTRAITS: seedvc/examples/reference
+          ESSAI_VOIX_PAS: '100'
+        run: |
+          git clone -q https://github.com/Plachtaa/seed-vc.git seedvc && git -C seedvc checkout -q 51383ef
+          ls seedvc/examples/reference | head
+          python outils_dev/essai_modal.py
       - name: Exécutable PyInstaller
         shell: bash
         run: |

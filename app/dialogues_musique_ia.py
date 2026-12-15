@@ -511,8 +511,9 @@ class DialogueFabriqueMusique(QDialog):
         self.ma_voix.blockSignals(True)
         self.ma_voix.clear()
         self.ma_voix.addItem(_("La voix créée par le moteur"), "")
-        for e, ch in self._voix_enregistrees():
-            self.ma_voix.addItem(_("Ma voix : {n}", n=e.get("nom", "")), e["id"])
+        from . import voix_entrainement as VE
+        for e, ch in self._voix_enregistrees():                 # 1.4.146 : « Archangel » plutôt que « Ma voix : Archangel »
+            self.ma_voix.addItem(_("{n} (voix entraînée)", n=e.get("nom", "")) if VE.modele(e) else e.get("nom", ""), e["id"])
         i = self.ma_voix.findData(garde)
         self.ma_voix.setCurrentIndex(max(0, i))
         self.ma_voix.blockSignals(False)

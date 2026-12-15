@@ -249,6 +249,8 @@ def resume(e):
             bouts.append(_("timbre gardé"))
         if any(k == "parole" or k.startswith("parole_") for k in (e.get("fichiers") or {})):
             bouts.append(_("voix parlée gardée"))         # 1.3.13 : dit n'importe quel texte sur ce poste
+        if (e.get("fichiers") or {}).get("modele_entraine"):
+            bouts.append(_("voix entraînée"))             # 1.4.146 : sa vraie voix, apprise sur ses extraits
     if e["genre"] == "musicien" and d.get("instrument"):
         bouts.append(d["instrument"])
     if e["genre"] == "groupe" and d.get("membres"):

@@ -8,6 +8,8 @@ comme d'habitude » : rangé dans le coffre du système, jamais en clair.
 Le jeton s'écrit « identifiant:secret » (ak-…:as-…), comme celui de Higgsfield. Rien ne part chez Modal sans un clic, prix
 (temps de carte graphique) annoncé avant.
 """
+import os
+
 from .langue import _
 
 SERVEUR = "https://api.modal.com"
@@ -205,3 +207,127 @@ def seedvr2_video(params, video, hauteur, progression=None):
             raise ValueError(_("Modal demande d'enregistrer une carte bancaire avant d'utiliser ses cartes graphiques "
                                "(modal.com › Settings › Usage and Billing). Les 30 $ offerts chaque mois restent gratuits.")) from e
         raise
+
+
+# ------------------------------------------------------------------ 1.4.146 : entraîner une voix (Seed-VC) chez Modal
+# Philippe, 15/12 11h47 : « entraîner Seed-VC sur mes minutes de voix chez Modal, puis s'en servir gratuitement sur le PC » ;
+# 12h41 : « plusieurs voix (ma compagne en narration, le chanteur d'Archangel), à partir des extraits rangés dans la
+# bibliothèque : on n'aura jamais 10 minutes ». Le modèle de départ est celui du moteur « Labo » de ce poste (chant, 44 kHz,
+# hauteur des notes suivie) : le modèle entraîné le remplace pour cette voix, pour le chant comme pour la parole.
+# Le script d'entraînement est celui de Seed-VC (GPL-3.0), version figée comme dans le moteur : il tourne chez Modal, il
+# n'est pas livré dans PhilCut.
+SEEDVC_DEPOT = "https://github.com/Plachtaa/seed-vc.git"
+SEEDVC_VERSION = "51383ef"
+SEEDVC_CONFIG = "configs/presets/config_dit_mel_seed_uvit_whisper_base_f0_44k.yml"
+SEEDVC_DEPART = "DiT_seed_v2_uvit_whisper_base_f0_44k_bigvgan_pruned_ft_ema_v2.pth"
+CARTE_VOIX = "L4"
+PRIX_L4_SECONDE = 0.000206             # $ par seconde de carte L4 chez Modal (prix relevé le 15/12/2026)
+SECONDES_PAR_PAS = 0.55                # estimation (à corriger d'après le premier essai réel)
+DEMARRAGE_VOIX = 240.0                 # secondes : machine, modèles de départ (la première fois, plus : l'image se construit)
+
+
+def pas_conseilles(secondes_de_voix):
+    """Nombre de pas d'entraînement : 300 au moins (peu d'extraits), 1000 au plus."""
+    return int(max(300, min(1000, 300 + secondes_de_voix * 2.5)))
+
+
+def prix_entrainer(pas):
+    return round((DEMARRAGE_VOIX + pas * SECONDES_PAR_PAS) * PRIX_L4_SECONDE, 2)
+
+
+def _app_voix():
+    import modal
+    image = (modal.Image.debian_slim(python_version="3.10").apt_install("git", "ffmpeg", "libsndfile1")
+             .pip_install("torch==2.4.0", "torchaudio==2.4.0", "numpy==1.26.4", "scipy==1.13.1", "librosa==0.10.2",
+                          "huggingface-hub>=0.28.1", "munch==4.0.0", "einops==0.8.0", "descript-audio-codec==1.0.0",
+                          "transformers==4.46.3", "soundfile==0.12.1", "hydra-core==1.3.2", "pyyaml", "accelerate", "tqdm")
+             .run_commands(f"git clone {SEEDVC_DEPOT} /seedvc && cd /seedvc && git checkout {SEEDVC_VERSION}")
+             .env({"HF_HOME": "/cache/hf"}))
+    app = modal.App("philcut-voix")
+    vol = modal.Volume.from_name(VOLUME, create_if_missing=True)
+
+    @app.function(image=image, gpu=CARTE_VOIX, timeout=5400, volumes={"/cache": vol}, serialized=True)
+    def entrainer(extraits, pas, nom):
+        """Sur la carte graphique : `extraits` [(nom, octets WAV)] ; renvoie (chemin du modèle dans le volume, secondes)."""
+        import os
+        import shutil
+        import subprocess
+        import time
+        import torch
+        from huggingface_hub import hf_hub_download
+        t0 = time.time()
+        donnees = f"/tmp/donnees_{nom}"
+        shutil.rmtree(donnees, ignore_errors=True)
+        os.makedirs(donnees)
+        for n, o in extraits:
+            with open(os.path.join(donnees, os.path.basename(n)), "wb") as f:
+                f.write(o)
+        depart = hf_hub_download("Plachta/Seed-VC", SEEDVC_DEPART, cache_dir="/cache/hf")
+        os.makedirs("/seedvc/checkpoints", exist_ok=True)
+        if not os.path.islink("/seedvc/checkpoints/hf_cache"):            # train.py range ses modèles ici : on les garde
+            shutil.rmtree("/seedvc/checkpoints/hf_cache", ignore_errors=True)
+            os.makedirs("/cache/hf/seedvc", exist_ok=True)
+            os.symlink("/cache/hf/seedvc", "/seedvc/checkpoints/hf_cache")
+        run = f"philcut_{nom}"
+        r = subprocess.run(["python", "train.py", "--config", SEEDVC_CONFIG, "--pretrained-ckpt", depart,
+                            "--dataset-dir", donnees, "--run-name", run, "--batch-size", "2", "--max-steps", str(int(pas)),
+                            "--max-epochs", "100000", "--save-every", str(int(pas) + 1), "--num-workers", "0"],
+                           cwd="/seedvc", capture_output=True, text=True)
+        fin = f"/seedvc/runs/{run}/ft_model.pth"
+        if r.returncode != 0 or not os.path.exists(fin):
+            raise RuntimeError("Seed-VC : " + (r.stderr or r.stdout)[-1500:])
+        etat = torch.load(fin, map_location="cpu")
+        net = {k: {n: (v.half() if v.is_floating_point() else v) for n, v in m.items()} for k, m in etat["net"].items()}
+        os.makedirs("/cache/voix", exist_ok=True)
+        dest = f"/cache/voix/{nom}.pth"
+        torch.save({"net": net}, dest)
+        vol.commit()
+        return dest, time.time() - t0
+
+    @app.function(image=image, timeout=1800, volumes={"/cache": vol}, serialized=True)
+    def lire(chemin):
+        """Le modèle par morceaux de 32 Mo (rapatriement), puis effacé du volume."""
+        import os
+        with open(chemin, "rb") as f:
+            while True:
+                m = f.read(32 * 1024 * 1024)
+                if not m:
+                    break
+                yield m
+        os.remove(chemin)
+        vol.commit()
+    return app, entrainer, lire
+
+
+def entrainer_voix(params, extraits, sortie, pas, progression=None):
+    """La voix entraînée chez Modal d'après `extraits` (chemins WAV, 1 à 30 s chacun) ; le modèle (≈ 400 Mo) est rapatrié
+    dans `sortie`. Renvoie (sortie, secondes de carte)."""
+    import hashlib
+    prog = progression or (lambda f, t="": None)
+    client = _client(params)
+    app, entrainer, lire = _app_voix()
+    paquets = []
+    for f in extraits:
+        with open(f, "rb") as h:
+            paquets.append((os.path.basename(f), h.read()))
+    nom = hashlib.sha1(b"".join(o[:4096] for _n, o in paquets) + str(pas).encode()).hexdigest()[:12]
+    prog(0.05, _("Modal démarre la carte graphique (la première fois, environ 10 minutes : la machine se prépare)…"))
+    tmp = sortie + ".part"
+    try:
+        with app.run(client=client):
+            prog(0.1, _("Entraînement de la voix ({n} pas, {e} extraits)…", n=int(pas), e=len(paquets)))
+            chemin, secondes = entrainer.remote(paquets, int(pas), nom)
+            prog(0.9, _("Rapatriement du modèle de la voix…"))
+            with open(tmp, "wb") as f:
+                for morceau in lire.remote_gen(chemin):
+                    f.write(morceau)
+    except Exception as e:       # noqa: BLE001
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        if "payment method" in str(e).lower():
+            raise ValueError(_("Modal demande d'enregistrer une carte bancaire avant d'utiliser ses cartes graphiques "
+                               "(modal.com › Settings › Usage and Billing). Les 30 $ offerts chaque mois restent gratuits.")) from e
+        raise
+    os.replace(tmp, sortie)
+    prog(1.0, _("Voix entraînée."))
+    return sortie, secondes

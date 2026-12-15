@@ -69,15 +69,16 @@ def voix_locale_langue(langue):
     return None
 
 
-def lire(texte, sortie, params, moteur_voix="local", voix=None, vitesse=1.0):
-    """Lit le texte avec la voix choisie et écrit un WAV. moteur_voix : local (Piper) | gemini."""
+def lire(texte, sortie, params, moteur_voix="local", voix=None, vitesse=1.0, langue=None, convertir=True):
+    """Lit le texte avec la voix choisie et écrit un WAV. moteur_voix : local (Piper) | gemini | ma_voix (`langue` : celle
+    du texte ; `convertir` : passer par le modèle entraîné de la voix, s'il existe)."""
     texte = (texte or "").strip()
     if not texte:
         raise ErreurVoix(_("Aucun texte à lire."))
     if moteur_voix == "gemini":
         return lire_gemini(texte, sortie, params, voix or VOIX_GEMINI[0][0], vitesse)
     if moteur_voix == "ma_voix":                     # 1.3.13 : ma voix gardée (extrait), dite sur ce poste
-        return lire_ma_voix(texte, sortie, params, voix, vitesse)
+        return lire_ma_voix(texte, sortie, params, voix, vitesse, langue=langue, convertir=convertir)
     from . import packs_ia
     try:
         return packs_ia.synthese(texte, sortie, cle=voix, params=params, vitesse=vitesse)
@@ -85,8 +86,11 @@ def lire(texte, sortie, params, moteur_voix="local", voix=None, vitesse=1.0):
         raise ErreurVoix(str(e)) from e
 
 
-def lire_ma_voix(texte, sortie, params, reference, vitesse=1.0, langue=None, progression=None, arret=lambda: False):
-    """1.3.13 : le texte dit avec une voix gardée (5 à 15 s de la personne), par « Continuer avec ma voix », sur ce poste."""
+def lire_ma_voix(texte, sortie, params, reference, vitesse=1.0, langue=None, progression=None, arret=lambda: False,
+                 convertir=True):
+    """1.3.13 : le texte dit avec une voix gardée (5 à 30 s de la personne), par « Continuer avec ma voix », sur ce poste.
+    1.4.146 : si la voix a été entraînée (fiche de la bibliothèque), le texte dit passe ensuite par son modèle : c'est
+    alors vraiment sa voix."""
     from . import voix_clone as VC
     manque = VC.manquant(params)
     if manque:
@@ -99,7 +103,25 @@ def lire_ma_voix(texte, sortie, params, reference, vitesse=1.0, langue=None, pro
     if brut != sortie:
         from . import moteur
         moteur.lancer(["-y", "-v", "error", "-i", brut, "-filter:a", f"atempo={max(0.5, min(2.0, vitesse)):.3f}", sortie])
+    if convertir:
+        passer_par_voix_entrainee(sortie, params, reference, progression, arret)
     return sortie
+
+
+def passer_par_voix_entrainee(chemin, params, reference, progression=None, arret=lambda: False):
+    """1.4.146 : `chemin` (une voix dite ou une piste assemblée) refait avec le modèle entraîné de la voix `reference`, sur
+    ce poste ; rien n'est fait si la voix n'a pas été entraînée ou si le moteur « Labo » n'est pas là. Renvoie True si fait."""
+    from . import voix_entrainement as VE
+    m = VE.modele_de_reference(params, reference)
+    if not m:
+        return False
+    from . import labo_local as LL
+    if LL.manque("voixchant"):
+        return False
+    tmp = os.path.splitext(chemin)[0] + "_entrainee.wav"
+    LL.convertir_voix(chemin, reference, tmp, 0.7, 0, 25, progression, arret, modele=m)
+    os.replace(tmp, chemin)
+    return True
 
 
 def prix_gemini(texte):
@@ -227,14 +249,61 @@ def doubler(projet, params, langue, sortie, voix=None, moteur_voix="local", trad
             raise InterruptedError()
         p(0.45 + 0.5 * i / len(segs), _("Lecture {i}/{n}", i=i + 1, n=len(segs)))
         suivant = segs[i + 1][0] if i + 1 < len(segs) else b + 1.0
-        w = lire(texte, os.path.join(tmp, f"p{i}.wav"), params, moteur_voix, voix)
+        plus = {"langue": langue, "convertir": False} if moteur_voix == "ma_voix" else {}
+        w = lire(texte, os.path.join(tmp, f"p{i}.wav"), params, moteur_voix, voix, **plus)
         morceaux.append((a, w, max(0.3, suivant - a - 0.05)))
     assembler(morceaux, sortie, projet.duree())
+    if moteur_voix == "ma_voix":                   # 1.4.146 : la voix entraînée, une fois sur toute la piste
+        p(0.96, _("Passage par la voix entraînée…"))
+        passer_par_voix_entrainee(sortie, params, voix, arret=arret)
     for f in os.listdir(tmp):
         os.remove(os.path.join(tmp, f))
     os.rmdir(tmp)
     p(1.0, "")
     return sortie, [(a, b, t) for (a, b, _o), t in zip(segs, trad)]
+
+
+# ------------------------------------------------------------------ 1.4.146 : narration lue d'après les sous-titres
+# Philippe, 15/12 12h41 : « quand il y a un sous-titrage, réutiliser SA voix (ma compagne) : dire le texte des sous-titres
+# avec sa voix » ; « la traduction, je n'y avais pas pensé, mais pourquoi pas, c'est un plus ».
+def lire_sous_titres(projet, params, sortie, voix=None, moteur_voix="local", langue=None, traduction_en_ligne=False,
+                     langue_source="fr", progression=None, arret=lambda: False):
+    """Chaque sous-titre dit à son moment par la voix choisie (traduit d'abord si `langue` diffère de `langue_source`) ;
+    renvoie (chemin du WAV, [(début, fin, texte dit)])."""
+    p = progression or (lambda f, t="": None)
+    segs = [(float(x[0]), float(x[1]), str(x[2]).strip()) for x in (projet.d.get("sous_titres") or []) if len(x) >= 3]
+    segs = [x for x in sorted(segs) if x[2]]
+    if not segs:
+        raise ErreurVoix(_("Ce projet n'a pas de sous-titres : faites-les d'abord (Sous-titres automatiques, ou importez un "
+                           "fichier .srt)."))
+    textes = [t for _a, _b, t in segs]
+    cible = langue or langue_source
+    if cible != langue_source:
+        p(0.05, _("Traduction"))
+        textes = traduire(textes, cible, params, traduction_en_ligne)
+    if moteur_voix == "local" and not voix:
+        voix = voix_locale_langue(cible)
+        if not voix:
+            raise ErreurVoix(_("Pas de voix de synthèse dans cette langue sur ce poste : cochez-en une dans Préférences › IA locale."))
+    tmp = tempfile.mkdtemp(prefix="philcut_sous_titres_lus_")
+    morceaux = []
+    try:
+        for i, ((a, b, _t), texte) in enumerate(zip(segs, textes)):
+            if arret():
+                raise InterruptedError()
+            p(0.1 + 0.8 * i / len(segs), _("Lecture {i}/{n}", i=i + 1, n=len(segs)))
+            suivant = segs[i + 1][0] if i + 1 < len(segs) else b + 1.0
+            w = lire(texte, os.path.join(tmp, f"s{i}.wav"), params, moteur_voix, voix, langue=cible, convertir=False)
+            morceaux.append((a, w, max(0.3, max(b, suivant) - a - 0.05)))
+        assembler(morceaux, sortie, projet.duree())
+        if moteur_voix == "ma_voix":
+            p(0.93, _("Passage par la voix entraînée…"))
+            passer_par_voix_entrainee(sortie, params, voix, arret=arret)
+    finally:
+        import shutil
+        shutil.rmtree(tmp, ignore_errors=True)
+    p(1.0, "")
+    return sortie, [(a, b, t) for (a, b, _o), t in zip(segs, textes)]
 
 
 def baisser_originaux(projet, niveau=0.15):

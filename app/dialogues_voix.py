@@ -422,8 +422,9 @@ class DialogueDoublage(QDialog):
         if ia.disponible(params):
             self.trad.addItem(_("Claude ou Gemini (en ligne, quelques centimes)"), True)
         f.addRow(_("Traduction"), self.trad)
-        self.voix = _ChoixVoix(params, "en")
+        self.voix = _ChoixVoix(params, "en", ma_voix=True)          # 1.4.146 : une voix gardée peut doubler aussi
         f.addRow(_("Voix"), self.voix)
+        self.voix.currentIndexChanged.connect(self._verifier)
         self.langue.currentIndexChanged.connect(self._langue)
         self.st = QCheckBox(_("Ajouter les sous-titres traduits"))
         self.st.setChecked(True)
@@ -441,6 +442,9 @@ class DialogueDoublage(QDialog):
         self._verifier()
 
     def _langue(self):
+        if (self.voix.choix() or ("",))[0] == "ma_voix":         # la voix gardée parle aussi les autres langues
+            self._verifier()
+            return
         c = V.voix_locale_langue(self.langue.currentData())
         for i in range(self.voix.count()):
             if self.voix.itemData(i) == ("local", c):
@@ -473,6 +477,97 @@ class DialogueDoublage(QDialog):
                 return
         if m == "gemini":
             if QMessageBox.question(self, _("Doublage"), _("La lecture par Gemini est payante (environ 0,02 $ par minute de voix). Continuer ?")) != QMessageBox.Yes:
+                return
+        self.accept()
+
+
+class DialogueSousTitresLus(QDialog):
+    """1.4.146 : les sous-titres du projet dits par une voix (une voix gardée, ou de synthèse), traduits si on le veut."""
+
+    def __init__(self, parent, params):
+        super().__init__(parent)
+        self.setWindowTitle(_("Lire les sous-titres avec une voix"))
+        self.params = params
+        lay = QVBoxLayout(self)
+        lb = QLabel(_("Chaque sous-titre est dit à son moment, sur la piste Voix. Avec une voix gardée dans la bibliothèque "
+                      "(la personne qui fait la narration, avec son accord) : sur ce poste, gratuit ; si cette voix a été "
+                      "entraînée, c'est vraiment sa voix. Les sous-titres peuvent d'abord être traduits."))
+        lb.setWordWrap(True)
+        lay.addWidget(lb)
+        f = QFormLayout()
+        self.source = QComboBox()
+        for c, n in V.LANGUES:
+            self.source.addItem(n, c)
+        f.addRow(_("Langue des sous-titres"), self.source)
+        self.langue = QComboBox()
+        self.langue.addItem(_("La même (sans traduire)"), None)
+        for c, n in V.LANGUES:
+            self.langue.addItem(n, c)
+        f.addRow(_("Langue de la narration"), self.langue)
+        self.trad = QComboBox()
+        from . import ia_locale
+        if ia_locale.modele_actif(params):
+            self.trad.addItem(_("Sur ce poste (modèle local, gratuit)"), False)
+        from . import ia
+        if ia.disponible(params):
+            self.trad.addItem(_("Claude ou Gemini (en ligne, quelques centimes)"), True)
+        f.addRow(_("Traduction"), self.trad)
+        self.voix = _ChoixVoix(params, "fr", ma_voix=True)
+        f.addRow(_("Voix"), self.voix)
+        lay.addLayout(f)
+        self.remplacer = QCheckBox(_("Remplacer les sous-titres par leur traduction"))
+        self.remplacer.setChecked(True)
+        lay.addWidget(self.remplacer)
+        self.baisser = QCheckBox(_("Baisser le son d'origine des plans (comme un documentaire)"))
+        lay.addWidget(self.baisser)
+        self.alerte = QLabel()
+        self.alerte.setWordWrap(True)
+        lay.addWidget(self.alerte)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.button(QDialogButtonBox.Ok).setText(_("Lire les sous-titres"))
+        bb.accepted.connect(self.accepter)
+        bb.rejected.connect(self.reject)
+        self.b_ok = bb.button(QDialogButtonBox.Ok)
+        lay.addWidget(bb)
+        for w in (self.source, self.langue, self.voix):
+            w.currentIndexChanged.connect(self._verifier)
+        self._verifier()
+
+    def _cible(self):
+        return self.langue.currentData() or self.source.currentData()
+
+    def _verifier(self):
+        traduire = self._cible() != self.source.currentData()
+        self.trad.setEnabled(traduire)
+        self.remplacer.setEnabled(traduire)
+        manque = []
+        if traduire and not self.trad.count():
+            manque.append(_("un modèle de vision local, ou une clef Claude ou Gemini, pour traduire"))
+        m, v = self.voix.choix()
+        if not self.voix.count():
+            manque.append(_("une voix : gardez-en une dans la bibliothèque, ou cochez une voix de synthèse (Préférences › IA locale)"))
+        elif m == "local" and not V.voix_locale_langue(self._cible()):
+            manque.append(_("une voix de synthèse en {l}", l=self.langue.currentText().lower()))
+        self.alerte.setText(_("Il manque : {m}.", m=" ; ".join(manque)) if manque else "")
+        self.b_ok.setEnabled(not manque)
+
+    def accepter(self):
+        m, v = self.voix.choix()
+        cible = self._cible()
+        traduire = cible != self.source.currentData()
+        if m == "local":
+            v = V.voix_locale_langue(cible)
+        self.reglages = {"langue": cible, "langue_source": self.source.currentData(), "moteur": m, "voix": v,
+                         "en_ligne": bool(traduire and self.trad.currentData()),
+                         "remplacer": bool(traduire and self.remplacer.isChecked()), "baisser": self.baisser.isChecked()}
+        if self.reglages["en_ligne"] and not getattr(self, "_test_oui", False):
+            if QMessageBox.question(self, _("Lire les sous-titres"), _("Le texte des sous-titres va être envoyé à l'IA en ligne "
+                                                                       "pour être traduit (quelques centimes). Continuer ?")) \
+                    != QMessageBox.Yes:
+                return
+        if m == "gemini" and not getattr(self, "_test_oui", False):
+            if QMessageBox.question(self, _("Lire les sous-titres"), _("La lecture par Gemini est payante (environ 0,02 $ par "
+                                                                       "minute de voix). Continuer ?")) != QMessageBox.Yes:
                 return
         self.accept()
 

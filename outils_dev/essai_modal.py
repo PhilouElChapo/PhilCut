@@ -75,5 +75,18 @@ if vrai and reussi and os.environ.get("ESSAI_SEEDVR2", "0") == "1":   # 1.4.99 :
         print(f"SeedVR2 chez Modal ({hauteur}) : {w}x{h}, {n} images, {calcul:.0f} s de calcul, {time.time() - t0:.0f} s en tout, "
               f"{len(octets) / 1e6:.1f} Mo")
         reussi = reussi and min(w, h) == hauteur and n >= 46
+if vrai and reussi and os.environ.get("ESSAI_VOIX", "0") == "1":   # 1.4.146 : entraîner une voix (Seed-VC) chez Modal
+    import glob, tempfile, time, zipfile
+    ex = os.environ.get("ESSAI_VOIX_EXTRAITS", "")
+    extraits = sorted(glob.glob(os.path.join(ex, "*.wav")))[:6]
+    d = tempfile.mkdtemp()
+    sortie = os.path.join(d, "voix.pth")
+    t0 = time.time()
+    _f, secondes = CM.entrainer_voix({"clef_modal": vrai}, extraits, sortie, int(os.environ.get("ESSAI_VOIX_PAS", "100")),
+                                     lambda f, t="": print(f"  {int(f * 100)} % {t}", flush=True))
+    taille = os.path.getsize(sortie) if os.path.exists(sortie) else 0
+    print(f"Voix entraînée chez Modal : {len(extraits)} extraits, {secondes:.0f} s de carte, {time.time() - t0:.0f} s en tout, "
+          f"modèle {taille / 1e6:.0f} Mo, zip torch : {zipfile.is_zipfile(sortie) if taille else False}")
+    reussi = reussi and taille > 50e6 and zipfile.is_zipfile(sortie)
 print("RESULTAT:", "OK" if reussi else "ECHEC")
 sys.exit(0 if reussi else 1)

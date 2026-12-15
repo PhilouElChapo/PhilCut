@@ -532,6 +532,21 @@ class DialogueBibliothequeCreations(QDialog):
             b.setToolTip(_("Seulement votre voix ou celle d'une personne d'accord (case ci-dessus)"))
             b.clicked.connect(lambda: self.voix_depuis_morceau(True))
             h.addWidget(b)
+            # 1.4.146 (Philippe, 15/12) : la vraie voix, apprise sur les extraits de la fiche (chez Modal, une fois)
+            b = QPushButton(_("Entraîner cette voix…"))
+            b.setToolTip(_("Apprend la voix sur tous les sons de la fiche (la musique est d'abord retirée, chant et parole "
+                           "triés) : une fois chez Modal, prix annoncé avant ; ensuite, sur ce poste et gratuit, « Chantée "
+                           "avec », voix off, doublage et sous-titres lus utilisent vraiment cette voix"))
+            b.clicked.connect(lambda: self.entrainer_voix())
+            h.addWidget(b)
+            from . import voix_entrainement as VE
+            ent = (e.get("donnees") or {}).get("entrainee") or {}
+            if VE.modele(e) and ent:
+                lb = QLabel(_("✓ Voix entraînée le {d} ({c} s de chant, {p} s de parole) : utilisée partout pour cette voix.",
+                              d=ent.get("date", "?"), c=int(ent.get("chant_s", 0)), p=int(ent.get("parole_s", 0))))
+                lb.setWordWrap(True)
+                lb.setStyleSheet("color:#7fd18b")
+                self.v_detail.addWidget(lb)
         if e["genre"] == "voix":                    # 1.4.9 : comme pour créer une musique, le morceau peut venir d'Internet
             b = QPushButton(_("Chercher en ligne…"))
             m = QMenu(b)
@@ -1502,6 +1517,57 @@ class DialogueBibliothequeCreations(QDialog):
                 self.desc.mettre(r["description"])
             self.enregistrer(None, {"style_decrit": r})
         self._lancer(lambda t: A.decrire_style_visuel(params, ch, niveau), _("Description du style visuel"), fin)
+
+    def entrainer_voix(self):
+        """1.4.146 : extraits démêlés sur ce poste (voix isolée, chant et parole triés), résumé et prix, puis Modal."""
+        from . import calcul_modal as CM, creatif, voix_entrainement as VE
+        e = self.courante
+        if e is None or self._en_calcul():
+            return
+        if not self.extra["accord"].isChecked():
+            self.etat.setText(_("Cochez d'abord l'accord de la personne (ou c'est vous) : sa voix sera apprise."))
+            return
+        if not VE.extraits(e):
+            self.etat.setText(_("Cette fiche n'a aucun son : « Ajouter un fichier… » (chant ou parole de la personne)."))
+            return
+        if not CM.jeton(self.params.get("clef_modal", "")):
+            self.etat.setText(_("Il faut un jeton Modal : Préférences › IA (Modal offre 30 $ de calcul par mois)."))
+            return
+        if any(not iso for _r, _c, iso in VE.extraits(e)):
+            manque = creatif.separation_manquante(self.params)
+            if manque:
+                QMessageBox.information(self, _("Voix"), manque)
+                return
+        from .config import dossier_donnees
+        dossier = os.path.join(dossier_donnees(), "entrainement_voix", e["id"])
+        import shutil
+        shutil.rmtree(dossier, ignore_errors=True)
+        params = self.params
+
+        def fini(prep):
+            self.prep_voix = prep
+            total = prep["parole"] + prep["chant"]
+            if total < VE.MINI_TOTAL:
+                self.etat.setText(_("✕ Pas assez de voix ({s} s, {m} s au moins) : ajoutez des extraits à la fiche.",
+                                    s=int(total), m=int(VE.MINI_TOTAL)) + " " + VE.resume(prep))
+                return
+            prix = VE.prix(prep)
+            if not getattr(self, "_test_oui", False) and QMessageBox.question(
+                    self, _("Entraîner cette voix"),
+                    VE.resume(prep) + "\n\n" + _("Entraînement chez Modal : environ {p} $ (pris sur les 30 $ offerts chaque mois), "
+                                                 "10 à 30 minutes ; la première fois, Modal prépare aussi la machine (environ "
+                                                 "10 minutes de plus). Le modèle (environ 400 Mo) revient dans la fiche. "
+                                                 "Continuer ?", p=f"{prix:.2f}")) != QMessageBox.Yes:
+                self.etat.setText(VE.resume(prep))
+                return
+            self._lancer(lambda t: VE.entrainer(e, params, prep, lambda f, x="": t.avancer(f, x)),
+                         _("Entraînement de « {n} » chez Modal", n=e["nom"]),
+                         lambda x: (self.remplir(x["id"]), self.etat.setText(
+                             _("✓ « {n} » : voix entraînée. Elle sert maintenant à « Chantée avec », à la voix off, au doublage "
+                               "et aux sous-titres lus.", n=x["nom"]))))
+        self._lancer(lambda t: VE.preparer(e, params, dossier, progression=lambda f, x="": t.avancer(f, x),
+                                           arret=lambda: t.arret),
+                     _("Préparation des extraits de « {n} »", n=e["nom"]), fini)
 
     def voix_depuis_morceau(self, timbre, ch=None):
         from . import creatif

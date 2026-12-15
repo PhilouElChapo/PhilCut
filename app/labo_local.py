@@ -71,7 +71,7 @@ def lent():
              "minutes, voire bien plus).")
 
 
-def _commande(genre, arguments):
+def _commande(genre, arguments, roles_en_plus=None):
     from . import packs_ia as P
     exe = os.environ.get("PHILCUT_LABO_PYTHON") or P.executable("levres")
     script = os.environ.get("PHILCUT_LABO_SCRIPT") or P.executable("labo")
@@ -86,6 +86,9 @@ def _commande(genre, arguments):
         for x in os.environ["PHILCUT_LABO_MODELES"].split(";"):
             if x:
                 mod += ["--modele", x]
+    for r, ch in (roles_en_plus or {}).items():          # 1.4.146 : un rôle remplacé (le dernier donné l'emporte)
+        if ch:
+            mod += ["--modele", f"{r}={ch}"]
     return [exe, script, COMMANDES[genre]] + arguments + mod
 
 
@@ -94,7 +97,7 @@ def lire_ligne(ligne):
     return L(ligne)
 
 
-def lancer(genre, arguments, progression=None, arret=lambda: False, debut=0.0, fin=1.0):
+def lancer(genre, arguments, progression=None, arret=lambda: False, debut=0.0, fin=1.0, roles_en_plus=None):
     """Lance le script du Labo ; la progression (0 à 1) est ramenée entre `debut` et `fin`."""
     from .journal import ecrire
     m = manque(genre)
@@ -109,7 +112,7 @@ def lancer(genre, arguments, progression=None, arret=lambda: False, debut=0.0, f
         if perime:              # petit moteur (quelques Mo) : mis à jour au clic qui lance le calcul, annoncé
             progression and progression(debut, _("Mise à jour du moteur Labo (quelques Mo)…"))
             P.installer_moteur("labo", None, arret, forcer=True)
-    cmd = _commande(genre, arguments)
+    cmd = _commande(genre, arguments, roles_en_plus)
     env = dict(os.environ)
     env["PYTHONUNBUFFERED"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"
@@ -144,18 +147,19 @@ def lancer(genre, arguments, progression=None, arret=lambda: False, debut=0.0, f
 # ------------------------------------------------------------------------------------------------------ chanter
 
 def convertir_voix(source, reference, sortie, ressemblance=0.7, demi_tons=0, pas=30, progression=None, arret=lambda: False,
-                   debut=0.0, fin=1.0):
-    """La voix chantée `source` prend le timbre de `reference` ; mélodie et paroles gardées. Renvoie `sortie` (WAV)."""
+                   debut=0.0, fin=1.0, modele=""):
+    """La voix chantée `source` prend le timbre de `reference` ; mélodie et paroles gardées. Renvoie `sortie` (WAV).
+    1.4.146 : `modele` : le modèle entraîné sur cette voix (fiche de la bibliothèque), à la place du modèle général."""
     lancer("voixchant", ["--source", source, "--reference", reference, "--sortie", sortie, "--pas", str(int(pas)),
                          "--ressemblance", f"{float(ressemblance):.2f}", "--demi-tons", str(int(demi_tons))],
-           progression, arret, debut, fin)
+           progression, arret, debut, fin, roles_en_plus={"dit": modele} if modele else None)
     if not os.path.exists(sortie):
         raise RuntimeError(_("Aucune voix n'a été produite."))
     return sortie
 
 
 def chanter_avec_ma_voix(morceau, reference, sortie, ressemblance=0.7, demi_tons=0, garder=0.0, params=None,
-                         progression=None, arret=lambda: False, separer=None, pas=30):
+                         progression=None, arret=lambda: False, separer=None, pas=30, modele=None):
     """Le morceau `morceau` chanté avec la voix de `reference` : voix séparée (Demucs), convertie (Seed-VC), remise sur la
     musique. `garder` (0 à 0,5) laisse entendre un peu de la voix d'origine sous la nouvelle. Renvoie `sortie` (WAV)."""
     from . import moteur
@@ -168,8 +172,11 @@ def chanter_avec_ma_voix(morceau, reference, sortie, ressemblance=0.7, demi_tons
     ref = os.path.join(tmp, "reference.wav")
     moteur.lancer(["-y", "-v", "error", "-i", reference, "-t", "25", "-ac", "1", "-ar", "44100", ref])
     nouvelle = os.path.join(tmp, "voix_convertie.wav")
+    if modele is None:                     # 1.4.146 : la voix entraînée de la fiche, si elle l'a été
+        from . import voix_entrainement as VE
+        modele = VE.modele_de_reference(params, reference)
     convertir_voix(pistes["voix"], ref, nouvelle, ressemblance, demi_tons, pas, progression=progression, arret=arret,
-                   debut=0.25, fin=0.95)
+                   debut=0.25, fin=0.95, modele=modele)
     av(0.96, _("Voix remise sur la musique…"))
     entrees = ["-i", pistes["musique"], "-i", nouvelle]
     filtre = "[0:a][1:a]amix=inputs=2:duration=longest:normalize=0[m]"
