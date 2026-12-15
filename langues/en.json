@@ -12875,7 +12875,6 @@
  "Sélection tirée de la couche « {c} » ({p} % de l'image). Changez le seuil et recommencez si besoin.": "Selection taken from the « {c} » channel ({p} % of the image). Change the threshold and start again if needed.",
  "Teinte du maquillage": "Make-up shade",
  "Teinter la zone": "Tint the area",
- "Texte (ex. : © Philippe Delaye 2026)": "Text (e.g.: © Philippe Delaye 2026)",
  "Une couche (rouge, vert, bleu, luminosité, saturation) devient la sélection : le ciel dans le bleu, la peau dans le rouge, des cheveux sur un fond clair dans la luminosité.": "A channel (red, green, blue, brightness, saturation) becomes the selection: the sky in blue, skin in red, hair on a light background in brightness.",
  "Une image (PNG transparent de préférence) à la place du texte ; cliquez encore pour revenir au texte": "An image (transparent PNG preferably) instead of the text; click again to go back to the text",
  "Vignette (400 px)": "Thumbnail (400 px)",
@@ -12951,5 +12950,6 @@
  "{n} son(s) enregistré(s) dans {d}.": "{n} sound(s) saved in {d}.",
  "✓ Plan {i} : lèvres du cloud gardées.": "✓ Shot {i}: cloud lips kept.",
  "Envoi à xAI, modèle {m}…": "Sending to xAI, model {m}…",
- "modèle plus récent trouvé chez xAI : {v} (prix de la version précédente, à vérifier)": "newer model found at xAI: {v} (price of the previous version, to be checked)"
+ "modèle plus récent trouvé chez xAI : {v} (prix de la version précédente, à vérifier)": "newer model found at xAI: {v} (price of the previous version, to be checked)",
+ "Texte (ex. : © Votre nom 2026)": "Text (e.g.: © Your name 2026)"
 }

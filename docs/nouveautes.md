@@ -4,9 +4,9 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.144 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.145 (comprend tout ce qui est sorti depuis la 0.4.4)
 
-### 1.4.144 (Grok toujours au plus recent)
+### 1.4.145 (Grok toujours au plus recent ; comprend la 1.4.143, non publiee)
 - Grok comme Gemini : PhilCut lit la liste des modeles ouverts a votre clef xAI et prend le plus recent pour les images (Grok Imagine Image) et la video (Grok Imagine Video et Lite), versions stables avant les apercus. Votre choix dans « Modeles des IA » passe toujours avant. Le nom du modele vraiment utilise s'affiche pendant l'envoi et dans la liste des moteurs (« Grok Imagine 1.5 (xAI) → grok-imagine-video-2.0 ») ; le prix affiche reste celui de la version precedente, a verifier.
 
 ### 1.4.143 (listes image et son du 14/12, une voix ou deux, comparer les levres)

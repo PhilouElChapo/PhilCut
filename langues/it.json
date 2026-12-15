@@ -2078,7 +2078,7 @@
  "Capture d'écran": "",
  "Capture du {d}": "",
  "Carnet d'adresses": "",
- "Carré": "",
+ "Carré": "Quadra",
  "Cc": "",
  "Cc (facultatif)": "",
  "Cci": "",
@@ -12866,7 +12866,6 @@
  "Sélection tirée de la couche « {c} » ({p} % de l'image). Changez le seuil et recommencez si besoin.": "Selezione presa dal canale « {c} » ({p} % dell'immagine). Cambi la soglia e ricominci se serve.",
  "Teinte du maquillage": "Tinta del trucco",
  "Teinter la zone": "Tingere la zona",
- "Texte (ex. : © Philippe Delaye 2026)": "Testo (es.: © Philippe Delaye 2026)",
  "Une couche (rouge, vert, bleu, luminosité, saturation) devient la sélection : le ciel dans le bleu, la peau dans le rouge, des cheveux sur un fond clair dans la luminosité.": "Un canale (rosso, verde, blu, luminosità, saturazione) diventa la selezione: il cielo nel blu, la pelle nel rosso, i capelli su fondo chiaro nella luminosità.",
  "Une image (PNG transparent de préférence) à la place du texte ; cliquez encore pour revenir au texte": "Un'immagine (PNG trasparente di preferenza) al posto del testo; clicchi di nuovo per tornare al testo",
  "Vignette (400 px)": "Miniatura (400 px)",
@@ -12942,5 +12941,6 @@
  "{n} son(s) enregistré(s) dans {d}.": "{n} suono/i salvato/i in {d}.",
  "✓ Plan {i} : lèvres du cloud gardées.": "✓ Inquadratura {i}: labbra del cloud tenute.",
  "Envoi à xAI, modèle {m}…": "Invio a xAI, modello {m}…",
- "modèle plus récent trouvé chez xAI : {v} (prix de la version précédente, à vérifier)": "modello più recente trovato presso xAI: {v} (prezzo della versione precedente, da verificare)"
+ "modèle plus récent trouvé chez xAI : {v} (prix de la version précédente, à vérifier)": "modello più recente trovato presso xAI: {v} (prezzo della versione precedente, da verificare)",
+ "Texte (ex. : © Votre nom 2026)": "Testo (es.: © Il suo nome 2026)"
 }

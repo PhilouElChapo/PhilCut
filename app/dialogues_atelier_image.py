@@ -2834,7 +2834,7 @@ class DialogueAtelierImage(QDialog):
         v.addWidget(QLabel("<b>" + _("Filigrane") + "</b>"))
         h = QHBoxLayout()
         self.e_filigrane = QLineEdit()
-        self.e_filigrane.setPlaceholderText(_("Texte (ex. : © Philippe Delaye 2026)"))
+        self.e_filigrane.setPlaceholderText(_("Texte (ex. : © Votre nom 2026)"))
         h.addWidget(self.e_filigrane, 1)
         self.b_logo_filigrane = QPushButton(_("Logo…"))
         self.b_logo_filigrane.setToolTip(_("Une image (PNG transparent de préférence) à la place du texte ; cliquez encore pour "
