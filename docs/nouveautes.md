@@ -4,7 +4,16 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.153 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.154 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.154 (essais du 16/12 au soir)
+- Reels (les deux) : bouton « ■ Arreter » pendant chaque calcul, qui rend la main tout de suite ; l'amelioration de la voix montre son avancement et s'arrete.
+- Enregistrer une voix off : l'ecoute amelioree montre son avancement (blancs, amelioration, %) ; « Apres » ne reste plus grise.
+- Ma bibliotheque : pastilles de couleur pour les entrees sans image (VOIX, STYLE, MODELE, MUSIQUE…) ; sous l'en-tete de chaque fiche, ce qu'est ce genre d'entree (un style musical, un modele de musique…).
+- Fiche voix : « Fidelite a l'original » pour chaque usage : en gras ce qui reste presque identique (voix entrainee), signale en orange (✦) ce que l'IA invente ou refait ; la description reprend la voix decrite si elle est vide.
+- Fiche voix, « Ecouter » : « Dire une phrase de mon choix avec cette voix… » ; l'essai dit la phrase, le temps ecoule, l'etape en cours, si la voix entrainee a servi ; « Arreter » rend la main tout de suite. Une voix faite de fichiers ajoutes (sans « Garder son timbre ») s'essaie aussi.
+- « Continuer avec ma voix » : les voix de la bibliotheque faites de fichiers ajoutes (avec accord), dont les voix entrainees, sont dans « Voix gardee ».
+
 
 ### 1.4.153 (se filmer avec la camera de l'ordinateur)
 - Reel d'apres ma voix et Reel face camera : bouton « ● Me filmer… » : camera et micro au choix, image en direct, « ● Enregistrer » / « ■ Arreter », « ▶ Revoir la prise », amelioration de la voix appliquee au son de la video (l'image n'est pas reencodee, la prise brute est gardee).

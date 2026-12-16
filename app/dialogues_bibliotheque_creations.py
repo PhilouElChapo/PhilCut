@@ -265,6 +265,10 @@ class DialogueBibliothequeCreations(QDialog):
         d = e.get("donnees") or {}
         lb = QLabel(f"<b>{B.GENRES[e['genre']][0]}</b> — " + _("créé le {c}", c=e.get("cree", "")))
         self.v_detail.addWidget(lb)
+        # 1.4.154 (Philippe, 16/12 : « il n'est pas décrit dans la fiche ce qu'est le modèle ou le style ») : ce qu'est ce genre
+        lg = aide(B.GENRES[e["genre"]][1])
+        lg.setStyleSheet("color:#9aa0b4")
+        self.v_detail.addWidget(lg)
         planche = (e.get("fichiers") or {}).get("planche")
         ap = planche or B.apercu(e)              # 1.1.10 : la fiche reste en grand ; la vignette ne sert qu'à la liste
         if ap:
@@ -281,7 +285,10 @@ class DialogueBibliothequeCreations(QDialog):
         self.nom = QLineEdit(e["nom"])
         h.addWidget(self.nom, 1)
         self.v_detail.addLayout(h)
-        self.desc = ChampAmeliorable(e.get("description", ""), {"personnage": "personne", "musicien": "personne", "objet": "objet",
+        desc0 = e.get("description", "")
+        if not desc0 and e["genre"] == "voix" and (d.get("voix_decrite") or {}).get("fr"):
+            desc0 = d["voix_decrite"]["fr"]          # 1.4.154 (Philippe, 16/12) : une voix gardée a aussi sa description
+        self.desc = ChampAmeliorable(desc0, {"personnage": "personne", "musicien": "personne", "objet": "objet",
                                                                "voix": "voix", "style_musical": "style"}.get(e["genre"], "idee"),
                                      3, self._ameliorer, _("Description"))
         self.v_detail.addWidget(self.desc)
@@ -383,6 +390,14 @@ class DialogueBibliothequeCreations(QDialog):
             hv.addWidget(bv)
             hv.addStretch(1)
             self.v_detail.addLayout(hv)
+            lf = QLabel(texte_fidelite(e, self._reference_voix(e)))
+            lf.setWordWrap(True)
+            lf.setTextFormat(Qt.RichText)
+            self.v_detail.addWidget(lf)
+            self.lb_fidelite = lf
+            self.lb_detail_essai = aide("")
+            self.lb_detail_essai.hide()
+            self.v_detail.addWidget(self.lb_detail_essai)
         if e["genre"] in ("personnage", "musicien", "voix"):
             if e["genre"] == "voix":                    # 1.4.18 : une voix n'a pas de photos
                 self.extra["accord"] = QCheckBox(_("Accord de la personne dont c'est la voix (ou c'est ma voix)"))
@@ -488,13 +503,18 @@ class DialogueBibliothequeCreations(QDialog):
                 m = QMenu(b)
                 if essai:
                     m.addAction(_("La voix de la fiche, telle que PhilCut l'utilise (essai dit, sur ce poste)"),
-                                self.essai_voix)
+                                lambda: self.essai_voix())
+                    m.addAction(_("Dire une phrase de mon choix avec cette voix…"), lambda: self.phrase_essai())
                     m.addSeparator()
                 for lib, ch in sons:
                     m.addAction(_("Fichier de la fiche : {l}", l=lib), lambda ch=ch: self.ecouter(ch))
                 b.setMenu(m)
             elif essai:
-                b.clicked.connect(self.essai_voix)
+                m = QMenu(b)
+                m.addAction(_("La voix de la fiche, telle que PhilCut l'utilise (essai dit, sur ce poste)"),
+                            lambda: self.essai_voix())
+                m.addAction(_("Dire une phrase de mon choix avec cette voix…"), lambda: self.phrase_essai())
+                b.setMenu(m)
             else:
                 b.clicked.connect(lambda: self.ecouter(sons[0][1]))
             b.setToolTip(_("Ecoute ici, sans rien fabriquer"))
@@ -1312,45 +1332,112 @@ class DialogueBibliothequeCreations(QDialog):
     @staticmethod
     def _reference_voix(e):
         fi = e.get("fichiers") or {}
-        return fi.get("voix_seule") or next((v for k, v in sorted(fi.items()) if k == "parole" or k.startswith("parole_")), None)
+        ref = fi.get("voix_seule") or next((v for k, v in sorted(fi.items()) if k == "parole" or k.startswith("parole_")), None)
+        if ref and os.path.exists(ref):
+            return ref
+        # 1.4.154 (Philippe, 16/12 : voix entraînée sur des fichiers ajoutés, sans « Garder son timbre ») : un son de la fiche
+        from . import voix_entrainement as VE
+        sons = [ch for _r, ch, _i in VE.extraits(e)]
+        return next((c for c in sons if os.path.basename(c).startswith("ecoute_origine")), None) or (sons[0] if sons else None)
 
-    def essai_voix(self, e=None):
-        """1.4.125 : quelques mots dits avec le timbre gardé de la fiche (sur ce poste, gratuit), puis écoutés."""
-        from . import voix as VX
+    PHRASE_ESSAI = "Bonjour, c'est ma voix dans PhilCut. Voici comment je sonne quand vous m'utilisez."
+
+    def phrase_essai(self, e=None, texte=None):
+        """1.4.154 (Philippe, 16/12 : « comment écouter cette voix entraînée et tester ce qui va être dit ») : la phrase de
+        votre choix, dite avec cette voix comme PhilCut l'utilisera."""
+        from PySide6.QtWidgets import QInputDialog
+        if texte is None:
+            texte, ok = QInputDialog.getMultiLineText(self, _("Dire une phrase avec cette voix"),
+                                                      _("Ce que la voix doit dire (une ou deux phrases) :"),
+                                                      getattr(self, "_derniere_phrase", "") or _(self.PHRASE_ESSAI))
+            if not ok or not texte.strip():
+                return None
+        self._derniere_phrase = texte.strip()
+        return self.essai_voix(e, texte.strip())
+
+    def essai_voix(self, e=None, texte=None):
+        """1.4.125 : quelques mots dits avec le timbre gardé de la fiche (sur ce poste, gratuit), puis écoutés.
+        1.4.154 (Philippe, 16/12 : « on devrait avoir accès à ce qu'il fait et pouvoir arrêter ») : ce qui est dit, par quel
+        moteur, le temps écoulé, si la voix entraînée sert ; « Arrêter » rend la main tout de suite."""
+        import time
+        from . import voix as VX, voix_entrainement as VE
         e = e or self.courante
         ref = self._reference_voix(e or {})
         if not ref or not os.path.exists(ref):
-            self.etat.setText(_("Cette voix n'a pas de timbre gardé : « Garder son timbre… » d'abord."))
+            self.etat.setText(_("Cette voix n'a pas encore de son : « Garder son timbre… » ou « Ajouter un fichier… » d'abord."))
             return None
         sortie = os.path.join(e["dossier"], "essai_voix.wav") if e.get("dossier") else os.path.join(B.dossier(self.params),
                                                                                                    "essai_voix.wav")
         params = self.params
-        texte = _("Bonjour, c'est ma voix dans PhilCut. Voici comment je sonne quand vous m'utilisez.")
+        texte = texte or _(self.PHRASE_ESSAI)
+        entrainee = bool(VE.modele(e))
         self._lacher_son()
-        # 1.4.136 (Philippe, 14/12 22h49 : « l'IA génère mais aucune info et on n'entend rien ») : l'avancement s'affiche,
-        # « Arrêter » coupe le calcul, et une erreur est toujours dite
-        t = Tache(lambda tache: VX.lire_ma_voix(texte, sortie, params, ref, progression=tache.avancer,
-                                                arret=lambda: tache.arret), _("Essai de la voix"))
+        self._n_essai = getattr(self, "_n_essai", 0) + 1
+        n = self._n_essai
+        etat = {"x": _("chargement du modèle de voix (une minute la première fois)"), "p": 0, "t0": time.monotonic()}
+
+        def travail(tache):
+            VX.lire_ma_voix(texte, sortie, params, ref, progression=tache.avancer, arret=lambda: tache.arret, convertir=False)
+            fait = False
+            if entrainee and not tache.arret:
+                tache.avancer(0.96, _("passage par la voix entraînée"))
+                fait = VX.passer_par_voix_entrainee(sortie, params, ref, None, lambda: tache.arret)
+            return sortie, fait
+        t = Tache(travail, _("Essai de la voix"))
         self._tache_essai = t
-        self.etat.setText(_("La voix de « {n} » dit quelques mots (sur ce poste) : chargement du modèle de voix, cela peut "
-                            "prendre une minute la première fois…", n=e.get("nom", "")))
-        t.progression.connect(lambda fr, x: self.etat.setText(_("Essai de la voix « {n} » : {x} ({p} %)", n=e.get("nom", ""),
-                                                                x=x or "…", p=int(fr * 100))), Qt.QueuedConnection)
+        nom = e.get("nom", "")
+
+        def afficher():
+            if n != getattr(self, "_n_essai", 0):
+                return
+            self.etat.setText(_("Essai de « {n} » ({s} s) : {x} — {p} %", n=nom, s=int(time.monotonic() - etat["t0"]),
+                                x=etat["x"], p=etat["p"]))
+        from PySide6.QtCore import QTimer
+        self._minuteur_essai = QTimer(self)
+        self._minuteur_essai.timeout.connect(afficher)
+        self._minuteur_essai.start(1000)
+        self.detail_essai = _("Phrase dite : « {t} » — sur ce poste, timbre de « {f} »{v}.", t=texte[:160],
+                              f=os.path.basename(ref), v=_(", puis la voix entraînée") if entrainee else "")
+        self._montrer_detail(self.detail_essai)
+
+        def progres(fr, x):
+            etat["p"], etat["x"] = int(fr * 100), (x or etat["x"])
+            afficher()
+        t.progression.connect(progres, Qt.QueuedConnection)
         self.b_arreter.show()
+        afficher()
 
         def fini(r, err):
+            if n != getattr(self, "_n_essai", 0):            # arrêté entre-temps
+                return
+            self._minuteur_essai.stop()
             try:
                 if err or not r:
                     self.b_arreter.hide()
                     self.etat.setText(_("✕ Essai impossible : {e}", e=texte_erreur(err)[:250] if err else "?"))
                     return
-                self.ecouter(r)
-                self.etat.setText(_("▶ La voix de « {n} », telle que PhilCut l'utilise.", n=e.get("nom", "")))
+                chemin, fait = r
+                self.ecouter(chemin)
+                if entrainee and not fait:
+                    self.etat.setText(_("▶ « {n} » : timbre de l'extrait seulement — la voix entraînée n'a pas servi (le moteur "
+                                        "« voix chantée » de ce poste manque : Aide › Mises à jour des IA).", n=nom))
+                else:
+                    self.etat.setText(_("▶ La voix de « {n} », telle que PhilCut l'utilise{v} ({s} s).", n=nom,
+                                        v=_(" (voix entraînée)") if fait else "", s=int(time.monotonic() - etat["t0"])))
             except RuntimeError:
                 pass
         t.fini.connect(fini, Qt.QueuedConnection)
         t.start()
         return t
+
+    def _montrer_detail(self, texte):
+        lb = getattr(self, "lb_detail_essai", None)
+        if lb is not None:
+            try:
+                lb.setText(texte)
+                lb.show()
+            except RuntimeError:
+                pass
 
     def ecouter(self, ch):
         from PySide6.QtCore import QUrl
@@ -1371,6 +1458,9 @@ class DialogueBibliothequeCreations(QDialog):
         t = getattr(self, "_tache_essai", None)
         if t is not None and t.isRunning():                  # un essai en cours de calcul : il s'arrête
             t.arret = True
+        self._n_essai = getattr(self, "_n_essai", 0) + 1     # 1.4.154 : la main est rendue tout de suite, le résultat ignoré
+        if getattr(self, "_minuteur_essai", None) is not None:
+            self._minuteur_essai.stop()
         if getattr(self, "_lecteur", None) is not None:
             self._lecteur.stop()
         self.b_arreter.hide()
@@ -1701,6 +1791,43 @@ def calculer_style(ms, params=None, tache=None):
 
 
 # ------------------------------------------------------------------ pour les autres fenêtres (Séquence IA, clip, Fabrique musique)
+# 1.4.154 : la pastille des entrées sans image (symbole, mot, couleur)
+PASTILLES = {"voix": ("🎙", _("VOIX"), "#7b5cd6"), "style_musical": ("♫", _("STYLE"), "#2f8f7a"),
+             "modele_musique": ("☰", _("MODELE"), "#c27a1e"), "musique": ("♪", _("MUSIQUE"), "#3a6fd1"),
+             "style_visuel": ("◐", _("STYLE"), "#a0447c"), "style_intro": ("▶", _("INTRO"), "#5b6472"),
+             "modele_animation": ("✦", _("ANIMATION"), "#5b6472")}
+
+
+def texte_fidelite(e, reference=None):
+    """1.4.154 (Philippe, 16/12 : « tout ce qui est presque identique à l'original en gras, tout ce qui sera inventé ou refait
+    par l'IA signalé ») : pour chaque usage de la voix, ce qui reste fidèle (gras) et ce que l'IA invente (✦ orange)."""
+    from . import voix_entrainement as VE
+    d = e.get("donnees") or {}
+    entrainee = bool(VE.modele(e))
+    timbre = bool(reference and os.path.exists(reference)) and bool(d.get("accord"))
+    inv = lambda t: f"<span style='color:#f0a040'><i>✦ {t}</i></span>"
+    fid = lambda t: f"<b>{t}</b>"
+    lignes = []
+    if entrainee:
+        parole = fid(_("presque identique à votre voix (voix entraînée)")) + " ; " + inv(_("intonation du texte créée par l'IA"))
+        chant = fid(_("timbre presque identique (voix entraînée)")) + " ; " + inv(_("mélodie, interprétation et musique créées par "
+                                                                                   "l'IA"))
+    elif timbre:
+        parole = _("timbre proche, repris de l'extrait") + " ; " + inv(_("accent, intonation et respiration recréés par l'IA"))
+        chant = _("timbre proche (conversion d'après l'extrait)") + " ; " + inv(_("mélodie, interprétation et musique créées par "
+                                                                                 "l'IA"))
+    else:
+        parole = inv(_("voix inventée par l'IA d'après la description"))
+        chant = inv(_("voix chantée inventée par l'IA d'après la description"))
+    lignes.append(_("Voix off, doublage, sous-titres lus, « Continuer avec ma voix » : {t}", t=parole))
+    lignes.append(_("« Chantée avec » (Fabrique musique) : {t}", t=chant))
+    lignes.append(_("Garder son timbre pour une musique (ACE-Step) : {t}",
+                    t=inv(_("couleur de la voix seulement, chant créé par l'IA")) if timbre or entrainee else
+                    inv(_("non disponible sans timbre gardé"))))
+    tete = _("Fidélité à l'original — <b>en gras</b> : presque identique ; {i}", i=inv(_("inventé ou refait par l'IA")))
+    return tete + "<br>" + "<br>".join("• " + x for x in lignes)
+
+
 def icone_entree(e, l=64, h=48):
     """La vignette de la liste ; 1.3.13 (Philippe, 27/11) : une croche ♪ en coin quand un son est déjà généré (une croche
     seule si l'entrée n'a pas d'image)."""
@@ -1713,6 +1840,29 @@ def icone_entree(e, l=64, h=48):
         im = QPixmap(ap).scaled(l, h, Qt.KeepAspectRatio, Qt.SmoothTransformation)
         p.drawPixmap((l - im.width()) // 2, (h - im.height()) // 2, im)
     son = B.son_genere(e)
+    pastille = PASTILLES.get(e.get("genre"))
+    if not ap and pastille:                  # 1.4.154 (Philippe, 16/12) : voix, style, modèle, musique se distinguent
+        sym, lib, coul = pastille
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setBrush(QColor(coul))
+        p.setPen(Qt.NoPen)
+        p.drawRoundedRect(2, 2, l - 4, h - 4, 8, 8)
+        f = QFont()
+        f.setPixelSize(int(h * 0.42))
+        f.setBold(True)
+        p.setFont(f)
+        p.setPen(QColor("#ffffff"))
+        p.drawText(px.rect().adjusted(0, 2, 0, -int(h * 0.36)), Qt.AlignCenter, sym)
+        f.setPixelSize(max(8, int(h * 0.2)))
+        p.setFont(f)
+        p.drawText(px.rect().adjusted(0, int(h * 0.56), 0, -2), Qt.AlignCenter, lib)
+        if son:
+            p.setPen(QColor("#ffe27a"))
+            f.setPixelSize(int(h * 0.3))
+            p.setFont(f)
+            p.drawText(px.rect().adjusted(l - int(h * 0.42), 0, 0, -int(h * 0.55)), Qt.AlignCenter, "♪")
+        p.end()
+        return QIcon(px)
     if son:
         f = QFont()
         f.setPixelSize(h // 2 if ap else int(h * 0.8))

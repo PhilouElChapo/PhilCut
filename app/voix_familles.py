@@ -290,6 +290,11 @@ def retirer_variante(params, e, ident):
 
 
 # ------------------------------------------------------------------ 1.3.13 : ma voix parlée (Continuer avec ma voix, Voix off)
+def _entrainee(e):
+    from . import voix_entrainement as VE
+    return bool(VE.modele(e))
+
+
 def voix_parlees(params):
     """Les voix parlées gardées (5 à 15 s de la personne qui parle), modèle et variantes : [{nom, chemin, entree, variante}],
     par ordre alphabétique. Elles disent n'importe quel texte sur ce poste (« Continuer avec ma voix », Voix off)."""
@@ -304,6 +309,15 @@ def voix_parlees(params):
             # vidéo pour les voix ») : un timbre gardé dans la bibliothèque comme voix de narration (avec l'accord) dit aussi
             # un texte : voix off, narration, personnage qui parle
             out.append({"nom": e["nom"], "chemin": f["voix_seule"], "entree": e["id"], "variante": ""})
+        elif d.get("accord") and (d.get("role") in ("narration", "autre") or _entrainee(e)):
+            # 1.4.154 (Philippe, 16/12 : « Voix de narration n'apparaît pas dans Continuer avec ma voix ») : une voix faite de
+            # fichiers ajoutés (et souvent entraînée) dit aussi un texte ; son extrait sert de timbre, le modèle entraîné suit
+            from . import voix_entrainement as VE
+            sons = [ch for _r, ch, _i in VE.extraits(e)]
+            ref = next((c for c in sons if os.path.basename(c).startswith("ecoute_origine")), None) or (sons[0] if sons else None)
+            if ref:
+                out.append({"nom": e["nom"] + (_(" (voix entraînée)") if VE.modele(e) else ""), "chemin": ref,
+                            "entree": e["id"], "variante": ""})
         for v in variantes(e):
             k = v.get("parole")
             if k and f.get(k) and os.path.exists(f[k]):

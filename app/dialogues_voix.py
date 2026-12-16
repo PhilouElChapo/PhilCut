@@ -5,7 +5,7 @@ from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel,
                                QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSlider, QVBoxLayout)
 
-from . import voix as V
+from . import moteur, voix as V
 from .langue import _
 
 RETOUCHES = [("a_studio", _("Voix studio, façon Insta (conseillé) : débruitage par IA locale, présence, niveau régulier"), True),
@@ -201,13 +201,19 @@ class DialogueEnregistrement(QDialog):
         base = os.path.splitext(brut)[0]
 
         def travail(t):
+            t.avancer(0.02, _("blancs du début et de la fin"))
             prise = V.couper_blancs(brut, base + "_net.wav") if blancs else brut
-            apres = V.rendu_ecoute(prise, [eid] if eid else [], base + "_ecoute.wav")
+            apres = V.rendu_ecoute(prise, [eid] if eid else [], base + "_ecoute.wav",
+                                   progression=lambda f: t.avancer(0.1 + 0.9 * f, _("amélioration")), arret=lambda: t.arret)
             return prise, apres
         self._n_prep = getattr(self, "_n_prep", 0) + 1
         n = self._n_prep
         t = Tache(travail, _("Ecoute améliorée"))
         self._tache_prep = t
+        # 1.4.154 (Philippe, 16/12 : « Après » resté grisé, rien ne bougeait) : l'avancement de l'écoute améliorée se voit
+        t.progression.connect(lambda f, x: n == self._n_prep and self.info.setText(
+            _("Prise enregistrée : préparation de l'écoute améliorée ({x}, {p} %)…", x=x or "…", p=int(f * 100))),
+            Qt.QueuedConnection)
 
         def fini(r, e):
             if n != self._n_prep:
@@ -216,12 +222,15 @@ class DialogueEnregistrement(QDialog):
                 self.info.setText(_("Ecoute impossible : {e}", e=str(e)[:150]))
                 return
             self._prise, self._apres = r
-            d = V.duree_wav(self._prise)
+            try:
+                d = float((moteur.sonder(self._prise) or {}).get("duree") or 0) or V.duree_wav(self._prise)
+            except Exception:       # noqa: BLE001
+                d = 0.0
             self.info.setText(_("Prise prête ({d:.1f} s). Comparez « Avant » et « Après », puis « Poser sur la piste Voix » ou « Recommencer ».", d=d))
             self.b_apres.setEnabled(True)
             if jouer:
                 self.ecouter(True)
-        t.fini.connect(fini)
+        t.fini.connect(fini, Qt.QueuedConnection)
         t.start()
 
     def basculer(self):

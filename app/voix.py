@@ -313,14 +313,18 @@ def baisser_originaux(projet, niveau=0.15):
 
 
 # ------------------------------------------------------------------ écouter avant de poser
-def rendu_ecoute(entree, effets, sortie, debut=0.0, duree=None, volume=1.0, transfo=None):
+def rendu_ecoute(entree, effets, sortie, debut=0.0, duree=None, volume=1.0, transfo=None, progression=None, arret=None):
     """Fichier WAV pour écouter une voix avec ses retouches (les mêmes filtres qu'à l'export), sans rien modifier."""
     from .export import filtres_voix
     chaine = filtres_voix({"effets_audio": list(effets or []), "voix_transfo": transfo or {}})
     chaine.append(f"volume={float(volume):.3f}")
     args = ["-ss", f"{max(0.0, debut):.3f}"] + (["-t", f"{duree:.3f}"] if duree else []) + ["-i", entree, "-af", ",".join(chaine),
                                                                                              "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", sortie]
-    moteur.lancer(args)
+    if progression is None:
+        moteur.lancer(args)
+        return sortie
+    total = duree or float((moteur.sonder(entree) or {}).get("duree") or 0) or None      # 1.4.154 : avancement, Arrêter
+    moteur.lancer(args, progression=progression, duree=total, arret=arret or (lambda: False))
     return sortie
 
 

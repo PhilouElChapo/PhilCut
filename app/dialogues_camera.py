@@ -31,7 +31,7 @@ def meilleur_format(camera_device, maxi=1080):
     return max(bons, key=lambda f: (f.resolution().height(), min(30.0, f.maxFrameRate()), f.resolution().width()))
 
 
-def ameliorer_video(entree, effets, sortie, lancer=None):
+def ameliorer_video(entree, effets, sortie, lancer=None, progression=None, arret=None):
     """Le son de la vidéo passé par les mêmes filtres de voix qu'à l'export ; l'image est copiée telle quelle."""
     from . import moteur
     from .export import filtres_voix
@@ -40,7 +40,11 @@ def ameliorer_video(entree, effets, sortie, lancer=None):
     if chaine:
         args += ["-af", ",".join(chaine)]
     args += ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", sortie]
-    (lancer or moteur.lancer)(args)
+    if lancer is not None:
+        lancer(args)
+    else:
+        duree = float((moteur.sonder(entree) or {}).get("duree") or 0) or None
+        moteur.lancer(args, progression=progression, duree=duree, arret=arret or (lambda: False))
     return sortie
 
 
@@ -260,7 +264,8 @@ def prise_pour_reel(parent, chemin, effets, quand_pret, etat=None):
         return None
     from .taches import Tache, texte_erreur
     sortie = os.path.splitext(chemin)[0] + "_reel.mp4"
-    t = Tache(lambda tache: ameliorer_video(chemin, effets, sortie), _("Amélioration de la voix"))
+    t = Tache(lambda tache: ameliorer_video(chemin, effets, sortie, progression=tache.avancer, arret=lambda: tache.arret),
+              _("Amélioration de la voix"))
 
     def fini(r, e):
         if e is not None:
@@ -270,8 +275,8 @@ def prise_pour_reel(parent, chemin, effets, quand_pret, etat=None):
         else:
             quand_pret(r)
     if etat is not None:
-        t.progression.connect(lambda f, x="": etat(_("Amélioration de la voix") + f" — {int(f * 100)} %"))
-    t.fini.connect(fini)
+        t.progression.connect(lambda f, x="": etat(_("Amélioration de la voix") + f" — {int(f * 100)} %"), Qt.QueuedConnection)
+    t.fini.connect(fini, Qt.QueuedConnection)
     t.start()
     parent._tache_camera = t
     return t

@@ -77,7 +77,8 @@ class EcouterLaVoix(unittest.TestCase):
         b = next(x for x in d.findChildren(QPushButton) if "Ecouter" in x.text())
         actions = [a.text() for a in b.menu().actions() if a.text()]
         self.assertIn("telle que PhilCut", actions[0])                    # d'abord la voix comme elle sert
-        self.assertTrue(all(a.startswith("Fichier de la fiche") for a in actions[1:]))
+        self.assertIn("phrase de mon choix", actions[1])                 # 1.4.154 : une phrase à dire
+        self.assertTrue(all(a.startswith("Fichier de la fiche") for a in actions[2:]))
         vu, joue = {}, []
         d.ecouter = lambda ch: joue.append(ch)
 

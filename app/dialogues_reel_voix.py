@@ -119,7 +119,10 @@ class DialogueReelVoix(QDialog):
         self.b_plan.clicked.connect(lambda: self.proposer())
         self.b_monter = QPushButton(_("3. Chercher, rendre et monter"))
         self.b_monter.clicked.connect(lambda: self.monter())
-        for b in (self.b_preparer, self.b_plan, self.b_monter):
+        self.b_arreter = QPushButton(_("■ Arrêter"))
+        self.b_arreter.clicked.connect(lambda: self.arreter())
+        self.b_arreter.hide()
+        for b in (self.b_preparer, self.b_plan, self.b_monter, self.b_arreter):
             h.addWidget(b)
         lay.addLayout(h)
         self.table = QTableWidget(0, len(COLONNES))
@@ -154,6 +157,7 @@ class DialogueReelVoix(QDialog):
 
     def _maj(self):
         libre = self.tache is None
+        self.b_arreter.setVisible(not libre)
         photo = self._hote() == "photo"
         self.b_photo.setVisible(photo)
         self.x_accord.setVisible(photo)
@@ -192,6 +196,7 @@ class DialogueReelVoix(QDialog):
         from .dialogues_voix import DialogueEnregistrement
         from PySide6.QtWidgets import QDialogButtonBox
         d = dialogue or DialogueEnregistrement(self, self.params, 0.0, None)
+        self._dlg_micro = d
         d.setWindowTitle(_("Enregistrer la voix off du reel"))
         d.bb.button(QDialogButtonBox.Ok).setText(_("Utiliser pour le reel"))
         if dialogue is None and d.exec() != QDialog.Accepted:
@@ -217,7 +222,8 @@ class DialogueReelVoix(QDialog):
         def fin(r):
             self._prendre_voix(r, _("Prise au micro, améliorée — {n}", n=os.path.basename(r)))
             self.etat.setText(_("Voix enregistrée et améliorée. Ecoutez-la au besoin dans « Nettoyer le son… », puis étape 1."))
-        return self._lancer(lambda t: V.rendu_ecoute(prise, effets, sortie), _("Amélioration de la voix"), fin)
+        return self._lancer(lambda t: V.rendu_ecoute(prise, effets, sortie, progression=t.avancer, arret=lambda: t.arret),
+                            _("Amélioration de la voix"), fin)
 
     def filmer(self, dialogue=None):
         """Se filmer avec la caméra de l'ordinateur ; la prise devient la voix et le présentateur (« Ma vidéo »)."""
@@ -273,10 +279,18 @@ class DialogueReelVoix(QDialog):
         return os.path.join(os.path.dirname(src) or os.path.expanduser("~"), f"{base}_reel_voix")
 
     def _lancer(self, fonction, titre, fin):
+        """Calcul de fond ; 1.4.154 (Philippe, 16/12 22h36 : boutons restés grisés pendant l'amélioration de la voix,
+        impossible de recommencer) : l'avancement est toujours affiché et « ■ Arrêter » rend la main tout de suite."""
+        self._gen = getattr(self, "_gen", 0) + 1
+        n = self._gen
         self.tache = Tache(fonction, titre)
-        self.tache.progression.connect(lambda f, t: self.etat.setText(f"{titre} — {int(f * 100)} % {t or ''}"))
+        self.etat.setText(f"{titre}…")
+        self.tache.progression.connect(
+            lambda f, t: n == self._gen and self.etat.setText(f"{titre} — {int(f * 100)} % {t or ''}"), Qt.QueuedConnection)
 
         def fini(res, e):
+            if n != self._gen:                   # arrêtée entre-temps : le résultat est ignoré
+                return
             self.tache = None
             self._maj()
             if e is not None:
@@ -284,10 +298,19 @@ class DialogueReelVoix(QDialog):
                     self.etat.setText(_("✕ {e}", e=texte_erreur(e)))
                 return
             fin(res)
-        self.tache.fini.connect(fini)
+        self.tache.fini.connect(fini, Qt.QueuedConnection)
         self.tache.start()
         self._maj()
         return self.tache
+
+    def arreter(self):
+        """Rend la main tout de suite ; le calcul en cours s'arrête dès qu'il le peut et son résultat est ignoré."""
+        if self.tache is not None:
+            self.tache.arret = True
+        self._gen = getattr(self, "_gen", 0) + 1
+        self.tache = None
+        self._maj()
+        self.etat.setText(_("■ Arrêté. Vous pouvez recommencer."))
 
     def _remplir_table(self):
         self.table.blockSignals(True)

@@ -95,7 +95,7 @@ class EssaiVoix(unittest.TestCase):
         d._lecteur = mock.Mock()
         vu = {}
 
-        def lire(texte, sortie, params, ref, progression=None, arret=None):
+        def lire(texte, sortie, params, ref, progression=None, arret=None, **k):
             progression(0.5, "Voix : phrase 1 sur 2")
             t0 = time.time()
             while not arret() and time.time() - t0 < 5:
@@ -108,7 +108,7 @@ class EssaiVoix(unittest.TestCase):
             while "50 %" not in d.etat.text() and time.time() - t0 < 5:
                 app.processEvents()
                 time.sleep(0.02)
-            self.assertIn("phrase 1 sur 2 (50 %)", d.etat.text())
+            self.assertIn("phrase 1 sur 2 — 50 %", d.etat.text())        # 1.4.154 : étape, temps écoulé, %
             self.assertFalse(d.b_arreter.isHidden())
             d.arreter_ecoute()
             t.wait(6000)

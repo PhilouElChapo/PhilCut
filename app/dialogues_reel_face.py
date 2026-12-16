@@ -86,7 +86,10 @@ class DialogueReelFace(QDialog):
         self.b_plan.clicked.connect(lambda: self.proposer())
         self.b_monter = QPushButton(_("3. Chercher les plans et monter"))
         self.b_monter.clicked.connect(lambda: self.monter())
-        for b in (self.b_preparer, self.b_plan, self.b_monter):
+        self.b_arreter = QPushButton(_("■ Arrêter"))
+        self.b_arreter.clicked.connect(lambda: self.arreter())
+        self.b_arreter.hide()
+        for b in (self.b_preparer, self.b_plan, self.b_monter, self.b_arreter):
             h.addWidget(b)
         lay.addLayout(h)
         self.table = QTableWidget(0, len(COLONNES))
@@ -112,6 +115,7 @@ class DialogueReelFace(QDialog):
     # ---------------------------------------------------------------- outils
     def _maj(self):
         libre = self.tache is None
+        self.b_arreter.setVisible(not libre)
         self.b_preparer.setEnabled(libre)
         self.b_plan.setEnabled(libre and self.prep is not None)
         self.b_monter.setEnabled(libre and bool(self.beats))
@@ -142,10 +146,18 @@ class DialogueReelFace(QDialog):
             self.c_video.setCurrentIndex(0)
 
     def _lancer(self, fonction, titre, fin):
+        """Calcul de fond ; 1.4.154 (comme le Reel d'après ma voix) : l'avancement est toujours affiché et « ■ Arrêter »
+        rend la main tout de suite."""
+        self._gen = getattr(self, "_gen", 0) + 1
+        n = self._gen
         self.tache = Tache(fonction, titre)
-        self.tache.progression.connect(lambda f, t: self.etat.setText(f"{titre} — {int(f * 100)} % {t or ''}"))
+        self.etat.setText(f"{titre}…")
+        self.tache.progression.connect(
+            lambda f, t: n == self._gen and self.etat.setText(f"{titre} — {int(f * 100)} % {t or ''}"), Qt.QueuedConnection)
 
         def fini(res, e):
+            if n != self._gen:                   # arrêtée entre-temps : le résultat est ignoré
+                return
             self.tache = None
             self._maj()
             if e is not None:
@@ -153,10 +165,19 @@ class DialogueReelFace(QDialog):
                     self.etat.setText(_("✕ {e}", e=texte_erreur(e)))
                 return
             fin(res)
-        self.tache.fini.connect(fini)
+        self.tache.fini.connect(fini, Qt.QueuedConnection)
         self.tache.start()
         self._maj()
         return self.tache
+
+    def arreter(self):
+        """Rend la main tout de suite ; le calcul en cours s'arrête dès qu'il le peut et son résultat est ignoré."""
+        if self.tache is not None:
+            self.tache.arret = True
+        self._gen = getattr(self, "_gen", 0) + 1
+        self.tache = None
+        self._maj()
+        self.etat.setText(_("■ Arrêté. Vous pouvez recommencer."))
 
     def _remplir_table(self):
         self.table.blockSignals(True)
