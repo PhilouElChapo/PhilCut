@@ -13070,5 +13070,17 @@
  "stroboscope": "estroboscopio",
  "{k} plans proposés ({c}). Corrigez les textes et les images cherchées dans le tableau, puis étape 3.": "{k} planos propuestos ({c}). Corrija los textos y las imágenes buscadas en la tabla, luego paso 3.",
  "{t} s : pas d'image trouvée, page « machine à écrire » à la place.": "{t} s: no se encontró imagen, página « máquina de escribir » en su lugar.",
- "✓ Version {v} montée dans un nouvel onglet : {d} s, {k} plans, {t} textes, {s} bruitages. Tout se retouche à la main, ou par une phrase ci-dessus.": "✓ Versión {v} montada en una pestaña nueva: {d} s, {k} planos, {t} textos, {s} efectos de sonido. Todo se retoca a mano, o con una frase arriba."
+ "✓ Version {v} montée dans un nouvel onglet : {d} s, {k} plans, {t} textes, {s} bruitages. Tout se retouche à la main, ou par une phrase ci-dessus.": "✓ Versión {v} montada en una pestaña nueva: {d} s, {k} planos, {t} textos, {s} efectos de sonido. Todo se retoca a mano, o con una frase arriba.",
+ "Dire la voix off au micro : vumètre, amélioration (débruitage, « s » adoucis, niveau), écoute avant / après ; la prise est choisie pour le reel.": "Decir la voz en off al micrófono: vúmetro, mejora (reducción de ruido, « s » suavizadas, nivel), escucha antes / después; la toma se elige para el reel.",
+ "Enregistrer la voix off du reel": "Grabar la voz en off del reel",
+ "L'Atelier son retouche un son ; pour une vidéo, enregistrez plutôt la voix au micro.": "El Taller de sonido retoca un sonido; para un vídeo, mejor grabe la voz con el micrófono.",
+ "Nettoyer le son…": "Limpiar el sonido…",
+ "Ouvre la voix dans l'Atelier son (débruiter, souffle, « s », spectre, niveau…) ; le son retouché remplace la voix pour le reel, le fichier d'origine ne change pas.": "Abre la voz en el Taller de sonido (ruido, soplido, « s », espectro, nivel…); el sonido retocado sustituye a la voz para el reel, el archivo original no cambia.",
+ "Prise au micro — {n}": "Toma de micrófono — {n}",
+ "Prise au micro, améliorée — {n}": "Toma de micrófono, mejorada — {n}",
+ "Utiliser pour le reel": "Usar para el reel",
+ "Voix du reel": "Voz del reel",
+ "Voix enregistrée et améliorée. Ecoutez-la au besoin dans « Nettoyer le son… », puis étape 1.": "Voz grabada y mejorada. Escúchela si hace falta en « Limpiar el sonido… », luego paso 1.",
+ "Voix nettoyée — {n}": "Voz limpiada — {n}",
+ "● Enregistrer…": "● Grabar…"
 }

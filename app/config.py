@@ -7,7 +7,7 @@ et rien n'est ecrit ailleurs sur le PC ni dans le registre.
 import json, os, platform, sys
 
 APP = "PhilCut"
-VERSION = "1.4.151"
+VERSION = "1.4.152"
 
 
 def dossier_programme():

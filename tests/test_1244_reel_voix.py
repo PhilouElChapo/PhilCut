@@ -203,5 +203,70 @@ class Montage(unittest.TestCase):
         self.assertTrue(any(x.get("texte") == "BONJOUR" for x in f.ajoutes[0].titres))
 
 
+class Micro(unittest.TestCase):
+    """1.4.152 (Philippe, 16/12) : enregistrer la voix au micro et la nettoyer dans l'Atelier son, depuis la fenêtre."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp(prefix="philcut-t1244m-")
+        self.prise = os.path.join(self.d, "prise.wav")
+        moteur.lancer(["-y", "-v", "error", "-f", "lavfi", "-i", "sine=f=220:d=3", "-ar", "48000", self.prise])
+
+    def tearDown(self):
+        shutil.rmtree(self.d, ignore_errors=True)
+
+    def test_prise_et_atelier(self):
+        from app.dialogues_reel_voix import DialogueReelVoix
+        dlg = DialogueReelVoix(None, {}, None)
+        self.assertTrue(dlg.b_micro.isEnabled())
+        # prise brute
+        self.assertEqual(dlg.utiliser_prise(self.prise, []), self.prise)
+        self.assertEqual(dlg.c_voix.currentData(), self.prise)
+        self.assertTrue(dlg.b_nettoyer.isEnabled())
+        # prise améliorée : le son est écrit à côté
+        t = dlg.utiliser_prise(self.prise, ["a_narration"])
+        t.wait(60000)
+        t0 = time.time()
+        while not dlg.c_voix.currentData().endswith("_reel.wav") and time.time() - t0 < 20:
+            app.processEvents()
+        sortie = dlg.c_voix.currentData()
+        self.assertTrue(sortie.endswith("_reel.wav") and os.path.getsize(sortie) > 1000)
+        # l'Atelier son : le son gardé remplace la voix
+        vus = []
+
+        class Faux:
+            def __init__(self, parent, chemin, hote, dossier_sortie=None):
+                vus.append((chemin, hote.titre))
+                self.hote = hote
+        d = dlg.nettoyer(ouvrir=Faux)
+        self.assertEqual(vus, [(sortie, "Voix du reel")])
+        net = os.path.join(self.d, "net.wav")
+        shutil.copy(self.prise, net)
+        d.hote.garder(net)
+        self.assertEqual(dlg.c_voix.currentData(), net)
+        self.assertIsNone(dlg.prep)
+        # une vidéo ne s'ouvre pas dans l'Atelier son
+        dlg.c_voix.insertItem(0, "v", os.path.join(self.d, "x.mp4"))
+        dlg.c_voix.setCurrentIndex(0)
+        self.assertFalse(dlg.b_nettoyer.isEnabled())
+
+    def test_fenetre_enregistrement(self):
+        from app.dialogues_reel_voix import DialogueReelVoix
+        from PySide6.QtWidgets import QDialogButtonBox
+
+        class Faux:
+            def __init__(self, chemin):
+                from PySide6.QtWidgets import QDialogButtonBox as B
+                self.bb = B(B.Ok | B.Cancel)
+                self.chemin, self.effets, self._apres = chemin, [], None
+
+            def setWindowTitle(self, t):
+                self.titre = t
+        f = Faux(self.prise)
+        dlg = DialogueReelVoix(None, {}, None)
+        self.assertEqual(dlg.enregistrer(dialogue=f), self.prise)
+        self.assertEqual(f.bb.button(QDialogButtonBox.Ok).text(), "Utiliser pour le reel")
+        self.assertEqual(dlg.c_voix.currentData(), self.prise)
+
+
 if __name__ == "__main__":
     unittest.main()

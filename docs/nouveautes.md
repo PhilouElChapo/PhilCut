@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.151 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.152 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.152 (voix du reel au micro)
+- Reel d'apres ma voix : bouton « ● Enregistrer… » a cote de la voix : la voix off se dit au micro (vumetre, amelioration : debruitage, « s » adoucis, niveau ; ecoute avant / apres ; blancs du debut et de la fin retires) ; « Utiliser pour le reel » choisit la prise, amelioration appliquee au fichier.
+- Bouton « Nettoyer le son… » : la voix s'ouvre dans l'Atelier son (debruiter, souffle, spectre, niveau…) ; le son garde remplace la voix du reel, le fichier d'origine ne change pas.
+
 
 ### 1.4.151 (Reel d'apres ma voix)
 - Fabrique IA › Video › « Reel d'apres ma voix (voix off, cadres de verre)… » : une voix off (son, memo vocal, ou video ou l'on parle) est transcrite sur ce poste ; blancs, respirations, « euh » et faux departs retires ; la voix coupee est l'horloge du montage.

@@ -13079,5 +13079,17 @@
  "stroboscope": "strobe",
  "{k} plans proposés ({c}). Corrigez les textes et les images cherchées dans le tableau, puis étape 3.": "{k} shots proposed ({c}). Correct the texts and the searched images in the table, then step 3.",
  "{t} s : pas d'image trouvée, page « machine à écrire » à la place.": "{t} s: no image found, « typewriter » page instead.",
- "✓ Version {v} montée dans un nouvel onglet : {d} s, {k} plans, {t} textes, {s} bruitages. Tout se retouche à la main, ou par une phrase ci-dessus.": "✓ Version {v} edited in a new tab: {d} s, {k} shots, {t} texts, {s} sound effects. Everything can be retouched by hand, or with a sentence above."
+ "✓ Version {v} montée dans un nouvel onglet : {d} s, {k} plans, {t} textes, {s} bruitages. Tout se retouche à la main, ou par une phrase ci-dessus.": "✓ Version {v} edited in a new tab: {d} s, {k} shots, {t} texts, {s} sound effects. Everything can be retouched by hand, or with a sentence above.",
+ "Dire la voix off au micro : vumètre, amélioration (débruitage, « s » adoucis, niveau), écoute avant / après ; la prise est choisie pour le reel.": "Say the voice-over into the microphone: level meter, enhancement (noise reduction, softened « s », level), before / after listening; the take is chosen for the reel.",
+ "Enregistrer la voix off du reel": "Record the reel voice-over",
+ "L'Atelier son retouche un son ; pour une vidéo, enregistrez plutôt la voix au micro.": "The Sound workshop edits a sound; for a video, record the voice with the microphone instead.",
+ "Nettoyer le son…": "Clean the sound…",
+ "Ouvre la voix dans l'Atelier son (débruiter, souffle, « s », spectre, niveau…) ; le son retouché remplace la voix pour le reel, le fichier d'origine ne change pas.": "Opens the voice in the Sound workshop (noise, hiss, « s », spectrum, level…); the edited sound replaces the voice for the reel, the original file does not change.",
+ "Prise au micro — {n}": "Microphone take — {n}",
+ "Prise au micro, améliorée — {n}": "Microphone take, enhanced — {n}",
+ "Utiliser pour le reel": "Use for the reel",
+ "Voix du reel": "Reel voice",
+ "Voix enregistrée et améliorée. Ecoutez-la au besoin dans « Nettoyer le son… », puis étape 1.": "Voice recorded and enhanced. Listen to it if needed in « Clean the sound… », then step 1.",
+ "Voix nettoyée — {n}": "Cleaned voice — {n}",
+ "● Enregistrer…": "● Record…"
 }

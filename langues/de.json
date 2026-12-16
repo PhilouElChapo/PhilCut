@@ -13070,5 +13070,17 @@
  "stroboscope": "Stroboskop",
  "{k} plans proposés ({c}). Corrigez les textes et les images cherchées dans le tableau, puis étape 3.": "{k} Aufnahmen vorgeschlagen ({c}). Korrigieren Sie Texte und gesuchte Bilder in der Tabelle, dann Schritt 3.",
  "{t} s : pas d'image trouvée, page « machine à écrire » à la place.": "{t} s: kein Bild gefunden, stattdessen « Schreibmaschinen »-Seite.",
- "✓ Version {v} montée dans un nouvel onglet : {d} s, {k} plans, {t} textes, {s} bruitages. Tout se retouche à la main, ou par une phrase ci-dessus.": "✓ Version {v} in einem neuen Tab geschnitten: {d} s, {k} Aufnahmen, {t} Texte, {s} Geräusche. Alles lässt sich von Hand oder per Satz oben überarbeiten."
+ "✓ Version {v} montée dans un nouvel onglet : {d} s, {k} plans, {t} textes, {s} bruitages. Tout se retouche à la main, ou par une phrase ci-dessus.": "✓ Version {v} in einem neuen Tab geschnitten: {d} s, {k} Aufnahmen, {t} Texte, {s} Geräusche. Alles lässt sich von Hand oder per Satz oben überarbeiten.",
+ "Dire la voix off au micro : vumètre, amélioration (débruitage, « s » adoucis, niveau), écoute avant / après ; la prise est choisie pour le reel.": "Den Off-Kommentar ins Mikrofon sprechen: Pegelanzeige, Verbesserung (Entrauschen, weichere « s », Pegel), Vorher / Nachher anhören; die Aufnahme wird für das Reel gewählt.",
+ "Enregistrer la voix off du reel": "Off-Kommentar des Reels aufnehmen",
+ "L'Atelier son retouche un son ; pour une vidéo, enregistrez plutôt la voix au micro.": "Die Tonwerkstatt bearbeitet einen Ton; bei einem Video nehmen Sie die Stimme besser mit dem Mikrofon auf.",
+ "Nettoyer le son…": "Ton säubern…",
+ "Ouvre la voix dans l'Atelier son (débruiter, souffle, « s », spectre, niveau…) ; le son retouché remplace la voix pour le reel, le fichier d'origine ne change pas.": "Öffnet die Stimme in der Tonwerkstatt (Rauschen, Zischen, « s », Spektrum, Pegel…); der bearbeitete Ton ersetzt die Stimme für das Reel, die Originaldatei bleibt unverändert.",
+ "Prise au micro — {n}": "Mikrofonaufnahme — {n}",
+ "Prise au micro, améliorée — {n}": "Mikrofonaufnahme, verbessert — {n}",
+ "Utiliser pour le reel": "Für das Reel verwenden",
+ "Voix du reel": "Stimme des Reels",
+ "Voix enregistrée et améliorée. Ecoutez-la au besoin dans « Nettoyer le son… », puis étape 1.": "Stimme aufgenommen und verbessert. Bei Bedarf in « Ton säubern… » anhören, dann Schritt 1.",
+ "Voix nettoyée — {n}": "Gesäuberte Stimme — {n}",
+ "● Enregistrer…": "● Aufnehmen…"
 }

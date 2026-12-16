@@ -44,7 +44,18 @@ class DialogueReelVoix(QDialog):
                 self.c_voix.addItem(m.get("nom", ""), m["chemin"])
         self.c_voix.addItem(_("Choisir un fichier…"), "")
         self.c_voix.activated.connect(self._choisir_voix)
+        self.c_voix.currentIndexChanged.connect(lambda i: self._maj())
         h.addWidget(self.c_voix, 1)
+        self.b_micro = QPushButton(_("● Enregistrer…"))      # 1.4.152 (Philippe, 16/12) : la voix dite au micro, ici
+        self.b_micro.setToolTip(_("Dire la voix off au micro : vumètre, amélioration (débruitage, « s » adoucis, niveau), "
+                                  "écoute avant / après ; la prise est choisie pour le reel."))
+        self.b_micro.clicked.connect(lambda: self.enregistrer())
+        h.addWidget(self.b_micro)
+        self.b_nettoyer = QPushButton(_("Nettoyer le son…"))
+        self.b_nettoyer.setToolTip(_("Ouvre la voix dans l'Atelier son (débruiter, souffle, « s », spectre, niveau…) ; le son "
+                                     "retouché remplace la voix pour le reel, le fichier d'origine ne change pas."))
+        self.b_nettoyer.clicked.connect(lambda: self.nettoyer())
+        h.addWidget(self.b_nettoyer)
         h.addWidget(QLabel(_("Langue")))
         self.c_langue = QComboBox()
         for k, n in LANGUES:
@@ -142,6 +153,11 @@ class DialogueReelVoix(QDialog):
         self.b_photo.setVisible(photo)
         self.x_accord.setVisible(photo)
         self.b_preparer.setEnabled(libre)
+        voix = self.c_voix.currentData() or ""
+        self.b_micro.setEnabled(libre)
+        self.b_nettoyer.setEnabled(libre and bool(voix) and not _est_video(voix))
+        self.b_nettoyer.setToolTip(self.b_nettoyer.toolTip() if not _est_video(voix) else
+                                   _("L'Atelier son retouche un son ; pour une vidéo, enregistrez plutôt la voix au micro."))
         self.b_plan.setEnabled(libre and self.prep is not None)
         self.b_monter.setEnabled(libre and bool(self.plans))
         self.b_retouche.setEnabled(libre and self.version > 0)
@@ -154,6 +170,62 @@ class DialogueReelVoix(QDialog):
         if ch:
             self.c_voix.insertItem(0, os.path.basename(ch), ch)
             self.c_voix.setCurrentIndex(0)
+
+    def _prendre_voix(self, chemin, nom=None):
+        """Met `chemin` en tête de la liste des voix, choisi ; la préparation d'avant ne vaut plus."""
+        self.c_voix.insertItem(0, nom or os.path.basename(chemin), chemin)
+        self.c_voix.setCurrentIndex(0)
+        self.prep = None
+        self.plans = []
+        self._remplir_table()
+        self._maj()
+
+    def enregistrer(self, dialogue=None):
+        """La voix off dite au micro (fenêtre « Enregistrer une voix off ») ; l'amélioration choisie est appliquée au
+        fichier (le reel travaille sur le son lui-même)."""
+        from .dialogues_voix import DialogueEnregistrement
+        from PySide6.QtWidgets import QDialogButtonBox
+        d = dialogue or DialogueEnregistrement(self, self.params, 0.0, None)
+        d.setWindowTitle(_("Enregistrer la voix off du reel"))
+        d.bb.button(QDialogButtonBox.Ok).setText(_("Utiliser pour le reel"))
+        if dialogue is None and d.exec() != QDialog.Accepted:
+            return None
+        if not (d.chemin and os.path.exists(d.chemin)):
+            return None
+        return self.utiliser_prise(d.chemin, list(d.effets or []), getattr(d, "_apres", None))
+
+    def utiliser_prise(self, prise, effets, ecoute=None):
+        """La prise devient la voix du reel ; avec une amélioration, le son amélioré est écrit à côté (l'écoute
+        « Après » déjà calculée est reprise quand elle correspond)."""
+        from . import voix as V
+        if not effets:
+            self._prendre_voix(prise, _("Prise au micro — {n}", n=os.path.basename(prise)))
+            return prise
+        sortie = os.path.splitext(prise)[0] + "_reel.wav"
+        if ecoute and os.path.exists(ecoute) and os.path.getmtime(ecoute) >= os.path.getmtime(prise):
+            import shutil
+            shutil.copyfile(ecoute, sortie)
+            self._prendre_voix(sortie, _("Prise au micro, améliorée — {n}", n=os.path.basename(sortie)))
+            return sortie
+
+        def fin(r):
+            self._prendre_voix(r, _("Prise au micro, améliorée — {n}", n=os.path.basename(r)))
+            self.etat.setText(_("Voix enregistrée et améliorée. Ecoutez-la au besoin dans « Nettoyer le son… », puis étape 1."))
+        return self._lancer(lambda t: V.rendu_ecoute(prise, effets, sortie), _("Amélioration de la voix"), fin)
+
+    def nettoyer(self, ouvrir=None):
+        """La voix choisie dans l'Atelier son ; le son gardé remplace la voix du reel."""
+        chemin = self.c_voix.currentData()
+        if not chemin or not os.path.exists(chemin) or _est_video(chemin):
+            return None
+        from .dialogues_atelier_son import DialogueAtelierSon, Hote
+        h = Hote()
+        h.titre = _("Voix du reel")
+        h.garder = lambda r: self._prendre_voix(r, _("Voix nettoyée — {n}", n=os.path.basename(r)))
+        d = (ouvrir or DialogueAtelierSon)(self, chemin, h, dossier_sortie=os.path.dirname(chemin))
+        if ouvrir is None:
+            d.exec()
+        return d
 
     def _choisir_musique(self, i=None):
         if self.c_musique.currentData() != "?":
@@ -340,6 +412,10 @@ class DialogueReelVoix(QDialog):
             self.monter()
         return self._lancer(lambda t: RV.retoucher(plans, reglages, remarque, prep, params, hote_ok, demander), _("Retouche"),
                             fin)
+
+
+def _est_video(chemin):
+    return chemin.lower().endswith((".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi"))
 
 
 def RF_rushes(projet, params, source):
