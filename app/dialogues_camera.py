@@ -208,7 +208,28 @@ class DialogueCamera(QDialog):
         self.b_rec.setText(_("● Recommencer"))
         self.c_camera.setEnabled(bool(self._cameras))
         self.c_micro.setEnabled(bool(self._micros))
-        QTimer.singleShot(800, self._fichier_pret)          # Qt finit d'écrire le fichier juste après l'arrêt
+        self.info.setText(_("Arrêt de l'enregistrement : écriture du fichier…"))
+        self._attente = {"n": 0, "taille": -1}
+        QTimer.singleShot(300, self._attendre_fichier)       # Qt finit d'écrire le fichier après l'arrêt (1.4.155)
+
+    def _attendre_fichier(self):
+        a = self._attente
+        a["n"] += 1
+        try:
+            u = self.enregistreur.actualLocation().toLocalFile()
+            if u and os.path.exists(u):
+                self.chemin = u
+        except Exception:       # noqa: BLE001
+            pass
+        arrete = self.enregistreur.recorderState() == self.enregistreur.RecorderState.StoppedState
+        taille = os.path.getsize(self.chemin) if self.chemin and os.path.exists(self.chemin) else -1
+        stable = taille > 20000 and taille == a["taille"]
+        a["taille"] = taille
+        if (arrete and stable) or a["n"] >= 60:
+            self._fichier_pret()
+            return
+        self.info.setText(_("Arrêt de l'enregistrement : écriture du fichier ({k} Ko)…", k=max(0, taille) // 1024))
+        QTimer.singleShot(300, self._attendre_fichier)
 
     def _fichier_pret(self):
         ok = bool(self.chemin) and os.path.exists(self.chemin) and os.path.getsize(self.chemin) > 20000

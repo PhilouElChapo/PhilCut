@@ -13138,5 +13138,10 @@
  "MODELE": "MODELL",
  "MUSIQUE": "MUSIK",
  "STYLE": "STIL",
- "VOIX": "STIMME"
+ "VOIX": "STIMME",
+ "Arrêt de l'enregistrement : écriture du fichier ({k} Ko)…": "Aufnahme wird beendet: Datei wird geschrieben ({k} KB)…",
+ "Arrêt de l'enregistrement : écriture du fichier…": "Aufnahme wird beendet: Datei wird geschrieben…",
+ "Description de la voix (sur ce poste)": "Beschreibung der Stimme (auf diesem Computer)",
+ "Rien n'a été enregistré ({f}) : vérifiez le micro (et l'autorisation du micro dans Windows).": "Nichts wurde aufgenommen ({f}): Mikrofon prüfen (und die Mikrofonfreigabe in Windows).",
+ "✓ Voix décrite d'après « {f} » : {d}": "✓ Stimme beschrieben nach « {f} »: {d}"
 }

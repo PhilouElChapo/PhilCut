@@ -1236,6 +1236,35 @@ class DialogueBibliothequeCreations(QDialog):
         if ch:
             n = len(e.get("fichiers") or {}) + 1
             self.enregistrer({("son" if son else "image") + str(n): ch})
+            d = (self.courante or {}).get("donnees") or {}
+            if e["genre"] == "voix" and not (d.get("voix_decrite") or {}).get("fr"):
+                self.decrire_auto(ch)
+
+    def decrire_auto(self, ch):
+        """1.4.155 (Philippe, 16/12 23h20) : une voix sans description est décrite toute seule dès qu'un son arrive (sur ce
+        poste, gratuit) : la voix est d'abord isolée de la musique si le séparateur est là, puis mesurée (hauteur, étendue,
+        vibrato, timbre)."""
+        from . import creatif, musique_ia as MI
+        from .creations import dossier
+        params = self.params
+        separer = not creatif.separation_manquante(params)
+        nom = os.path.splitext(os.path.basename(ch))[0][:50]
+
+        def travail(t):
+            voix = ch
+            if separer:
+                voix = creatif.extraire_voix(MI.extraire_passage(ch, 0.0, 60.0), os.path.join(dossier(), nom + "_voix.wav"),
+                                             params, lambda f, x="": t.avancer(0.8 * f, x), t.arret_demande)
+            r = MI.decrire_voix(voix, lambda f, x="": t.avancer(0.8 + 0.2 * f, x), t.arret_demande)
+            return {"voix_decrite": {k: r[k] for k in ("en", "fr") if k in r}}
+
+        def fin(r):
+            fr = r["voix_decrite"].get("fr")
+            if fr and not self.desc.texte().strip():
+                self.desc.mettre(fr)
+            self.enregistrer(None, r)
+            self.etat.setText(_("✓ Voix décrite d'après « {f} » : {d}", f=os.path.basename(ch), d=fr or "?"))
+        self._lancer(travail, _("Description de la voix (sur ce poste)"), fin)
 
     # ------------------------------------------------------------------ travaux (suivis, non bloquants)
     def _lancer(self, travail, texte, fin):
@@ -1691,8 +1720,13 @@ class DialogueBibliothequeCreations(QDialog):
             # 1.4.9 (Philippe, 29/11 : « on n'a pas la voix ») : le passage isolé reste pour l'écouter ici ; il ne sert jamais
             # de timbre (seule « voix_seule », avec accord, est une référence)
             return {"fichiers": {"ecoute_origine": voix}, "donnees": {"voix_decrite": {k: r[k] for k in ("en", "fr") if k in r}}}
-        self._lancer(travail, _("La voix est isolée sur ce poste"),
-                     lambda r: self.enregistrer(r.get("fichiers"), r.get("donnees")))
+        def fin(r):
+            # 1.4.155 (Philippe, 16/12 23h20 : « oui, lancer automatiquement ») : la voix décrite remplit la Description
+            fr = ((r.get("donnees") or {}).get("voix_decrite") or {}).get("fr")
+            if fr and not self.desc.texte().strip():
+                self.desc.mettre(fr)
+            self.enregistrer(r.get("fichiers"), r.get("donnees"))
+        self._lancer(travail, _("La voix est isolée sur ce poste"), fin)
 
     def style_depuis_morceau(self, ch=None):
         from . import musique_ia as MI

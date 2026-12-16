@@ -87,6 +87,69 @@ class Bibliotheque(unittest.TestCase):
         self.assertIn("Un essai de phrase.", dlg.lb_detail_essai.text())
         dlg.arreter_ecoute()
 
+    def test_description_automatique(self):
+        """1.4.155 : un son ajouté à une voix sans description la fait décrire toute seule."""
+        from unittest import mock
+        from PySide6.QtWidgets import QWidget
+        e = self.entree("Voix 1245 auto", {}, {"accord": True, "role": "narration"})
+        ed = QWidget()
+        ed.params = self.params
+        dlg = DialogueBibliothequeCreations(ed)
+        dlg.courante = e
+        dlg._detail()
+        with mock.patch("app.creatif.separation_manquante", lambda p: "pas de séparateur"), \
+                mock.patch("app.musique_ia.decrire_voix", lambda ch, p=None, a=None: {"fr": "voix grave", "en": "deep voice"}), \
+                mock.patch("app.widgets.ouvrir_fichier", lambda *a, **k: self.son):
+            dlg.ajouter_fichier()
+            t0 = time.time()
+            while "Voix décrite" not in dlg.etat.text() and time.time() - t0 < 15:
+                app.processEvents()
+                time.sleep(0.02)
+        self.assertIn("voix grave", dlg.etat.text())
+        x = B.lire(self.params, "voix", e["id"])
+        self.assertEqual(x["donnees"]["voix_decrite"]["fr"], "voix grave")
+        self.assertEqual(x["description"], "voix grave")
+
+
+class Enregistreur(unittest.TestCase):
+    def test_attend_le_fichier(self):
+        """1.4.155 (Philippe, 16/12 23h20 : « je fais Arrêter et rien ne se passe ») : on attend l'arrêt réel et un fichier
+        stable, à l'endroit où Qt l'a vraiment écrit."""
+        from unittest import mock
+        from PySide6.QtCore import QUrl
+        from app import dialogues_voix as DV
+        d = tempfile.mkdtemp(prefix="philcut-t1245e-")
+        self.addCleanup(lambda: shutil.rmtree(d, ignore_errors=True))
+        vrai = os.path.join(d, "vrai.wav")
+        moteur.lancer(["-y", "-v", "error", "-f", "lavfi", "-i", "sine=f=200:d=3", vrai])
+        with mock.patch.object(DV, "micros", lambda: ([], None)):
+            dlg = DV.DialogueEnregistrement(None, {}, 0.0, None)
+
+        class FauxEnr:
+            class RecorderState:
+                StoppedState = 0
+            etat = 1
+
+            def recorderState(self):
+                return self.etat
+
+            def actualLocation(self):
+                return QUrl.fromLocalFile(vrai)
+
+            def stop(self):
+                self.etat = 0
+        dlg.enregistreur = FauxEnr()
+        dlg.chemin = os.path.join(d, "demande.wav")             # Qt a écrit ailleurs
+        dlg._preparer_apres = lambda jouer=False: setattr(dlg, "_prepare", True)
+        dlg.minuteur.stop()
+        dlg.apercu = None
+        dlg.enregistreur.stop()
+        dlg._attente = {"n": 0, "taille": -1}
+        for _i in range(3):
+            dlg._attendre_fichier()
+        self.assertEqual(dlg.chemin, vrai)
+        self.assertTrue(getattr(dlg, "_prepare", False))
+
 
 class Reel(unittest.TestCase):
     def test_arreter_rend_la_main(self):

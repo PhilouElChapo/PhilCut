@@ -276,16 +276,45 @@ class DialogueEnregistrement(QDialog):
             self.apercu.pause()
         self.b_rec.setText(_("● Recommencer"))
         self.micro.setEnabled(True)
-        # Qt finit d'écrire le fichier juste après l'arrêt
-        QTimer.singleShot(400, self._fichier_pret)
+        # 1.4.155 (Philippe, 16/12 23h20 : « j'enregistre, je fais Arrêter et rien ne se passe ») : Qt finit d'écrire le
+        # fichier après l'arrêt, parfois plus de 400 ms sous Windows, et peut l'écrire ailleurs (actualLocation) ; on attend
+        # que l'enregistreur soit vraiment arrêté puis que la taille du fichier ne bouge plus, en le disant
+        self.info.setText(_("Arrêt de l'enregistrement : écriture du fichier…"))
+        self._attente = {"n": 0, "taille": -1}
+        QTimer.singleShot(250, self._attendre_fichier)
+
+    def _fichier_reel(self):
+        try:
+            u = self.enregistreur.actualLocation().toLocalFile() if self.enregistreur is not None else ""
+        except Exception:       # noqa: BLE001
+            u = ""
+        if u and os.path.exists(u):
+            self.chemin = u
+        return self.chemin
+
+    def _attendre_fichier(self):
+        a = self._attente
+        a["n"] += 1
+        ch = self._fichier_reel()
+        arrete = self.enregistreur is None or self.enregistreur.recorderState() == self.enregistreur.RecorderState.StoppedState
+        taille = os.path.getsize(ch) if ch and os.path.exists(ch) else -1
+        stable = taille > 2000 and taille == a["taille"]
+        a["taille"] = taille
+        if (arrete and stable) or a["n"] >= 40:          # au plus 10 s
+            self._fichier_pret()
+            return
+        self.info.setText(_("Arrêt de l'enregistrement : écriture du fichier ({k} Ko)…", k=max(0, taille) // 1024))
+        QTimer.singleShot(250, self._attendre_fichier)
 
     def _fichier_pret(self):
+        self._fichier_reel()
         ok = bool(self.chemin) and os.path.exists(self.chemin) and os.path.getsize(self.chemin) > 2000
         self.bb.button(QDialogButtonBox.Ok).setEnabled(ok)
         self.b_ecoute.setEnabled(ok)
         self._prise = self._apres = None
         self.info.setText(_("Prise enregistrée : préparation de l'écoute améliorée…") if ok
-                          else _("Rien n'a été enregistré : vérifiez le micro (et l'autorisation du micro dans Windows)."))
+                          else _("Rien n'a été enregistré ({f}) : vérifiez le micro (et l'autorisation du micro dans "
+                                 "Windows).", f=os.path.basename(self.chemin or "?")))
         if ok:
             self._preparer_apres()
 

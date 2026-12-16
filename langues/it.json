@@ -13138,5 +13138,10 @@
  "MODELE": "MODELLO",
  "MUSIQUE": "MUSICA",
  "STYLE": "STILE",
- "VOIX": "VOCE"
+ "VOIX": "VOCE",
+ "Arrêt de l'enregistrement : écriture du fichier ({k} Ko)…": "Arresto della registrazione: scrittura del file ({k} KB)…",
+ "Arrêt de l'enregistrement : écriture du fichier…": "Arresto della registrazione: scrittura del file…",
+ "Description de la voix (sur ce poste)": "Descrizione della voce (su questo computer)",
+ "Rien n'a été enregistré ({f}) : vérifiez le micro (et l'autorisation du micro dans Windows).": "Non è stato registrato nulla ({f}): controlli il microfono (e l'autorizzazione del microfono in Windows).",
+ "✓ Voix décrite d'après « {f} » : {d}": "✓ Voce descritta da « {f} »: {d}"
 }

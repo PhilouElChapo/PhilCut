@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.154 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.155 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.155
+- Enregistrer une voix off (et Me filmer) : apres « Arreter », PhilCut attend que le fichier soit vraiment ecrit (en le disant, avec sa taille), la ou Qt l'a mis, puis lance l'ecoute amelioree ; s'il n'y a rien, il dit quel fichier manque.
+- Fiche voix : la voix est decrite toute seule (sur ce poste, gratuit) des qu'un son est ajoute a une voix sans description ; « Garder son timbre » remplit aussi la Description.
+
 
 ### 1.4.154 (essais du 16/12 au soir)
 - Reels (les deux) : bouton « ■ Arreter » pendant chaque calcul, qui rend la main tout de suite ; l'amelioration de la voix montre son avancement et s'arrete.

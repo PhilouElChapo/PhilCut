@@ -13147,5 +13147,10 @@
  "MODELE": "MODEL",
  "MUSIQUE": "MUSIC",
  "STYLE": "STYLE",
- "VOIX": "VOICE"
+ "VOIX": "VOICE",
+ "Arrêt de l'enregistrement : écriture du fichier ({k} Ko)…": "Stopping the recording: writing the file ({k} KB)…",
+ "Arrêt de l'enregistrement : écriture du fichier…": "Stopping the recording: writing the file…",
+ "Description de la voix (sur ce poste)": "Describing the voice (on this computer)",
+ "Rien n'a été enregistré ({f}) : vérifiez le micro (et l'autorisation du micro dans Windows).": "Nothing was recorded ({f}): check the microphone (and the microphone permission in Windows).",
+ "✓ Voix décrite d'après « {f} » : {d}": "✓ Voice described from « {f} »: {d}"
 }
