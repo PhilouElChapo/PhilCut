@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.152 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.153 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.153 (se filmer avec la camera de l'ordinateur)
+- Reel d'apres ma voix et Reel face camera : bouton « ● Me filmer… » : camera et micro au choix, image en direct, « ● Enregistrer » / « ■ Arreter », « ▶ Revoir la prise », amelioration de la voix appliquee au son de la video (l'image n'est pas reencodee, la prise brute est gardee).
+- Dans le Reel d'apres ma voix, la prise sert de voix et de presentateur (« Ma video », dans la vieille television).
+
 
 ### 1.4.152 (voix du reel au micro)
 - Reel d'apres ma voix : bouton « ● Enregistrer… » a cote de la voix : la voix off se dit au micro (vumetre, amelioration : debruitage, « s » adoucis, niveau ; ecoute avant / apres ; blancs du debut et de la fin retires) ; « Utiliser pour le reel » choisit la prise, amelioration appliquee au fichier.

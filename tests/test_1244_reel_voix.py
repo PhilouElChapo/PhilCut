@@ -268,5 +268,60 @@ class Micro(unittest.TestCase):
         self.assertEqual(dlg.c_voix.currentData(), self.prise)
 
 
+class Camera(unittest.TestCase):
+    """1.4.152 (Philippe, 16/12 : « prévoir l'enregistrement par caméra ordi ») : se filmer pour les deux reels."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp(prefix="philcut-t1244c-")
+        self.prise = os.path.join(self.d, "camera.mp4")
+        moteur.lancer(["-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=320x180:d=2:r=25", "-f", "lavfi", "-i",
+                       "sine=f=220:d=2", "-shortest", "-pix_fmt", "yuv420p", "-c:a", "aac", self.prise])
+
+    def tearDown(self):
+        shutil.rmtree(self.d, ignore_errors=True)
+
+    def test_fenetre_sans_camera(self):
+        from unittest import mock
+        from app import dialogues_camera as DC, dialogues_voix as DV
+        # sans système son (atelier de test), lister les micros plante Qt : on donne des listes vides
+        with mock.patch.object(DV, "micros", lambda: ([], None)), mock.patch.object(DC, "cameras", lambda: ([], None)):
+            d = DC.DialogueCamera(None, {})
+        app.processEvents()
+        self.assertFalse(d.b_rec.isEnabled())
+        self.assertFalse(d.c_camera.isEnabled())
+        self.assertEqual(d.c_amelioration.currentData(), "a_studio")
+        d.reject()
+
+    def test_amelioration_son_seul(self):
+        from app.dialogues_camera import ameliorer_video
+        s = ameliorer_video(self.prise, ["a_narration"], os.path.join(self.d, "net.mp4"))
+        a, b = moteur.sonder(self.prise), moteur.sonder(s)
+        self.assertAlmostEqual(float(b["duree"]), float(a["duree"]), delta=0.2)
+        self.assertEqual((b.get("largeur"), b.get("hauteur")), (a.get("largeur"), a.get("hauteur")))
+
+    def _faux(self, effets):
+        class Faux:
+            pass
+        f = Faux()
+        f.chemin, f.effets = self.prise, effets
+        return f
+
+    def test_reel_voix_et_face(self):
+        from app.dialogues_reel_voix import DialogueReelVoix
+        from app.dialogues_reel_face import DialogueReelFace
+        dv = DialogueReelVoix(None, {}, None)
+        self.assertIsNone(dv.filmer(dialogue=self._faux([])))
+        self.assertEqual(dv.c_voix.currentData(), self.prise)
+        self.assertEqual(dv.c_hote.currentData(), "video")             # la prise sert de présentateur
+        self.assertFalse(dv.b_nettoyer.isEnabled())
+        df = DialogueReelFace(None, {}, None)
+        t = df.filmer(dialogue=self._faux(["a_narration"]))
+        t.wait(60000)
+        t0 = time.time()
+        while not (df.c_video.currentData() or "").endswith("_reel.mp4") and time.time() - t0 < 20:
+            app.processEvents()
+        self.assertTrue(df.c_video.currentData().endswith("_reel.mp4"))
+
+
 if __name__ == "__main__":
     unittest.main()

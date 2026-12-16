@@ -51,6 +51,11 @@ class DialogueReelVoix(QDialog):
                                   "écoute avant / après ; la prise est choisie pour le reel."))
         self.b_micro.clicked.connect(lambda: self.enregistrer())
         h.addWidget(self.b_micro)
+        self.b_camera = QPushButton(_("● Me filmer…"))
+        self.b_camera.setToolTip(_("Se filmer avec la caméra de l'ordinateur : la vidéo sert de voix et de présentateur dans la "
+                                   "vieille télévision (« Ma vidéo »)."))
+        self.b_camera.clicked.connect(lambda: self.filmer())
+        h.addWidget(self.b_camera)
         self.b_nettoyer = QPushButton(_("Nettoyer le son…"))
         self.b_nettoyer.setToolTip(_("Ouvre la voix dans l'Atelier son (débruiter, souffle, « s », spectre, niveau…) ; le son "
                                      "retouché remplace la voix pour le reel, le fichier d'origine ne change pas."))
@@ -155,6 +160,7 @@ class DialogueReelVoix(QDialog):
         self.b_preparer.setEnabled(libre)
         voix = self.c_voix.currentData() or ""
         self.b_micro.setEnabled(libre)
+        self.b_camera.setEnabled(libre)
         self.b_nettoyer.setEnabled(libre and bool(voix) and not _est_video(voix))
         self.b_nettoyer.setToolTip(self.b_nettoyer.toolTip() if not _est_video(voix) else
                                    _("L'Atelier son retouche un son ; pour une vidéo, enregistrez plutôt la voix au micro."))
@@ -212,6 +218,21 @@ class DialogueReelVoix(QDialog):
             self._prendre_voix(r, _("Prise au micro, améliorée — {n}", n=os.path.basename(r)))
             self.etat.setText(_("Voix enregistrée et améliorée. Ecoutez-la au besoin dans « Nettoyer le son… », puis étape 1."))
         return self._lancer(lambda t: V.rendu_ecoute(prise, effets, sortie), _("Amélioration de la voix"), fin)
+
+    def filmer(self, dialogue=None):
+        """Se filmer avec la caméra de l'ordinateur ; la prise devient la voix et le présentateur (« Ma vidéo »)."""
+        from .dialogues_camera import DialogueCamera, prise_pour_reel
+        d = dialogue or DialogueCamera(self, self.params, _("Me filmer pour le reel"))
+        if dialogue is None and d.exec() != QDialog.Accepted:
+            return None
+        if not (d.chemin and os.path.exists(d.chemin)):
+            return None
+
+        def pret(chemin):
+            self._prendre_voix(chemin, _("Prise caméra — {n}", n=os.path.basename(chemin)))
+            self.c_hote.setCurrentIndex(max(0, self.c_hote.findData("video")))
+            self.etat.setText(_("Prise caméra choisie : elle sert de voix et de présentateur. Etape 1 : préparer."))
+        return prise_pour_reel(self, d.chemin, list(d.effets or []), pret, self.etat.setText)
 
     def nettoyer(self, ouvrir=None):
         """La voix choisie dans l'Atelier son ; le son gardé remplace la voix du reel."""

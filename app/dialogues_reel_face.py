@@ -47,6 +47,10 @@ class DialogueReelFace(QDialog):
         self.c_video.addItem(_("Choisir un fichier…"), "")
         self.c_video.activated.connect(self._choisir_fichier)
         h.addWidget(self.c_video, 1)
+        self.b_camera = QPushButton(_("● Me filmer…"))      # 1.4.152 (Philippe, 16/12) : caméra de l'ordinateur
+        self.b_camera.setToolTip(_("Se filmer avec la caméra de l'ordinateur ; la prise devient la vidéo du reel."))
+        self.b_camera.clicked.connect(lambda: self.filmer())
+        h.addWidget(self.b_camera)
         h.addWidget(QLabel(_("Langue")))
         self.c_langue = QComboBox()
         for k, n in LANGUES:
@@ -112,6 +116,21 @@ class DialogueReelFace(QDialog):
         self.b_plan.setEnabled(libre and self.prep is not None)
         self.b_monter.setEnabled(libre and bool(self.beats))
         self.b_retouche.setEnabled(libre and self.version > 0)
+
+    def filmer(self, dialogue=None):
+        """Se filmer avec la caméra de l'ordinateur ; la prise (voix améliorée si demandé) devient la vidéo du reel."""
+        from .dialogues_camera import DialogueCamera, prise_pour_reel
+        d = dialogue or DialogueCamera(self, self.params, _("Me filmer pour le reel"))
+        if dialogue is None and d.exec() != QDialog.Accepted:
+            return None
+        if not (d.chemin and os.path.exists(d.chemin)):
+            return None
+
+        def pret(chemin):
+            self.c_video.insertItem(0, _("Prise caméra — {n}", n=os.path.basename(chemin)), chemin)
+            self.c_video.setCurrentIndex(0)
+            self.etat.setText(_("Prise caméra choisie. Etape 1 : préparer."))
+        return prise_pour_reel(self, d.chemin, list(d.effets or []), pret, self.etat.setText)
 
     def _choisir_fichier(self, i=None):
         if self.c_video.currentData():
