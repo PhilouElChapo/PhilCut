@@ -8,5 +8,5 @@ cryptography
 truststore
 moderngl
 rlottie-python
-tokenizers
+tokenizers>=0.20,<1        # 1.0.0 (16/12/2026) a retiré Tokenizer.encode : voix continuée cassée
 modal
