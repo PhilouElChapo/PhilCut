@@ -122,7 +122,14 @@ class DialogueReelVoix(QDialog):
         self.b_arreter = QPushButton(_("■ Arrêter"))
         self.b_arreter.clicked.connect(lambda: self.arreter())
         self.b_arreter.hide()
-        for b in (self.b_preparer, self.b_plan, self.b_monter, self.b_arreter):
+        # 1.4.156 (Philippe, 18/12) : la série d'animations explicatives, sur le reel qui vient d'être monté
+        self.b_animations = QPushButton(_("4. Ajouter les animations explicatives…"))
+        self.b_animations.setToolTip(_("Ouvre « Animations explicatives (série) » sur le reel monté : cartes de chapitre, chiffres, "
+                                       "listes, d'après ce qui est dit ; la première pour accord, puis les autres."))
+        self.b_animations.clicked.connect(lambda: self.animations())
+        self.b_animations.setEnabled(False)
+        self.ed_reel = None
+        for b in (self.b_preparer, self.b_plan, self.b_monter, self.b_animations, self.b_arreter):
             h.addWidget(b)
         lay.addLayout(h)
         self.table = QTableWidget(0, len(COLONNES))
@@ -303,6 +310,13 @@ class DialogueReelVoix(QDialog):
         self._maj()
         return self.tache
 
+    def animations(self):
+        """La série d'animations explicatives sur le reel monté (son onglet)."""
+        ed = self.ed_reel
+        if ed is None or not hasattr(ed, "serie_animations"):
+            return None
+        return ed.serie_animations()
+
     def arreter(self):
         """Rend la main tout de suite ; le calcul en cours s'arrête dès qu'il le peut et son résultat est ignoré."""
         if self.tache is not None:
@@ -430,6 +444,8 @@ class DialogueReelVoix(QDialog):
             self._remplir_table()
             if self.fenetre is not None and hasattr(self.fenetre, "ajouter_onglet"):
                 ed = self.fenetre.ajouter_onglet(projet)
+                self.ed_reel = ed
+                self.b_animations.setEnabled(ed is not None and hasattr(ed, "serie_animations"))
                 if ed is not None and hasattr(ed, "rafraichir"):
                     ed.rafraichir()
             self.etat.setText(_("✓ Version {v} montée dans un nouvel onglet : {d} s, {k} plans, {t} textes, {s} bruitages. Tout "

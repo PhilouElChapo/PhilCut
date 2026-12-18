@@ -71,6 +71,8 @@ def preparer(chemin, params, dossier, langue=None, progression=None, arret=lambd
     plages = RF.blancs_a_resserrer(mots, c["debut"], fin_clip(c))
     for i in sorted(set(MT.hesitations(mots)) | set(RF.faux_departs(mots))):
         plages.append(MT.plage(mots, i, i))
+    from . import finesse as F                    # 1.4.156 : bords de coupe dans les creux de volume
+    plages = F.caler_plages(plages, F.enveloppe(chemin))
     enleve = MT.couper(p, plages)
     mots = MT.mots_du_montage(p, piste)
     morceaux = [(float(x["src_debut"]), float(x["src_fin"])) for x in sorted(p.clips_piste(piste), key=lambda x: x["debut"])]
@@ -288,7 +290,7 @@ def planifier(prep, params, rushes=(), hote_ok=False, consignes_style="", demand
 CONSIGNE_RETOUCHE = """Voici les plans d'un reel (JSON) et une remarque de l'utilisateur. Rends les plans modifiés selon la
 remarque, même format, en ne changeant que ce qu'elle demande ; une règle générale (« moins de pages », « plus de
 négatifs ») s'applique partout. Réglages globaux possibles dans "reglages" : {"taille_textes": facteur (1,25 = 25 % plus
-grands), "accent": couleur "#RRGGBB" des mots qui changent de couleur, "musique_db": niveau de la musique (-17 par défaut),
+grands), "accent": couleur "#RRGGBB" des mots qui changent de couleur, "musique_db": niveau de la musique en dB (absent : 15 dB sous la voix),
 "bruitages": facteur du volume des bruitages (0 = sans)}. Réponds en JSON seul : {"plans": [...], "reglages": {...}}"""
 
 
@@ -503,7 +505,7 @@ def construire(projet, prep, plans, reglages=None):
     """Le reel posé sur la ligne de temps : voix (A1), plans rendus (V1), titres, bruitages, musique. Renvoie un résumé."""
     from . import bruitages as B, moteur
     from .projet import fin_clip
-    r = {"taille_textes": 1.0, "accent": ACCENT, "musique": "", "musique_db": -17.0, "bruitages": 1.0}
+    r = {"taille_textes": 1.0, "accent": ACCENT, "musique": "", "musique_db": None, "bruitages": 1.0}
     r.update(reglages or {})
     L, H = projet.taille
     vertical = H > L
@@ -568,7 +570,7 @@ def construire(projet, prep, plans, reglages=None):
         dm = float((mm.get("fiche") or {}).get("duree") or 0) or float((moteur.sonder(r["musique"]) or {}).get("duree") or fin)
         piste = B.piste_libre(projet, 0.0, min(dm, fin))
         c = projet.ajouter_clip(mm["id"], piste, 0.0, 0.0, min(dm, fin))
-        c.update(reel_voix=True, volume=round(10 ** (float(r.get("musique_db") or -17) / 20), 3), fondu_entree=0.4,
+        c.update(reel_voix=True, volume=_volume_musique(r), fondu_entree=0.4,
                  fondu_sortie=1.5, nom=_("Musique"))
     # bruitages
     n_sons = 0
@@ -604,6 +606,14 @@ def construire(projet, prep, plans, reglages=None):
     projet.modifie = True
     return {"plans": len(plans), "textes": len([t for t in projet.titres if t.get("reel_voix")]), "sons": n_sons,
             "duree": max((fin_clip(x) for x in projet.clips_piste("video")), default=0.0)}
+
+
+def _volume_musique(r):
+    """1.4.156 : la musique 15 dB sous la voix, d'après son volume mesuré ; « musique_db » (retouche) l'emporte."""
+    from . import finesse as F
+    if r.get("musique_db") is not None:
+        return round(10 ** (float(r["musique_db"]) / 20), 3)
+    return F.gain_musique(RF.lufs(r["musique"]))
 
 
 # ------------------------------------------------------------------ tableau

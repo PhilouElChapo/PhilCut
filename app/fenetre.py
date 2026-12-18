@@ -292,6 +292,9 @@ class Fenetre(QMainWindow):
                 (icone("sous_titres"), _("Couper en supprimant des phrases (texte de ce qui est dit)…"),
                  _("PhilCut écrit ce qui est dit dans la vidéo : effacer une phrase coupe la vidéo à cet endroit ; « euh » et silences "
                    "enlevés d'un clic"), lambda: self._ed(lambda ed: ed.monter_par_texte()), "Ctrl+T"),
+                (icone("sous_titres"), _("Relire le montage (bafouillages restés, éclairs d'image)…"),
+                 _("PhilCut réécoute le film monté : redites, « euh », longs blancs restés et éclairs d'image à côté des plans "
+                   "posés au-dessus ; vous cochez ce qu'il corrige"), lambda: self._ed(lambda ed: ed.relire_montage()), None),
                 (icone("piste_video"), _("Multicaméra (plusieurs caméras du même moment)…"),
                  _("2 à 4 vidéos du même moment calées par le son ; vous choisissez l'angle dans une mosaïque pendant la lecture"),
                  lambda: self._ed(lambda ed: ed.multicam()), None),
@@ -1084,6 +1087,10 @@ class Fenetre(QMainWindow):
                       "donnez des mouvements (saluer, marcher, montrer, sauter…), des expressions, et sa bouche suit la voix. "
                       "Environ 0,09 $ pour créer le personnage ; tout le reste est gratuit, sur ce poste."),
                     quand(lambda e: e.pantin())),
+                ent(icone("fabrique"), _("Animations explicatives d'après ce qui est dit (série)…"),
+                    _("PhilCut lit ce qui est dit et propose toute une série d'animations dans le même style : cartes de chapitre, "
+                      "chiffres, comparaisons, listes, citation ; la première pour accord, puis les autres ; sur ce poste, gratuit."),
+                    quand(lambda e: e.serie_animations())),
                 ent(icone("fabrique"), _("Animation simple : chiffres, graphiques, titre (avec 1 ou 2 images)…"),
                     _("Chiffres, barres, courbe, camembert, jauge, comparaison, classement, chronologie, liste, citation, titre ou "
                       "appel à l'action : dites ce que vous voulez ou collez vos chiffres ; trois propositions, des curseurs, l'aperçu "

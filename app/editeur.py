@@ -3471,6 +3471,22 @@ class Editeur(QWidget):
         d.raise_()
         return d
 
+    def serie_animations(self):
+        """1.4.156 : la série d'animations explicatives d'après ce qui est dit (fenêtre non bloquante)."""
+        from .dialogues_serie_animations import DialogueSerieAnimations
+        d = DialogueSerieAnimations(self)
+        self._fen_serie = d
+        d.show()
+        return d
+
+    def relire_montage(self):
+        """1.4.156 : la 2e transcription du film monté et les éclairs d'image (fenêtre non bloquante)."""
+        from .dialogues_relecture import DialogueRelecture
+        d = DialogueRelecture(self)
+        self._fen_relecture = d
+        d.show()
+        return d
+
     def atelier_ia(self, famille="image"):
         """Atelier IA local : image du film retouchée, effet sur la partie en jaune, logo ; la musique a sa fabrique (0.9.37)."""
         if famille == "musique":

@@ -112,6 +112,8 @@ def preparer(projet, media_id, params, langue=None, progression=None, arret=lamb
     plages = blancs_a_resserrer(mots, c["debut"], fin_clip(c))
     for i in sorted(set(MT.hesitations(mots)) | set(faux_departs(mots))):
         plages.append(MT.plage(mots, i, i))
+    from . import finesse as F                    # 1.4.156 : chaque bord de coupe glissé dans le creux de volume voisin
+    plages = F.caler_plages(plages, F.enveloppe(m["chemin"]))
     enleve = MT.couper(projet, plages)
     mots = MT.mots_du_montage(projet, "video")
     apres = max((fin_clip(x) for x in projet.clips_piste("video")), default=0.0)
@@ -471,6 +473,7 @@ def construire(projet, prep, beats, source_id, reglages=None):
                                                                     "x": 0.5, "y": 1.0})
             else:
                 c["incrust"] = {}
+                c["reel_plein"] = True
             c["fondu_entree"] = 0.06                               # entrée nette, sans clignement
             n_plans += 1
         # textes
@@ -495,8 +498,11 @@ def construire(projet, prep, beats, source_id, reglages=None):
                 fin_g = mots[k + 4]["t0"] if k + 4 < len(mots) else f
                 _titre(projet, " ".join(m["mot"] for m in groupe), groupe[0]["t0"], max(groupe[-1]["t1"], fin_g), "petit", y,
                        anim="mots", ombre=True, mots_t=[(m["t0"], m["mot"]) for m in groupe], facteur=facteur)
+    # 1.4.156 : pas d'éclair du présentateur de moins de 0,5 s à côté d'un plan de coupe plein cadre
+    from . import finesse as F
+    n_flashs = sum(1 for f in F.flashs(projet, seulement=lambda c: c.get("reel_plein")) if F.corriger_flash(projet, f))
     projet.modifie = True
-    return {"temps_forts": len(beats), "plans": n_plans, "textes": len([t for t in projet.titres if t.get("reel")]),
+    return {"temps_forts": len(beats), "plans": n_plans, "flashs": n_flashs, "textes": len([t for t in projet.titres if t.get("reel")]),
             "duree": max((fin_clip(x) for x in projet.clips_piste("video")), default=0.0)}
 
 

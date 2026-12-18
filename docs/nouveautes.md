@@ -4,7 +4,16 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.155 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.156 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.156 (finesse du montage, serie d'animations explicatives)
+- Montage automatique › « Relire le montage (bafouillages restes, eclairs d'image)… » : PhilCut reecoute le film monte (2e transcription, sur ce poste) et liste les redites, les « euh », les longs blancs restes et les plans poses au-dessus de la video qui laissent voir moins d'une demi-seconde d'image ; double-clic pour y aller, « Corriger les lignes cochees », Ctrl+Z annule.
+- Les deux reels : chaque bord de coupe est glisse dans le creux de volume voisin (volume mesure toutes les 10 ms).
+- Reel face camera : un plan de coupe plein cadre ne laisse plus voir un eclair du presentateur a cote d'une coupe.
+- Reel d'apres ma voix : la musique est reglee 15 dB sous la voix d'apres son volume mesure.
+- Fabrique IA › « Animations explicatives d'apres ce qui est dit (serie)… » : PhilCut lit ce qui est dit et propose une serie d'animations plein ecran dans le meme style (carte de chapitre a chaque point annonce, chiffres dits, comparaisons, listes, citation) ; tableau modifiable, cases a decocher ; « 2. Fabriquer la premiere et la poser » pour la regarder dans le film, changer le style ou ecrire une remarque, puis « 3. Style accepte : fabriquer les autres ». Fabrication sur ce poste, gratuite ; les animations ne laissent pas d'eclair d'image a cote d'une coupe ; bruitage discret a l'entree ; « Retirer la serie du film ».
+- Les deux reels : bouton « 4. Ajouter les animations explicatives… » sur le reel monte (les grands mots du reel s'effacent sous une animation).
+
 
 ### 1.4.155
 - Enregistrer une voix off (et Me filmer) : apres « Arreter », PhilCut attend que le fichier soit vraiment ecrit (en le disant, avec sa taille), la ou Qt l'a mis, puis lance l'ecoute amelioree ; s'il n'y a rien, il dit quel fichier manque.
