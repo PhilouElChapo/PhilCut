@@ -844,14 +844,39 @@ def modifier(params, seq, demande, niveau="claude", image=None):
 
 
 # ------------------------------------------------------------------ moteur vidéo, budget
-def moteur_conseille(params):
-    """Le moteur qui garde le mieux les personnages parmi ceux dont la clef est là ; sinon l'IA de ce poste."""
+def complexite(seq):
+    """1.4.157 (Philippe, 19/12 : « vidéo complexe comme le tarmac : Muse Video ; moyenne, simple : Grok ») : "complexe" quand
+    la création a au moins 3 personnes (ou objets suivis), ou un plan avec 3 cartes, ou un plan de plus de 15 s, ou des
+    répliques dites par des voix gardées ; sinon "simple". (niveau, raison)"""
+    seq = seq or {}
+    persos = [p for p in seq.get("personnages") or [] if p.get("nom")]
+    plans = seq.get("plans") or []
+    gens = max((len(pl.get("personnages") or []) for pl in plans), default=0)
+    long_ = max((int(pl.get("duree") or 0) for pl in plans), default=0)
+    voix = any(((pl.get("dit") or {}).get("voix") or {}).get("chemin") for pl in plans)
+    if len(persos) >= 3:
+        return "complexe", _("{n} personnes ou objets à garder fidèles", n=len(persos))
+    if gens >= 3:
+        return "complexe", _("un plan avec {n} personnes ou objets", n=gens)
+    if long_ > 15:
+        return "complexe", _("un plan de {d} s", d=long_)
+    if voix:
+        return "complexe", _("des répliques avec une voix gardée")
+    return "simple", _("peu de personnes, plans courts")
+
+
+def moteur_conseille(params, seq=None):
+    """Le moteur qui garde le mieux les personnages parmi ceux dont la clef est là ; sinon l'IA de ce poste.
+    1.4.157 : scène complexe : Muse Video 2 d'abord ; scène simple ou moyenne : Grok d'abord."""
     from . import generateurs_video as GV
     dispo = [m["id"] for m in GV.disponibles(params)]
     # 1.4.51 (tarmac du 04/12) : Grok reçoit jusqu'à 14 images (Kling O3 : 3 personnes avec une image de départ) : il passe
     # devant quand sa clef est là
     from . import registre_ia as REG
-    for voulu in (REG.modele("video_reference_grok", params), REG.modele("video_reference", params)):
+    muse, grok, kling = (REG.modele("video_reference_muse", params), REG.modele("video_reference_grok", params),
+                         REG.modele("video_reference", params))
+    ordre = (muse, grok, kling) if complexite(seq)[0] == "complexe" else (grok, muse, kling)
+    for voulu in ordre:
         if voulu in dispo:
             return voulu
     return dispo[0] if dispo else "locale"
@@ -875,7 +900,7 @@ def manques(params):
     if not params.get("clef_gemini"):
         out.append(_("Sans clef Gemini, pas de fiches ni d'images de contrôle : les visages tiendront moins bien."))
     if not GV.clef(params, "fal"):
-        out.append(_("Sans clef fal.ai, pas de moteur « Kling O3 Référence » (celui qui garde le mieux les personnages)."))
+        out.append(_("Sans clef fal.ai, pas de Muse Video 2 (scènes complexes, 20 images, 30 s) ni de Kling O3 Référence."))
     return out
 
 

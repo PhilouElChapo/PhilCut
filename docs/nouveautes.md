@@ -4,7 +4,14 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.156 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.157 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.157 (Muse Video 2, moteurs ranges par difficulte, comparaison cote a cote)
+- Nouveau moteur Muse Video 2 (Meta, par fal.ai, 0,08 $ la seconde) : jusqu'a 20 images de reference (fiches des personnes, du lieu, des objets), la voix de la fiche, un plan jusqu'a 30 s avec le son, en 720p.
+- Assistant de creation : la liste des moteurs est rangee en trois familles (scene complexe : Muse Video 2 ; scene simple ou moyenne : Grok ; autres moteurs). PhilCut regarde la scene (nombre de personnes et d'objets, longueur des plans, repliques avec une voix gardee) et conseille un moteur, avec un lien « Le prendre ».
+- Avec Muse, la replique du plan est dite avec la voix de la fiche ; « Prolonger » continue la video du plan d'avant avec les fiches et la voix ; « Retoucher » change le plan sans le refaire.
+- « Comparer Muse / Grok… » (page des plans) : le plan choisi est fabrique par les deux moteurs, montre cote a cote, et vous gardez le meilleur ; l'autre reste dans « Prise ». Le prix des deux est demande avant.
+- Pas encore essaye avec une vraie clef fal.ai : a tester sur le plan 3 du tarmac.
 
 ### 1.4.156 (finesse du montage, serie d'animations explicatives)
 - Montage automatique › « Relire le montage (bafouillages restes, eclairs d'image)… » : PhilCut reecoute le film monte (2e transcription, sur ce poste) et liste les redites, les « euh », les longs blancs restes et les plans poses au-dessus de la video qui laissent voir moins d'une demi-seconde d'image ; double-clic pour y aller, « Corriger les lignes cochees », Ctrl+Z annule.

@@ -772,10 +772,18 @@ def prolonger(seq, i, params, progression=None, arret=lambda: False):
     d = Q.dossier(seq)
     entier = os.path.join(d, f"plan{i + 1:02d}_prolonge_entier_{int(time.time())}.mp4")
     texte = pl.get("consigne") or Q.consigne(seq, pl, params)
-    entier, d0 = GV.prolonger_xai(params, src, texte, duree, entier, progression, arret)
     suite = os.path.join(d, f"plan{i + 1:02d}_prolonge_{int(time.time())}.mp4")
-    moteur.lancer(["-y", "-v", "error", "-ss", f"{d0 + 1 / 24:.3f}", "-i", entier, "-c:v", "libx264", "-crf", "17", "-preset",
-                   "veryfast", "-c:a", "aac", suite])
+    if par_muse(seq, params):
+        # 1.4.157 : Muse Video 2 prolonge avec les fiches et la voix (Grok, sans images jointes, inventait l'escalier) ; il
+        # ne rend que la suite, jusqu'à 30 s
+        refs = Q.references_du_plan(seq, pl)
+        texte, voix = Q.parole_muse(seq, pl, texte)
+        GV.prolonger_muse(params, src, texte, max(4, min(30, int(pl.get("duree") or 6))), suite, progression, arret, refs, voix,
+                          seq.get("format"))
+    else:
+        entier, d0 = GV.prolonger_xai(params, src, texte, duree, entier, progression, arret)
+        moteur.lancer(["-y", "-v", "error", "-ss", f"{d0 + 1 / 24:.3f}", "-i", entier, "-c:v", "libx264", "-crf", "17", "-preset",
+                       "veryfast", "-c:a", "aac", suite])
     if pl.get("fichier") and os.path.exists(pl["fichier"]):
         pl["prises"] = [x for x in pl.get("prises") or [] if os.path.exists(x)] + [pl["fichier"]]
     pl.update(fichier=suite, prolonge=True, verdict=None, image_enchainee=False)
@@ -783,8 +791,22 @@ def prolonger(seq, i, params, progression=None, arret=lambda: False):
     return suite
 
 
-def prix_prolonger(seq, i):
+def par_muse(seq, params):
+    """1.4.157 : prolonger et retoucher passent par Muse Video 2 quand c'est le moteur de la création, ou quand il n'y a pas
+    de clef xAI mais une clef fal.ai."""
     from . import generateurs_video as GV
+    m = GV.modele((seq or {}).get("moteur") or "", params) or {}
+    if m.get("muse") and GV.clef(params, "fal"):
+        return True
+    return not GV.clef(params, "xai") and bool(GV.clef(params, "fal"))
+
+
+def prix_prolonger(seq, i, params=None):
+    from . import generateurs_video as GV, moteur
+    if params is not None and par_muse(seq, params):
+        src = seq["plans"][i - 1].get("fichier") if i >= 1 else ""
+        d0 = float((moteur.sonder(src) or {}).get("duree") or 8) if src and os.path.exists(src) else 8.0
+        return GV.prix_muse_prolonger(d0, max(4, min(30, int(seq["plans"][i].get("duree") or 6))))
     return GV.prix_retouche(max(2, min(10, int(seq["plans"][i].get("duree") or 6))) + 8)
 
 

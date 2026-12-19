@@ -1589,12 +1589,17 @@ class DialogueAssistant(QDialog):
         from . import generateurs_video as GV
         conseil = A.moteur_conseille(self.params)
         self.moteur.addItem(_("IA de ce poste (gratuite ; plans courts, personnages peu fidèles)"), "locale")
-        for m in sorted(GV.disponibles(self.params), key=lambda m: m["nom"].lower()):
-            self.moteur.addItem(m["nom"] + ("  ★ " + _("conseillé") if m["id"] == conseil else ""), m["id"])
+        # 1.4.157 (Philippe, 19/12) : rangés par famille : scène complexe (Muse), simple ou moyenne (Grok), autres
+        self._remplir_moteurs(conseil)
         self.moteur.setCurrentIndex(max(0, self.moteur.findData(A.moteur_de_depart(self.params))))   # 1.4.51
         self.moteur.currentIndexChanged.connect(self._moteur_choisi)
         hm.addWidget(self.moteur, 1)
         v.addLayout(hm)
+        self.l_conseil_moteur = QLabel("")                # 1.4.157 : le moteur conseillé d'après la scène, et pourquoi
+        self.l_conseil_moteur.setWordWrap(True)
+        self.l_conseil_moteur.setStyleSheet("color:#9aa0b4")
+        self.l_conseil_moteur.linkActivated.connect(lambda _l: self.prendre_moteur_conseille())
+        v.addWidget(self.l_conseil_moteur)
         hi = QHBoxLayout()                              # 0.9.86 : qui fait les images de contrôle
         hi.addWidget(QLabel(_("Images de contrôle")))
         self.images_par = QComboBox()
@@ -2127,11 +2132,16 @@ class DialogueAssistant(QDialog):
         self.b_prise_pas.setToolTip(_("Refait le plan choisi dans la liste ; la prise actuelle est gardée"))
         self.b_prise_pas.clicked.connect(self.refaire_plan)
         hb.addWidget(self.b_prise_pas)
-        self.b_prolonger = QPushButton(_("Prolonger (Grok)…"))
-        self.b_prolonger.setToolTip(_("Au lieu de repartir de la dernière image, Grok continue la vidéo du plan d'avant : le geste "
-                                      "se poursuit sans saut au raccord (sans images jointes)"))
+        self.b_prolonger = QPushButton(_("Prolonger…"))
+        self.b_prolonger.setToolTip(_("Au lieu de repartir de la dernière image, l'IA continue la vidéo du plan d'avant : le geste "
+                                      "se poursuit sans saut au raccord (Muse Video 2 avec les fiches, sinon Grok)"))
         self.b_prolonger.clicked.connect(self.prolonger_plan)
         hb.addWidget(self.b_prolonger)
+        self.b_comparer_moteurs = QPushButton(_("Comparer Muse / Grok…"))     # 1.4.157 (Philippe, 19/12)
+        self.b_comparer_moteurs.setToolTip(_("Le plan choisi fabriqué par Muse Video 2 et par Grok, côte à côte ; vous gardez le "
+                                             "meilleur (prix des deux demandé avant)"))
+        self.b_comparer_moteurs.clicked.connect(lambda: self.comparer_moteurs())
+        hb.addWidget(self.b_comparer_moteurs)
         hb.addStretch(1)
         # 1.4.34 : ce qui vaut pour toute la séquence, à droite
         self.b_continuite = QPushButton(_("Continuité…"))
@@ -2248,6 +2258,54 @@ class DialogueAssistant(QDialog):
         v.addLayout(hc)
         return w
 
+    def _remplir_moteurs(self, conseil=None):
+        from . import generateurs_video as GV
+        from PySide6.QtGui import QStandardItemModel
+        dispo = GV.disponibles(self.params)
+        for niv in ("complexe", "simple", "autre"):
+            ms = sorted((m for m in dispo if GV.niveau(m) == niv), key=lambda m: m["nom"].lower())
+            if not ms:
+                continue
+            self.moteur.addItem("— " + GV.NIVEAUX[niv] + " —", None)
+            modele_ = self.moteur.model()
+            if isinstance(modele_, QStandardItemModel):
+                modele_.item(self.moteur.count() - 1).setEnabled(False)
+            for m in ms:
+                self.moteur.addItem("   " + m["nom"] + ("  ★ " + _("conseillé") if m["id"] == conseil else ""), m["id"])
+
+    def _maj_conseil_moteur(self):
+        """La ligne sous la liste : « Scène complexe (4 personnes…) : Muse Video 2 conseillé — le prendre »."""
+        from . import generateurs_video as GV
+        lb = getattr(self, "l_conseil_moteur", None)
+        seq = getattr(self, "seq", None)
+        if lb is None or not seq or not seq.get("plans"):
+            return
+        niv, raison, voulu = self.conseiller_moteur()
+        m = GV.modele(voulu, self.params) if voulu != "locale" else None
+        if not m:
+            lb.setText("")
+            return
+        actuel = self.moteur.currentData()
+        texte = _("Scène complexe ({r}) : « {m} » conseillé.", r=raison, m=m["nom"]) if niv == "complexe" else \
+            _("Scène simple ou moyenne ({r}) : « {m} » conseillé.", r=raison, m=m["nom"])
+        if actuel != voulu:
+            texte += f" <a href='prendre'>{_('Le prendre')}</a>"
+        lb.setText(texte)
+
+    def prendre_moteur_conseille(self):
+        _niv, _r, voulu = self.conseiller_moteur()
+        k = self.moteur.findData(voulu)
+        if k >= 0:
+            self.moteur.setCurrentIndex(k)
+        self._maj_conseil_moteur()
+
+    def conseiller_moteur(self):
+        """1.4.157 : d'après la création (personnes, durée, voix) : scène complexe → Muse Video 2, sinon Grok ; dit pourquoi."""
+        seq = getattr(self, "seq", None)
+        niv, raison = A.complexite(seq)
+        voulu = A.moteur_conseille(self.params, seq)
+        return niv, raison, voulu
+
     # ------------------------------------------------------------------ navigation
     def _moteur_choisi(self, _i=None):
         """1.4.47 (Philippe, 04/12 21h38 : Grok choisi dans la liste, mais le plan 1 est parti chez Kling, le moteur gardé par
@@ -2255,10 +2313,16 @@ class DialogueAssistant(QDialog):
         if getattr(self, "_sync_moteur", False):
             return
         m = self.moteur.currentData()
+        if m is None and self.moteur.currentIndex() >= 0:      # 1.4.157 : un titre de famille n'est pas un moteur
+            k = self.moteur.currentIndex() + 1
+            if k < self.moteur.count():
+                self.moteur.setCurrentIndex(k)
+            return
         if m and getattr(self, "seq", None) is not None:
             self.seq["moteur"] = m
             self.seq["moteur_choisi"] = True
             self.params["assistant_dernier_moteur"] = m              # 1.4.51 : la prochaine création repart de lui
+        self._maj_conseil_moteur()
         self._maj_prix()
         self._maj_credits()
 
@@ -2271,6 +2335,7 @@ class DialogueAssistant(QDialog):
                 self.compositeur.setCurrentIndex(k)
                 self.compositeur.blockSignals(False)
         seq = getattr(self, "seq", None) or {}
+        self._maj_conseil_moteur()
         m = seq.get("moteur")
         if not m or not hasattr(self, "moteur") or (m == "locale" and not seq.get("moteur_choisi")):
             return                                       # une création neuve (« locale » par défaut) garde le conseil
@@ -3467,13 +3532,14 @@ class DialogueAssistant(QDialog):
             self.etat.setText(_("Le plan {n} n'est pas fabriqué.", n=i + 1))
             return
         duree = float((moteur.sonder(src) or {}).get("duree") or 0)
-        prix = GV.prix_retouche(duree)
+        muse = PAP.par_muse(self.seq, self.params)              # 1.4.157 : Muse Video 2 retouche avec les fiches
+        prix = GV.prix_muse_retouche(duree) if muse else GV.prix_retouche(duree)
         essai = getattr(self, "_test_retouche", None)
         if essai is not None:
             texte = essai
         else:
             dl = QDialog(self)
-            dl.setWindowTitle(_("Retoucher le plan {n} (Grok)", n=i + 1))
+            dl.setWindowTitle(_("Retoucher le plan {n} (Muse Video 2)", n=i + 1) if muse else _("Retoucher le plan {n} (Grok)", n=i + 1))
             dl.resize(700, 380)
             v = QVBoxLayout(dl)
             if defaut:
@@ -3487,7 +3553,9 @@ class DialogueAssistant(QDialog):
             t = QPlainTextEdit()
             t.setPlaceholderText(_("Le fauteuil de bureau est en cuir brun, dossier haut, du début à la fin."))
             v.addWidget(t, 1)
-            v.addWidget(QLabel(_("Plan de {d} s : environ {p} (votre clef xAI, prix relevé : 0,05 $ la seconde).",
+            v.addWidget(QLabel(_("Plan de {d} s : environ {p} (votre clef fal.ai, 0,08 $ la seconde envoyée et rendue).",
+                                 d=f"{duree:.1f}".replace(".", ","), p=A.argent(prix)) if muse else
+                               _("Plan de {d} s : environ {p} (votre clef xAI, prix relevé : 0,05 $ la seconde).",
                                  d=f"{duree:.1f}".replace(".", ","), p=A.argent(prix))))
             h = QHBoxLayout()
             h.addStretch(1)
@@ -3506,8 +3574,12 @@ class DialogueAssistant(QDialog):
             return
         params, sortie = self.params, os.path.join(Q.dossier(self.seq), f"plan{i + 1:02d}_retouche_{int(time.time())}.mp4")
 
+        refs = Q.references_du_plan(self.seq, pl) if muse else None
+
         def travail(tache):
             en = Q._anglais(texte, True)
+            if muse:
+                return GV.retoucher_muse(params, src, en, sortie, tache.avancer, tache.arret_demande, refs)
             return GV.retoucher_xai(params, src, en, sortie, tache.avancer, tache.arret_demande)
 
         def fin(r, _e):
@@ -3536,13 +3608,18 @@ class DialogueAssistant(QDialog):
         i = e["plan"]
         if e["quoi"] != "fabriquer" or i < 1:
             return
-        prix = PAP.prix_prolonger(self.seq, i)
+        prix = PAP.prix_prolonger(self.seq, i, self.params)
         ok = getattr(self, "_test_oui", None)
         if ok is None:
-            ok = QMessageBox.question(self, _("Prolonger le plan {n}", n=i), _(
-                "Le plan {n} sera la suite de la vidéo du plan {m}, imaginée par Grok à partir de sa fin : le geste continue, sans "
-                "saut au raccord. Ce modèle ne reçoit ni image de départ ni images jointes : les visages tiennent par la vidéo "
-                "d'avant. Environ {p} (votre clef xAI). Prolonger ?", n=i + 1, m=i, p=A.argent(prix))) == QMessageBox.Yes
+            if PAP.par_muse(self.seq, self.params):           # 1.4.157
+                q = _("Le plan {n} sera la suite de la vidéo du plan {m}, imaginée par Muse Video 2 à partir de sa fin, avec les fiches "
+                      "des personnes et la voix de celle qui parle : le geste continue, sans saut au raccord. Environ {p} (votre clef "
+                      "fal.ai ; les secondes envoyées sont aussi comptées). Prolonger ?", n=i + 1, m=i, p=A.argent(prix))
+            else:
+                q = _("Le plan {n} sera la suite de la vidéo du plan {m}, imaginée par Grok à partir de sa fin : le geste continue, "
+                      "sans saut au raccord. Ce modèle ne reçoit ni image de départ ni images jointes : les visages tiennent par la "
+                      "vidéo d'avant. Environ {p} (votre clef xAI). Prolonger ?", n=i + 1, m=i, p=A.argent(prix))
+            ok = QMessageBox.question(self, _("Prolonger le plan {n}", n=i), q) == QMessageBox.Yes
         if not ok:
             return
         seq, params = copy.deepcopy(self.seq), self.params
@@ -3631,6 +3708,78 @@ class DialogueAssistant(QDialog):
         if getattr(self, "_test_oui", None) is not None:
             return bool(self._test_oui)
         return QMessageBox.question(self, titre, t + _("Continuer ?")) == QMessageBox.Yes
+
+    def moteurs_a_comparer(self):
+        """Muse Video 2 Référence et Grok Référence, si leurs clefs sont là (sinon Muse et le moteur de la création)."""
+        from . import generateurs_video as GV, registre_ia as REG
+        dispo = {m["id"] for m in GV.disponibles(self.params)}
+        out = [x for x in (REG.modele("video_reference_muse", self.params), REG.modele("video_reference_grok", self.params))
+               if x in dispo]
+        actuel = self.seq.get("moteur") or self.moteur.currentData()
+        if len(out) < 2 and actuel in dispo and actuel not in out:
+            out.append(actuel)
+        return out[:2]
+
+    def comparer_moteurs(self, fabriquer=None):
+        """1.4.157 : le plan choisi par deux moteurs, côte à côte, puis on garde le meilleur."""
+        from . import generateurs_video as GV
+        if self._en_calcul():
+            return None
+        i = self.l_plans.currentRow()
+        if not (0 <= i < len(self.seq.get("plans") or [])):
+            self.etat.setText(_("Choisissez d'abord un plan dans la liste."))
+            return None
+        moteurs = self.moteurs_a_comparer()
+        if len(moteurs) < 2:
+            self.etat.setText(_("Il faut deux moteurs : une clef fal.ai (Muse Video 2) et une clef xAI (Grok), dans Préférences › IA."))
+            return None
+        prix = sum(A.prix_plan(self.seq, i, m, self.params) for m in moteurs)
+        noms = " / ".join((GV.modele(m, self.params) or {}).get("nom", m) for m in moteurs)
+        ok = getattr(self, "_test_oui", None)
+        if ok is None:
+            ok = QMessageBox.question(self, _("Comparer les moteurs"), _(
+                "Le plan {n} sera fabriqué deux fois ({m}), puis montré côte à côte ; vous gardez le meilleur, l'autre reste dans "
+                "« Prise ». Environ {p} au total. Continuer ?", n=i + 1, m=noms, p=A.argent(prix))) == QMessageBox.Yes
+        if not ok:
+            return None
+        seq, params = copy.deepcopy(self.seq), self.params
+
+        def fin(r, _e):
+            if not r:
+                return
+            self.seq["plans"][i]["comparaison"] = r
+            for m in moteurs:
+                A.depenser(self.seq, _("Plan {n} comparé ({m})", n=i + 1, m=(GV.modele(m, self.params) or {}).get("nom", m)),
+                           A.prix_plan(self.seq, i, m, self.params))
+            Q.enregistrer(self.seq)
+            self.apercu.charger(r["comparaison"], video=True)
+            self.apercu.show()
+            self._choisir_comparaison(i, moteurs)
+        return self._lancer(lambda t: Q.comparer_moteurs(seq, i, params, moteurs, t.avancer, t.arret_demande, fabriquer),
+                            _("Comparaison des moteurs, plan {n}", n=i + 1), fin)
+
+    def _choisir_comparaison(self, i, moteurs):
+        from . import generateurs_video as GV
+        noms = [(GV.modele(m, self.params) or {}).get("nom", m) for m in moteurs]
+        choix = getattr(self, "_test_choix", None)
+        if choix is None:
+            mb = QMessageBox(self)
+            mb.setWindowTitle(_("Garder quelle version ?"))
+            mb.setText(_("Plan {n} : à gauche {a}, à droite {b}. Regardez la vidéo côte à côte dans l'aperçu, puis gardez la "
+                         "meilleure.", n=i + 1, a=noms[0], b=noms[1]))
+            bg = mb.addButton(_("Garder la gauche"), QMessageBox.AcceptRole)
+            bd = mb.addButton(_("Garder la droite"), QMessageBox.AcceptRole)
+            mb.addButton(_("Plus tard"), QMessageBox.RejectRole)
+            mb.exec()
+            choix = 0 if mb.clickedButton() is bg else 1 if mb.clickedButton() is bd else None
+        if choix is None:
+            self.etat.setText(_("Les deux versions restent dans « Prise » ; la comparaison est dans le dossier de la création."))
+            return
+        f = Q.garder_comparaison(self.seq, i, moteurs[choix])
+        Q.enregistrer(self.seq)
+        self.apercu.charger(f, video=True)
+        self._maj()
+        self.etat.setText(_("✓ Plan {n} : version {m} gardée ; l'autre reste dans « Prise ».", n=i + 1, m=noms[choix]))
 
     def _refaire_pas(self, i):
         pl = self.seq["plans"][i]

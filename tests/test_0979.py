@@ -145,7 +145,7 @@ class TestFenetre(unittest.TestCase):
             dl.suivant()
             self.assertEqual(dl.pages.currentIndex(), D.P_PLANS)
             self.assertEqual(dl.t_plans.rowCount(), 4)
-            self.assertEqual(dl.moteur.currentData(), "kling-o3-ref")
+            self.assertEqual(dl.moteur.currentData(), "muse-2-ref")       # 1.4.157 : 3 personnes, clef fal → Muse Video 2
             dl.suivant()
             self.assertTrue(attendre(lambda: dl.pages.currentIndex() == D.P_IMAGES and not dl._en_calcul()))
             self.assertTrue(all(p.get("planche") for p in dl.seq["personnages"]))

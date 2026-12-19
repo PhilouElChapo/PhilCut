@@ -1267,6 +1267,10 @@ def fabriquer_plan(seq, i, params, moteur_video, progression=None, arret=lambda:
             refs = references_pour_grok(seq, i, refs, bool(image))
             instants = [(x.get("image"), x.get("t", 0)) for x in (pl.get("instants") or [])]
         plus = {"instants": instants} if instants else {}
+        if (GV.modele(moteur_video, params) or {}).get("muse"):       # 1.4.157 : la voix gardée de la personne qui parle
+            texte, voix_ = parole_muse(seq, pl, texte)
+            if voix_:
+                plus["voix"] = voix_
         GV.generer(params, moteur_video, texte, sortie, int(pl.get("duree") or DUREE_PLAN), seq.get("format", "16:9"), image,
                    progression, arret, son=seq.get("voix") == "moteur" or son_grok,
                    references=refs, image_fin=fin, **plus)
@@ -1296,6 +1300,80 @@ def parole_grok(seq, pl, texte, moteur_video, params=None):
     phrase = dit["texte"].replace('"', "'")
     return (texte.rstrip() + f' Script: {qui} speaks to the camera in French, natural conversational tone: "{phrase}" '
             "The lip movements are perfectly synchronized with the spoken words; natural blinking and micro-expressions."), True
+
+
+def comparer_moteurs(seq, i, params, moteurs, progression=None, arret=lambda: False, fabriquer=None):
+    """1.4.157 (Philippe, 19/12 : comparer Grok et Muse sur la scène la plus dure) : le plan i fabriqué par chaque moteur, puis
+    une vidéo côte à côte (à gauche le premier, à droite le second, nom écrit dessus). Le plan n'est pas changé :
+    `garder_comparaison` met la version choisie. Renvoie {"fichiers": {moteur: chemin}, "comparaison": chemin}."""
+    import copy as _copy
+    from . import generateurs_video as GV, moteur
+    av = progression or (lambda f, t="": None)
+    fab = fabriquer or fabriquer_plan
+    pl = seq["plans"][i]
+    fichiers = {}
+    for k, mv in enumerate(moteurs):
+        if arret():
+            raise InterruptedError()
+        nom = (GV.modele(mv, params) or {}).get("nom", mv)
+        av(k / (len(moteurs) + 0.3), _("Plan {n} par {m}…", n=i + 1, m=nom))
+        s2 = _copy.deepcopy(seq)
+        s2["plans"][i]["fichier"] = ""
+        fichiers[mv] = fab(s2, i, params, mv, lambda f, *_a, k=k: av((k + float(f)) / (len(moteurs) + 0.3), ""), arret)
+    av(0.95, _("Côte à côte…"))
+    cote = os.path.join(dossier(seq), f"plan{i + 1:02d}_comparaison_moteurs_{int(time.time())}.mp4")
+    entrees, filtres = [], []
+    for k, mv in enumerate(moteurs):
+        entrees += ["-i", fichiers[mv]]
+        nom = ((GV.modele(mv, params) or {}).get("nom", mv)).split(" (")[0].split(" :")[0][:28].replace(":", " ").replace("'", " ")
+        police = _police_titre()
+        txt = (f",drawtext=fontfile='{police}':text='{nom}':x=16:y=16:fontsize=26:fontcolor=white:box=1:boxcolor=black@0.55:"
+               f"boxborderw=8") if police else ""
+        filtres.append(f"[{k}:v]fps=24,scale=-2:540,setsar=1{txt}[v{k}]")
+    filtres.append("".join(f"[v{k}]" for k in range(len(moteurs))) + f"hstack=inputs={len(moteurs)}:shortest=1[v]")
+    args = ["-y", "-v", "error"] + entrees + ["-filter_complex", ";".join(filtres), "-map", "[v]"]
+    if (moteur.sonder(fichiers[moteurs[-1]]) or {}).get("audio"):
+        args += ["-map", f"{len(moteurs) - 1}:a:0", "-c:a", "aac"]
+    moteur.lancer(args + ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", cote])
+    pl["comparaison"] = {"fichiers": fichiers, "comparaison": cote, "quand": time.time()}
+    av(1.0, "")
+    return pl["comparaison"]
+
+
+def _police_titre():
+    from .titres import dossier_polices
+    f = os.path.join(dossier_polices(), "Poppins-SemiBold.ttf")
+    if not os.path.exists(f):
+        f = next((os.path.join(dossier_polices(), n) for n in sorted(os.listdir(dossier_polices())) if n.endswith(".ttf")), "")
+    return f.replace("\\", "/").replace(":", "\\:") if f else ""
+
+
+def garder_comparaison(seq, i, moteur_video):
+    """La version de ce moteur devient la vidéo du plan ; l'autre (et l'ancienne) restent dans les prises."""
+    pl = seq["plans"][i]
+    c = pl.get("comparaison") or {}
+    f = (c.get("fichiers") or {}).get(moteur_video)
+    if not (f and os.path.exists(f)):
+        raise ValueError(_("Cette version n'est plus là."))
+    autres = [x for x in (c.get("fichiers") or {}).values() if x != f and os.path.exists(x)]
+    if pl.get("fichier") and os.path.exists(pl["fichier"]) and pl["fichier"] != f:
+        autres.append(pl["fichier"])
+    pl["prises"] = [x for x in list(dict.fromkeys((pl.get("prises") or []) + autres)) if os.path.exists(x) and x != f]
+    pl.update(fichier=f, verdict=None, moteur_garde=moteur_video)
+    return f
+
+
+def parole_muse(seq, pl, texte):
+    """1.4.157 (Muse Video 2) : la phrase de « Elle dit… » va dans la consigne, mot pour mot, avec la voix gardée de la personne
+    (bibliothèque, accord donné) envoyée en référence : Muse fait la voix et les lèvres ensemble. (consigne, [(nom, voix)])"""
+    dit = pl.get("dit") or {}
+    if not dit.get("texte"):
+        return texte, []
+    qui = dit.get("qui") or "The person"
+    phrase = dit["texte"].replace('"', "'")
+    ch = (dit.get("voix") or {}).get("chemin")
+    voix = [(qui, ch)] if ch and os.path.exists(ch) else []
+    return (texte.rstrip() + f' {qui} says, in French, facing the camera, lips clearly visible: "{phrase}"'), voix
 
 
 # ------------------------------------------------------------------ 0.9.90 : séquences continues

@@ -82,17 +82,34 @@ MODELES = [
     {"id": "grok-15-ref", "fournisseur": "xai", "nom": "Grok Imagine 1.5 Référence : jusqu'à 14 images (xAI)",
      "modele": REG.modele("video_grok"), "role": "video_grok", "references": True, "ref_images": True, "image_fin": True, "max_images": 14,
      "duree_entiere": True, "resolution": "720p", "prix_s": 0.14, "prix_image": 0.01, "durees": list(range(1, 16)),
-     "son_param": "generate_audio",
+     "son_param": "generate_audio", "niveau": "simple",
      "note": _("nouveau : gros plans, fiches, objets et lieu ensemble (14 images), départ et fin imposés, jusqu'à 15 s, 720p ; pas "
                "encore essayé avec une vraie clef")},
     {"id": "grok-15", "fournisseur": "xai", "nom": "Grok Imagine 1.5 (xAI)", "modele": REG.modele("video_grok"),
      "role": "video_grok",
      "duree_entiere": True, "resolution": "720p", "prix_s": 0.14, "prix_image": 0.01, "durees": list(range(1, 16)),
-     "son_param": "generate_audio", "note": _("texte ou image de départ, jusqu'à 15 s, 720p")},
+     "son_param": "generate_audio", "niveau": "simple", "note": _("texte ou image de départ, jusqu'à 15 s, 720p")},
     {"id": "grok-15-lite", "fournisseur": "xai", "nom": "Grok Imagine 1.5 Lite (xAI, brouillon)", "modele": REG.modele("video_grok_lite"),
      "role": "video_grok_lite",
      "duree_entiere": True, "resolution": "720p", "prix_s": 0.03, "prix_image": 0.01, "durees": list(range(1, 16)),
      "son_param": "generate_audio", "note": _("le moins cher, pour essayer une idée : texte ou image de départ, sans références")},
+    # 1.4.157 (Philippe, 19/12 : « pour vidéo complexe comme le tarmac il faut ce modèle ») : Muse Video 2 (Meta, 16/12/2026) par
+    # fal.ai. Pages de fal relevées le 19/12/2026 : 4 à 30 s entières, 720p, 24 i/s, son toujours fabriqué, 0,08 $ la seconde ;
+    # formats 16:9, 9:16, 1:1, 4:3, 3:4, 21:9 ; « reference-to-video » : 20 images (« reference_image_urls », citées @Image1…,
+    # personnes, objets, lieux, première image) et 5 voix ou musiques (« reference_audio_urls », @Audio1…) ; « continue-video »
+    # (suite d'une vidéo, facturée aussi sur les secondes envoyées) ; « video-to-video » (retouche). Pas encore essayé avec une
+    # vraie clef.
+    {"id": "muse-2-ref", "fournisseur": "fal", "nom": "Muse Video 2 Référence : scènes complexes, 20 images, 30 s (fal)",
+     "modele": "meta/muse-video-2/reference-to-video", "references": True, "ref_images": True, "muse": True,
+     "max_images": 20, "max_voix": 5, "duree_entiere": True, "resolution": "720p", "prix_s": 0.08, "durees": list(range(4, 31)),
+     "formats": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], "max_prompt": 6000, "niveau": "complexe",
+     "note": _("nouveau : plusieurs personnes fidèles à leur fiche (20 images), le lieu, l'objet et la voix de la fiche dans un "
+               "seul plan jusqu'à 30 s, son compris ; 720p ; pas encore essayé avec une vraie clef")},
+    {"id": "muse-2", "fournisseur": "fal", "nom": "Muse Video 2 (fal)", "modele": "meta/muse-video-2/text-to-video",
+     "modele_image": "meta/muse-video-2/image-to-video", "param_image": "image_url", "muse": True, "duree_entiere": True,
+     "resolution": "720p", "prix_s": 0.08, "durees": list(range(4, 31)), "max_prompt": 6000, "niveau": "complexe",
+     "formats": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
+     "note": _("texte ou image de départ, jusqu'à 30 s, son compris, 720p")},
     {"id": "seedance-2", "fournisseur": "fal", "nom": "Seedance 2.0 (fal)", "modele": "bytedance/seedance-2.0/text-to-video",
      "modele_image": "bytedance/seedance-2.0/image-to-video", "prix_s": 0.30, "durees": list(range(4, 16)),
      "son_param": "generate_audio", "note": _("plans jusqu'à 15 s")},
@@ -111,6 +128,17 @@ MODELES = [
      "modele": "minimax/hailuo-2.3/standard/text-to-video", "modele_image": "minimax/hailuo-2.3/standard/image-to-video",
      "prix_s": 0.05, "durees": [6, 10], "note": _("mouvements vifs ; prix indicatif")},
 ]
+
+
+NIVEAUX = {"complexe": _("Scène complexe (plusieurs personnes, lieu, objets, longue) : Muse Video 2"),
+           "simple": _("Scène simple ou moyenne : Grok"),
+           "autre": _("Autres moteurs")}
+
+
+def niveau(m):
+    """1.4.157 (Philippe, 19/12 : « vidéo complexe comme le tarmac : Muse Video ; moyenne, simple : Grok ; autres types : les
+    autres ») : la famille d'un moteur dans les listes."""
+    return (m or {}).get("niveau") or "autre"
 
 
 class ErreurGenerateur(Exception):
@@ -218,7 +246,7 @@ def progression_souple(progression):
 
 
 def generer(params, ident, consigne, sortie, duree=5, format_="16:9", image=None, progression=None, arret=lambda: False, son=False,
-            references=None, image_fin=None, multi=None, instants=None):
+            references=None, image_fin=None, multi=None, instants=None, voix=None):
     """son : le moteur fabrique aussi le son et fait parler (un seul réglage, « Répliques » de la Séquence IA) ; sinon, chez
     les moteurs qui le permettent, aucun son n'est fabriqué (PhilCut pose le sien ; Omni en fabrique toujours un, coupé au
     montage).
@@ -250,7 +278,7 @@ def generer(params, ident, consigne, sortie, duree=5, format_="16:9", image=None
         return generer_higgsfield(k, m, consigne, sortie, duree, image, progression, arret, format_=format_, son=son)
     if m.get("references"):
         return generer_reference(k, m, consigne, sortie, duree, format_, image, image_fin, references, progression, arret, son,
-                                 multi if m.get("multi") else None)
+                                 multi if m.get("multi") else None, voix=voix)
     return generer_fal(k, m, consigne, sortie, duree, format_, image, progression, arret, son)
 
 
@@ -376,11 +404,14 @@ def assez_grande(chemin, mini=MINI_FAL):
 
 
 def generer_reference(cle, m, consigne, sortie, duree=5, format_="16:9", image=None, image_fin=None, references=None,
-                      progression=None, arret=lambda: False, son=False, multi=None):
+                      progression=None, arret=lambda: False, son=False, multi=None, voix=None):
     """Moteur « Référence » : images envoyées sur le stockage fal, puis la demande ; la planche du personnage sert d'image de
     face, ses autres images d'appui."""
     av = progression or (lambda f: None)
     av(0.01)
+    if m.get("muse"):                     # 1.4.157 : Muse Video 2 : 20 images citées @Image1…, la première image en est une
+        return attendre_fal(cle, m["modele"], corps_muse(cle, m, consigne, duree, format_, image, references, voix), sortie,
+                            progression, arret, attente=600.0)
     if m.get("ref_images"):               # 1.4.33 : Kling 4.0 Flash : des images citées @Image1…, pas des éléments
         avec_depart = bool(image and os.path.exists(image))
         place = int(m.get("max_images", 10)) - (1 if avec_depart else 0)
@@ -413,6 +444,168 @@ def generer_reference(cle, m, consigne, sortie, duree=5, format_="16:9", image=N
     fin = televerser(cle, assez_grande(image_fin)) if image_fin and os.path.exists(image_fin) else None
     corps = corps_reference(consigne, duree, format_, depart, fin, elements, m, son, multi)
     return attendre_fal(cle, m["modele"], corps, sortie, progression, arret)
+
+
+# ------------------------------------------------------------------ 1.4.157 : Muse Video 2 (Meta, par fal.ai)
+FORMATS_MUSE = ("16:9", "9:16", "1:1", "4:3", "3:4", "21:9")
+TAILLES_MUSE = {"16:9": (1280, 720), "9:16": (720, 1280), "1:1": (720, 720), "4:3": (960, 720), "3:4": (720, 960),
+                "21:9": (1680, 720)}
+MUSE_PROLONGER = "meta/muse-video-2/continue-video"
+MUSE_RETOUCHE = "meta/muse-video-2/video-to-video"
+PRIX_MUSE_S = 0.08
+
+
+def format_muse(m, format_):
+    if m.get("muse") and format_ in FORMATS_MUSE:
+        return format_
+    return "9:16" if format_ == "9:16" else "16:9"
+
+
+def choisir_images_muse(references, place):
+    """Les images à envoyer à Muse, dans l'ordre d'utilité : la fiche de chacun d'abord, puis ses gros plans et autres
+    vues tant qu'il reste de la place ; [(nom, chemin, "fiche" | "appui")], les images d'une personne ensemble."""
+    refs = [(nom, [i for i in images if i and os.path.exists(i)]) for nom, images in (references or [])]
+    refs = [(nom, list(dict.fromkeys(images))) for nom, images in refs if images]
+    choisies = [(nom, images[0], "fiche") for nom, images in refs][:place]
+    rang = 1
+    while len(choisies) < place:
+        ajout = False
+        for nom, images in refs:
+            if len(choisies) >= place:
+                break
+            if rang < len(images) and nom in {c[0] for c in choisies}:
+                choisies.append((nom, images[rang], "appui"))
+                ajout = True
+        if not ajout:
+            break
+        rang += 1
+    ordre = [n for n, _i in refs]
+    return sorted(choisies, key=lambda c: (ordre.index(c[0]), c[2] != "fiche"))
+
+
+def texte_muse(consigne, images, depart=False, voix=(), m=None):
+    """La consigne de Muse : d'abord qui est sur quelle image (@Image1…) et quelle voix est à qui (@Audio1…), puis le plan,
+    puis la règle de fidélité. images : [(nom, rôle)] dans l'ordre d'envoi (la première image, si elle est là, est @Image1)."""
+    m = m or {}
+    qui, k = [], 1
+    if depart:
+        qui.append("@Image1 is the first frame of the shot: start exactly from it")
+        k = 2
+    for n, (nom, role) in enumerate(images):
+        qui.append(f"@Image{k + n} is {'the reference sheet of' if role == 'fiche' else 'another view of'} {nom}")
+    for n, (nom, _ch) in enumerate(voix or []):
+        qui.append(f"@Audio{n + 1} is the voice of {nom}: when {nom} speaks, use exactly this voice")
+    avant = ("; ".join(qui) + ". ") if qui else ""
+    noms = list(dict.fromkeys(nom for nom, _r in images))
+    apres = (" Keep " + ", ".join(noms) + " exactly identical to the reference images: same face, hair, body and outfit, "
+             "in every second of the shot. The plain background of a reference sheet is not the place.") if noms else ""
+    return avant + raccourcir(consigne, m.get("max_prompt", 6000) - len(avant) - len(apres)) + apres
+
+
+def corps_muse(cle, m, consigne, duree, format_, image=None, references=None, voix=None, envoyer=None):
+    """La demande « reference-to-video » de Muse Video 2 : images de départ et de référence, voix (5 au plus, avec accord),
+    durée, format. envoyer : téléversement (fal.ai par défaut)."""
+    envoyer = envoyer or (lambda ch: televerser(cle, ch))
+    depart = bool(image and os.path.exists(image))
+    place = int(m.get("max_images", 20)) - (1 if depart else 0)
+    choisies = choisir_images_muse(references, place)
+    urls = ([envoyer(assez_grande(image))] if depart else []) + [envoyer(assez_grande(i)) for _n, i, _r in choisies]
+    voix = [(nom, ch) for nom, ch in (voix or []) if ch and os.path.exists(ch)][:int(m.get("max_voix", 5))]
+    corps = {"prompt": texte_muse(consigne, [(n, r) for n, _i, r in choisies], depart, voix, m),
+             "duration": int(duree_reelle(m, duree)), "aspect_ratio": format_muse(m, format_), "resolution": "720p"}
+    if urls:
+        corps["reference_image_urls"] = urls
+    if voix:
+        corps["reference_audio_urls"] = [envoyer(extrait_voix(ch)) for _n, ch in voix]
+    return corps
+
+
+def extrait_voix(chemin, maxi=25.0):
+    """La voix envoyée en référence : 25 s au plus (Muse n'en lit que 30), en WAV mono 24 kHz, à côté de l'original."""
+    from . import moteur
+    sortie = os.path.splitext(chemin)[0] + "_ref_muse.wav"
+    if not os.path.exists(sortie) or os.path.getmtime(sortie) < os.path.getmtime(chemin):
+        moteur.lancer(["-y", "-v", "error", "-i", chemin, "-t", f"{maxi:.1f}", "-ac", "1", "-ar", "24000", sortie])
+    return sortie
+
+
+def video_pour_muse(video, sortie, format_=None, garder_fin=30.0):
+    """La vidéo envoyée à Muse : 24 i/s exactement, taille exacte d'un format Muse, sans rotation, 4 s au moins (la dernière
+    image est tenue sinon), les 30 dernières secondes au plus. Renvoie (chemin, durée envoyée)."""
+    from . import moteur
+    info = moteur.sonder(video) or {}
+    d = float(info.get("duree") or 0)
+    v = info.get("video") or {}
+    L, H = int(v.get("largeur") or 1280), int(v.get("hauteur") or 720)
+    if format_ not in TAILLES_MUSE:
+        r = L / max(1, H)
+        format_ = min(TAILLES_MUSE, key=lambda f: abs(TAILLES_MUSE[f][0] / TAILLES_MUSE[f][1] - r))
+    lw, lh = TAILLES_MUSE[format_]
+    debut = max(0.0, d - garder_fin)
+    envoi = min(d, garder_fin)
+    tenir = max(0.0, 4.05 - envoi)
+    filtre = (f"fps=24,scale={lw}:{lh}:force_original_aspect_ratio=increase,crop={lw}:{lh},setsar=1"
+              + (f",tpad=stop_mode=clone:stop_duration={tenir:.2f}" if tenir > 0 else ""))
+    args = ["-y", "-v", "error"] + (["-ss", f"{debut:.3f}"] if debut > 0 else []) + ["-i", video, "-vf", filtre,
+            "-metadata:s:v:0", "rotate=0", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p"]
+    if info.get("audio"):
+        args += ["-af", f"apad=pad_dur={tenir:.2f}" if tenir > 0 else "anull", "-c:a", "aac", "-ar", "48000"]
+    moteur.lancer(args + [sortie])
+    return sortie, round(envoi + tenir, 2)
+
+
+def prix_muse_prolonger(duree_source, duree):
+    """Prolonger chez Muse : les secondes envoyées (30 au plus) et les secondes fabriquées."""
+    return round(PRIX_MUSE_S * (max(4.0, min(30.0, float(duree_source or 0))) + max(4, min(30, int(duree)))), 2)
+
+
+def prix_muse_retouche(duree):
+    d = max(4.0, min(30.0, float(duree or 0)))
+    return round(PRIX_MUSE_S * 2 * d, 2)
+
+
+def prolonger_muse(params, video, consigne, duree, sortie, progression=None, arret=lambda: False, references=None, voix=None,
+                   format_=None):
+    """La suite de la vidéo (4 à 30 s) par Muse Video 2, à partir de sa dernière image, avec les fiches et les voix au
+    besoin ; fal ne rend que la suite. Rend (suite, durée de l'originale)."""
+    from . import moteur
+    cle = clef(params, "fal")
+    if not cle:
+        raise ErreurGenerateur(_("Il faut une clef fal.ai : Edition › Préférences › IA."))
+    d0 = float((moteur.sonder(video) or {}).get("duree") or 0)
+    src, _envoi = video_pour_muse(video, os.path.join(os.path.dirname(os.path.abspath(sortie)), ".muse_" + os.path.basename(sortie)),
+                                  format_)
+    m = dict(modele("muse-2-ref", params) or {"max_images": 20, "max_voix": 5, "durees": list(range(4, 31))})
+    corps = corps_muse(cle, m, consigne, duree, format_ or "16:9", None, references, voix)
+    corps.pop("aspect_ratio", None)                  # la forme de la vidéo envoyée est gardée
+    corps["prompt"] = "Only what happens next, continuing @Video1 seamlessly from its last frame. " + corps["prompt"]
+    corps["video_url"] = televerser(cle, src)
+    attendre_fal(cle, MUSE_PROLONGER, corps, sortie, progression, arret, attente=600.0)
+    try:
+        os.remove(src)
+    except OSError:
+        pass
+    return sortie, d0
+
+
+def retoucher_muse(params, video, consigne, sortie, progression=None, arret=lambda: False, references=None):
+    """La vidéo retouchée par Muse Video 2 (« video-to-video ») : on dit ce qui change, le reste et le son sont gardés."""
+    cle = clef(params, "fal")
+    if not cle:
+        raise ErreurGenerateur(_("Il faut une clef fal.ai : Edition › Préférences › IA."))
+    src, _d = video_pour_muse(video, os.path.join(os.path.dirname(os.path.abspath(sortie)), ".muse_" + os.path.basename(sortie)))
+    urls = [televerser(cle, assez_grande(i)) for _n, i, _r in choisir_images_muse(references, 19)]
+    corps = {"prompt": ("Edit @Video1, do not continue it: " + positiver(consigne).rstrip(". ") + ". Keep everything else "
+                        "identical: faces, gestures, timing, camera, framing, setting, and keep the original audio of @Video1."),
+             "video_urls": [televerser(cle, src)], "resolution": "720p"}
+    if urls:
+        corps["reference_image_urls"] = urls
+    attendre_fal(cle, MUSE_RETOUCHE, corps, sortie, progression, arret, attente=600.0)
+    try:
+        os.remove(src)
+    except OSError:
+        pass
+    return sortie
 
 
 # ------------------------------------------------------------------ 1.4.38 : xAI (Grok Imagine) en direct
@@ -888,7 +1081,7 @@ def generer_fal(cle, m, consigne, sortie, duree=5, format_="16:9", image=None, p
     """File d'attente fal.ai : envoi, suivi de l'état, récupération de la vidéo (video.url)."""
     point = (m.get("modele_image") if image and m.get("modele_image") else m["modele"]).strip("/")
     corps = {"prompt": raccourcir(consigne, m.get("max_prompt", 2500)), "duration": str(int(duree_reelle(m, duree))),
-             "aspect_ratio": "9:16" if format_ == "9:16" else "16:9"}
+             "aspect_ratio": format_muse(m, format_)}
     if m.get("duree_entiere"):            # 1.4.33 : Kling 4.0 Flash attend un nombre, pas un texte
         corps["duration"] = int(duree_reelle(m, duree))
     if image and m.get("sans_format_image"):
@@ -1113,9 +1306,10 @@ _generer_sans_compte = generer
 
 
 def generer(params, ident, consigne, sortie, duree=5, format_="16:9", image=None, progression=None, arret=lambda: False,
-            son=False, references=None, image_fin=None, multi=None, instants=None):
+            son=False, references=None, image_fin=None, multi=None, instants=None, voix=None):
+    """voix (1.4.157, Muse Video 2) : [(nom de la personne, fichier de sa voix gardée)] : le moteur la fait parler avec."""
     r = _generer_sans_compte(params, ident, consigne, sortie, duree, format_, image, progression, arret, son=son,
-                             references=references, image_fin=image_fin, multi=multi, instants=instants)
+                             references=references, image_fin=image_fin, multi=multi, instants=instants, voix=voix)
     try:
         m = modele(ident, params)
         if m and m.get("fournisseur") in POUR_VIDEO:
