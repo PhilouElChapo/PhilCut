@@ -124,7 +124,7 @@ class Muse(unittest.TestCase):
         seq["plans"][0]["dit"] = {"texte": 'Bienvenue "à bord"', "qui": "Hôtesse", "voix": {"chemin": self.voix}}
         texte, voix = Q.parole_muse(seq, seq["plans"][0], "Shot.")
         self.assertIn("Bienvenue 'à bord'", texte)
-        self.assertEqual(voix, [("Hôtesse", self.voix)])
+        self.assertEqual(voix, [("Character A", self.voix)])      # 1.4.159 : le nom des images
 
         def fab(s, i, params, mv, progression=None, arret=None):
             f = os.path.join(self.d, f"{mv}.mp4")

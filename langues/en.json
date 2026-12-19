@@ -13268,5 +13268,11 @@
  "Muse chante le plan {i}": "Muse sings shot {i}",
  "Muse fait chanter un plan « Chant » de 30 s au plus où l'on chante, avec la voix séparée de la chanson et une clef fal.ai.": "Muse makes a « Vocals » shot of 30 s at most sing, where there is singing, with the separated voice of the song and a fal.ai key.",
  "Plan {n} : Muse chante sur la voix de la chanson…": "Shot {n}: Muse sings on the voice of the song…",
- "✓ Plan {i} : version Muse gardée ; l'ancienne reste dans les prises.": "✓ Shot {i}: Muse version kept; the old one stays in the takes."
+ "✓ Plan {i} : version Muse gardée ; l'ancienne reste dans les prises.": "✓ Shot {i}: Muse version kept; the old one stays in the takes.",
+ "Fiche de « {n} » au format Muse": "« {n} » sheet in Muse format",
+ "Fiches au format Muse": "Sheets in Muse format",
+ "Les refaire au format Muse (environ {p})": "Redo them in Muse format (about {p})",
+ "Refaire au format Muse (visage, corps de face, dos ; fond gris, lumière sans ombre) : {n}. Environ {p}. Les anciennes fiches restent à côté. Continuer ?": "Redo in Muse format (face, body from the front, back; grey background, shadowless light): {n}. About {p}. The old sheets are kept alongside. Continue?",
+ "{n} fiche(s) faite(s) avant Muse.": "{n} sheet(s) made before Muse.",
+ "✓ {n} fiche(s) refaite(s) au format Muse.": "✓ {n} sheet(s) redone in Muse format."
 }

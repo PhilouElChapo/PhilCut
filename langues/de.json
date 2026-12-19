@@ -13259,5 +13259,11 @@
  "Muse chante le plan {i}": "Muse singt Einstellung {i}",
  "Muse fait chanter un plan « Chant » de 30 s au plus où l'on chante, avec la voix séparée de la chanson et une clef fal.ai.": "Muse lässt eine « Gesang »-Einstellung von höchstens 30 s singen, in der gesungen wird, mit der getrennten Stimme des Songs und einem fal.ai-Schlüssel.",
  "Plan {n} : Muse chante sur la voix de la chanson…": "Einstellung {n}: Muse singt auf der Stimme des Songs…",
- "✓ Plan {i} : version Muse gardée ; l'ancienne reste dans les prises.": "✓ Einstellung {i}: Muse-Version behalten; die alte bleibt bei den Aufnahmen."
+ "✓ Plan {i} : version Muse gardée ; l'ancienne reste dans les prises.": "✓ Einstellung {i}: Muse-Version behalten; die alte bleibt bei den Aufnahmen.",
+ "Fiche de « {n} » au format Muse": "Karte von « {n} » im Muse-Format",
+ "Fiches au format Muse": "Karten im Muse-Format",
+ "Les refaire au format Muse (environ {p})": "Im Muse-Format neu erstellen (etwa {p})",
+ "Refaire au format Muse (visage, corps de face, dos ; fond gris, lumière sans ombre) : {n}. Environ {p}. Les anciennes fiches restent à côté. Continuer ?": "Im Muse-Format neu erstellen (Gesicht, Körper von vorn, Rücken; grauer Hintergrund, schattenloses Licht): {n}. Etwa {p}. Die alten Karten bleiben daneben erhalten. Fortfahren?",
+ "{n} fiche(s) faite(s) avant Muse.": "{n} Karte(n) vor Muse erstellt.",
+ "✓ {n} fiche(s) refaite(s) au format Muse.": "✓ {n} Karte(n) im Muse-Format neu erstellt."
 }

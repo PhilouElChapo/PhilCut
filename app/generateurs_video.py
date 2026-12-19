@@ -278,7 +278,7 @@ def generer(params, ident, consigne, sortie, duree=5, format_="16:9", image=None
         return generer_higgsfield(k, m, consigne, sortie, duree, image, progression, arret, format_=format_, son=son)
     if m.get("references"):
         return generer_reference(k, m, consigne, sortie, duree, format_, image, image_fin, references, progression, arret, son,
-                                 multi if m.get("multi") else None, voix=voix)
+                                 multi if m.get("multi") else None, voix=voix, instants=instants)
     return generer_fal(k, m, consigne, sortie, duree, format_, image, progression, arret, son)
 
 
@@ -404,14 +404,17 @@ def assez_grande(chemin, mini=MINI_FAL):
 
 
 def generer_reference(cle, m, consigne, sortie, duree=5, format_="16:9", image=None, image_fin=None, references=None,
-                      progression=None, arret=lambda: False, son=False, multi=None, voix=None):
+                      progression=None, arret=lambda: False, son=False, multi=None, voix=None, instants=None):
     """Moteur « Référence » : images envoyées sur le stockage fal, puis la demande ; la planche du personnage sert d'image de
     face, ses autres images d'appui."""
     av = progression or (lambda f: None)
     av(0.01)
     if m.get("muse"):                     # 1.4.157 : Muse Video 2 : 20 images citées @Image1…, la première image en est une
-        return attendre_fal(cle, m["modele"], corps_muse(cle, m, consigne, duree, format_, image, references, voix), sortie,
-                            progression, arret, attente=600.0)
+        # 1.4.159 (Philippe, 19/12, d'après Okihiro : « la disposition casse sans images intermédiaires ») : les moments
+        # épinglés et l'image d'arrivée du plan partent aussi, comme étapes
+        etapes = etapes_muse(duree, image_fin, instants)
+        return attendre_fal(cle, m["modele"], corps_muse(cle, m, consigne, duree, format_, image, references, voix,
+                                                         etapes=etapes), sortie, progression, arret, attente=600.0)
     if m.get("ref_images"):               # 1.4.33 : Kling 4.0 Flash : des images citées @Image1…, pas des éléments
         avec_depart = bool(image and os.path.exists(image))
         place = int(m.get("max_images", 10)) - (1 if avec_depart else 0)
@@ -483,6 +486,37 @@ def choisir_images_muse(references, place):
     return sorted(choisies, key=lambda c: (ordre.index(c[0]), c[2] != "fiche"))
 
 
+MUSE_MAX_PX = 2560          # 1.4.159 (KAAMOS : des images de 5504 px refusées, 2560 px passent toujours)
+
+
+def reduire_muse(chemin, maxi=MUSE_MAX_PX):
+    """L'image envoyée à Muse : la même, réduite à 2560 px de côté au plus (copie à côté, refaite si l'original change)."""
+    try:
+        from PIL import Image
+        with Image.open(chemin) as im:
+            if max(im.size) <= maxi:
+                return chemin
+            sortie = os.path.splitext(chemin)[0] + f"_muse{maxi}.jpg"
+            if not os.path.exists(sortie) or os.path.getmtime(sortie) < os.path.getmtime(chemin):
+                r = maxi / max(im.size)
+                im.convert("RGB").resize((max(1, round(im.width * r)), max(1, round(im.height * r))), Image.LANCZOS) \
+                    .save(sortie, quality=93)
+            return sortie
+    except Exception:                                # noqa: BLE001 : image illisible : on l'envoie telle quelle
+        return chemin
+
+
+def etapes_muse(duree, image_fin=None, instants=None):
+    """Les images intermédiaires d'un plan pour Muse : [(chemin, texte)] — moments épinglés (à t s), puis l'arrivée."""
+    out = []
+    for ch, t in (instants or [])[:3]:
+        if ch and os.path.exists(ch) and 0 < float(t or 0) < float(duree):
+            out.append((ch, f"the exact moment at {float(t):.1f} s of this shot: pass through this frame at {float(t):.1f} s"))
+    if image_fin and os.path.exists(image_fin):
+        out.append((image_fin, "how this shot ends: the last second reaches this frame, same places and same poses"))
+    return out
+
+
 def texte_muse(consigne, images, depart=False, voix=(), m=None):
     """La consigne de Muse : d'abord qui est sur quelle image (@Image1…) et quelle voix est à qui (@Audio1…), puis le plan,
     puis la règle de fidélité. images : [(nom, rôle)] dans l'ordre d'envoi (la première image, si elle est là, est @Image1)."""
@@ -492,7 +526,12 @@ def texte_muse(consigne, images, depart=False, voix=(), m=None):
         qui.append("@Image1 is the first frame of the shot: start exactly from it")
         k = 2
     for n, (nom, role) in enumerate(images):
-        qui.append(f"@Image{k + n} is {'the reference sheet of' if role == 'fiche' else 'another view of'} {nom}")
+        if role == "etape":
+            qui.append(f"@Image{k + n} is {nom}")
+        elif nom == "The place":
+            qui.append(f"@Image{k + n} is the place: use it for materials, colours, light and layout")
+        else:
+            qui.append(f"@Image{k + n} is {'the reference sheet of' if role == 'fiche' else 'another view of'} {nom}")
     copier = []
     for n, v in enumerate(voix or []):
         nom, mime = v[0], (len(v) > 2 and v[2] in ("mimer", "chanter"))
@@ -506,20 +545,24 @@ def texte_muse(consigne, images, depart=False, voix=(), m=None):
         else:
             qui.append(f"@Audio{n + 1} is the voice of {nom}: when {nom} speaks, use exactly this voice")
     avant = ("; ".join(qui) + ". ") if qui else ""
-    noms = list(dict.fromkeys(nom for nom, _r in images))
-    apres = (" Keep " + ", ".join(noms) + " exactly identical to the reference images: same face, hair, body and outfit, "
-             "in every second of the shot. The plain background of a reference sheet is not the place.") if noms else ""
+    noms = list(dict.fromkeys(nom for nom, r in images if r != "etape" and nom != "The place"))
+    # 1.4.159 (Philippe, 19/12 : « éviter la négation, une IA ne comprend pas la négation ») : tout est dit en positif
+    apres = (" Keep " + ", ".join(noms) + " exactly as on the reference images in every second: the same face, the same hair, "
+             "the same body, the same outfit and the same accessories. From each reference sheet take only the person or the "
+             "object; the place comes from the shot itself.") if noms else ""
     fin = ("\n" + "\n".join(copier)) if copier else ""
     return avant + raccourcir(consigne, m.get("max_prompt", 6000) - len(avant) - len(apres) - len(fin)) + apres + fin
 
 
-def corps_muse(cle, m, consigne, duree, format_, image=None, references=None, voix=None, envoyer=None):
-    """La demande « reference-to-video » de Muse Video 2 : images de départ et de référence, voix (5 au plus, avec accord),
-    durée, format. envoyer : téléversement (fal.ai par défaut)."""
-    envoyer = envoyer or (lambda ch: televerser(cle, ch))
+def corps_muse(cle, m, consigne, duree, format_, image=None, references=None, voix=None, envoyer=None, etapes=None):
+    """La demande « reference-to-video » de Muse Video 2 : images de départ, étapes (images intermédiaires), références,
+    voix (5 au plus, avec accord), durée, format. envoyer : téléversement (fal.ai par défaut). Images à 2560 px au plus."""
+    envoi = envoyer or (lambda ch: televerser(cle, ch))
+    envoyer = lambda ch: envoi(reduire_muse(ch))
     depart = bool(image and os.path.exists(image))
-    place = int(m.get("max_images", 20)) - (1 if depart else 0)
-    choisies = choisir_images_muse(references, place)
+    etapes = [(ch, t) for ch, t in (etapes or []) if ch and os.path.exists(ch)]
+    place = int(m.get("max_images", 20)) - (1 if depart else 0) - len(etapes)
+    choisies = [(t, ch, "etape") for ch, t in etapes] + choisir_images_muse(references, place)
     urls = ([envoyer(assez_grande(image))] if depart else []) + [envoyer(assez_grande(i)) for _n, i, _r in choisies]
     voix = [tuple(v) for v in (voix or []) if v[1] and os.path.exists(v[1])][:int(m.get("max_voix", 5))]
     corps = {"prompt": texte_muse(consigne, [(n, r) for n, _i, r in choisies], depart, voix, m),

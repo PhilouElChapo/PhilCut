@@ -527,11 +527,15 @@ def fiche_membre(m, traduire=True):
     return f"{ROLES_EN.get(m['role'], m['role'])}: {_en(m.get('description', ''), traduire)}"
 
 
-def consigne(clip, i, traduire=True):
-    """Consigne anglaise du plan i (celle écrite à la main dans le tableau passe avant)."""
+def consigne(clip, i, traduire=True, muse=False):
+    """Consigne anglaise du plan i (celle écrite à la main dans le tableau passe avant). muse (1.4.159, Philippe, 19/12 :
+    « éviter la négation ») : les mêmes demandes dites par l'affirmative, et « film scene » pour que Muse n'ajoute pas sa
+    musique."""
     pl = clip["plans"][i]
     if pl.get("consigne"):
         return pl["consigne"]
+    if muse:
+        return consigne_muse(clip, i, traduire)
     humeur = "calm, intimate" if pl["energie"] < 0.35 else "explosive, high energy" if pl["energie"] > 0.7 else "building energy"
     qui = [m for m in clip["groupe"] if m["role"] in pl["qui"]]
     morceaux = [rendu_en(clip, traduire), pl.get("action_en") or _en(pl["action"], traduire), pl.get("camera", ""), humeur]
@@ -546,6 +550,41 @@ def consigne(clip, i, traduire=True):
     return ". ".join(x for x in morceaux if x)
 
 
+def consigne_muse(clip, i, traduire=True):
+    pl = clip["plans"][i]
+    humeur = "calm, intimate" if pl["energie"] < 0.35 else "explosive, high energy" if pl["energie"] > 0.7 else "building energy"
+    qui = [m for m in clip["groupe"] if m["role"] in pl["qui"]]
+    lignes = ["A film scene from a music video, " + rendu_en(clip, traduire) + "."]
+    if qui:
+        lignes.append("Band members in this shot: " + "; ".join(fiche_membre(m, traduire) for m in qui) + ".")
+    lignes.append("Action: " + (pl.get("action_en") or _en(pl["action"], traduire)).rstrip(".") + f", {humeur}.")
+    if pl.get("camera"):
+        lignes.append("Camera: " + pl["camera"].rstrip(".") + ".")
+    if pl.get("chant"):
+        lignes.append("One continuous take; the singer's face stays large, frontal and sharp, the microphone below the mouth.")
+    else:
+        lignes.append("The musicians play with their mouths closed, seen from the side or in silhouette; hands and instruments "
+                      "in soft backlight and haze.")
+    lignes.append("Fictional musicians; instruments, clothes and walls with plain surfaces. The same faces and outfits as the "
+                  "reference images in every second.")
+    return "\n".join(lignes)
+
+
+def moteur_plan(clip, i, params):
+    """1.4.159 (Philippe, 19/12 : « Muse pour les gros plans, un autre moteur pour les plans larges chargés, par exemple la
+    scène de groupe de la musique ») : avec Muse comme moteur du clip, un plan sans chant où 3 musiciens ou plus jouent part
+    chez Grok Référence (si la clef xAI est là) ; le reste chez Muse."""
+    from . import generateurs_video as GV, registre_ia as REG
+    m = clip.get("moteur") or ""
+    if not (GV.modele(m, params) or {}).get("muse"):
+        return m
+    pl = clip["plans"][i]
+    if chant_par_muse(clip, i, params) or len(pl.get("qui") or []) < 3:
+        return m
+    large = clip.get("moteur_large") or REG.modele("video_reference_grok", params)
+    return large if large and GV.modele(large, params) and GV.clef(params, GV.modele(large, params)["fournisseur"]) else m
+
+
 def a_fabriquer(clip):
     return [i for i, p in enumerate(clip["plans"]) if p.get("reprend") is None and not (p.get("fichier") and os.path.exists(p["fichier"]))]
 
@@ -554,10 +593,10 @@ def prix_detail(clip, params, avec_images=True):
     """(vidéo, lèvres, images, total) en $ pour les plans encore à fabriquer."""
     from . import generateurs_video as GV, levres as LV
     from .recettes_ia import PRIX_GEMINI
-    m = GV.modele(clip.get("moteur") or "", params)
     v = l = im = 0.0
     for i in a_fabriquer(clip):
         p = clip["plans"][i]
+        m = GV.modele(moteur_plan(clip, i, params), params)
         d = int(math.ceil(p["fin"] - p["debut"]))
         if m and m.get("muse") and chant_par_muse(clip, i, params):    # 1.4.158 : Muse chante, pas de lèvres après
             v += prix_muse(clip, i, params)
@@ -646,7 +685,10 @@ def fabriquer_plan(clip, i, params, avec_images=True, progression=None, arret=la
         av(1.0, _("Plan {n} prêt", n=i + 1))
         enregistrer(clip)
         return sortie
-    GV.generer(params, clip["moteur"], consigne(clip, i), sortie, int(math.ceil(d)), clip.get("format", "16:9"),
+    mv = moteur_plan(clip, i, params)
+    pl["moteur_utilise"] = mv
+    GV.generer(params, mv, consigne(clip, i, muse=bool((GV.modele(mv, params) or {}).get("muse"))), sortie, int(math.ceil(d)),
+               clip.get("format", "16:9"),
                pl.get("image") if avec_images else None, lambda f: av(0.1 + 0.7 * f, _("Plan {n} : vidéo", n=i + 1)), arret)
     pl["fichier"] = sortie
     ou = ou_levres(params, pl)
@@ -714,7 +756,7 @@ def plan_muse(clip, i, params, sortie, progression=None, arret=lambda: False):
     from . import registre_ia as REG
     ident = REG.modele("video_reference_muse", params)
     brut = sortie[:-4] + "_muse_brut.mp4"
-    GV.generer(params, ident, consigne(clip, i), brut, max(4, int(math.ceil(d))), clip.get("format", "16:9"),
+    GV.generer(params, ident, consigne(clip, i, muse=True), brut, max(4, int(math.ceil(d))), clip.get("format", "16:9"),
                pl.get("image") if pl.get("image") and os.path.exists(pl["image"]) else None, progression, arret,
                references=refs, voix=[(nom, voix, "chanter")])
     moteur.lancer(["-y", "-v", "error", "-i", brut, "-t", f"{d:.3f}", "-an", "-c:v", "libx264", "-preset", "veryfast",
@@ -949,7 +991,7 @@ def prix_plan(clip, i, params):
     """Prix de la vidéo (et des lèvres par le cloud) du plan i."""
     from . import generateurs_video as GV, levres as LV
     p = clip["plans"][i]
-    m = GV.modele(clip.get("moteur") or "", params)
+    m = GV.modele(moteur_plan(clip, i, params), params)
     d = int(math.ceil(p["fin"] - p["debut"]))
     v = GV.prix(m, d) if m else 0.0
     if (m or {}).get("muse") and chant_par_muse(clip, i, params):       # 1.4.158 : Muse chante, pas de lèvres après

@@ -300,6 +300,103 @@ def moteur_grok(seq, params=None):
     return (GV.modele(m, params) or {}).get("fournisseur") == "xai"
 
 
+def moteur_muse(seq, params=None, moteur_video=None):
+    """Le moteur vidéo (celui donné, sinon celui de la création) est-il Muse Video 2 ?"""
+    m = moteur_video or (seq or {}).get("moteur")
+    if not m or m in ("locale", "flow"):
+        return False
+    from . import generateurs_video as GV
+    return bool((GV.modele(m, params) or {}).get("muse"))
+
+
+def _temps(x):
+    return (f"{x:.1f}".rstrip("0").rstrip(".")) if x % 1 else str(int(x))
+
+
+def moments_muse(action, duree, ligne=None):
+    """L'action découpée en moments minutés (« 0-3s: … ») sur la durée du plan ; la réplique (déjà écrite « X says… »)
+    prend le moment du milieu, ou s'ajoute après le premier."""
+    phrases = [x.strip(" ,;") for x in re.split(r"(?<=[.!?;])\s+|,\s*then\s+|\s+then\s+", action or "") if x.strip(" ,;.")]
+    phrases = [re.sub(r"(?i)^(then|and then|after that|next)\s+", "", x) for x in phrases]
+    phrases = [(x[:1].upper() + x[1:]).rstrip(".") + "." for x in phrases] or ["The shot holds on the scene."]
+    if ligne:
+        phrases.insert(1 if len(phrases) < 3 else len(phrases) // 2, ligne)
+    d = float(duree or DUREE_PLAN)
+    n = len(phrases)
+    bornes = [round(d * k / n * 2) / 2 for k in range(n + 1)]
+    bornes[-1] = d
+    return [f"{_temps(bornes[k])}-{_temps(bornes[k + 1])}s: {phrases[k]}" for k in range(n)]
+
+
+def consigne_muse(seq, pl, params=None, traduire=True):
+    """1.4.159 (Philippe, 19/12 : « consigne COURTE » ; « éviter la négation, une IA ne comprend pas la négation ») : la
+    consigne de Muse Video 2 au format du guide de Kent Dhani, une ligne par partie : format et look ; qui et où ; ce qui se
+    passe, minuté, avec la réplique exacte ; caméra ; lumière ; son. Tout est dit par l'affirmative ; seules les règles
+    indispensables restent (mêmes visages, tenues et accessoires ; surfaces sans écriture). « film scene » : dialogue et
+    ambiance, sans musique. Les @Image / @Audio sont nommés par generateurs_video.texte_muse."""
+    rangs = {p["nom"].lower(): i for i, p in enumerate(seq["personnages"])}
+    lettre = lambda n: f"Character {chr(65 + rangs[n.lower()])}"          # noqa: E731
+    d = int(pl.get("duree") or DUREE_PLAN)
+    f = "vertical 9:16" if seq.get("format") == "9:16" else "widescreen"
+    sv = (seq.get("style_visuel") or {}).get("en")
+    lignes = [f"A film scene, {f}, " + (sv.rstrip(".") if sv else "live action, natural colours, real textures") + "."]
+    vus = [n for n in visibles(seq, pl) if n.lower() in rangs]
+    li = lieu_du_plan(seq, pl)
+    ou = _anglais(li.get("description") or li["nom"], traduire).rstrip(".") if li else ""
+    if vus:
+        noms = [lettre(n) for n in vus]
+        qui = noms[0] if len(noms) == 1 else ", ".join(noms[:-1]) + " and " + noms[-1]
+        lignes.append(f"{qui} {'is' if len(vus) == 1 else 'are'} the only {'person' if len(vus) == 1 else 'people'} in this shot"
+                      + (f", in {ou}" if ou else "") + ".")
+    elif ou:
+        lignes.append(f"In {ou}.")
+    if seq.get("montage") and pl.get("coupe"):
+        lignes.append("Close-up insert on hands, feet or an object, as written below.")
+    elif pl.get("visages"):
+        face = [lettre(x) for x in pl["visages"] if x.lower() in rangs]
+        if face:
+            lignes.append(", ".join(face) + (" faces" if len(face) == 1 else " face") + " the camera, face clearly visible.")
+    action = pl.get("action", "")
+    for n, k in rangs.items():
+        action = re.sub(r"(?i)\b" + re.escape(n) + r"\b", f"Character {chr(65 + k)}", action)
+    action = _anglais(action, traduire)
+    if pl.get("precision"):
+        action += " " + _anglais(pl["precision"], traduire).rstrip(".") + "."
+    dit = pl.get("dit") or {}
+    ligne = None
+    if dit.get("texte") and (dit.get("qui") or "").lower() in rangs:
+        ligne = f'{lettre(dit["qui"])} says, in French, calmly: "' + dit["texte"].replace('"', "'") + '"'
+    elif seq.get("voix") == "moteur" and pl.get("repliques"):
+        ligne = " ".join(f'{lettre(r["qui"]) if (r.get("qui") or "").lower() in rangs else "Someone"} says: "'
+                         + r["texte"].replace('"', "'") + '"' for r in pl["repliques"])
+    lignes += moments_muse(action, d, ligne)
+    lignes.append("Camera: " + (_anglais(pl["camera"], traduire).rstrip(" ,.") if pl.get("camera")
+                                else "steady, at eye level") + ".")
+    lignes.append("Light: the light of the place, the same in every second.")
+    if ligne:
+        lignes.append("Sound: the voices, close and natural, and the ambient sound of the place.")
+    else:
+        lignes.append("Sound: a silent scene, everyone keeps their mouth closed; only the ambient sound of the place.")
+    cont = continuite(seq)
+    if cont:
+        en = "; ".join(_anglais(re.sub(r"^[\s•\-\*·]+", "", x).strip().rstrip(".;"), traduire)
+                       for x in cont.splitlines() if x.strip())[:MAX_CONTINUITE].rstrip(" ;")
+        lignes.append("The same in every shot of the film: " + en + ".")
+    lignes.append("Signs, screens and labels stay plain and blank.")
+    return "\n".join(lignes)
+
+
+def consigne_pour(seq, pl, params, moteur_video):
+    """La consigne écrite pour CE moteur (celui de la création peut être un autre, ex. comparaison Muse / Grok)."""
+    if moteur_muse(seq, params, moteur_video):
+        return consigne_muse(seq, pl, params)
+    if moteur_video and moteur_video not in ("locale", "flow"):
+        from . import generateurs_video as GV
+        if (GV.modele(moteur_video, params) or {}).get("fournisseur") == "xai":
+            return consigne_grok(seq, pl, params)
+    return consigne(seq, pl, params, courte=False if moteur_muse(seq, params) else None)
+
+
 def consigne_grok(seq, pl, params=None, traduire=True):
     """1.4.54 (Philippe, 06/12, essais de la marina et conseils de Grok : « ne réécris pas trop le visage dans le prompt, laisse
     les références faire le travail » ; un manteau écrit contre un pull sur l'image : l'image gagne, ou le texte abîme le
@@ -360,6 +457,8 @@ def consigne_grok(seq, pl, params=None, traduire=True):
 def consigne(seq, pl, params=None, traduire=True, courte=None):
     """Consigne détaillée du plan pour un générateur vidéo, en anglais, autonome (chaque plan est généré seul).
     courte (1.4.54) : None = courte quand le moteur de la création est Grok ; False = la consigne détaillée."""
+    if courte is None and moteur_muse(seq, params):           # 1.4.159
+        return consigne_muse(seq, pl, params, traduire)
     if courte or (courte is None and moteur_grok(seq, params)):
         return consigne_grok(seq, pl, params, traduire)
     rangs = {p["nom"].lower(): i for i, p in enumerate(seq["personnages"])}
@@ -743,6 +842,42 @@ CONSIGNE_PLANCHE = ("If the reference photo shows several people, draw ONLY the 
                     "If the reference photos show only part of the body, complete the rest of the outfit (trousers or skirt, shoes) "
                     "naturally, matching the visible clothes, the description and the scene; never change the face. {d}")
 
+# 1.4.159 (Philippe, 19/12, d'après les fiches du court-métrage KAAMOS) : la fiche « format Muse » : une image, 3 cases (visage
+# de face ; corps de face sans tête, pour ne pas doubler le visage ; dos entier), fond gris neutre uni, lumière plate sans
+# aucune ombre. Tout est dit par l'affirmative (Philippe : « une IA ne comprend pas la négation »).
+FICHE_MUSE_FOND = ("The background of all three panels is one flat 18% neutral grey field, the same value at every pixel from "
+                   "corner to corner, a pure colour field around the figure. Completely flat, even, shadowless light from one "
+                   "huge soft source at the camera with equal fill from left, right, above and below: both sides of the face "
+                   "at exactly the same brightness, catalogue-flat, low contrast; form is read from bone structure, hair "
+                   "strands and fabric folds. All shading stays on the subject and ends cleanly at its silhouette; the grey "
+                   "field around it stays perfectly uniform. Skin and clothes at their true natural colours, matte velvety "
+                   "skin with real pores and fine hair, real fabric weave. Even sharpness edge to edge, 50 mm lens, soft "
+                   "natural film grain, a real photograph. All surfaces plain, the image free of lettering.")
+CONSIGNE_PLANCHE_MUSE = (
+    "A three-panel character reference sheet in one horizontal frame, three equal vertical panels side by side with a thin "
+    "clean separation, the same person in the same outfit in all three. {qui}{d}\n"
+    "LEFT PANEL: a tight chest-up face lock, the face filling the panel, the head square and level to the camera, both ears "
+    "equally visible, the eyes straight into the lens, a neutral expression with relaxed closed lips; every facial plane at "
+    "maximum detail.\n"
+    "CENTER PANEL: the full body from the shoulders down to the shoes, seen straight from the front, shoulders and hips square "
+    "and level, arms relaxed at the sides, feet parallel; the outfit worn by an invisible body with full volume and natural "
+    "drape, the collar an empty dark opening, generous empty grey space above the shoulders, the figure at the scale of a "
+    "normal full-body portrait.\n"
+    "RIGHT PANEL: the full body from the top of the head down to the shoes, seen straight from behind, shoulders and hips "
+    "square and level, arms at the sides, feet parallel.\n" + FICHE_MUSE_FOND)
+CONSIGNE_OBJET_MUSE = (
+    "A prop reference sheet for a film: ONE single object shown three times side by side at the same scale in one horizontal "
+    "frame: on the left a straight front view, in the centre a three-quarter view, on the right a straight side profile; the "
+    "object alone in the frame. {d}\n" + FICHE_MUSE_FOND.replace("the figure", "the object").replace("the face", "the object")
+    .replace("Skin and clothes", "Materials").replace("matte velvety skin with real pores and fine hair, real fabric weave",
+                                                       "real materials with their true wear"))
+
+
+def format_fiche(seq, p, params=None):
+    """« muse » si la fiche doit être au format Muse (moteur de la création, ou demandé pour cette fiche), sinon ""."""
+    return "muse" if p.get("format_fiche") == "muse" or moteur_muse(seq, params) else ""
+
+
 PRIX_PLANCHE_SECOURS = 0.04      # Seedream 4.5 Edit (fal.ai), relevé le 23/11/2026
 
 
@@ -832,7 +967,25 @@ def planche_personnage(seq, p, params):
     if mode == "inspire" and refs and p.get("genre") != "objet":
         d = ("A person who LOOKS LIKE the person in the reference photos (same face and features, recognisable), adapted as "
              "described: " + d) if d else "A person who looks like the person in the reference photos"
-    if p.get("genre") == "objet":                            # 0.9.79 : un objet qui revient (véhicule…) a aussi sa fiche
+    muse = format_fiche(seq, p, params) == "muse"
+    if muse and p.get("genre") == "objet":
+        consigne_objet = CONSIGNE_OBJET_MUSE.format(d=d.rstrip(".") + ".")
+        png = ia.generer_image_refs(params, "The object of the reference image. " + consigne_objet, refs) \
+            if refs else ia.generer_image(params, consigne_objet)
+    elif muse:
+        qui = ("The person is exactly the person of the reference images: the same face, bone structure, eyes, nose, "
+               "mouth, hair, skin and build. If a reference shows several people, the sheet shows only the person matching "
+               "the description. Where a photo shows only part of the body, the rest of the outfit continues it naturally. "
+               if refs else "An invented person, a real and particular face. ")
+        consigne = CONSIGNE_PLANCHE_MUSE.format(qui=qui, d=("Description: " + d.rstrip(".") + ".") if d else "")
+        try:
+            png = ia.generer_image_refs(params, consigne, refs) if refs else ia.generer_image(params, consigne)
+        except ia.ErreurIA as e:
+            if not refs or getattr(e, "delai", False) or "injoignable" in str(e) or "timed out" in str(e) \
+                    or not params.get("clef_fal"):
+                raise
+            png = planche_secours(params, consigne, refs)
+    elif p.get("genre") == "objet":                            # 0.9.79 : un objet qui revient (véhicule…) a aussi sa fiche
         consigne_objet = ("Reference sheet of ONE object: " + d + ". Four views side by side on a plain light grey background: "
                           "front, three-quarter, side, rear. Even soft studio light, photorealistic, sharp, no text, no logo, no "
                           "brand, no people.")
@@ -858,7 +1011,33 @@ def planche_personnage(seq, p, params):
         f.write(png)
     p["planche"] = sortie
     p["planche_tenue"] = tenue.get("id", "")           # 0.9.88 : une autre tenue demandera une nouvelle fiche
+    p["planche_format"] = "muse" if muse else ""
     return sortie
+
+
+def fiches_a_refaire_muse(seq):
+    """Les personnes et objets dont la fiche existe mais n'est pas au format Muse."""
+    return [p for p in seq.get("personnages") or [] if p.get("planche") and os.path.exists(p["planche"])
+            and p.get("planche_format") != "muse"
+            and ([x for x in p.get("images") or [] if os.path.exists(x)] or (p.get("description") or "").strip())]
+
+
+def refaire_fiches_muse(seq, params, progression=None, arret=lambda: False):
+    """1.4.159 : refait au format Muse les fiches faites avant ; l'ancienne fiche reste à côté (« _avant_muse »)."""
+    import shutil
+    liste = fiches_a_refaire_muse(seq)
+    for k, p in enumerate(liste):
+        if arret():
+            raise InterruptedError()
+        progression and progression(k / max(1, len(liste)), _("Fiche de « {n} » au format Muse", n=p["nom"]))
+        vieux = p["planche"]
+        garde = os.path.splitext(vieux)[0] + "_avant_muse" + os.path.splitext(vieux)[1]
+        shutil.copy2(vieux, garde)
+        p.setdefault("planches_avant", []).append(garde)
+        p["format_fiche"] = "muse"
+        planche_personnage(seq, p, params)
+    progression and progression(1.0, "")
+    return len(liste)
 
 
 _GROUPE = re.compile(r"(?i)\b(?:les deux|les trois|deux|trois|couple|groupe|elles|ils|both|two|three|group|everyone)\b")
@@ -1235,7 +1414,7 @@ def fabriquer_plan(seq, i, params, moteur_video, progression=None, arret=lambda:
     """Plan i en vidéo. moteur_video : "locale" (IA de ce poste) ou l'identifiant d'un générateur cloud (votre clef).
     Flow se fait à la main (voir le dialogue). Renvoie le chemin du MP4."""
     pl = seq["plans"][i]
-    texte = pl.get("consigne") or consigne(seq, pl, params)
+    texte = pl.get("consigne") or consigne_pour(seq, pl, params, moteur_video)
     sortie = os.path.join(dossier(seq), f"plan{i + 1:02d}_{int(time.time())}.mp4")
     image = pl.get("image") if pl.get("image") and os.path.exists(pl["image"]) else None
     ref = False
@@ -1266,6 +1445,13 @@ def fabriquer_plan(seq, i, params, moteur_video, progression=None, arret=lambda:
         if (GV.modele(moteur_video, params) or {}).get("fournisseur") == "xai":
             refs = references_pour_grok(seq, i, refs, bool(image))
             instants = [(x.get("image"), x.get("t", 0)) for x in (pl.get("instants") or [])]
+        elif moteur_muse(seq, params, moteur_video):
+            # 1.4.159 (Philippe, 19/12 : « l'image du plan et celle du plan suivant ») : les moments épinglés et l'arrivée
+            # (ou, sans elle, l'image du plan suivant) partent comme images intermédiaires
+            instants = [(x.get("image"), x.get("t", 0)) for x in (pl.get("instants") or [])]
+            suivant = seq["plans"][i + 1] if i + 1 < len(seq["plans"]) else {}
+            if fin is None and suivant.get("image") and os.path.exists(suivant["image"]) and not pl.get("sans_fin"):
+                fin = suivant["image"]
         plus = {"instants": instants} if instants else {}
         mime = None
         if (GV.modele(moteur_video, params) or {}).get("muse"):       # 1.4.157 : la voix gardée de la personne qui parle
@@ -1384,17 +1570,22 @@ def parole_muse(seq, pl, texte, params=None, i=None):
     if not dit.get("texte"):
         return texte, []
     from . import pas_a_pas as PAP
-    qui = dit.get("qui") or "The person"
     if dit.get("qui") and not PAP.visage_permis(seq, dit["qui"]):
         return texte, []
+    rangs = {p["nom"].lower(): k for k, p in enumerate(seq.get("personnages") or [])}
+    # 1.4.159 : le même nom que sur les images (« Character A »), pour que Muse relie la voix au bon visage
+    qui = f"Character {chr(65 + rangs[dit['qui'].lower()])}" if (dit.get("qui") or "").lower() in rangs \
+        else (dit.get("qui") or "The person")
     phrase = dit["texte"].replace('"', "'")
+    deja = f'"{phrase}"' in texte
     ch = (dit.get("voix") or {}).get("chemin")
     if params is not None and i is not None:
         wav = phrase_a_mimer(seq, i, params)
-        return (texte.rstrip() + f' {qui} speaks in French, facing the camera, lips clearly visible: "{phrase}"'), \
-            [(qui, wav, "mimer")]
+        return (texte if deja else texte.rstrip() + f' {qui} speaks in French, facing the camera, lips clearly visible: '
+                f'"{phrase}"'), [(qui, wav, "mimer")]
     voix = [(qui, ch)] if ch and os.path.exists(ch) else []
-    return (texte.rstrip() + f' {qui} says, in French, facing the camera, lips clearly visible: "{phrase}"'), voix
+    return (texte if deja else texte.rstrip() + f' {qui} says, in French, facing the camera, lips clearly visible: '
+            f'"{phrase}"'), voix
 
 
 def phrase_a_mimer(seq, i, params):

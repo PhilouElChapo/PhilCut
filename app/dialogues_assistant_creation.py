@@ -1598,7 +1598,8 @@ class DialogueAssistant(QDialog):
         self.l_conseil_moteur = QLabel("")                # 1.4.157 : le moteur conseillé d'après la scène, et pourquoi
         self.l_conseil_moteur.setWordWrap(True)
         self.l_conseil_moteur.setStyleSheet("color:#9aa0b4")
-        self.l_conseil_moteur.linkActivated.connect(lambda _l: self.prendre_moteur_conseille())
+        self.l_conseil_moteur.linkActivated.connect(lambda l: self.refaire_fiches_muse() if l == "fiches"
+                                                    else self.prendre_moteur_conseille())
         v.addWidget(self.l_conseil_moteur)
         hi = QHBoxLayout()                              # 0.9.86 : qui fait les images de contrôle
         hi.addWidget(QLabel(_("Images de contrôle")))
@@ -2290,7 +2291,39 @@ class DialogueAssistant(QDialog):
             _("Scène simple ou moyenne ({r}) : « {m} » conseillé.", r=raison, m=m["nom"])
         if actuel != voulu:
             texte += f" <a href='prendre'>{_('Le prendre')}</a>"
+        am = GV.modele(actuel, self.params) if actuel and actuel not in ("locale", "flow") else None
+        n = len(Q.fiches_a_refaire_muse(seq)) if (am or {}).get("muse") else 0
+        if n:                                            # 1.4.159 : fiches faites avant Muse
+            texte += "<br>" + _("{n} fiche(s) faite(s) avant Muse.", n=n) + \
+                f" <a href='fiches'>{_('Les refaire au format Muse (environ {p})', p=A.argent(n * A.PRIX_IMAGE))}</a>"
         lb.setText(texte)
+
+    def refaire_fiches_muse(self):
+        """1.4.159 (Philippe, 19/12) : les anciennes fiches refaites au format Muse (3 cases, fond gris, sans ombre)."""
+        if self._en_calcul():
+            return None
+        liste = Q.fiches_a_refaire_muse(self.seq)
+        if not liste:
+            return None
+        ok = getattr(self, "_test_oui", None)
+        if ok is None:
+            ok = QMessageBox.question(self, _("Fiches au format Muse"), _(
+                "Refaire au format Muse (visage, corps de face, dos ; fond gris, lumière sans ombre) : {n}. Environ {p}. "
+                "Les anciennes fiches restent à côté. Continuer ?", n=", ".join(p["nom"] for p in liste),
+                p=A.argent(len(liste) * A.PRIX_IMAGE))) == QMessageBox.Yes
+        if not ok:
+            return None
+        seq, params = self.seq, self.params
+
+        def fin(r, _e):
+            if r is None:
+                return
+            A.depenser(self.seq, _("Fiches au format Muse"), r * A.PRIX_IMAGE)
+            Q.enregistrer(self.seq)
+            self._maj_conseil_moteur()
+            self.etat.setText(_("✓ {n} fiche(s) refaite(s) au format Muse.", n=r))
+        return self._lancer(lambda t: Q.refaire_fiches_muse(seq, params, t.avancer, t.arret_demande),
+                            _("Fiches au format Muse"), fin)
 
     def prendre_moteur_conseille(self):
         _niv, _r, voulu = self.conseiller_moteur()

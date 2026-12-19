@@ -4,7 +4,15 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.158 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.159 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.159 (Muse : ce qu'ont appris les premiers createurs)
+- Consigne Muse courte, une ligne par partie : format et rendu ; qui et ou ; ce qui se passe, minute seconde par seconde, avec la replique exacte ; camera ; lumiere ; son. « Film scene » pour garder dialogue et ambiance sans musique ; une scene sans paroles est decrite comme silencieuse.
+- Tout est dit par l'affirmative (une IA comprend mal la negation) : « garder le meme visage, la meme tenue, les memes accessoires » ; seules les regles indispensables restent.
+- Images envoyees a Muse reduites a 2560 px au plus (les tres grandes images sont refusees).
+- Images intermediaires : les moments epingles du plan, son image d'arrivee ou, a defaut, l'image du plan suivant partent avec la demande ; le lieu sert pour les matieres, les couleurs, la lumiere et la disposition.
+- Fiches au format Muse quand le moteur est Muse : 3 cases (visage de face, corps de face, dos), fond gris uni, lumiere sans ombre ; objets en 3 vues. Lien « Les refaire au format Muse » pour les fiches faites avant (les anciennes restent a cote).
+- Clip avec Muse : les plans larges de groupe (3 musiciens ou plus, sans chant) partent chez Grok Reference si la clef xAI est la ; les gros plans et le chant restent chez Muse.
 
 ### 1.4.158 (Muse fait bouger les levres sur notre son)
 - Assistant de creation avec Muse Video 2 : la replique d'un plan est d'abord dite par PhilCut avec la voix de la fiche, puis Muse fait bouger les levres dessus, et notre son est remis sur la video. La voix est la meme a chaque nouvelle prise (elle n'est refaite que si le texte ou la voix changent).

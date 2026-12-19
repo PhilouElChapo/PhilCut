@@ -13259,5 +13259,11 @@
  "Muse chante le plan {i}": "Muse canta l'inquadratura {i}",
  "Muse fait chanter un plan « Chant » de 30 s au plus où l'on chante, avec la voix séparée de la chanson et une clef fal.ai.": "Muse fa cantare un'inquadratura « Voce » di 30 s al massimo in cui si canta, con la voce separata della canzone e una chiave fal.ai.",
  "Plan {n} : Muse chante sur la voix de la chanson…": "Inquadratura {n}: Muse canta sulla voce della canzone…",
- "✓ Plan {i} : version Muse gardée ; l'ancienne reste dans les prises.": "✓ Inquadratura {i}: versione Muse tenuta; la precedente resta nelle riprese."
+ "✓ Plan {i} : version Muse gardée ; l'ancienne reste dans les prises.": "✓ Inquadratura {i}: versione Muse tenuta; la precedente resta nelle riprese.",
+ "Fiche de « {n} » au format Muse": "Scheda di « {n} » in formato Muse",
+ "Fiches au format Muse": "Schede in formato Muse",
+ "Les refaire au format Muse (environ {p})": "Rifarle in formato Muse (circa {p})",
+ "Refaire au format Muse (visage, corps de face, dos ; fond gris, lumière sans ombre) : {n}. Environ {p}. Les anciennes fiches restent à côté. Continuer ?": "Rifare in formato Muse (volto, corpo di fronte, schiena; sfondo grigio, luce senza ombre): {n}. Circa {p}. Le vecchie schede restano accanto. Continuare?",
+ "{n} fiche(s) faite(s) avant Muse.": "{n} scheda/e fatta/e prima di Muse.",
+ "✓ {n} fiche(s) refaite(s) au format Muse.": "✓ {n} scheda/e rifatta/e in formato Muse."
 }
