@@ -634,6 +634,33 @@ def prix_muse_prolonger(duree_source, duree):
     return round(PRIX_MUSE_S * (max(4.0, min(30.0, float(duree_source or 0))) + max(4, min(30, int(duree)))), 2)
 
 
+def restyler_muse(params, video, consigne, sortie, images=None, depart=None, progression=None, arret=lambda: False,
+                  son="No speech, no music."):
+    """1.4.162 (guide Meta : « previs : the camera, positions and timing of @Video1 » ; « restyle @Video1, do not continue
+    it ») : une vidéo de mise en place (brouillon Blender, éclaté) refaite en prise de vue réelle par Muse Video 2. images :
+    [(ce qu'elle montre, chemin)] → @Image1… ; depart : une première image déjà rendue réelle (conseil de Meta : la mise en
+    place d'abord en image photoréaliste), citée en dernier."""
+    cle = clef(params, "fal")
+    if not cle:
+        raise ErreurGenerateur(_("Il faut une clef fal.ai : Edition › Préférences › IA."))
+    av = progression_souple(progression)
+    av and av(0.02, _("Envoi de la vidéo à Muse…"))
+    src, _d = video_pour_muse(video, os.path.join(os.path.dirname(os.path.abspath(sortie)), ".muse_" + os.path.basename(sortie)))
+    refs = [(t, ch) for t, ch in (images or []) if ch and os.path.exists(ch)][:19]
+    if depart and os.path.exists(depart):
+        refs = refs[:18] + [("the first frame of the shot, already photorealistic: start exactly from it", depart)]
+    roles = "; ".join(f"@Image{k + 1} is {t}" for k, (t, _c) in enumerate(refs) if t)
+    texte = ("Restyle @Video1 into a live-action shot, do not continue it: keep exactly the camera, the positions, the sizes "
+             "and the timing of @Video1, second by second. " + (roles + ". " if roles else "") + positiver(consigne).strip()
+             + (" " + son if son else ""))
+    corps = {"prompt": texte[:6000], "video_urls": [televerser(cle, src)], "resolution": "720p"}
+    if refs:
+        av and av(0.05, _("Envoi des images de référence…"))
+        corps["reference_image_urls"] = [televerser(cle, reduire_muse(assez_grande(ch))) for _t, ch in refs]
+    attendre_fal(cle, MUSE_RETOUCHE, corps, sortie, progression, arret, attente=900.0)
+    return sortie
+
+
 def prix_muse_retouche(duree):
     d = max(4.0, min(30.0, float(duree or 0)))
     return round(PRIX_MUSE_S * 2 * d, 2)
@@ -1482,6 +1509,11 @@ def generer(params, ident, consigne, sortie, duree=5, format_="16:9", image=None
 # des autres listes : ils ne savent pas partir d'un texte seul. Philippe (10/12) : Kling ou Grok d'abord, Seedance ensuite.
 # Prix indicatifs relevés le 10/12/2026 (corrigés par le catalogue en ligne) ; chacun passe un essai réel avant d'être conseillé.
 GUIDES = [
+    # 1.4.162 (Philippe, 19/12 : « Muse pour les scènes complexes ») : le brouillon devient @Video1, 19 images de référence, et
+    # une première image rendue réelle (Gemini) ; facturé sur les secondes envoyées et fabriquées
+    {"id": "muse-guide", "fournisseur": "fal", "muse": True, "nom": "Muse Video 2 : suit le brouillon, 19 images (fal)",
+     "prix_s": PRIX_MUSE_S * 2, "durees": list(range(4, 31)), "max_images": 18, "formats": list(FORMATS_MUSE),
+     "note": _("le brouillon garde la caméra, les places et le minutage ; les fiches donnent les visages et l'aspect ; 720p")},
     {"id": "kling-o3-guide", "fournisseur": "fal", "nom": "Kling O3 : suit le brouillon et les images (fal)",
      "modele": REG.modele("video_guide_kling"), "prix_s": 0.224, "durees": list(range(3, 16)),
      "max_images": 4, "formats": ["16:9", "9:16", "1:1"],
@@ -1514,11 +1546,13 @@ def prix_guide(m, duree):
     d = max(1.0, float(duree))
     if m.get("duree_auto"):
         d = max(d, 10.0)
+    if m.get("muse"):                                # 4 s au moins, plus la première image rendue réelle (Gemini)
+        return round(float(m.get("prix_s") or 0) * max(4.0, d) + 0.04, 2)
     return round(float(m.get("prix_s") or 0) * d, 2)
 
 
 def generer_guide(params, ident, brouillon, images, consigne, sortie, duree, format_="16:9", progression=None,
-                  arret=lambda: False):
+                  arret=lambda: False, depart=None):
     """Le plan final : il suit le brouillon (caméra, gestes) avec l'aspect des images de référence."""
     m = guide(ident)
     if m is None:
@@ -1529,6 +1563,10 @@ def generer_guide(params, ident, brouillon, images, consigne, sortie, duree, for
                                  f=FOURNISSEURS[m["fournisseur"]]["nom"]))
     if m["fournisseur"] == "xai":
         return retoucher_xai(params, brouillon, consigne, sortie, progression, arret)
+    if m.get("muse"):
+        # les rôles des images sont déjà écrits dans la consigne (brouillon3d.consigne_video), dans le même ordre
+        return restyler_muse(params, brouillon, consigne, sortie, [("", ch) for ch in images or []], depart, progression,
+                             arret)
     if m["fournisseur"] == "google":
         from .fabrique import generer_omni
         refs = [i for i in (images or []) if i and os.path.exists(i)][: int(m.get("max_images", 4))]

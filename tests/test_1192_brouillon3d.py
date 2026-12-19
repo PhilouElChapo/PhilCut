@@ -118,7 +118,7 @@ class Melange(unittest.TestCase):
         self.assertEqual(r["plans3d"][0]["refs"], ["avion"])
         self.assertEqual(MP.lire_preparation({"plans3d": [{"id": "x", "en": "y"}]}, set())["plans3d"], [])
         params = {"clef_fal": "k"}
-        self.assertEqual(MP.modele_guide(params)["id"], "kling-o3-guide")
+        self.assertEqual(MP.modele_guide(params)["id"], "muse-guide")          # 1.4.162 : Muse par défaut
         p = MP.prix(r, "claude-sonnet-5-5", params)
         self.assertGreater(p["plans3d"], 2.0)
         self.assertIsNone(MP.modele_guide({}))
@@ -168,7 +168,7 @@ class Melange(unittest.TestCase):
                 mock.patch.object(GV, "demande_fal", demande), \
                 mock.patch.object(GV, "telecharger", lambda url, s: s), \
                 mock.patch("app.brouillon3d.consigne_video", lambda *a, **k: "@Video1 controls the camera"):
-            r = MP.filmer_plan3d({"clef_fal": "k"}, {"id": "eclate", "en": "x", "duree": 5, "refs": ["avion"]},
+            r = MP.filmer_plan3d({"clef_fal": "k", "motion_pro_guide": "kling-o3-guide"}, {"id": "eclate", "en": "x", "duree": 5, "refs": ["avion"]},
                                  {"video": brouillon, "scene": {"principal": "avion"}, "positions": {}},
                                  {"avion": {"chemin": img, "en": "cartoon plane"}}, d, "16:9")
         self.assertEqual(vu["point"], "fal-ai/kling-video/o3/pro/video-to-video/reference")

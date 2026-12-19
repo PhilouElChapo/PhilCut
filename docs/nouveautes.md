@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.161 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.162 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.162 (Blender et Muse)
+- Plan 3D guide (motion design) : nouveau modele « Muse Video 2 : suit le brouillon, 19 images ». Le brouillon Blender garde la camera, les places et le minutage ; les fiches donnent les visages et l'aspect. Avant, la premiere image du brouillon est rendue reelle par Gemini avec les fiches (conseil du guide de Meta). Prix : 0,16 $ la seconde (envoyee et fabriquee) plus 0,04 $ pour l'image. Choix du modele dans les reglages du motion design.
+- Eclate 3D (Atelier image) : « Video realiste (Muse)… » refait la video de l'explosion avec la vraie matiere de la photo, chaque piece a sa place et dans son mouvement. Prix demande avant.
 
 ### 1.4.161 (consignes sans negation, pour toutes les IA)
 - Toutes les consignes envoyees aux IA d'images et de videos (Grok, Kling, Muse, Gemini, fiches, images de depart et d'arrivee, clips, narration, retouches, logos, pantins, motion design) sont ecrites par l'affirmative : on dit ce qu'on veut voir. Une negation ne fait rien perdre : « ne change pas le visage » devient « garder les memes traits (forme du visage, yeux, nez, bouche), cheveux, tenue, accessoires » ; « personne d'autre » devient « les personnes du plan sont exactement A et B ; C est ailleurs ».

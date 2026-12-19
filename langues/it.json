@@ -13265,5 +13265,14 @@
  "Les refaire au format Muse (environ {p})": "Rifarle in formato Muse (circa {p})",
  "Refaire au format Muse (visage, corps de face, dos ; fond gris, lumière sans ombre) : {n}. Environ {p}. Les anciennes fiches restent à côté. Continuer ?": "Rifare in formato Muse (volto, corpo di fronte, schiena; sfondo grigio, luce senza ombre): {n}. Circa {p}. Le vecchie schede restano accanto. Continuare?",
  "{n} fiche(s) faite(s) avant Muse.": "{n} scheda/e fatta/e prima di Muse.",
- "✓ {n} fiche(s) refaite(s) au format Muse.": "✓ {n} scheda/e rifatta/e in formato Muse."
+ "✓ {n} fiche(s) refaite(s) au format Muse.": "✓ {n} scheda/e rifatta/e in formato Muse.",
+ "Envoi de la vidéo à Muse…": "Invio del video a Muse…",
+ "Faites d'abord la « Vidéo de l'explosion 3D » : Muse la refait ensuite en vraie matière.": "Faccia prima il « Video dell'esplosione 3D »: Muse lo rifà poi con materiali reali.",
+ "La vidéo de l'explosion refaite par Muse Video 2 : chaque pièce garde sa place et son mouvement, et prend la vraie matière de la photo (clef fal.ai ; prix demandé avant)": "Il video dell'esplosione rifatto da Muse Video 2: ogni pezzo mantiene posto e movimento e prende il materiale reale della foto (chiave fal.ai; prezzo chiesto prima)",
+ "Muse Video 2 refait la vidéo de l'explosion avec la vraie matière de la photo, chaque pièce à sa place. Environ {p} $ (votre compte fal.ai). Continuer ?": "Muse Video 2 rifà il video dell'esplosione con il materiale reale della foto, ogni pezzo al suo posto. Circa {p} $ (il suo conto fal.ai). Continuare?",
+ "Muse rend l'explosion réelle…": "Muse rende reale l'esplosione…",
+ "Vidéo réaliste": "Video realistico",
+ "Vidéo réaliste (Muse)…": "Video realistico (Muse)…",
+ "le brouillon garde la caméra, les places et le minutage ; les fiches donnent les visages et l'aspect ; 720p": "la bozza mantiene la camera, le posizioni e i tempi; le schede danno i volti e l'aspetto; 720p",
+ "✓ Vidéo réaliste de l'explosion : {f}": "✓ Video realistico dell'esplosione: {f}"
 }

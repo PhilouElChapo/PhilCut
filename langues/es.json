@@ -13265,5 +13265,14 @@
  "Les refaire au format Muse (environ {p})": "Rehacerlas en formato Muse (unos {p})",
  "Refaire au format Muse (visage, corps de face, dos ; fond gris, lumière sans ombre) : {n}. Environ {p}. Les anciennes fiches restent à côté. Continuer ?": "Rehacer en formato Muse (cara, cuerpo de frente, espalda; fondo gris, luz sin sombras): {n}. Unos {p}. Las fichas antiguas se conservan al lado. ¿Continuar?",
  "{n} fiche(s) faite(s) avant Muse.": "{n} ficha(s) hecha(s) antes de Muse.",
- "✓ {n} fiche(s) refaite(s) au format Muse.": "✓ {n} ficha(s) rehecha(s) en formato Muse."
+ "✓ {n} fiche(s) refaite(s) au format Muse.": "✓ {n} ficha(s) rehecha(s) en formato Muse.",
+ "Envoi de la vidéo à Muse…": "Enviando el vídeo a Muse…",
+ "Faites d'abord la « Vidéo de l'explosion 3D » : Muse la refait ensuite en vraie matière.": "Haga primero el « Vídeo de la explosión 3D »: Muse lo rehace luego con materiales reales.",
+ "La vidéo de l'explosion refaite par Muse Video 2 : chaque pièce garde sa place et son mouvement, et prend la vraie matière de la photo (clef fal.ai ; prix demandé avant)": "El vídeo de la explosión rehecho por Muse Video 2: cada pieza conserva su lugar y su movimiento y toma el material real de la foto (clave fal.ai; precio preguntado antes)",
+ "Muse Video 2 refait la vidéo de l'explosion avec la vraie matière de la photo, chaque pièce à sa place. Environ {p} $ (votre compte fal.ai). Continuer ?": "Muse Video 2 rehace el vídeo de la explosión con el material real de la foto, cada pieza en su lugar. Unos {p} $ (su cuenta fal.ai). ¿Continuar?",
+ "Muse rend l'explosion réelle…": "Muse hace real la explosión…",
+ "Vidéo réaliste": "Vídeo realista",
+ "Vidéo réaliste (Muse)…": "Vídeo realista (Muse)…",
+ "le brouillon garde la caméra, les places et le minutage ; les fiches donnent les visages et l'aspect ; 720p": "el borrador conserva la cámara, las posiciones y el ritmo; las fichas dan las caras y el aspecto; 720p",
+ "✓ Vidéo réaliste de l'explosion : {f}": "✓ Vídeo realista de la explosión: {f}"
 }

@@ -13265,5 +13265,14 @@
  "Les refaire au format Muse (environ {p})": "Im Muse-Format neu erstellen (etwa {p})",
  "Refaire au format Muse (visage, corps de face, dos ; fond gris, lumière sans ombre) : {n}. Environ {p}. Les anciennes fiches restent à côté. Continuer ?": "Im Muse-Format neu erstellen (Gesicht, Körper von vorn, Rücken; grauer Hintergrund, schattenloses Licht): {n}. Etwa {p}. Die alten Karten bleiben daneben erhalten. Fortfahren?",
  "{n} fiche(s) faite(s) avant Muse.": "{n} Karte(n) vor Muse erstellt.",
- "✓ {n} fiche(s) refaite(s) au format Muse.": "✓ {n} Karte(n) im Muse-Format neu erstellt."
+ "✓ {n} fiche(s) refaite(s) au format Muse.": "✓ {n} Karte(n) im Muse-Format neu erstellt.",
+ "Envoi de la vidéo à Muse…": "Video wird an Muse gesendet…",
+ "Faites d'abord la « Vidéo de l'explosion 3D » : Muse la refait ensuite en vraie matière.": "Erstellen Sie zuerst das « 3D-Explosionsvideo »: Muse macht es dann in echtem Material neu.",
+ "La vidéo de l'explosion refaite par Muse Video 2 : chaque pièce garde sa place et son mouvement, et prend la vraie matière de la photo (clef fal.ai ; prix demandé avant)": "Das Explosionsvideo von Muse Video 2 neu gemacht: jedes Teil behält Platz und Bewegung und erhält das echte Material des Fotos (fal.ai-Schlüssel; Preis wird vorher erfragt)",
+ "Muse Video 2 refait la vidéo de l'explosion avec la vraie matière de la photo, chaque pièce à sa place. Environ {p} $ (votre compte fal.ai). Continuer ?": "Muse Video 2 macht das Explosionsvideo mit dem echten Material des Fotos neu, jedes Teil an seinem Platz. Etwa {p} $ (Ihr fal.ai-Konto). Fortfahren?",
+ "Muse rend l'explosion réelle…": "Muse macht die Explosion real…",
+ "Vidéo réaliste": "Realistisches Video",
+ "Vidéo réaliste (Muse)…": "Realistisches Video (Muse)…",
+ "le brouillon garde la caméra, les places et le minutage ; les fiches donnent les visages et l'aspect ; 720p": "der Entwurf behält Kamera, Positionen und Timing; die Karten geben Gesichter und Aussehen; 720p",
+ "✓ Vidéo réaliste de l'explosion : {f}": "✓ Realistisches Explosionsvideo: {f}"
 }

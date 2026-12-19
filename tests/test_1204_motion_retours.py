@@ -65,7 +65,7 @@ class Journal(unittest.TestCase):
 class OmniGuide(unittest.TestCase):
     def test_dans_la_liste_et_prix(self):
         ids = [m["id"] for m in GV.guides({"clef_gemini": "g", "clef_fal": "f"})]
-        self.assertEqual(ids[0], "kling-o3-guide")                    # Kling reste le plus fidèle, par défaut
+        self.assertEqual(ids[:2], ["muse-guide", "kling-o3-guide"])     # 1.4.162 : Muse par défaut, puis Kling
         self.assertIn("omni-guide", ids)
         m = GV.guide("omni-guide")
         self.assertEqual(GV.prix_guide(m, 7), 0.7)                     # Omni choisit sa durée : compté sur 10 s

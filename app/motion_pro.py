@@ -730,12 +730,38 @@ def filmer_plan3d(params, plan, brouillon, images, dossier, format_="16:9", prog
         legendes = []
     consigne = B3.consigne_video(params, brouillon["scene"], plan["en"], legendes[: m.get("max_images", 4)])
     sortie = os.path.join(dossier, f"vid_{plan['id']}.mp4")
+    depart = None
+    if m.get("muse") and (params or {}).get("clef_gemini"):
+        # 1.4.162 (conseil du guide Meta) : la mise en place rendue d'abord en image photoréaliste, avec les fiches
+        try:
+            depart = depart_reel(params, brouillon["video"], chemins, legendes, plan.get("en", ""), dossier, format_)
+        except Exception as e:                       # noqa: BLE001 : sans elle, Muse part du brouillon seul
+            from .journal import ecrire
+            ecrire("motion_pro", f"première image réelle du plan 3D impossible : {e}")
     GV.generer_guide(params, m["id"], brouillon["video"], chemins, consigne, sortie, plan["duree"], format_, progression,
-                     arret or (lambda: False))
+                     arret or (lambda: False), depart=depart)
     return {"chemin": sortie, "duree": float(plan["duree"]), "role": "plan", "brouillon": brouillon["video"],
             "refs": list(plan.get("refs") or []),
             "positions": brouillon["positions"], "principal": brouillon["scene"].get("principal"), "consigne": consigne,
             "modele": m["id"]}
+
+
+def depart_reel(params, video, chemins, legendes, plan_en, dossier, format_="16:9"):
+    """La première image du brouillon 3D rendue réelle par Gemini (Nano Banana) : même cadrage, mêmes places et poses,
+    l'aspect des fiches. Environ 0,04 $."""
+    from . import ia, moteur
+    cadre = os.path.join(dossier, f"mise_en_place_{int(time.time() * 1000) % 10 ** 9}.png")
+    moteur.lancer(["-y", "-v", "error", "-i", video, "-frames:v", "1", cadre])
+    consigne = ("Turn the FIRST image, a layout of the shot, into one photorealistic film frame: exactly the same camera "
+                "angle, framing, positions, sizes and poses. The people and the objects look exactly like the other reference "
+                "images: the same facial features, hair, outfits, designs, colours and markings, real materials and natural "
+                "light, real people. " + (plan_en or "").strip())
+    png = ia.generer_image_refs(params, consigne, [cadre] + list(chemins)[:4], format_=format_,
+                                legendes=["the layout to follow exactly: camera, positions, sizes and poses"] + list(legendes)[:4])
+    sortie = os.path.join(dossier, f"depart_reel_{int(time.time() * 1000) % 10 ** 9}.png")
+    with open(sortie, "wb") as f:
+        f.write(png)
+    return sortie
 
 
 def _positions_texte(r, L, H):

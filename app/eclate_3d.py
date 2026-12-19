@@ -24,7 +24,7 @@ CONSIGNE_REEL = (
     "image is the original photograph of the same object. Repaint the first image as a photorealistic photograph: keep EXACTLY "
     "the position, size, outline and order of every separated part of the first image, but give each part the real materials, "
     "textures, colours and lighting of the matching part in the second image. Use the background and the light of the second "
-    "image. Keep the parts separated with the same gaps; do not add, remove or merge any part.")
+    "image. Keep exactly the same parts, each one separate, with the same gaps between them.")
 
 
 def couleur_fond(img):
@@ -163,6 +163,28 @@ def realiser(params, rendu, photo, moteur="nano3", dossier=None):
         r = ia.retoucher_image(params, AI.png(rendu), CONSIGNE_REEL, AI.png(photo),
                                modeles=[AI.NANO3] if moteur == "nano3" else None)
     return AI._a_la_taille(AI.decoder(r), rendu)
+
+
+CONSIGNE_VIDEO_REELLE = (
+    "The video shows an exploded view of the object of the reference photo: its parts separate and float apart. Each part "
+    "takes the real materials, textures, colours and markings of the matching part of the object in the reference photo, "
+    "with the background and the light of that photo; a photorealistic product shot. Exactly the same parts, each one "
+    "separate, moving exactly like in @Video1.")
+
+
+def video_reelle(params, video, photo, sortie, progression=None, arret=lambda: False):
+    """1.4.162 (Philippe, 19/12) : la vidéo de l'explosion (Blender) refaite en vraie matière par Muse Video 2 : chaque pièce
+    garde sa place et son mouvement, et prend l'aspect de la photo. Environ 0,16 $ la seconde (envoyée et fabriquée)."""
+    from . import atelier_image as AI, generateurs_video as GV
+    d = tempfile.mkdtemp(prefix="eclate3d-muse-")
+    ph = AI.ecrire(photo, os.path.join(d, "photo.png"))
+    return GV.restyler_muse(params, video, CONSIGNE_VIDEO_REELLE, sortie,
+                            [("the reference photo of the real object", ph)], None, progression, arret)
+
+
+def prix_video_reelle(video):
+    from . import generateurs_video as GV, moteur
+    return GV.prix_muse_retouche(float((moteur.sonder(video) or {}).get("duree") or 3.0))
 
 
 def sujet_pour_pieces(img, masque, dossier):

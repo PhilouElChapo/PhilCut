@@ -13274,5 +13274,14 @@
  "Les refaire au format Muse (environ {p})": "Redo them in Muse format (about {p})",
  "Refaire au format Muse (visage, corps de face, dos ; fond gris, lumière sans ombre) : {n}. Environ {p}. Les anciennes fiches restent à côté. Continuer ?": "Redo in Muse format (face, body from the front, back; grey background, shadowless light): {n}. About {p}. The old sheets are kept alongside. Continue?",
  "{n} fiche(s) faite(s) avant Muse.": "{n} sheet(s) made before Muse.",
- "✓ {n} fiche(s) refaite(s) au format Muse.": "✓ {n} sheet(s) redone in Muse format."
+ "✓ {n} fiche(s) refaite(s) au format Muse.": "✓ {n} sheet(s) redone in Muse format.",
+ "Envoi de la vidéo à Muse…": "Sending the video to Muse…",
+ "Faites d'abord la « Vidéo de l'explosion 3D » : Muse la refait ensuite en vraie matière.": "First make the « 3D explosion video »: Muse then remakes it with real materials.",
+ "La vidéo de l'explosion refaite par Muse Video 2 : chaque pièce garde sa place et son mouvement, et prend la vraie matière de la photo (clef fal.ai ; prix demandé avant)": "The explosion video remade by Muse Video 2: each part keeps its place and motion and takes the real material of the photo (fal.ai key; price asked first)",
+ "Muse Video 2 refait la vidéo de l'explosion avec la vraie matière de la photo, chaque pièce à sa place. Environ {p} $ (votre compte fal.ai). Continuer ?": "Muse Video 2 remakes the explosion video with the real material of the photo, each part in its place. About ${p} (your fal.ai account). Continue?",
+ "Muse rend l'explosion réelle…": "Muse makes the explosion real…",
+ "Vidéo réaliste": "Realistic video",
+ "Vidéo réaliste (Muse)…": "Realistic video (Muse)…",
+ "le brouillon garde la caméra, les places et le minutage ; les fiches donnent les visages et l'aspect ; 720p": "the draft keeps the camera, positions and timing; the sheets give the faces and the look; 720p",
+ "✓ Vidéo réaliste de l'explosion : {f}": "✓ Realistic explosion video: {f}"
 }

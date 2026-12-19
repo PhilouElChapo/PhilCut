@@ -2570,6 +2570,12 @@ class DialogueAtelierImage(QDialog):
         self.b_e3d_video.setToolTip(_("L'objet monté, puis les pièces qui partent et l'éclaté qui tient (3 s, gratuit, sur ce poste)"))
         self.b_e3d_video.clicked.connect(lambda: self.video_3d())
         h.addWidget(self.b_e3d_video)
+        self.b_e3d_video_reel = QPushButton(_("Vidéo réaliste (Muse)…"))       # 1.4.162
+        self.b_e3d_video_reel.setToolTip(_("La vidéo de l'explosion refaite par Muse Video 2 : chaque pièce garde sa place et "
+                                           "son mouvement, et prend la vraie matière de la photo (clef fal.ai ; prix demandé "
+                                           "avant)"))
+        self.b_e3d_video_reel.clicked.connect(lambda: self.video_reelle_3d())
+        h.addWidget(self.b_e3d_video_reel)
         va.addLayout(h)
         self.b_e3d_reel = QPushButton(_("Rendre réaliste d'après la photo (environ {p} $)", p=f"{AI.PRIX_CLOUD:.2f}".replace(".", ",")))
         self.b_e3d_reel.setToolTip(_("L'IA cloud choisie en haut garde la place de chaque pièce et lui donne la matière de la photo "
@@ -2667,7 +2673,7 @@ class DialogueAtelierImage(QDialog):
     # ---------------------------------------------------------------- éclaté en vraie 3D (1.4.132)
     def _maj_e3d(self):
         ok = self._e3d is not None
-        for b in (self.b_e3d_refaire, self.b_e3d_video, self.b_e3d_reel):
+        for b in (self.b_e3d_refaire, self.b_e3d_video, self.b_e3d_reel, self.b_e3d_video_reel):
             b.setEnabled(ok)
 
     def _ecart_3d(self):
@@ -2770,6 +2776,37 @@ class DialogueAtelierImage(QDialog):
         return self._tache(lambda t: E3.video(params, e["glb"], (photo.shape[1], photo.shape[0]), e["fond"], sortie, ecart, mvt,
                                               e["azimut"], H, progression=lambda f, txt="": t.avancer(f, txt)),
                            _("Blender fabrique la vidéo de l'explosion…"), fait)
+
+    def video_reelle_3d(self, sortie=None):
+        """1.4.162 : la vidéo de l'explosion, rendue réelle par Muse d'après la photo."""
+        from . import eclate_3d as E3
+        e = self._e3d
+        video = getattr(self, "video_resultat", None)
+        if not e or not (video and os.path.exists(video)):
+            self.etat.setText(_("Faites d'abord la « Vidéo de l'explosion 3D » : Muse la refait ensuite en vraie matière."))
+            return None
+        if not self.params.get("clef_fal"):
+            self.etat.setText(_("Il faut une clef fal.ai : Edition › Préférences › IA."))
+            return None
+        p = E3.prix_video_reelle(video)
+        ok = getattr(self, "_test_oui", None)
+        if ok is None:
+            ok = QMessageBox.question(self, _("Vidéo réaliste"), _(
+                "Muse Video 2 refait la vidéo de l'explosion avec la vraie matière de la photo, chaque pièce à sa place. "
+                "Environ {p} $ (votre compte fal.ai). Continuer ?", p=f"{p:.2f}".replace(".", ","))) == QMessageBox.Yes
+        if not ok:
+            return None
+        if not sortie:
+            sortie = os.path.splitext(video)[0] + " realiste.mp4"
+        params, photo = self.params, e["photo"]
+
+        def fait(f):
+            self.video_resultat = f
+            if getattr(self.hote, "garder_video", None):
+                self.hote.garder_video(f)
+            self.etat.setText(_("✓ Vidéo réaliste de l'explosion : {f}", f=os.path.basename(f)))
+        return self._tache(lambda t: E3.video_reelle(params, video, photo, sortie, lambda f, txt="": t.avancer(f, txt)),
+                           _("Muse rend l'explosion réelle…"), fait)
 
     # ---------------------------------------------------------------- 1.4.143 : retouche (liste de Philippe du 15/12)
     def _onglet_retouche(self):
