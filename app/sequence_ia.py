@@ -365,7 +365,7 @@ def consigne_muse(seq, pl, params=None, traduire=True):
     dit = pl.get("dit") or {}
     ligne = None
     if dit.get("texte") and (dit.get("qui") or "").lower() in rangs:
-        ligne = f'{lettre(dit["qui"])} says, in French, calmly: "' + dit["texte"].replace('"', "'") + '"'
+        ligne = f'{lettre(dit["qui"])} says, in French: "' + dit["texte"].replace('"', "'") + '"'
     elif seq.get("voix") == "moteur" and pl.get("repliques"):
         ligne = " ".join(f'{lettre(r["qui"]) if (r.get("qui") or "").lower() in rangs else "Someone"} says: "'
                          + r["texte"].replace('"', "'") + '"' for r in pl["repliques"])
@@ -376,7 +376,9 @@ def consigne_muse(seq, pl, params=None, traduire=True):
     if ligne:
         lignes.append("Sound: the voices, close and natural, and the ambient sound of the place.")
     else:
-        lignes.append("Sound: a silent scene, everyone keeps their mouth closed; only the ambient sound of the place.")
+        # 1.4.160 (Philippe, 19/12 16h44 : « garde le no speech, sinon tu enlèves l'expression du visage : aucun sourire »)
+        # : la formule éprouvée de Kent Dhani ; les visages restent vivants (sourires, regards)
+        lignes.append("Sound: no speech, only the ambient sound of the place.")
     cont = continuite(seq)
     if cont:
         en = "; ".join(_anglais(re.sub(r"^[\s•\-\*·]+", "", x).strip().rstrip(".;"), traduire)

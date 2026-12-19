@@ -563,8 +563,8 @@ def consigne_muse(clip, i, traduire=True):
     if pl.get("chant"):
         lignes.append("One continuous take; the singer's face stays large, frontal and sharp, the microphone below the mouth.")
     else:
-        lignes.append("The musicians play with their mouths closed, seen from the side or in silhouette; hands and instruments "
-                      "in soft backlight and haze.")
+        lignes.append("The musicians play, seen from the side or in silhouette, hands and instruments in soft backlight and "
+                      "haze. No singing, no speech.")
     lignes.append("Fictional musicians; instruments, clothes and walls with plain surfaces. The same faces and outfits as the "
                   "reference images in every second.")
     return "\n".join(lignes)

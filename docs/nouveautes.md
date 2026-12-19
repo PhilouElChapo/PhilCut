@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.159 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.160 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.160 (Muse : visages expressifs)
+- Plan sans paroles avec Muse : la consigne dit « no speech » (formule eprouvee) au lieu de « bouche fermee », pour garder les sourires et les expressions. Meme chose pour les plans de musiciens d'un clip (« no singing, no speech »).
+- La replique n'impose plus un ton « calme » : le jeu suit la scene.
 
 ### 1.4.159 (Muse : ce qu'ont appris les premiers createurs)
 - Consigne Muse courte, une ligne par partie : format et rendu ; qui et ou ; ce qui se passe, minute seconde par seconde, avec la replique exacte ; camera ; lumiere ; son. « Film scene » pour garder dialogue et ambiance sans musique ; une scene sans paroles est decrite comme silencieuse.

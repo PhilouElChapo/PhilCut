@@ -8,7 +8,8 @@ import commun
 app = commun.application()
 from app import clip_groupe as CG, generateurs_video as GV, ia, moteur, sequence_ia as Q
 
-NEGATION = re.compile(r"(?i)\b(no|not|never|nobody|without|don't|doesn't|none)\b")
+# 1.4.160 (Philippe : « garde le no speech ») : seule négation voulue, « no speech » / « no singing »
+NEGATION = re.compile(r"(?i)\b(no(?! speech| singing)|not|never|nobody|without|don't|doesn't|none)\b")
 
 
 def image(ch, w=640, h=640, c="red"):
@@ -38,14 +39,15 @@ class Consignes(unittest.TestCase):
             c = Q.consigne(seq, seq["plans"][0], self.params, traduire=False)
         self.assertTrue(c.startswith("A film scene"))
         self.assertRegex(c, r"0-\d")
-        self.assertIn('Character B says, in French, calmly: "Bienvenue à bord"', c)
+        self.assertIn('Character B says, in French: "Bienvenue à bord"', c)
         self.assertIn("8s:", c)
         self.assertNotRegex(c, NEGATION)
         self.assertLess(len(c), 1200)
         seq["plans"][0].pop("dit")
         with mock.patch.object(Q, "_anglais", lambda t, tr=True: t):
             c2 = Q.consigne(seq, seq["plans"][0], self.params, traduire=False)
-        self.assertIn("silent scene", c2)
+        self.assertIn("Sound: no speech", c2)
+        self.assertNotIn("mouth closed", c2)                 # les expressions restent libres (sourires)
         self.assertNotRegex(c2, NEGATION)
         # la consigne suit le moteur demandé, pas celui de la création
         with mock.patch.object(Q, "_anglais", lambda t, tr=True: t):
