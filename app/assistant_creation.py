@@ -318,8 +318,8 @@ def detourer_decoupe(chemin, marge=0.1):
 
 CONSIGNE_ISOLER = ("Keep ONLY the main {quoi} in the centre of this image, exactly identical: same face, hair, body, clothes, "
                    "colours, shape, markings and proportions. Remove everything else (other people, other objects, background) "
-                   "and place it whole, not cropped, on a plain pure white background, same angle. Do not change, beautify or "
-                   "redraw it; no text.")
+                   "and place it whole and uncropped on a plain pure white background, same angle. It stays exactly as in the "
+                   "photo; clean picture.")
 PRIX_ISOLER = 0.04
 
 

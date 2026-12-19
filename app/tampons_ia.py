@@ -131,13 +131,13 @@ def image(consigne, chemin, L, H, params, niveau="locale", progression=None, arr
     """Image de l'animation, dessinée par l'IA (locale ou cloud)."""
     if niveau == "cloud":
         from . import ia
-        donnees = ia.generer_image(params, consigne + ", no text, no watermark")
+        donnees = ia.generer_image(params, consigne + ", clean picture")
         with open(chemin, "wb") as f:
             f.write(donnees)
         return chemin
     from . import creatif as C
     k = 512 / max(L, H)
-    return C.image(consigne + ", no text, no watermark", chemin, params=params, largeur=int(L * k), hauteur=int(H * k),
+    return C.image(consigne + ", clean picture", chemin, params=params, negatif="text, watermark, blurry, low quality, deformed", largeur=int(L * k), hauteur=int(H * k),
                    progression=progression, arret=arret)
 
 

@@ -105,9 +105,9 @@ def consigne(narr, i):
     rendu = RENDUS.get(narr["rendu"], RENDUS["cinema"])[1]
     if p.get("presentateur"):
         return (f"{rendu}. The presenter speaks calmly to the camera, natural small gestures, friendly expression. "
-                "No text, no subtitles, no logos.")
+                "Clean picture, plain unbranded surfaces.")
     idee = p.get("action_en") or _en(p.get("action") or p["texte"])
-    return f"{rendu}. A shot that illustrates: {idee}. No text, no subtitles, no logos, no brand names, no real public figures."
+    return f"{rendu}. A shot that illustrates: {idee}. Clean picture, plain unbranded surfaces, invented people."
 
 
 def a_fabriquer(narr):
@@ -196,7 +196,7 @@ def portrait_presentateur(narr, params):
     pres = narr["presentateur"]
     png = ia.generer_image(params, "Portrait of a fictional presenter facing the camera, upper body, mouth closed, eyes open, "
                                    f"well lit: {_en(pres.get('description', ''))}. Style: {RENDUS.get(narr['rendu'], RENDUS['cinema'])[1]}. "
-                                   "No text, no logos.")
+                                   "Clean picture, plain unbranded clothes.")
     ch = os.path.join(dossier(narr), f"presentateur_{int(time.time())}.png")
     with open(ch, "wb") as f:
         f.write(png)

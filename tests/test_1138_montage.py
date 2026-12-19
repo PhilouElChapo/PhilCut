@@ -49,7 +49,7 @@ class TestMontage(unittest.TestCase):
         self.assertIn("show their face", c0)
         self.assertIn("back to the camera", c0)
         c1 = Q.consigne(self.seq, self.seq["plans"][1], {}, traduire=False)
-        self.assertIn("NO FACE is visible", c1)
+        self.assertIn("the faces stay out of the frame", c1)
 
     def test_tableau_garde_les_propositions(self):
         """Avant 1.3.11, passer par « 3. Les plans » perdait le départ, le lien et l'image clef proposés par l'IA."""

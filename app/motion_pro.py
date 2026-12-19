@@ -529,7 +529,7 @@ FORMES = {"carre": "square 1:1", "large": "wide 16:9", "haut": "tall 9:16"}
 def consigne_dessin(img, style=""):
     return (f"{img['en']}. {style or 'High-quality detailed illustration, soft studio lighting, crisp edges'}. The object ALONE, "
             f"whole and centered, {FORMES.get(img.get('forme'), 'square 1:1')} framing, on a perfectly uniform pure green "
-            "(#00FF00) background with no shadow, no floor, no gradient, no text, no logo, no other object.")
+            "(#00FF00) background, evenly lit, the object alone, plain unbranded surfaces.")
 
 
 def retirer_vert(source, sortie):
@@ -612,7 +612,7 @@ def filmer(params, vid, dossier, format_="16:9", progression=None, arret=None):
     if m is None:
         raise ValueError(_("Aucun générateur vidéo n'est connecté : Fabrique IA › Connecter une IA (fal ou Google)."))
     sortie = os.path.join(dossier, f"vid_{vid['id']}.mp4")
-    consigne = (f"{vid['en']}. Pure black background, static camera, the effect only, no text, no people, no logo, "
+    consigne = (f"{vid['en']}. Pure black background, static camera, the effect alone on the black, clean picture, "
                 "high detail, cinematic.")
     GV.generer(params, m["id"], consigne, sortie, vid["duree"], format_, None, progression=progression, arret=arret)
     return {"chemin": sortie, "duree": float(vid["duree"])}

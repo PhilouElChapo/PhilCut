@@ -404,8 +404,8 @@ CONSIGNE_CADRAGE = ("Compose the first frame of the next video shot as one photo
                     "is the last frame of the previous shot: it is the SAME moment. Keep EXACTLY the same place, the same light, "
                     "the same people with the same faces, hair and outfits, the same objects at the same places, and the same "
                     "pose of everyone. ONLY THE CAMERA CHANGES: {c}. The other reference images are the model sheets of the "
-                    "people and of the place: use them to keep the faces, the outfits and the decor identical, never to add "
-                    "anyone or anything. Each character appears EXACTLY ONCE. ")
+                    "people and of the place: use them only to keep the faces, the outfits and the decor identical; the "
+                    "image holds exactly the people and objects of the FIRST image. Each character appears EXACTLY ONCE. ")
 
 
 CONSIGNE_INSTANT = ("Compose one photorealistic still image: a LATER MOMENT of the same video shot as the FIRST reference image. "

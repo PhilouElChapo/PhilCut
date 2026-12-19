@@ -445,7 +445,7 @@ def consigne_grok(seq, pl, params=None, traduire=True):
         morceaux.append(" ".join(f'{lettre(r["qui"])} says: "{r["texte"]}".' if (r.get("qui") or "").lower() in rangs else
                                  f'Someone says: "{r["texte"]}".' for r in pl["repliques"]) + " Natural lip sync.")
     elif seq.get("voix") == "aucune":
-        morceaux.append("Everyone stays silent, mouths closed.")
+        morceaux.append("No speech; faces stay natural and expressive.")
     sv = (seq.get("style_visuel") or {}).get("en")
     if sv:
         morceaux.append("Visual style: " + sv.rstrip(".") + ".")
@@ -480,16 +480,16 @@ def consigne(seq, pl, params=None, traduire=True, courte=None):
     morceaux = [f"Cinematic shot, {f}, about {int(pl.get('duree') or DUREE_PLAN)} seconds."]
     if seq.get("montage") and pl.get("coupe"):       # 1.3.11 : plan de coupe, aucun visage
         morceaux.append("Close-up insert shot (cutaway): tight framing on hands, feet, a door, a wheel or a detail, as written in "
-                        "Action. NO FACE is visible at all, nobody looks at the camera.")
+                        "Action. Only hands and details fill the frame; the faces stay out of the frame.")
     elif seq.get("montage") and isinstance(pl.get("visages"), list):
         dos = [f"Character {chr(65 + rangs[n.lower()])}" for n in visibles(seq, pl) if n.lower() in rangs
                and n.lower() not in {x.lower() for x in pl["visages"]}]
         if dos:                                      # 1.3.11 : au plus deux visages de face, les autres de dos ou de loin
             face = ", ".join(f"Character {chr(65 + rangs[x.lower()])}" for x in pl["visages"] if x.lower() in rangs)
             morceaux.append(("Only " + face + " show their face. " if face else "") + ", ".join(dos) +
-                            " stay with their back to the camera or far in the background, face never visible.")
+                            " stay with their back to the camera or far in the background.")
     if seq.get("mode") == "scenes":                  # 1.3.5 : une scène entière, d'une traite
-        morceaux.append("One continuous take, no cut. The events of Action happen once each, in the order written, at a natural "
+        morceaux.append("One continuous take. The events of Action happen once each, in the order written, at a natural "
                         "pace; things written in the same sentence happen at the same time. Vehicles keep their exact real "
                         "shape and parts (doors, stairs, wheels where they are on the first frame).")
     if li:
@@ -501,25 +501,28 @@ def consigne(seq, pl, params=None, traduire=True, courte=None):
     caches = [f"Character {chr(65 + i)}" for n, i in rangs.items() if n not in vus]
     if caches and seq["personnages"]:               # 0.9.86 : continuité, ceux qui sont sortis ne reviennent pas
         hors = _anglais(pl.get("hors_champ") or "", traduire).rstrip(".")
-        morceaux.append("Not visible in this shot: " + ", ".join(caches) + (f" ({hors})" if hors else "") +
-                        ". Nobody else appears.")
+        # 1.4.161 (Philippe : « une IA ne comprend pas la négation ») : on dit qui EST là, et où sont les autres
+        presents = [f"Character {chr(65 + i)}" for n, i in rangs.items() if n in vus]
+        morceaux.append(("The people in this shot are exactly: " + ", ".join(presents) + ". " if presents else "") +
+                        ", ".join(caches) + (" are elsewhere" if len(caches) > 1 else " is elsewhere") +
+                        (f" ({hors})" if hors else "") + ".")
     if pl.get("camera"):
         morceaux.append("Camera: " + _anglais(pl["camera"], traduire).rstrip(".") + ".")
     dit = pl.get("dit") or {}
     if dit.get("texte") and (dit.get("qui") or "").lower() in rangs:
         # 1.4.37 : « elle dit : … » : la personne parle face à nous ; sa voix et ses lèvres sont posées ensuite par PhilCut
-        morceaux.append(f"Character {chr(65 + rangs[dit['qui'].lower()])} talks to the camera calmly, face and mouth clearly "
-                        "visible, natural mouth movements; no subtitles.")
+        morceaux.append(f"Character {chr(65 + rangs[dit['qui'].lower()])} talks to the camera, face and mouth clearly "
+                        "visible, natural mouth movements and expressions; clean picture.")
     elif seq.get("voix") == "aucune":                # 0.9.68 : histoire sans voix
-        morceaux.append("Nobody speaks, no dialogue, closed mouths.")
+        morceaux.append("No speech; faces stay natural and expressive.")      # 1.4.161 : « no speech », admis
     elif seq.get("voix") == "moteur" and pl.get("repliques"):     # le moteur fait parler : il reçoit les répliques telles quelles
         lignes = " ".join(f'Character {chr(65 + rangs[r["qui"].lower()])} says: "{r["texte"]}".' if (r.get("qui") or "").lower() in rangs else
                           f'Someone says: "{r["texte"]}".' for r in pl["repliques"])
-        morceaux.append(lignes + " Natural lip sync, no subtitles.")
+        morceaux.append(lignes + " Natural lip sync, clean picture.")
     elif pl.get("repliques"):
-        morceaux.append("The characters talk briefly (lips moving), no subtitles.")
-    morceaux.append("One single simple action, slow and natural, physically plausible: people walk around furniture and never "
-                    "pass through objects or tables; steady camera unless stated.")
+        morceaux.append("The characters talk briefly (lips moving), clean picture.")
+    morceaux.append("One single simple action, slow and natural, physically plausible: people walk around the furniture and the "
+                    "tables; a steady camera, or the camera move written in Camera.")
     if images_du_plan(seq, pl):
         morceaux.append("The people and the place look exactly like in the starting image.")
     sv = (seq.get("style_visuel") or {}).get("en")
@@ -528,8 +531,10 @@ def consigne(seq, pl, params=None, traduire=True, courte=None):
     cont = continuite_en(seq, traduire)
     if cont:                                         # 1.4.34 : la feuille de continuité (ce qui ne doit pas changer)
         morceaux.append(cont)
-    morceaux.append("Same characters, same clothes and same light as the other shots of this sequence. Realistic, high detail, "
-                    "natural motion, no text, no watermark, no logo, no famous person.")
+    morceaux.append("Same characters with the same facial features (face shape, eyes, nose, mouth), hair, clothes and accessories, "
+                    "expressions following the acting, and the same light as the other "
+                    "shots of this sequence. Realistic, high detail, natural motion, clean picture with plain surfaces, "
+                    "invented people.")
     return " ".join(morceaux)
 
 
@@ -553,8 +558,9 @@ def continuite_en(seq, traduire=True):
     lignes = [re.sub(r"^[\s•\-\*·]+", "", x).strip().rstrip(".;") for x in t.splitlines()]
     lignes = [x for x in lignes if x]
     en = "; ".join(_anglais(x, traduire) for x in lignes)[:MAX_CONTINUITE].rstrip(" ;")
-    return ("Continuity sheet of the whole sequence, checked on the validated images: " + en + ". None of this changes, appears "
-            "or disappears unless Action says so; what gets hidden during the shot comes back exactly the same.")
+    return ("Continuity sheet of the whole sequence, checked on the validated images: " + en + ". All of this stays exactly "
+            "the same through the whole shot, apart from what Action changes; whatever is hidden for a moment comes back "
+            "exactly the same.")
 
 
 def consigne_courte(seq, pl, params=None, traduire=True):
@@ -568,12 +574,14 @@ def consigne_courte(seq, pl, params=None, traduire=True):
     vus = {n.lower() for n in visibles(seq, pl)}
     caches = [f"Character {chr(65 + i)}" for n, i in rangs.items() if n not in vus]
     if caches and seq["personnages"]:
-        morceaux.append("Not visible: " + ", ".join(caches) + ".")
+        presents = [f"Character {chr(65 + i)}" for n, i in rangs.items() if n in vus]
+        morceaux.append(("In the shot: only " + ", ".join(presents) + ".") if presents else
+                        "The shot shows the place and the details of the Action.")
     if pl.get("camera"):
         morceaux.append("Camera: " + _anglais(pl["camera"], traduire).rstrip(".") + ".")
     if seq.get("voix") == "aucune":
-        morceaux.append("Nobody speaks.")
-    morceaux.append("Natural, physically plausible motion, continuous with the previous shot. No text, no logo.")
+        morceaux.append("No speech.")
+    morceaux.append("Natural, physically plausible motion, continuous with the previous shot. Clean picture.")
     if pl.get("precision"):                     # 0.9.98 : correction demandée (correcteur), en tête de ce qu'il faut tenir
         morceaux.insert(1, "Important: " + _anglais(pl["precision"], traduire).rstrip(".") + ".")
     return " ".join(morceaux)
@@ -703,11 +711,11 @@ def images_du_plan(seq, pl):
 
 # 1.4.27 (Philippe, 01/12 : « la directrice est déjà derrière l'écran ») : sans état de départ écrit, l'image de départ était
 # composée d'après l'action du plan et montrait donc l'action en cours, voire finie.
-AVANT_L_ACTION = (" THE IMAGE SHOWS THE VERY FIRST INSTANT of the shot, BEFORE THE ACTION BEGINS: nothing described in Action has "
-                  "happened yet. If the Action says that someone enters, arrives or walks to a place, that person is still at the "
-                  "entrance, in the doorway, far from the destination. If it says that someone sits down, stands up, opens, "
-                  "takes, picks up or switches on something, that person has not done it yet and the object is still closed, "
-                  "untouched, at its place.")
+AVANT_L_ACTION = (" THE IMAGE SHOWS THE VERY FIRST INSTANT of the shot, BEFORE THE ACTION BEGINS: everything described in Action "
+                  "is still to come. Whoever enters, arrives or walks to a place in the Action stands at the entrance, in the "
+                  "doorway, far from the destination. Whoever sits down, stands up, opens, takes, picks up or switches on "
+                  "something in the Action is still in the pose before that gesture, and the object is still closed, "
+                  "untouched, in its place.")
 
 
 def _legendes(seq, refs, rp, lieux, i, gros=None):
@@ -720,13 +728,13 @@ def _legendes(seq, refs, rp, lieux, i, gros=None):
     for r in refs:
         if r in gros:
             out.append(f"close-up of {gros[r]}: reproduce exactly this face (or this detail): same features, eyes, mouth, "
-                       "hair, skin, jewellery. Its background is not the place.")
+                       "hair, skin, jewellery. Take only the face from it; the place comes from the place image.")
         elif r in fiche:
             out.append(f"model sheet of {fiche[r]}: the face, hair, body and OUTFIT of this person, to reproduce exactly. "
-                       "Its plain background is not the place.")
+                       "Take only the person from it; the place comes from the place image.")
         elif os.path.basename(r).endswith("_casting.png"):
-            out.append("cast sheet: every labelled Character with face, hair, body and OUTFIT, to reproduce exactly. Its plain "
-                       "background is not the place.")
+            out.append("cast sheet: every labelled Character with face, hair, body and OUTFIT, to reproduce exactly. Take only "
+                       "the people from it; the place comes from the place image.")
         elif r in lieux[:1]:
             out.append("THE PLACE of the shot: this exact room or location (walls, materials, colours, furniture, windows, "
                        "layout). The image is set HERE, nowhere else.")
@@ -779,17 +787,17 @@ def image_depart(seq, i, params, moteur_image="gemini", precision=""):
     texte = consigne(seq, pl, params) + (
         (" THE IMAGE SHOWS THE VERY FIRST INSTANT of the shot, before anything described in Action has happened: "
          + _anglais(etat, True).rstrip(".") + ".") if etat else AVANT_L_ACTION) + (
-        (" Precisely, at the start (this changes positions and poses only, never the place, the faces or the outfits): "
+        (" Precisely, at the start (this changes positions and poses only; the place, the faces and the outfits stay the same): "
          + _anglais(precision, True)) if precision else "")
     if lieux:                                        # 1.4.28 : une correction (« près de la porte ») faisait redessiner la pièce
         texte += (" The place reference image shows THE room or place of this shot: keep exactly its walls, materials, colours, "
-                  "furniture, windows and layout; never design another room. If the framing must show a part that the "
-                  "reference does not show (a door, a corner), extend the SAME room in the same style.")
+                  "furniture, windows and layout; the whole image is set in this same room. If the framing must show a part that the "
+                  "reference leaves out (a door, a corner), extend the SAME room in the same style.")
     if lieux and (rp or planches):                   # 1.4.29 (Philippe : « on réunit les choses, pas de notion de profondeur »)
-        texte += (" Stage the people INSIDE the place like a film still, not pasted on it: correct scale against the furniture "
+        texte += (" Stage the people INSIDE the place like a film still, standing in it: correct scale against the furniture "
                   "and the doors at their distance from the camera, feet on the floor, coherent perspective, contact shadows, "
-                  "the light of the place on them. The camera stands where Camera says; nobody poses facing the camera unless "
-                  "Action says so.")
+                  "the light of the place on them. The camera stands where Camera says; the people look where the Action makes them "
+                  "look, at ease, like a candid film still.")
     if rp:
         texte += (" Outfits exactly as on the model sheets, full-body view: same garments (skirt stays a skirt, trousers stay "
                   "trousers), same colours, same shoes, same jewellery.")
@@ -803,8 +811,9 @@ def image_depart(seq, i, params, moteur_image="gemini", precision=""):
     if seq.get("pas_a_pas"):                         # 1.4.27 : rien de ce que font les plans suivants n'est déjà arrivé
         suite = [(x.get("action") or "").strip() for x in seq["plans"][i + 1:i + 4] if (x.get("action") or "").strip()]
         if suite:
-            texte += (" This happens only LATER in the sequence and must NOT be visible yet (objects still closed, untouched, "
-                      "at their place; nobody already seated or arrived): " + " / ".join(_anglais(x, True) for x in suite) + ".")
+            texte += (" These moments come only LATER in the sequence; at this instant they are still ahead (objects still "
+                      "closed, untouched, in their place; the people still standing or on their way): "
+                      + " / ".join(_anglais(x, True) for x in suite) + ".")
     if i > 0 and seq.get("mode") == "scenes":        # même décor, même lumière que la scène d'avant
         avp = seq["plans"][i - 1]
         av = avp.get("image_fin") if avp.get("image_fin") and not avp.get("sans_fin") else avp.get("image")
@@ -820,8 +829,8 @@ def image_depart(seq, i, params, moteur_image="gemini", precision=""):
             png = ia.generer_image_refs(params, "Compose the first frame of this video shot as one photorealistic still image. "
                                                 "Use the reference images for the people's appearance (a cast sheet shows several "
                                                 "of them, each labelled with its Character letter: every one of them appears as "
-                                                "drawn, EXACTLY ONCE, never twice) and the place; other people in the place photos "
-                                                "are not characters. " + texte, refs,
+                                                "drawn, EXACTLY ONCE) and the place; the people of the image are exactly the listed "
+                                                "Characters, the place photos give only the place. " + texte, refs,
                                     format_=seq.get("format", "16:9"),
                                     legendes=_legendes(seq, refs, rp, lieux, i, dict((x, n) for n, x in portraits)),
                                     moteur=composeur)
@@ -836,13 +845,12 @@ def image_depart(seq, i, params, moteur_image="gemini", precision=""):
 
 
 # ------------------------------------------------------------------ 0.9.72 : personnage fidèle d'un plan à l'autre
-CONSIGNE_PLANCHE = ("If the reference photo shows several people, draw ONLY the one person matching the description below, never "
-                    "the others. Character model sheet of EXACTLY that same person as in the reference images: same face, same hairstyle, same "
+CONSIGNE_PLANCHE = ("If the reference photo shows several people, draw ONLY the one person matching the description below. Character model sheet of EXACTLY that same person as in the reference images: same face, same hairstyle, same "
                     "body, same outfit. Four views side by side on a plain light grey background: front view, three-quarter view, "
-                    "side profile, full body standing. Even soft studio light, photorealistic, sharp, no text, no labels. "
+                    "side profile, full body standing. Even soft studio light, photorealistic, sharp, clean plain picture. "
                     # 1.1.23 (Philippe, 23/11 23h38) : la photo ne montre souvent que le haut : l'IA complète la tenue
                     "If the reference photos show only part of the body, complete the rest of the outfit (trousers or skirt, shoes) "
-                    "naturally, matching the visible clothes, the description and the scene; never change the face. {d}")
+                    "naturally, matching the visible clothes, the description and the scene; the face stays exactly the same (same features, eyes, nose, mouth, hair). {d}")
 
 # 1.4.159 (Philippe, 19/12, d'après les fiches du court-métrage KAAMOS) : la fiche « format Muse » : une image, 3 cases (visage
 # de face ; corps de face sans tête, pour ne pas doubler le visage ; dos entier), fond gris neutre uni, lumière plate sans
@@ -930,7 +938,7 @@ def planche_lieu(seq, li, params):
         raise ValueError(_("Ajoutez d'abord une photo ou une description du lieu « {n} ».", n=li.get("nom") or "?"))
     base = ("Location reference sheet: the SAME place shown in four views in a 2x2 grid: wide establishing view, view from "
             "the side, view toward the entrance or exit, close detail of materials. Same light and time of day in all four, "
-            "photorealistic, no people, no text, no labels. ")
+            "photorealistic, the empty place, clean plain picture. ")
     if refs and mode == "reel":
         png = ia.generer_image_refs(params, base + "Exactly the place of the reference photos: same layout, furniture, materials, "
                                     "colours and light. " + d, refs[:4])
@@ -989,8 +997,8 @@ def planche_personnage(seq, p, params):
             png = planche_secours(params, consigne, refs)
     elif p.get("genre") == "objet":                            # 0.9.79 : un objet qui revient (véhicule…) a aussi sa fiche
         consigne_objet = ("Reference sheet of ONE object: " + d + ". Four views side by side on a plain light grey background: "
-                          "front, three-quarter, side, rear. Even soft studio light, photorealistic, sharp, no text, no logo, no "
-                          "brand, no people.")
+                          "front, three-quarter, side, rear. Even soft studio light, photorealistic, sharp, the object alone, plain "
+                          "unbranded surfaces.")
         png = ia.generer_image_refs(params, "Only the object described, as seen in the reference image. " + consigne_objet, refs) \
             if refs else ia.generer_image(params, consigne_objet)
     elif refs:
@@ -1005,9 +1013,9 @@ def planche_personnage(seq, p, params):
             ecrire("assistant", f"fiche de « {p.get('nom')} » : Gemini a refusé ({e}), Seedream en secours")
             png = planche_secours(params, consigne, refs)
     else:                                   # 0.9.77 : personnage inventé (le chauffeur) : sa fiche le fixe pour tous les plans
-        png = ia.generer_image(params, "Character model sheet of an INVENTED person (not a real or famous person): " + d +
+        png = ia.generer_image(params, "Character model sheet of an INVENTED person (a new, unknown face): " + d +
                                ". Four views side by side on a plain light grey background: front view, three-quarter view, side "
-                               "profile, full body standing. Even soft studio light, photorealistic, sharp, no text, no labels.")
+                               "profile, full body standing. Even soft studio light, photorealistic, sharp, clean plain picture.")
     sortie = os.path.join(dossier(seq), "planche_" + re.sub(r"[^\w-]+", "_", p.get("nom") or "perso")[:30] + ".png")
     with open(sortie, "wb") as f:
         f.write(png)
@@ -1336,14 +1344,14 @@ def image_arrivee(seq, i, params, depart=None, precision=""):
         params, "KEY IMAGE of a video sequence: the exact state of the scene at the END of this shot, action completely finished "
                 "(final pose, physically plausible). The first reference images are the character and object sheets (a cast sheet "
                 "shows several of them side by side, each labelled with its Character letter): every face, hairstyle, outfit and "
-                "object must match them exactly, and every character of the shot must appear as on the sheets. Other people "
-                "visible in the place photos (staff, passers-by) are NOT characters: do not draw them unless the story names "
-                "them. The next reference images are REAL photos of the place: keep "
+                "object must match them exactly, and every character of the shot must appear as on the sheets. The people of the "
+                "image are exactly the characters of the story; the place photos give only the place (their staff and "
+                "passers-by stay out). The next reference images are REAL photos of the place: keep "
                 "their decor, materials, light and lens exactly; the camera framing follows the Camera line (it may move, widen or "
-                "come closer). People are where the story says at that moment: whoever got into a vehicle, left or is listed as not "
-                "visible must NOT appear. EACH CHARACTER APPEARS EXACTLY ONCE in the image: the start image shows the beginning of the "
-                "shot, so whoever has moved is drawn ONLY at the new place, never also at the old one (never twins, never the "
-                "same person twice). One photorealistic still image, no text. " + action +
+                "come closer). People are where the story says at that moment: whoever got into a vehicle or left is out of the frame, at their "
+                "new place. EACH CHARACTER APPEARS EXACTLY ONCE in the image: the start image shows the beginning of the "
+                "shot, so whoever has moved is drawn ONLY at the new place (each person once, a single copy). One "
+                "photorealistic still image, clean picture. " + action +
         ((" Precisely, at the end: " + _anglais(precision, True)) if precision else ""), refs[:5], format_=fmt)
     sortie = os.path.join(dossier(seq), f"plan{i + 1:02d}_arrivee_{int(time.time() * 1000) % 10 ** 9}.png")
     with open(sortie, "wb") as f:

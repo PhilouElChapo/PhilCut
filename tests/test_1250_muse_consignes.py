@@ -71,7 +71,7 @@ class Consignes(unittest.TestCase):
         p = corps["prompt"]
         self.assertIn("@Image2 is the exact moment at 3.0 s", p)
         self.assertIn("@Image3 is how this shot ends", p)
-        self.assertIn("is the place: use it for materials, colours, light and layout", p)
+        self.assertIn("the whole scene takes place in @Image5", p)
         self.assertNotRegex(p, NEGATION)
         from PIL import Image
         for ch in envoyes:

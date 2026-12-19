@@ -333,8 +333,8 @@ def enlever_reflets(params, img, genre, masque=None, moteur="gemini", dossier=No
 
 
 CONSIGNE_DEFLOU = ("Remove the blur from this photo (camera shake, motion blur or missed focus): make it sharp and clear, as if "
-                   "taken with a steady camera and perfect focus. Restore real detail and readable text; do not invent new "
-                   "objects, do not change faces, expressions, colours or lighting, no painterly or over-sharpened look.")
+                   "taken with a steady camera and perfect focus. Restore real detail and readable text; keep exactly the same "
+                   "objects, faces, expressions, colours and lighting; a natural photographic look.")
 
 
 def deflouter_cloud(params, img, masque=None, moteur="gemini", dossier=None):
@@ -345,7 +345,7 @@ def deflouter_cloud(params, img, masque=None, moteur="gemini", dossier=None):
 CADRES = (("16:9", 16 / 9), ("9:16", 9 / 16), ("1:1", 1.0), ("4:3", 4 / 3), ("4:5", 4 / 5))
 CONSIGNE_CADRE = ("This picture has a real photo in the middle and plain grey bands around it. Fill the grey bands by continuing "
                   "the photo naturally in every direction: same scene, same light, same perspective, same style, as if the camera "
-                  "had a wider view. Do not change the photo in the middle, do not add text, frames or borders.{plus} Same size.")
+                  "had a wider view. The photo in the middle stays exactly as it is; the picture fills the frame edge to edge.{plus} Same size.")
 
 
 def toile_agrandie(img, ratio=None, marge=0.0, ancre=(0.5, 0.5)):
@@ -503,11 +503,11 @@ def styliser_zone(params, img, masque=None, style="cartoon", libre="", transpare
         ref = cv2.resize(ref, (int(w * k), int(h * k)), interpolation=cv2.INTER_CUBIC)
     ref = cv2.cvtColor(ref, cv2.COLOR_BGR2BGRA)
     fond = ("on a fully transparent background" if transparent and moteur == "nano3" and _cle_fal(params)
-            else "on a perfectly uniform pure green (#00FF00) background with no shadow" if transparent
+            else "on a perfectly uniform pure green (#00FF00) background, evenly lit" if transparent
             else "on a simple plain background")
     consigne = (f"Redraw the subject of this image as {consigne_style(style, libre, couleurs, force)}. Keep it recognisable: same "
                 f"subject, same shape, colours, markings, face and pose unless asked otherwise. The subject alone, whole and "
-                f"centred, {fond}, no text, no frame.")
+                f"centred, {fond}, clean picture.")
     if moteur == "nano3":
         octets = _nano3(params, ref, consigne, None, d, fond="transparent" if transparent and _cle_fal(params) else None)
     elif moteur == "grok":
@@ -1084,7 +1084,7 @@ RECETTES = (
      "colorize this black and white photograph with natural, realistic colours; keep every detail and the grain"),
     ("restaurer", _("Restaurer une vieille photo (rayures, déchirures, taches)"),
      "restore this old damaged photograph: remove scratches, tears, stains and dust, recover faded contrast, keep the faces "
-     "exactly as they are, do not colorize"),
+     "exactly as they are, keep the original colours of the photo"),
     ("peau", _("Portrait : peau adoucie, grain naturel gardé"),
      "gently smooth the skin of the face while keeping natural skin texture, pores and all facial features unchanged"),
     ("regard", _("Portrait : le regard vers l'objectif"),
@@ -1280,13 +1280,13 @@ def nouvel_angle(params, obj, angle, moteur="gemini", repere=None, sens=""):
             "trois_quarts_gauche": "turned three-quarters to the left", "trois_quarts_droite": "turned three-quarters to the right",
             "dessus": "seen slightly from above"}
     consigne = (f"Redraw exactly the same subject {vues.get(angle, angle)}: same identity, same face, same clothes and colors, same "
-                "light, photorealistic. Plain flat light-grey background, the whole subject visible, nothing else in the image.")
+                "light, photorealistic. Plain flat light-grey background, the whole subject visible, the subject alone.")
     if repere:
         # 1.4.108 : l'angle montré par la tête 3D de repère (deuxième image) ; seule son orientation compte, pas son aspect
         consigne = ("The first image is the subject. The second image is ONLY an orientation guide: a simple cartoon 3D head. "
                     f"Redraw exactly the same subject (same identity, same face, same hair, same clothes and colours, same light, "
-                    f"photorealistic) with the head and body turned exactly like the guide head: {sens}. Never copy the guide's "
-                    "look. Plain flat light-grey background, the whole subject visible, nothing else in the image.")
+                    f"photorealistic) with the head and body turned exactly like the guide head: {sens}. Take only the angle from "
+                    "the guide. Plain flat light-grey background, the whole subject visible, the subject alone.")
     fond = np.dstack([obj[:, :, :3], np.full(obj.shape[:2], 255, np.uint8)])
     fond[obj[:, :, 3] < 128, :3] = 200
     if moteur == "grok":

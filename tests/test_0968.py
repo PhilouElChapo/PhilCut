@@ -107,7 +107,7 @@ class TestSansVoixEtCertificats(unittest.TestCase):
         s["plans"] = Q.decouper_simple("Un avion décolle au lever du jour.")
         s["plans"][0]["repliques"] = [{"qui": "A", "texte": "On y va."}]
         s["voix"] = "aucune"
-        self.assertIn("Nobody speaks", Q.consigne(s, s["plans"][0], traduire=False))
+        self.assertIn("No speech", Q.consigne(s, s["plans"][0], traduire=False))
         s["voix"] = "local"
         self.assertIn("talk briefly", Q.consigne(s, s["plans"][0], traduire=False))
         # un seul réglage : la voix du moteur reçoit les répliques, le son est demandé et gardé, le prix suit

@@ -38,7 +38,7 @@ class TestCasting(unittest.TestCase):
         self.assertEqual(len(recu["refs"]), 1)
         self.assertTrue(recu["refs"][0].endswith("plan01_casting.png"))
         self.assertIn("cast sheet", recu["c"])
-        self.assertIn("NOT characters", recu["c"])
+        self.assertIn("the place photos give only the place", recu["c"])
 
 
 class TestReseau(unittest.TestCase):

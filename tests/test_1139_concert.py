@@ -38,8 +38,8 @@ class TestConcert(unittest.TestCase):
         j = next(k for k, p in enumerate(pl) if not p["chant"])
         self.assertIn("mouth", CG.consigne(self.c, i, traduire=False))
         cj = CG.consigne(self.c, j, traduire=False)
-        self.assertIn("nobody sings toward the camera", cj)
-        self.assertIn("no close-up on hands", cj)
+        self.assertIn("seen from the side", cj)
+        self.assertIn("medium and wide framing", cj)
 
     def test_levres_local_puis_cloud(self):
         anc = LV.local_manque, LV.clef

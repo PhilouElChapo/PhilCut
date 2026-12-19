@@ -171,7 +171,7 @@ class TestPantinIA(unittest.TestCase):
         from app import pantin_ia as I
         c = I.consigne_corps("a cheerful baker", "plat")
         self.assertIn("T-POSE", c)
-        self.assertIn("NO mouth", c)
+        self.assertIn("eyes, eyebrows, mouth and nose come later", c)
         self.assertIn("reference photo", I.consigne_corps("", "bd", depuis_photo=True))
         self.assertIn("7 mouths", I.consigne_visage("plat"))
         self.assertEqual([n for _k, n in I.liste_styles()], sorted([n for _k, n in I.liste_styles()], key=str.lower))

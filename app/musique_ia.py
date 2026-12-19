@@ -146,7 +146,12 @@ def consigne(fiche, params=None, traduire=None):
         parties.append(tr["ajout"])
     sans = (f.get("sans") or "").strip()            # 1.4.69 : instruments à enlever
     if len(re.sub(r"[\W_]+", "", sans)) > 1:
-        parties.append("without " + (traduire(sans) if traduire else sans))
+        # 1.4.161 (Philippe : sans négation) : avec les instruments écrits, on dit « seulement ceux-là » ; sinon, faute de
+        # mieux, « without » reste (les modèles de musique lisent les étiquettes d'instruments)
+        if (f.get("instruments") or "").strip():
+            parties.append("arrangement played only by " + (traduire(f["instruments"]) if traduire else f["instruments"]))
+        else:
+            parties.append("without " + (traduire(sans) if traduire else sans))
     if not f.get("instrumental"):
         vd = (f.get("voix_decrite") or {}).get("en")
         v = vd or voix_disponibles().get(f.get("voix") or "auto", ("", ""))[1]      # la voix décrite d'un morceau passe avant
@@ -202,7 +207,7 @@ def forcer_voix(caption, choix):
     c = re.sub(enlever, "", caption, flags=re.I)
     c = re.sub(r"\b(vocals?)\s*,\s*(?:to\s+)?range\b", r"\1", c)
     c = re.sub(r"\s{2,}", " ", re.sub(r"(,\s*){2,}", ", ", c)).strip(" ,")
-    fin = "solo male lead vocals only, no female voice" if choix == "homme" else "solo female lead vocals only, no male voice"
+    fin = "solo male lead vocals only, a single male voice" if choix == "homme" else "solo female lead vocals only, a single female voice"
     return _propre(c + ", " + fin)
 
 

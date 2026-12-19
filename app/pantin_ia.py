@@ -46,10 +46,10 @@ def consigne_corps(description_en, style, depuis_photo=False):
            "friendly and recognizable but clearly stylized)" if depuis_photo else description_en.strip() or "a friendly character")
     return (f"Full-body character sheet of {qui}. Style: {st}. STRICT T-POSE, front view, standing straight, "
             "both arms stretched out horizontally to the sides at shoulder height with open flat hands, legs straight "
-            "and slightly apart, both feet fully visible. The face is BLANK: draw the head shape, hair and ears, "
-            "but NO eyes, NO eyebrows, NO mouth, NO nose lines (they are added separately). Arms and legs must not "
-            "overlap the body. Whole character centered with a margin, on a perfectly uniform pure green (#00FF00) "
-            "background, no shadow, no floor, no text, no other object.")
+            "and slightly apart, both feet fully visible. The face is BLANK: the head shape, hair and ears only, the face "
+            "itself one smooth plain surface like an egg (eyes, eyebrows, mouth and nose come later as separate pieces). "
+            "Arms and legs held clear of the body, with open space between them and the torso. Whole character centered "
+            "with a margin, on a perfectly uniform pure green (#00FF00) background, evenly lit, the character alone.")
 
 
 def consigne_visage(style):
@@ -59,8 +59,8 @@ def consigne_visage(style):
     return (f"Facial features sheet for the character in the reference image, same style ({st}), same skin and colors. "
             f"TOP ROW, left to right, {len(P.YEUX)} pairs of eyes WITH their eyebrows, each pair drawn as one small "
             f"group: {yeux}. BOTTOM ROW, left to right, {len(P.BOUCHES)} mouths: {bouches}. Every item drawn "
-            "front-facing at the same scale, with LARGE empty gaps between items, nothing else (no face, no head, no "
-            "skin patch, no labels, no numbers), on a perfectly uniform pure green (#00FF00) background, no shadow.")
+            "front-facing at the same scale, with LARGE empty gaps between items, only these features floating alone on a "
+            "perfectly uniform pure green (#00FF00) background, evenly lit, clean plain picture.")
 
 
 def consigne_points():

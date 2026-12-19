@@ -48,7 +48,7 @@ class Muse(unittest.TestCase):
         self.assertEqual(corps["aspect_ratio"], "9:16")
         self.assertTrue(corps["prompt"].startswith("@Image1 is the first frame"))
         self.assertIn("@Image2 is the reference sheet of Maxime", corps["prompt"])
-        self.assertIn("@Audio1 is the voice of Hôtesse", corps["prompt"])
+        self.assertIn("Hôtesse speaks with the voice of @Audio1", corps["prompt"])
         self.assertIn("They walk to the plane.", corps["prompt"])
         self.assertEqual(len(corps["reference_audio_urls"]), 1)
         ref_voix = envoyes[-1]

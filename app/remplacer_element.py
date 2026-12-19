@@ -27,18 +27,19 @@ ORIENTATIONS = {"fiche": (_("Comme il vient (au mieux pour la scène)"), ""),
 CONSIGNE_AUTO = (
     "Edit the FIRST image. Find {quoi} in it and replace it with: {nom}. {description} The new element takes the same place, "
     "at a believable size for the scene, and must look exactly like the reference image(s) that follow (same shape, "
-    "proportions, colours, markings), with the light, shadows and colours of the FIRST image. Nothing of what was removed may "
-    "remain. Keep everything else strictly identical: the people (faces, expressions, hair, clothes), their position, the "
-    "background, the framing and the image size. Photorealistic, no text, no added logo.")
+    "proportions, colours, markings), with the light, shadows and colours of the FIRST image. The new element fully "
+    "replaces the old one. Keep everything else strictly identical: the people (faces, expressions, hair, clothes), their "
+    "position, the background, the framing and the image size. Photorealistic, clean picture.")
 GENRES = ("objet", "personnage", "musicien", "lieu", "image")
 
 CONSIGNE = (
     "Edit the FIRST image. The SECOND image is the same picture with the area to change outlined in red. In that area, "
     "remove {quoi} and put in its place: {nom}. {description} It must look exactly like the reference image(s) that follow "
     "(same shape, proportions, colours, markings), seen from the angle, distance and perspective of the scene, at a believable "
-    "scale, with the light, shadows and colours of the FIRST image. Nothing of what was removed may remain. Keep everything else "
-    "strictly identical: the people (faces, expressions, hair, clothes), their position, the background, the framing and the "
-    "image size. Photorealistic, no text, no added logo. Do not draw the red outline.")
+    "scale, with the light, shadows and colours of the FIRST image. The new element fully replaces the old one. Keep everything "
+    "else strictly identical: the people (faces, expressions, hair, clothes), their position, the background, the framing and "
+    "the image size. Photorealistic, clean picture. The red outline is only a guide: the result shows the scene as in the "
+    "FIRST image.")
 
 
 def entrees(params):

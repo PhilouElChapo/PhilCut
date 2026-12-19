@@ -257,6 +257,9 @@ def generer(params, ident, consigne, sortie, duree=5, format_="16:9", image=None
     m = modele(ident, params)
     if not m:
         raise ErreurGenerateur(_("Modèle inconnu : {m}", m=ident))
+    consigne = positiver(consigne)                    # 1.4.161 : tous les moteurs vidéo, sans négation
+    if multi:
+        multi = [(positiver(c), d) for c, d in multi]
     progression = progression_souple(progression)
     k = clef(params, m["fournisseur"])
     if not k:
@@ -308,8 +311,8 @@ def corps_reference_images(consigne, duree, format_, depart_url=None, images=Non
         qui.append(f"@Image{k + 1} is {'the model sheet of' if role == 'fiche' else 'another view of'} {nom}")
     avant = ("; ".join(qui) + ". ") if qui else ""
     noms = list(dict.fromkeys(n for n, _u, _r in images))
-    apres = (" Keep " + ", ".join(noms) + " exactly identical to the reference images: same face, hair, body and outfit. The "
-             "plain background of a model sheet is not the place.") if noms else ""
+    apres = (" Keep " + ", ".join(noms) + " exactly identical to the reference images: same face, eyes, hair, body, outfit and "
+             "accessories. From each model sheet take only the person; the place comes from the shot itself.") if noms else ""
     corps = {"prompt": avant + raccourcir(consigne, m.get("max_prompt", 2500) - len(avant) - len(apres)) + apres,
              "duration": int(duree_reelle(m, duree)), "aspect_ratio": "9:16" if format_ == "9:16" else "16:9"}
     if images:
@@ -529,7 +532,8 @@ def texte_muse(consigne, images, depart=False, voix=(), m=None):
         if role == "etape":
             qui.append(f"@Image{k + n} is {nom}")
         elif nom == "The place":
-            qui.append(f"@Image{k + n} is the place: use it for materials, colours, light and layout")
+            # 1.4.161 (guide Meta) : sinon le lieu peut être lu comme une affiche ou un écran
+            qui.append(f"the whole scene takes place in @Image{k + n}")
         else:
             qui.append(f"@Image{k + n} is {'the reference sheet of' if role == 'fiche' else 'another view of'} {nom}")
     copier = []
@@ -543,13 +547,15 @@ def texte_muse(consigne, images, depart=False, voix=(), m=None):
                        f"@Audio{n + 1}, lips in perfect sync with every syllable, from the first second")
             copier.append(f"Copy the audio from @Audio{n + 1} as is.")
         else:
-            qui.append(f"@Audio{n + 1} is the voice of {nom}: when {nom} speaks, use exactly this voice")
+            qui.append(f"{nom} speaks with the voice of @Audio{n + 1}")         # 1.4.161 : formule du guide Meta
     avant = ("; ".join(qui) + ". ") if qui else ""
     noms = list(dict.fromkeys(nom for nom, r in images if r != "etape" and nom != "The place"))
     # 1.4.159 (Philippe, 19/12 : « éviter la négation, une IA ne comprend pas la négation ») : tout est dit en positif
-    apres = (" Keep " + ", ".join(noms) + " exactly as on the reference images in every second: the same face, the same hair, "
-             "the same body, the same outfit and the same accessories. From each reference sheet take only the person or the "
-             "object; the place comes from the shot itself.") if noms else ""
+    # 1.4.161 (Philippe, 19/12 : « garder les traits » ; l'expression suit le jeu)
+    apres = (" Keep " + ", ".join(noms) + " exactly as on the reference images in every second: the same facial features "
+             "(face shape, eyes, nose, mouth), the same hair, the same body, the same outfit and the same accessories; the "
+             "expressions follow the acting. From each reference sheet take only the person or the object; the place comes "
+             "from the place image or the shot itself.") if noms else ""
     fin = ("\n" + "\n".join(copier)) if copier else ""
     return avant + raccourcir(consigne, m.get("max_prompt", 6000) - len(avant) - len(apres) - len(fin)) + apres + fin
 
@@ -664,8 +670,10 @@ def retoucher_muse(params, video, consigne, sortie, progression=None, arret=lamb
         raise ErreurGenerateur(_("Il faut une clef fal.ai : Edition › Préférences › IA."))
     src, _d = video_pour_muse(video, os.path.join(os.path.dirname(os.path.abspath(sortie)), ".muse_" + os.path.basename(sortie)))
     urls = [televerser(cle, assez_grande(i)) for _n, i, _r in choisir_images_muse(references, 19)]
-    corps = {"prompt": ("Edit @Video1, do not continue it: " + positiver(consigne).rstrip(". ") + ". Keep everything else "
-                        "identical: faces, gestures, timing, camera, framing, setting, and keep the original audio of @Video1."),
+    # 1.4.161 (guide Meta : « une consigne de retouche simple ; empiler les demandes de conservation peut rendre une copie
+    # inchangée ») : la retouche, puis une seule phrase pour le reste ; « do not continue it » est la formule officielle
+    corps = {"prompt": ("Edit @Video1, do not continue it: " + positiver(consigne).rstrip(". ") + ". The rest of @Video1 stays "
+                        "as it is, with its original audio."),
              "video_urls": [televerser(cle, src)], "resolution": "720p"}
     if urls:
         corps["reference_image_urls"] = urls
@@ -741,7 +749,9 @@ def images_xai(references, place):
 # un mot comme « watermark » ou « famous person » écrit dans la consigne a plus de chances d'apparaître que de disparaître.
 POSITIF = [
     (r"One continuous take, no cut\.", "One continuous take."),
-    (r"Nobody speaks, no dialogue, closed mouths\.", "A silent moment: mouths stay gently closed."),
+    (r"Nobody speaks, no dialogue, closed mouths\.", "No speech; faces stay natural and expressive."),
+    (r"Everyone stays silent, mouths closed\.", "No speech; faces stay natural and expressive."),
+    (r"Nobody speaks\.", "No speech."),
     (r"(?:,|;) ?no subtitles\.", "."),
     (r" Natural lip sync, no subtitles\.", " Natural lip sync."),
     (r"Not visible in this shot: [^.]*\. Nobody else appears\.", "Only the characters named in Action are in the shot."),
@@ -758,10 +768,88 @@ POSITIF = [
 ]
 
 
+# 1.4.161 (Philippe, 19/12 17h56 : « toutes les IA ont des problèmes avec la négation, mais la tourner ne doit rien enlever :
+# ne change pas le visage devient garder le même visage, yeux, cheveux… ») : filet de sécurité appliqué à TOUT ce qui part vers
+# un générateur d'images, de vidéos ou de sons ; les consignes de PhilCut sont déjà écrites en positif, ceci rattrape le reste
+# (consigne écrite à la main, ancienne création). Une liste « no X, no Y » devient ce qu'on veut voir ; « ne change pas X »
+# devient « garder exactement le même X ». Seules exceptions, éprouvées : « no speech », « no music », « no singing ».
+AUTORISE = re.compile(r"(?i)\b(?:no|without) (speech|music|singing)\b|do not continue it")
+_A_LA_PLACE = {
+    "text": "clean picture", "texts": "clean picture", "subtitles": "clean picture", "subtitle": "clean picture",
+    "captions": "clean picture", "watermark": "clean picture", "watermarks": "clean picture", "labels": "plain surfaces",
+    "label": "plain surfaces", "lettering": "plain surfaces", "logo": "plain unbranded surfaces",
+    "logos": "plain unbranded surfaces", "brand": "plain unbranded surfaces", "brands": "plain unbranded surfaces",
+    "brand names": "plain unbranded surfaces", "added logo": "plain unbranded surfaces", "numbers": "plain surfaces",
+    "frame": "full-bleed picture", "frames": "full-bleed picture", "borders": "full-bleed picture", "border": "full-bleed picture",
+    "people": "the place empty of people", "person": "the place empty of people", "famous person": "invented people",
+    "real public figures": "invented people", "shadow": "evenly lit", "shadows": "evenly lit", "cast shadow": "evenly lit",
+    "floor": "a pure flat colour field", "gradient": "one flat even colour", "gradients": "flat even colours",
+    "cut": "one continuous take", "cuts": "one continuous take", "camera shake": "a steady camera",
+    "outlines": "clean borderless shapes", "outline": "clean borderless shapes", "hatching": "smooth flat fills", "other object": "the subject alone",
+    "other objects": "the subject alone",
+}
+_LISTE_NO = re.compile(r"(?i)(?<![\w-])(?:no|without) ([a-z][a-z -]{1,24}?)(?=[,.;:)]|$| and | or )")
+_NE_CHANGE = re.compile(r"(?i)\b(?:do not|don't|never) (?:change|alter|modify|touch|redraw|beautify)\s+(?:the\s+)?([^.;]+)")
+
+
 def positiver(texte):
+    """Les répliques entre guillemets restent telles quelles (« No way! » est une réplique, pas une consigne)."""
+    morceaux = re.split(r'("[^"\n]*")', texte or "")
+    return "".join(x if k % 2 else _positiver(x) for k, x in enumerate(morceaux))
+
+
+def _positiver(texte):
     for motif, mis in POSITIF:
         texte = re.sub(motif, mis, texte)
+    def garder(m):
+        quoi = re.sub(r"(?i),? or ", " and ", m.group(1).strip())
+        debut = m.start() == 0 or texte[:m.start()].rstrip().endswith((".", ":", ";", "!", "?"))
+        return ("Keep" if debut else "keep") + " exactly the same " + quoi
+    texte = _NE_CHANGE.sub(garder, texte)
+
+    def rempl(m):
+        mot = m.group(1).strip().lower()
+        if AUTORISE.match(m.group(0)):
+            return m.group(0)
+        if mot not in _A_LA_PLACE:
+            # rien n'est effacé (Philippe : « la tourner ne doit rien enlever ») : la tournure reste, notée au journal pour
+            # lui trouver une forme positive
+            try:
+                from .journal import ecrire
+                ecrire("consignes", f"négation gardée faute d'équivalent positif : « {m.group(0)} »")
+            except Exception:                        # noqa: BLE001
+                pass
+            return m.group(0)
+        return _A_LA_PLACE[mot]
+    texte = _LISTE_NO.sub(rempl, texte)
+    # une même formule répétée (« clean picture, clean picture ») n'est dite qu'une fois
+    texte = re.sub(r"(?i)\b(clean picture|plain surfaces|plain unbranded surfaces|evenly lit)(?:,\s*\1\b)+", r"\1", texte)
     return texte
+
+
+def separer_negatif(texte):
+    """(consigne sans les « no X », [X…]) : pour les modèles qui ont un champ négatif (IA d'images de ce poste)."""
+    termes = []
+
+    def prendre(m):
+        if AUTORISE.match(m.group(0)):
+            return m.group(0)
+        termes.append(m.group(1).strip())
+        return ""
+    morceaux = re.split(r'("[^"\n]*")', texte or "")
+    out = "".join(x if k % 2 else _LISTE_NO.sub(prendre, x) for k, x in enumerate(morceaux))
+    out = re.sub(r"\s*,(\s*,)+", ",", out)
+    out = re.sub(r",\s*([.;])", r"\1", out)
+    return re.sub(r"\s{2,}", " ", out).strip(" ,"), termes
+
+
+NEGATIONS = re.compile(r"(?i)\b(no(?! (?:speech|music|singing)\b)|not|never|nobody|nothing|without|don't|doesn't|none)\b")
+
+
+def negations(texte):
+    """Les négations qui restent dans une consigne (hors « no speech / music / singing », « do not continue it »)."""
+    hors_repliques = re.sub(r'"[^"\n]*"', "", texte or "")
+    return [m.group(0) for m in NEGATIONS.finditer(AUTORISE.sub("", hors_repliques))]
 
 
 # 1.4.45 (Philippe, 03/12 : les modèles de la console xAI séparent Camera, Movement, Style, Script) : la consigne envoyée à

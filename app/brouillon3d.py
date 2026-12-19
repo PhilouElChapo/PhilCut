@@ -426,9 +426,13 @@ def position(positions, t, objet):
 CONSIGNE_VIDEO = """You write the prompt for a video AI that receives @Video1 (a rough grey 3D draft made of simple shapes) and the
 reference images {images}. The final shot must follow @Video1 EXACTLY for camera path, framing, timing and motion of every part,
 second by second, while the look (shapes, materials, colours, style) comes from the reference images and the description.
-Write ONE English prompt: first the roles ("@Video1 controls only the camera path and the motion; @Image1 is …; do not copy the
-grey colours or the plain shapes of @Video1"), then the shot second by second ("0-2 s: …"), then the style. No text or logo in
-the image. Answer with the prompt only."""
+Write ONE English prompt: first the roles ("@Video1 gives only the camera path and the motion; @Image1 is …; the look, colours
+and materials come from the reference images"), then the shot second by second ("0-2 s: …"), then the style.
+Rules for that prompt (1.4.161, Meta's guide and Philippe): every sentence is POSITIVE, it says what we see, never what to avoid
+(write "plain unbranded surfaces", "clean picture", "keep the same face, eyes, hair and outfit"); a negation must never drop a
+requirement, turn it into what to keep. Call the figures of the draft by who they are ("the pilot", "the hostess") and describe
+them as real people; the words mannequin, dummy, render, Blender, placeholder, grey shape and draft stay out of the prompt (they
+turn people into mannequins). Answer with the prompt only."""
 
 
 def consigne_video(params, scene, description, legendes):

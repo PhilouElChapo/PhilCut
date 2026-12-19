@@ -4,7 +4,15 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.160 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.161 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.161 (consignes sans negation, pour toutes les IA)
+- Toutes les consignes envoyees aux IA d'images et de videos (Grok, Kling, Muse, Gemini, fiches, images de depart et d'arrivee, clips, narration, retouches, logos, pantins, motion design) sont ecrites par l'affirmative : on dit ce qu'on veut voir. Une negation ne fait rien perdre : « ne change pas le visage » devient « garder les memes traits (forme du visage, yeux, nez, bouche), cheveux, tenue, accessoires » ; « personne d'autre » devient « les personnes du plan sont exactement A et B ; C est ailleurs ».
+- L'expression du visage suit le jeu : on garde les traits, pas l'expression (les sourires restent possibles).
+- Un filet de securite reprend tout ce qui part vers une IA d'images ou de videos (y compris une consigne ecrite a la main) : « no text, no logo » devient « clean picture, plain unbranded surfaces »… Les repliques entre guillemets ne sont jamais touchees. Seules formules gardees : « no speech », « no music », « no singing ». Une tournure sans equivalent connu est gardee telle quelle et notee au journal.
+- IA d'images de ce poste : les « no X » passent dans le champ negatif du modele, fait pour cela.
+- Muse, d'apres le guide officiel de Meta : « the whole scene takes place in @Image… » pour le lieu ; « X speaks with the voice of @Audio1 » pour la voix ; une retouche dit seulement ce qui change.
+- Brouillon 3D : la consigne du modele video decrit des personnes reelles (les mots mannequin, rendu, Blender en sont ecartes : ils donnent des personnages en mannequins).
 
 ### 1.4.160 (Muse : visages expressifs)
 - Plan sans paroles avec Muse : la consigne dit « no speech » (formule eprouvee) au lieu de « bouche fermee », pour garder les sourires et les expressions. Meme chose pour les plans de musiciens d'un clip (« no singing, no speech »).

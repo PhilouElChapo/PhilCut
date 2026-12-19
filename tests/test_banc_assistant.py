@@ -396,7 +396,7 @@ class TestPasAPas(unittest.TestCase):
             A.preparer(self.seq, self.params)
         t = g.departs()[0]["texte"]
         self.assertIn("BEFORE THE ACTION BEGINS", t)
-        self.assertIn("still at the entrance", t)
+        self.assertIn("stands at the entrance", t)
         self.assertIn("LATER in the sequence", t, "ce que font les plans suivants n'est pas encore arrivé")
         self.assertIn("ouvre son ordinateur", t)
         # avec un état de départ écrit, c'est lui qui décide
@@ -419,12 +419,12 @@ class TestPasAPas(unittest.TestCase):
         for a in g.departs():
             self.assertIn(self.planche_dir, a["refs"], "la fiche (tenue) est envoyée, même rangée dans la bibliothèque")
             self.assertIn(self.planche_lieu, a["refs"], "la planche du lieu est envoyée")
-            self.assertIn("never design another room", a["texte"])
+            self.assertIn("the whole image is set in this same room", a["texte"])
             self.assertEqual(len(a["legendes"]), len(a["refs"]), "chaque image de référence est nommée à Gemini")
             self.assertIn("THE PLACE", a["legendes"][a["refs"].index(self.planche_lieu)])
             self.assertIn("OUTFIT", a["legendes"][a["refs"].index(self.planche_dir)])
             self.assertIn("same garments", a["texte"])
-            self.assertIn("not pasted on it", a["texte"], "la personne est mise en place dans le lieu, avec échelle et profondeur")
+            self.assertIn("standing in it: correct scale", a["texte"], "la personne est mise en place dans le lieu, avec échelle et profondeur")
         t = g.departs()[-1]["texte"]
         self.assertIn("positions and poses only", t, "une correction ne change ni le lieu ni la tenue")
         self.assertEqual(self.seq["plans"][0]["depart_envoye"], ["Directrice", "Bureau Phimax"],
@@ -859,7 +859,7 @@ class TestGrosPlansEtContinuite(unittest.TestCase):
                 c = Q.consigne(self.seq, pl, self.params)
                 self.assertIn("Continuity sheet", c)
                 self.assertIn("chaise de bureau : cuir marron; ordinateur portable : fermé, gris; collier en or", c)
-                self.assertIn("None of this changes", c)
+                self.assertIn("All of this stays exactly the same", c)
             A.preparer(self.seq, self.params)
         self.assertIn("cuir marron", g.departs()[0]["texte"], "l'image de départ la reçoit aussi")
         self.seq["continuite"] = {"texte": "x" * 5000}
@@ -991,8 +991,8 @@ class TestElleDit(unittest.TestCase):
         P.noter_parole(seq, 0, "Directrice", "Bienvenue chez Phimax.", {"nom": "Directrice calme", "chemin": "/v.wav"})
         c = Q.consigne(seq, seq["plans"][0], self.params)
         self.assertIn("Character A talks to the camera", c)
-        self.assertNotIn("closed mouths", c, "plus de « bouche fermée » sur le plan qui parle")
-        self.assertIn("closed mouths", Q.consigne(seq, seq["plans"][1], self.params), "les autres plans restent muets")
+        self.assertNotIn("No speech", c, "plus de « no speech » sur le plan qui parle")
+        self.assertIn("No speech", Q.consigne(seq, seq["plans"][1], self.params), "les autres plans restent muets (1.4.161)")
 
     def test_trop_long_pour_le_plan(self):
         P, pl = self.P, self.seq["plans"][0]
@@ -1147,9 +1147,9 @@ class TestDefautsEnContinuite(unittest.TestCase):
         from app import generateurs_video as GV
         self.seq["continuite"] = {"texte": "• fauteuil de bureau : cuir brun"}
         c = Q.consigne(self.seq, self.seq["plans"][0], self.params, traduire=False)
-        self.assertRegex(c, r"(?i)\bno\b|\bnobody\b|\bnever\b", "la consigne commune garde ses négations (Kling)")
+        self.assertNotRegex(c, r"(?i)\bnobody\b|\bnever\b", "1.4.161 : la consigne commune est dite en positif aussi")
         corps = GV.corps_xai(GV.modele("grok-15-ref"), c, 5, "16:9", "data:d", None, [("Character A", "data:1", "fiche")])
-        self.assertEqual(re.findall(r"(?i)\b(?:no|not|none|nobody|never|without)\b", corps["prompt"]), [],
+        self.assertEqual(re.findall(r"(?i)\b(?:no(?! speech)|not|none|nobody|never|without)\b", corps["prompt"]), [],
                          "Grok ne reçoit aucune négation")
         self.assertIn("from the reference images", corps["prompt"])
 

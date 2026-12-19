@@ -505,7 +505,7 @@ def _verifier_format(params, octets, format_, modele, delai):
                  {"inline_data": {"mime_type": "image/png", "data": base64.b64encode(_toile(format_)).decode()}},
                  {"text": "Recompose the first image as " + _forme(format_) + ", exactly the shape of the second (blank) image: "
                           "same people, same clothes, same place, same light, same moment; extend the scenery on the sides, "
-                          "do not crop the people. Photorealistic, no text."}]
+                          "the people whole, uncropped. Photorealistic, clean picture."}]
         d = _http(f"{GEMINI_API}/models/{modele}:generateContent?key={clef}",
                   {"contents": [{"role": "user", "parts": parts}], "generationConfig": _config_image(format_)}, delai=delai)
         for c in d.get("candidates") or []:
@@ -527,11 +527,13 @@ def generer_image(params, consigne, delai=240, format_=None):
     clef = nettoyer_clef(params.get("clef_gemini", ""))
     if not clef:
         raise ErreurIA(_("Il faut une clef Gemini (Assistant › Connecter une IA) : Claude ne dessine pas d'image."))
+    from . import generateurs_video as GV
+    consigne = GV.positiver(consigne)                # 1.4.161 : sans négation (Philippe, 19/12)
     parts = [{"text": consigne}]
     if format_ in _FORMATS:                          # 1.4.5 : la forme voulue, montrée par une toile vide
         parts = [{"inline_data": {"mime_type": "image/png", "data": base64.b64encode(_toile(format_)).decode()}},
                  {"text": consigne + " Output " + _forme(format_) + ", exactly the shape of the blank image; draw nothing of the "
-                                     "blank image itself."}]
+                                     "blank image itself: the picture fills the whole frame."}]
     corps = {"contents": [{"role": "user", "parts": parts}], "generationConfig": _config_image(format_)}
     derniere = None
     for modele in modeles_image_gemini(clef)[:4]:
@@ -635,9 +637,11 @@ def generer_image_refs(params, consigne, images, delai=240, format_=None, legend
     for chemin in images:
         with open(chemin, "rb") as f:
             fichiers.append(f.read())
+    from . import generateurs_video as GV
+    consigne = GV.positiver(consigne)                # 1.4.161 : sans négation (Philippe, 19/12)
     if format_ in _FORMATS:                          # 1.4.5 : la forme voulue, montrée par une toile vide en dernier
         consigne = consigne + " Output " + _forme(format_) + ", exactly the shape of the LAST image (blank): it only gives " \
-                              "the frame shape, draw nothing of it."
+                              "the frame shape; the picture fills the whole frame."
 
     def corps_pour(combien):
         """1.4.52 : 8 images de référence pour un modèle récent, 4 pour un ancien (essayé en repli)."""
@@ -725,6 +729,8 @@ def retoucher_image(params, png, consigne, zones_png=None, delai=240, modeles=No
     clef = nettoyer_clef(params.get("clef_gemini", ""))
     if not clef:
         raise ErreurIA(_("Il faut une clef Gemini (Edition › Préférences › IA) : Claude ne sait pas modifier une image."))
+    from . import generateurs_video as GV
+    consigne = GV.positiver(consigne)                # 1.4.161 : sans négation (Philippe, 19/12)
     parts = [{"inline_data": {"mime_type": type_image(png), "data": base64.b64encode(png).decode()}}]
     if zones_png:
         parts.append({"inline_data": {"mime_type": type_image(zones_png), "data": base64.b64encode(zones_png).decode()}})

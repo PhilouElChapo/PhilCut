@@ -320,7 +320,7 @@ def longueur_plan(partie, mesure_s):
 # 1.3.12 : le seul plan où l'on voit chanter (lèvres synchronisées) : plan moyen, de face, visage grand, bouche visible
 PLAN_CHANT = (_("Le chanteur chante face caméra, plan moyen, visage bien éclairé"),
               "medium shot of the lead singer singing into the microphone, facing the camera, face large, well lit and in sharp "
-              "focus, mouth clearly visible", ["chant"], "steady medium shot at eye level, no camera shake", True)
+              "focus, mouth clearly visible", ["chant"], "steady medium shot at eye level, locked-off camera", True)
 UN_SUR = 4                                            # 1.3.12 (choix de Philippe) : environ un plan sur quatre chante
 
 
@@ -544,9 +544,10 @@ def consigne(clip, i, traduire=True, muse=False):
     if pl.get("chant"):                              # 1.3.12 : un visage net, une bouche visible, pour caler les lèvres
         morceaux.append("one continuous take, the singer's face stays large, frontal, sharp and unobstructed by the microphone")
     else:                                            # 1.3.12 : ce que les IA ne savent pas mettre en rythme reste caché
-        morceaux.append("nobody sings toward the camera, mouths not visible; instruments partly hidden by backlight, haze and "
-                        "silhouettes, no close-up on hands, strings or drumsticks")
-    morceaux.append("fictional musicians, no text, no logos, no brand names")
+        # 1.4.161 (Philippe : sans négation) : on décrit ce qu'on veut voir, des musiciens de profil, en contre-jour
+        morceaux.append("the musicians play seen from the side, from behind or in silhouette; instruments half in backlight, "
+                        "haze and silhouettes; medium and wide framing. No singing")
+    morceaux.append("fictional musicians, plain unbranded instruments and clothes, clean picture")
     return ". ".join(x for x in morceaux if x)
 
 
@@ -634,7 +635,7 @@ def portrait(clip, k, params):
     from . import ia
     m = clip["groupe"][k]
     png = ia.generer_image(params, "Reference portrait of a fictional musician for a music video, full body and clear face, "
-                                   f"plain studio background. {fiche_membre(m)}. Style: {rendu_en(clip)}. No text, no logos.")
+                                   f"plain studio background. {fiche_membre(m)}. Style: {rendu_en(clip)}. Clean picture, plain unbranded clothes.")
     ch = os.path.join(dossier(clip), f"membre{k + 1}_{m['role']}.png")
     with open(ch, "wb") as f:
         f.write(png)

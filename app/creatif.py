@@ -159,6 +159,11 @@ def image(prompt, sortie, params=None, negatif="", largeur=None, hauteur=None, i
         tmp = os.path.join(tempfile.mkdtemp(prefix="philcut-sd-"), "init.png")
         cv2.imwrite(tmp, cv2.resize(img, (largeur, hauteur), interpolation=cv2.INTER_AREA))
         init = tmp
+    # 1.4.161 (Philippe : « une IA ne comprend pas la négation ») : sur ce poste, les « no X » d'une consigne passent dans le
+    # champ négatif du modèle, fait pour cela, au lieu de rester dans la phrase
+    from . import generateurs_video as GV
+    prompt, enlever = GV.separer_negatif(prompt)
+    negatif = ", ".join(x for x in [negatif or "blurry, low quality, deformed, watermark, text"] + enlever if x)
     valeurs = {"modele": _fichier(cle, "modele"), "vae": _fichier(cle, "vae"), "t5xxl": _fichier(cle, "t5xxl"), "prompt": prompt,
                "negatif": negatif or "blurry, low quality, deformed, watermark, text", "largeur": largeur, "hauteur": hauteur,
                "etapes": m.get("etapes", 4), "cfg": m.get("cfg", 1.0), "graine": graine if graine >= 0 else random.randint(1, 2 ** 31 - 1),
@@ -191,8 +196,13 @@ def video(prompt, sortie, params=None, init=None, secondes=2.0, largeur=480, hau
         img = cv2.imread(init)
         init_redim = os.path.join(os.path.dirname(brut), "init.png")
         cv2.imwrite(init_redim, cv2.resize(img, (int(largeur) // 16 * 16, int(hauteur) // 16 * 16), interpolation=cv2.INTER_AREA))
+    # 1.4.161 (Philippe : « une IA ne comprend pas la négation ») : sur ce poste, les « no X » d'une consigne passent dans le
+    # champ négatif du modèle, fait pour cela, au lieu de rester dans la phrase
+    from . import generateurs_video as GV
+    prompt, enlever = GV.separer_negatif(prompt)
+    negatif = ", ".join(["static, blurry, low quality, deformed, watermark, text"] + enlever)
     valeurs = {"modele": _fichier(cle, "modele"), "vae": _fichier(cle, "vae"), "t5xxl": _fichier(cle, "t5xxl"), "prompt": prompt,
-               "negatif": "static, blurry, low quality, deformed, watermark, text", "largeur": int(largeur) // 16 * 16,
+               "negatif": negatif, "largeur": int(largeur) // 16 * 16,
                "hauteur": int(hauteur) // 16 * 16, "images": images, "etapes": m.get("etapes", 20), "graine": random.randint(1, 2 ** 31 - 1),
                "coeurs": P.coeurs(params), "sortie": brut, "image": init_redim or ""}
     args = _remplir(m.get("args") or [], valeurs) + (_remplir(m.get("args_init") or [], valeurs) if init_redim else [])

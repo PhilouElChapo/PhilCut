@@ -90,7 +90,7 @@ class TestEcoute(unittest.TestCase):
         c["anime"] = True
         t = CG.consigne(c, 3, traduire=False)
         self.assertIn("2D animated", t)
-        self.assertIn("no logos", t)
+        self.assertIn("plain unbranded", t)
 
     def test_groupe_depuis_fiche(self):
         from app import clip_groupe as CG

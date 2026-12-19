@@ -76,8 +76,8 @@ class TestContinuite(unittest.TestCase):
         s["plans"][1]["hors_champ"] = "la femme est dans la voiture"
         self.assertEqual(Q.visibles(s, s["plans"][2]), [])
         c = Q.consigne(s, s["plans"][1], traduire=False)
-        self.assertIn("Not visible in this shot: Character A", c)
-        self.assertIn("Nobody else appears", c)
+        self.assertIn("Character A is elsewhere", c)
+        self.assertIn("The people in this shot are exactly: Character B", c)
         self.assertEqual(Q.references_du_plan(s, s["plans"][2]), [])
 
     def test_scripte(self):

@@ -28,7 +28,7 @@ class TestUneAction(unittest.TestCase):
         self.assertFalse(Q.couper_plan(s, 0))
         c = Q.consigne(s, s["plans"][1], traduire=False)
         self.assertIn("One single simple action", c)
-        self.assertIn("never pass through objects", c)
+        self.assertIn("walk around the furniture", c)
         self.assertIn("UNE SEULE action", Q.CONSIGNE_DECOUPER)
 
     def test_image_de_depart_automatique(self):
