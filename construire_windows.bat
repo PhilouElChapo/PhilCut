@@ -14,7 +14,7 @@ python -m venv .venv || goto erreur
 .venv\Scripts\pip install -r requirements.txt pyinstaller || goto erreur
 .venv\Scripts\python outils_dev\icone.py || goto erreur
 .venv\Scripts\pyinstaller --noconfirm --clean --windowed --name PhilCut --icon philcut.ico ^
-  --add-data "fonts;fonts" --add-data "langues;langues" --add-data "catalogue;catalogue" --add-data "app\blender_scene.py;app" --add-binary "bin\ffmpeg.exe;bin" --add-binary "bin\ffprobe.exe;bin" ^
+  --add-data "fonts;fonts" --add-data "langues;langues" --add-data "catalogue;catalogue" --add-data "app\blender_scene.py;app" --add-data "app\pkg_resources_secours.py;app" --add-binary "bin\ffmpeg.exe;bin" --add-binary "bin\ffprobe.exe;bin" ^
   --collect-submodules app --collect-submodules keyring --collect-submodules truststore --hidden-import PySide6.QtNetwork ^
   --collect-all modal --collect-all grpclib --collect-all synchronicity --collect-all modal_proto --collect-submodules cloudpickle ^
   --hidden-import PySide6.QtMultimedia --hidden-import PySide6.QtMultimediaWidgets --hidden-import win32ctypes.core ^

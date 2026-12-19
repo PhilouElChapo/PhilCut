@@ -196,9 +196,9 @@ class TestFigurantsEtVisages(unittest.TestCase):
                               "visages": ["Ana", "Bob", "Cléo"], "duree": 6}]}
         seq = A.appliquer(Q.nouvelle("16:9"), A.lire_analyse(analyse))
         textes = " ".join(r["texte"] for r in C.controler(seq))
-        self.assertIn("personnes sans fiche", textes)
+        self.assertNotIn("personnes sans fiche", textes)          # 1.4.163 : figurants acceptés en arrière-plan
         A.corriger_plans(seq, A.relire_plans(seq))
-        self.assertEqual(seq["plans"][0]["action"], "Ana, Bob et Cléo discutent.", "seuls les passagers sont retirés")
+        self.assertEqual(seq["plans"][0]["action"], "Ana, Bob et Cléo discutent avec des passagers.")
         self.assertEqual(len(seq["plans"][0]["visages"]), 2)
 
 

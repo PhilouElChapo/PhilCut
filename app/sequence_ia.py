@@ -328,6 +328,30 @@ def moments_muse(action, duree, ligne=None):
     return [f"{_temps(bornes[k])}-{_temps(bornes[k + 1])}s: {phrases[k]}" for k in range(n)]
 
 
+def figurants(pl):
+    """1.4.163 : l'action parle de figurants sans fiche (agents de piste, passants…)."""
+    from .assistant_creation import FIGURANTS
+    return bool(re.search(FIGURANTS, pl.get("action") or "", re.I))
+
+
+def cadre_en(seq, pl, nommer):
+    """1.4.163 (Philippe, 19/12 : « comme dans la vraie vie : une image de départ, et par les mouvements de caméra des
+    personnes apparaissent ») : ceux qui ne sont pas sur l'image de départ entrent dans le champ à leur façon ; les figurants
+    sans fiche restent à l'arrière-plan. `nommer(nom)` : le nom donné au moteur (« Character A »)."""
+    rangs = {p["nom"].lower() for p in seq.get("personnages") or []}
+    out = []
+    entrent = [nommer(n) for n in pl.get("entrent") or [] if n.lower() in rangs]
+    if entrent:
+        qui = entrent[0] if len(entrent) == 1 else ", ".join(entrent[:-1]) + " and " + entrent[-1]
+        un = len(entrent) == 1
+        out.append(f"{qui} {'starts' if un else 'start'} just outside the first frame and {'enters' if un else 'enter'} the "
+                   "frame naturally during the shot, walking in or revealed by a smooth camera move, as in real life.")
+    if figurants(pl):
+        out.append("Extras such as ground staff or passers-by keep to their own tasks in the background; the named characters "
+                   "lead the action.")
+    return " ".join(out)
+
+
 def consigne_muse(seq, pl, params=None, traduire=True):
     """1.4.159 (Philippe, 19/12 : « consigne COURTE » ; « éviter la négation, une IA ne comprend pas la négation ») : la
     consigne de Muse Video 2 au format du guide de Kent Dhani, une ligne par partie : format et look ; qui et où ; ce qui se
@@ -346,8 +370,12 @@ def consigne_muse(seq, pl, params=None, traduire=True):
     if vus:
         noms = [lettre(n) for n in vus]
         qui = noms[0] if len(noms) == 1 else ", ".join(noms[:-1]) + " and " + noms[-1]
-        lignes.append(f"{qui} {'is' if len(vus) == 1 else 'are'} the only {'person' if len(vus) == 1 else 'people'} in this shot"
-                      + (f", in {ou}" if ou else "") + ".")
+        if figurants(pl):                                   # 1.4.163 : figurants acceptés en arrière-plan
+            lignes.append(f"{qui} {'is' if len(vus) == 1 else 'are'} the main {'character' if len(vus) == 1 else 'characters'} "
+                          "of this shot" + (f", in {ou}" if ou else "") + ".")
+        else:
+            lignes.append(f"{qui} {'is' if len(vus) == 1 else 'are'} the only {'person' if len(vus) == 1 else 'people'} in this "
+                          "shot" + (f", in {ou}" if ou else "") + ".")
     elif ou:
         lignes.append(f"In {ou}.")
     if seq.get("montage") and pl.get("coupe"):
@@ -370,6 +398,9 @@ def consigne_muse(seq, pl, params=None, traduire=True):
         ligne = " ".join(f'{lettre(r["qui"]) if (r.get("qui") or "").lower() in rangs else "Someone"} says: "'
                          + r["texte"].replace('"', "'") + '"' for r in pl["repliques"])
     lignes += moments_muse(action, d, ligne)
+    cadre = cadre_en(seq, pl, lettre)
+    if cadre:
+        lignes.append(cadre)
     lignes.append("Camera: " + (_anglais(pl["camera"], traduire).rstrip(" ,.") if pl.get("camera")
                                 else "steady, at eye level") + ".")
     lignes.append("Light: the light of the place, the same in every second.")
@@ -411,7 +442,10 @@ def consigne_grok(seq, pl, params=None, traduire=True):
     morceaux = [f"Cinematic shot, {f}."]
     depart = bool(pl.get("image") and os.path.exists(pl["image"])) or i > 0
     if depart:
-        morceaux.append("Animate the exact scene of the first frame: same place, same light, same people, same clothes.")
+        morceaux.append("Animate the exact scene of the first frame: same place, same light, same people, same clothes."
+                        if not pl.get("entrent") else
+                        "Animate the exact scene of the first frame: same place, same light; the people of the first frame keep "
+                        "their faces and clothes.")
     else:
         li = lieu_du_plan(seq, pl)
         if li:
@@ -430,6 +464,9 @@ def consigne_grok(seq, pl, params=None, traduire=True):
     if pl.get("precision"):
         action += " Important: " + _anglais(pl["precision"], traduire).rstrip(".") + "."
     morceaux.append("Action: " + action.rstrip(".") + ".")
+    cadre = cadre_en(seq, pl, lettre)
+    if cadre:
+        morceaux.append(cadre)
     face = [lettre(x) for x in (pl.get("visages") or []) if x.lower() in rangs]
     if seq.get("montage") and pl.get("coupe"):
         morceaux.append("Close-up insert shot: tight framing on hands, feet, a door, a wheel or a detail, as written in Action.")
@@ -497,6 +534,9 @@ def consigne(seq, pl, params=None, traduire=True, courte=None):
     if persos:
         morceaux.append(" ".join(x.rstrip(".") + "." for x in persos))
     morceaux.append("Action: " + action.rstrip(".") + ".")
+    cadre = cadre_en(seq, pl, lambda n: f"Character {chr(65 + rangs[n.lower()])}")      # 1.4.163
+    if cadre:
+        morceaux.append(cadre)
     vus = {n.lower() for n in visibles(seq, pl)}
     caches = [f"Character {chr(65 + i)}" for n, i in rangs.items() if n not in vus]
     if caches and seq["personnages"]:               # 0.9.86 : continuité, ceux qui sont sortis ne reviennent pas
@@ -747,6 +787,45 @@ def _legendes(seq, refs, rp, lieux, i, gros=None):
         else:
             out.append("")
     return out
+
+
+def depart_est_photo(seq, i):
+    """1.4.163 : l'image de départ du plan i est une vraie photo (ou une image de rush), pas une image composée par l'IA."""
+    pl = seq["plans"][i]
+    f = pl.get("image") or ""
+    if not (f and os.path.exists(f)):
+        return False
+    nom = os.path.basename(f).lower()
+    return not (nom.startswith(f"plan{i + 1:02d}_") or nom.startswith("plan") and "_depart" in nom)
+
+
+def retoucher_depart_photo(seq, i, params, texte):
+    """1.4.163 (Philippe, 19/12 : « sous Nano Banana 3 il ne refait que ce qu'on lui dit de refaire ») : la vraie photo de
+    départ est retouchée, pas recomposée : tout reste (cadrage, visages, lumière) sauf ce qui est demandé ; les fiches des
+    personnes du plan sont jointes, pour que celles qu'on ajoute aient leur vrai visage. Renvoie le chemin de la nouvelle
+    image (l'ancienne reste dans « images_avant »)."""
+    from . import ia
+    pl = seq["plans"][i]
+    photo = pl["image"]
+    voulus = {n.lower() for n in (pl.get("entrent") or [])} | {n.lower() for n in visibles(seq, pl)}
+    persos = [p for p in seq.get("personnages") or [] if p["nom"].lower() in voulus and p.get("planche")
+              and os.path.exists(p["planche"]) and (p["nom"].lower() in texte.lower() or p["nom"].lower()
+                                                    in {n.lower() for n in pl.get("entrent") or []})]
+    refs = [photo] + [p["planche"] for p in persos][:6]
+    legendes = ["THE REAL PHOTO TO EDIT"] + [f"reference sheet of {p['nom']}" for p in persos][:6]
+    qui = (" The people added look exactly like their reference sheets: the same face, hair, body and outfit, at the right "
+           "scale for their distance from the camera.") if persos else ""
+    consigne = ("Edit Reference image 1, a real photo. Keep it exactly as it is: the same framing, the same people with the "
+                "same faces, expressions and clothes, the same place, light and colours, the same sharpness. Change only "
+                "this: " + _anglais(texte, True).rstrip(".") + "." + qui + " Photorealistic, seamless.")
+    donnees = ia.generer_image_refs(params, consigne, refs, legendes=legendes)
+    sortie = os.path.join(dossier(seq), f"plan{i + 1:02d}_depart_retouche_{int(time.time() * 1000) % 10 ** 9}.png")
+    with open(sortie, "wb") as f:
+        f.write(donnees)
+    pl.setdefault("images_avant", []).append(photo)
+    pl["image"] = sortie
+    pl["fichier"] = ""
+    return sortie
 
 
 def image_depart(seq, i, params, moteur_image="gemini", precision=""):
@@ -1032,22 +1111,114 @@ def fiches_a_refaire_muse(seq):
             and ([x for x in p.get("images") or [] if os.path.exists(x)] or (p.get("description") or "").strip())]
 
 
-def refaire_fiches_muse(seq, params, progression=None, arret=lambda: False):
-    """1.4.159 : refait au format Muse les fiches faites avant ; l'ancienne fiche reste à côté (« _avant_muse »)."""
-    import shutil
+def refaire_fiches_muse(seq, params, progression=None, arret=lambda: False, en_meme_temps=4):
+    """1.4.159 : refait au format Muse les fiches faites avant ; l'ancienne fiche reste à côté (« _avant_muse »).
+    1.4.163 (Philippe, 19/12 : « 11 min pour refaire les fiches, étrange et long », barre bloquée à 0 %) : les fiches sont
+    faites en même temps (4 au plus), la barre dit fiche par fiche ce qui est fini et ce qui est en cours, et le temps de
+    chacune est noté au journal."""
+    import shutil, threading, time as _t
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+    from .journal import ecrire
     liste = fiches_a_refaire_muse(seq)
-    for k, p in enumerate(liste):
+    if not liste:
+        return 0
+    verrou = threading.Lock()
+    etat = {"faites": [], "en_cours": [], "t0": _t.monotonic()}
+
+    def dire():
+        if not progression:
+            return
+        n = len(liste)
+        texte = _("Fiches au format Muse : {f} sur {n} faites", f=len(etat["faites"]), n=n)
+        if etat["en_cours"]:
+            texte += " — " + _("en cours : {l}", l=", ".join(etat["en_cours"][:4]))
+        texte += f" ({int(_t.monotonic() - etat['t0'])} s)"
+        progression(min(0.99, (len(etat["faites"]) + 0.15 * len(etat["en_cours"])) / n), texte)
+
+    def une(p):
         if arret():
             raise InterruptedError()
-        progression and progression(k / max(1, len(liste)), _("Fiche de « {n} » au format Muse", n=p["nom"]))
+        with verrou:
+            etat["en_cours"].append(p["nom"])
+            dire()
+        t0 = _t.monotonic()
         vieux = p["planche"]
         garde = os.path.splitext(vieux)[0] + "_avant_muse" + os.path.splitext(vieux)[1]
         shutil.copy2(vieux, garde)
         p.setdefault("planches_avant", []).append(garde)
         p["format_fiche"] = "muse"
-        planche_personnage(seq, p, params)
+        try:
+            planche_personnage(seq, p, params)
+        finally:
+            with verrou:
+                etat["en_cours"].remove(p["nom"])
+        ecrire("assistant", f"fiche Muse de « {p['nom']} » : {_t.monotonic() - t0:.0f} s")
+        with verrou:
+            etat["faites"].append(p["nom"])
+            dire()
+
+    dire()
+    with ThreadPoolExecutor(max_workers=max(1, min(int(en_meme_temps), len(liste)))) as ex:
+        travaux = [ex.submit(une, p) for p in liste]
+        erreur = None
+        for f in as_completed(travaux):
+            try:
+                f.result()
+            except Exception as e:      # noqa: BLE001 : les autres fiches continuent ; la première erreur est rendue
+                erreur = erreur or e
+    if erreur is not None:
+        raise erreur
     progression and progression(1.0, "")
     return len(liste)
+
+
+def fiches_autre_format(seq, params, moteur_video):
+    """1.4.163 (Philippe, 19/12 : « quand on change de moteur vidéo, reposer la question de relancer ») : les fiches qui ne sont
+    pas au format du moteur `moteur_video` (Muse : trois cases ; les autres : l'ancien format). [(personne, gratuit)] : gratuit
+    quand l'ancienne fiche au bon format est gardée à côté et se remet telle quelle."""
+    vers_muse = moteur_muse(seq, params, moteur_video)
+    out = []
+    for p in seq.get("personnages") or []:
+        if not (p.get("planche") and os.path.exists(p["planche"])):
+            continue
+        muse = p.get("planche_format") == "muse"
+        if vers_muse and not muse:
+            out.append((p, False))
+        elif not vers_muse and muse:
+            avant = [x for x in p.get("planches_avant") or [] if x.endswith(("_avant_muse.png", "_avant_muse.jpg"))
+                     and os.path.exists(x)]
+            out.append((p, bool(avant)))
+    return out
+
+
+def fiches_au_format(seq, params, moteur_video, progression=None, arret=lambda: False):
+    """Met les fiches au format du moteur : vers Muse, refaites (en même temps) ; vers un autre moteur, l'ancienne fiche
+    gardée est remise (gratuit), sinon refaite à l'ancien format. Renvoie le nombre de fiches payées."""
+    import shutil
+    vers_muse = moteur_muse(seq, params, moteur_video)
+    if vers_muse:
+        return refaire_fiches_muse(seq, params, progression, arret)
+    payees = 0
+    liste = fiches_autre_format(seq, params, moteur_video)
+    for k, (p, gratuit) in enumerate(liste):
+        if arret():
+            raise InterruptedError()
+        progression and progression(k / max(1, len(liste)), _("Fiche de « {n} » à l'ancien format", n=p["nom"]))
+        p["format_fiche"] = ""
+        actuelle = p["planche"]
+        garde_muse = os.path.splitext(actuelle)[0] + "_muse" + os.path.splitext(actuelle)[1]
+        shutil.copy2(actuelle, garde_muse)
+        p.setdefault("planches_avant", []).append(garde_muse)
+        avant = [x for x in p.get("planches_avant") or [] if x.endswith(("_avant_muse.png", "_avant_muse.jpg"))
+                 and os.path.exists(x)]
+        if gratuit and avant:
+            shutil.copy2(avant[-1], actuelle)
+            p["planche_format"] = ""
+        else:
+            planche_personnage(seq, p, params)
+            payees += 1
+    progression and progression(1.0, "")
+    return payees
 
 
 _GROUPE = re.compile(r"(?i)\b(?:les deux|les trois|deux|trois|couple|groupe|elles|ils|both|two|three|group|everyone)\b")
@@ -1507,7 +1678,7 @@ def parole_grok(seq, pl, texte, moteur_video, params=None):
             "The lip movements are perfectly synchronized with the spoken words; natural blinking and micro-expressions."), True
 
 
-def comparer_moteurs(seq, i, params, moteurs, progression=None, arret=lambda: False, fabriquer=None):
+def comparer_moteurs(seq, i, params, moteurs, progression=None, arret=lambda: False, fabriquer=None, deja=None):
     """1.4.157 (Philippe, 19/12 : comparer Grok et Muse sur la scène la plus dure) : le plan i fabriqué par chaque moteur, puis
     une vidéo côte à côte (à gauche le premier, à droite le second, nom écrit dessus). Le plan n'est pas changé :
     `garder_comparaison` met la version choisie. Renvoie {"fichiers": {moteur: chemin}, "comparaison": chemin}."""
@@ -1520,6 +1691,9 @@ def comparer_moteurs(seq, i, params, moteurs, progression=None, arret=lambda: Fa
     for k, mv in enumerate(moteurs):
         if arret():
             raise InterruptedError()
+        if (deja or {}).get(mv) and os.path.exists(deja[mv]):   # 1.4.163 : la prise déjà faite par ce moteur sert telle quelle
+            fichiers[mv] = deja[mv]
+            continue
         nom = (GV.modele(mv, params) or {}).get("nom", mv)
         av(k / (len(moteurs) + 0.3), _("Plan {n} par {m}…", n=i + 1, m=nom))
         s2 = _copy.deepcopy(seq)
@@ -1564,7 +1738,8 @@ def garder_comparaison(seq, i, moteur_video):
     if pl.get("fichier") and os.path.exists(pl["fichier"]) and pl["fichier"] != f:
         autres.append(pl["fichier"])
     pl["prises"] = [x for x in list(dict.fromkeys((pl.get("prises") or []) + autres)) if os.path.exists(x) and x != f]
-    pl.update(fichier=f, verdict=None, moteur_garde=moteur_video)
+    pl.update(fichier=f, verdict=None, moteur_garde=moteur_video, fait_par=moteur_video)
+    c["choisi"] = moteur_video
     return f
 
 
@@ -1803,18 +1978,41 @@ CONSIGNE_DEPART = (
     "partira exactement d'elle, puis fera l'action. Action du plan : « {action} ». La vidéo peut-elle commencer par cette image "
     "et faire l'action de façon continue, sans saut ni coupe ? Exemple d'erreur : l'action commence par « entre dans la pièce » "
     "alors que l'image montre déjà la personne au fond de la pièce, à son bureau. Sois exigeant sur la position de départ des "
-    "personnes et des objets, pas sur les détails. Réponds seulement en JSON : {{\"ok\": true/false, \"pourquoi\": \"une "
-    "phrase courte en français, vide si ok\", \"action_proposee\": \"l'action réécrite en français pour partir de cette "
-    "image (même intention), vide si ok\"}}")
+    "personnes et des objets, pas sur les détails. {fiches}"
+    "Réponds seulement en JSON : {{\"ok\": true/false, \"pourquoi\": \"une phrase courte en français, vide si ok\", "
+    "\"absents\": [\"les noms de la liste ci-dessus qu'on ne voit pas sur l'image\"], \"action_proposee\": \"l'action "
+    "réécrite en français pour partir de cette image (même intention, mêmes personnes nommées), vide si ok\"}}")
+
+FICHES_DEPART = (
+    "Personnes qui ont une fiche (le moteur reçoit leur image et sait les dessiner) : {noms}. Comme dans la vraie vie, l'une "
+    "d'elles peut être hors de l'image de départ et entrer dans le champ pendant le plan (en marchant, ou révélée par un "
+    "mouvement de caméra) : ce n'est PAS une erreur ; mets-la seulement dans « absents ». Des figurants sans fiche (agents, "
+    "passants) peuvent rester à l'arrière-plan : ce n'est pas une erreur non plus. Si tu proposes une action, garde toutes ces "
+    "personnes avec exactement ces noms, ne les remplace jamais par d'autres (figurants, équipage…), et préfère des personnes "
+    "déjà sur place (« qui se tenaient près de… ») à une entrée compliquée (sortir d'un véhicule ou d'un bâtiment, descendre "
+    "un escalier). ")
 
 
-def depart_et_action(params, image, action):
-    """1.4.71 : {ok, pourquoi, action_proposee} : l'image de départ et l'action vont-elles ensemble ? (une lecture par l'IA)"""
+def depart_et_action(params, image, action, noms=()):
+    """1.4.71 : {ok, pourquoi, action_proposee, absents} : l'image de départ et l'action vont-elles ensemble ? (une lecture)
+    1.4.163 (Philippe, 19/12 : l'hôtesse et le pilote remplacés par des agents de piste dans l'action proposée, puis blocage en
+    boucle) : `noms` = les personnes du plan qui ont une fiche ; une absente de l'image entre dans le champ (pas une erreur) ;
+    une action proposée qui perd l'un de ces noms est écartée."""
     from . import ia
-    r = ia.demander(params, CONSIGNE_DEPART.format(action=action.strip()), "Voici l'image de départ.", images=[image],
-                    json_attendu=True, max_jetons=400)
+    noms = [n for n in noms or [] if n]
+    fiches = FICHES_DEPART.format(noms=", ".join(noms)) if noms else ""
+    r = ia.demander(params, CONSIGNE_DEPART.format(action=action.strip(), fiches=fiches), "Voici l'image de départ.",
+                    images=[image], json_attendu=True, max_jetons=500)
     if isinstance(r, str):
         r = ia.lire_json(r)
     r = r if isinstance(r, dict) else {}
-    return {"ok": bool(r.get("ok", True)), "pourquoi": str(r.get("pourquoi") or "")[:300],
-            "action_proposee": str(r.get("action_proposee") or "")[:400]}
+    absents = [n for n in noms if any(str(a).strip().lower() == n.lower() for a in (r.get("absents") or []))]
+    proposee = str(r.get("action_proposee") or "")[:400]
+    garder = [n for n in noms if re.search(r"(?i)\b" + re.escape(n.split()[-1]) + r"\b", action or "")]
+    if proposee and any(not re.search(r"(?i)\b" + re.escape(n.split()[-1]) + r"\b", proposee) for n in garder):
+        proposee = ""                                    # une proposition qui perd un personnage n'est jamais offerte
+    ok = bool(r.get("ok", True))
+    pourquoi = str(r.get("pourquoi") or "")[:300]
+    if not ok and not proposee and absents and not pourquoi.strip():
+        ok = True
+    return {"ok": ok, "pourquoi": pourquoi, "action_proposee": proposee, "absents": absents}

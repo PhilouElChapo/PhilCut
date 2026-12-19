@@ -97,8 +97,49 @@ def lire_ligne(ligne):
     return L(ligne)
 
 
+def dossier_secours():
+    """1.4.163 : dossier qui contient le remplaçant de pkg_resources (copié depuis pkg_resources_secours.py)."""
+    from .config import dossier_donnees
+    d = os.path.join(dossier_donnees(), "labo_secours")
+    os.makedirs(d, exist_ok=True)
+    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pkg_resources_secours.py")
+    dst = os.path.join(d, "pkg_resources.py")
+    try:
+        if os.path.exists(src):
+            if not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src):
+                with open(src, encoding="utf-8") as f, open(dst, "w", encoding="utf-8") as g:
+                    g.write(f.read())
+        elif not os.path.exists(dst):                     # paquet sans le fichier source : écrit depuis le module
+            import inspect
+            from . import pkg_resources_secours as P
+            with open(dst, "w", encoding="utf-8") as g:
+                g.write(inspect.getsource(P))
+    except (OSError, TypeError):
+        pass
+    return d
+
+
+def manque_pkg_resources(lignes):
+    return any("pkg_resources" in x and ("No module named" in x or "ModuleNotFoundError" in x) for x in lignes)
+
+
 def lancer(genre, arguments, progression=None, arret=lambda: False, debut=0.0, fin=1.0, roles_en_plus=None):
-    """Lance le script du Labo ; la progression (0 à 1) est ramenée entre `debut` et `fin`."""
+    """Lance le script du Labo ; la progression (0 à 1) est ramenée entre `debut` et `fin`.
+    1.4.163 (Philippe, 19/12 : « No module named 'pkg_resources' ») : si le moteur échoue faute de pkg_resources (setuptools
+    récent), il est relancé une fois avec un remplaçant de ce module."""
+    try:
+        return _lancer(genre, arguments, progression, arret, debut, fin, roles_en_plus, secours=False)
+    except _SansPkgResources:
+        from .journal import ecrire
+        ecrire("labo", f"{genre} : pkg_resources absent, nouvel essai avec le remplaçant")
+        return _lancer(genre, arguments, progression, arret, debut, fin, roles_en_plus, secours=True)
+
+
+class _SansPkgResources(RuntimeError):
+    pass
+
+
+def _lancer(genre, arguments, progression=None, arret=lambda: False, debut=0.0, fin=1.0, roles_en_plus=None, secours=False):
     from .journal import ecrire
     m = manque(genre)
     if m:
@@ -116,6 +157,8 @@ def lancer(genre, arguments, progression=None, arret=lambda: False, debut=0.0, f
     env = dict(os.environ)
     env["PYTHONUNBUFFERED"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"
+    if secours:
+        env["PYTHONPATH"] = os.pathsep.join(x for x in (env.get("PYTHONPATH", ""), dossier_secours()) if x)
     options = {"creationflags": 0x08000000} if os.name == "nt" else {}
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
                          env=env, cwd=os.path.dirname(cmd[1]), **options)
@@ -141,6 +184,8 @@ def lancer(genre, arguments, progression=None, arret=lambda: False, debut=0.0, f
         p.stdout.close()
     if code != 0:
         ecrire("labo", f"{genre} : " + " | ".join(dernieres[-12:]))
+        if not secours and (manque_pkg_resources(dernieres) or "pkg_resources" in (message or "")):
+            raise _SansPkgResources(message)
         raise RuntimeError(message or _("Le calcul sur ce poste a échoué (voir le journal des plantages et erreurs)."))
 
 

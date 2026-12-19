@@ -571,7 +571,16 @@ def corps_muse(cle, m, consigne, duree, format_, image=None, references=None, vo
     choisies = [(t, ch, "etape") for ch, t in etapes] + choisir_images_muse(references, place)
     urls = ([envoyer(assez_grande(image))] if depart else []) + [envoyer(assez_grande(i)) for _n, i, _r in choisies]
     voix = [tuple(v) for v in (voix or []) if v[1] and os.path.exists(v[1])][:int(m.get("max_voix", 5))]
-    corps = {"prompt": texte_muse(consigne, [(n, r) for n, _i, r in choisies], depart, voix, m),
+    texte = texte_muse(consigne, [(n, r) for n, _i, r in choisies], depart, voix, m)
+    try:                                              # 1.4.163 : qui est sur quelle image, au journal
+        from .journal import ecrire
+        k0 = 2 if depart else 1
+        ecrire("video", "Muse : " + ("@Image1 = départ " + os.path.basename(image) + "; " if depart else "") + "; ".join(
+            f"@Image{k0 + k} = {n} ({os.path.basename(ch)})" for k, (n, ch, _r) in enumerate(choisies)))
+        ecrire("video", "Muse, consigne envoyée : " + " ".join(texte.split())[:4000])
+    except Exception:      # noqa: BLE001
+        pass
+    corps = {"prompt": texte,
              "duration": int(duree_reelle(m, duree)), "aspect_ratio": format_muse(m, format_), "resolution": "720p"}
     if urls:
         corps["reference_image_urls"] = urls
@@ -1492,6 +1501,7 @@ _generer_sans_compte = generer
 def generer(params, ident, consigne, sortie, duree=5, format_="16:9", image=None, progression=None, arret=lambda: False,
             son=False, references=None, image_fin=None, multi=None, instants=None, voix=None):
     """voix (1.4.157, Muse Video 2) : [(nom de la personne, fichier de sa voix gardée)] : le moteur la fait parler avec."""
+    noter_envoi(ident, consigne, duree, image, references, image_fin, voix)
     r = _generer_sans_compte(params, ident, consigne, sortie, duree, format_, image, progression, arret, son=son,
                              references=references, image_fin=image_fin, multi=multi, instants=instants, voix=voix)
     try:
@@ -1502,6 +1512,20 @@ def generer(params, ident, consigne, sortie, duree=5, format_="16:9", image=None
     except Exception:      # noqa: BLE001 : le compte est un plus
         pass
     return r
+
+
+def noter_envoi(ident, consigne, duree, image=None, references=None, image_fin=None, voix=None, texte_final=None):
+    """1.4.163 (Philippe, 19/12 : hôtesse et pilote inventés, impossible de savoir après coup ce qui était parti) : chaque
+    plan payé est noté au journal : le moteur, la durée, l'image de départ, les images de référence de chacun, la consigne."""
+    try:
+        from .journal import ecrire
+        b = lambda x: os.path.basename(str(x)) if x else "-"          # noqa: E731
+        refs = "; ".join(f"{n} = " + ", ".join(b(i) for i in (ims or [])) for n, ims in (references or []))
+        ecrire("video", f"envoi {ident}, {duree} s, départ {b(image)}, fin {b(image_fin)}, références [{refs or '-'}], "
+                        f"voix [{', '.join(str(v[0]) for v in voix or [])}]")
+        ecrire("video", "consigne : " + " ".join(str(texte_final or consigne or "").split())[:4000])
+    except Exception:      # noqa: BLE001 : le journal est un plus
+        pass
 
 
 # ------------------------------------------------------------------ 1.4.88 : plan guidé par un brouillon 3D

@@ -28,6 +28,15 @@ ICI = os.path.dirname(os.path.abspath(__file__))
 for d in (os.path.join(ICI, "site"), os.path.join(ICI, "seedvc")):
     if os.path.isdir(d) and d not in sys.path:
         sys.path.insert(0, d)
+try:                                                # 1.4.163 : setuptools 81 et plus n'a plus pkg_resources
+    import pkg_resources  # noqa: F401
+except ImportError:
+    _sec = os.path.join(ICI, "pkg_resources_secours.py")
+    if os.path.isfile(_sec):
+        _spec = importlib.util.spec_from_file_location("pkg_resources", _sec)
+        _m = importlib.util.module_from_spec(_spec)
+        _spec.loader.exec_module(_m)
+        sys.modules["pkg_resources"] = _m
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 

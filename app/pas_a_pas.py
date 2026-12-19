@@ -238,13 +238,31 @@ def sauts(video, largeur=64, hauteur=36):
     except Exception:      # noqa: BLE001
         return []
     d = np.abs(np.diff(im, axis=0)).mean(axis=(1, 2))
-    med = float(np.median(d)) if len(d) else 0.0
+    # 1.4.163 (Philippe, 19/12 : « l'image saute » toutes les 0,17 s, liste qui « n'aide en rien ») : une vidéo à 24 images
+    # par seconde remise à une autre cadence a des images doublées ; leur écart nul faisait croire que chaque vrai mouvement
+    # était un saut. Les images doublées sont écartées avant de comparer.
+    vraies = [k for k in range(len(d)) if d[k] > 0.6]
+    if len(vraies) < 3:
+        return []
+    dv = np.array([d[k] for k in vraies])
+    med = float(np.median(dv))
     out = []
-    for k in range(len(d)):
-        voisins = [d[j] for j in (k - 1, k + 1) if 0 <= j < len(d)]
-        if d[k] > max(8.0, 5.0 * med) and d[k] > 3.0 * max(voisins or [0.0]):
+    for n, k in enumerate(vraies):
+        voisins = [dv[j] for j in (n - 1, n + 1) if 0 <= j < len(dv)]
+        if dv[n] > max(8.0, 5.0 * med) and dv[n] > 3.0 * max(voisins or [0.0]):
             out.append(round((k + 1) / cad, 2))
     return out
+
+
+def regrouper_sauts(liste, ecart=0.8):
+    """1.4.163 : les sauts proches les uns des autres (moins de `ecart` s) forment un seul moment : [(début, fin)]."""
+    groupes = []
+    for t in sorted(liste or []):
+        if groupes and t - groupes[-1][1] <= ecart:
+            groupes[-1][1] = t
+        else:
+            groupes.append([t, t])
+    return [tuple(g) for g in groupes]
 
 
 def _options_processus():

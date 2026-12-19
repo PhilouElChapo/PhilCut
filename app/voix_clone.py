@@ -167,7 +167,35 @@ def lire_reference(source, debut=0.0, duree=None):
     if a.size < REF_MIN * TAUX:
         raise ErreurVoix(_("L'extrait de voix est trop court : il faut au moins {n} secondes de parole.", n=int(REF_MIN)))
     if float(np.sqrt(np.mean(a ** 2))) < 0.003:
-        raise ErreurVoix(_("L'extrait choisi est silencieux : choisissez un passage où l'on entend la voix."))
+        # 1.4.163 (Philippe, 19/12 : « l'extrait choisi est silencieux » sur une voix de la bibliothèque) : le fichier peut
+        # commencer par un long silence ; on cherche plus loin le passage où l'on entend le mieux la voix
+        a = _passage_audible(source, debut, duree)
+        if a is None:
+            raise ErreurVoix(_("L'extrait choisi est silencieux : choisissez un passage où l'on entend la voix."))
+    return a
+
+
+def _passage_audible(source, debut, duree, maxi=600.0):
+    """Le passage de `duree` secondes le plus fort des `maxi` premières secondes (silences du début et de la fin écartés),
+    ou None si tout est silencieux."""
+    import numpy as np
+    from . import moteur
+    brut = moteur.sortie(["-ss", f"{max(0.0, debut):.3f}", "-t", f"{maxi:.3f}", "-i", source, "-vn", "-ac", "1", "-ar", str(TAUX),
+                          "-f", "f32le", "pipe:1"], delai=600)
+    tout = np.frombuffer(brut[: len(brut) - len(brut) % 4], dtype=np.float32)
+    if tout.size < REF_MIN * TAUX:
+        return None
+    pas = TAUX // 2
+    blocs = np.sqrt(np.add.reduceat(tout.astype(np.float64) ** 2, np.arange(0, tout.size, pas)) / pas)
+    n = max(1, int(duree * 2))
+    if blocs.size <= n:
+        k = 0
+    else:
+        somme = np.convolve(blocs, np.ones(n), "valid")
+        k = int(np.argmax(somme))
+    a = tout[k * pas: k * pas + int(duree * TAUX)].copy()
+    if a.size < REF_MIN * TAUX or float(np.sqrt(np.mean(a ** 2))) < 0.003:
+        return None
     return a
 
 

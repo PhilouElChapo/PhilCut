@@ -2711,6 +2711,7 @@ class Fenetre(QMainWindow):
                     miroir.journal(f"rushes {miroir.libelle_compte(rc)} : {e}")
             return r
         t = Tache(travail, _("Synchronisation"))
+        t.reseau_discret = True                      # 1.4.163 : réseau absent : pas de ligne au journal des plantages
         t.interruptible = True                       # copie de travail locale : rien n'est perdu si on quitte en route
         self._tache_synchro = t
         self.taches.append(t)
@@ -2718,9 +2719,12 @@ class Fenetre(QMainWindow):
             self.statusBar().showMessage(_("Synchronisation avec {l} : envoi et réception…", l=lieu))
 
         def fin(r, err):
+            reseau = self._synchro_resultat(err)
             if err:
                 if not silencieux:
-                    self.statusBar().showMessage(_("✕ Synchronisation avec {l} impossible : {e}. Nouvel essai dans une minute.", l=lieu,
+                    self.statusBar().showMessage(_("✕ Synchronisation avec {l} impossible : pas de réseau. Nouvel essai dans quelques "
+                                                   "minutes.", l=lieu) if reseau else
+                                                 _("✕ Synchronisation avec {l} impossible : {e}. Nouvel essai dans une minute.", l=lieu,
                                                    e=str(err)[:160]), 15000)
             else:
                 recus, envoyes = r or (0, 0)
@@ -2757,12 +2761,40 @@ class Fenetre(QMainWindow):
             if n:
                 self.statusBar().showMessage(_("{n} mot(s) de passe ou clef(s) repris de vos autres postes.", n=n), 8000)
             compte = self._compte_synchro()
-            if compte is not None:                                 # Drive en direct, NAS, FTP : les changements de ce poste partent
+            if compte is not None and self._synchro_permise():    # Drive en direct, NAS, FTP : les changements de ce poste partent
                 from . import miroir
                 self._synchroniser(compte, sens=set(miroir.ENVOIS), silencieux=True)
         except Exception as e:    # noqa: BLE001
             from .journal import ecrire
             ecrire("synchro", f"session non écrite : {e}")
+
+    @staticmethod
+    def erreur_reseau(err):
+        from .reseau import erreur_reseau
+        return erreur_reseau(err)
+
+    def _synchro_permise(self):
+        """1.4.163 (Philippe, 19/12 : une erreur « Synchronisation » par minute pendant une coupure du réseau) : après un échec
+        dû au réseau, les essais s'espacent (2, 4, 8 puis 15 minutes) ; dès qu'un essai réussit, on revient à chaque minute."""
+        import time as _t
+        return _t.monotonic() >= getattr(self, "_synchro_pause_jusqua", 0.0)
+
+    def _synchro_resultat(self, err):
+        import time as _t
+        from .journal import ecrire
+        if err is not None and self.erreur_reseau(err):
+            n = getattr(self, "_synchro_echecs", 0) + 1
+            self._synchro_echecs = n
+            attente = min(15, 2 ** n)
+            self._synchro_pause_jusqua = _t.monotonic() + attente * 60
+            if n == 1:
+                ecrire("synchro", f"réseau absent ({str(err)[:120]}) : nouveaux essais espacés (jusqu'à 15 minutes)")
+            return True
+        if err is None and getattr(self, "_synchro_echecs", 0):
+            ecrire("synchro", f"réseau revenu après {self._synchro_echecs} essai(s) manqué(s)")
+        self._synchro_echecs = 0
+        self._synchro_pause_jusqua = 0.0
+        return False
 
     def verifier_session(self):
         try:

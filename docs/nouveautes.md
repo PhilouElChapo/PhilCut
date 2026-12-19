@@ -4,7 +4,26 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.162 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.163 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.163 (corrections de l'essai du tarmac)
+- Voix entrainee : l'essai qui echouait sur « No module named 'pkg_resources' » est relance tout seul avec un remplacant de ce module. Un extrait qui commence par un long silence n'est plus refuse : PhilCut prend le passage ou l'on entend la voix.
+- Mise a jour : un telechargement coupe par le reseau reprend la ou il s'est arrete, plusieurs fois s'il le faut, au lieu de finir sur « paquet incomplet ».
+- Synchronisation : sans reseau, les essais s'espacent (jusqu'a 15 minutes) et le journal ne note plus une erreur par minute.
+- Clic droit sur une piste vide de la ligne de temps : l'erreur « NoneType » est corrigee.
+- Fiches au format Muse : faites en meme temps (environ 2 a 3 minutes au lieu de 11), la barre dit fiche par fiche ce qui est fait et en cours ; le temps de chacune est note au journal.
+- « Retirer » un plan : le message « A corriger » de l'ancienne liste se recalcule.
+- Verification des fiches : l'expression (sourire, regard) et les petits bijoux ne sont plus des contradictions ; la description garde son « grand sourire ».
+- Les questions ne sont plus coupees a droite avec des barres de defilement : le texte revient a la ligne.
+- « Ce qui ne va pas » : les sauts d'image proches sont regroupes en une seule ligne, les images doublees (24 i/s remis a une autre cadence) ne comptent plus comme des sauts, et les remarques graves passent avant.
+- Comparer Muse / Grok : plus de fenetre qui cache l'apercu ; on regarde la video cote a cote, puis « Garder la gauche (Muse) » ou « Garder la droite (Grok) » sous l'apercu (les boutons restent tant que rien n'est choisi). Une prise deja faite par l'un des deux moteurs peut etre reprise : seul l'autre est paye.
+- Figurants sans fiche (agents de piste, passants) : acceptes en arriere-plan, sans bloquer ; ils ne remplacent jamais un personnage.
+- Personnes absentes de l'image de depart (l'hotesse et le pilote) : elles entrent dans le champ pendant le plan, en marchant ou par un mouvement de camera, comme dans la vraie vie ; la verification ne bloque plus et ne propose plus de les remplacer par des figurants. Si le plan rate, PhilCut propose de les mettre au loin sur l'image de depart.
+- « Corriger le depart… » sur une vraie photo : la photo est retouchee (Nano Banana 3), plus recomposee ; tout reste sauf ce que vous demandez, et les fiches des personnes nommees sont jointes.
+- Journal : chaque plan paye note le moteur, l'image de depart, les images de reference de chacun et la consigne envoyee.
+- Changer de moteur video : PhilCut propose de mettre les fiches au format du nouveau moteur (l'ancienne fiche gardee est remise gratuitement) et, si vous le voulez, de refaire avec lui les plans deja faits (paye au moment de fabriquer).
+- Bibliotheque de creations : une arborescence a gauche, Personnes, Musique et voix, Objets et lieux, Images et animations, Styles, avec leurs sous-classes et le nombre de fiches ; le classement est automatique.
+
 
 ### 1.4.162 (Blender et Muse)
 - Plan 3D guide (motion design) : nouveau modele « Muse Video 2 : suit le brouillon, 19 images ». Le brouillon Blender garde la camera, les places et le minutage ; les fiches donnent les visages et l'aspect. Avant, la premiere image du brouillon est rendue reelle par Gemini avec les fiches (conseil du guide de Meta). Prix : 0,16 $ la seconde (envoyee et fabriquee) plus 0,04 $ pour l'image. Choix du modele dans les reglages du motion design.

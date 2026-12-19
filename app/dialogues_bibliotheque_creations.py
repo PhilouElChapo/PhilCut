@@ -142,12 +142,20 @@ class DialogueBibliothequeCreations(QDialog):
         self.ed, self.params = ed, ed.params
         self.courante, self.tache = None, None
         self.setWindowTitle(_("Ma bibliothèque de créations"))
-        self.resize(960, 640)
+        self.resize(1120, 660)
         v = QVBoxLayout(self)
         v.addWidget(aide(_("Ce que vous gardez ici se réutilise tel quel dans l'assistant de création (« Dans ma bibliothèque ») : la "
                            "fiche d'un personnage, une voix, un style, un lieu… Rangée avec vos réglages, elle vous suit sur vos autres "
                            "postes.")))
         sp = QSplitter()
+        # 1.4.163 (Philippe, 19/12 : « une arborescence : musique, objet, et à l'intérieur des sous-classes ») : les familles
+        # et leurs genres, à gauche ; un clic n'affiche qu'eux, avec le nombre de fiches de chacun
+        from PySide6.QtWidgets import QTreeWidget
+        self.arbre = QTreeWidget()
+        self.arbre.setHeaderHidden(True)
+        self.arbre.setMinimumWidth(170)
+        self.arbre.currentItemChanged.connect(lambda *_a: self._arbre_choisi())
+        sp.addWidget(self.arbre)
         g = QWidget()
         gv = QVBoxLayout(g)
         gv.setContentsMargins(0, 0, 0, 0)
@@ -198,7 +206,7 @@ class DialogueBibliothequeCreations(QDialog):
         zone.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         zone.setWidget(self.droite)
         sp.addWidget(zone)
-        sp.setSizes([360, 600])
+        sp.setSizes([190, 330, 560])
         v.addWidget(sp, 1)
         self.etat = QLabel("")
         from .widgets import marquer_etat
@@ -228,12 +236,71 @@ class DialogueBibliothequeCreations(QDialog):
         self.remplir()
 
     # ------------------------------------------------------------------ liste
+    def _remplir_arbre(self, toutes):
+        """Familles et genres, avec leur nombre de fiches ; la sélection est gardée."""
+        from PySide6.QtWidgets import QTreeWidgetItem
+        avant = getattr(self, "_choix_arbre", ("", ""))
+        compte = {}
+        for e in toutes:
+            compte[e["genre"]] = compte.get(e["genre"], 0) + 1
+        self.arbre.blockSignals(True)
+        self.arbre.clear()
+        racine = QTreeWidgetItem([_("Tout") + f" ({len(toutes)})"])
+        racine.setData(0, Qt.UserRole, ("", ""))
+        self.arbre.addTopLevelItem(racine)
+        choisi = racine
+        for k, nom, genres in B.FAMILLES:
+            n = sum(compte.get(x, 0) for x in genres)
+            fam = QTreeWidgetItem([f"{nom} ({n})"])
+            fam.setData(0, Qt.UserRole, ("famille", k))
+            self.arbre.addTopLevelItem(fam)
+            if avant == ("famille", k):
+                choisi = fam
+            for x in genres:
+                it = QTreeWidgetItem([f"{B.GENRES[x][0]} ({compte.get(x, 0)})"])
+                it.setData(0, Qt.UserRole, ("genre", x))
+                it.setToolTip(0, B.GENRES[x][1])
+                fam.addChild(it)
+                if avant == ("genre", x):
+                    choisi = it
+            fam.setExpanded(n > 0 or avant[1] in genres or avant == ("famille", k))
+        self.arbre.setCurrentItem(choisi)
+        self.arbre.blockSignals(False)
+
+    def _arbre_choisi(self):
+        it = self.arbre.currentItem()
+        self._choix_arbre = it.data(0, Qt.UserRole) if it is not None else ("", "")
+        if self._choix_arbre[0] == "genre":        # la liste « Afficher » suit
+            self.filtre.blockSignals(True)
+            self.filtre.setCurrentIndex(max(0, self.filtre.findData(self._choix_arbre[1])))
+            self.filtre.blockSignals(False)
+        elif self._choix_arbre[0] in ("", "famille"):
+            self.filtre.blockSignals(True)
+            self.filtre.setCurrentIndex(0)
+            self.filtre.blockSignals(False)
+        self.remplir()
+
+    def _genres_affiches(self):
+        g = self.filtre.currentData()
+        if g:
+            return (g,)
+        quoi, k = getattr(self, "_choix_arbre", ("", ""))
+        if quoi == "famille":
+            return tuple(next((gs for kk, _n, gs in B.FAMILLES if kk == k), ()))
+        return None
+
     def remplir(self, choisir=None):
         ident = choisir or (self.courante or {}).get("id")
         texte = B._alpha(self.cherche.text().strip())
         g = self.filtre.currentData()
-        self.entrees = [e for e in B.lister(self.params, g or None)
-                        if not texte or texte in B._alpha(e["nom"] + " " + e.get("description", "") + " " + B.resume(e))]
+        if g and getattr(self, "_choix_arbre", ("", ""))[1] != g:
+            self._choix_arbre = ("genre", g)           # la liste « Afficher » choisie à la main : l'arbre suit
+        toutes = B.lister(self.params)
+        if hasattr(self, "arbre"):
+            self._remplir_arbre(toutes)
+        genres = self._genres_affiches()
+        self.entrees = [e for e in toutes if (genres is None or e["genre"] in genres)
+                        and (not texte or texte in B._alpha(e["nom"] + " " + e.get("description", "") + " " + B.resume(e)))]
         self.liste.blockSignals(True)
         self.liste.clear()
         for e in self.entrees:

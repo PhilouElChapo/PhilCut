@@ -11,7 +11,7 @@ import time
 
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QCursor, QIcon, QPixmap
-from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QGridLayout, QHBoxLayout,
+from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QGridLayout, QHBoxLayout,
                                QHeaderView, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox,
                                QPlainTextEdit, QPushButton, QRadioButton, QScrollArea, QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
@@ -1828,6 +1828,14 @@ class DialogueAssistant(QDialog):
         if t.currentRow() >= 0:
             t.removeRow(t.currentRow())
             self._maj_prix()
+            if t is getattr(self, "t_plans", None):
+                # 1.4.163 (Philippe, 19/12 : le message « A corriger » de l'ancienne liste restait après « Retirer ») :
+                # la relecture se refait sur les plans qui restent
+                try:
+                    self._lire()
+                    self._maj_releve()
+                except Exception:      # noqa: BLE001
+                    pass
 
     def _lire(self):
         """Ce que montrent les cartes et le tableau devient la séquence (ce qui n'a pas changé garde ses fiches, images, vidéos)."""
@@ -2143,6 +2151,16 @@ class DialogueAssistant(QDialog):
                                              "meilleur (prix des deux demandé avant)"))
         self.b_comparer_moteurs.clicked.connect(lambda: self.comparer_moteurs())
         hb.addWidget(self.b_comparer_moteurs)
+        # 1.4.163 (Philippe, 19/12 : « à gauche à droite j'ai rien, j'ai juste cette fenêtre ») : le choix se fait sous
+        # l'aperçu, après avoir regardé la comparaison ; les boutons restent tant que rien n'est choisi
+        self.b_garder_gauche = QPushButton(_("Garder la gauche"))
+        self.b_garder_gauche.clicked.connect(lambda: self._garder_cote(0))
+        self.b_garder_droite = QPushButton(_("Garder la droite"))
+        self.b_garder_droite.clicked.connect(lambda: self._garder_cote(1))
+        for b in (self.b_garder_gauche, self.b_garder_droite):
+            b.setStyleSheet("background:#7c5cff;color:white;font-weight:600")
+            b.hide()
+            hb.addWidget(b)
         hb.addStretch(1)
         # 1.4.34 : ce qui vaut pour toute la séquence, à droite
         self.b_continuite = QPushButton(_("Continuité…"))
@@ -2351,6 +2369,7 @@ class DialogueAssistant(QDialog):
             if k < self.moteur.count():
                 self.moteur.setCurrentIndex(k)
             return
+        ancien = (getattr(self, "seq", None) or {}).get("moteur")
         if m and getattr(self, "seq", None) is not None:
             self.seq["moteur"] = m
             self.seq["moteur_choisi"] = True
@@ -2358,6 +2377,91 @@ class DialogueAssistant(QDialog):
         self._maj_conseil_moteur()
         self._maj_prix()
         self._maj_credits()
+        if m and ancien and m != ancien:
+            QTimer.singleShot(0, lambda: self._relancer_pour_moteur(ancien, m))
+
+    def _relancer_pour_moteur(self, ancien, nouveau):
+        """1.4.163 (Philippe, 19/12 23h01 et 23h07) : changer de moteur vidéo repose la question de relancer : A) les fiches au
+        format du nouveau moteur (Muse : trois cases ; les autres : l'ancien format, remis gratuitement s'il a été gardé) ;
+        C) les plans déjà fabriqués : gardés, ou à refaire avec le nouveau moteur. Rien n'est payé sans clic : les plans à
+        refaire se fabriquent ensuite avec « Fabriquer », au prix annoncé."""
+        from . import generateurs_video as GV
+        seq = getattr(self, "seq", None)
+        if not seq or seq.get("moteur") != nouveau or self._en_calcul():
+            return None
+        choix = getattr(self, "_test_relance", None)
+        if choix is None and os.environ.get("PHILCUT_TESTS"):
+            return None
+        fiches = Q.fiches_autre_format(seq, self.params, nouveau)
+        faits = [i for i, pl in enumerate(seq.get("plans") or []) if pl.get("fichier") and os.path.exists(pl["fichier"])]
+        if not fiches and not faits:
+            return None
+        nom = (GV.modele(nouveau, self.params) or {}).get("nom", nouveau).split(" : ")[0]
+        a_payer = [p for p, gratuit in fiches if not gratuit]
+        prix_fiches = len(a_payer) * A.PRIX_IMAGE
+        prix_plans = sum(A.prix_plan(seq, i, nouveau, self.params) for i in faits)
+        if choix is None:
+            d = QDialog(self)
+            d.setWindowTitle(_("Moteur vidéo changé"))
+            v = QVBoxLayout(d)
+            lab = QLabel(_("Le moteur vidéo est maintenant « {m} ». Relancer la préparation pour lui ?", m=nom))
+            lab.setWordWrap(True)
+            v.addWidget(lab)
+            c_fiches = QCheckBox(_("Mettre les {n} fiche(s) au format de ce moteur (environ {p} ; {g} remise(s) telle(s) quelle(s), "
+                                   "gratuit)", n=len(fiches), p=A.argent(prix_fiches), g=len(fiches) - len(a_payer)))
+            c_fiches.setChecked(bool(fiches))
+            c_fiches.setVisible(bool(fiches))
+            v.addWidget(c_fiches)
+            c_plans = QCheckBox(_("Refaire avec ce moteur les {n} plan(s) déjà fabriqué(s) (environ {p}, payé au moment de "
+                                  "fabriquer ; les vidéos actuelles restent dans les prises)", n=len(faits), p=A.argent(prix_plans)))
+            c_plans.setChecked(False)
+            c_plans.setVisible(bool(faits))
+            v.addWidget(c_plans)
+            bb = QDialogButtonBox()
+            b_ok = bb.addButton(_("Relancer"), QDialogButtonBox.AcceptRole)
+            bb.addButton(_("Garder tel quel"), QDialogButtonBox.RejectRole)
+            b_ok.clicked.connect(d.accept)
+            bb.rejected.connect(d.reject)
+            v.addWidget(bb)
+            if d.exec() != QDialog.Accepted:
+                self.etat.setText(_("Moteur « {m} » : fiches et plans gardés tels quels.", m=nom))
+                return None
+            choix = {"fiches": c_fiches.isChecked() and bool(fiches), "plans": c_plans.isChecked() and bool(faits)}
+        if choix.get("plans"):
+            for i in faits:
+                pl = seq["plans"][i]
+                pl["prises"] = [x for x in list(dict.fromkeys((pl.get("prises") or []) + [pl["fichier"]])) if os.path.exists(x)]
+                pl["fichier"], pl["verdict"] = "", None
+            Q.enregistrer(seq)
+            self._remplir_video()
+        if not choix.get("fiches"):
+            self.etat.setText(_("Moteur « {m} » : les plans à refaire se fabriquent avec « Fabriquer ».", m=nom)
+                              if choix.get("plans") else "")
+            return None
+        params = self.params
+        copie = copy.deepcopy(seq)
+
+        def travail(t):
+            n = Q.fiches_au_format(copie, params, nouveau, t.avancer, t.arret_demande)
+            return copie, n
+
+        def fin(r, e):
+            if not r:
+                return
+            autre, n = r
+            for a, b in zip(seq["personnages"], autre["personnages"]):
+                for cle in ("planche", "planche_format", "format_fiche", "planches_avant"):
+                    if cle in b:
+                        a[cle] = b[cle]
+            if n:
+                A.depenser(seq, _("Fiches au format du moteur"), n * A.PRIX_IMAGE)
+            Q.enregistrer(seq)
+            try:
+                self._remplir_images()
+            except Exception:      # noqa: BLE001
+                pass
+            self.etat.setText(_("Fiches au format de « {m} » : regardez-les à l'étape des images.", m=nom))
+        return self._lancer(travail, _("Fiches au format de « {m} »", m=nom), fin)
 
     def _montrer_moteur(self):
         """La liste montre le moteur de la création (reprise d'une création : plus de « conseillé » qui la contredit)."""
@@ -2506,6 +2610,7 @@ class DialogueAssistant(QDialog):
         self.b_relancer.setVisible(bool(self.params.get("assistant_realisateur", A.REALISATEUR_DEFAUT)) and self.genre == "video" and
                                    k not in (P_IDEE, P_VIDEO) and getattr(self, "_realisateur_pause", False) and not calc)
         if k == P_VIDEO:
+            self._maj_comparaison(calc)
             self.b_refaire.setEnabled(not calc and self.l_plans.currentRow() >= 0)
             self.b_reprendre.setVisible(not calc and any(not pl.get("fichier") for pl in self.seq["plans"]))
             self._maj_pas(calc)
@@ -3038,7 +3143,7 @@ class DialogueAssistant(QDialog):
                 a["planche"] = b["planche"]
             a["description"] = b.get("description", a.get("description"))
         for a, b in zip(self.seq["plans"], autre["plans"]):
-            for cle in ("image", "image_fin", "sans_fin"):
+            for cle in ("image", "image_fin", "sans_fin", "images_avant"):
                 if cle in b:
                     a[cle] = b[cle]
 
@@ -3331,15 +3436,25 @@ class DialogueAssistant(QDialog):
         self._lancer(travail, _("Nouvelle fiche de « {n} »", n=p["nom"]), fin)
 
     def corriger_image(self, i, quoi, texte=None):
+        photo = quoi == "depart" and Q.depart_est_photo(self.seq, i)
         if texte is None:
-            texte, ok = self._precision(_("Corriger l'image"), _("Ce qui ne va pas, ou ce que vous voulez voir. Le cadrage compte : "
-                                                                 "« plan large, on voit tout le véhicule », « plus près des mains », "
-                                                                 "« elle n'est plus là ». Environ 0,04 $ :"))
+            if photo:       # 1.4.163 : une vraie photo est retouchée, pas recomposée
+                texte, ok = self._precision(_("Retoucher la photo de départ"), _(
+                    "Votre photo reste telle quelle (cadrage, visages, lumière) ; seul ce que vous écrivez change. Exemple : "
+                    "« l'hôtesse et le pilote Maxime debout au loin, près de l'avion ». Les fiches des personnes nommées sont "
+                    "jointes. Environ 0,04 $ :"))
+            else:
+                texte, ok = self._precision(_("Corriger l'image"), _("Ce qui ne va pas, ou ce que vous voulez voir. Le cadrage compte : "
+                                                                     "« plan large, on voit tout le véhicule », « plus près des mains », "
+                                                                     "« elle n'est plus là ». Environ 0,04 $ :"))
             if not ok:
                 return
         seq = copy.deepcopy(self.seq)
 
         def travail(_t):
+            if photo and texte.strip():
+                Q.retoucher_depart_photo(seq, i, self.params, texte.strip())
+                return seq
             if quoi == "depart":
                 seq["plans"][i]["image"] = ""
             Q.preparer_images(seq, i, self.params, (quoi,), texte.strip(), force=True)
@@ -3407,7 +3522,11 @@ class DialogueAssistant(QDialog):
         plans = self.seq.get("plans") or []
         self.seq["defauts"] = [d for d in self.seq.get("defauts") or [] if d.get("source") != "ia" or (
             0 <= d.get("plan", -1) < len(plans) and plans[d["plan"]].get("fichier") and os.path.exists(plans[d["plan"]]["fichier"]))]
-        for d in self.seq.get("defauts") or []:
+        # 1.4.163 (Philippe, 19/12 : les vrais problèmes noyés dans la liste) : par plan, les remarques graves d'abord
+        # (personnes, action), les sauts d'image ensuite ; les vôtres restent dans l'ordre où vous les avez écrites
+        ordre = sorted(self.seq.get("defauts") or [], key=lambda d: (d.get("plan", 0), d.get("source") == "ia",
+                                                                      int(d.get("gravite", 0)), d.get("t_seq", 0)))
+        for d in ordre:
             m, sec = divmod(d.get("t_seq", 0), 60)
             qui = _("IA") if d.get("source") == "ia" else _("vous")
             it = QListWidgetItem(("✓ " if d.get("fait") else "• ") + _("Plan {p}, {t} ({q}) : {x}", p=d["plan"] + 1,
@@ -3682,7 +3801,11 @@ class DialogueAssistant(QDialog):
         if 0 <= r < len(self.seq["plans"]):
             pl = self.seq["plans"][r]
             f = pl.get("fichier")
-            if f and os.path.exists(f):
+            attente = self._comparaison_en_attente(r)
+            if attente and os.path.exists(attente.get("comparaison") or ""):     # 1.4.163 : le choix n'est pas encore fait
+                self.apercu.charger(attente["comparaison"], video=True)
+                self.apercu.show()
+            elif f and os.path.exists(f):
                 self.apercu.charger(f, video=True)
                 self.apercu.show()
                 saut = float(pl.get("saut_debut") or 0)
@@ -3766,9 +3889,36 @@ class DialogueAssistant(QDialog):
         if len(moteurs) < 2:
             self.etat.setText(_("Il faut deux moteurs : une clef fal.ai (Muse Video 2) et une clef xAI (Grok), dans Préférences › IA."))
             return None
-        prix = sum(A.prix_plan(self.seq, i, m, self.params) for m in moteurs)
         noms = " / ".join((GV.modele(m, self.params) or {}).get("nom", m) for m in moteurs)
-        ok = getattr(self, "_test_oui", None)
+        # 1.4.163 (Philippe, 19/12 : la prise Muse refaite alors qu'elle existait) : la prise déjà faite par l'un des deux
+        # moteurs peut servir telle quelle ; seul l'autre est payé
+        deja = self._prise_existante(i, moteurs)
+        reutiliser = getattr(self, "_test_reutiliser", None)
+        if deja and reutiliser is None:
+            mv = next(iter(deja))
+            autre = next(m for m in moteurs if m != mv)
+            nom_deja = (GV.modele(mv, self.params) or {}).get("nom", mv).split(" : ")[0]
+            mb = QMessageBox(self)
+            mb.setWindowTitle(_("Comparer les moteurs"))
+            mb.setText(_("Le plan {n} a déjà une prise faite par {m}. La reprendre telle quelle et ne fabriquer que l'autre "
+                         "moteur (environ {p}), ou tout refaire (environ {t}) ?", n=i + 1, m=nom_deja,
+                         p=A.argent(A.prix_plan(self.seq, i, autre, self.params)),
+                         t=A.argent(sum(A.prix_plan(self.seq, i, m, self.params) for m in moteurs))))
+            b_reprendre = mb.addButton(_("Reprendre la prise faite"), QMessageBox.AcceptRole)
+            b_tout = mb.addButton(_("Tout refaire"), QMessageBox.AcceptRole)
+            mb.addButton(_("Annuler"), QMessageBox.RejectRole)
+            mb.exec()
+            if mb.clickedButton() not in (b_reprendre, b_tout):
+                return None
+            reutiliser = mb.clickedButton() is b_reprendre
+            ok = True
+        else:
+            ok = None
+        deja = deja if (deja and reutiliser) else {}
+        a_payer = [m for m in moteurs if m not in deja]
+        prix = sum(A.prix_plan(self.seq, i, m, self.params) for m in a_payer)
+        if ok is None:
+            ok = getattr(self, "_test_oui", None)
         if ok is None:
             ok = QMessageBox.question(self, _("Comparer les moteurs"), _(
                 "Le plan {n} sera fabriqué deux fois ({m}), puis montré côte à côte ; vous gardez le meilleur, l'autre reste dans "
@@ -3780,33 +3930,68 @@ class DialogueAssistant(QDialog):
         def fin(r, _e):
             if not r:
                 return
+            r["moteurs"] = list(moteurs)
             self.seq["plans"][i]["comparaison"] = r
-            for m in moteurs:
+            for m in a_payer:
                 A.depenser(self.seq, _("Plan {n} comparé ({m})", n=i + 1, m=(GV.modele(m, self.params) or {}).get("nom", m)),
                            A.prix_plan(self.seq, i, m, self.params))
             Q.enregistrer(self.seq)
             self.apercu.charger(r["comparaison"], video=True)
             self.apercu.show()
             self._choisir_comparaison(i, moteurs)
-        return self._lancer(lambda t: Q.comparer_moteurs(seq, i, params, moteurs, t.avancer, t.arret_demande, fabriquer),
+        return self._lancer(lambda t: Q.comparer_moteurs(seq, i, params, moteurs, t.avancer, t.arret_demande, fabriquer,
+                                                         deja=deja),
                             _("Comparaison des moteurs, plan {n}", n=i + 1), fin)
 
-    def _choisir_comparaison(self, i, moteurs):
+    def _prise_existante(self, i, moteurs):
+        """{moteur: fichier} : la vidéo actuelle du plan, si elle a été faite par l'un des moteurs comparés."""
+        pl = self.seq["plans"][i]
+        f = pl.get("fichier")
+        if not (f and os.path.exists(f)):
+            return {}
+        mv = pl.get("fait_par") or pl.get("moteur_garde") or self.seq.get("moteur")
+        return {mv: f} if mv in moteurs else {}
+
+    def _comparaison_en_attente(self, i=None):
+        i = self.l_plans.currentRow() if i is None else i
+        if not (0 <= i < len(self.seq.get("plans") or [])):
+            return None
+        c = self.seq["plans"][i].get("comparaison") or {}
+        if c and not c.get("moteurs"):                    # comparaison faite avant 1.4.163 : l'ordre des fichiers
+            c["moteurs"] = list((c.get("fichiers") or {}).keys())
+        if c.get("choisi") or len(c.get("moteurs") or []) < 2 or not all(
+                os.path.exists(x) for x in (c.get("fichiers") or {}).values()):
+            return None
+        return c
+
+    def _maj_comparaison(self, calc=False):
+        if not hasattr(self, "b_garder_gauche"):
+            return
         from . import generateurs_video as GV
-        noms = [(GV.modele(m, self.params) or {}).get("nom", m) for m in moteurs]
-        choix = getattr(self, "_test_choix", None)
+        c = None if calc else self._comparaison_en_attente()
+        for k, b in enumerate((self.b_garder_gauche, self.b_garder_droite)):
+            b.setVisible(bool(c))
+            if c:
+                nom = (GV.modele(c["moteurs"][k], self.params) or {}).get("nom", c["moteurs"][k]).split(" : ")[0].split(" (")[0]
+                b.setText((_("Garder la gauche") if k == 0 else _("Garder la droite")) + f" ({nom})")
+
+    def _garder_cote(self, k):
+        i = self.l_plans.currentRow()
+        c = self._comparaison_en_attente(i)
+        if c:
+            self._choisir_comparaison(i, c["moteurs"], k)
+
+    def _choisir_comparaison(self, i, moteurs, choix=None):
+        """1.4.163 : plus de fenêtre qui bloque l'aperçu ; la comparaison se lit, puis « Garder la gauche / la droite » sous
+        l'aperçu (les boutons restent tant que rien n'est choisi, même après avoir fermé l'assistant)."""
+        from . import generateurs_video as GV
+        noms = [(GV.modele(m, self.params) or {}).get("nom", m).split(" : ")[0] for m in moteurs]
         if choix is None:
-            mb = QMessageBox(self)
-            mb.setWindowTitle(_("Garder quelle version ?"))
-            mb.setText(_("Plan {n} : à gauche {a}, à droite {b}. Regardez la vidéo côte à côte dans l'aperçu, puis gardez la "
-                         "meilleure.", n=i + 1, a=noms[0], b=noms[1]))
-            bg = mb.addButton(_("Garder la gauche"), QMessageBox.AcceptRole)
-            bd = mb.addButton(_("Garder la droite"), QMessageBox.AcceptRole)
-            mb.addButton(_("Plus tard"), QMessageBox.RejectRole)
-            mb.exec()
-            choix = 0 if mb.clickedButton() is bg else 1 if mb.clickedButton() is bd else None
+            choix = getattr(self, "_test_choix", None)
         if choix is None:
-            self.etat.setText(_("Les deux versions restent dans « Prise » ; la comparaison est dans le dossier de la création."))
+            self._maj_comparaison()
+            self.etat.setText(_("Plan {n} : à gauche {a}, à droite {b}. Regardez la vidéo côte à côte ci-dessous, puis « Garder la "
+                                "gauche » ou « Garder la droite ».", n=i + 1, a=noms[0], b=noms[1]))
             return
         f = Q.garder_comparaison(self.seq, i, moteurs[choix])
         Q.enregistrer(self.seq)
@@ -4512,12 +4697,16 @@ class DialogueAssistant(QDialog):
         if not a_voir or not self._cloud():
             return True
         params = self.params
+        avec_fiche = {p["nom"].lower(): p["nom"] for p in self.seq.get("personnages") or []
+                      if p.get("planche") and os.path.exists(p["planche"]) and p.get("genre") != "objet"}
+        noms = {i: [avec_fiche[n.lower()] for n in Q.visibles(self.seq, self.seq["plans"][i]) if n.lower() in avec_fiche]
+                for i, _img, _a, _c in a_voir}
 
         def travail(t):
             out = []
             for k, (i, img, action, cle) in enumerate(a_voir):
                 t.avancer(k / max(1, len(a_voir)), _("Image de départ du plan {n}", n=i + 1))
-                out.append((i, cle, Q.depart_et_action(params, img, action)))
+                out.append((i, cle, Q.depart_et_action(params, img, action, noms.get(i))))
             return out
 
         def fin(r, e):
@@ -4529,6 +4718,13 @@ class DialogueAssistant(QDialog):
             soucis = [(i, v) for i, cle, v in r if v and not v.get("ok")]
             for i, cle, v in r:
                 self._departs_vus.add(cle)
+                # 1.4.163 : ceux qui ne sont pas sur l'image de départ entreront dans le champ (la consigne le dit)
+                if v is not None:
+                    if v.get("absents"):
+                        self.seq["plans"][i]["entrent"] = list(v["absents"])
+                    else:
+                        self.seq["plans"][i].pop("entrent", None)
+            Q.enregistrer(self.seq)
             A.depenser(self.seq, _("Relecture"), A.PRIX_LECTURE * len(r))
             if soucis:
                 m = QMessageBox(self)
@@ -4550,6 +4746,8 @@ class DialogueAssistant(QDialog):
                         if v.get("action_proposee"):
                             self.seq["plans"][i]["action"] = v["action_proposee"]
                             self.seq["plans"][i].pop("consigne", None)
+                            self._departs_vus.add((i, self.seq["plans"][i].get("image") or Q.depart_prevu(self.seq, i) or "",
+                                                   v["action_proposee"]))     # 1.4.163 : pas de nouvelle question en boucle
                     Q.enregistrer(self.seq)
                     self._remplir_video()
                     self.etat.setText(_("Action reprise : relisez-la, puis fabriquez."))
@@ -4617,9 +4815,15 @@ class DialogueAssistant(QDialog):
                 self.etat.setText(self.l_etape.text())
                 return
             rates = [i + 1 for i, pl in enumerate(self.seq["plans"]) if pl.get("verdict") and not pl["verdict"].get("ok")]
-            self.etat.setText(_("Terminé. L'assistant conseille de revoir le(s) plan(s) {l} : cliquez-le, regardez, puis « Une autre "
-                                "prise… » ou gardez-le.", l=", ".join(map(str, rates))) if rates else
-                              _("Terminé : regardez les plans, puis « Poser dans le film »."))
+            texte = (_("Terminé. L'assistant conseille de revoir le(s) plan(s) {l} : cliquez-le, regardez, puis « Une autre "
+                       "prise… » ou gardez-le.", l=", ".join(map(str, rates))) if rates else
+                     _("Terminé : regardez les plans, puis « Poser dans le film »."))
+            entrants = [i + 1 for i, pl in enumerate(self.seq["plans"]) if pl.get("entrent") and (i + 1) in rates]
+            if entrants:            # 1.4.163 (Philippe, 19/12 : « si erreur de vidéo, alors proposer de refaire l'image »)
+                texte += " " + _("Plan {l} : si les personnes qui entrent dans le champ sont ratées, mettez-les au loin sur l'image "
+                                 "de départ : « ‹ Précédent », « Corriger le départ… » (environ 0,04 $).",
+                                 l=", ".join(map(str, entrants)))
+            self.etat.setText(texte)
             self._maj()
             return
         moteur_video, niveau = self.seq.get("moteur") or self.moteur.currentData(), self._niveau()
@@ -4659,11 +4863,17 @@ class DialogueAssistant(QDialog):
                         verdict = None
                 # 1.4.71 (Philippe, 09/12) : un saut brusque plus loin dans le plan (personne qui se téléporte, coupe)
                 import uuid
-                for ts in [x for x in PAP.sauts(f) if x > 1.0]:
+                # 1.4.163 (Philippe, 19/12 : une ligne par saut, toutes les 0,17 s, « n'aide en rien ») : les sauts proches
+                # forment un seul moment, et tous les moments tiennent sur une seule ligne
+                moments = PAP.regrouper_sauts([x for x in PAP.sauts(f) if x > 1.0])
+                if moments:
+                    vf = lambda x: f"{x:.1f}".replace(".", ",")
+                    quand = ", ".join(vf(a) if b - a < 0.3 else f"{vf(a)}–{vf(b)}" for a, b in moments[:5])
                     seq.setdefault("defauts", []).append({
-                        "id": "s" + uuid.uuid4().hex[:9], "plan": j, "t": ts, "t_seq": ts, "quoi": "continuite", "element": "",
-                        "texte": _("L'image saute d'un coup à {t} s (coupe ou personne qui change de place). Coupez avant le saut "
-                                   "(« Fin ici ] » sous l'aperçu) ou « Une autre prise… ».", t=f"{ts:.2f}".replace(".", ",")),
+                        "id": "s" + uuid.uuid4().hex[:9], "plan": j, "t": moments[0][0], "t_seq": moments[0][0],
+                        "quoi": "continuite", "element": "", "gravite": 1,
+                        "texte": _("L'image saute d'un coup vers {t} s (coupe, ou personne qui change de place). Regardez ce "
+                                   "moment : coupez avant (« Fin ici ] » sous l'aperçu) ou « Une autre prise… ».", t=quand),
                         "source": "ia", "fait": False})
                 out.append((j, f, verdict, seq["plans"][j].get("groupe", ""),
                             [d for d in seq.get("defauts") or [] if d["plan"] == j and d["source"] == "ia"]))
@@ -4680,6 +4890,7 @@ class DialogueAssistant(QDialog):
             for j, f, verdict, g, defauts in r:
                 pl = self.seq["plans"][j]
                 pl["fichier"], pl["verdict"] = f, verdict
+                pl["fait_par"] = moteur_video             # 1.4.163 : pour reprendre cette prise dans une comparaison
                 pl["saut_debut"] = sauts.get(j, 0.0)
                 self.seq["defauts"] = [d for d in self.seq.get("defauts") or [] if not (d["plan"] == j and d["source"] == "ia")] \
                     + defauts

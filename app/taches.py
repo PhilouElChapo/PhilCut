@@ -74,7 +74,14 @@ class Tache(FilProtege):
         except Exception as e:          # noqa: BLE001 : l'erreur remonte a l'interface
             self.erreur = e
             self.trace = traceback.format_exc()
-            if not isinstance(e, InterruptedError):        # 0.9.51 : le détail va au journal des plantages et erreurs
+            discret = False
+            if getattr(self, "reseau_discret", False):
+                try:
+                    from .reseau import erreur_reseau
+                    discret = erreur_reseau(e)
+                except Exception:   # noqa: BLE001
+                    discret = False
+            if not isinstance(e, InterruptedError) and not discret:   # 0.9.51 : le détail va au journal des plantages
                 try:
                     from .journal import _ecrire_plantage
                     import time as _t

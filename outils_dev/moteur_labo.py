@@ -114,6 +114,7 @@ def assembler(seedvc, roues, sortie, sam2=None):
         shutil.copy(os.path.join(sam2, "LICENSE"), os.path.join(sortie, "LICENSE-SAM2.txt"))
     here = os.path.dirname(os.path.abspath(__file__))
     shutil.copy(os.path.join(here, "philcut_labo.py"), os.path.join(sortie, "philcut_labo.py"))
+    shutil.copy(os.path.join(here, "..", "app", "pkg_resources_secours.py"), os.path.join(sortie, "pkg_resources_secours.py"))
     for f in sorted(os.listdir(site)):
         print("site :", f)
     return 0

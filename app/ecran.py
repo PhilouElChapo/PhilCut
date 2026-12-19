@@ -15,8 +15,9 @@ def place(w):
 
 def _defilant(d, dispo):
     """Met le contenu de la fenetre dans une zone qui defile ; les boutons du bas restent hors de la zone."""
+    from PySide6.QtWidgets import QMessageBox
     lay = d.layout()
-    if lay is None or getattr(d, "_defilant", False):
+    if lay is None or getattr(d, "_defilant", False) or isinstance(d, QMessageBox):
         return
     d._defilant = True
     boutons = None
@@ -47,6 +48,13 @@ def ajuster(w):
     if dispo is None:
         return
     maxw, maxh = int(dispo.width() * 0.96), int(dispo.height() * 0.94)
+    from PySide6.QtWidgets import QMessageBox
+    if isinstance(w, QMessageBox):
+        # 1.4.163 (Philippe, 19/12 : questions coupées à droite, avec barres de défilement) : une question n'est jamais mise
+        # dans une zone qui défile ; son texte revient à la ligne dans une largeur lisible
+        _message_lisible(w, maxw)
+        rentrer(w, dispo)
+        return
     trop = w.minimumSizeHint().width() > maxw or w.minimumSizeHint().height() > maxh or \
         w.minimumWidth() > maxw or w.minimumHeight() > maxh
     if isinstance(w, QDialog) and trop:
@@ -60,6 +68,18 @@ def ajuster(w):
             g.moveCenter(dispo.center())
             w.move(max(dispo.left(), g.left()), max(dispo.top(), g.top()))
     rentrer(w, dispo)
+
+
+def _message_lisible(m, maxw):
+    from PySide6.QtWidgets import QLabel, QSizePolicy
+    largeur = max(360, min(760, maxw - 80))
+    for lab in m.findChildren(QLabel):
+        if lab.objectName() == "qt_msgbox_label" or (lab.text() and len(lab.text()) > 80):
+            lab.setWordWrap(True)
+            lab.setMinimumWidth(min(largeur, max(360, lab.fontMetrics().horizontalAdvance(lab.text()[:90]))))
+            lab.setMaximumWidth(largeur)
+            lab.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.MinimumExpanding)
+    m.adjustSize()
 
 
 def rentrer(w, dispo=None):

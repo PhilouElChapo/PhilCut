@@ -11,8 +11,9 @@ Application :
  - version installee : l'installateur se lance en mode silencieux ;
  - Linux : simple avertissement pour l'instant.
 """
-import json, os, subprocess, sys, tempfile, urllib.error, urllib.request, zipfile
+import json, os, re, subprocess, sys, tempfile, time, urllib.error, urllib.request, zipfile
 from .config import VERSION, est_portable, dossier_programme
+from .langue import _
 
 DEPOT = "PhilouElChapo/PhilCut"
 
@@ -90,28 +91,81 @@ def chercher(params):
     return None
 
 
-def recuperer(paquet, progression=None, arret=lambda: False):
-    """Telecharge le paquet (ou le prend dans le dossier synchronise). progression(fait, total)."""
+def dossier_telechargement():
+    """1.4.163 : un dossier fixe, pour reprendre un téléchargement coupé au lieu de tout recommencer."""
+    from .config import dossier_donnees
+    d = os.path.join(dossier_donnees(), "mise_a_jour")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def recuperer(paquet, progression=None, arret=lambda: False, essais=6, attente=lambda s: time.sleep(s), ouvrir=None):
+    """Telecharge le paquet (ou le prend dans le dossier synchronise). progression(fait, total).
+    1.4.163 (Philippe, 19/12 : « paquet incomplet » pendant une coupure du réseau) : le téléchargement reprend là où il s'est
+    arrêté (demande « Range »), plusieurs fois s'il le faut, en attendant que le réseau revienne ; un téléchargement coupé
+    reste sur le disque et reprend au prochain essai."""
     if os.path.exists(paquet):
         return paquet
-    dest = os.path.join(tempfile.mkdtemp(), os.path.basename(paquet.split("?")[0]))
-    req = urllib.request.Request(paquet, headers={"User-Agent": "PhilCut"})
-    from .reseau import ouvrir
-    with ouvrir(req, 60) as r, open(dest, "wb") as f:
-        total, fait = int(r.headers.get("Content-Length") or 0), 0
-        while True:
-            if arret():
-                raise RuntimeError("annule")
-            b = r.read(1 << 20)
-            if not b:
+    if ouvrir is None:
+        from .reseau import ouvrir
+    nom = os.path.basename(paquet.split("?")[0])
+    version = re.search(r"/download/([^/]+)/", paquet)
+    dest = os.path.join(dossier_telechargement(), (version.group(1) + "_" if version else "") + nom)
+    for vieux in os.listdir(os.path.dirname(dest)):       # anciens téléchargements d'autres versions : retirés
+        if vieux != os.path.basename(dest) and vieux.endswith(nom):
+            try:
+                os.remove(os.path.join(os.path.dirname(dest), vieux))
+            except OSError:
+                pass
+    total, derniere = 0, None
+    for essai in range(max(1, essais)):
+        if arret():
+            raise RuntimeError("annule")
+        fait = os.path.getsize(dest) if os.path.exists(dest) else 0
+        if total and fait >= total:
+            break
+        entetes = {"User-Agent": "PhilCut"}
+        if fait:
+            entetes["Range"] = f"bytes={fait}-"
+        try:
+            req = urllib.request.Request(paquet, headers=entetes)
+            with ouvrir(req, 60) as r:
+                code = getattr(r, "status", None) or r.getcode()
+                longueur = int(r.headers.get("Content-Length") or 0)
+                if fait and code == 206:
+                    total = fait + longueur
+                    mode = "ab"
+                else:                                        # le serveur repart du début
+                    total, fait, mode = longueur, 0, "wb"
+                with open(dest, mode) as f:
+                    while True:
+                        if arret():
+                            raise RuntimeError("annule")
+                        b = r.read(1 << 20)
+                        if not b:
+                            break
+                        f.write(b)
+                        fait += len(b)
+                        if progression:
+                            progression(fait, total)
+            if not total or fait >= total:
                 break
-            f.write(b)
-            fait += len(b)
-            if progression:
-                progression(fait, total)
-    if fichier_valide(dest):
+        except RuntimeError:
+            raise
+        except Exception as e:                               # noqa: BLE001 (réseau coupé : on attend et on reprend)
+            derniere = e
+            if essai < essais - 1:
+                attente(min(60, 5 * (essai + 1)))
+    if os.path.exists(dest) and fichier_valide(dest):
         return dest
-    raise RuntimeError("paquet incomplet")
+    if derniere is not None:
+        raise RuntimeError(_("téléchargement interrompu (réseau coupé ?) ; il reprendra là où il s'est arrêté au prochain "
+                             "essai"))
+    try:
+        os.remove(dest)                                      # fichier abîmé : on repartira de zéro
+    except OSError:
+        pass
+    raise RuntimeError(_("paquet incomplet : il sera téléchargé de nouveau au prochain essai"))
 
 
 def fichier_valide(f):

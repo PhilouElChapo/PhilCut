@@ -104,9 +104,9 @@ class TestRelecture(unittest.TestCase):
                                     "vers l'escalier.", "duree": 3, "coupe": True, "visages": []},
                          {"action": "Le pilote Maxime salue les agents de piste.", "duree": 6, "visages": ["Pilote Maxime"]}]}
         r = A.relire_plans(seq)
-        self.assertEqual([x["plan"] for x in r], [0, 1])               # un personnage nommé avec des agents : gardé
+        self.assertEqual([x["plan"] for x in r], [1])                  # 1.4.163 : figurants acceptés en arrière-plan
         A.corriger_plans(seq, r)
-        self.assertEqual(seq["plans"][0]["action"], "Les deux femmes posent en selfie devant le Falcon 10 en riant.")
+        self.assertIn("agents de piste", seq["plans"][0]["action"])
         self.assertEqual(seq["plans"][1]["action"], "Les mains du pilote Maxime serrent chacune celles des deux femmes.")
         self.assertEqual(seq["plans"][1]["duree"], 4)
         self.assertEqual(A.relire_plans(seq), [])

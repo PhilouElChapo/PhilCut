@@ -663,24 +663,12 @@ def relire_plans(seq):
     """[{plan, probleme, correction: {champ: valeur}}] pour les défauts connus : une personne sans fiche dans l'action
     (le moteur l'invente), un plan de coupe à deux actions ou trop court, plus de deux visages de face."""
     import re
-    noms = [n["nom"].lower() for n in seq.get("personnages") or [] if n.get("genre") == "personne" and n.get("nom")]
     out = []
     for i, pl in enumerate(seq.get("plans") or []):
         action = pl.get("action", "")
-        phrases = _phrases(action)
-        garde = []
-        for ph in phrases:
-            if not re.search(FIGURANTS, ph, re.I):
-                garde.append(ph)
-            elif any(n.split()[-1] in ph.lower() for n in noms):
-                # 1.4.25 (banc d'essai) : « Ana et Bob discutent avec des passagers » : les passagers seuls sont retirés
-                ph2 = re.sub(r"\s*,?\s*\b(avec|et|devant|parmi|entourée?s? de|au milieu de|près de|face à)\s+(des|les|la|le|une|"
-                             r"un|quelques|d'autres|plusieurs)\s+" + FIGURANTS, "", ph, flags=re.I).strip()
-                garde.append(ph2 if ph2 and not re.search(FIGURANTS, ph2, re.I) else ph)
-        if garde and (len(garde) < len(phrases) or garde != phrases):
-            out.append({"plan": i, "probleme": _("des personnes sans fiche (le moteur les inventerait)"),
-                        "correction": {"action": " ".join(garde)}})
-            action = " ".join(garde)
+        # 1.4.163 (Philippe, 19/12 : « des personnes sans fiche » bloquait le plan des agents de piste ; décision : les
+        # figurants sans fiche sont acceptés en arrière-plan, sans bloquer) : ils ne sont plus relevés ; la consigne les
+        # garde à l'arrière-plan, jamais à la place d'un personnage
         if pl.get("coupe"):
             corr = {}
             un = re.split(r",?\s+puis\s+|;\s+", action, maxsplit=1)[0].rstrip(" .,") + "."
@@ -1205,7 +1193,10 @@ CONSIGNE_FICHE = (
     "Tu compares la DESCRIPTION écrite d'un personnage avec son IMAGE de référence (une planche de plusieurs vues, parfois un "
     "gros plan). Relève seulement les contradictions franches sur ce qui se voit : couleur et longueur des cheveux, coiffure "
     "(chignon, attachés, détachés), couvre-chef (casquette, calot, chapeau), lunettes, barbe, couleur et genre des vêtements, "
-    "âge apparent. Ce que la description ne dit pas n'est pas une contradiction. Pour chacune, dis en français ce que dit le "
+    "âge apparent. Ce que la description ne dit pas n'est pas une contradiction. L'EXPRESSION et l'attitude (sourire, regard, "
+    "air sérieux, pose) ne comptent jamais : la fiche montre exprès un visage neutre, l'expression vient du jeu de la scène ; "
+    "dans la description corrigée, garde telles quelles les expressions écrites dans le texte. Un détail minime (une ou deux "
+    "boucles d'oreilles, un bijou) n'est pas une contradiction. Pour chacune, dis en français ce que dit le "
     "texte et ce que montre l'image, et propose la phrase corrigée d'après l'image. Réponds en JSON : "
     '{"contradictions": [{"quoi": "cheveux", "texte": "blonds en chignon", "image": "châtains ondulés, détachés"}], '
     '"description_corrigee": "la description entière réécrite d\'après l\'image, ou vide s\'il n\'y a rien"}')
@@ -1239,8 +1230,19 @@ def verifier_fiche(params, p):
     r = ia.demander(params, CONSIGNE_FICHE, "DESCRIPTION : " + p.get("description", ""), images=images, json_attendu=True,
                     max_jetons=1200)
     r = r if isinstance(r, dict) else {}
-    return {"contradictions": [c for c in (r.get("contradictions") or []) if isinstance(c, dict)][:6],
-            "description_corrigee": str(r.get("description_corrigee") or "").strip()}
+    # 1.4.163 (Philippe, 19/12 : « grand sourire » relevé contre une fiche neutre) : l'expression et les petits bijoux ne
+    # sont jamais des contradictions, même si l'IA les relève
+    cs = [c for c in (r.get("contradictions") or []) if isinstance(c, dict) and not _hors_traits(c)][:6]
+    return {"contradictions": cs, "description_corrigee": str(r.get("description_corrigee") or "").strip() if cs else ""}
+
+
+_EXPRESSION = re.compile(r"(?i)\b(expression|sourir\w*|souriant\w*|smil\w*|rire|rieu\w*|regard\w*|air |mine|pose|attitude|"
+                         r"neutre|sérieu\w*|boucles? d'oreilles?|bijou\w*|earring\w*)")
+
+
+def _hors_traits(c):
+    """Une « contradiction » qui ne porte que sur l'expression, l'attitude ou un petit bijou."""
+    return bool(_EXPRESSION.search(str(c.get("quoi") or "")))
 
 
 # ------------------------------------------------------------------ 1.4.57 : la création suit la bibliothèque

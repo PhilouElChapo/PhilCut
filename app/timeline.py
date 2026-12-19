@@ -1347,7 +1347,8 @@ class Timeline(QGraphicsView):
         if clip and clip["piste"].startswith("video"):
             m.addAction(_("Étalonnage (couleurs, avant / après)…"), lambda: self.demande_menu.emit(clip["id"], "etalonner"))
             m.addAction(_("Prolonger ce plan (image tenue, ralenti ou IA)…"), lambda: self.demande_menu.emit(clip["id"], "prolonger"))
-        mc = (self.projet.d.get("multicams") or {}).get(clip.get("multicam") or "") if self.projet else None
+        # 1.4.163 (journal de Philippe : « 'NoneType' object has no attribute 'get' ») : clic droit sur une piste vide
+        mc = (self.projet.d.get("multicams") or {}).get(clip.get("multicam") or "") if (self.projet and clip) else None
         if mc and clip["piste"].startswith("video"):              # 1.4.2 : multicaméra
             sm = m.addMenu(_("Changer d'angle"))
             for k, a in enumerate(mc["angles"]):

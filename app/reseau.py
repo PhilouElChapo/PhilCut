@@ -88,3 +88,11 @@ def ouvrir(req, timeout=30, *handlers):
             raise
         op = urllib.request.build_opener(urllib.request.HTTPSHandler(context=secours()), *handlers)
         return op.open(req, timeout=timeout)
+
+
+def erreur_reseau(err):
+    """1.4.163 : l'erreur vient d'un réseau absent (pas d'adresse, délai dépassé, connexion refusée)."""
+    t = f"{type(err).__name__} {err}".lower()
+    return any(x in t for x in ("getaddrinfo", "urlopen error", "timed out", "timeout", "connection refused",
+                                "connectionreset", "network is unreachable", "name or service not known",
+                                "temporary failure in name resolution", "11001", "10051", "10060", "10065"))

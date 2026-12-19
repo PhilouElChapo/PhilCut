@@ -48,6 +48,24 @@ GENRES = {
     "modele_animation": (_("Modèle d'animation"), _("Une animation libre : sa description, son moteur et son code, à reprendre "
                                                     "et à changer.")),
 }
+
+# 1.4.163 (Philippe, 19/12 21h53 et 23h10 : « réorganiser par musique, objet, et à l'intérieur des sous-classes : une
+# arborescence » ; découpage et classement automatique validés) : chaque genre a sa famille
+FAMILLES = [
+    ("personnes", _("Personnes"), ["personnage", "musicien", "groupe", "tenue"]),
+    ("musique", _("Musique et voix"), ["musique", "modele_musique", "voix", "style_musical"]),
+    ("objets", _("Objets et lieux"), ["objet", "lieu"]),
+    ("images", _("Images et animations"), ["image", "logo", "animation", "modele_animation", "style_intro"]),
+    ("styles", _("Styles"), ["style_visuel"]),
+]
+
+
+def famille(genre):
+    """La famille (clef, nom) d'un genre ; un genre inconnu va dans « Autres »."""
+    for k, nom, genres in FAMILLES:
+        if genre in genres:
+            return k, nom
+    return "autres", _("Autres")
 MODES = (("reel", _("Réel"), _("D'après vos photos (plusieurs : face, profil, en pied, ou plusieurs angles) : c'est lui, tel quel.")),
          ("inspire", _("Inspiré de photos"), _("L'IA crée une version nouvelle qui garde la ressemblance des photos, adaptée par la "
                                                  "description (âge, coiffure, allure).")),
