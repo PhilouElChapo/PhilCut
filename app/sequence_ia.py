@@ -1267,13 +1267,22 @@ def fabriquer_plan(seq, i, params, moteur_video, progression=None, arret=lambda:
             refs = references_pour_grok(seq, i, refs, bool(image))
             instants = [(x.get("image"), x.get("t", 0)) for x in (pl.get("instants") or [])]
         plus = {"instants": instants} if instants else {}
+        mime = None
         if (GV.modele(moteur_video, params) or {}).get("muse"):       # 1.4.157 : la voix gardée de la personne qui parle
-            texte, voix_ = parole_muse(seq, pl, texte)
+            texte, voix_ = parole_muse(seq, pl, texte, params, i)
             if voix_:
                 plus["voix"] = voix_
+                mime = next((v[1] for v in voix_ if len(v) > 2), None)
         GV.generer(params, moteur_video, texte, sortie, int(pl.get("duree") or DUREE_PLAN), seq.get("format", "16:9"), image,
                    progression, arret, son=seq.get("voix") == "moteur" or son_grok,
                    references=refs, image_fin=fin, **plus)
+        if mime:
+            # 1.4.158 : Muse a fait bouger les lèvres sur notre phrase ; on garde ses images et on remet notre son, le même à
+            # chaque prise
+            brut = sortie[:-4] + "_muse.mp4"
+            os.replace(sortie, brut)
+            GV.remettre_son(brut, mime, sortie)
+            pl.update(levres=sortie, parole_wav=mime, mime_muse=True)
     else:
         texte, son_grok = parole_grok(seq, pl, texte, moteur_video, params)
         GV.generer(params, moteur_video, texte, sortie, int(pl.get("duree") or DUREE_PLAN), seq.get("format", "16:9"), image,
@@ -1363,17 +1372,47 @@ def garder_comparaison(seq, i, moteur_video):
     return f
 
 
-def parole_muse(seq, pl, texte):
-    """1.4.157 (Muse Video 2) : la phrase de « Elle dit… » va dans la consigne, mot pour mot, avec la voix gardée de la personne
-    (bibliothèque, accord donné) envoyée en référence : Muse fait la voix et les lèvres ensemble. (consigne, [(nom, voix)])"""
+def parole_muse(seq, pl, texte, params=None, i=None):
+    """La phrase de « Elle dit… » pour Muse Video 2. (consigne, voix)
+    - 1.4.158 (Philippe, 19/12 : « voix non reproductible si on refait la scène ») : avec params et i, la phrase est d'abord
+      dite une fois par PhilCut avec la voix de la fiche (gardée tant que le texte et la voix ne changent pas) ; Muse fait
+      bouger les lèvres dessus (« mimer ») et notre son est remis ensuite : la même voix à chaque prise.
+    - sans params (prolonger : Muse ne sait pas copier le son en prolongeant) : 1.4.157, la phrase dans la consigne et la voix
+      gardée en référence ; Muse refait la voix.
+    Les lèvres ne bougent que sur un visage inventé, le sien, ou celui d'une personne d'accord."""
     dit = pl.get("dit") or {}
     if not dit.get("texte"):
         return texte, []
+    from . import pas_a_pas as PAP
     qui = dit.get("qui") or "The person"
+    if dit.get("qui") and not PAP.visage_permis(seq, dit["qui"]):
+        return texte, []
     phrase = dit["texte"].replace('"', "'")
     ch = (dit.get("voix") or {}).get("chemin")
+    if params is not None and i is not None:
+        wav = phrase_a_mimer(seq, i, params)
+        return (texte.rstrip() + f' {qui} speaks in French, facing the camera, lips clearly visible: "{phrase}"'), \
+            [(qui, wav, "mimer")]
     voix = [(qui, ch)] if ch and os.path.exists(ch) else []
     return (texte.rstrip() + f' {qui} says, in French, facing the camera, lips clearly visible: "{phrase}"'), voix
+
+
+def phrase_a_mimer(seq, i, params):
+    """La phrase du plan i dite avec la voix de la fiche, commencée après un court silence (DEBUT_PAROLE), en WAV ; refaite
+    seulement si le texte ou la voix ont changé (même son à chaque prise)."""
+    from . import pas_a_pas as PAP, moteur
+    pl = seq["plans"][i]
+    dit = pl["dit"]
+    cle = [dit["texte"], (dit.get("voix") or {}).get("chemin") or ""]
+    gm = dit.get("mime") or {}
+    if gm.get("cle") == cle and gm.get("wav") and os.path.exists(gm["wav"]):
+        return gm["wav"]
+    wav, _d = PAP.dire_texte(seq, i, params)
+    cale = os.path.join(dossier(seq), f"plan{i + 1:02d}_phrase_muse_{time.time_ns() // 1000}.wav")
+    ms = int(PAP.DEBUT_PAROLE * 1000)
+    moteur.lancer(["-y", "-v", "error", "-i", wav, "-af", f"adelay={ms}|{ms}", "-ac", "1", "-ar", "48000", cale])
+    dit["mime"] = {"cle": cle, "wav": cale}
+    return cale
 
 
 # ------------------------------------------------------------------ 0.9.90 : séquences continues

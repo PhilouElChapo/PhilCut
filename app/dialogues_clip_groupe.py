@@ -217,6 +217,16 @@ class DialogueClipGroupe(QDialog):
                                      "avec la chanson : vous jugez avant de payer tout le clip"))
         self.b_comparer.clicked.connect(lambda: self.comparer_levres())
         h.addWidget(self.b_comparer)
+        self.b_comparer_muse = QPushButton(_("Muse chante ce plan (comparer)…"))      # 1.4.158 (Philippe, 19/12)
+        self.b_comparer_muse.setToolTip(_("Muse Video 2 fait chanter le plan sur la voix séparée de la chanson (lèvres créées "
+                                          "avec l'image, pas recollées après) ; à côté de la version actuelle, avec la "
+                                          "chanson ; prix demandé avant"))
+        self.b_comparer_muse.clicked.connect(lambda: self.comparer_muse())
+        h.addWidget(self.b_comparer_muse)
+        self.b_garder_muse = QPushButton(_("Garder la version Muse"))
+        self.b_garder_muse.clicked.connect(lambda: self.garder_muse())
+        self.b_garder_muse.hide()
+        h.addWidget(self.b_garder_muse)
         self.b_garder_cloud = QPushButton(_("Garder la version du cloud"))
         self.b_garder_cloud.clicked.connect(lambda: self.garder_levres_cloud())
         self.b_garder_cloud.hide()
@@ -1109,6 +1119,51 @@ class DialogueClipGroupe(QDialog):
                                     "« Garder la version du cloud ».", i=r + 1, m=LV.moteur_ia(m)["nom"]))
         self._lancer(lambda t: CG.comparer_levres(clip, r, params, lambda f, x: t.avancer(f, x), lambda: t.arret),
                      _("Comparaison des lèvres du plan {i}", i=r + 1), fin)
+
+    def comparer_muse(self):
+        r = self.table.currentRow()
+        if not self.clip or self._en_calcul() or not 0 <= r < len(self.clip["plans"]):
+            return
+        pl = self.clip["plans"][r]
+        if not CG.chant_par_muse(self.clip, r, self.params):
+            self.etat.setText(_("Muse fait chanter un plan « Chant » de 30 s au plus où l'on chante, avec la voix séparée de la "
+                                "chanson et une clef fal.ai."))
+            return
+        if not (pl.get("fichier") and os.path.exists(pl["fichier"])):
+            self.etat.setText(_("Fabriquez d'abord ce plan : la comparaison se fait avec sa version actuelle."))
+            return
+        p = CG.prix_muse(self.clip, r, self.params)
+        if not getattr(self, "_test_oui", False) and QMessageBox.question(
+                self, _("Muse chante ce plan"), _("Le plan {i} refait par Muse Video 2, qui fait chanter sur la voix séparée de la "
+                                                  "chanson : environ {p} $, facturés sur votre compte fal.ai. Puis côte à côte "
+                                                  "avec la version actuelle. Continuer ?", i=r + 1, p=f"{p:.2f}")) \
+                != QMessageBox.Yes:
+            return
+        clip, params = self.clip, self.params
+
+        def fin(res, e):
+            if res and not e:
+                self.apercu.show()
+                self.apercu.charger(res[1], video=True)
+                self.b_garder_muse.show()
+                self._essai_muse = r
+                self.etat.setText(_("Comparaison du plan {i} : à gauche la version actuelle, à droite Muse. Si la droite est "
+                                    "mieux : « Garder la version Muse ».", i=r + 1))
+        self._lancer(lambda t: CG.comparer_muse(clip, r, params, lambda f, x="": t.avancer(f, x), lambda: t.arret),
+                     _("Muse chante le plan {i}", i=r + 1), fin)
+
+    def garder_muse(self):
+        r = getattr(self, "_essai_muse", None)
+        if not self.clip or r is None or self._en_calcul():
+            return
+        try:
+            CG.garder_muse(self.clip, r)
+        except ValueError as e:
+            self.etat.setText(str(e))
+            return
+        self.b_garder_muse.hide()
+        self.etat.setText(_("✓ Plan {i} : version Muse gardée ; l'ancienne reste dans les prises.", i=r + 1))
+        self._voir_plan(r)
 
     def garder_levres_cloud(self):
         r = getattr(self, "_essai_ligne", None)

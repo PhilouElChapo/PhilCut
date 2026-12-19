@@ -493,13 +493,24 @@ def texte_muse(consigne, images, depart=False, voix=(), m=None):
         k = 2
     for n, (nom, role) in enumerate(images):
         qui.append(f"@Image{k + n} is {'the reference sheet of' if role == 'fiche' else 'another view of'} {nom}")
-    for n, (nom, _ch) in enumerate(voix or []):
-        qui.append(f"@Audio{n + 1} is the voice of {nom}: when {nom} speaks, use exactly this voice")
+    copier = []
+    for n, v in enumerate(voix or []):
+        nom, mime = v[0], (len(v) > 2 and v[2] in ("mimer", "chanter"))
+        if mime:
+            # 1.4.158 (Philippe, 19/12 : « on envoie notre son, on garde la vidéo et on remet notre bande son ») : les lèvres
+            # suivent l'enregistrement donné, mot pour mot ; consigne « Copy the audio … as is » en dernière ligne
+            verbe = "sings" if v[2] == "chanter" else "says"
+            qui.append(f"@Audio{n + 1} is the exact recording of what {nom} {verbe} in this shot: {nom} mouths along to "
+                       f"@Audio{n + 1}, lips in perfect sync with every syllable, from the first second")
+            copier.append(f"Copy the audio from @Audio{n + 1} as is.")
+        else:
+            qui.append(f"@Audio{n + 1} is the voice of {nom}: when {nom} speaks, use exactly this voice")
     avant = ("; ".join(qui) + ". ") if qui else ""
     noms = list(dict.fromkeys(nom for nom, _r in images))
     apres = (" Keep " + ", ".join(noms) + " exactly identical to the reference images: same face, hair, body and outfit, "
              "in every second of the shot. The plain background of a reference sheet is not the place.") if noms else ""
-    return avant + raccourcir(consigne, m.get("max_prompt", 6000) - len(avant) - len(apres)) + apres
+    fin = ("\n" + "\n".join(copier)) if copier else ""
+    return avant + raccourcir(consigne, m.get("max_prompt", 6000) - len(avant) - len(apres) - len(fin)) + apres + fin
 
 
 def corps_muse(cle, m, consigne, duree, format_, image=None, references=None, voix=None, envoyer=None):
@@ -510,22 +521,37 @@ def corps_muse(cle, m, consigne, duree, format_, image=None, references=None, vo
     place = int(m.get("max_images", 20)) - (1 if depart else 0)
     choisies = choisir_images_muse(references, place)
     urls = ([envoyer(assez_grande(image))] if depart else []) + [envoyer(assez_grande(i)) for _n, i, _r in choisies]
-    voix = [(nom, ch) for nom, ch in (voix or []) if ch and os.path.exists(ch)][:int(m.get("max_voix", 5))]
+    voix = [tuple(v) for v in (voix or []) if v[1] and os.path.exists(v[1])][:int(m.get("max_voix", 5))]
     corps = {"prompt": texte_muse(consigne, [(n, r) for n, _i, r in choisies], depart, voix, m),
              "duration": int(duree_reelle(m, duree)), "aspect_ratio": format_muse(m, format_), "resolution": "720p"}
     if urls:
         corps["reference_image_urls"] = urls
     if voix:
-        corps["reference_audio_urls"] = [envoyer(extrait_voix(ch)) for _n, ch in voix]
+        corps["reference_audio_urls"] = [envoyer(extrait_voix(v[1], maxi=30.0 if len(v) > 2 else 25.0, exact=len(v) > 2))
+                                         for v in voix]
     return corps
 
 
-def extrait_voix(chemin, maxi=25.0):
-    """La voix envoyée en référence : 25 s au plus (Muse n'en lit que 30), en WAV mono 24 kHz, à côté de l'original."""
+def extrait_voix(chemin, maxi=25.0, exact=False):
+    """La voix envoyée en référence : 25 s au plus (Muse n'en lit que 30), en WAV mono 24 kHz, à côté de l'original.
+    exact (1.4.158, son à mimer) : 48 kHz, rien n'est retiré au début, pour que les lèvres tombent au bon endroit."""
     from . import moteur
-    sortie = os.path.splitext(chemin)[0] + "_ref_muse.wav"
+    sortie = os.path.splitext(chemin)[0] + ("_mime_muse.wav" if exact else "_ref_muse.wav")
     if not os.path.exists(sortie) or os.path.getmtime(sortie) < os.path.getmtime(chemin):
-        moteur.lancer(["-y", "-v", "error", "-i", chemin, "-t", f"{maxi:.1f}", "-ac", "1", "-ar", "24000", sortie])
+        moteur.lancer(["-y", "-v", "error", "-i", chemin, "-t", f"{maxi:.1f}", "-ac", "1", "-ar", "48000" if exact else "24000",
+                       sortie])
+    return sortie
+
+
+def remettre_son(video, son, sortie, debut_son=0.0):
+    """1.4.158 : la vidéo de Muse garde ses images, son son est remplacé par le nôtre (calé au début du plan, complété de
+    silence ou coupé à la longueur de la vidéo)."""
+    from . import moteur
+    d = float((moteur.sonder(video) or {}).get("duree") or 0)
+    args = ["-y", "-v", "error", "-i", video] + (["-ss", f"{debut_son:.3f}"] if debut_son > 0 else []) + ["-i", son,
+            "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-af", f"apad=whole_dur={d:.3f}", "-t", f"{d:.3f}",
+            "-c:a", "aac", "-b:a", "192k", sortie]
+    moteur.lancer(args)
     return sortie
 
 

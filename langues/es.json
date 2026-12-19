@@ -13247,5 +13247,17 @@
  "un plan avec {n} personnes ou objets": "un plano con {n} personas u objetos",
  "un plan de {d} s": "un plano de {d} s",
  "{n} personnes ou objets à garder fidèles": "{n} personas u objetos que mantener fieles",
- "✓ Plan {n} : version {m} gardée ; l'autre reste dans « Prise ».": "✓ Plano {n}: versión {m} conservada; la otra queda en « Toma »."
+ "✓ Plan {n} : version {m} gardée ; l'autre reste dans « Prise ».": "✓ Plano {n}: versión {m} conservada; la otra queda en « Toma ».",
+ "Comparaison du plan {i} : à gauche la version actuelle, à droite Muse. Si la droite est mieux : « Garder la version Muse ».": "Comparación del plano {i}: a la izquierda la versión actual, a la derecha Muse. Si la derecha es mejor: « Conservar la versión Muse ».",
+ "Côte à côte : l'actuel à gauche, Muse à droite": "Lado a lado: el actual a la izquierda, Muse a la derecha",
+ "Fabriquez d'abord ce plan : la comparaison se fait avec sa version actuelle.": "Fabrique primero este plano: la comparación se hace con su versión actual.",
+ "Garder la version Muse": "Conservar la versión Muse",
+ "Le plan {i} refait par Muse Video 2, qui fait chanter sur la voix séparée de la chanson : environ {p} $, facturés sur votre compte fal.ai. Puis côte à côte avec la version actuelle. Continuer ?": "El plano {i} rehecho por Muse Video 2, que hace cantar sobre la voz separada de la canción: unos {p} $, facturados en su cuenta fal.ai. Luego lado a lado con la versión actual. ¿Continuar?",
+ "Muse Video 2 fait chanter le plan sur la voix séparée de la chanson (lèvres créées avec l'image, pas recollées après) ; à côté de la version actuelle, avec la chanson ; prix demandé avant": "Muse Video 2 hace cantar el plano sobre la voz separada de la canción (labios creados con la imagen, no pegados después); junto a la versión actual, con la canción; precio preguntado antes",
+ "Muse chante ce plan": "Muse canta este plano",
+ "Muse chante ce plan (comparer)…": "Muse canta este plano (comparar)…",
+ "Muse chante le plan {i}": "Muse canta el plano {i}",
+ "Muse fait chanter un plan « Chant » de 30 s au plus où l'on chante, avec la voix séparée de la chanson et une clef fal.ai.": "Muse hace cantar un plano « Voz » de 30 s como máximo donde se canta, con la voz separada de la canción y una clave fal.ai.",
+ "Plan {n} : Muse chante sur la voix de la chanson…": "Plano {n}: Muse canta sobre la voz de la canción…",
+ "✓ Plan {i} : version Muse gardée ; l'ancienne reste dans les prises.": "✓ Plano {i}: versión Muse conservada; la anterior queda en las tomas."
 }

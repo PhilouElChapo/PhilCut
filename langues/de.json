@@ -13247,5 +13247,17 @@
  "un plan avec {n} personnes ou objets": "eine Einstellung mit {n} Personen oder Objekten",
  "un plan de {d} s": "eine Einstellung von {d} s",
  "{n} personnes ou objets à garder fidèles": "{n} Personen oder Objekte, die treu bleiben sollen",
- "✓ Plan {n} : version {m} gardée ; l'autre reste dans « Prise ».": "✓ Einstellung {n}: Version {m} behalten; die andere bleibt in « Aufnahme »."
+ "✓ Plan {n} : version {m} gardée ; l'autre reste dans « Prise ».": "✓ Einstellung {n}: Version {m} behalten; die andere bleibt in « Aufnahme ».",
+ "Comparaison du plan {i} : à gauche la version actuelle, à droite Muse. Si la droite est mieux : « Garder la version Muse ».": "Vergleich von Einstellung {i}: links die aktuelle Version, rechts Muse. Ist die rechte besser: « Muse-Version behalten ».",
+ "Côte à côte : l'actuel à gauche, Muse à droite": "Nebeneinander: aktuell links, Muse rechts",
+ "Fabriquez d'abord ce plan : la comparaison se fait avec sa version actuelle.": "Stellen Sie diese Einstellung zuerst her: verglichen wird mit ihrer aktuellen Version.",
+ "Garder la version Muse": "Muse-Version behalten",
+ "Le plan {i} refait par Muse Video 2, qui fait chanter sur la voix séparée de la chanson : environ {p} $, facturés sur votre compte fal.ai. Puis côte à côte avec la version actuelle. Continuer ?": "Einstellung {i} neu von Muse Video 2, das auf der getrennten Stimme des Songs singen lässt: etwa {p} $, über Ihr fal.ai-Konto abgerechnet. Dann nebeneinander mit der aktuellen Version. Fortfahren?",
+ "Muse Video 2 fait chanter le plan sur la voix séparée de la chanson (lèvres créées avec l'image, pas recollées après) ; à côté de la version actuelle, avec la chanson ; prix demandé avant": "Muse Video 2 lässt die Einstellung auf der getrennten Stimme des Songs singen (Lippen mit dem Bild erzeugt, nicht nachträglich angepasst); neben der aktuellen Version, mit dem Song; Preis wird vorher erfragt",
+ "Muse chante ce plan": "Muse singt diese Einstellung",
+ "Muse chante ce plan (comparer)…": "Muse singt diese Einstellung (vergleichen)…",
+ "Muse chante le plan {i}": "Muse singt Einstellung {i}",
+ "Muse fait chanter un plan « Chant » de 30 s au plus où l'on chante, avec la voix séparée de la chanson et une clef fal.ai.": "Muse lässt eine « Gesang »-Einstellung von höchstens 30 s singen, in der gesungen wird, mit der getrennten Stimme des Songs und einem fal.ai-Schlüssel.",
+ "Plan {n} : Muse chante sur la voix de la chanson…": "Einstellung {n}: Muse singt auf der Stimme des Songs…",
+ "✓ Plan {i} : version Muse gardée ; l'ancienne reste dans les prises.": "✓ Einstellung {i}: Muse-Version behalten; die alte bleibt bei den Aufnahmen."
 }

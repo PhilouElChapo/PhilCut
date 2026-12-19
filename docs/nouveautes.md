@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.157 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.158 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.158 (Muse fait bouger les levres sur notre son)
+- Assistant de creation avec Muse Video 2 : la replique d'un plan est d'abord dite par PhilCut avec la voix de la fiche, puis Muse fait bouger les levres dessus, et notre son est remis sur la video. La voix est la meme a chaque nouvelle prise (elle n'est refaite que si le texte ou la voix changent).
+- Clip d'apres une chanson, moteur Muse Video 2 : un plan « Chant » ou l'on chante (30 s au plus) est fabrique sur la voix separee de la chanson ; les levres sont creees avec l'image, plus recollees apres. Seules les images sont gardees : le son du clip reste la chanson.
+- Clip : « Muse chante ce plan (comparer)… » : le plan refait par Muse a cote de la version actuelle, avec la chanson ; « Garder la version Muse » si c'est mieux. Prix demande avant.
+- Prolonger avec Muse garde l'ancienne facon (la voix de la fiche en modele) : Muse ne sait pas recopier un son en prolongeant.
 
 ### 1.4.157 (Muse Video 2, moteurs ranges par difficulte, comparaison cote a cote)
 - Nouveau moteur Muse Video 2 (Meta, par fal.ai, 0,08 $ la seconde) : jusqu'a 20 images de reference (fiches des personnes, du lieu, des objets), la voix de la fiche, un plan jusqu'a 30 s avec le son, en 720p.

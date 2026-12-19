@@ -13256,5 +13256,17 @@
  "un plan avec {n} personnes ou objets": "a shot with {n} people or objects",
  "un plan de {d} s": "a {d} s shot",
  "{n} personnes ou objets à garder fidèles": "{n} people or objects to keep faithful",
- "✓ Plan {n} : version {m} gardée ; l'autre reste dans « Prise ».": "✓ Shot {n}: {m} version kept; the other stays in « Take »."
+ "✓ Plan {n} : version {m} gardée ; l'autre reste dans « Prise ».": "✓ Shot {n}: {m} version kept; the other stays in « Take ».",
+ "Comparaison du plan {i} : à gauche la version actuelle, à droite Muse. Si la droite est mieux : « Garder la version Muse ».": "Comparison of shot {i}: on the left the current version, on the right Muse. If the right is better: « Keep the Muse version ».",
+ "Côte à côte : l'actuel à gauche, Muse à droite": "Side by side: current on the left, Muse on the right",
+ "Fabriquez d'abord ce plan : la comparaison se fait avec sa version actuelle.": "Make this shot first: the comparison is with its current version.",
+ "Garder la version Muse": "Keep the Muse version",
+ "Le plan {i} refait par Muse Video 2, qui fait chanter sur la voix séparée de la chanson : environ {p} $, facturés sur votre compte fal.ai. Puis côte à côte avec la version actuelle. Continuer ?": "Shot {i} redone by Muse Video 2, which makes the singer sing on the separated voice of the song: about ${p}, billed to your fal.ai account. Then side by side with the current version. Continue?",
+ "Muse Video 2 fait chanter le plan sur la voix séparée de la chanson (lèvres créées avec l'image, pas recollées après) ; à côté de la version actuelle, avec la chanson ; prix demandé avant": "Muse Video 2 makes the shot sing on the separated voice of the song (lips created with the image, not stuck on afterwards); next to the current version, with the song; price asked first",
+ "Muse chante ce plan": "Muse sings this shot",
+ "Muse chante ce plan (comparer)…": "Muse sings this shot (compare)…",
+ "Muse chante le plan {i}": "Muse sings shot {i}",
+ "Muse fait chanter un plan « Chant » de 30 s au plus où l'on chante, avec la voix séparée de la chanson et une clef fal.ai.": "Muse makes a « Vocals » shot of 30 s at most sing, where there is singing, with the separated voice of the song and a fal.ai key.",
+ "Plan {n} : Muse chante sur la voix de la chanson…": "Shot {n}: Muse sings on the voice of the song…",
+ "✓ Plan {i} : version Muse gardée ; l'ancienne reste dans les prises.": "✓ Shot {i}: Muse version kept; the old one stays in the takes."
 }

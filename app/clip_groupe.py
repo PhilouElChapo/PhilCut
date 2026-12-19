@@ -559,9 +559,13 @@ def prix_detail(clip, params, avec_images=True):
     for i in a_fabriquer(clip):
         p = clip["plans"][i]
         d = int(math.ceil(p["fin"] - p["debut"]))
-        if m:
-            v += GV.prix(m, d)
-        if p.get("chant") and ou_levres(params, p) == "cloud":      # 1.3.12 : sur ce poste, c'est gratuit
+        if m and m.get("muse") and chant_par_muse(clip, i, params):    # 1.4.158 : Muse chante, pas de lèvres après
+            v += prix_muse(clip, i, params)
+            continue_levres = False
+        else:
+            v += GV.prix(m, d) if m else 0.0
+            continue_levres = True
+        if continue_levres and p.get("chant") and ou_levres(params, p) == "cloud":      # 1.3.12 : sur ce poste, c'est gratuit
             l += LV.prix(moteur_levres(clip), d)
         if avec_images:
             im += PRIX_GEMINI["image"]
@@ -633,6 +637,15 @@ def fabriquer_plan(clip, i, params, avec_images=True, progression=None, arret=la
         av(0.02, _("Image de départ du plan {n}", n=i + 1))
         image_depart(clip, i, params)
     sortie = os.path.join(dossier(clip), f"plan{i + 1:02d}_{int(time.time())}.mp4")
+    if (GV.modele(clip.get("moteur") or "", params) or {}).get("muse") and chant_par_muse(clip, i, params):
+        # 1.4.158 (Philippe, 19/12 : « quand gros plan sur chanteur, on envoie la voix de la chanson ») : Muse fait chanter
+        # le chanteur sur la voix isolée de la chanson ; pas de lèvres refaites après
+        plan_muse(clip, i, params, sortie, lambda f, t="": av(0.1 + 0.85 * f, t or _("Plan {n} : vidéo", n=i + 1)), arret)
+        pl.update(fichier=sortie, video_brute=sortie, muse_chant=True)
+        pl.pop("levres", None)
+        av(1.0, _("Plan {n} prêt", n=i + 1))
+        enregistrer(clip)
+        return sortie
     GV.generer(params, clip["moteur"], consigne(clip, i), sortie, int(math.ceil(d)), clip.get("format", "16:9"),
                pl.get("image") if avec_images else None, lambda f: av(0.1 + 0.7 * f, _("Plan {n} : vidéo", n=i + 1)), arret)
     pl["fichier"] = sortie
@@ -659,6 +672,107 @@ def fabriquer_plan(clip, i, params, avec_images=True, progression=None, arret=la
     av(1.0, _("Plan {n} prêt", n=i + 1))
     enregistrer(clip)
     return pl["fichier"]
+
+
+MUSE_MAX_S = 30.0
+
+
+def chant_par_muse(clip, i, params):
+    """1.4.158 : le plan i peut-il chanter par Muse Video 2 ? Un plan « Chant », où l'on chante vraiment (30 % au moins),
+    30 s au plus, la voix isolée de la chanson et une clef fal.ai."""
+    pl = clip["plans"][i]
+    an = clip.get("analyse") or {}
+    if not (pl.get("chant") and params.get("clef_fal") and an.get("voix") and os.path.exists(an["voix"])):
+        return False
+    if pl["fin"] - pl["debut"] > MUSE_MAX_S:
+        return False
+    part = part_chantee(clip, pl["debut"], pl["fin"])
+    return part is None or part >= 0.3
+
+
+def nom_chanteur(clip, pl):
+    m = next((m for m in clip["groupe"] if m["role"] in CHANTEURS and m["role"] in (pl.get("qui") or [])
+              and (pl.get("voix") in (None, "", m["role"]) or pl.get("voix") not in CHANTEURS)), None)
+    return (m or {}).get("nom") or "the lead singer", m
+
+
+def plan_muse(clip, i, params, sortie, progression=None, arret=lambda: False):
+    """Le plan i par Muse Video 2 : la voix isolée de la chanson (ce passage) envoyée à mimer, les portraits du groupe en
+    référence, l'image de départ si elle existe ; on ne garde que les images (le son du clip reste la chanson)."""
+    from . import generateurs_video as GV, moteur
+    pl = clip["plans"][i]
+    d = pl["fin"] - pl["debut"]
+    dos = dossier(clip)
+    voix = _extrait(clip["analyse"]["voix"], pl["debut"], d, os.path.join(dos, f"plan{i + 1:02d}_voix_muse.wav"), video=False)
+    if d < 4.0:                                       # Muse : 4 s au moins ; la fin est tenue en silence, puis coupée
+        plein = os.path.join(dos, f"plan{i + 1:02d}_voix_muse_4s.wav")
+        moteur.lancer(["-y", "-v", "error", "-i", voix, "-af", "apad=whole_dur=4.05", "-t", "4.05", plein])
+        voix = plein
+    nom, _m = nom_chanteur(clip, pl)
+    refs = [(m.get("nom") or ROLES_EN.get(m["role"], m["role"]), [m["image"]]) for m in clip["groupe"]
+            if m["role"] in (pl.get("qui") or []) and m.get("image") and os.path.exists(m["image"])]
+    from . import registre_ia as REG
+    ident = REG.modele("video_reference_muse", params)
+    brut = sortie[:-4] + "_muse_brut.mp4"
+    GV.generer(params, ident, consigne(clip, i), brut, max(4, int(math.ceil(d))), clip.get("format", "16:9"),
+               pl.get("image") if pl.get("image") and os.path.exists(pl["image"]) else None, progression, arret,
+               references=refs, voix=[(nom, voix, "chanter")])
+    moteur.lancer(["-y", "-v", "error", "-i", brut, "-t", f"{d:.3f}", "-an", "-c:v", "libx264", "-preset", "veryfast",
+                   "-crf", "18", "-pix_fmt", "yuv420p", sortie])
+    return sortie
+
+
+def prix_muse(clip, i, params):
+    from . import generateurs_video as GV, registre_ia as REG
+    pl = clip["plans"][i]
+    return GV.prix(GV.modele(REG.modele("video_reference_muse", params), params), max(4, int(math.ceil(pl["fin"] - pl["debut"]))))
+
+
+def comparer_muse(clip, i, params, progression=None, arret=lambda: False):
+    """1.4.158 : le plan i fait chanter par Muse (voix de la chanson mimée), à côté de la version actuelle (lèvres refaites
+    après), avec la chanson : à gauche l'actuelle, à droite Muse. Le plan ne change pas : `garder_muse` le fait."""
+    from . import moteur
+    pl = clip["plans"][i]
+    actuel = pl.get("levres") if pl.get("levres") and os.path.exists(pl["levres"]) else pl.get("fichier")
+    if not (actuel and os.path.exists(actuel)):
+        raise ValueError(_("La vidéo de ce plan n'est plus là : fabriquez-le d'abord."))
+    if not chant_par_muse(clip, i, params):
+        raise ValueError(_("Muse fait chanter un plan « Chant » de 30 s au plus où l'on chante, avec la voix séparée de la "
+                           "chanson et une clef fal.ai."))
+    av = lambda f, t="": progression and progression(f, t)
+    dos = dossier(clip)
+    muse = os.path.join(dos, f"plan{i + 1:02d}_essai_muse_{int(time.time())}.mp4")
+    av(0.02, _("Plan {n} : Muse chante sur la voix de la chanson…", n=i + 1))
+    plan_muse(clip, i, params, muse, lambda f, t="": av(0.02 + 0.88 * f, t), arret)
+    av(0.92, _("Côte à côte : l'actuel à gauche, Muse à droite"))
+    d = pl["fin"] - pl["debut"]
+    cote = os.path.join(dos, f"plan{i + 1:02d}_comparaison_muse_{int(time.time())}.mp4")
+    chanson = clip.get("chemin") if clip.get("chemin") and os.path.exists(clip["chemin"]) else clip["analyse"]["voix"]
+    moteur.lancer(["-y", "-v", "error", "-t", f"{d:.3f}", "-i", actuel, "-t", f"{d:.3f}", "-i", muse,
+                   "-ss", f"{pl['debut']:.3f}", "-t", f"{d:.3f}", "-i", chanson,
+                   "-filter_complex", "[0:v]fps=24,scale=-2:540,setsar=1[a];[1:v]fps=24,scale=-2:540,setsar=1[b];"
+                                      "[a][b]hstack=inputs=2:shortest=1[v]",
+                   "-map", "[v]", "-map", "2:a:0", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+                   "-c:a", "aac", "-b:a", "192k", "-shortest", cote])
+    pl["essai_muse"] = {"fichier": muse, "comparaison": cote}
+    enregistrer(clip)
+    av(1.0, _("Comparaison prête"))
+    return muse, cote
+
+
+def garder_muse(clip, i):
+    """La version Muse devient le plan ; l'actuelle reste dans les prises des lèvres."""
+    pl = clip["plans"][i]
+    f = (pl.get("essai_muse") or {}).get("fichier")
+    if not (f and os.path.exists(f)):
+        raise ValueError(_("Cette version n'est plus là."))
+    actuel = pl.get("levres") if pl.get("levres") and os.path.exists(pl["levres"]) else pl.get("fichier")
+    pl["prises_levres"] = [x for x in (pl.get("prises_levres") or []) if os.path.exists(x)] + \
+        ([actuel] if actuel and os.path.exists(actuel) and actuel != f else [])
+    pl.pop("levres", None)
+    pl.update(fichier=f, video_brute=f, muse_chant=True)
+    enregistrer(clip)
+    return f
 
 
 def moteur_levres(clip):
@@ -838,6 +952,8 @@ def prix_plan(clip, i, params):
     m = GV.modele(clip.get("moteur") or "", params)
     d = int(math.ceil(p["fin"] - p["debut"]))
     v = GV.prix(m, d) if m else 0.0
+    if (m or {}).get("muse") and chant_par_muse(clip, i, params):       # 1.4.158 : Muse chante, pas de lèvres après
+        return round(prix_muse(clip, i, params), 2)
     if p.get("chant") and ou_levres(params, p) == "cloud":
         v += LV.prix(moteur_levres(clip), d)
     return round(v, 2)

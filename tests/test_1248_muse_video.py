@@ -120,7 +120,7 @@ class Muse(unittest.TestCase):
         self.assertTrue(PAP.par_muse(seq, {"clef_fal": "f"}))
 
     def test_parole_et_comparaison(self):
-        seq = {"titre": "t", "plans": [Q.plan("x", ["Hôtesse"], duree=6)], "personnages": [], "dossier": self.d}
+        seq = {"titre": "t", "plans": [Q.plan("x", ["Hôtesse"], duree=6)], "personnages": [Q.personnage("Hôtesse")], "dossier": self.d}
         seq["plans"][0]["dit"] = {"texte": 'Bienvenue "à bord"', "qui": "Hôtesse", "voix": {"chemin": self.voix}}
         texte, voix = Q.parole_muse(seq, seq["plans"][0], "Shot.")
         self.assertIn("Bienvenue 'à bord'", texte)
