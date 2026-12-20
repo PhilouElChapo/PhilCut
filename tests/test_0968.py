@@ -62,8 +62,7 @@ class TestNonBloquantes(unittest.TestCase):
         self.assertTrue(any(l["tache"] is t for l in activite.centre().lignes))
         ev.set()
         attendre(lambda: not t.isRunning())
-        attendre(lambda: not d.b_reduire.isVisibleTo(d), 2)
-        self.assertFalse(d.b_reduire.isVisibleTo(d))
+        self.assertTrue(d.b_reduire.isVisibleTo(d))                    # 1.4.167 : « Réduire » toujours là (plus de clignotement)
 
     def test_autres_fenetres(self):
         from app import activite
