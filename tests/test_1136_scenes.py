@@ -218,7 +218,10 @@ class TestFenetre(unittest.TestCase):
             fiches = [p.get("planche") for p in dl.seq["personnages"]]
             dl._test_redecouper = True
             dl.aller(D.P_IDEE)
-            dl.suivant()
+            from unittest import mock as _mock
+            from app import sequence_ia as _Q
+            with _mock.patch.object(_Q, "moteur_muse", lambda *a, **k: False):    # 1.4.165 : jamais proposé avec Muse
+                dl.suivant()
             self.assertTrue(attendre(lambda: not dl._en_calcul() and dl.seq.get("mode") == "scenes"))
             self.assertEqual(dl.pages.currentIndex(), D.P_PLANS)
             self.assertIn("Redécoupe toute l'histoire en plans de montage", demandes[-1])

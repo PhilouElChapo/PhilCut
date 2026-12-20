@@ -4,7 +4,16 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.164 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.165 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.165 (la suite du plan avec Muse, sans question en trop)
+- Nouveau moteur « Muse Video 2 Suite » : la suite exacte du plan. Il demarre sur la derniere image du plan d'avant (ou sur l'image de depart, tenue 4 s puis prolongee) et garde les personnes de leurs fiches. 4 s d'amorce facturees en plus (environ 0,32 $ par plan). Un plan ou quelqu'un parle avec notre voix passe par « Muse Reference » (les levres calees sur notre son ne marchent pas en prolongation).
+- « Muse Video 2 Reference » : l'image de depart est imposee dans la consigne (« la video commence exactement par @Image1 »). La question « plan d'ouverture » de la 1.4.164 est retiree.
+- La question « decoupee avec une ancienne methode » ne se pose plus avec Muse, et une seule fois par creation avec les autres moteurs ; elle dit que « Non » garde votre decoupe.
+- Clip musical : consigne Muse allegee ; le calage des levres sur la voix de la chanson est inchange.
+- Consigne d'un plan : nouveau bouton « Detailler par l'IA, seconde par seconde » (environ 0,01 $). L'IA qui vous assiste reecrit la consigne en detail d'apres le plan, les fiches et l'image de depart, pour que le moteur video n'invente rien ; vous la relisez avant de la garder (d'apres le guide RFIA « film realiste »).
+- Grok et les autres moteurs : rien ne change (consigne de Grok verifiee identique a celle d'avant Muse).
+
 
 ### 1.4.164 (Muse simplement, d'apres les essais du 20/12)
 - Consigne de Muse : courte et dans votre langue, comme votre essai sur le site de Muse : ce qui se passe tel que vous l'avez ecrit, avec les noms des fiches ; plus de minutage, de regles de camera ni de « Character A ». Muse monte lui-meme la scene (plusieurs plans si l'action le demande).

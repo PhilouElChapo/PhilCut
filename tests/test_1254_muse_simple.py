@@ -46,7 +46,7 @@ class MuseSimple(unittest.TestCase):
         self.assertIn("@Image2 est Hôtesse.", t)
         self.assertIn("@Image3 est Pilote Maxime.", t)
         self.assertIn("Hôtesse, Pilote Maxime gardent exactement le visage", t)
-        self.assertIn("@Image1 est l'image de départ", t)
+        self.assertIn("La vidéo commence EXACTEMENT par @Image1", t)
 
     def test_ouverture_depuis_la_photo(self):
         seq = self._seq()
@@ -85,6 +85,69 @@ class MuseSimple(unittest.TestCase):
         compose.assert_not_called()                                         # pas d'image composée pour Muse avec fiches
         arrivee.assert_not_called()
 
+    def test_suite_exacte(self):
+        """1.4.165 : « Muse Suite » : l'image de départ tenue 4 s puis prolongée ; ensuite la fin du plan d'avant."""
+        seq = self._seq()
+        seq["moteur"] = "muse-2-suite"
+        photo = seq["plans"][0]["image"]
+        m = GV.modele("muse-2-suite")
+        self.assertAlmostEqual(GV.prix(m, 12), 0.08 * 12 + 0.32)
+        video = os.path.join(self.d, "v.mp4")
+        moteur.lancer(["-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=320x180:d=6:r=24", "-pix_fmt", "yuv420p", video])
+        vus = []
+
+        def attendre(cle, modele, corps, sortie, *a, **k):
+            vus.append((modele, corps))
+            shutil.copy(video, sortie)
+            return sortie
+        durees = []
+        vrai = GV.video_pour_muse
+
+        def pour_muse(v, sortie, format_=None, garder_fin=30.0):
+            r = vrai(v, sortie, format_, garder_fin)
+            durees.append((os.path.basename(v), garder_fin, (moteur.sonder(r[0]) or {}).get("duree")))
+            return r
+        with mock.patch.object(GV, "attendre_fal", attendre), mock.patch.object(GV, "televerser", lambda c, ch: "url:" + os.path.basename(ch)), \
+                mock.patch.object(GV, "video_pour_muse", pour_muse), mock.patch.object(Q, "image_depart") as compose, \
+                mock.patch.object(Q, "depart_enchaine", lambda s, i: photo if i else None):
+            f0 = Q.fabriquer_plan(seq, 0, dict(self.params, clef_gemini="g"), "muse-2-suite")
+            seq["plans"][0]["fichier"] = f0
+            Q.fabriquer_plan(seq, 1, dict(self.params, clef_gemini="g"), "muse-2-suite")
+        self.assertEqual([x[0] for x in vus], ["meta/muse-video-2/continue-video"] * 2)
+        corps = vus[0][1]
+        self.assertTrue(corps["prompt"].startswith("Only what happens next, continuing @Video1 seamlessly from its last frame."))
+        self.assertIn("@Image2 est Hôtesse.", corps["prompt"])
+        self.assertNotIn("commence EXACTEMENT", corps["prompt"])            # le départ est dans la vidéo, pas dans le texte
+        self.assertEqual(len(corps["reference_image_urls"]), 3)
+        self.assertGreaterEqual(durees[0][2], 4.0)                           # l'image tenue 4 s
+        self.assertEqual((durees[1][0], durees[1][1]), (os.path.basename(f0), 4.0))    # puis la fin du plan d'avant
+        self.assertLessEqual(durees[1][2], 4.2)
+        compose.assert_not_called()
+
+    def test_consigne_detaillee_par_l_ia(self):
+        """1.4.165 : l'IA écrit la consigne détaillée, avec les noms que le moteur connaît ; l'image de départ est jointe."""
+        import json
+        from app import assistant_creation as A
+        seq = self._seq()
+        vus = []
+
+        def dem(params, consigne, texte, images=(), niveau="claude", max_jetons=3000):
+            vus.append((consigne, json.loads(texte), list(images)))
+            return {"consigne": "Realistic film scene, widescreen. 0-4s: Femme brune walks to the plane. 4-12s: Hôtesse greets her."}
+        with mock.patch.object(A, "demander", dem):
+            t = A.consigne_detaillee(self.params, seq, 0, "muse-2-ref")
+            self.assertIn("0-4s", t)
+            etat = vus[0][1]
+            self.assertEqual([p["nom_a_employer"] for p in etat["personnes"]], ["Femme brune", "Hôtesse", "Pilote Maxime"])
+            self.assertEqual([p["sur_l_image_de_depart"] for p in etat["personnes"]], [True, False, False])
+            self.assertEqual(vus[0][2], [seq["plans"][0]["image"]])
+            self.assertIn("n'invente rien", vus[0][0])
+            A.consigne_detaillee(self.params, seq, 0, "grok-15-ref")
+            self.assertEqual(vus[1][1]["personnes"][1]["nom_a_employer"], "Character B")
+        with mock.patch.object(A, "demander", lambda *a, **k: {"consigne": ""}):
+            with self.assertRaises(A.ErreurAssistant):
+                A.consigne_detaillee(self.params, seq, 0, "muse-2-ref")
+
     def test_photo_en_reference(self):
         seq = self._seq()
         photo = seq["plans"][0]["image"]
@@ -108,14 +171,22 @@ class MuseSimple(unittest.TestCase):
         dl.moteur.blockSignals(True)
         dl.moteur.setCurrentIndex(k)
         dl.moteur.blockSignals(False)
-        with mock.patch.object(Q, "enregistrer", lambda s: None):
-            dl._test_ouverture = "ouverture"
-            self.assertTrue(dl._ouverture_photo())                          # la liste a changé : on relit avant de payer
-            self.assertEqual(len(dl.seq["plans"]), 3)
-            self.assertTrue(dl.seq["plans"][0].get("ouverture"))
-            self.assertFalse(dl._ouverture_photo())                         # pas de seconde question
-        self.assertFalse(dl._sans_depart_exact(0))                          # l'ouverture part vraiment de la photo
-        self.assertTrue(dl._sans_depart_exact(1))
+        # 1.4.165 : plus de question ; Muse avec fiches : l'image de départ est imposée dans la consigne ; « Suite » : exacte
+        self.assertFalse(hasattr(dl, "_ouverture_photo"))
+        self.assertTrue(dl._sans_depart_exact(0))
+        k2 = dl.moteur.findData("muse-2-suite")
+        self.assertGreaterEqual(k2, 0)
+        dl.moteur.blockSignals(True)
+        dl.moteur.setCurrentIndex(k2)
+        self.assertFalse(dl._sans_depart_exact(0))
+        # la question du redécoupage : jamais avec Muse, et une seule fois par création
+        dl.seq["montage"] = False
+        self.assertFalse(dl._gestes())
+        dl.moteur.setCurrentIndex(dl.moteur.findData("grok-15-ref"))
+        self.assertTrue(dl._gestes())
+        dl.seq["decoupe_gardee"] = True
+        self.assertFalse(dl._gestes())
+        dl.moteur.blockSignals(False)
         # fiches au format 3 cases : le lien pour les remettre
         p = dl.seq["personnages"][0]
         p["planche_format"] = "muse"

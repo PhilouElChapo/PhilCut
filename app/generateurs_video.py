@@ -105,6 +105,16 @@ MODELES = [
      "formats": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], "max_prompt": 6000, "niveau": "complexe",
      "note": _("nouveau : plusieurs personnes fidèles à leur fiche (20 images), le lieu, l'objet et la voix de la fiche dans un "
                "seul plan jusqu'à 30 s, son compris ; 720p ; pas encore essayé avec une vraie clef")},
+    # 1.4.165 (Philippe, 20/12 : « la fabrique devait créer la suite du plan, et on n'a pas l'image de départ ») : la
+    # prolongation de Muse (continue-video) part EXACTEMENT de la dernière image d'une vidéo et accepte les fiches (doc fal
+    # lue le 20/12 : vidéo de 4 s au moins, facturée 0,08 $/s en plus des secondes fabriquées)
+    {"id": "muse-2-suite", "fournisseur": "fal", "nom": "Muse Video 2 Suite : part exactement de la dernière image, avec les fiches (fal)",
+     "modele": "meta/muse-video-2/continue-video", "references": True, "ref_images": True, "muse": True, "suite": True,
+     "max_images": 20, "max_voix": 5, "duree_entiere": True, "resolution": "720p", "prix_s": 0.08, "prix_plus": 0.32,
+     "durees": list(range(4, 31)), "formats": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], "max_prompt": 6000,
+     "niveau": "complexe",
+     "note": _("la suite exacte du plan : démarre sur la dernière image (ou l'image de départ), garde les personnes de leurs "
+               "fiches ; 4 s d'amorce facturées en plus (environ 0,32 $ par plan) ; pas encore essayé avec une vraie clef")},
     {"id": "muse-2", "fournisseur": "fal", "nom": "Muse Video 2 (fal)", "modele": "meta/muse-video-2/text-to-video",
      "modele_image": "meta/muse-video-2/image-to-video", "param_image": "image_url", "muse": True, "duree_entiere": True,
      "resolution": "720p", "prix_s": 0.08, "durees": list(range(4, 31)), "max_prompt": 6000, "niveau": "complexe",
@@ -219,7 +229,7 @@ def prix(m, duree, son=False, images=0):
     elif m.get("durees"):
         duree = min((d for d in m["durees"] if d >= duree), default=max(m["durees"]))
     return round(float((m.get("prix_s_son") if son else None) or m.get("prix_s", 0.2)) * duree
-                 + float(m.get("prix_image") or 0) * int(images or 0), 2)
+                 + float(m.get("prix_image") or 0) * int(images or 0) + float(m.get("prix_plus") or 0), 2)
 
 
 def duree_reelle(m, duree):
@@ -528,8 +538,9 @@ def texte_muse(consigne, images, depart=False, voix=(), m=None):
     if depart:
         # 1.4.164 (essai de Philippe, 20/12) : avec des fiches, Muse ne part pas exactement d'une image ; elle sert à
         # reconnaître le lieu et les personnes, et la scène commence dans ce décor
-        qui.append("@Image1 est l'image de départ : le même lieu, les mêmes personnes et les mêmes tenues ; la scène "
-                   "commence là")
+        # 1.4.165 (Philippe, 20/12 : « son défaut, l'image de départ : à imposer dans le prompt, c'est tout »)
+        qui.append("La vidéo commence EXACTEMENT par @Image1 : la toute première image de la vidéo est @Image1, même "
+                   "cadrage, mêmes personnes, mêmes tenues, même lieu ; puis l'action se déroule à partir d'elle")
         k = 2
     for n, (nom, role) in enumerate(images):
         if role == "etape":
@@ -640,6 +651,35 @@ def video_pour_muse(video, sortie, format_=None, garder_fin=30.0):
     return sortie, round(envoi + tenir, 2)
 
 
+AMORCE_MUSE = 4.0          # continue-video : 4 s de vidéo au moins ; on n'en envoie pas plus (elles sont facturées)
+
+
+def suite_muse(params, consigne, sortie, duree, format_="16:9", image=None, video=None, references=None, voix=None,
+               progression=None, arret=lambda: False):
+    """1.4.165 : la suite exacte par Muse, avec les fiches. `video` : la vidéo d'avant (ses 4 dernières secondes partent) ;
+    sinon `image` : l'image de départ, tenue immobile 4 s (fabriqué sur ce poste, gratuit), que Muse prolonge. La vidéo
+    rendue commence sur la dernière image envoyée. Renvoie le chemin."""
+    from . import moteur
+    source, tmp = (video if video and os.path.exists(video) else None), None
+    if source is None:
+        if not (image and os.path.exists(image)):
+            raise ErreurGenerateur(_("Il faut une image de départ ou la vidéo d'avant pour faire la suite."))
+        tmp = os.path.join(os.path.dirname(os.path.abspath(sortie)), ".amorce_" + os.path.basename(sortie))
+        moteur.lancer(["-y", "-v", "error", "-loop", "1", "-i", image, "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
+                       "-t", "1", "-r", "24", "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264", "-pix_fmt",
+                       "yuv420p", "-c:a", "aac", "-shortest", tmp])
+        source = tmp
+    try:
+        return prolonger_muse(params, source, consigne, duree, sortie, progression, arret, references, voix, format_,
+                              garder_fin=AMORCE_MUSE)[0]
+    finally:
+        if tmp:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+
+
 def prix_muse_prolonger(duree_source, duree):
     """Prolonger chez Muse : les secondes envoyées (30 au plus) et les secondes fabriquées."""
     return round(PRIX_MUSE_S * (max(4.0, min(30.0, float(duree_source or 0))) + max(4, min(30, int(duree)))), 2)
@@ -678,7 +718,7 @@ def prix_muse_retouche(duree):
 
 
 def prolonger_muse(params, video, consigne, duree, sortie, progression=None, arret=lambda: False, references=None, voix=None,
-                   format_=None):
+                   format_=None, garder_fin=30.0):
     """La suite de la vidéo (4 à 30 s) par Muse Video 2, à partir de sa dernière image, avec les fiches et les voix au
     besoin ; fal ne rend que la suite. Rend (suite, durée de l'originale)."""
     from . import moteur
@@ -687,7 +727,7 @@ def prolonger_muse(params, video, consigne, duree, sortie, progression=None, arr
         raise ErreurGenerateur(_("Il faut une clef fal.ai : Edition › Préférences › IA."))
     d0 = float((moteur.sonder(video) or {}).get("duree") or 0)
     src, _envoi = video_pour_muse(video, os.path.join(os.path.dirname(os.path.abspath(sortie)), ".muse_" + os.path.basename(sortie)),
-                                  format_)
+                                  format_, garder_fin)
     m = dict(modele("muse-2-ref", params) or {"max_images": 20, "max_voix": 5, "durees": list(range(4, 31))})
     corps = corps_muse(cle, m, consigne, duree, format_ or "16:9", None, references, voix)
     corps.pop("aspect_ratio", None)                  # la forme de la vidéo envoyée est gardée

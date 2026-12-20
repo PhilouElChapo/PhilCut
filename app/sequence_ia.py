@@ -1686,6 +1686,20 @@ def fabriquer_plan(seq, i, params, moteur_video, progression=None, arret=lambda:
             if voix_:
                 plus["voix"] = voix_
                 mime = next((v[1] for v in voix_ if len(v) > 2), None)
+        suite = bool((GV.modele(moteur_video, params) or {}).get("suite"))
+        if suite and (mime or image is None):
+            # la copie exacte de notre son (lèvres) ne marche pas en prolongation (guide Meta) ; sans image, rien à suivre :
+            # ce plan passe par Muse avec fiches, l'image de départ imposée dans la consigne
+            suite, moteur_video = False, "muse-2-ref"
+        if suite:
+            # 1.4.165 : la suite exacte : les 4 dernières secondes du plan d'avant (ou l'image de départ tenue), puis Muse
+            # continue à partir de la dernière image, avec les fiches
+            avant = seq["plans"][i - 1].get("fichier") if i > 0 and not pl.get("image") else None
+            texte = GV.positiver(texte)
+            GV.noter_envoi(moteur_video, texte, int(pl.get("duree") or DUREE_PLAN), image, refs, None, plus.get("voix"))
+            GV.suite_muse(params, texte, sortie, int(pl.get("duree") or DUREE_PLAN), seq.get("format", "16:9"), image,
+                          avant if avant and os.path.exists(avant) else None, refs, plus.get("voix"), progression, arret)
+            return sortie
         GV.generer(params, moteur_video, texte, sortie, int(pl.get("duree") or DUREE_PLAN), seq.get("format", "16:9"), image,
                    progression, arret, son=seq.get("voix") == "moteur" or son_grok,
                    references=refs, image_fin=fin, **plus)

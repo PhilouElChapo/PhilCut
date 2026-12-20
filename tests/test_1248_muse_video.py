@@ -46,7 +46,7 @@ class Muse(unittest.TestCase):
         self.assertEqual(len(corps["reference_image_urls"]), 20)            # 1 départ + 19 références
         self.assertEqual(corps["duration"], 12)
         self.assertEqual(corps["aspect_ratio"], "9:16")
-        self.assertTrue(corps["prompt"].startswith("@Image1 est l'image de départ"))
+        self.assertTrue(corps["prompt"].startswith("La vidéo commence EXACTEMENT par @Image1"))
         self.assertIn("@Image2 est Maxime.", corps["prompt"])                 # 1.4.164 : les images nommées
         self.assertIn("Hôtesse speaks with the voice of @Audio1", corps["prompt"])
         self.assertIn("They walk to the plane.", corps["prompt"])

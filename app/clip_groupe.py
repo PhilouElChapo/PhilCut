@@ -566,8 +566,9 @@ def consigne_muse(clip, i, traduire=True):
     else:
         lignes.append("The musicians play, seen from the side or in silhouette, hands and instruments in soft backlight and "
                       "haze. No singing, no speech.")
-    lignes.append("Fictional musicians; instruments, clothes and walls with plain surfaces. The same faces and outfits as the "
-                  "reference images in every second.")
+    # 1.4.165 (Philippe, 20/12 : « tu laisses ce que tu avais fait mais tu simplifies ») : la fidélité aux images est déjà
+    # dite avec les images nommées ; il reste la règle des musiciens inventés
+    lignes.append("Fictional musicians.")
     return "\n".join(lignes)
 
 

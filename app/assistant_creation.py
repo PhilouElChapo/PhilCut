@@ -816,6 +816,62 @@ def etat(seq):
                        "visibles_fixes": bool(pl.get("visibles_fixes"))} for pl in seq["plans"]]}
 
 
+CONSIGNE_DETAILLEE = (
+    "Tu écris la consigne (prompt) d'un plan vidéo pour le modèle « {moteur} ». But : que le modèle vidéo n'invente rien. "
+    "D'après l'action écrite par l'utilisateur, les descriptions des personnes, le lieu et l'image de départ (si elle est "
+    "jointe), écris EN ANGLAIS une consigne détaillée, dans cet ordre : 1) une phrase de cadre : film réaliste, format ; "
+    "2) qui est qui : chaque personne avec EXACTEMENT le nom donné dans « nom_a_employer » (ne le traduis pas, ne le change "
+    "pas), où elle se trouve au début (gauche, droite, premier plan, fond ; ou hors champ si elle n'est pas sur l'image de "
+    "départ) et sa tenue en quelques mots ; 3) le déroulé seconde par seconde sur toute la durée (« 0-3s: … »), dans l'ordre "
+    "de l'action, sans rien ajouter qui n'y est pas : aucun personnage, objet ni événement nouveau ; précise les gestes, les "
+    "regards, les déplacements et les entrées dans le champ ; 4) la caméra (celle donnée, sinon fixe, à hauteur d'yeux) ; "
+    "5) le décor et la lumière, tels que sur l'image de départ ; 6) le son. Tout est dit à l'affirmative : décris ce qu'on "
+    "voit, pas ce qu'on ne veut pas (seuls « no speech » et « no music » sont permis). Une réplique donnée est recopiée mot "
+    "pour mot, entre guillemets, dans sa langue. N'écris aucun @Image, @Video ni @Audio : le logiciel les ajoute. Longueur : "
+    "ce qu'il faut, 2500 caractères au plus. Réponds seulement en JSON : {{\"consigne\": \"…\"}}")
+
+
+def consigne_detaillee(params, seq, i, moteur_video, niveau="claude"):
+    """1.4.165 (Philippe, 20/12, guide RFIA « film réaliste » : « ne pas laisser l'IA trop inventer ; Claude doit reprendre et
+    améliorer les prompts, même hyper longs ») : la consigne du plan i écrite en détail par l'IA, seconde par seconde, avec
+    les noms que le moteur connaît (ceux des fiches pour Muse, « Character A » pour les autres). L'utilisateur la relit
+    avant qu'elle soit gardée. Renvoie le texte."""
+    import json
+    from . import generateurs_video as GV
+    pl = seq["plans"][i]
+    muse = Q.moteur_muse(seq, params, moteur_video)
+    noms = {p["nom"].lower(): (p["nom"] if muse else f"Character {chr(65 + k)}") for k, p in enumerate(seq["personnages"])}
+    absents = {n.lower() for n in pl.get("entrent") or []}
+    image = pl.get("image") or Q.depart_prevu(seq, i) or pl.get("photo_ref")
+    image = image if image and os.path.exists(image) else None
+    li = Q.lieu_du_plan(seq, pl)
+    dit = pl.get("dit") or {}
+    etat_ = {
+        "duree_s": int(pl.get("duree") or Q.DUREE_PLAN), "format": seq.get("format", "16:9"),
+        "action": pl.get("action", ""), "precision": pl.get("precision", ""), "camera": pl.get("camera", ""),
+        "lieu": (li.get("description") or li["nom"]) if li else "",
+        "personnes": [{"nom_dans_l_action": p["nom"], "nom_a_employer": noms[p["nom"].lower()],
+                       "genre": p.get("genre", "personne"), "description": p.get("description", ""),
+                       "sur_l_image_de_depart": bool(image) and p["nom"].lower() not in absents}
+                      for p in seq["personnages"] if p["nom"].lower() in {n.lower() for n in Q.visibles(seq, pl)}],
+        "replique": ({"qui": noms.get((dit.get("qui") or "").lower(), dit.get("qui") or ""), "texte": dit["texte"]}
+                     if dit.get("texte") else None),
+        "son": "les voix et l'ambiance du lieu" if dit.get("texte") else "no speech, seulement l'ambiance du lieu",
+        "a_garder_dans_tout_le_film": Q.continuite(seq) or "",
+        "image_de_depart": "jointe : la vidéo commence par elle" if image else "aucune",
+    }
+    nom = (GV.modele(moteur_video, params) or {}).get("nom", moteur_video or "") if moteur_video not in ("locale", "flow") else ""
+    d = demander(params, CONSIGNE_DETAILLEE.format(moteur=nom or "vidéo"), json.dumps(etat_, ensure_ascii=False),
+                 [image] if image else [], niveau, max_jetons=2500)
+    if isinstance(d, str):
+        from . import ia
+        d = ia.lire_json(d)
+    texte = str((d or {}).get("consigne") or "").strip() if isinstance(d, dict) else ""
+    if len(texte) < 40:
+        raise ErreurAssistant(_("L'IA n'a pas rendu de consigne détaillée : réessayez, ou gardez celle de PhilCut."))
+    return texte
+
+
 def modifier(params, seq, demande, niveau="claude", image=None):
     """« Le chauffeur plus âgé, et un plan de plus où elles saluent » : l'IA rend l'état corrigé ; renvoie (séquence, message)."""
     import json

@@ -300,9 +300,10 @@ class DialogueConsigne(QDialog):
     """1.4.33 (Philippe, 02/12 : lire la consigne avant de payer) : ce qui sera envoyé au moteur vidéo pour ce plan, dans la
     langue de l'utilisateur et en anglais ; il peut la corriger, ou revenir à celle de PhilCut."""
 
-    def __init__(self, parent, seq, i, params):
+    def __init__(self, parent, seq, i, params, propose=None):
         super().__init__(parent)
         from .consigne_bilingue import ConsigneBilingue
+        self.detailler = False
         self.setWindowTitle(_("Consigne du plan {n} : ce qui sera envoyé au moteur", n=i + 1))
         self.resize(820, 420)
         pl = seq["plans"][i]
@@ -312,12 +313,22 @@ class DialogueConsigne(QDialog):
                            "Lisez-la avant de payer. Si vous la corrigez, votre correction est gardée pour ce plan ; elle est "
                            "oubliée si vous changez ensuite le texte du plan.")))
         self.c = ConsigneBilingue(120)
-        self.c.setPlainText(pl.get("consigne") or self.auto)
+        self.c.setPlainText(propose or pl.get("consigne") or self.auto)
         v.addWidget(self.c)
+        if propose:
+            v.addWidget(aide(_("Consigne détaillée par l'IA : relisez le déroulé seconde par seconde et corrigez ce qui ne va "
+                               "pas. Elle n'est gardée que si vous cliquez « Garder cette consigne ».")))
         h = QHBoxLayout()
         b = QPushButton(_("Revenir à la consigne de PhilCut"))
         b.clicked.connect(lambda: self.c.setPlainText(self.auto))
         h.addWidget(b)
+        # 1.4.165 (Philippe, 20/12 : « Claude doit reprendre et améliorer les prompts, même hyper longs ; ne pas laisser l'IA
+        # trop inventer ») : l'IA écrit la consigne en détail, seconde par seconde ; vous la relisez avant de la garder
+        bd = QPushButton(_("✨ Détailler par l'IA, seconde par seconde (environ 0,01 $)"))
+        bd.setToolTip(_("L'IA qui vous assiste réécrit la consigne en détail d'après le plan, les fiches et l'image de départ, "
+                        "pour que le moteur vidéo n'invente rien. Vous la relisez avant de la garder."))
+        bd.clicked.connect(self._detailler)
+        h.addWidget(bd)
         h.addStretch(1)
         ba = QPushButton(_("Annuler"))
         ba.clicked.connect(self.reject)
@@ -327,6 +338,10 @@ class DialogueConsigne(QDialog):
         bo.clicked.connect(self.accept)
         h.addWidget(bo)
         v.addLayout(h)
+
+    def _detailler(self):
+        self.detailler = True
+        self.reject()
 
     def texte(self):
         """La consigne corrigée, ou "" si c'est celle de PhilCut (elle sera alors toujours rédigée d'après le plan)."""
@@ -2195,7 +2210,7 @@ class DialogueAssistant(QDialog):
         self.b_consigne = QPushButton(_("Consigne…"))
         self.b_consigne.setToolTip(_("Ce qui sera envoyé au moteur vidéo pour ce plan, dans votre langue et en anglais ; à lire, "
                                      "et à corriger si besoin, avant de payer"))
-        self.b_consigne.clicked.connect(self.voir_consigne)
+        self.b_consigne.clicked.connect(lambda: self.voir_consigne())
         hb.addWidget(self.b_consigne)
         self.b_refs = QPushButton(_("Images jointes…"))
         self.b_refs.setToolTip(_("Ce que le moteur vidéo reçoit en plus de l'image de départ pour ne rien changer : gros plans, "
@@ -2816,15 +2831,20 @@ class DialogueAssistant(QDialog):
                 self.analyser_musique()
             else:
                 self.genre = "video"
-                if self.seq.get("plans") and self._gestes() and self._cloud() and (
-                        getattr(self, "_test_redecouper", None) or (getattr(self, "_test_oui", None) is None and QMessageBox.question(
-                            self, _("Découpage en plans de montage"),
-                            _("Cette création ({n} plans) est découpée avec une ancienne méthode. La redécouper en plans de "
-                              "montage, comme au cinéma : 5 à 8 s, au plus deux visages de face, et des plans de coupe sans visage "
-                              "qui cachent les raccords ? Les personnages, leurs fiches et les lieux sont gardés ; les images et "
-                              "vidéos des anciens plans ne servent plus (environ 0,01 $).", n=len(self.seq["plans"]))) == QMessageBox.Yes)):
-                    self.redecouper()                 # 1.3.5
-                    return
+                if self.seq.get("plans") and self._gestes() and self._cloud():
+                    oui = getattr(self, "_test_redecouper", None) or (getattr(self, "_test_oui", None) is None and QMessageBox.question(
+                        self, _("Découpage en plans de montage"),
+                        _("Cette création a {n} plan(s) longs ou sans plan de coupe. Votre découpe est bonne telle quelle : "
+                          "« Non » la garde (conseillé si elle vous convient). « Oui » la fait redécouper par l'IA en plans de "
+                          "montage de 5 à 8 s (au plus deux visages de face, plans de coupe sans visage) : les personnages, "
+                          "leurs fiches et les lieux sont gardés, mais les images et vidéos des plans actuels ne servent plus "
+                          "(environ 0,01 $).", n=len(self.seq["plans"])), QMessageBox.Yes | QMessageBox.No,
+                        QMessageBox.No) == QMessageBox.Yes)
+                    if oui or getattr(self, "_test_oui", None) is None:
+                        self.seq["decoupe_gardee"] = True      # la question n'est pas reposée
+                    if oui:
+                        self.redecouper()                 # 1.3.5
+                        return
                 if self.seq.get("plans") and self.seq.get("histoire") == self.c_histoire.texte() and \
                         getattr(self, "_lue_avec", None) == (self._suite(), self._niveau(), self._raccord()):
                     self.aller(P_QUI)              # 0.9.86 : rien n'a changé : on retrouve tout tel quel
@@ -2985,6 +3005,12 @@ class DialogueAssistant(QDialog):
         # 1.3.11 : toute création qui n'est pas encore en plans de montage (deux visages au plus, plans de coupe).
         # 1.4.3 (Philippe, 29/11) : une correction faite avec une version récente marquait « montage » des scènes anciennes
         # (10 à 15 s, sans « De face » ni plan de coupe) : on regarde aussi les plans eux-mêmes.
+        # 1.4.165 (Philippe, 20/12 : « une question ancienne méthode, nouvelle méthode, c'est quoi ? cette découpe n'était
+        # pas fausse ») : la question n'est posée qu'une fois par création, et jamais avec Muse (plans longs voulus)
+        combo = getattr(self, "moteur", None)
+        if self.seq.get("decoupe_gardee") or Q.moteur_muse(self.seq, getattr(self, "params", None),
+                                                          (combo.currentData() if combo is not None else None) or None):
+            return False
         if not self.seq.get("montage"):
             return True
         plans = self.seq.get("plans") or []
@@ -4450,18 +4476,41 @@ class DialogueAssistant(QDialog):
         self._lancer(lambda t: (PAP.faire_parler(seq, i, params, ou, t.avancer, t.arret_demande), seq)[1],
                      _("Plan {n} : la voix et les lèvres", n=i + 1), fin)
 
-    def voir_consigne(self):
+    def detailler_consigne(self, i):
+        """1.4.165 : l'IA écrit la consigne détaillée du plan i (seconde par seconde) ; elle revient dans la fenêtre de la
+        consigne, à relire avant de la garder."""
+        if self._en_calcul():
+            return None
+        if not self._cloud():
+            self.etat.setText(_("Il faut une IA en ligne (Claude, Gemini…) comme assistant pour détailler la consigne."))
+            return None
+        seq, params, mv, niveau = copy.deepcopy(self.seq), self.params, self.moteur.currentData(), self._niveau()
+
+        def fin(r, _e):
+            if not r:
+                return
+            A.depenser(self.seq, _("Consigne détaillée du plan {n}", n=i + 1), A.PRIX_LECTURE)
+            Q.enregistrer(self.seq)
+            self.voir_consigne(propose=r, plan=i)
+        return self._lancer(lambda _t: A.consigne_detaillee(params, seq, i, mv, niveau),
+                            _("L'IA détaille la consigne du plan {n}", n=i + 1), fin)
+
+    def voir_consigne(self, propose=None, plan=None):
         if self._en_calcul():
             return
         plans = self.seq["plans"]
         e, r = PAP.etape(self.seq), self.l_plans.currentRow()
         i = e["plan"] if e["quoi"] == "fabriquer" else (r if 0 <= r < len(plans) else e["plan"])
+        if plan is not None:
+            i = plan
         essai = getattr(self, "_test_consigne", None)
         if essai is not None:
             texte = essai
         else:
-            d = DialogueConsigne(self, self.seq, i, self.params)
+            d = DialogueConsigne(self, self.seq, i, self.params, propose)
             if d.exec() != QDialog.Accepted:
+                if d.detailler:
+                    self.detailler_consigne(i)
                 return
             texte = d.texte()
         if texte:
@@ -4689,50 +4738,6 @@ class DialogueAssistant(QDialog):
             file = [e["plan"]] if e["quoi"] == "fabriquer" else []
         return file
 
-    def _ouverture_photo(self):
-        """1.4.164 (Philippe, 20/12 : Muse a soit une image de départ exacte, soit des fiches ; « on fait un court plan depuis
-        le selfie d'abord, puisqu'on fait une suite de plans ») : un plan qui part d'une vraie photo, avec Muse et des fiches :
-        PhilCut propose d'ajouter avant lui un plan d'ouverture de 5 s qui part exactement de la photo. True : la liste des
-        plans a changé, on relit avant de payer."""
-        from . import generateurs_video as GV
-        mv = self.moteur.currentData()
-        if not mv or mv in ("locale", "flow"):
-            return False
-        for i in self._plans_a_fabriquer():
-            if not Q.ouverture_possible(self.seq, i, self.params, mv):
-                continue
-            choix = getattr(self, "_test_ouverture", None)
-            if choix is None and os.environ.get("PHILCUT_TESTS"):
-                return False
-            if choix is None:
-                prix = Q.DUREE_OUVERTURE * float((GV.modele(Q.MOTEUR_OUVERTURE, self.params) or {}).get("prix_s", 0.08))
-                mb = QMessageBox(self)
-                mb.setWindowTitle(_("Photo de départ et Muse"))
-                mb.setText(_("Le plan {n} part d'une vraie photo. Muse ne peut pas à la fois partir exactement d'une image et "
-                             "suivre les fiches. Ajouter avant lui un plan d'ouverture de {d} s qui part exactement de la "
-                             "photo (environ {p}) ? La suite se fait avec les fiches ; la photo y sert à reconnaître les "
-                             "personnes et le lieu.", n=i + 1, d=Q.DUREE_OUVERTURE, p=A.argent(prix)))
-                b_oui = mb.addButton(_("Ajouter le plan d'ouverture"), QMessageBox.AcceptRole)
-                b_ref = mb.addButton(_("Photo en simple référence"), QMessageBox.AcceptRole)
-                mb.addButton(_("Annuler"), QMessageBox.RejectRole)
-                mb.exec()
-                choix = "ouverture" if mb.clickedButton() is b_oui else "reference" if mb.clickedButton() is b_ref else "annuler"
-            if choix == "annuler":
-                return True
-            if choix == "ouverture":
-                Q.ajouter_ouverture(self.seq, i)
-                Q.enregistrer(self.seq)
-                self._remplir_video()
-                if i < self.l_plans.count():
-                    self.l_plans.setCurrentRow(i)
-                self._maj_prix()
-                self.etat.setText(_("Plan d'ouverture ajouté (plan {n}, {d} s, depuis la photo) : relisez son texte (« Modifier le "
-                                    "texte du plan… »), puis fabriquez.", n=i + 1, d=Q.DUREE_OUVERTURE))
-                return True
-            Q.photo_en_reference(self.seq, i)
-            Q.enregistrer(self.seq)
-        return False
-
     def _sans_depart_exact(self, i):
         """Le plan i sera fait par Muse avec des fiches : pas d'image de départ exacte à vérifier."""
         from . import generateurs_video as GV
@@ -4741,7 +4746,7 @@ class DialogueAssistant(QDialog):
             return False
         mv = Q.moteur_du_plan(self.seq, self.seq["plans"][i], self.params, mv)
         m = GV.modele(mv, self.params) or {}
-        return bool(m.get("muse") and m.get("references"))
+        return bool(m.get("muse") and m.get("references") and not m.get("suite"))
 
     def _depart_coherent(self):
         """1.4.71 (Philippe, 09/12 : plan Phimax : l'image de départ la montre au bureau, l'action la fait entrer) : avant de
@@ -4836,8 +4841,6 @@ class DialogueAssistant(QDialog):
         if not self._duree_grok_ok():
             return
         if not self._entrees_ok():
-            return
-        if self._ouverture_photo():
             return
         if self._comparer_fiches():
             return
