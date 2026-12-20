@@ -13304,5 +13304,15 @@
  "en cours : {l}": "en curso: {l}",
  "paquet incomplet : il sera téléchargé de nouveau au prochain essai": "paquete incompleto: se descargará de nuevo en el próximo intento",
  "téléchargement interrompu (réseau coupé ?) ; il reprendra là où il s'est arrêté au prochain essai": "descarga interrumpida (¿red caída?); se reanudará donde se detuvo en el próximo intento",
- "✕ Synchronisation avec {l} impossible : pas de réseau. Nouvel essai dans quelques minutes.": "✕ Sincronización con {l} imposible: sin red. Nuevo intento en unos minutos."
+ "✕ Synchronisation avec {l} impossible : pas de réseau. Nouvel essai dans quelques minutes.": "✕ Sincronización con {l} imposible: sin red. Nuevo intento en unos minutos.",
+ "Ajouter le plan d'ouverture": "Añadir el plano de apertura",
+ "Fiches au format visage et corps": "Fichas en formato cara y cuerpo",
+ "Le plan {n} part d'une vraie photo. Muse ne peut pas à la fois partir exactement d'une image et suivre les fiches. Ajouter avant lui un plan d'ouverture de {d} s qui part exactement de la photo (environ {p}) ? La suite se fait avec les fiches ; la photo y sert à reconnaître les personnes et le lieu.": "El plano {n} parte de una foto real. Muse no puede a la vez partir exactamente de una imagen y seguir las fichas. ¿Añadir antes un plano de apertura de {d} s que parta exactamente de la foto (unos {p})? Lo demás se hace con las fichas; la foto sirve allí para reconocer a las personas y el lugar.",
+ "Les remettre au format visage et corps (environ {p})": "Devolverlas al formato cara y cuerpo (unos {p})",
+ "Photo de départ et Muse": "Foto de inicio y Muse",
+ "Photo en simple référence": "Foto como simple referencia",
+ "Plan d'ouverture ajouté (plan {n}, {d} s, depuis la photo) : relisez son texte (« Modifier le texte du plan… »), puis fabriquez.": "Plano de apertura añadido (plano {n}, {d} s, desde la foto): relea su texto (« Modificar el texto del plano… ») y fabrique.",
+ "Remettre au format visage et corps : {n}. {g} fiche(s) gardée(s) remise(s) telle(s) quelle(s) (gratuit), {r} à refaire (environ {p}). Continuer ?": "Devolver al formato cara y cuerpo: {n}. {g} ficha(s) guardada(s) restaurada(s) tal cual (gratis), {r} por rehacer (unos {p}). ¿Continuar?",
+ "{n} fiche(s) au format 3 cases, sans tête au milieu.": "{n} ficha(s) en formato de 3 casillas, sin cabeza en el centro.",
+ "✓ Fiches remises au format visage et corps.": "✓ Fichas devueltas al formato cara y cuerpo."
 }

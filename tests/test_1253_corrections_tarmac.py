@@ -212,7 +212,7 @@ class Fiches(unittest.TestCase):
         params = {"clef_xai": "x", "clef_fal": "f"}
         liste = Q.fiches_autre_format(seq, params, "grok-15-ref")
         self.assertEqual([(x["nom"], g) for x, g in liste], [("P", True), ("Q", False)])
-        self.assertEqual(Q.fiches_autre_format(seq, params, "muse-2-ref"), [])
+        self.assertEqual(len(Q.fiches_autre_format(seq, params, "muse-2-ref")), 2)   # 1.4.164 : pour tous les moteurs
         refaites = []
         with mock.patch.object(Q, "planche_personnage", lambda s, x, pr: refaites.append(x["nom"])):
             n = Q.fiches_au_format(seq, params, "grok-15-ref")
@@ -267,12 +267,10 @@ class Figurants(unittest.TestCase):
         seq, pl = self._seq()
         self.assertFalse([r for r in A.relire_plans(seq) if "sans fiche" in r["probleme"]])
         pl["entrent"] = ["Hôtesse", "Pilote Maxime"]
-        for texte in (Q.consigne_muse(seq, pl, traduire=False), Q.consigne_grok(seq, pl, traduire=False),
-                      Q.consigne(seq, pl, traduire=False, courte=False)):
+        for texte in (Q.consigne_grok(seq, pl, traduire=False), Q.consigne(seq, pl, traduire=False, courte=False)):
             self.assertIn("enter the frame naturally", texte)
             self.assertIn("Extras such as ground staff", texte)
             self.assertIn("Character A and Character B start just outside the first frame", texte)
-        self.assertIn("main characters", Q.consigne_muse(seq, pl, traduire=False))
 
     def test_verification_du_depart(self):
         r = {"ok": False, "pourquoi": "l'hôtesse et le pilote ne sont pas sur l'image", "absents": ["Hôtesse", "pilote maxime"],

@@ -71,7 +71,7 @@ class Muse(unittest.TestCase):
             return video(sortie, 6.0)
         with mock.patch.object(PAP, "dire_texte", dire), mock.patch.object(Q, "dossier", lambda s: self.d):
             t, v = Q.parole_muse(seq, seq["plans"][0], "Shot.", self.params, 0)
-            self.assertEqual(v[0][0], "Character A")
+            self.assertEqual(v[0][0], "Hôtesse")
             self.assertEqual(v[0][2], "mimer")
             self.assertIn('"Bienvenue à bord"', t)
             w1 = v[0][1]

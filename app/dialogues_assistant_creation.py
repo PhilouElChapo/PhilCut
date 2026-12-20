@@ -2310,25 +2310,31 @@ class DialogueAssistant(QDialog):
         if actuel != voulu:
             texte += f" <a href='prendre'>{_('Le prendre')}</a>"
         am = GV.modele(actuel, self.params) if actuel and actuel not in ("locale", "flow") else None
-        n = len(Q.fiches_a_refaire_muse(seq)) if (am or {}).get("muse") else 0
-        if n:                                            # 1.4.159 : fiches faites avant Muse
-            texte += "<br>" + _("{n} fiche(s) faite(s) avant Muse.", n=n) + \
-                f" <a href='fiches'>{_('Les refaire au format Muse (environ {p})', p=A.argent(n * A.PRIX_IMAGE))}</a>"
+        # 1.4.164 (Philippe, 20/12 : « les modèles sans tête, pas bon ») : les fiches au format Muse (3 cases) reviennent à
+        # l'ancien format (gros plan et corps entier) ; l'ancienne fiche gardée est remise, gratuitement
+        fiches = Q.fiches_autre_format(seq, self.params, actuel)
+        if fiches:
+            payantes = sum(1 for _p, gratuit in fiches if not gratuit)
+            texte += "<br>" + _("{n} fiche(s) au format 3 cases, sans tête au milieu.", n=len(fiches)) + \
+                f" <a href='fiches'>{_('Les remettre au format visage et corps (environ {p})', p=A.argent(payantes * A.PRIX_IMAGE))}</a>"
         lb.setText(texte)
 
     def refaire_fiches_muse(self):
-        """1.4.159 (Philippe, 19/12) : les anciennes fiches refaites au format Muse (3 cases, fond gris, sans ombre)."""
+        """1.4.164 : les fiches au format Muse (3 cases) remises à l'ancien format (gros plan du visage et corps entier) :
+        l'ancienne fiche gardée est remise telle quelle (gratuit), sinon la fiche est refaite."""
         if self._en_calcul():
             return None
-        liste = Q.fiches_a_refaire_muse(self.seq)
+        actuel = self.moteur.currentData()
+        liste = Q.fiches_autre_format(self.seq, self.params, actuel)
         if not liste:
             return None
+        payantes = sum(1 for _p, gratuit in liste if not gratuit)
         ok = getattr(self, "_test_oui", None)
         if ok is None:
-            ok = QMessageBox.question(self, _("Fiches au format Muse"), _(
-                "Refaire au format Muse (visage, corps de face, dos ; fond gris, lumière sans ombre) : {n}. Environ {p}. "
-                "Les anciennes fiches restent à côté. Continuer ?", n=", ".join(p["nom"] for p in liste),
-                p=A.argent(len(liste) * A.PRIX_IMAGE))) == QMessageBox.Yes
+            ok = QMessageBox.question(self, _("Fiches au format visage et corps"), _(
+                "Remettre au format visage et corps : {n}. {g} fiche(s) gardée(s) remise(s) telle(s) quelle(s) (gratuit), {r} à "
+                "refaire (environ {p}). Continuer ?", n=", ".join(p["nom"] for p, _g in liste), g=len(liste) - payantes,
+                r=payantes, p=A.argent(payantes * A.PRIX_IMAGE))) == QMessageBox.Yes
         if not ok:
             return None
         seq, params = self.seq, self.params
@@ -2336,12 +2342,17 @@ class DialogueAssistant(QDialog):
         def fin(r, _e):
             if r is None:
                 return
-            A.depenser(self.seq, _("Fiches au format Muse"), r * A.PRIX_IMAGE)
+            if r:
+                A.depenser(self.seq, _("Fiches au format du moteur"), r * A.PRIX_IMAGE)
             Q.enregistrer(self.seq)
             self._maj_conseil_moteur()
-            self.etat.setText(_("✓ {n} fiche(s) refaite(s) au format Muse.", n=r))
-        return self._lancer(lambda t: Q.refaire_fiches_muse(seq, params, t.avancer, t.arret_demande),
-                            _("Fiches au format Muse"), fin)
+            try:
+                self._remplir_images()
+            except Exception:      # noqa: BLE001
+                pass
+            self.etat.setText(_("✓ Fiches remises au format visage et corps."))
+        return self._lancer(lambda t: Q.fiches_au_format(seq, params, actuel, t.avancer, t.arret_demande),
+                            _("Fiches au format visage et corps"), fin)
 
     def prendre_moteur_conseille(self):
         _niv, _r, voulu = self.conseiller_moteur()
@@ -4678,6 +4689,60 @@ class DialogueAssistant(QDialog):
             file = [e["plan"]] if e["quoi"] == "fabriquer" else []
         return file
 
+    def _ouverture_photo(self):
+        """1.4.164 (Philippe, 20/12 : Muse a soit une image de départ exacte, soit des fiches ; « on fait un court plan depuis
+        le selfie d'abord, puisqu'on fait une suite de plans ») : un plan qui part d'une vraie photo, avec Muse et des fiches :
+        PhilCut propose d'ajouter avant lui un plan d'ouverture de 5 s qui part exactement de la photo. True : la liste des
+        plans a changé, on relit avant de payer."""
+        from . import generateurs_video as GV
+        mv = self.moteur.currentData()
+        if not mv or mv in ("locale", "flow"):
+            return False
+        for i in self._plans_a_fabriquer():
+            if not Q.ouverture_possible(self.seq, i, self.params, mv):
+                continue
+            choix = getattr(self, "_test_ouverture", None)
+            if choix is None and os.environ.get("PHILCUT_TESTS"):
+                return False
+            if choix is None:
+                prix = Q.DUREE_OUVERTURE * float((GV.modele(Q.MOTEUR_OUVERTURE, self.params) or {}).get("prix_s", 0.08))
+                mb = QMessageBox(self)
+                mb.setWindowTitle(_("Photo de départ et Muse"))
+                mb.setText(_("Le plan {n} part d'une vraie photo. Muse ne peut pas à la fois partir exactement d'une image et "
+                             "suivre les fiches. Ajouter avant lui un plan d'ouverture de {d} s qui part exactement de la "
+                             "photo (environ {p}) ? La suite se fait avec les fiches ; la photo y sert à reconnaître les "
+                             "personnes et le lieu.", n=i + 1, d=Q.DUREE_OUVERTURE, p=A.argent(prix)))
+                b_oui = mb.addButton(_("Ajouter le plan d'ouverture"), QMessageBox.AcceptRole)
+                b_ref = mb.addButton(_("Photo en simple référence"), QMessageBox.AcceptRole)
+                mb.addButton(_("Annuler"), QMessageBox.RejectRole)
+                mb.exec()
+                choix = "ouverture" if mb.clickedButton() is b_oui else "reference" if mb.clickedButton() is b_ref else "annuler"
+            if choix == "annuler":
+                return True
+            if choix == "ouverture":
+                Q.ajouter_ouverture(self.seq, i)
+                Q.enregistrer(self.seq)
+                self._remplir_video()
+                if i < self.l_plans.count():
+                    self.l_plans.setCurrentRow(i)
+                self._maj_prix()
+                self.etat.setText(_("Plan d'ouverture ajouté (plan {n}, {d} s, depuis la photo) : relisez son texte (« Modifier le "
+                                    "texte du plan… »), puis fabriquez.", n=i + 1, d=Q.DUREE_OUVERTURE))
+                return True
+            Q.photo_en_reference(self.seq, i)
+            Q.enregistrer(self.seq)
+        return False
+
+    def _sans_depart_exact(self, i):
+        """Le plan i sera fait par Muse avec des fiches : pas d'image de départ exacte à vérifier."""
+        from . import generateurs_video as GV
+        mv = self.moteur.currentData()
+        if not mv or mv in ("locale", "flow"):
+            return False
+        mv = Q.moteur_du_plan(self.seq, self.seq["plans"][i], self.params, mv)
+        m = GV.modele(mv, self.params) or {}
+        return bool(m.get("muse") and m.get("references"))
+
     def _depart_coherent(self):
         """1.4.71 (Philippe, 09/12 : plan Phimax : l'image de départ la montre au bureau, l'action la fait entrer) : avant de
         payer, l'IA regarde l'image de départ de chaque plan à fabriquer et son action ; si elles ne vont pas ensemble, on le
@@ -4692,7 +4757,8 @@ class DialogueAssistant(QDialog):
             pl = self.seq["plans"][i]
             img = pl.get("image") or Q.depart_prevu(self.seq, i)
             cle = (i, img or "", pl.get("action") or "")
-            if img and os.path.exists(img) and (pl.get("action") or "").strip() and cle not in deja:
+            if img and os.path.exists(img) and (pl.get("action") or "").strip() and cle not in deja \
+                    and not self._sans_depart_exact(i):
                 a_voir.append((i, img, pl["action"], cle))
         if not a_voir or not self._cloud():
             return True
@@ -4770,6 +4836,8 @@ class DialogueAssistant(QDialog):
         if not self._duree_grok_ok():
             return
         if not self._entrees_ok():
+            return
+        if self._ouverture_photo():
             return
         if self._comparer_fiches():
             return

@@ -13313,5 +13313,15 @@
  "en cours : {l}": "in progress: {l}",
  "paquet incomplet : il sera téléchargé de nouveau au prochain essai": "incomplete package: it will be downloaded again at the next try",
  "téléchargement interrompu (réseau coupé ?) ; il reprendra là où il s'est arrêté au prochain essai": "download interrupted (network down?); it will resume where it stopped at the next try",
- "✕ Synchronisation avec {l} impossible : pas de réseau. Nouvel essai dans quelques minutes.": "✕ Sync with {l} impossible: no network. New try in a few minutes."
+ "✕ Synchronisation avec {l} impossible : pas de réseau. Nouvel essai dans quelques minutes.": "✕ Sync with {l} impossible: no network. New try in a few minutes.",
+ "Ajouter le plan d'ouverture": "Add the opening shot",
+ "Fiches au format visage et corps": "Sheets in face and body format",
+ "Le plan {n} part d'une vraie photo. Muse ne peut pas à la fois partir exactement d'une image et suivre les fiches. Ajouter avant lui un plan d'ouverture de {d} s qui part exactement de la photo (environ {p}) ? La suite se fait avec les fiches ; la photo y sert à reconnaître les personnes et le lieu.": "Shot {n} starts from a real photo. Muse cannot both start exactly from an image and follow the sheets. Add before it an opening shot of {d} s that starts exactly from the photo (about {p})? The rest is made with the sheets; there the photo helps recognise the people and the place.",
+ "Les remettre au format visage et corps (environ {p})": "Put them back in face and body format (about {p})",
+ "Photo de départ et Muse": "Start photo and Muse",
+ "Photo en simple référence": "Photo as a simple reference",
+ "Plan d'ouverture ajouté (plan {n}, {d} s, depuis la photo) : relisez son texte (« Modifier le texte du plan… »), puis fabriquez.": "Opening shot added (shot {n}, {d} s, from the photo): reread its text (« Edit the shot text… »), then make it.",
+ "Remettre au format visage et corps : {n}. {g} fiche(s) gardée(s) remise(s) telle(s) quelle(s) (gratuit), {r} à refaire (environ {p}). Continuer ?": "Put back in face and body format: {n}. {g} kept sheet(s) restored as they were (free), {r} to redo (about {p}). Continue?",
+ "{n} fiche(s) au format 3 cases, sans tête au milieu.": "{n} sheet(s) in the 3-panel format, headless in the middle.",
+ "✓ Fiches remises au format visage et corps.": "✓ Sheets put back in face and body format."
 }

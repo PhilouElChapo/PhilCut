@@ -37,12 +37,14 @@ class Consignes(unittest.TestCase):
         seq = self.seq()
         with mock.patch.object(Q, "_anglais", lambda t, tr=True: t):
             c = Q.consigne(seq, seq["plans"][0], self.params, traduire=False)
-        self.assertTrue(c.startswith("A film scene"))
-        self.assertRegex(c, r"0-\d")
-        self.assertIn('Character B says, in French: "Bienvenue à bord"', c)
-        self.assertIn("8s:", c)
+        self.assertTrue(c.startswith("Scène de film"))               # 1.4.164 : courte, dans la langue de l'utilisateur
+        self.assertNotRegex(c, r"0-\d")                              # plus de minutage
+        self.assertIn('Hôtesse dit, en français : "Bienvenue à bord"', c)
+        self.assertIn("Maxime climbs the stairs. Then he turns to the hostess.", c)
+        self.assertNotIn("Character", c)
+        self.assertIn("plusieurs plans", c)
         self.assertNotRegex(c, NEGATION)
-        self.assertLess(len(c), 1200)
+        self.assertLess(len(c), 500)
         seq["plans"][0].pop("dit")
         with mock.patch.object(Q, "_anglais", lambda t, tr=True: t):
             c2 = Q.consigne(seq, seq["plans"][0], self.params, traduire=False)
@@ -51,7 +53,7 @@ class Consignes(unittest.TestCase):
         self.assertNotRegex(c2, NEGATION)
         # la consigne suit le moteur demandé, pas celui de la création
         with mock.patch.object(Q, "_anglais", lambda t, tr=True: t):
-            self.assertFalse(Q.consigne_pour(seq, seq["plans"][0], self.params, "grok-15-ref").startswith("A film scene"))
+            self.assertFalse(Q.consigne_pour(seq, seq["plans"][0], self.params, "grok-15-ref").startswith("Scène de film"))
 
     def test_moments(self):
         m = Q.moments_muse("A walks in. A sits down.", 10, 'A says: "Hi"')
@@ -71,7 +73,8 @@ class Consignes(unittest.TestCase):
         p = corps["prompt"]
         self.assertIn("@Image2 is the exact moment at 3.0 s", p)
         self.assertIn("@Image3 is how this shot ends", p)
-        self.assertIn("the whole scene takes place in @Image5", p)
+        self.assertIn("Toute la scène se passe dans le lieu de @Image5", p)
+        self.assertIn("@Image4 est Character A.", p)
         self.assertNotRegex(p, NEGATION)
         from PIL import Image
         for ch in envoyes:
@@ -93,8 +96,8 @@ class Consignes(unittest.TestCase):
         seq["image_auto"] = False
         with mock.patch.object(GV, "generer", gen), mock.patch.object(Q, "_anglais", lambda t, tr=True: t):
             Q.fabriquer_plan(seq, 0, self.params, "muse-2-ref")
-        self.assertEqual(vus["image_fin"], seq["plans"][1]["image"])
-        self.assertTrue(vus["texte"].startswith("A film scene"))
+        self.assertIsNone(vus["image_fin"])                  # 1.4.164 : plus d'image du plan suivant imposée à Muse
+        self.assertTrue(vus["texte"].startswith("Scène de film"))
 
     def test_fiche_format_muse(self):
         seq = self.seq()
@@ -104,6 +107,9 @@ class Consignes(unittest.TestCase):
         png = open(image(os.path.join(self.d, "x.png")), "rb").read()
         with mock.patch.object(ia, "generer_image", lambda params, c: vus.append(c) or png), \
                 mock.patch.object(Q, "dossier", lambda s: self.d), mock.patch.object(Q, "_anglais", lambda t, tr=True: t):
+            Q.planche_personnage(seq, p, self.params)
+            self.assertNotIn("three-panel", vus[-1])           # 1.4.164 : visage et corps, pour tous les moteurs
+            p["format_fiche"] = "muse"                         # le format 3 cases ne sert plus que s'il est demandé
             Q.planche_personnage(seq, p, self.params)
             self.assertIn("three-panel character reference sheet", vus[-1])
             self.assertNotRegex(vus[-1], NEGATION)
@@ -116,6 +122,7 @@ class Consignes(unittest.TestCase):
             o = Q.personnage("Falcon")
             o.update(genre="objet", description="a white business jet")
             seq["personnages"].append(o)
+            o["format_fiche"] = "muse"
             Q.planche_personnage(seq, o, self.params)
             self.assertIn("prop reference sheet", vus[-1])
             self.assertNotRegex(vus[-1], NEGATION)

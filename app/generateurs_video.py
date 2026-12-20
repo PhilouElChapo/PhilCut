@@ -526,16 +526,20 @@ def texte_muse(consigne, images, depart=False, voix=(), m=None):
     m = m or {}
     qui, k = [], 1
     if depart:
-        qui.append("@Image1 is the first frame of the shot: start exactly from it")
+        # 1.4.164 (essai de Philippe, 20/12) : avec des fiches, Muse ne part pas exactement d'une image ; elle sert à
+        # reconnaître le lieu et les personnes, et la scène commence dans ce décor
+        qui.append("@Image1 est l'image de départ : le même lieu, les mêmes personnes et les mêmes tenues ; la scène "
+                   "commence là")
         k = 2
     for n, (nom, role) in enumerate(images):
         if role == "etape":
             qui.append(f"@Image{k + n} is {nom}")
         elif nom == "The place":
             # 1.4.161 (guide Meta) : sinon le lieu peut être lu comme une affiche ou un écran
-            qui.append(f"the whole scene takes place in @Image{k + n}")
+            qui.append(f"toute la scène se passe dans le lieu de @Image{k + n}")
         else:
-            qui.append(f"@Image{k + n} is {'the reference sheet of' if role == 'fiche' else 'another view of'} {nom}")
+            # 1.4.164 (Philippe, 20/12 : « il suffit de nommer les images » : « @Image1 est l'hôtesse »)
+            qui.append(f"@Image{k + n} est {nom}" + ("" if role == "fiche" else " (autre vue)"))
     copier = []
     for n, v in enumerate(voix or []):
         nom, mime = v[0], (len(v) > 2 and v[2] in ("mimer", "chanter"))
@@ -548,14 +552,12 @@ def texte_muse(consigne, images, depart=False, voix=(), m=None):
             copier.append(f"Copy the audio from @Audio{n + 1} as is.")
         else:
             qui.append(f"{nom} speaks with the voice of @Audio{n + 1}")         # 1.4.161 : formule du guide Meta
-    avant = ("; ".join(qui) + ". ") if qui else ""
+    avant = ("\n".join(x[:1].upper() + x[1:] + "." for x in qui) + "\n") if qui else ""
     noms = list(dict.fromkeys(nom for nom, r in images if r != "etape" and nom != "The place"))
     # 1.4.159 (Philippe, 19/12 : « éviter la négation, une IA ne comprend pas la négation ») : tout est dit en positif
     # 1.4.161 (Philippe, 19/12 : « garder les traits » ; l'expression suit le jeu)
-    apres = (" Keep " + ", ".join(noms) + " exactly as on the reference images in every second: the same facial features "
-             "(face shape, eyes, nose, mouth), the same hair, the same body, the same outfit and the same accessories; the "
-             "expressions follow the acting. From each reference sheet take only the person or the object; the place comes "
-             "from the place image or the shot itself.") if noms else ""
+    apres = (" " + ", ".join(noms) + (" garde" if len(noms) == 1 else " gardent") + " exactement le visage, les cheveux, la "
+             "silhouette et la tenue de " + ("son" if len(noms) == 1 else "leur") + " image ; les expressions suivent le jeu.") if noms else ""
     fin = ("\n" + "\n".join(copier)) if copier else ""
     return avant + raccourcir(consigne, m.get("max_prompt", 6000) - len(avant) - len(apres) - len(fin)) + apres + fin
 

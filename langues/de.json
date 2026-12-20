@@ -13304,5 +13304,15 @@
  "en cours : {l}": "läuft: {l}",
  "paquet incomplet : il sera téléchargé de nouveau au prochain essai": "unvollständiges Paket: Es wird beim nächsten Versuch neu heruntergeladen",
  "téléchargement interrompu (réseau coupé ?) ; il reprendra là où il s'est arrêté au prochain essai": "Download unterbrochen (Netz weg?); er wird beim nächsten Versuch dort fortgesetzt, wo er aufgehört hat",
- "✕ Synchronisation avec {l} impossible : pas de réseau. Nouvel essai dans quelques minutes.": "✕ Synchronisierung mit {l} nicht möglich: kein Netz. Neuer Versuch in einigen Minuten."
+ "✕ Synchronisation avec {l} impossible : pas de réseau. Nouvel essai dans quelques minutes.": "✕ Synchronisierung mit {l} nicht möglich: kein Netz. Neuer Versuch in einigen Minuten.",
+ "Ajouter le plan d'ouverture": "Eröffnungsplan hinzufügen",
+ "Fiches au format visage et corps": "Blätter im Format Gesicht und Körper",
+ "Le plan {n} part d'une vraie photo. Muse ne peut pas à la fois partir exactement d'une image et suivre les fiches. Ajouter avant lui un plan d'ouverture de {d} s qui part exactement de la photo (environ {p}) ? La suite se fait avec les fiches ; la photo y sert à reconnaître les personnes et le lieu.": "Plan {n} beginnt mit einem echten Foto. Muse kann nicht zugleich genau von einem Bild starten und den Blättern folgen. Davor einen Eröffnungsplan von {d} s hinzufügen, der genau vom Foto startet (etwa {p})? Der Rest entsteht mit den Blättern; das Foto dient dort zum Erkennen der Personen und des Ortes.",
+ "Les remettre au format visage et corps (environ {p})": "Zurück ins Format Gesicht und Körper (etwa {p})",
+ "Photo de départ et Muse": "Startfoto und Muse",
+ "Photo en simple référence": "Foto nur als Referenz",
+ "Plan d'ouverture ajouté (plan {n}, {d} s, depuis la photo) : relisez son texte (« Modifier le texte du plan… »), puis fabriquez.": "Eröffnungsplan hinzugefügt (Plan {n}, {d} s, vom Foto): Lesen Sie seinen Text nach (« Text des Plans ändern… »), dann erstellen.",
+ "Remettre au format visage et corps : {n}. {g} fiche(s) gardée(s) remise(s) telle(s) quelle(s) (gratuit), {r} à refaire (environ {p}). Continuer ?": "Zurück ins Format Gesicht und Körper: {n}. {g} aufbewahrte Blätter unverändert wiederhergestellt (kostenlos), {r} neu zu machen (etwa {p}). Fortfahren?",
+ "{n} fiche(s) au format 3 cases, sans tête au milieu.": "{n} Blätter im 3-Felder-Format, ohne Kopf in der Mitte.",
+ "✓ Fiches remises au format visage et corps.": "✓ Blätter zurück im Format Gesicht und Körper."
 }

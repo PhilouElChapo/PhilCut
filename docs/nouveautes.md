@@ -4,7 +4,15 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.163 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.164 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.164 (Muse simplement, d'apres les essais du 20/12)
+- Consigne de Muse : courte et dans votre langue, comme votre essai sur le site de Muse : ce qui se passe tel que vous l'avez ecrit, avec les noms des fiches ; plus de minutage, de regles de camera ni de « Character A ». Muse monte lui-meme la scene (plusieurs plans si l'action le demande).
+- Images nommees : « @Image2 est Pilote Maxime », « @Image1 est Hotesse », avec les memes noms que dans le texte.
+- Fiches : retour au format visage et corps pour tous les moteurs ; le format 3 cases sans tete est retire. Un lien remet les fiches 3 cases a l'ancien format (l'ancienne fiche gardee est remise gratuitement).
+- Photo de depart et Muse : Muse ne peut pas a la fois partir exactement d'une image et suivre les fiches. PhilCut propose un plan d'ouverture de 5 s qui part exactement de la photo (Muse « image »), puis la scene se fait avec les fiches ; la photo y sert de reference (memes personnes, meme lieu). Autre choix : la photo en simple reference.
+- Muse avec fiches : plus d'image de depart composee ni d'image du plan suivant imposee ; la derniere image de la scene d'avant sert de reference de continuite.
+
 
 ### 1.4.163 (corrections de l'essai du tarmac)
 - Voix entrainee : l'essai qui echouait sur « No module named 'pkg_resources' » est relance tout seul avec un remplacant de ce module. Un extrait qui commence par un long silence n'est plus refuse : PhilCut prend le passage ou l'on entend la voix.

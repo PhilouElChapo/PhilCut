@@ -353,70 +353,56 @@ def cadre_en(seq, pl, nommer):
 
 
 def consigne_muse(seq, pl, params=None, traduire=True):
-    """1.4.159 (Philippe, 19/12 : « consigne COURTE » ; « éviter la négation, une IA ne comprend pas la négation ») : la
-    consigne de Muse Video 2 au format du guide de Kent Dhani, une ligne par partie : format et look ; qui et où ; ce qui se
-    passe, minuté, avec la réplique exacte ; caméra ; lumière ; son. Tout est dit par l'affirmative ; seules les règles
-    indispensables restent (mêmes visages, tenues et accessoires ; surfaces sans écriture). « film scene » : dialogue et
-    ambiance, sans musique. Les @Image / @Audio sont nommés par generateurs_video.texte_muse."""
-    rangs = {p["nom"].lower(): i for i, p in enumerate(seq["personnages"])}
-    lettre = lambda n: f"Character {chr(65 + rangs[n.lower()])}"          # noqa: E731
-    d = int(pl.get("duree") or DUREE_PLAN)
-    f = "vertical 9:16" if seq.get("format") == "9:16" else "widescreen"
-    sv = (seq.get("style_visuel") or {}).get("en")
-    lignes = [f"A film scene, {f}, " + (sv.rstrip(".") if sv else "live action, natural colours, real textures") + "."]
-    vus = [n for n in visibles(seq, pl) if n.lower() in rangs]
-    li = lieu_du_plan(seq, pl)
-    ou = _anglais(li.get("description") or li["nom"], traduire).rstrip(".") if li else ""
-    if vus:
-        noms = [lettre(n) for n in vus]
-        qui = noms[0] if len(noms) == 1 else ", ".join(noms[:-1]) + " and " + noms[-1]
-        if figurants(pl):                                   # 1.4.163 : figurants acceptés en arrière-plan
-            lignes.append(f"{qui} {'is' if len(vus) == 1 else 'are'} the main {'character' if len(vus) == 1 else 'characters'} "
-                          "of this shot" + (f", in {ou}" if ou else "") + ".")
-        else:
-            lignes.append(f"{qui} {'is' if len(vus) == 1 else 'are'} the only {'person' if len(vus) == 1 else 'people'} in this "
-                          "shot" + (f", in {ou}" if ou else "") + ".")
-    elif ou:
-        lignes.append(f"In {ou}.")
-    if seq.get("montage") and pl.get("coupe"):
-        lignes.append("Close-up insert on hands, feet or an object, as written below.")
-    elif pl.get("visages"):
-        face = [lettre(x) for x in pl["visages"] if x.lower() in rangs]
-        if face:
-            lignes.append(", ".join(face) + (" faces" if len(face) == 1 else " face") + " the camera, face clearly visible.")
-    action = pl.get("action", "")
-    for n, k in rangs.items():
-        action = re.sub(r"(?i)\b" + re.escape(n) + r"\b", f"Character {chr(65 + k)}", action)
-    action = _anglais(action, traduire)
+    """1.4.164 (Philippe, 20/12, essai sur le site de Muse : une phrase en français, « @Image1 est l'hôtesse », et Muse fait
+    en une minute ce qu'on n'arrivait pas à faire ; « tu en as trop fait ») : la consigne de Muse est COURTE et dans la
+    langue de l'utilisateur : ce qui se passe, tel qu'il l'a écrit, avec les noms des fiches ; la réplique exacte ; le son.
+    Muse monte lui-même la scène (plusieurs plans si l'action le demande). Plus de minutage, de règles de caméra ni de
+    « Character A ». Les @Image / @Audio sont nommés par generateurs_video.texte_muse avec les mêmes noms."""
+    rangs = {p["nom"].lower(): p["nom"] for p in seq["personnages"]}
+    f = "vertical 9:16" if seq.get("format") == "9:16" else "écran large"
+    sv = (seq.get("style_visuel") or {}).get("fr") or (seq.get("style_visuel") or {}).get("nom")
+    lignes = [f"Scène de film, {f}, " + (str(sv).rstrip(".") if sv else "prise de vues réelles, couleurs naturelles") + "."]
+    action = (pl.get("action") or "").strip()
     if pl.get("precision"):
-        action += " " + _anglais(pl["precision"], traduire).rstrip(".") + "."
+        action = action.rstrip(".") + ". " + pl["precision"].strip().rstrip(".") + "."
+    if action:
+        lignes.append(action)
+    li = lieu_du_plan(seq, pl)
+    if li and li["nom"].lower() not in action.lower():
+        lignes.append("Lieu : " + (li.get("description") or li["nom"]).strip().rstrip(".") + ".")
     dit = pl.get("dit") or {}
     ligne = None
     if dit.get("texte") and (dit.get("qui") or "").lower() in rangs:
-        ligne = f'{lettre(dit["qui"])} says, in French: "' + dit["texte"].replace('"', "'") + '"'
+        ligne = f'{rangs[dit["qui"].lower()]} dit, en français : "' + dit["texte"].replace('"', "'") + '"'
     elif seq.get("voix") == "moteur" and pl.get("repliques"):
-        ligne = " ".join(f'{lettre(r["qui"]) if (r.get("qui") or "").lower() in rangs else "Someone"} says: "'
-                         + r["texte"].replace('"', "'") + '"' for r in pl["repliques"])
-    lignes += moments_muse(action, d, ligne)
-    cadre = cadre_en(seq, pl, lettre)
-    if cadre:
-        lignes.append(cadre)
-    lignes.append("Camera: " + (_anglais(pl["camera"], traduire).rstrip(" ,.") if pl.get("camera")
-                                else "steady, at eye level") + ".")
-    lignes.append("Light: the light of the place, the same in every second.")
+        ligne = " ".join(f'{rangs.get((r.get("qui") or "").lower(), "Quelqu\'un")} dit : "' + r["texte"].replace('"', "'") + '"'
+                         for r in pl["repliques"])
     if ligne:
-        lignes.append("Sound: the voices, close and natural, and the ambient sound of the place.")
+        lignes.append(ligne)
+    if pl.get("camera"):
+        lignes.append("Caméra : " + pl["camera"].strip().rstrip(" ,.") + ".")
+    if not (seq.get("montage") and pl.get("coupe")):
+        lignes.append("Monte la scène comme un film : plusieurs plans si l'action le demande.")
+    if ligne:
+        lignes.append("Son : les voix, proches et naturelles, et l'ambiance du lieu.")
     else:
-        # 1.4.160 (Philippe, 19/12 16h44 : « garde le no speech, sinon tu enlèves l'expression du visage : aucun sourire »)
-        # : la formule éprouvée de Kent Dhani ; les visages restent vivants (sourires, regards)
+        # 1.4.160 (Philippe, 19/12 : « garde le no speech, sinon tu enlèves l'expression du visage ») : la formule éprouvée
         lignes.append("Sound: no speech, only the ambient sound of the place.")
     cont = continuite(seq)
     if cont:
-        en = "; ".join(_anglais(re.sub(r"^[\s•\-\*·]+", "", x).strip().rstrip(".;"), traduire)
-                       for x in cont.splitlines() if x.strip())[:MAX_CONTINUITE].rstrip(" ;")
-        lignes.append("The same in every shot of the film: " + en + ".")
-    lignes.append("Signs, screens and labels stay plain and blank.")
+        notes = "; ".join(re.sub(r"^[\s•\-\*·]+", "", x).strip().rstrip(".;") for x in cont.splitlines()
+                          if x.strip())[:MAX_CONTINUITE].rstrip(" ;")
+        lignes.append("Dans tout le film : " + notes + ".")
     return "\n".join(lignes)
+
+
+def nom_muse(seq, label):
+    """« Character B » (nom donné aux autres moteurs) → le nom de la fiche (« Pilote Maxime »), pour Muse."""
+    m = re.fullmatch(r"Character ([A-Z])", label or "")
+    persos = seq.get("personnages") or []
+    if m and ord(m.group(1)) - 65 < len(persos):
+        return persos[ord(m.group(1)) - 65]["nom"]
+    return {"The place": "The place"}.get(label, label)
 
 
 def consigne_pour(seq, pl, params, moteur_video):
@@ -964,7 +950,9 @@ CONSIGNE_OBJET_MUSE = (
 
 def format_fiche(seq, p, params=None):
     """« muse » si la fiche doit être au format Muse (moteur de la création, ou demandé pour cette fiche), sinon ""."""
-    return "muse" if p.get("format_fiche") == "muse" or moteur_muse(seq, params) else ""
+    # 1.4.164 (Philippe, 20/12 : « les modèles sans tête, pas bon ; l'histoire d'avant, avec corps et gros plan, il suffit de
+    # nommer les images ») : l'ancien format pour tous les moteurs ; le format Muse ne sert plus que s'il est demandé
+    return "muse" if p.get("format_fiche") == "muse" else ""
 
 
 PRIX_PLANCHE_SECOURS = 0.04      # Seedream 4.5 Edit (fal.ai), relevé le 23/11/2026
@@ -1176,7 +1164,7 @@ def fiches_autre_format(seq, params, moteur_video):
     """1.4.163 (Philippe, 19/12 : « quand on change de moteur vidéo, reposer la question de relancer ») : les fiches qui ne sont
     pas au format du moteur `moteur_video` (Muse : trois cases ; les autres : l'ancien format). [(personne, gratuit)] : gratuit
     quand l'ancienne fiche au bon format est gardée à côté et se remet telle quelle."""
-    vers_muse = moteur_muse(seq, params, moteur_video)
+    vers_muse = False                      # 1.4.164 : l'ancien format pour tous les moteurs
     out = []
     for p in seq.get("personnages") or []:
         if not (p.get("planche") and os.path.exists(p["planche"])):
@@ -1195,9 +1183,6 @@ def fiches_au_format(seq, params, moteur_video, progression=None, arret=lambda: 
     """Met les fiches au format du moteur : vers Muse, refaites (en même temps) ; vers un autre moteur, l'ancienne fiche
     gardée est remise (gratuit), sinon refaite à l'ancien format. Renvoie le nombre de fiches payées."""
     import shutil
-    vers_muse = moteur_muse(seq, params, moteur_video)
-    if vers_muse:
-        return refaire_fiches_muse(seq, params, progression, arret)
     payees = 0
     liste = fiches_autre_format(seq, params, moteur_video)
     for k, (p, gratuit) in enumerate(liste):
@@ -1591,10 +1576,67 @@ def images_a_verifier(seq, indices, params, moteur_video):
     return [i for i in indices if not seq["plans"][i].get("images_ok") and not seq["plans"][i].get("fichier")]
 
 
+def moteur_du_plan(seq, pl, params, moteur_video):
+    """1.4.164 : un plan peut avoir son propre moteur (le plan d'ouverture qui part d'une vraie photo : Muse « image »)."""
+    m = pl.get("moteur")
+    if m and moteur_video not in ("locale", "flow"):
+        from . import generateurs_video as GV
+        if GV.modele(m, params):
+            return m
+    return moteur_video
+
+
+MOTEUR_OUVERTURE = "muse-2"          # Muse « image vers vidéo » : part exactement de l'image donnée
+DUREE_OUVERTURE = 5
+
+
+def ouverture_possible(seq, i, params, moteur_video):
+    """1.4.164 (Philippe, 20/12 : Muse a soit une image de départ exacte, soit des fiches, jamais les deux ; choix : « un court
+    plan depuis le selfie d'abord ») : le plan i part d'une vraie photo et sera fait par Muse avec fiches."""
+    from . import generateurs_video as GV
+    pl = seq["plans"][i]
+    if pl.get("moteur") or pl.get("ouverture_vue") or not moteur_muse(seq, params, moteur_video):
+        return False
+    if not (GV.modele(moteur_video, params) or {}).get("references"):
+        return False
+    return depart_est_photo(seq, i)
+
+
+def ajouter_ouverture(seq, i):
+    """Ajoute avant le plan i un court plan qui part exactement de la vraie photo (Muse « image »), avec ceux qui sont
+    dessus ; le plan i garde la photo comme simple référence (mêmes personnes, même lieu) et suit avec les fiches.
+    Renvoie le plan ajouté."""
+    pl = seq["plans"][i]
+    photo = pl["image"]
+    absents = {n.lower() for n in pl.get("entrent") or []}
+    dessus = [n for n in visibles(seq, pl) if n.lower() not in absents
+              and next((p for p in seq["personnages"] if p["nom"].lower() == n.lower()), {}).get("genre") != "objet"]
+    qui = (dessus[0] if len(dessus) == 1 else ", ".join(dessus[:-1]) + " et " + dessus[-1]) if dessus else ""
+    action = ((qui + (" sourit" if len(dessus) == 1 else " sourient") + " comme sur la photo, bouge" +
+               ("" if len(dessus) == 1 else "nt") + " naturellement, puis regarde" + ("" if len(dessus) == 1 else "nt") +
+               " vers la suite de la scène.") if qui else "La photo prend vie : léger mouvement naturel de la scène.")
+    ouverture = plan(action, dessus, duree=DUREE_OUVERTURE)
+    ouverture.update(image=photo, moteur=MOTEUR_OUVERTURE, ouverture=True, sans_fin=True)
+    if pl.get("lieu"):
+        ouverture["lieu"] = pl["lieu"]
+    pl.update(image="", photo_ref=photo, ouverture_vue=True)
+    pl.pop("entrent", None)
+    seq["plans"].insert(i, ouverture)
+    return ouverture
+
+
+def photo_en_reference(seq, i):
+    """L'autre choix : pas de plan d'ouverture ; la photo sert seulement à reconnaître les personnes et le lieu."""
+    pl = seq["plans"][i]
+    pl.update(photo_ref=pl["image"], image="", ouverture_vue=True)
+    pl.pop("entrent", None)
+
+
 def fabriquer_plan(seq, i, params, moteur_video, progression=None, arret=lambda: False):
     """Plan i en vidéo. moteur_video : "locale" (IA de ce poste) ou l'identifiant d'un générateur cloud (votre clef).
     Flow se fait à la main (voir le dialogue). Renvoie le chemin du MP4."""
     pl = seq["plans"][i]
+    moteur_video = moteur_du_plan(seq, pl, params, moteur_video)
     texte = pl.get("consigne") or consigne_pour(seq, pl, params, moteur_video)
     sortie = os.path.join(dossier(seq), f"plan{i + 1:02d}_{int(time.time())}.mp4")
     image = pl.get("image") if pl.get("image") and os.path.exists(pl["image"]) else None
@@ -1602,10 +1644,12 @@ def fabriquer_plan(seq, i, params, moteur_video, progression=None, arret=lambda:
     if moteur_video not in ("locale", "flow"):
         from . import generateurs_video as GV
         ref = bool((GV.modele(moteur_video, params) or {}).get("references"))
-    if image is None and ref:
+    muse_ref = ref and moteur_muse(seq, params, moteur_video)
+    if image is None and ref and not (muse_ref and pl.get("sans_raccord")):
         image = depart_enchaine(seq, i) or None              # 0.9.72 : le plan démarre sur la dernière image du précédent
-    if image is None and seq.get("image_auto", True) and moteur_video not in ("locale", "flow") and params.get("clef_gemini") \
-            and images_du_plan(seq, pl):
+    # 1.4.164 : Muse avec fiches n'a pas d'image de départ exacte ; lui composer une image ne sert à rien
+    if image is None and not muse_ref and seq.get("image_auto", True) and moteur_video not in ("locale", "flow") \
+            and params.get("clef_gemini") and images_du_plan(seq, pl):
         # 0.9.70 : sans image de départ, le moteur réinvente le personnage ; on compose d'abord l'image avec ses références
         progression and progression(0.02)
         image = image_depart(seq, i, params, "gemini")
@@ -1618,7 +1662,8 @@ def fabriquer_plan(seq, i, params, moteur_video, progression=None, arret=lambda:
     elif ref:
         texte, son_grok = parole_grok(seq, pl, texte, moteur_video, params)
         fin = pl.get("image_fin") if pl.get("image_fin") and os.path.exists(pl["image_fin"]) else None
-        if fin is None and seq.get("image_fin_auto", True) and params.get("clef_gemini") and not pl.get("sans_fin"):
+        if fin is None and not muse_ref and seq.get("image_fin_auto", True) and params.get("clef_gemini") \
+                and not pl.get("sans_fin"):
             progression and progression(0.04)
             fin = image_arrivee(seq, i, params, image)
         refs = references_du_plan(seq, pl, sans_objets=bool(image))
@@ -1630,9 +1675,10 @@ def fabriquer_plan(seq, i, params, moteur_video, progression=None, arret=lambda:
             # 1.4.159 (Philippe, 19/12 : « l'image du plan et celle du plan suivant ») : les moments épinglés et l'arrivée
             # (ou, sans elle, l'image du plan suivant) partent comme images intermédiaires
             instants = [(x.get("image"), x.get("t", 0)) for x in (pl.get("instants") or [])]
-            suivant = seq["plans"][i + 1] if i + 1 < len(seq["plans"]) else {}
-            if fin is None and suivant.get("image") and os.path.exists(suivant["image"]) and not pl.get("sans_fin"):
-                fin = suivant["image"]
+            # 1.4.164 : chaque image porte le nom de la fiche (« @Image2 est Pilote Maxime »), comme dans la consigne
+            refs = [(nom_muse(seq, l), im) for l, im in references_du_plan(seq, pl)]
+            if pl.get("photo_ref") and os.path.exists(pl["photo_ref"]) and image is None:
+                image = pl["photo_ref"]                      # la vraie photo : mêmes personnes, même lieu
         plus = {"instants": instants} if instants else {}
         mime = None
         if (GV.modele(moteur_video, params) or {}).get("muse"):       # 1.4.157 : la voix gardée de la personne qui parle
@@ -1759,7 +1805,7 @@ def parole_muse(seq, pl, texte, params=None, i=None):
         return texte, []
     rangs = {p["nom"].lower(): k for k, p in enumerate(seq.get("personnages") or [])}
     # 1.4.159 : le même nom que sur les images (« Character A »), pour que Muse relie la voix au bon visage
-    qui = f"Character {chr(65 + rangs[dit['qui'].lower()])}" if (dit.get("qui") or "").lower() in rangs \
+    qui = (seq["personnages"][rangs[dit['qui'].lower()]]["nom"]) if (dit.get("qui") or "").lower() in rangs \
         else (dit.get("qui") or "The person")
     phrase = dit["texte"].replace('"', "'")
     deja = f'"{phrase}"' in texte

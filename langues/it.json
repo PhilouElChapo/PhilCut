@@ -13304,5 +13304,15 @@
  "en cours : {l}": "in corso: {l}",
  "paquet incomplet : il sera téléchargé de nouveau au prochain essai": "pacchetto incompleto: sarà riscaricato al prossimo tentativo",
  "téléchargement interrompu (réseau coupé ?) ; il reprendra là où il s'est arrêté au prochain essai": "download interrotto (rete assente?); riprenderà da dove si è fermato al prossimo tentativo",
- "✕ Synchronisation avec {l} impossible : pas de réseau. Nouvel essai dans quelques minutes.": "✕ Sincronizzazione con {l} impossibile: nessuna rete. Nuovo tentativo tra qualche minuto."
+ "✕ Synchronisation avec {l} impossible : pas de réseau. Nouvel essai dans quelques minutes.": "✕ Sincronizzazione con {l} impossibile: nessuna rete. Nuovo tentativo tra qualche minuto.",
+ "Ajouter le plan d'ouverture": "Aggiungere il piano d'apertura",
+ "Fiches au format visage et corps": "Schede in formato viso e corpo",
+ "Le plan {n} part d'une vraie photo. Muse ne peut pas à la fois partir exactement d'une image et suivre les fiches. Ajouter avant lui un plan d'ouverture de {d} s qui part exactement de la photo (environ {p}) ? La suite se fait avec les fiches ; la photo y sert à reconnaître les personnes et le lieu.": "Il piano {n} parte da una foto vera. Muse non può insieme partire esattamente da un'immagine e seguire le schede. Aggiungere prima un piano d'apertura di {d} s che parte esattamente dalla foto (circa {p})? Il resto si fa con le schede; la foto serve lì a riconoscere le persone e il luogo.",
+ "Les remettre au format visage et corps (environ {p})": "Rimetterle in formato viso e corpo (circa {p})",
+ "Photo de départ et Muse": "Foto di partenza e Muse",
+ "Photo en simple référence": "Foto come semplice riferimento",
+ "Plan d'ouverture ajouté (plan {n}, {d} s, depuis la photo) : relisez son texte (« Modifier le texte du plan… »), puis fabriquez.": "Piano d'apertura aggiunto (piano {n}, {d} s, dalla foto): rileggete il suo testo (« Modificare il testo del piano… »), poi fabbricate.",
+ "Remettre au format visage et corps : {n}. {g} fiche(s) gardée(s) remise(s) telle(s) quelle(s) (gratuit), {r} à refaire (environ {p}). Continuer ?": "Rimettere in formato viso e corpo: {n}. {g} schede conservate ripristinate così (gratis), {r} da rifare (circa {p}). Continuare?",
+ "{n} fiche(s) au format 3 cases, sans tête au milieu.": "{n} schede nel formato a 3 riquadri, senza testa al centro.",
+ "✓ Fiches remises au format visage et corps.": "✓ Schede rimesse in formato viso e corpo."
 }
