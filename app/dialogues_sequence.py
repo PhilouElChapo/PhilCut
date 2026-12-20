@@ -177,11 +177,9 @@ class DialogueSequence(QDialog):
         self.b_reduire = QPushButton(_("Réduire"))
         self.b_reduire.setToolTip(_("La fabrication continue ; « Afficher la fenêtre » dans la barre du bas la rouvre"))
         self.b_reduire.clicked.connect(self.hide)
-        self.b_reduire.hide()
         hb.addWidget(self.b_reduire)
-        self._veille_reduire = QTimer(self)
-        self._veille_reduire.timeout.connect(lambda: self.b_reduire.setVisible(any(t.isRunning() for t in self.taches)))
-        self._veille_reduire.start(500)
+        # 1.4.167 (Philippe, 20/12 : « le bouton Repartir de zéro bouge et clignote avec celui d'à côté ») : deux minuteries
+        # se battaient (l'une cachait « Réduire » hors calcul, l'autre le remontrait) ; « Réduire » est toujours là (1.1.2)
         b_f = QPushButton(_("Fermer"))
         b_f.clicked.connect(self.reject)
         hb.addWidget(b_f)

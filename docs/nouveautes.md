@@ -4,7 +4,14 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.166 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.167 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.167 (on garde ce qui a marche le 20/12 au soir)
+- Muse avec fiches (« Muse Video 2 Reference ») : la consigne et les images envoyees redeviennent exactement celles de la 1.4.163, avec lesquelles les plans 1 et 2 du tarmac ont reussi (verifie : texte identique). La consigne courte en francais de la 1.4.164 est retiree.
+- « Poser dans le film » : le son fabrique par le moteur video (ambiance) n'est plus enleve d'office : PhilCut demande « Garder le son » ou « Poser muet » et retient votre choix pour la creation.
+- « Regler moi-meme » : les boutons « Repartir de zero » et « Reduire » ne bougent plus et ne clignotent plus (deux minuteries se battaient).
+- Restent en plus, sans rien changer au reste : le moteur « Muse Suite » (au choix), le bouton « Detailler par l'IA », la grande case du texte du plan, la question de redecoupage posee une seule fois, les fiches visage et corps pour les nouvelles fiches.
+
 
 ### 1.4.166
 - « Modifier le texte du plan… » : une grande case ou le texte revient a la ligne, au lieu d'une seule ligne a faire defiler.

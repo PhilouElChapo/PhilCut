@@ -13324,5 +13324,9 @@
  "L'IA détaille la consigne du plan {n}": "Die KI detailliert die Anweisung für Plan {n}",
  "L'IA n'a pas rendu de consigne détaillée : réessayez, ou gardez celle de PhilCut.": "Die KI hat keine detaillierte Anweisung geliefert: Versuchen Sie es erneut oder behalten Sie die von PhilCut.",
  "L'IA qui vous assiste réécrit la consigne en détail d'après le plan, les fiches et l'image de départ, pour que le moteur vidéo n'invente rien. Vous la relisez avant de la garder.": "Die KI, die Ihnen hilft, schreibt die Anweisung ausführlich neu, nach Plan, Blättern und Startbild, damit das Videomodell nichts erfindet. Sie lesen sie nach, bevor Sie sie behalten.",
- "✨ Détailler par l'IA, seconde par seconde (environ 0,01 $)": "✨ Mit der KI detaillieren, Sekunde für Sekunde (etwa 0,01 $)"
+ "✨ Détailler par l'IA, seconde par seconde (environ 0,01 $)": "✨ Mit der KI detaillieren, Sekunde für Sekunde (etwa 0,01 $)",
+ "Garder le son": "Ton behalten",
+ "Les vidéos ont un son fabriqué par le moteur (ambiance, bruits). Le garder dans le film, ou poser les plans muets ? Un plan où quelqu'un parle avec les lèvres calées garde toujours sa voix.": "Die Videos haben einen vom Modell erzeugten Ton (Atmosphäre, Geräusche). Im Film behalten oder die Pläne stumm einfügen? Ein Plan, in dem jemand lippensynchron spricht, behält immer seine Stimme.",
+ "Poser muet": "Stumm einfügen",
+ "Son des plans": "Ton der Pläne"
 }

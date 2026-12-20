@@ -13324,5 +13324,9 @@
  "L'IA détaille la consigne du plan {n}": "L'IA dettaglia la consegna del piano {n}",
  "L'IA n'a pas rendu de consigne détaillée : réessayez, ou gardez celle de PhilCut.": "L'IA non ha restituito una consegna dettagliata: riprovate, o tenete quella di PhilCut.",
  "L'IA qui vous assiste réécrit la consigne en détail d'après le plan, les fiches et l'image de départ, pour que le moteur vidéo n'invente rien. Vous la relisez avant de la garder.": "L'IA che vi assiste riscrive la consegna in dettaglio secondo il piano, le schede e l'immagine di partenza, perché il motore video non inventi nulla. La rileggete prima di tenerla.",
- "✨ Détailler par l'IA, seconde par seconde (environ 0,01 $)": "✨ Dettagliare con l'IA, secondo per secondo (circa 0,01 $)"
+ "✨ Détailler par l'IA, seconde par seconde (environ 0,01 $)": "✨ Dettagliare con l'IA, secondo per secondo (circa 0,01 $)",
+ "Garder le son": "Tenere il suono",
+ "Les vidéos ont un son fabriqué par le moteur (ambiance, bruits). Le garder dans le film, ou poser les plans muets ? Un plan où quelqu'un parle avec les lèvres calées garde toujours sa voix.": "I video hanno un suono fabbricato dal motore (ambiente, rumori). Tenerlo nel film o posare i piani muti? Un piano in cui qualcuno parla con le labbra sincronizzate conserva sempre la sua voce.",
+ "Poser muet": "Posare muto",
+ "Son des plans": "Suono dei piani"
 }

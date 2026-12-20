@@ -839,8 +839,7 @@ def consigne_detaillee(params, seq, i, moteur_video, niveau="claude"):
     import json
     from . import generateurs_video as GV
     pl = seq["plans"][i]
-    muse = Q.moteur_muse(seq, params, moteur_video)
-    noms = {p["nom"].lower(): (p["nom"] if muse else f"Character {chr(65 + k)}") for k, p in enumerate(seq["personnages"])}
+    noms = {p["nom"].lower(): f"Character {chr(65 + k)}" for k, p in enumerate(seq["personnages"])}
     absents = {n.lower() for n in pl.get("entrent") or []}
     image = pl.get("image") or Q.depart_prevu(seq, i) or pl.get("photo_ref")
     image = image if image and os.path.exists(image) else None

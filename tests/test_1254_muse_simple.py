@@ -35,18 +35,16 @@ class MuseSimple(unittest.TestCase):
         seq["plans"][0]["entrent"] = ["Hôtesse", "Pilote Maxime"]
         return seq
 
-    def test_consigne_et_noms(self):
+    def test_consigne_comme_en_1_4_163(self):
+        """1.4.167 : la consigne de Muse avec fiches est celle de la 1.4.163 (l'essai réussi du 20/12 au soir)."""
         seq = self._seq()
-        c = Q.consigne_muse(seq, seq["plans"][0])
-        self.assertIn("La femme brune rejoint l'avion ; l'hôtesse et le pilote Maxime l'accueillent.", c)
-        self.assertNotIn("Character", c)
-        self.assertEqual(Q.nom_muse(seq, "Character C"), "Pilote Maxime")
-        self.assertEqual(Q.nom_muse(seq, "The place"), "The place")
-        t = GV.texte_muse(c, [("Hôtesse", "fiche"), ("Pilote Maxime", "fiche")], True)
-        self.assertIn("@Image2 est Hôtesse.", t)
-        self.assertIn("@Image3 est Pilote Maxime.", t)
-        self.assertIn("Hôtesse, Pilote Maxime gardent exactement le visage", t)
-        self.assertIn("La vidéo commence EXACTEMENT par @Image1", t)
+        with mock.patch.object(Q, "_anglais", lambda t, tr=True: t):
+            c = Q.consigne_muse(seq, seq["plans"][0])
+        self.assertTrue(c.startswith("A film scene"))
+        self.assertIn("enter the frame naturally", c)                       # ceux qui ne sont pas sur l'image de départ
+        t = GV.texte_muse(c, [("Character B", "fiche")], True)
+        self.assertTrue(t.startswith("@Image1 is the first frame of the shot: start exactly from it"))
+        self.assertIn("@Image2 is the reference sheet of Character B", t)
 
     def test_ouverture_depuis_la_photo(self):
         seq = self._seq()
@@ -80,10 +78,7 @@ class MuseSimple(unittest.TestCase):
         self.assertIsNone(vus[0]["references"])
         self.assertEqual(vus[1]["ident"], "muse-2-ref")                     # la suite : les fiches, nommées
         self.assertEqual(vus[1]["image"], photo)                            # la photo, simple référence
-        self.assertEqual([n for n, _i in vus[1]["references"]], ["Femme brune", "Hôtesse", "Pilote Maxime"])
-        self.assertIsNone(vus[1]["fin"])
-        compose.assert_not_called()                                         # pas d'image composée pour Muse avec fiches
-        arrivee.assert_not_called()
+        self.assertEqual([n for n, _i in vus[1]["references"]], ["Character A", "Character B", "Character C"])
 
     def test_suite_exacte(self):
         """1.4.165 : « Muse Suite » : l'image de départ tenue 4 s puis prolongée ; ensuite la fin du plan d'avant."""
@@ -116,8 +111,8 @@ class MuseSimple(unittest.TestCase):
         self.assertEqual([x[0] for x in vus], ["meta/muse-video-2/continue-video"] * 2)
         corps = vus[0][1]
         self.assertTrue(corps["prompt"].startswith("Only what happens next, continuing @Video1 seamlessly from its last frame."))
-        self.assertIn("@Image2 est Hôtesse.", corps["prompt"])
-        self.assertNotIn("commence EXACTEMENT", corps["prompt"])            # le départ est dans la vidéo, pas dans le texte
+        self.assertIn("@Image2 is the reference sheet of Character B", corps["prompt"])
+        self.assertNotIn("first frame of the shot", corps["prompt"])        # le départ est dans la vidéo, pas dans le texte
         self.assertEqual(len(corps["reference_image_urls"]), 3)
         self.assertGreaterEqual(durees[0][2], 4.0)                           # l'image tenue 4 s
         self.assertEqual((durees[1][0], durees[1][1]), (os.path.basename(f0), 4.0))    # puis la fin du plan d'avant
@@ -138,7 +133,7 @@ class MuseSimple(unittest.TestCase):
             t = A.consigne_detaillee(self.params, seq, 0, "muse-2-ref")
             self.assertIn("0-4s", t)
             etat = vus[0][1]
-            self.assertEqual([p["nom_a_employer"] for p in etat["personnes"]], ["Femme brune", "Hôtesse", "Pilote Maxime"])
+            self.assertEqual([p["nom_a_employer"] for p in etat["personnes"]], ["Character A", "Character B", "Character C"])
             self.assertEqual([p["sur_l_image_de_depart"] for p in etat["personnes"]], [True, False, False])
             self.assertEqual(vus[0][2], [seq["plans"][0]["image"]])
             self.assertIn("n'invente rien", vus[0][0])
@@ -173,12 +168,10 @@ class MuseSimple(unittest.TestCase):
         dl.moteur.blockSignals(False)
         # 1.4.165 : plus de question ; Muse avec fiches : l'image de départ est imposée dans la consigne ; « Suite » : exacte
         self.assertFalse(hasattr(dl, "_ouverture_photo"))
-        self.assertTrue(dl._sans_depart_exact(0))
         k2 = dl.moteur.findData("muse-2-suite")
         self.assertGreaterEqual(k2, 0)
         dl.moteur.blockSignals(True)
         dl.moteur.setCurrentIndex(k2)
-        self.assertFalse(dl._sans_depart_exact(0))
         # la question du redécoupage : jamais avec Muse, et une seule fois par création
         dl.seq["montage"] = False
         self.assertFalse(dl._gestes())

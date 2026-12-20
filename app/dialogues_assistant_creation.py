@@ -4771,7 +4771,7 @@ class DialogueAssistant(QDialog):
             return False
         mv = Q.moteur_du_plan(self.seq, self.seq["plans"][i], self.params, mv)
         m = GV.modele(mv, self.params) or {}
-        return bool(m.get("muse") and m.get("references") and not m.get("suite"))
+        return False            # 1.4.167 : la vérification du départ reste faite pour tous (comme en 1.4.163)
 
     def _depart_coherent(self):
         """1.4.71 (Philippe, 09/12 : plan Phimax : l'image de départ la montre au bureau, l'action la fait entrer) : avant de
@@ -6133,6 +6133,24 @@ class DialogueAssistant(QDialog):
         c = p.clip(self.clip["id"]) if self.clip and self._suite() else None
         t = fin_clip(c) if c else self.ed.timeline.position
         self.apercu.arreter()
+        if self.seq.get("voix") != "moteur" and Q.plans_avec_son(self.seq):
+            # 1.4.167 : le son du moteur vidéo (ambiance) : au choix au moment de poser ; le choix d'avant est proposé
+            choix = getattr(self, "_test_son", None)
+            if choix is None and not os.environ.get("PHILCUT_TESTS"):
+                mb = QMessageBox(self)
+                mb.setWindowTitle(_("Son des plans"))
+                mb.setText(_("Les vidéos ont un son fabriqué par le moteur (ambiance, bruits). Le garder dans le film, ou poser "
+                             "les plans muets ? Un plan où quelqu'un parle avec les lèvres calées garde toujours sa voix."))
+                b_garder = mb.addButton(_("Garder le son"), QMessageBox.AcceptRole)
+                b_muet = mb.addButton(_("Poser muet"), QMessageBox.AcceptRole)
+                mb.addButton(_("Annuler"), QMessageBox.RejectRole)
+                mb.setDefaultButton(b_garder if self.seq.get("garder_son") else b_muet)
+                mb.exec()
+                if mb.clickedButton() not in (b_garder, b_muet):
+                    return
+                choix = mb.clickedButton() is b_garder
+            if choix is not None:
+                self.seq["garder_son"] = bool(choix)
         p.marquer()
         n, duree = Q.monter(p, self.seq, t)
         self._garder_dans_projet()

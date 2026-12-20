@@ -13333,5 +13333,9 @@
  "L'IA détaille la consigne du plan {n}": "The AI details the prompt of shot {n}",
  "L'IA n'a pas rendu de consigne détaillée : réessayez, ou gardez celle de PhilCut.": "The AI returned no detailed prompt: try again, or keep PhilCut's.",
  "L'IA qui vous assiste réécrit la consigne en détail d'après le plan, les fiches et l'image de départ, pour que le moteur vidéo n'invente rien. Vous la relisez avant de la garder.": "The AI assisting you rewrites the prompt in detail from the shot, the sheets and the start image, so that the video engine invents nothing. You reread it before keeping it.",
- "✨ Détailler par l'IA, seconde par seconde (environ 0,01 $)": "✨ Detail with the AI, second by second (about $0.01)"
+ "✨ Détailler par l'IA, seconde par seconde (environ 0,01 $)": "✨ Detail with the AI, second by second (about $0.01)",
+ "Garder le son": "Keep the sound",
+ "Les vidéos ont un son fabriqué par le moteur (ambiance, bruits). Le garder dans le film, ou poser les plans muets ? Un plan où quelqu'un parle avec les lèvres calées garde toujours sa voix.": "The videos have a sound made by the engine (ambience, noises). Keep it in the film, or place the shots muted? A shot where someone speaks with synced lips always keeps its voice.",
+ "Poser muet": "Place muted",
+ "Son des plans": "Sound of the shots"
 }

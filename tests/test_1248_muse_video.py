@@ -46,8 +46,8 @@ class Muse(unittest.TestCase):
         self.assertEqual(len(corps["reference_image_urls"]), 20)            # 1 départ + 19 références
         self.assertEqual(corps["duration"], 12)
         self.assertEqual(corps["aspect_ratio"], "9:16")
-        self.assertTrue(corps["prompt"].startswith("La vidéo commence EXACTEMENT par @Image1"))
-        self.assertIn("@Image2 est Maxime.", corps["prompt"])                 # 1.4.164 : les images nommées
+        self.assertTrue(corps["prompt"].startswith("@Image1 is the first frame"))
+        self.assertIn("@Image2 is the reference sheet of Maxime", corps["prompt"])
         self.assertIn("Hôtesse speaks with the voice of @Audio1", corps["prompt"])
         self.assertIn("They walk to the plane.", corps["prompt"])
         self.assertEqual(len(corps["reference_audio_urls"]), 1)
@@ -124,7 +124,7 @@ class Muse(unittest.TestCase):
         seq["plans"][0]["dit"] = {"texte": 'Bienvenue "à bord"', "qui": "Hôtesse", "voix": {"chemin": self.voix}}
         texte, voix = Q.parole_muse(seq, seq["plans"][0], "Shot.")
         self.assertIn("Bienvenue 'à bord'", texte)
-        self.assertEqual(voix, [("Hôtesse", self.voix)])          # 1.4.164 : le nom de la fiche
+        self.assertEqual(voix, [("Character A", self.voix)])      # 1.4.159 : le nom des images
 
         def fab(s, i, params, mv, progression=None, arret=None):
             f = os.path.join(self.d, f"{mv}.mp4")
