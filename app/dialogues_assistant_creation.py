@@ -3404,6 +3404,31 @@ class DialogueAssistant(QDialog):
         self._remplir_images((i, "arrivee"))
         self.etat.setText(_("✓ Image clef prise à la ligne rouge (réelle, gratuite)."))
 
+    def _texte_long(self, titre, question, defaut=""):
+        """1.4.165 (Philippe, 20/12 : texte du plan sur une seule ligne, à faire défiler : « saut de ligne pour corriger, ce
+        serait plus simple ») : un long texte à corriger, dans une grande case où il revient à la ligne. (texte, ok)."""
+        from PySide6.QtWidgets import QPlainTextEdit, QDialogButtonBox as _BB
+        d = QDialog(self)
+        d.setWindowTitle(titre)
+        v = QVBoxLayout(d)
+        lab = QLabel(question)
+        lab.setWordWrap(True)
+        v.addWidget(lab)
+        c = QPlainTextEdit()
+        c.setLineWrapMode(QPlainTextEdit.WidgetWidth)
+        c.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        c.setPlainText(defaut)
+        c.setTabChangesFocus(True)
+        v.addWidget(c, 1)
+        bb = _BB(_BB.Ok | _BB.Cancel)
+        bb.accepted.connect(d.accept)
+        bb.rejected.connect(d.reject)
+        v.addWidget(bb)
+        d.resize(760, 340)
+        d._defilant = True                 # la case a déjà son défilement vertical
+        ok = d.exec() == QDialog.Accepted
+        return " ".join(c.toPlainText().split()) if ok else defaut, ok
+
     def _precision(self, titre, question, defaut=""):
         if getattr(self, "_test_precision", None) is not None:
             return self._test_precision or defaut, True
@@ -4233,8 +4258,8 @@ class DialogueAssistant(QDialog):
         if essai is not None:
             texte, ok = essai, True
         else:
-            texte, ok = QInputDialog.getMultiLineText(self, _("Texte du plan {i}", i=i + 1),
-                                                      _("Ce qu'on voit dans ce plan, d'une traite :"), pl.get("action", ""))
+            texte, ok = self._texte_long(_("Texte du plan {i}", i=i + 1), _("Ce qu'on voit dans ce plan, d'une traite :"),
+                                         pl.get("action", ""))
         texte = (texte or "").strip()
         if not ok or not texte or texte == pl.get("action"):
             return

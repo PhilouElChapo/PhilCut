@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.165 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.166 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.166
+- « Modifier le texte du plan… » : une grande case ou le texte revient a la ligne, au lieu d'une seule ligne a faire defiler.
+
 
 ### 1.4.165 (la suite du plan avec Muse, sans question en trop)
 - Nouveau moteur « Muse Video 2 Suite » : la suite exacte du plan. Il demarre sur la derniere image du plan d'avant (ou sur l'image de depart, tenue 4 s puis prolongee) et garde les personnes de leurs fiches. 4 s d'amorce facturees en plus (environ 0,32 $ par plan). Un plan ou quelqu'un parle avec notre voix passe par « Muse Reference » (les levres calees sur notre son ne marchent pas en prolongation).
