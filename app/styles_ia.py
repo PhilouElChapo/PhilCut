@@ -212,7 +212,7 @@ for noms, d in _R:
         REFERENCES[n] = (noms[0].rstrip("*"), d)
 
 # mots qui annoncent un style : ils partent avec le nom
-LIENS = (r"(?:(?:dans\s+le\s+)?style\s+(?:de\s+|d'|du\s+)?|à\s+la\s+manière\s+(?:de\s+|d'|du\s+|des\s+)|façon\s+|comme\s+(?:dans\s+)?|"
+LIENS = (r"(?:(?:dans\s+le\s+)?style\s+(?:de\s+|d'|du\s+)?|(?:à\s+la\s+)?manière\s+(?:de\s+|d'|du\s+|des\s+)|façon\s+|comme\s+(?:dans\s+)?|"
          r"à\s+la\s+|(?:(?:dans|avec)\s+(?:un|le)\s+)?look\s+(?:de\s+|d'|du\s+)?|genre\s+|inspiré\s+(?:de\s+|d'|du\s+|par\s+))")
 _ASPECTS = {"musique": ("voix", "musique"), "image": ("image", "jeu", "graphisme"), "logo": ("graphisme", "image"),
             "video": ("image", "jeu", "graphisme")}
@@ -371,6 +371,13 @@ def _description(d, famille, avant=""):
     elif famille == "musique" and _ORCH.search(avant) and d.get("musique"):
         aspects = ("musique",)                    # « musique façon … » : l'orchestre seulement
     morceaux = [d[a] for a in aspects if d.get(a)]
+    if len(morceaux) > 1:                         # 1.4.173 : « image » et « graphisme » se répètent presque mot pour mot : chaque bout une fois
+        vus, uniques = set(), []
+        for bout in ", ".join(morceaux).split(", "):
+            if bout.strip().lower() not in vus:
+                vus.add(bout.strip().lower())
+                uniques.append(bout.strip())
+        morceaux = [", ".join(uniques)]
     if not morceaux:                              # rien pour cette famille : ce qui existe (ex. un chanteur dans une vidéo)
         morceaux = [v for v in d.values() if v][:1]
     return ", ".join(morceaux)

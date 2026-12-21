@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.172 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.173 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.173 (fenetres trop larges, style envoye deux fois, texte coupe)
+- Une fenetre qui devient plus large que l'ecran apres son affichage (Atelier IA, par exemple) est ramenee dans l'ecran : avant, seule la hauteur etait surveillee.
+- Le style « cartoon annees 60 » n'est plus envoye deux fois au moteur local d'images (deux phrases presque identiques s'ajoutaient) ; « maniere de » tapé sans « a la » est compris comme « a la maniere de » (plus de « similar to » parasite).
+- « Proposition de l'IA » : la longueur permise a l'IA suit celle du texte ; une longue description d'animation n'est plus coupee en plein mot.
 
 ### 1.4.172 (nouveau look « Cinema realiste (film) »)
 - Look « Cinema realiste (film) », d'apres le guide du film realiste : un peu plus sombre, image adoucie, grain, vignette, bandes noires, chaque reglage a part. La case « Avant / apres (moitie-moitie) » montre l'image d'origine a gauche et le look a droite, pour juger avant d'exporter. Le look « Cinema » d'avant reste tel quel.

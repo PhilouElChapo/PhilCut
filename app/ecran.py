@@ -111,8 +111,7 @@ class _Filtre(QObject):
             # l'écran : son contenu passe dans une zone qui défile.
             try:
                 dispo = place(obj)
-                if dispo is not None and not getattr(obj, "_ajustement_prevu", False) and \
-                        (obj.height() > dispo.height() * 0.94 or obj.minimumSizeHint().height() > dispo.height() * 0.94):
+                if dispo is not None and not getattr(obj, "_ajustement_prevu", False) and _depasse(obj, dispo):
                     obj._ajustement_prevu = True
                     QTimer.singleShot(0, lambda o=obj: _reprendre(o))
             except RuntimeError:
@@ -120,18 +119,25 @@ class _Filtre(QObject):
         return False
 
 
+def _depasse(o, dispo):
+    """Plus haute OU plus large que la place disponible (avant 1.4.173 seule la hauteur était surveillée)."""
+    return (o.height() > dispo.height() * 0.94 or o.minimumSizeHint().height() > dispo.height() * 0.94 or
+            o.width() > dispo.width() * 0.96 or o.minimumSizeHint().width() > dispo.width() * 0.96)
+
+
 def _reprendre(o):
     try:
         o._ajustement_prevu = False
         dispo = place(o)
-        if dispo is not None and (o.height() > dispo.height() * 0.94 or o.minimumSizeHint().height() > dispo.height() * 0.94):
+        if dispo is not None and _depasse(o, dispo):
             if not getattr(o, "_defilant", False):
                 _defilant(o, dispo)
             ajuster(o)
-            maxh = int(dispo.height() * 0.94)
-            if o.height() > maxh:
-                o.setMinimumHeight(0)
-                o.resize(o.width(), maxh)
+            maxh, maxw = int(dispo.height() * 0.94), int(dispo.width() * 0.96)
+            if o.height() > maxh or o.width() > maxw:
+                # 1.4.173 (Philippe, 21/12 : Atelier IA plus large que l'écran, bord gauche coupé) : la largeur est reprise aussi
+                o.setMinimumSize(min(o.minimumWidth(), maxw), 0)
+                o.resize(min(o.width(), maxw), min(o.height(), maxh))
                 g = o.frameGeometry()
                 g.moveCenter(dispo.center())
                 o.move(max(dispo.left(), g.left()), max(dispo.top(), g.top()))

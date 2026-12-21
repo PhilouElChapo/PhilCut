@@ -477,7 +477,8 @@ def ameliorer_texte(params, texte, quoi="idee", contexte="", niveau="claude"):
         raise A.ErreurAssistant(_("Ecrivez d'abord quelques mots."))
     r = A.demander(params, CONSIGNE_AMELIORER.format(quoi=QUOI.get(quoi, quoi), langue=_langue(),
                                                      contexte=("Contexte : " + contexte.strip()[:800] + "\n") if contexte.strip() else ""),
-                   texte.strip(), (), niveau, max_jetons=1500 if quoi == "paroles" else 700)
+                   texte.strip(), (), niveau,
+                   max_jetons=1500 if quoi == "paroles" else min(4000, max(700, len(texte) + 700)))   # 1.4.173 : un long texte n'est plus coupé
     r = r if isinstance(r, dict) else {}
     neuf = str(r.get("texte") or "").strip()
     if quoi != "paroles":
