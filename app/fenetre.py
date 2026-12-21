@@ -921,7 +921,26 @@ class Fenetre(QMainWindow):
                                                            "pas sur ce poste) : la qualité de ces passages sera réduite.", n=len(legeres)))
         from .dialogues_video import DialogueExport
         from . import export, titres
-        d = DialogueExport(self, ed.projet, self.params)
+        # 1.4.168 (Philippe, 21/12 : « export de la sélection ou de tout le projet ») : des plans sont sélectionnés dans la
+        # timeline : PhilCut demande s'il faut n'exporter qu'eux
+        pj = ed.projet
+        choisis = [i for i in ed.timeline.selection() if ed.projet.clip(i)]
+        partiel = getattr(self, "_test_export_selection", None)
+        if choisis and len(choisis) < len(ed.projet.clips) and partiel is None and not os.environ.get("PHILCUT_TESTS"):
+            mb = QMessageBox(self)
+            mb.setWindowTitle(_("Exporter"))
+            mb.setText(_("{n} plan(s) sont sélectionnés dans la timeline. Exporter seulement cette sélection (avec les textes "
+                         "sélectionnés), ou tout le projet ?", n=len(choisis)))
+            b_sel = mb.addButton(_("La sélection"), QMessageBox.AcceptRole)
+            b_tout = mb.addButton(_("Tout le projet"), QMessageBox.AcceptRole)
+            mb.addButton(_("Annuler"), QMessageBox.RejectRole)
+            mb.exec()
+            if mb.clickedButton() not in (b_sel, b_tout):
+                return
+            partiel = mb.clickedButton() is b_sel
+        if partiel and choisis:
+            pj = export.selection(ed.projet, choisis, ed.timeline.selection_calques()) or ed.projet
+        d = DialogueExport(self, pj, self.params)
         if d.exec() != QDialog.Accepted:
             return
         sortie = d.chemin.text().strip()
@@ -932,14 +951,14 @@ class Fenetre(QMainWindow):
         self.params["export_destination"] = d.dest.currentData()
         self.params.enregistrer()
         dest, enc, qual = d.dest.currentData(), d.enc.currentData(), d.qualite.currentData()
-        st = list(ed.projet.d.get("sous_titres") or [])
-        ed.projet.d["ducking"] = self.params.get("ducking", True)
+        st = list(pj.d.get("sous_titres") or [])
+        pj.d["ducking"] = self.params.get("ducking", True)
         # 1.4.1 : volume du film. Ramené à la cible (conseillé) ; laissé tel quel s'il est demandé, après avertissement
         from . import niveau_sonore as NS
         tel_quel = not self.params.get("son_normaliser", True)
-        _k, lufs, crete = NS.cible(ed.projet, self.params, dest)
+        _k, lufs, crete = NS.cible(pj, self.params, dest)
         if tel_quel:
-            mes = NS.a_jour(ed.projet)
+            mes = NS.a_jour(pj)
             etat, phrase = NS.verdict(mes, lufs, crete) if mes else ("ok", "")
             if etat != "ok":
                 q = QMessageBox(QMessageBox.Warning, _("Volume du film"), phrase + "\n\n" + _(
@@ -954,7 +973,7 @@ class Fenetre(QMainWindow):
                 elif q.clickedButton() is not b_tel:
                     return
         import copy
-        projet_copie = copy.deepcopy(ed.projet)
+        projet_copie = copy.deepcopy(pj)
         projet_copie.d["son_tel_quel"], projet_copie.d["son_lufs"] = tel_quel, lufs
         travaux = [(projet_copie, sortie, dest)]
         noms = {sortie}
@@ -966,8 +985,8 @@ class Fenetre(QMainWindow):
                 b, x = os.path.splitext(nom)
                 nom = f"{b}_{dest2}{x}"
             noms.add(nom)
-            pj2 = export.autre_format(ed.projet, dest2)
-            pj2.d["son_tel_quel"], pj2.d["son_lufs"] = tel_quel, NS.cible(ed.projet, self.params, dest2)[1]
+            pj2 = export.autre_format(pj, dest2)
+            pj2.d["son_tel_quel"], pj2.d["son_lufs"] = tel_quel, NS.cible(pj, self.params, dest2)[1]
             travaux.append((pj2, nom, dest2))
 
         def travail(tache):

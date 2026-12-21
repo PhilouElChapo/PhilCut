@@ -792,7 +792,12 @@ class Editeur(QWidget):
         # préparation automatique des passages avec effets (0.3.1)
         from .preparation import Preparation
         self.preparation = Preparation(self)
-        self.apercu.fournisseur = self.preparation.tranche_prete
+        self.apercu.fournisseur = self._tranche_pour_lecture
+        # 1.4.168 (Philippe, 21/12 : « pas assez de buffer de lecture ; les effets, on ne les voit jamais, même avec l'option ») :
+        # pendant la lecture, PhilCut regarde devant le curseur et prépare ce qui arrive (effets, transitions)
+        self._veille_lecture = QTimer(self)
+        self._veille_lecture.timeout.connect(self._preparer_la_suite)
+        self._veille_lecture.start(1000)
         self.timeline.etats_preparation = self.preparation.etats
         self.preparation.change.connect(self._preparation_change)
         self.timeline.element_clique.connect(self._element_clique)
@@ -4473,6 +4478,40 @@ class Editeur(QWidget):
                                                        or c.get("transition")):
                 return True
         return False                                      # titres et Goodies : déjà dessinés en direct par l'aperçu
+
+    def _tranche_pour_lecture(self, t):
+        """(début, fin, fichier) à jouer à la place des rushes à l'instant t : un passage rendu pour la lecture avec effets
+        (même état du montage), sinon la tranche préparée en arrière-plan."""
+        etat = self.apercu._etat_projet()
+        for (d, f, e), chemin in list(getattr(self, "_segments_rendus", {}).items()):
+            if e == etat and d - 0.02 <= t < f - 0.3 and os.path.exists(chemin):
+                return (d, f, chemin)
+        return self.preparation.tranche_prete(t)
+
+    def _preparer_la_suite(self):
+        """Toutes les secondes pendant la lecture : ce qui arrive dans les 12 s et n'est pas prêt (effet, transition) est
+        rendu d'avance ; la lecture le prend au passage (fournisseur), sans s'arrêter."""
+        try:
+            a = self.apercu
+            if not a.en_lecture or not self.params.get("lecture_effets", True) or not self.projet:
+                return
+            t = a.t
+            if a.segment is not None:
+                fin = a.segment[1]
+                if fin - t < 8.0 and fin < self.projet.duree() - 0.2 and self._a_des_effets(fin, fin + 15.0) \
+                        and not self._tranche_pour_lecture(fin + 0.05):
+                    self._preparer_segment(fin, 15.0)
+                return
+            from .preparation import TRANCHE
+            for n in range(int(t // TRANCHE), int(t // TRANCHE) + 4):
+                x, y = n * TRANCHE, (n + 1) * TRANCHE
+                if y <= t + 0.5 or x >= self.projet.duree():
+                    continue
+                if self._a_des_effets(x, y) and not self._tranche_pour_lecture(max(x, t) + 0.05):
+                    self._preparer_segment(x, 12.0)
+                    break
+        except Exception:      # noqa: BLE001 : une veille ne doit jamais gêner la lecture
+            pass
 
     def lecture_auto(self):
         """Espace / Lecture (0.9.31) : s'il y a des effets ou des transitions à venir, la lecture les

@@ -103,7 +103,8 @@ class TestPreparationEditeur(unittest.TestCase):
             # Annuler : les tranches de l'état précédent restent prêtes (empreinte) — pas de recalcul inutile
             ed.annuler()
             ed.preparation._recalculer()
-            self.assertEqual(ed.preparation.etats(), [])
+            # 1.4.168 : le raccord entre les deux plans (tranche 4-8 s) est préparé lui aussi, pour une lecture sans à-coup
+            self.assertEqual([e for e in ed.preparation.etats() if e[:2] != (4.0, 8.0)], [])
             ed.projet.modifie = False
             f.attendre_taches()
             f.close()

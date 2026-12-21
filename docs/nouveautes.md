@@ -4,7 +4,15 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.167 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.168 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.168 (montage : lecture fluide, export de la selection, transition Flou)
+- Lecture : le raccord entre deux plans est prepare en arriere-plan comme un effet (barre rouge puis verte au-dessus de la timeline) ; une fois vert, le passage d'un plan a l'autre se lit d'un seul tenant, sans a-coup, comme a l'export.
+- Lecture avec les effets : pendant la lecture, PhilCut regarde 12 s devant le curseur et prepare d'avance les effets et transitions qui arrivent ; il les prend au passage sans s'arreter.
+- Exporter : si des plans sont selectionnes dans la timeline, PhilCut demande « La selection » ou « Tout le projet ». La selection est exportee seule, ramenee a zero, avec les textes selectionnes et les sous-titres du passage.
+- Nouvelle transition « Flou » : l'image se trouble, passe au plan suivant, puis redevient nette (comme le raccord que Muse a fait seul dans le tarmac). Elle est dans la liste des transitions, jamais posee d'office.
+- Assistant, decoupage : chaque plan dit ou est chacun au debut (« deja debout a cote de… », « qui se tenait hors champ pres de…, entre dans le cadre »), puis les gestes dans l'ordre : la methode du tarmac reussi.
+
 
 ### 1.4.167 (on garde ce qui a marche le 20/12 au soir)
 - Muse avec fiches (« Muse Video 2 Reference ») : la consigne et les images envoyees redeviennent exactement celles de la 1.4.163, avec lesquelles les plans 1 et 2 du tarmac ont reussi (verifie : texte identique). La consigne courte en francais de la 1.4.164 est retiree.

@@ -25,6 +25,11 @@ MAX_CACHE = 60                  # tranches gardées sur le disque
 
 def a_preparer(projet, a, b):
     """La tranche [a, b] contient-elle quelque chose que la lecture brute ne montre pas ?"""
+    # 1.4.168 (Philippe, 21/12 : « quand je lis avec PhilCut ça saccade au passage du plan 1 au plan 2, alors que l'export est
+    # fluide ») : un raccord entre deux plans est préparé comme un effet : la lecture joue la tranche rendue, d'un seul tenant
+    for c in projet.clips_piste("video"):
+        if a + 0.05 < c["debut"] < b - 0.05:
+            return True
     for c in projet.clips_piste("video"):
         t_ = E.transition_active(c)
         if fin_clip(c) <= a or c["debut"] - (E.avant_coupe(t_) if t_ else 0.0) >= b:

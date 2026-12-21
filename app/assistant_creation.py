@@ -65,6 +65,13 @@ Règles impératives :
 - PERSONNE SANS FICHE (1.4.4) : n'ajoute jamais une personne qui n'est pas un des personnages (agents de piste,
   passagers, passants, foule, personnel) : le moteur vidéo l'invente et elle change d'un plan à l'autre. Le décor réel
   vient déjà de l'image de départ ; n'écris que ce que font les personnages.
+- PLANS PRECIS (1.4.168, méthode de Philippe le 20/12, celle du tarmac réussi) : l'« action » de chaque plan dit, pour
+  chaque personne, OU elle est au début du plan par rapport à l'image de départ ou à la fin du plan d'avant : déjà dans
+  l'image (« le pilote et l'hôtesse, déjà debout à côté des deux femmes devant l'avion, leur sourient… »), ou hors champ
+  et qui entre (« le pilote et l'hôtesse, qui se tenaient près de l'avion hors champ, entrent dans le cadre et
+  s'approchent d'elles »). Puis les gestes, dans l'ordre, chacun avec son sujet nommé. Une personne ne sort pas d'un
+  véhicule ou d'un bâtiment qu'on n'a pas vu s'ouvrir : fais-la plutôt se tenir à côté. Sois précis sur qui, où et quoi ;
+  laisse libres les détails (expressions, petits gestes).
 - UN PLAN DE COUPE = UNE SEULE ACTION, 4 à 5 s (pas « puis » ni deux gestes).
 - PRESENCE CONTINUE (1.4.6) : une personne présente dans le plan d'avant et dans le plan d'après est aussi dans
   « personnages » du plan entre les deux (de dos ou en amorce si elle n'a pas de visage), sinon elle disparaît.

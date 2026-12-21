@@ -180,6 +180,10 @@ CATALOGUE = {
     "t_glisse": ("transition", _("Glissé"), _("Le plan suivant pousse le précédent vers la gauche."), [("duree", _("Durée (s)"), "float", 0.6, 0.2, 2.0)], None),
     "t_cercle": ("transition", _("Cercle"), _("Le plan suivant s'ouvre en cercle depuis le centre."), [("duree", _("Durée (s)"), "float", 0.8, 0.2, 2.0)], None),
     "t_pixels": ("transition", _("Pixels"), _("L'image se pixellise puis se reforme sur le plan suivant."), [("duree", _("Durée (s)"), "float", 0.7, 0.2, 2.0)], None),
+    # 1.4.168 (Philippe, 21/12 : la transition que Muse a faite seul dans le tarmac, « une sorte de flou qui passe d'un plan à
+    # l'autre ; imite-la et nomme-la Flou ») : l'image devient floue, les deux plans se mélangent, puis elle redevient nette
+    "t_flou": ("transition", _("Flou"), _("L'image se trouble, passe au plan suivant, puis redevient nette : un raccord doux, "
+                                          "comme une mise au point."), [("duree", _("Durée (s)"), "float", 0.9, 0.3, 3.0)], None),
     "t_flou_fondu": ("transition", _("Fondu flou"), _("Passage flou et lumineux d'un plan à l'autre."), [("duree", _("Durée (s)"), "float", 0.7, 0.2, 2.0)], None),
     "t_file": ("transition", _("Filé (whip pan)"), _("Panoramique très rapide et flou : la caméra « fouette » d'un plan à l'autre."),
                [("duree", _("Durée (s)"), "float", 0.35, 0.15, 1.0)], None),
@@ -626,7 +630,8 @@ def _etiquette():
 XFADE = {"t_fondu_enchaine": "fade", "t_dissolution": "dissolve", "t_glisse": "slideleft", "t_cercle": "circleopen",
          "t_pixels": "pixelize", "t_flou_fondu": "hblur", "t_diagonale": "diagbr", "t_file": "slideleft",
          "t_zoom_avant": "zoomin", "t_lisse": "smoothleft", "t_file_vertical": "slideup", "t_radial": "radial", "t_vent": "hrwind",
-         "t_tranches": "hlslice", "t_couverture": "coverleft", "t_gris": "fadegrays"}
+         "t_tranches": "hlslice", "t_couverture": "coverleft", "t_gris": "fadegrays", "t_flou": "fade"}
+FLOU_DOUX = {"t_flou": 0.014}            # 1.4.168 : flou qui monte puis redescend pendant la fusion (part de la largeur)
 FLOU_FUSION = {"t_file": 0.06, "t_file_vertical": -0.06, "t_zoom_avant": 0.012}   # < 0 : flou vertical          # transition fusion suivie d'un flou de mouvement horizontal (part de la largeur)
 
 

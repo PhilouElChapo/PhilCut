@@ -253,6 +253,15 @@ class Exportateur:
                     k = max(2, int((self.L if part > 0 else self.H) * abs(part)))
                     sx, sy = (k, 1) if part > 0 else (1, k)
                     flou = f",avgblur=sizeX={sx}:sizeY={sy}:enable='between(t,{long_cour - d:.3f},{long_cour:.3f})'"
+                if eid in getattr(E, "FLOU_DOUX", {}):  # « Flou » : le flou monte jusqu'au milieu du passage puis redescend
+                    sigma = max(4.0, self.L * E.FLOU_DOUX[eid])
+                    marge = d * 0.35                    # le trouble commence un peu avant la fusion et finit un peu après
+                    a_, b_ = max(0.0, long_cour - d - marge), long_cour + marge
+                    tc, h = (a_ + b_) / 2, max(0.05, (b_ - a_) / 2)
+                    u1, u2, u3 = self._nom("fl"), self._nom("fl"), self._nom("fl")
+                    w = f"clip(1-abs((T-{tc:.3f})/{h:.3f}),0,1)"
+                    flou = (f",split[{u1}][{u2}];[{u2}]gblur=sigma={sigma:.1f}:enable='between(t,{a_:.3f},{b_:.3f})'[{u3}];"
+                            f"[{u1}][{u3}]blend=all_expr='A*(1-{w})+B*{w}'")
                 self.filtres.append(f"[{cour}][{s}]xfade=transition={moteur.transition_xfade(genre)}:duration={d:.3f}:offset={long_cour - d:.3f}{flou}[{nom}]")
                 long_cour = long_cour + lg - d
             else:
@@ -1039,6 +1048,30 @@ def nom_autre(sortie, destination):
     _n, L, H = M.DESTINATIONS.get(destination, ("", 1920, 1080))[:3]
     base, ext = os.path.splitext(sortie)
     return f"{base}_{'vertical' if H > L else 'carre' if H == L else 'horizontal'}{ext or '.mp4'}"
+
+
+def selection(projet, ids_clips, ids_calques=()):
+    """1.4.168 (Philippe, 21/12 : « quand j'exporte, pouvoir ne prendre que certains plans, voire une piste ; ce qui est
+    sélectionné sera exporté ») : une copie du projet réduite aux plans sélectionnés (et aux textes et Goodies sélectionnés),
+    ramenée à 0 ; les sous-titres du passage suivent. None si rien d'exportable n'est sélectionné."""
+    import copy
+    ids, cal = set(ids_clips or []), set(ids_calques or [])
+    gardes = [c for c in projet.clips if c["id"] in ids]
+    if not gardes:
+        return None
+    p = copy.deepcopy(projet)
+    p.d["clips"] = [c for c in p.clips if c["id"] in ids]
+    p.d["titres"] = [t for t in p.titres if t.get("id") in cal]
+    p.d["goodies"] = [g for g in p.goodies if g.get("id") in cal]
+    a = min(c["debut"] for c in gardes)
+    b = max(fin_clip(c) for c in gardes)
+    for cle in ("sous_titres", "sous_titres_radio"):
+        p.d[cle] = [[max(0.0, x[0] - a), min(b, x[1]) - a] + list(x[2:]) for x in (projet.d.get(cle) or [])
+                    if x[1] > a and x[0] < b]
+    st, radio = p.d["sous_titres"], p.d["sous_titres_radio"]
+    p = extrait(p, a, b)
+    p.d["sous_titres"], p.d["sous_titres_radio"] = st, radio
+    return p
 
 
 def extrait(projet, debut, fin):

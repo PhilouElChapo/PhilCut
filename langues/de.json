@@ -13328,5 +13328,9 @@
  "Garder le son": "Ton behalten",
  "Les vidéos ont un son fabriqué par le moteur (ambiance, bruits). Le garder dans le film, ou poser les plans muets ? Un plan où quelqu'un parle avec les lèvres calées garde toujours sa voix.": "Die Videos haben einen vom Modell erzeugten Ton (Atmosphäre, Geräusche). Im Film behalten oder die Pläne stumm einfügen? Ein Plan, in dem jemand lippensynchron spricht, behält immer seine Stimme.",
  "Poser muet": "Stumm einfügen",
- "Son des plans": "Ton der Pläne"
+ "Son des plans": "Ton der Pläne",
+ "L'image se trouble, passe au plan suivant, puis redevient nette : un raccord doux, comme une mise au point.": "Das Bild wird unscharf, wechselt zum nächsten Plan und wird wieder scharf: ein weicher Übergang, wie eine Schärfeverlagerung.",
+ "La sélection": "Die Auswahl",
+ "Tout le projet": "Das ganze Projekt",
+ "{n} plan(s) sont sélectionnés dans la timeline. Exporter seulement cette sélection (avec les textes sélectionnés), ou tout le projet ?": "{n} Pläne sind in der Timeline ausgewählt. Nur diese Auswahl exportieren (mit den ausgewählten Texten) oder das ganze Projekt?"
 }

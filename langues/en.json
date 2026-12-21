@@ -13337,5 +13337,9 @@
  "Garder le son": "Keep the sound",
  "Les vidéos ont un son fabriqué par le moteur (ambiance, bruits). Le garder dans le film, ou poser les plans muets ? Un plan où quelqu'un parle avec les lèvres calées garde toujours sa voix.": "The videos have a sound made by the engine (ambience, noises). Keep it in the film, or place the shots muted? A shot where someone speaks with synced lips always keeps its voice.",
  "Poser muet": "Place muted",
- "Son des plans": "Sound of the shots"
+ "Son des plans": "Sound of the shots",
+ "L'image se trouble, passe au plan suivant, puis redevient nette : un raccord doux, comme une mise au point.": "The picture blurs, moves to the next shot, then becomes sharp again: a soft cut, like a focus pull.",
+ "La sélection": "The selection",
+ "Tout le projet": "The whole project",
+ "{n} plan(s) sont sélectionnés dans la timeline. Exporter seulement cette sélection (avec les textes sélectionnés), ou tout le projet ?": "{n} shot(s) are selected in the timeline. Export only this selection (with the selected texts), or the whole project?"
 }
