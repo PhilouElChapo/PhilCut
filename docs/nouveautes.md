@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.173 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.174 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.174 (les etapes du plan plus visibles)
+- Animation libre (look pro) : la liste « Les etapes » n'etait plus que de 170 pixels de haut avec de la place vide dessous ; elle prend maintenant la place libre de la fenetre.
 
 ### 1.4.173 (fenetres trop larges, style envoye deux fois, texte coupe)
 - Une fenetre qui devient plus large que l'ecran apres son affichage (Atelier IA, par exemple) est ramenee dans l'ecran : avant, seule la hauteur etait surveillee.

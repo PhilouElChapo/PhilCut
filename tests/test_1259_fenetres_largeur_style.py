@@ -50,5 +50,20 @@ class Longueur(unittest.TestCase):
         self.assertLess(vus[1], 800)
 
 
+class Etapes(unittest.TestCase):
+    def test_liste_des_etapes_prend_la_place(self):
+        from app.fenetre import Fenetre
+        from app.dialogues_motion_libre import DialogueMotionLibre
+        f = Fenetre(); f.bienvenue = lambda *a, **k: None
+        d = DialogueMotionLibre(f.nouveau_projet("16:9"))
+        d.show(); app.processEvents()
+        d.etapes.addItems([f"{k}. 0-1 s : une étape assez longue pour passer à la ligne dans la liste du plan" for k in range(1, 7)])
+        d.g_etapes.show()
+        for _ in range(5):
+            app.processEvents()
+        self.assertGreater(d.etapes.height(), 190)          # avant : 170 au plus, avec de la place vide dessous
+        d.close(); f.close()
+
+
 if __name__ == "__main__":
     unittest.main()

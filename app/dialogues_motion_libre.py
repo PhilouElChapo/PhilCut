@@ -245,10 +245,10 @@ class DialogueMotionLibre(QDialog):
         self.etapes = QListWidget()
         self.etapes.setAccessibleName(_("Etapes du plan"))
         self.etapes.setIconSize(QSize(96, 54))
-        self.etapes.setMaximumHeight(170)
+        self.etapes.setMinimumHeight(190)        # 1.4.173 (Philippe, 21/12 : « rendre les plans plus visibles ») : la liste prend la place libre
         self.etapes.setWordWrap(True)
         self.etapes.currentRowChanged.connect(self._etape_choisie)
-        ve.addWidget(self.etapes)
+        ve.addWidget(self.etapes, 1)
         he = QHBoxLayout()
         self.remarque_etape = QLineEdit()
         self.remarque_etape.setAccessibleName(_("Ce qu'il faut changer dans cette étape"))
@@ -269,7 +269,7 @@ class DialogueMotionLibre(QDialog):
         he.addWidget(self.b_retirer_etape)
         ve.addLayout(he)
         self.g_etapes.hide()
-        droite.addWidget(self.g_etapes)
+        droite.addWidget(self.g_etapes, 4)
         self._vignettes = None
         droite.addStretch(1)
         self.b_installer = QPushButton("")
