@@ -28,6 +28,12 @@ CATALOGUE = {
                     [("force", _("Force"), "float", 1.0, 0.0, 2.0)], None),
     "cinema": ("look", _("Cinéma"), _("Grain léger, bandes noires, contraste de film."),
                [("bandes", _("Bandes noires"), "bool", True, 0, 1), ("grain", _("Grain"), "float", 0.3, 0.0, 1.0)], None),
+    # 1.4.171 (guide RFIA du film réaliste : plus sombre, grain, vignette, plus doux, bandes noires, avec avant / après)
+    "cinema_film": ("look", _("Cinéma réaliste (film)"), _("Le rendu d'un film : un peu plus sombre, image adoucie, grain, vignette, bandes noires. "
+                                                           "« Avant / après » montre l'image d'origine à gauche et le look à droite."),
+                    [("sombre", _("Plus sombre"), "float", 0.4, 0.0, 1.0), ("douceur", _("Adoucir"), "float", 0.3, 0.0, 1.0),
+                     ("grain", _("Grain"), "float", 0.3, 0.0, 1.0), ("vignette", _("Vignette"), "float", 0.5, 0.0, 1.0),
+                     ("bandes", _("Bandes noires"), "bool", True, 0, 1), ("comparer", _("Avant / après (moitié-moitié)"), "bool", False, 0, 1)], None),
     "lut": ("look", _("Mon look (fichier LUT)"), _("Applique un look tout fait d'un fichier .cube ou .3dl (étalonnage de cinéaste, preset de "
                                                     "votre caméra, téléchargé sur Internet)."),
             [("fichier", _("Fichier LUT"), "fichier", "", "LUT (*.cube *.3dl)", 0), ("force", _("Force"), "float", 1.0, 0.1, 1.0)], None),
@@ -467,6 +473,23 @@ def filtre(effet, ctx=None):
             h = int(ctx.get("hauteur") or 1080)
             out.append(f"drawbox=y=0:w=iw:h={int(h * 0.12)}:c=black:t=fill,drawbox=y=ih-{int(h * 0.12)}:w=iw:h={int(h * 0.12)}:c=black:t=fill")
         return ",".join(out)
+    if i == "cinema_film":
+        out = [f"eq=brightness={-0.08 * f('sombre'):.3f}:contrast={1 + 0.1 * f('sombre'):.3f}:saturation={1 - 0.12 * f('sombre'):.3f}"]
+        if f("douceur") > 0.01:
+            out.append(f"gblur=sigma={0.2 + 1.2 * f('douceur'):.2f}")
+        if f("vignette") > 0.01:
+            out.append(f"vignette=angle={3.14159 / (6.0 - 3.2 * f('vignette')):.4f}")
+        if f("grain") > 0.01:
+            out.append(f"noise=alls={int(14 * f('grain'))}:allf=t")
+        if _p(effet, "bandes"):
+            h = int(ctx.get("hauteur") or 1080)
+            out.append(f"drawbox=y=0:w=iw:h={int(h * 0.12)}:c=black:t=fill,drawbox=y=ih-{int(h * 0.12)}:w=iw:h={int(h * 0.12)}:c=black:t=fill")
+        chaine = ",".join(out)
+        if _p(effet, "comparer"):                          # l'image d'origine à gauche, le look à droite
+            n = _etiquette()
+            return (f"split[{n}a][{n}b];[{n}b]{chaine}[{n}c];[{n}a]crop=iw/2:ih:0:0[{n}l];[{n}c]crop=iw/2:ih:iw/2:0[{n}r];"
+                    f"[{n}l][{n}r]hstack")
+        return chaine
     if i == "vintage":
         return "curves=preset=vintage,vignette=PI/4,noise=alls=8:allf=t"
     if i == "lumiere":

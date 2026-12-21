@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.171 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.172 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.172 (nouveau look « Cinema realiste (film) »)
+- Look « Cinema realiste (film) », d'apres le guide du film realiste : un peu plus sombre, image adoucie, grain, vignette, bandes noires, chaque reglage a part. La case « Avant / apres (moitie-moitie) » montre l'image d'origine a gauche et le look a droite, pour juger avant d'exporter. Le look « Cinema » d'avant reste tel quel.
+
 
 ### 1.4.171 (brouillon 3D : planche d'avis, decor reel, consigne ; eclate : textures et controle de l'IA)
 - Brouillon 3D, « Planche d'avis (6 images) » : six images datees ; vous cochez celles qui ne vont pas et ecrivez un mot ; l'IA corrige d'apres vos remarques et Blender refait le brouillon gratuitement.

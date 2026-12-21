@@ -13391,5 +13391,10 @@
  "📝 Consigne vidéo, seconde par seconde": "📝 Instrucción de vídeo, segundo a segundo",
  "🔎 Contrôle de l'IA ({n}/10) : {d}": "🔎 Control de la IA ({n}/10): {d}",
  "🔎 Contrôle de l'IA : rien à reprendre ({n}/10).": "🔎 Control de la IA: nada que rehacer ({n}/10).",
- "🖼 Planche d'avis (6 images)": "🖼 Panel de opiniones (6 imágenes)"
+ "🖼 Planche d'avis (6 images)": "🖼 Panel de opiniones (6 imágenes)",
+ "Adoucir": "Suavizar",
+ "Avant / après (moitié-moitié)": "Antes / después (mitad y mitad)",
+ "Cinéma réaliste (film)": "Cine realista (película)",
+ "Le rendu d'un film : un peu plus sombre, image adoucie, grain, vignette, bandes noires. « Avant / après » montre l'image d'origine à gauche et le look à droite.": "El aspecto de una película: algo más oscuro, imagen suavizada, grano, viñeta, bandas negras. «Antes / después» muestra la imagen original a la izquierda y el aspecto a la derecha.",
+ "Plus sombre": "Más oscuro"
 }

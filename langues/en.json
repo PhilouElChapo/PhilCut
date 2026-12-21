@@ -13400,5 +13400,10 @@
  "📝 Consigne vidéo, seconde par seconde": "📝 Video prompt, second by second",
  "🔎 Contrôle de l'IA ({n}/10) : {d}": "🔎 AI check ({n}/10): {d}",
  "🔎 Contrôle de l'IA : rien à reprendre ({n}/10).": "🔎 AI check: nothing to redo ({n}/10).",
- "🖼 Planche d'avis (6 images)": "🖼 Feedback board (6 frames)"
+ "🖼 Planche d'avis (6 images)": "🖼 Feedback board (6 frames)",
+ "Adoucir": "Soften",
+ "Avant / après (moitié-moitié)": "Before / after (half and half)",
+ "Cinéma réaliste (film)": "Realistic cinema (film)",
+ "Le rendu d'un film : un peu plus sombre, image adoucie, grain, vignette, bandes noires. « Avant / après » montre l'image d'origine à gauche et le look à droite.": "The look of a film: a little darker, softened picture, grain, vignette, black bars. \"Before / after\" shows the original picture on the left and the look on the right.",
+ "Plus sombre": "Darker"
 }

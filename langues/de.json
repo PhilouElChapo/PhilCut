@@ -13391,5 +13391,10 @@
  "📝 Consigne vidéo, seconde par seconde": "📝 Videoanweisung, Sekunde für Sekunde",
  "🔎 Contrôle de l'IA ({n}/10) : {d}": "🔎 KI-Prüfung ({n}/10): {d}",
  "🔎 Contrôle de l'IA : rien à reprendre ({n}/10).": "🔎 KI-Prüfung: nichts zu überarbeiten ({n}/10).",
- "🖼 Planche d'avis (6 images)": "🖼 Feedback-Tafel (6 Bilder)"
+ "🖼 Planche d'avis (6 images)": "🖼 Feedback-Tafel (6 Bilder)",
+ "Adoucir": "Weichzeichnen",
+ "Avant / après (moitié-moitié)": "Vorher / nachher (halb und halb)",
+ "Cinéma réaliste (film)": "Realistisches Kino (Film)",
+ "Le rendu d'un film : un peu plus sombre, image adoucie, grain, vignette, bandes noires. « Avant / après » montre l'image d'origine à gauche et le look à droite.": "Der Look eines Films: etwas dunkler, weicheres Bild, Korn, Vignette, schwarze Balken. „Vorher / nachher“ zeigt links das Originalbild und rechts den Look.",
+ "Plus sombre": "Dunkler"
 }
