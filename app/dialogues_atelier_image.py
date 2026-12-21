@@ -2577,7 +2577,12 @@ class DialogueAtelierImage(QDialog):
         self.b_e3d_video_reel.clicked.connect(lambda: self.video_reelle_3d())
         h.addWidget(self.b_e3d_video_reel)
         va.addLayout(h)
-        self.b_e3d_reel = QPushButton(_("Rendre réaliste d'après la photo (environ {p} $)", p=f"{AI.PRIX_CLOUD:.2f}".replace(".", ",")))
+        self.c_texture = QComboBox()                                        # 1.4.171 : textures rapides par défaut, fines au clic
+        self.c_texture.addItem(_("Textures rapides (1K)"), "1K")
+        self.c_texture.addItem(_("Textures fines (2K, un peu plus cher)"), "2K")
+        self.c_texture.setToolTip(_("Rapide : image 1K, environ 0,04 $. Fine : 2K, environ 0,06 $ (Nano Banana 3 seulement)."))
+        va.addWidget(self.c_texture)
+        self.b_e3d_reel = QPushButton(_("Rendre réaliste d'après la photo (environ {p} $ + contrôle de l'IA)", p=f"{AI.PRIX_CLOUD:.2f}".replace(".", ",")))
         self.b_e3d_reel.setToolTip(_("L'IA cloud choisie en haut garde la place de chaque pièce et lui donne la matière de la photo "
                                      "(pain, salade, métal…). « Avant / après » avec l'étape d'avant compare"))
         self.b_e3d_reel.clicked.connect(lambda: self.realiser_3d())
@@ -2750,10 +2755,23 @@ class DialogueAtelierImage(QDialog):
             return None
         params, rendu, mot = self.params, self.img, self.moteur.currentData()
         self.c_ref.setCurrentIndex(self.c_ref.findData("etape"))
-        return self._tache(lambda t: E3.realiser(params, rendu, e["photo"], mot), _("L'IA repeint l'éclaté d'après la photo…"),
-                           lambda r: (self._changer(r), self.etat.setText(_("Eclaté repeint. « Avant / après » (étape d'avant) "
-                                                                            "compare avec le rendu 3D ; pas comme voulu : « Revenir "
-                                                                            "d'une étape »."))))
+        reso = self.c_texture.currentData()
+
+        def calcul(t):
+            r = E3.realiser(params, rendu, e["photo"], mot, resolution=reso)
+            try:
+                verdict = E3.controler_realiste(params, r, e["photo"])         # 1.4.171 : l'IA contrôle le résultat
+            except Exception:      # noqa: BLE001 : un contrôle raté ne perd pas l'image
+                verdict = None
+            return r, verdict
+
+        def fini(rv):
+            from . import controle_rendu as CR
+            r, verdict = rv
+            self._changer(r)
+            self.etat.setText(_("Eclaté repeint. « Avant / après » (étape d'avant) compare avec le rendu 3D ; pas comme voulu : "
+                                "« Revenir d'une étape ». ") + (CR.phrase(*verdict) if verdict else ""))
+        return self._tache(calcul, _("L'IA repeint l'éclaté d'après la photo…"), fini)
 
     def video_3d(self, sortie=None):
         from . import eclate_3d as E3
@@ -2800,13 +2818,24 @@ class DialogueAtelierImage(QDialog):
             sortie = os.path.splitext(video)[0] + " realiste.mp4"
         params, photo = self.params, e["photo"]
 
-        def fait(f):
+        def calcul(t):
+            f = E3.video_reelle(params, video, photo, sortie, lambda fr, txt="": t.avancer(fr * 0.9, txt))
+            try:
+                t.avancer(0.93, _("L'IA contrôle la vidéo…"))
+                verdict = E3.controler_video_reelle(params, f, photo)           # 1.4.171
+            except Exception:      # noqa: BLE001
+                verdict = None
+            return f, verdict
+
+        def fait(fv):
+            from . import controle_rendu as CR
+            f, verdict = fv
             self.video_resultat = f
             if getattr(self.hote, "garder_video", None):
                 self.hote.garder_video(f)
-            self.etat.setText(_("✓ Vidéo réaliste de l'explosion : {f}", f=os.path.basename(f)))
-        return self._tache(lambda t: E3.video_reelle(params, video, photo, sortie, lambda f, txt="": t.avancer(f, txt)),
-                           _("Muse rend l'explosion réelle…"), fait)
+            self.etat.setText(_("✓ Vidéo réaliste de l'explosion : {f}", f=os.path.basename(f)) + " "
+                              + (CR.phrase(*verdict) if verdict else ""))
+        return self._tache(calcul, _("Muse rend l'explosion réelle…"), fait)
 
     # ---------------------------------------------------------------- 1.4.143 : retouche (liste de Philippe du 15/12)
     def _onglet_retouche(self):

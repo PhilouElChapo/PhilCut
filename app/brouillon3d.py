@@ -515,6 +515,19 @@ def images_relecture(video, dossier, n=4):
     return out
 
 
+def remarque_planche(avis):
+    """1.4.171 : la planche d'avis de Philippe : avis = [(instant en s, ok bool, texte)] -> la remarque en clair pour l'IA
+    (vide si tout est bon)."""
+    lignes = []
+    for t, ok, texte in avis:
+        if ok and not (texte or "").strip():
+            continue
+        if not ok or (texte or "").strip():
+            lignes.append(f"At {t:g} s: " + ((texte or "").strip() or "not good, fix what is wrong in this frame")
+                          + ("" if not ok else " (frame accepted, only this remark)"))
+    return "Fix these points seen in the rendered draft, keep everything else:\n" + "\n".join(lignes) if lignes else ""
+
+
 def cout_relecture(params, passes=3, n=4):
     """Le prix au plus de la relecture par l'IA (le rendu Blender est gratuit)."""
     from . import ia

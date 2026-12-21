@@ -5,9 +5,11 @@ import os
 import time
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QProgressBar,
-                               QPushButton, QVBoxLayout)
+from PySide6.QtGui import QPixmap
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
+                               QPlainTextEdit, QProgressBar, QPushButton, QVBoxLayout)
 
+from . import decor_reel as DR
 from .langue import _
 from .taches import Tache, texte_erreur
 
@@ -51,8 +53,29 @@ class DialogueBrouillon3D(QDialog):
                                    "Elle s'arrête dès qu'elle ne voit plus de défaut."))
         self.b_relire.clicked.connect(self.relire)
         hr.addWidget(self.b_relire)
+        self.b_planche = QPushButton(_("🖼 Planche d'avis (6 images)"))
+        self.b_planche.setToolTip(_("Six images datées du brouillon : vous cochez celles qui ne vont pas et écrivez un mot ; "
+                                    "l'IA corrige d'après vos remarques (quelques centimes), Blender refait le brouillon (gratuit)."))
+        self.b_planche.clicked.connect(self.planche)
+        hr.addWidget(self.b_planche)
         hr.addStretch(1)
         v.addLayout(hr)
+        hd = QHBoxLayout()
+        self.b_decor = QPushButton(_("🏞 Décor réel (Nano Banana 3, environ {p} $)", p=f"{DR.PRIX['1K']:.2f}".replace(".", ",")))
+        self.b_decor.setToolTip(_("Blender rend le brouillon sans personnes ; l'IA en fait un vrai décor qui garde les formes et le "
+                                  "cadrage ; vous le validez ; il part ensuite en première référence du plan. Rien ne part sans "
+                                  "votre clic."))
+        self.b_decor.clicked.connect(self.decor)
+        hd.addWidget(self.b_decor)
+        self.b_consigne = QPushButton(_("📝 Consigne vidéo, seconde par seconde"))
+        self.b_consigne.setToolTip(_("L'IA décrit le plan seconde par seconde d'après le brouillon (environ 0,01 $) ; vous la relisez "
+                                     "et la corrigez avant de fabriquer."))
+        self.b_consigne.clicked.connect(self.consigne)
+        hd.addWidget(self.b_consigne)
+        hd.addStretch(1)
+        v.addLayout(hd)
+        self.zone_avis = QHBoxLayout()
+        v.addLayout(self.zone_avis)
         self.zone_personnes = QVBoxLayout()
         v.addLayout(self.zone_personnes)
         self._choix = {}
@@ -112,7 +135,7 @@ class DialogueBrouillon3D(QDialog):
             self._choix[ident] = c
 
     def _occuper(self, oui):
-        for b in (self.b_corriger, self.b_ok, self.b_relire):
+        for b in (self.b_corriger, self.b_ok, self.b_relire, self.b_planche, self.b_decor, self.b_consigne):
             b.setEnabled(not oui)
         for c in self._choix.values():
             c.setEnabled(not oui)
@@ -142,12 +165,19 @@ class DialogueBrouillon3D(QDialog):
             return B3.fabriquer(neuve, sortie, params, lambda f, txt="": t.avancer(0.05 + 0.95 * f, txt), t.arret_demande)
         self._lancer(travail, self._personne_changee)
 
+    def _adopter(self, r):
+        """Le nouveau brouillon garde le décor réel validé ; sa consigne écrite ne vaut plus (la scène a changé)."""
+        if self.brouillon.get("decor_reel"):
+            r["decor_reel"] = self.brouillon["decor_reel"]
+        r.pop("consigne", None)
+        self.brouillon = r
+
     def _personne_changee(self, r, err):
         self._occuper(False)
         if err:
             self.etat.setText(_("✕ {e}", e=texte_erreur(err)[:300]))
         else:
-            self.brouillon = r
+            self._adopter(r)
             self._montrer()
             self.etat.setText(_("Brouillon refait : regardez-le de nouveau."))
         self._personnes()
@@ -174,16 +204,136 @@ class DialogueBrouillon3D(QDialog):
         if err:
             self.etat.setText(_("✕ {e}", e=texte_erreur(err)[:300]))
             return
-        self.brouillon, journal = r
+        self._adopter(r[0])
+        journal = r[1]
         lignes = []
         for k, defauts in journal:
             lignes.append(_("Relecture {k} : {d}", k=k, d=" ; ".join(defauts) if defauts else _("rien à corriger")))
         self.texte.appendPlainText("\n" + "\n".join(lignes))
         self._montrer()
         self._personnes()
+        self._demander_avis(journal)
         corriges = sum(1 for _k, d in journal if d)
         self.etat.setText(_("Relecture finie : {n} tour(s), {c} avec corrections. Regardez le brouillon de nouveau.",
                             n=len(journal), c=corriges))
+
+    def _demander_avis(self, journal):
+        """« Utile / Pas utile » après une relecture : l'avis est gardé dans le journal, pour savoir si elle mérite d'être proposée
+        d'office."""
+        while self.zone_avis.count():
+            w = self.zone_avis.takeAt(0).widget()
+            if w is not None:
+                w.deleteLater()
+        self.zone_avis.addWidget(QLabel(_("La relecture de l'IA vous a-t-elle servi ?")))
+        for texte, val in ((_("👍 Utile"), "utile"), (_("👎 Pas utile"), "pas utile")):
+            b = QPushButton(texte)
+            b.clicked.connect(lambda _c=False, val=val, journal=journal: self._noter_avis(val, journal))
+            self.zone_avis.addWidget(b)
+        self.zone_avis.addStretch(1)
+
+    def _noter_avis(self, val, journal):
+        from .journal import ecrire
+        ecrire("relecture", f"avis={val} tours={len(journal)} defauts={sum(len(d) for _k, d in journal)}")
+        while self.zone_avis.count():
+            w = self.zone_avis.takeAt(0).widget()
+            if w is not None:
+                w.deleteLater()
+        self.zone_avis.addWidget(QLabel(_("Merci : votre avis est noté ({v}).", v=val)))
+        self.zone_avis.addStretch(1)
+
+    # ------------------------------------------------------------ planche d'avis
+    def planche(self):
+        if self.tache is not None and self.tache.isRunning():
+            return
+        from . import brouillon3d as B3
+        d = os.path.join(self.dossier, f"planche_{int(time.time())}")
+        os.makedirs(d, exist_ok=True)
+        try:
+            vues = B3.images_relecture(self.brouillon["video"], d, 6)
+        except Exception as e:      # noqa: BLE001
+            self.etat.setText(_("✕ {e}", e=texte_erreur(e)[:300]))
+            return
+        dlg = DialoguePlanche(self, vues)
+        if dlg.exec() != QDialog.Accepted:
+            return
+        remarque = B3.remarque_planche(dlg.avis())
+        if not remarque:
+            self.etat.setText(_("Aucune remarque : le brouillon reste tel quel."))
+            return
+        self.remarque.setText(remarque)
+        self.corriger()
+
+    # ------------------------------------------------------------ décor réel
+    def decor(self, resolution="1K"):
+        if self.tache is not None and self.tache.isRunning():
+            return
+        prix = f"{DR.PRIX.get(resolution, 0.04):.2f}".replace(".", ",")
+        ok = getattr(self, "_test_oui", None)
+        if ok is None:
+            ok = QMessageBox.question(self, _("Décor réel"), _(
+                "Blender rend d'abord le brouillon sans personnes (gratuit), puis Nano Banana 3 en fait un vrai décor "
+                "(environ {p} $, votre compte fal.ai), puis l'IA le contrôle (environ 0,01 $). Seule l'image grise part. "
+                "Lancer ?", p=prix)) == QMessageBox.Yes
+        if not ok:
+            return
+        params, scene, description = self.params, self.brouillon["scene"], self.description()
+        self._n += 1
+        base = os.path.join(self.dossier, f"decor_{self._n}_{time.strftime('%H%M%S')}")
+
+        def travail(t):
+            t.avancer(0.05, _("Blender rend le décor gris, sans personnes…"))
+            grise = DR.gris(params, scene, base + "_gris.png")
+            t.avancer(0.35, _("Nano Banana 3 fait le décor réel…"))
+            decor = DR.reel(params, grise, description, base + "_reel.png", resolution)
+            t.avancer(0.85, _("L'IA contrôle le décor…"))
+            try:
+                verdict = DR.controler(params, grise, decor, description)
+            except Exception:      # noqa: BLE001 : le contrôle ne doit pas perdre le décor
+                verdict = None
+            return grise, decor, verdict
+        self._lancer(travail, self._decor_fait)
+
+    def _decor_fait(self, r, err):
+        self._occuper(False)
+        if err:
+            self.etat.setText(_("✕ {e}", e=texte_erreur(err)[:300]))
+            return
+        grise, decor, verdict = r
+        from . import controle_rendu as CR
+        dlg = DialogueDecor(self, grise, decor, CR.phrase(*verdict) if verdict else _("Contrôle de l'IA indisponible."))
+        rep = dlg.exec()
+        if dlg.choix == "garder":
+            self.brouillon["decor_reel"] = decor
+            self.etat.setText(_("Décor réel gardé : il partira en première référence du plan."))
+        elif dlg.choix == "refaire":
+            self.etat.setText(_("Décor refusé : refaites-le (changez la description du plan si besoin)."))
+        else:
+            self.etat.setText(_("Décor non gardé."))
+        return rep
+
+    # ------------------------------------------------------------ consigne seconde par seconde
+    def consigne(self):
+        if self.tache is not None and self.tache.isRunning():
+            return
+        from . import brouillon3d as B3
+        params, scene, description = self.params, self.brouillon["scene"], self.description()
+        if self.brouillon.get("consigne"):
+            self._consigne_fait(self.brouillon["consigne"], None)
+            return
+        legendes = ["the real set"] if self.brouillon.get("decor_reel") else []
+        self._lancer(lambda t: B3.consigne_video(params, scene, description, legendes), self._consigne_fait)
+
+    def _consigne_fait(self, texte, err):
+        self._occuper(False)
+        if err:
+            self.etat.setText(_("✕ {e}", e=texte_erreur(err)[:300]))
+            return
+        dlg = DialogueTexte(self, _("Consigne du plan, seconde par seconde"),
+                            _("L'IA a décrit le plan d'après le brouillon. Relisez-la et corrigez-la : celle-ci partira au modèle "
+                              "vidéo à la place de la consigne automatique."), texte)
+        if dlg.exec() == QDialog.Accepted and dlg.texte().strip():
+            self.brouillon["consigne"] = dlg.texte().strip()
+            self.etat.setText(_("Consigne gardée : elle sera utilisée pour fabriquer le plan."))
 
     def description(self):
         return self.texte.toPlainText().strip()
@@ -223,7 +373,7 @@ class DialogueBrouillon3D(QDialog):
         if err:
             self.etat.setText(_("✕ {e}", e=texte_erreur(err)[:300]))
             return
-        self.brouillon = r
+        self._adopter(r)
         self.texte.appendPlainText("\n" + _("Correction : {r}", r=self.remarque.text().strip()))
         self.remarque.clear()
         self._montrer()
@@ -237,3 +387,113 @@ class DialogueBrouillon3D(QDialog):
         except (RuntimeError, AttributeError):
             pass
         super().done(r)
+
+
+class DialoguePlanche(QDialog):
+    """1.4.171 : six images datées du brouillon ; une case « pas bon » et un mot par image."""
+    def __init__(self, parent, vues):
+        super().__init__(parent)
+        self.setWindowTitle(_("Planche d'avis du brouillon"))
+        v = QVBoxLayout(self)
+        a = QLabel(_("Cochez les images qui ne vont pas et écrivez en clair ce qui ne va pas (« Laura sort du cadre »). "
+                     "Vous pouvez aussi écrire un mot sur une image que vous gardez."))
+        a.setWordWrap(True)
+        v.addWidget(a)
+        g = QGridLayout()
+        self._lignes = []
+        for k, (t, ch) in enumerate(vues):
+            case = QVBoxLayout()
+            im = QLabel()
+            px = QPixmap(ch)
+            if not px.isNull():
+                im.setPixmap(px.scaledToWidth(300, Qt.SmoothTransformation))
+            case.addWidget(im)
+            ligne = QHBoxLayout()
+            c = QCheckBox(_("Pas bon"))
+            ligne.addWidget(QLabel(f"{t:g} s"))
+            ligne.addWidget(c)
+            case.addLayout(ligne)
+            e = QLineEdit()
+            e.setPlaceholderText(_("ce qui ne va pas"))
+            case.addWidget(e)
+            g.addLayout(case, k // 3, k % 3)
+            self._lignes.append((t, c, e))
+        v.addLayout(g)
+        h = QHBoxLayout()
+        b0 = QPushButton(_("Annuler"))
+        b0.clicked.connect(self.reject)
+        h.addWidget(b0)
+        h.addStretch(1)
+        b1 = QPushButton(_("Envoyer mes remarques à l'IA"))
+        b1.setStyleSheet("font-weight:600;padding:6px 14px")
+        b1.clicked.connect(self.accept)
+        h.addWidget(b1)
+        v.addLayout(h)
+
+    def avis(self):
+        return [(t, not c.isChecked(), e.text()) for t, c, e in self._lignes]
+
+
+class DialogueDecor(QDialog):
+    """1.4.171 : l'image grise et le décor réel côte à côte, le verdict de l'IA, puis Garder / Refaire / Fermer."""
+    def __init__(self, parent, grise, decor, verdict):
+        super().__init__(parent)
+        self.choix = ""
+        self.setWindowTitle(_("Décor réel"))
+        v = QVBoxLayout(self)
+        h = QHBoxLayout()
+        for titre, ch in ((_("Décor gris (Blender)"), grise), (_("Décor réel (Nano Banana 3)"), decor)):
+            c = QVBoxLayout()
+            c.addWidget(QLabel("<b>" + titre + "</b>"))
+            im = QLabel()
+            px = QPixmap(ch)
+            if not px.isNull():
+                im.setPixmap(px.scaledToWidth(420, Qt.SmoothTransformation))
+            c.addWidget(im)
+            h.addLayout(c)
+        v.addLayout(h)
+        lb = QLabel(verdict)
+        lb.setWordWrap(True)
+        v.addWidget(lb)
+        hb = QHBoxLayout()
+        for texte, val in ((_("Fermer sans garder"), ""), (_("Refaire"), "refaire")):
+            b = QPushButton(texte)
+            b.clicked.connect(lambda _c=False, val=val: self._fin(val))
+            hb.addWidget(b)
+        hb.addStretch(1)
+        bg = QPushButton(_("Garder ce décor"))
+        bg.setStyleSheet("font-weight:600;padding:6px 14px")
+        bg.clicked.connect(lambda: self._fin("garder"))
+        hb.addWidget(bg)
+        v.addLayout(hb)
+
+    def _fin(self, val):
+        self.choix = val
+        self.accept()
+
+
+class DialogueTexte(QDialog):
+    def __init__(self, parent, titre, aide, texte):
+        super().__init__(parent)
+        self.setWindowTitle(titre)
+        v = QVBoxLayout(self)
+        a = QLabel(aide)
+        a.setWordWrap(True)
+        v.addWidget(a)
+        self.zone = QPlainTextEdit(texte)
+        self.zone.setLineWrapMode(QPlainTextEdit.WidgetWidth)
+        v.addWidget(self.zone, 1)
+        h = QHBoxLayout()
+        b0 = QPushButton(_("Fermer"))
+        b0.clicked.connect(self.reject)
+        h.addWidget(b0)
+        h.addStretch(1)
+        b1 = QPushButton(_("Utiliser cette consigne"))
+        b1.setStyleSheet("font-weight:600;padding:6px 14px")
+        b1.clicked.connect(self.accept)
+        h.addWidget(b1)
+        v.addLayout(h)
+        self.resize(700, 500)
+
+    def texte(self):
+        return self.zone.toPlainText()

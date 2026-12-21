@@ -137,7 +137,7 @@ def video(params, glb, taille, fond, sortie, ecart=1.0, mouvement="pile", azimut
     return sortie
 
 
-def realiser(params, rendu, photo, moteur="nano3", dossier=None):
+def realiser(params, rendu, photo, moteur="nano3", dossier=None, resolution="1K"):
     """Le rendu 3D repeint d'après la photo (IA cloud, environ 0,04 $) : la place des pièces vient de Blender, la matière de
     la photo. Image BGRA à la taille du rendu."""
     from . import atelier_image as AI, ia
@@ -147,6 +147,7 @@ def realiser(params, rendu, photo, moteur="nano3", dossier=None):
         cle = GV.clef(params, "fal")
         if cle:
             corps = {"prompt": CONSIGNE_REEL, "output_format": "png", "num_images": 1,
+                     "resolution": resolution if resolution in ("1K", "2K") else "1K",       # 1.4.171 : rapide 1K, fine 2K
                      "image_urls": [GV.televerser(cle, AI.ecrire(rendu, os.path.join(d, "rendu.png"))),
                                     GV.televerser(cle, AI.ecrire(photo, os.path.join(d, "photo.png")))]}
             r = GV.demande_fal(cle, AI.NANO3_FAL, corps)
@@ -202,3 +203,28 @@ def sujet_pour_pieces(img, masque, dossier):
         raise ValueError(_("Je ne trouve pas l'objet : peignez-le (pinceau, lasso ou un clic dessus), puis recommencez."))
     obj = obj[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
     return AI.ecrire(obj, os.path.join(dossier, "objet.png"))
+
+
+def controler_realiste(params, realiste, photo):
+    """1.4.171 : l'IA regarde l'éclaté repeint (image BGRA) contre la photo : (ok, défauts, note)."""
+    from . import atelier_image as AI, controle_rendu as CR
+    d = tempfile.mkdtemp(prefix="eclate3d-controle-")
+    try:
+        r = AI.ecrire(realiste, os.path.join(d, "resultat.png"))
+        p = AI.ecrire(photo, os.path.join(d, "photo.png"))
+        return CR.controler_image(params, r, p, "Exploded view of the object of the photo: its parts separated and floating apart, "
+                                  "repainted with the real materials of the photo.")
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def controler_video_reelle(params, video, photo):
+    """1.4.171 : l'IA regarde 4 images de la vidéo d'éclaté réaliste contre la photo."""
+    from . import atelier_image as AI, controle_rendu as CR
+    d = tempfile.mkdtemp(prefix="eclate3d-controle-")
+    try:
+        p = AI.ecrire(photo, os.path.join(d, "photo.png"))
+        return CR.controler_video(params, video, p, "Video of an exploded view of the object of the photo: its parts separate and "
+                                  "float apart, with the real materials of the photo.")
+    finally:
+        shutil.rmtree(d, ignore_errors=True)

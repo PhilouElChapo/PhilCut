@@ -99,9 +99,18 @@ class Fenetre(unittest.TestCase):
             dlg.rendre_3d()
             self._attendre(lambda: len(rendus) == 2 and len(dlg.historique) == n0 + 1)
             self.assertEqual((rendus[1][3], rendus[1][4]), (1.5, "explosion"))
-        with mock.patch.object(E3, "realiser", lambda params, rendu, photo_, mot: np.full(rendu.shape, 210, np.uint8)):
+        vus = {}
+
+        def faux_realiser(params, rendu, photo_, mot, resolution="1K"):
+            vus["reso"] = resolution
+            return np.full(rendu.shape, 210, np.uint8)
+        dlg.c_texture.setCurrentIndex(dlg.c_texture.findData("2K"))         # 1.4.171 : textures fines au clic
+        with mock.patch.object(E3, "realiser", faux_realiser), \
+                mock.patch.object(E3, "controler_realiste", lambda *a, **k: (False, ["Le pain du haut est déformé."], 6)):
             dlg.realiser_3d()
             self._attendre(lambda: int(dlg.img[5, 5, 0]) == 210)
+            self._attendre(lambda: "déformé" in dlg.etat.text())
+        self.assertEqual(vus["reso"], "2K")
         self.assertEqual(int(dlg.img[5, 5, 0]), 210)
         self.assertEqual(dlg.c_ref.currentData(), "etape")       # avant / après avec le rendu 3D
         dlg.revenir()

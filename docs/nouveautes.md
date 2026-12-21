@@ -4,7 +4,15 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.170 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.171 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.171 (brouillon 3D : planche d'avis, decor reel, consigne ; eclate : textures et controle de l'IA)
+- Brouillon 3D, « Planche d'avis (6 images) » : six images datees ; vous cochez celles qui ne vont pas et ecrivez un mot ; l'IA corrige d'apres vos remarques et Blender refait le brouillon gratuitement.
+- Brouillon 3D, « Decor reel » : Blender rend le brouillon sans personnes, Nano Banana 3 en fait un vrai decor (environ 0,04 $) qui garde formes et cadrage, l'IA le controle, vous le validez ; il part en premiere reference du plan. Rien ne part sans votre clic.
+- Brouillon 3D, « Consigne video, seconde par seconde » : l'IA decrit le plan d'apres le brouillon, vous la relisez et la corrigez ; c'est celle-ci qui part au modele video.
+- Apres une relecture de l'IA : « Utile / Pas utile », garde dans le journal pour savoir si elle merite d'etre proposee d'office.
+- Eclate 3D : choix « Textures rapides (1K) » ou « fines (2K) », et controle de l'image repeinte et de la video realiste par l'IA (environ 0,01 $) : pieces deformees, matiere illisible, objet en trop sont listes sous l'image.
+
 
 ### 1.4.170 (lecture avec effets)
 - Lecture : correction d'un defaut ou la lecture affichait « lecture avec effets » mais montrait un passage prepare avant l'ajout de l'effet (donc sans l'effet). PhilCut reconnait maintenant l'etat du montage par son contenu, meme apres plus de 50 retouches ou un annuler / refaire.

@@ -728,7 +728,11 @@ def filmer_plan3d(params, plan, brouillon, images, dossier, format_="16:9", prog
     chemins, legendes = chemins[: m.get("max_images", 4)], legendes[: m.get("max_images", 4)]
     if m.get("max_images", 0) == 0:
         legendes = []
-    consigne = B3.consigne_video(params, brouillon["scene"], plan["en"], legendes[: m.get("max_images", 4)])
+    if brouillon.get("decor_reel") and os.path.exists(brouillon["decor_reel"]) and m.get("max_images", 0) > 0:
+        # 1.4.171 : le décor réel validé par Philippe part en première référence (même lieu, mêmes volumes)
+        chemins = [brouillon["decor_reel"]] + chemins[: m.get("max_images", 4) - 1]
+        legendes = ["the REAL SET of the shot: same place, same volumes, same light"] + legendes[: m.get("max_images", 4) - 1]
+    consigne = brouillon.get("consigne") or B3.consigne_video(params, brouillon["scene"], plan["en"], legendes[: m.get("max_images", 4)])
     sortie = os.path.join(dossier, f"vid_{plan['id']}.mp4")
     depart = None
     if m.get("muse") and (params or {}).get("clef_gemini"):
