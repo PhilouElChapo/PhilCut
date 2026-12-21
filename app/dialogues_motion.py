@@ -1178,6 +1178,12 @@ def demander_style_musique(parent, params):
     return e.text().strip()
 
 
+def base_libre(projet, t0, duree):
+    """Aucun plan de la piste Vidéo 1 sur [t0, t0 + duree] : poser « au-dessus » ne recouvrirait rien."""
+    from .projet import fin_clip
+    return not any(c["debut"] < t0 + duree - 0.02 and fin_clip(c) > t0 + 0.02 for c in projet.clips_piste("video"))
+
+
 class ResultatAnimation(QDialog):
     """L'animation fabriquée : on la regarde avant de la poser (au-dessus du film, ou insérée à la ligne rouge)."""
 
@@ -1217,10 +1223,12 @@ class ResultatAnimation(QDialog):
         v.addLayout(hm2)
         h = QHBoxLayout()
         b1 = QPushButton(_("Poser au-dessus du film (ligne rouge)"))
-        b1.setToolTip(_("Sur une piste vidéo libre, sans couper ni décaler le film (idéal en transparent)"))
+        b1.setToolTip(_("Sur une piste vidéo libre, sans couper ni décaler le film (idéal en transparent). Une animation pleine image "
+                        "posée ainsi fait préparer chaque passage à la lecture (moins fluide) : « Insérer » la joue directement."))
         b1.clicked.connect(self.dessus)
         b2 = QPushButton(_("Insérer à la ligne rouge"))
-        b2.setToolTip(_("Le film est décalé d'autant (Ctrl+Z revient)"))
+        b2.setToolTip(_("Le film est décalé d'autant (Ctrl+Z revient). Conseillé pour une animation pleine image : lecture directe, "
+                        "son gardé."))
         b2.clicked.connect(self.inserer)
         b3 = QPushButton(_("Garder dans les médias"))
         b3.clicked.connect(self.garder)
@@ -1263,17 +1271,21 @@ class ResultatAnimation(QDialog):
         self.apercu.arreter()
         pose = self.anim.get("pose")
         t0 = float(pose) if pose is not None else self.ed.timeline.position
+        # 1.4.175 (Philippe, 22/12 : animation posée sur « V2 » au-dessus d'une Vidéo 1 vide : « lecture avec effets » bloquée, export
+        # d'une seconde) : une animation pleine image (non transparente) qui ne recouvre aucun film va sur la piste Vidéo 1, comme un plan
+        if not self.anim.get("transparent") and base_libre(self.ed.projet, t0, float(self.anim.get("duree") or 0) or 3.0):
+            return self.inserer(t0)
         self.ed.poser_au_dessus(self.chemin, t0, M.GENRES.get(self.anim.get("genre"), {}).get("nom", ""),
-                                float(self.anim.get("duree") or 0) or None)
+                                float(self.anim.get("duree") or 0) or None, avec_son=True)
         self._poser_bruitages(t0)
         self.accept()
 
-    def inserer(self):
+    def inserer(self, t0=None):
         from . import prolonger
         self.apercu.arreter()
         p = self.ed.projet
         p.marquer()
-        t0 = self.ed.timeline.position
+        t0 = self.ed.timeline.position if t0 is None else t0
         prolonger.inserer(p, self.chemin, t0, "video", M.GENRES.get(self.anim.get("genre"), {}).get("nom", ""))
         self.ed.biblio.remplir(p)
         self.ed.rafraichir()

@@ -13396,5 +13396,13 @@
  "Avant / après (moitié-moitié)": "Prima / dopo (metà e metà)",
  "Cinéma réaliste (film)": "Cinema realistico (film)",
  "Le rendu d'un film : un peu plus sombre, image adoucie, grain, vignette, bandes noires. « Avant / après » montre l'image d'origine à gauche et le look à droite.": "Il look di un film: un po' più scuro, immagine ammorbidita, grana, vignettatura, bande nere. «Prima / dopo» mostra l'immagine originale a sinistra e il look a destra.",
- "Plus sombre": "Più scuro"
+ "Plus sombre": "Più scuro",
+ "Attention : « Plaquer les dessins sur le brouillon 3D » est coché ; le modèle vidéo risque de recopier la forme du brouillon (conseillé : décoché, le dessin donne l'aspect).": "Attenzione: «Applica i disegni alla bozza 3D» è selezionato; il modello video può copiare la forma della bozza (consigliato: deselezionato, il disegno dà l'aspetto).",
+ "Fond de l'image": "Sfondo dell'immagine",
+ "Fond non retiré : {e}": "Sfondo non rimosso: {e}",
+ "Le film est décalé d'autant (Ctrl+Z revient). Conseillé pour une animation pleine image : lecture directe, son gardé.": "Il film viene spostato di conseguenza (Ctrl+Z annulla). Consigliato per un'animazione a tutto schermo: riproduzione diretta, audio mantenuto.",
+ "Remotion n'utilise pas les blocs éprouvés, les effets pixel ni la 3D (ils sont écrits pour HyperFrames) : pour un titre qui s'illumine ou des confettis soignés, HyperFrames donne en général mieux.": "Remotion non usa i blocchi collaudati, gli effetti pixel né il 3D (sono scritti per HyperFrames): per un titolo luminoso o coriandoli curati, HyperFrames dà in genere un risultato migliore.",
+ "Sur une piste vidéo libre, sans couper ni décaler le film (idéal en transparent). Une animation pleine image posée ainsi fait préparer chaque passage à la lecture (moins fluide) : « Insérer » la joue directement.": "Su una traccia video libera, senza tagliare né spostare il film (ideale per i trasparenti). Un'animazione a tutto schermo posta così viene preparata a tratti in riproduzione (meno fluida): «Inserisci» la riproduce direttamente.",
+ "« {n} » a un fond : posée telle quelle, elle bougera avec son rectangle (le Piper roulerait avec son ciel et sa piste). Si l'objet doit bouger seul (rouler, tourner, éclater), retirez le fond : gratuit, sur ce poste, l'original n'est pas touché. Pour une image de fond ou un décor, gardez-la entière.\n\nRetirer le fond ?": "«{n}» ha uno sfondo: messa così com'è, si muoverà con il suo rettangolo (il Piper rotolerebbe con cielo e pista). Se l'oggetto deve muoversi da solo (rotolare, girare, esplodere), rimuova lo sfondo: gratuito, su questo computer, l'originale non viene toccato. Per uno sfondo o una scenografia, la tenga intera.\n\nRimuovere lo sfondo?",
+ "✓ Fond retiré de « {n} » (copie : {c}).": "✓ Sfondo rimosso da «{n}» (copia: {c})."
 }

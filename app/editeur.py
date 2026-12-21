@@ -4136,7 +4136,7 @@ class Editeur(QWidget):
             d.onglets.setCurrentIndex(onglet)
         return d
 
-    def poser_au_dessus(self, video, t, nom="", duree=None):
+    def poser_au_dessus(self, video, t, nom="", duree=None, avec_son=False):
         """Pose un clip ou une image créés (effet IA) au-dessus du film, plein cadre, sur la première piste vidéo libre :
         le film de la piste Vidéo 1 n'est ni coupé ni décalé."""
         from .projet import duree_clip
@@ -4155,7 +4155,9 @@ class Editeur(QWidget):
         ci = self.projet.ajouter_clip(mi["id"], piste, t, 0.0, d)
         ci["nom"] = mi["nom"]
         ci["incrust"] = {"echelle": 1.0, "x": 0.5, "y": 0.5, "opacite": 1.0}
-        ci["muet"] = True
+        # 1.4.175 (Philippe, 22/12 : « pourquoi le son est coupé quand posé sur la timeline ») : un clip posé au-dessus du film est
+        # muet (le film garde son son) SAUF quand son fichier porte son propre son (animation avec bruitages, musique)
+        ci["muet"] = not (avec_son and bool(f.get("audio")))
         self.biblio.remplir(self.projet)
         self.rafraichir()
         self.timeline.selectionner(ci["id"])

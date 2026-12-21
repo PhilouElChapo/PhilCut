@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.174 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.175 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.175 (animation posee sur la timeline : export complet, son garde, fond retire)
+- Corrige : une animation posee au-dessus d'une piste Video 1 vide donnait un export d'une seconde noire et une lecture « avec effets » bloquee. L'export dure maintenant autant que l'animation, avec le son.
+- Corrige : « Poser au-dessus du film » coupait le son de l'animation ; il est maintenant garde. Une animation pleine image sans film dessous est posee directement sur Video 1 (lecture directe, plus fluide).
+- Nouveau : quand vous ajoutez une image « telle quelle » avec un fond (Piper, tetes de pilotes), PhilCut propose de retirer le fond (gratuit, local, original intact).
+- Avant de payer, la fenetre de cout signale : Remotion n'utilise pas les blocs, effets pixel ni 3D (HyperFrames donne mieux pour titre lumineux et confettis) ; « Plaquer les dessins sur le brouillon 3D » coche fait recopier la forme du brouillon.
 
 ### 1.4.174 (les etapes du plan plus visibles)
 - Animation libre (look pro) : la liste « Les etapes » n'etait plus que de 170 pixels de haut avec de la place vide dessous ; elle prend maintenant la place libre de la fenetre.

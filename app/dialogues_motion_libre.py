@@ -874,6 +874,11 @@ class DialogueMotionLibre(QDialog):
                   _("Complexité {c}/3 : écrite par {m}.", c=prep["complexite"], m=MP.nom_modele(modele))]
         if prep["blocs"]:
             lignes.append(_("Blocs : {l}.", l=", ".join(prep["blocs"])))
+        if self.moteur_choisi() == "remotion" and self.pro_blocs.isChecked():
+            # 1.4.175 (Philippe, 22/12 : titre et confettis moins réussis qu'avec HyperFrames) : le code ne donne à Remotion ni les blocs
+            # éprouvés, ni les effets pixel, ni la 3D (écrits pour HyperFrames) ; c'est dit avant de payer
+            lignes.append(_("Remotion n'utilise pas les blocs éprouvés, les effets pixel ni la 3D (ils sont écrits pour HyperFrames) : "
+                            "pour un titre qui s'illumine ou des confettis soignés, HyperFrames donne en général mieux."))
         if prep.get("pixel"):
             lignes.append(_("Effets pixel (gratuits) : {l}.", l=", ".join(prep["pixel"])))
         if prep.get("plans"):
@@ -905,6 +910,10 @@ class DialogueMotionLibre(QDialog):
                     prep["plans3d"] = []
                     prix = MP.prix(prep, modele, self.params, tours)
                     lignes[-1] = _("Plan 3D guidé : abandonné (sans Blender) ; ce moment sera fait en dessins.")
+        if prep.get("plans3d") and self.pro_habiller.isChecked():
+            # 1.4.175 (Philippe, 22/12 : l'avion éclaté prenait la forme du brouillon) : dit avant de payer
+            lignes.append(_("Attention : « Plaquer les dessins sur le brouillon 3D » est coché ; le modèle vidéo risque de recopier "
+                            "la forme du brouillon (conseillé : décoché, le dessin donne l'aspect)."))
         if prep["videos"]:
             m = MP.modele_video(self.params)
             lignes.append(_("Effets vidéo par {m} ({p} $) : {l}.", m=(m or {}).get("nom", "?"), p=_prix(prix["videos"]),
@@ -1455,11 +1464,46 @@ class DialogueMotionLibre(QDialog):
                 return None
             chemin, role = d.resultat, "telle"
             nom = MP.nom_image(nom + "_" + (d.style.currentData() or "style"))
+        if role == "telle":
+            chemin = self._proposer_sans_fond(chemin, nom)
         self._mes_images.append({"id": nom, "chemin": chemin, "role": role})
         self._mes_images = MP.mes_images_valides(self._mes_images)
         self._montrer_mes_images()
         self.etat.setText(_("✓ « {n} » : écrivez son nom dans la description pour dire où elle sert (sinon l'IA choisit).", n=nom))
         return self._mes_images[-1]
+
+    def _proposer_sans_fond(self, chemin, nom):
+        """1.4.175 (Philippe, 22/12 : le Piper roulait avec son rectangle de fond, les têtes tournaient en rectangles) : une image sans
+        transparence posée « telle quelle » garde son fond ; PhilCut le dit et propose de le retirer (gratuit, sur ce poste, la copie
+        « _sans_fond.png » à côté, l'original intact). `_test_fond` (essais) : True / False."""
+        if chemin.lower().endswith(".svg"):
+            return chemin
+        from . import fond as F
+        try:
+            img = F.lire(chemin)
+        except Exception:        # noqa: BLE001 : image illisible : l'ajout suit son cours
+            return chemin
+        if F.a_deja_transparence(img):
+            return chemin
+        oui = getattr(self, "_test_fond", None)
+        if oui is None:
+            oui = QMessageBox.question(
+                self, _("Fond de l'image"),
+                _("« {n} » a un fond : posée telle quelle, elle bougera avec son rectangle (le Piper roulerait avec son ciel et sa "
+                  "piste). Si l'objet doit bouger seul (rouler, tourner, éclater), retirez le fond : gratuit, sur ce poste, l'original "
+                  "n'est pas touché. Pour une image de fond ou un décor, gardez-la entière.\n\nRetirer le fond ?", n=nom),
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) == QMessageBox.Yes
+        if not oui:
+            return chemin
+        try:
+            neuf, _methode = F.retirer_fond(img, "auto")
+            neuf = F.recadrer_au_sujet(neuf)
+            sortie = F.enregistrer(neuf, F.chemin_copie(chemin))
+        except Exception as e:   # noqa: BLE001 : la copie est faite à côté ; sinon l'image reste telle quelle
+            self.etat.setText(_("Fond non retiré : {e}", e=str(e)[:120]))
+            return chemin
+        self.etat.setText(_("✓ Fond retiré de « {n} » (copie : {c}).", n=nom, c=os.path.basename(sortie)))
+        return sortie
 
     def retirer_mon_image(self):
         i = self.liste_images.currentRow()

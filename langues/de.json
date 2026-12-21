@@ -13396,5 +13396,13 @@
  "Avant / après (moitié-moitié)": "Vorher / nachher (halb und halb)",
  "Cinéma réaliste (film)": "Realistisches Kino (Film)",
  "Le rendu d'un film : un peu plus sombre, image adoucie, grain, vignette, bandes noires. « Avant / après » montre l'image d'origine à gauche et le look à droite.": "Der Look eines Films: etwas dunkler, weicheres Bild, Korn, Vignette, schwarze Balken. „Vorher / nachher“ zeigt links das Originalbild und rechts den Look.",
- "Plus sombre": "Dunkler"
+ "Plus sombre": "Dunkler",
+ "Attention : « Plaquer les dessins sur le brouillon 3D » est coché ; le modèle vidéo risque de recopier la forme du brouillon (conseillé : décoché, le dessin donne l'aspect).": "Achtung: „Zeichnungen auf den 3D-Entwurf legen“ ist aktiviert; das Videomodell kann die Form des Entwurfs übernehmen (empfohlen: deaktiviert, die Zeichnung gibt das Aussehen).",
+ "Fond de l'image": "Bildhintergrund",
+ "Fond non retiré : {e}": "Hintergrund nicht entfernt: {e}",
+ "Le film est décalé d'autant (Ctrl+Z revient). Conseillé pour une animation pleine image : lecture directe, son gardé.": "Der Film wird entsprechend verschoben (Strg+Z macht es rückgängig). Empfohlen für eine bildfüllende Animation: direkte Wiedergabe, Ton bleibt erhalten.",
+ "Remotion n'utilise pas les blocs éprouvés, les effets pixel ni la 3D (ils sont écrits pour HyperFrames) : pour un titre qui s'illumine ou des confettis soignés, HyperFrames donne en général mieux.": "Remotion nutzt weder die bewährten Bausteine noch Pixeleffekte noch 3D (sie sind für HyperFrames geschrieben): für einen leuchtenden Titel oder saubere Konfetti ist HyperFrames meist besser.",
+ "Sur une piste vidéo libre, sans couper ni décaler le film (idéal en transparent). Une animation pleine image posée ainsi fait préparer chaque passage à la lecture (moins fluide) : « Insérer » la joue directement.": "Auf einer freien Videospur, ohne den Film zu schneiden oder zu verschieben (ideal für Transparentes). Eine so gelegte bildfüllende Animation wird bei der Wiedergabe abschnittsweise vorbereitet (weniger flüssig): „Einfügen“ spielt sie direkt ab.",
+ "« {n} » a un fond : posée telle quelle, elle bougera avec son rectangle (le Piper roulerait avec son ciel et sa piste). Si l'objet doit bouger seul (rouler, tourner, éclater), retirez le fond : gratuit, sur ce poste, l'original n'est pas touché. Pour une image de fond ou un décor, gardez-la entière.\n\nRetirer le fond ?": "„{n}“ hat einen Hintergrund: unverändert eingesetzt, bewegt es sich mit seinem Rechteck (die Piper würde samt Himmel und Piste rollen). Soll das Objekt allein beweglich sein (rollen, drehen, zerplatzen), entfernen Sie den Hintergrund: kostenlos, auf diesem Rechner, das Original bleibt unberührt. Für Hintergrund oder Kulisse ganz lassen.\n\nHintergrund entfernen?",
+ "✓ Fond retiré de « {n} » (copie : {c}).": "✓ Hintergrund von „{n}“ entfernt (Kopie: {c})."
 }

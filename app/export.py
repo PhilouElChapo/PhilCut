@@ -233,8 +233,11 @@ class Exportateur:
             t = duree_titres
         self.duree = t
         if not segs:
-            segs.append(self._noir(1.0))
-            self.duree = 1.0
+            # 1.4.175 (Philippe, 22/12 : l'export d'une animation posée au-dessus d'une piste Vidéo 1 vide durait 1 s, noir, et la
+            # lecture restait bloquée) : sans film dessous, le fond noir dure autant que les plans posés au-dessus
+            d_incrust = max([fin_clip(c) for c in self.p.incrustations()] + [0.0])
+            self.duree = max(1.0, d_incrust)
+            segs.append(self._noir(self.duree))
         if len(segs) == 1:
             return segs[0]
         if not any(fusions):
