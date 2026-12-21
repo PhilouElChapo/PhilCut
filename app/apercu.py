@@ -195,7 +195,24 @@ class Apercu(QGraphicsView):
         return any(x[0] <= t < x[1] for x in (p.d.get("sous_titres") or []) + (p.d.get("sous_titres_radio") or []))
 
     def _etat_projet(self):
-        return (len(getattr(self.projet, "_pile", [])), len(getattr(self.projet, "_refaire", [])))
+        """Clef de l'état du montage pour les passages rendus. 1.4.170 (Philippe, 21/12 : « à la lecture ça affiche qu'il y a un
+        effet et on ne le voit pas ») : la longueur de la pile d'annulation (plafonnée à 50) ne change plus après 50 retouches,
+        et annuler puis refaire la rend identique : un passage rendu SANS l'effet était relu comme à jour. On y ajoute donc
+        une empreinte du contenu (recalculée au plus toutes les 0,4 s pendant la lecture)."""
+        import hashlib, json, time
+        pr = self.projet
+        if pr is None:
+            return (0, 0, "")
+        now = time.monotonic()
+        memo = getattr(self, "_empreinte_memo", None)
+        cle = (len(getattr(pr, "_pile", [])), len(getattr(pr, "_refaire", [])), id(pr.d))
+        if memo and memo[0] == cle and now - memo[1] < 0.4:
+            return memo[2]
+        d = {k: v for k, v in pr.d.items() if k not in ("sous_titres_radio",)}
+        h = hashlib.sha1(json.dumps(d, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:16]
+        etat = (cle[0], cle[1], h)
+        self._empreinte_memo = (cle, now, etat)
+        return etat
 
     def _lancer_rendu(self):
         if getattr(self, "_ferme", False) or not self.fidele or self.en_lecture or not self.projet or self.projet.duree() <= 0 or self.t > self.projet.duree():

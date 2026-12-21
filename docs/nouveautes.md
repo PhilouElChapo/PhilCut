@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.169 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.170 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.170 (lecture avec effets)
+- Lecture : correction d'un defaut ou la lecture affichait « lecture avec effets » mais montrait un passage prepare avant l'ajout de l'effet (donc sans l'effet). PhilCut reconnait maintenant l'etat du montage par son contenu, meme apres plus de 50 retouches ou un annuler / refaire.
+
 
 ### 1.4.169 (brouillon 3D : l'IA regarde et corrige, oeuf ou pantin)
 - Brouillon 3D, bouton « Faire relire par l'IA » : l'IA regarde quatre images du brouillon rendu, dit ce qui ne va pas (sujet hors cadre, personne qui flotte, mauvaise place, tailles fausses), corrige la scene, et Blender le refait gratuitement. 3 tours au plus, arret des qu'il n'y a plus de defaut ; le prix est affiche et demande avant. Les defauts trouves sont ecrits sous la description.

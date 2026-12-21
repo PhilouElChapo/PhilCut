@@ -66,6 +66,22 @@ class MontageFluide(unittest.TestCase):
             ex.nettoyer()
         self.assertAlmostEqual(moteur.sonder(sortie)["duree"], 6.0, delta=0.4)
 
+    def test_etat_du_montage_suit_le_contenu(self):
+        """1.4.170 : une retouche change la clef des passages rendus même quand la pile d'annulation est pleine (50)."""
+        from types import SimpleNamespace
+        from app.apercu import Apercu
+        p, clips = self._projet(1)
+        p._pile = [{}] * 50
+        fake = SimpleNamespace(projet=p)
+        a = Apercu._etat_projet(fake)
+        fake._empreinte_memo = None
+        clips[0]["effets"] = [{"id": "noir_blanc", "params": {}}]
+        p.clips[0]["effets"] = clips[0]["effets"]
+        b = Apercu._etat_projet(fake)
+        self.assertNotEqual(a, b)
+        fake._empreinte_memo = None
+        self.assertEqual(Apercu._etat_projet(fake), b)
+
     def test_decoupage_precis(self):
         self.assertIn("PLANS PRECIS", A.CONSIGNE_ANALYSE)
         self.assertIn("hors champ", A.CONSIGNE_ANALYSE)
