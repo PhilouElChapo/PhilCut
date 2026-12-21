@@ -5,7 +5,8 @@ import os
 import time
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QProgressBar, QPushButton, QVBoxLayout)
+from PySide6.QtWidgets import (QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QProgressBar,
+                               QPushButton, QVBoxLayout)
 
 from .langue import _
 from .taches import Tache, texte_erreur
@@ -40,6 +41,22 @@ class DialogueBrouillon3D(QDialog):
         self.b_corriger.clicked.connect(self.corriger)
         h.addWidget(self.b_corriger)
         v.addLayout(h)
+        # 1.4.169 (Philippe, 21/12) : l'IA regarde le brouillon rendu et le corrige, 3 tours au plus ; œuf ou pantin par personne
+        from . import brouillon3d as B3
+        hr = QHBoxLayout()
+        self.b_relire = QPushButton(_("🔍 Faire relire par l'IA (3 tours au plus, environ {p} $ en tout)",
+                                      p=f"{B3.cout_relecture(params):.2f}".replace(".", ",")))
+        self.b_relire.setToolTip(_("L'IA regarde quatre images du brouillon, dit ce qui ne va pas (sujet hors cadre, personne qui "
+                                   "flotte, mauvaise place, tailles fausses), corrige la scène, et Blender le refait (gratuit). "
+                                   "Elle s'arrête dès qu'elle ne voit plus de défaut."))
+        self.b_relire.clicked.connect(self.relire)
+        hr.addWidget(self.b_relire)
+        hr.addStretch(1)
+        v.addLayout(hr)
+        self.zone_personnes = QVBoxLayout()
+        v.addLayout(self.zone_personnes)
+        self._choix = {}
+        self._personnes()
         self.barre = QProgressBar()
         self.barre.setRange(0, 1000)
         self.barre.setTextVisible(False)
@@ -64,6 +81,109 @@ class DialogueBrouillon3D(QDialog):
             self.etat.setText(_("Plan de {d} s. Prix du plan demandé au début : rien d'autre n'est payé ici.", d=duree))
         self.resize(820, 680)
         self._montrer()
+
+    MODELISATIONS = (("mannequin", "modélisation précise de mouvement (pantin)"),
+                     ("oeuf", "modélisation simple type œuf (déplacement)"))
+
+    def _personnes(self):
+        """Une ligne par personne du brouillon : ce que l'IA a proposé (œuf ou pantin), que l'on change ici (gratuit)."""
+        from . import brouillon3d as B3
+        while self.zone_personnes.count():
+            it = self.zone_personnes.takeAt(0)
+            lay = it.layout()
+            while lay is not None and lay.count():
+                w = lay.takeAt(0).widget()
+                if w is not None:
+                    w.deleteLater()
+        self._choix = {}
+        libelles = {"mannequin": _("modélisation précise de mouvement (pantin)"),
+                    "oeuf": _("modélisation simple type œuf (déplacement)")}
+        for ident, forme in B3.personnes(self.brouillon["scene"])[:8]:
+            h = QHBoxLayout()
+            h.addWidget(QLabel(_("{n} :", n=ident.replace("_", " "))))
+            c = QComboBox()
+            for k, _l in self.MODELISATIONS:
+                c.addItem(libelles[k], k)
+            c.setCurrentIndex(0 if forme == "mannequin" else 1)
+            c.activated.connect(lambda _i, ident=ident, c=c: self.changer_personne(ident, c.currentData()))
+            h.addWidget(c)
+            h.addStretch(1)
+            self.zone_personnes.addLayout(h)
+            self._choix[ident] = c
+
+    def _occuper(self, oui):
+        for b in (self.b_corriger, self.b_ok, self.b_relire):
+            b.setEnabled(not oui)
+        for c in self._choix.values():
+            c.setEnabled(not oui)
+        self.barre.setVisible(oui)
+
+    def _lancer(self, travail, suite):
+        self._occuper(True)
+        t = Tache(travail, _("Brouillon 3D"))
+        t.progression.connect(lambda f, txt: (self.barre.setValue(int(f * 1000)), self.etat.setText(txt or "")), Qt.QueuedConnection)
+        t.fini.connect(suite, Qt.QueuedConnection)
+        self.tache = t
+        t.start()
+
+    def changer_personne(self, ident, forme):
+        """Œuf ou pantin pour cette personne : la scène est changée ici (sans IA) et Blender refait le brouillon (gratuit)."""
+        if self.tache is not None and self.tache.isRunning():
+            return
+        from . import brouillon3d as B3
+        if dict(B3.personnes(self.brouillon["scene"])).get(ident) == forme:
+            return
+        params, scene = self.params, self.brouillon["scene"]
+        self._n += 1
+        sortie = os.path.join(self.dossier, f"brouillon_personne_{self._n}_{time.strftime('%H%M%S')}.mp4")
+
+        def travail(t):
+            neuve = B3.changer_modelisation(scene, ident, forme)
+            return B3.fabriquer(neuve, sortie, params, lambda f, txt="": t.avancer(0.05 + 0.95 * f, txt), t.arret_demande)
+        self._lancer(travail, self._personne_changee)
+
+    def _personne_changee(self, r, err):
+        self._occuper(False)
+        if err:
+            self.etat.setText(_("✕ {e}", e=texte_erreur(err)[:300]))
+        else:
+            self.brouillon = r
+            self._montrer()
+            self.etat.setText(_("Brouillon refait : regardez-le de nouveau."))
+        self._personnes()
+
+    def relire(self):
+        if self.tache is not None and self.tache.isRunning():
+            return
+        from . import brouillon3d as B3
+        prix = f"{B3.cout_relecture(self.params):.2f}".replace(".", ",")
+        if QMessageBox.question(self, _("Faire relire le brouillon par l'IA"),
+                                _("L'IA va regarder le brouillon et le corriger, 3 tours au plus : environ {p} $ en tout, moins "
+                                  "si elle s'arrête avant. Blender refait le brouillon gratuitement. Lancer ?", p=prix)) != QMessageBox.Yes:
+            return
+        params, brouillon, description = self.params, self.brouillon, self.description()
+        self._n += 1
+        sortie = os.path.join(self.dossier, f"brouillon_relu_{self._n}_{time.strftime('%H%M%S')}.mp4")
+
+        def travail(t):
+            return B3.relire_et_corriger(params, brouillon, description, sortie, 3, t.avancer, t.arret_demande)
+        self._lancer(travail, self._relu)
+
+    def _relu(self, r, err):
+        self._occuper(False)
+        if err:
+            self.etat.setText(_("✕ {e}", e=texte_erreur(err)[:300]))
+            return
+        self.brouillon, journal = r
+        lignes = []
+        for k, defauts in journal:
+            lignes.append(_("Relecture {k} : {d}", k=k, d=" ; ".join(defauts) if defauts else _("rien à corriger")))
+        self.texte.appendPlainText("\n" + "\n".join(lignes))
+        self._montrer()
+        self._personnes()
+        corriges = sum(1 for _k, d in journal if d)
+        self.etat.setText(_("Relecture finie : {n} tour(s), {c} avec corrections. Regardez le brouillon de nouveau.",
+                            n=len(journal), c=corriges))
 
     def description(self):
         return self.texte.toPlainText().strip()

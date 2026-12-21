@@ -13341,5 +13341,20 @@
  "L'image se trouble, passe au plan suivant, puis redevient nette : un raccord doux, comme une mise au point.": "The picture blurs, moves to the next shot, then becomes sharp again: a soft cut, like a focus pull.",
  "La sélection": "The selection",
  "Tout le projet": "The whole project",
- "{n} plan(s) sont sélectionnés dans la timeline. Exporter seulement cette sélection (avec les textes sélectionnés), ou tout le projet ?": "{n} shot(s) are selected in the timeline. Export only this selection (with the selected texts), or the whole project?"
+ "{n} plan(s) sont sélectionnés dans la timeline. Exporter seulement cette sélection (avec les textes sélectionnés), ou tout le projet ?": "{n} shot(s) are selected in the timeline. Export only this selection (with the selected texts), or the whole project?",
+ "Brouillon refait : regardez-le de nouveau.": "Draft redone: watch it again.",
+ "Faire relire le brouillon par l'IA": "Have the AI review the draft",
+ "L'IA n'a pas su relire le brouillon.": "The AI could not review the draft.",
+ "L'IA regarde quatre images du brouillon, dit ce qui ne va pas (sujet hors cadre, personne qui flotte, mauvaise place, tailles fausses), corrige la scène, et Blender le refait (gratuit). Elle s'arrête dès qu'elle ne voit plus de défaut.": "The AI looks at four frames of the draft, says what is wrong (subject out of frame, floating person, wrong place, wrong sizes), corrects the scene, and Blender redoes it (free). It stops as soon as it sees no more defects.",
+ "L'IA va regarder le brouillon et le corriger, 3 tours au plus : environ {p} $ en tout, moins si elle s'arrête avant. Blender refait le brouillon gratuitement. Lancer ?": "The AI will look at the draft and correct it, 3 rounds at most: about ${p} in all, less if it stops earlier. Blender redoes the draft for free. Start?",
+ "Le brouillon n'a pas pu être lu pour la relecture.": "The draft could not be read for the review.",
+ "Relecture finie : {n} tour(s), {c} avec corrections. Regardez le brouillon de nouveau.": "Review finished: {n} round(s), {c} with corrections. Watch the draft again.",
+ "Relecture {k} : {d}": "Review {k}: {d}",
+ "Relecture {k} sur {n} : Blender refait le brouillon…": "Review {k} of {n}: Blender is redoing the draft…",
+ "Relecture {k} sur {n} : l'IA regarde le brouillon…": "Review {k} of {n}: the AI is looking at the draft…",
+ "modélisation précise de mouvement (pantin)": "precise movement modelling (puppet)",
+ "modélisation simple type œuf (déplacement)": "simple egg-type modelling (moving around)",
+ "rien à corriger": "nothing to correct",
+ "{n} :": "{n}:",
+ "🔍 Faire relire par l'IA (3 tours au plus, environ {p} $ en tout)": "🔍 Have the AI review it (3 rounds at most, about ${p} in all)"
 }

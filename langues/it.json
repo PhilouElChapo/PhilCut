@@ -13332,5 +13332,20 @@
  "L'image se trouble, passe au plan suivant, puis redevient nette : un raccord doux, comme une mise au point.": "L'immagine si sfoca, passa al piano seguente, poi torna nitida: un raccordo morbido, come una messa a fuoco.",
  "La sélection": "La selezione",
  "Tout le projet": "Tutto il progetto",
- "{n} plan(s) sont sélectionnés dans la timeline. Exporter seulement cette sélection (avec les textes sélectionnés), ou tout le projet ?": "{n} piani sono selezionati nella timeline. Esportare solo questa selezione (con i testi selezionati) o tutto il progetto?"
+ "{n} plan(s) sont sélectionnés dans la timeline. Exporter seulement cette sélection (avec les textes sélectionnés), ou tout le projet ?": "{n} piani sono selezionati nella timeline. Esportare solo questa selezione (con i testi selezionati) o tutto il progetto?",
+ "Brouillon refait : regardez-le de nouveau.": "Bozza rifatta: guardatela di nuovo.",
+ "Faire relire le brouillon par l'IA": "Far rileggere la bozza dall'IA",
+ "L'IA n'a pas su relire le brouillon.": "L'IA non è riuscita a rileggere la bozza.",
+ "L'IA regarde quatre images du brouillon, dit ce qui ne va pas (sujet hors cadre, personne qui flotte, mauvaise place, tailles fausses), corrige la scène, et Blender le refait (gratuit). Elle s'arrête dès qu'elle ne voit plus de défaut.": "L'IA guarda quattro immagini della bozza, dice cosa non va (soggetto fuori campo, persona che fluttua, posto sbagliato, dimensioni errate), corregge la scena e Blender la rifà (gratis). Si ferma appena non vede più difetti.",
+ "L'IA va regarder le brouillon et le corriger, 3 tours au plus : environ {p} $ en tout, moins si elle s'arrête avant. Blender refait le brouillon gratuitement. Lancer ?": "L'IA guarderà la bozza e la correggerà, 3 giri al massimo: circa {p} $ in tutto, meno se si ferma prima. Blender rifà la bozza gratis. Avviare?",
+ "Le brouillon n'a pas pu être lu pour la relecture.": "Non è stato possibile leggere la bozza per la rilettura.",
+ "Relecture finie : {n} tour(s), {c} avec corrections. Regardez le brouillon de nouveau.": "Rilettura finita: {n} giro/i, {c} con correzioni. Guardate di nuovo la bozza.",
+ "Relecture {k} : {d}": "Rilettura {k}: {d}",
+ "Relecture {k} sur {n} : Blender refait le brouillon…": "Rilettura {k} di {n}: Blender rifà la bozza…",
+ "Relecture {k} sur {n} : l'IA regarde le brouillon…": "Rilettura {k} di {n}: l'IA guarda la bozza…",
+ "modélisation précise de mouvement (pantin)": "modellazione precisa del movimento (manichino)",
+ "modélisation simple type œuf (déplacement)": "modellazione semplice tipo uovo (spostamento)",
+ "rien à corriger": "niente da correggere",
+ "{n} :": "{n}:",
+ "🔍 Faire relire par l'IA (3 tours au plus, environ {p} $ en tout)": "🔍 Far rileggere dall'IA (3 giri al massimo, circa {p} $ in tutto)"
 }

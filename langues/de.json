@@ -13332,5 +13332,20 @@
  "L'image se trouble, passe au plan suivant, puis redevient nette : un raccord doux, comme une mise au point.": "Das Bild wird unscharf, wechselt zum nächsten Plan und wird wieder scharf: ein weicher Übergang, wie eine Schärfeverlagerung.",
  "La sélection": "Die Auswahl",
  "Tout le projet": "Das ganze Projekt",
- "{n} plan(s) sont sélectionnés dans la timeline. Exporter seulement cette sélection (avec les textes sélectionnés), ou tout le projet ?": "{n} Pläne sind in der Timeline ausgewählt. Nur diese Auswahl exportieren (mit den ausgewählten Texten) oder das ganze Projekt?"
+ "{n} plan(s) sont sélectionnés dans la timeline. Exporter seulement cette sélection (avec les textes sélectionnés), ou tout le projet ?": "{n} Pläne sind in der Timeline ausgewählt. Nur diese Auswahl exportieren (mit den ausgewählten Texten) oder das ganze Projekt?",
+ "Brouillon refait : regardez-le de nouveau.": "Entwurf neu erstellt: Sehen Sie ihn sich erneut an.",
+ "Faire relire le brouillon par l'IA": "Entwurf von der KI prüfen lassen",
+ "L'IA n'a pas su relire le brouillon.": "Die KI konnte den Entwurf nicht prüfen.",
+ "L'IA regarde quatre images du brouillon, dit ce qui ne va pas (sujet hors cadre, personne qui flotte, mauvaise place, tailles fausses), corrige la scène, et Blender le refait (gratuit). Elle s'arrête dès qu'elle ne voit plus de défaut.": "Die KI sieht sich vier Bilder des Entwurfs an, sagt, was nicht stimmt (Motiv außerhalb des Bildes, schwebende Person, falscher Platz, falsche Größen), korrigiert die Szene, und Blender erstellt ihn neu (kostenlos). Sie hört auf, sobald sie keinen Fehler mehr sieht.",
+ "L'IA va regarder le brouillon et le corriger, 3 tours au plus : environ {p} $ en tout, moins si elle s'arrête avant. Blender refait le brouillon gratuitement. Lancer ?": "Die KI sieht sich den Entwurf an und korrigiert ihn, höchstens 3 Durchgänge: insgesamt etwa {p} $, weniger, wenn sie früher aufhört. Blender erstellt den Entwurf kostenlos neu. Starten?",
+ "Le brouillon n'a pas pu être lu pour la relecture.": "Der Entwurf konnte für die Prüfung nicht gelesen werden.",
+ "Relecture finie : {n} tour(s), {c} avec corrections. Regardez le brouillon de nouveau.": "Prüfung beendet: {n} Durchgang/Durchgänge, {c} mit Korrekturen. Sehen Sie sich den Entwurf erneut an.",
+ "Relecture {k} : {d}": "Prüfung {k}: {d}",
+ "Relecture {k} sur {n} : Blender refait le brouillon…": "Prüfung {k} von {n}: Blender erstellt den Entwurf neu…",
+ "Relecture {k} sur {n} : l'IA regarde le brouillon…": "Prüfung {k} von {n}: Die KI sieht sich den Entwurf an…",
+ "modélisation précise de mouvement (pantin)": "genaue Bewegungsmodellierung (Gliederpuppe)",
+ "modélisation simple type œuf (déplacement)": "einfache Modellierung als Ei (Fortbewegung)",
+ "rien à corriger": "nichts zu korrigieren",
+ "{n} :": "{n}:",
+ "🔍 Faire relire par l'IA (3 tours au plus, environ {p} $ en tout)": "🔍 Von der KI prüfen lassen (höchstens 3 Durchgänge, insgesamt etwa {p} $)"
 }

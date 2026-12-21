@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.168 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.169 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.169 (brouillon 3D : l'IA regarde et corrige, oeuf ou pantin)
+- Brouillon 3D, bouton « Faire relire par l'IA » : l'IA regarde quatre images du brouillon rendu, dit ce qui ne va pas (sujet hors cadre, personne qui flotte, mauvaise place, tailles fausses), corrige la scene, et Blender le refait gratuitement. 3 tours au plus, arret des qu'il n'y a plus de defaut ; le prix est affiche et demande avant. Les defauts trouves sont ecrits sous la description.
+- Personnes du brouillon : « modelisation simple type oeuf (deplacement) » ou « modelisation precise de mouvement (pantin) ». L'IA propose (oeuf pour qui se tient la ou se deplace, pantin quand un geste precis doit se lire), une ligne par personne permet de changer : le brouillon est refait sans IA, gratuitement, et les gestes du pantin sont gardes.
+- L'oeuf porte un petit nez clair du cote ou la personne regarde ; la consigne video dit a l'IA video d'en faire une vraie personne aux gestes naturels.
+
 
 ### 1.4.168 (montage : lecture fluide, export de la selection, transition Flou)
 - Lecture : le raccord entre deux plans est prepare en arriere-plan comme un effet (barre rouge puis verte au-dessus de la timeline) ; une fois vert, le passage d'un plan a l'autre se lit d'un seul tenant, sans a-coup, comme a l'export.

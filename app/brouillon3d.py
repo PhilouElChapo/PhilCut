@@ -22,6 +22,7 @@ import tempfile
 from .langue import _
 
 FORMES = ("cube", "cylindre", "sphere", "cone", "tore", "plan", "glb", "mannequin", "pivot",
+          "oeuf",          # 1.4.169 : une personne en œuf de couleur (place et déplacement seulement, guide RFIA)
           # 1.4.110 (Philippe, 13/12 : « le truc fabriqué en Blender faut l'améliorer » : un avion en boîte) : formes profilées
           "fuseau", "aile", "helice", "roue", "capot")
 MAX_OBJETS, MAX_CLES, DUREE_MAX = 60, 40, 15.0
@@ -88,6 +89,23 @@ def valider(scene, dossiers_glb=()):
             ob["partie_de"] = _slug(o["partie_de"])
         if o.get("dessin"):                                 # 1.4.106 : pièce habillée par ce dessin de référence
             ob["dessin"] = _slug(o["dessin"])
+        if forme == "oeuf":                                 # 1.4.169 : une personne en œuf (déplié plus bas : corps et nez)
+            ob["taille"] = _nombre(o.get("taille"), 0.8, 2.3, 1.75)
+            ob["gestes"] = [{"t": _nombre(g.get("t"), 0, duree, 0), "geste": str(g.get("geste"))[:20]}
+                            for g in (o.get("gestes") or [])[:30] if isinstance(g, dict)]      # gardés pour revenir au pantin
+            if o.get("couleur_bas"):
+                ob["couleur_bas"] = _hex(o.get("couleur_bas"), "#3c4452")
+            if o.get("fiche"):
+                ob["fiche"] = _slug(o["fiche"])
+        if isinstance(o.get("oeuf"), dict):                 # racine d'un œuf déjà déplié
+            m = o["oeuf"]
+            ob["oeuf"] = {"taille": _nombre(m.get("taille"), 0.8, 2.3, 1.75),
+                          "gestes": [{"t": _nombre(g.get("t"), 0, duree, 0), "geste": str(g.get("geste"))[:20]}
+                                     for g in (m.get("gestes") or [])[:30] if isinstance(g, dict)]}
+            if m.get("couleur_bas"):
+                ob["oeuf"]["couleur_bas"] = _hex(m.get("couleur_bas"), "#3c4452")
+            if o.get("fiche"):
+                ob["fiche"] = _slug(o["fiche"])
         if forme == "mannequin":                            # une personne : dépliée plus bas en pièces articulées
             ob["taille"] = _nombre(o.get("taille"), 0.8, 2.3, 1.75)
             ob["couleur_bas"] = _hex(o.get("couleur_bas"), "#3c4452")
@@ -137,7 +155,11 @@ def valider(scene, dossiers_glb=()):
     from . import mannequin as MQ
     objets, n_mq = [], 0
     for ob in out["objets"]:
-        if ob["forme"] != "mannequin":
+        if ob["forme"] == "oeuf":
+            pieces = _deplier_oeuf(ob)
+            objets += pieces
+            vus.update(x["id"] for x in pieces)
+        elif ob["forme"] != "mannequin":
             objets.append(ob)
         elif n_mq >= MQ.MAX_MANNEQUINS or len(objets) + 27 > MAX_PIECES:
             ob["forme"] = "cylindre"                         # trop de personnes : une simple silhouette
@@ -179,6 +201,50 @@ def valider(scene, dossiers_glb=()):
     return out
 
 
+def _deplier_oeuf(ob):
+    """1.4.169 : la personne en œuf : un repère (son id, ses clefs), un corps ovale posé au sol et un nez clair qui dit où
+    elle regarde (vers -y à rot 0, comme le pantin)."""
+    h, i, r = float(ob.get("taille") or 1.75), ob["id"], ob["id"][:15]
+    garde = {"taille": h, "gestes": ob.get("gestes") or []}
+    if ob.get("couleur_bas"):
+        garde["couleur_bas"] = ob["couleur_bas"]
+    racine = {"id": i, "forme": "pivot", "dims": [1, 1, 1], "couleur": ob["couleur"], "parent": ob.get("parent"),
+              "cles": ob["cles"], "oeuf": garde}
+    if ob.get("fiche"):
+        racine["fiche"] = ob["fiche"]
+    corps = {"id": f"{r}_corps", "forme": "sphere", "dims": [round(0.5 * h, 3), round(0.5 * h, 3), round(h, 3)],
+             "couleur": ob["couleur"], "parent": i, "partie_de": i, "cles": [{"t": 0.0, "pos": [0, 0, round(h / 2, 3)]}]}
+    nez = {"id": f"{r}_nez", "forme": "sphere", "dims": [round(0.11 * h, 3)] * 3, "couleur": "#f4f4f4", "parent": i,
+           "partie_de": i, "cles": [{"t": 0.0, "pos": [0, round(-0.22 * h, 3), round(0.74 * h, 3)]}]}
+    return [racine, corps, nez]
+
+
+def personnes(scene):
+    """1.4.169 : [(id, "oeuf" | "mannequin")] des personnes du brouillon, dans l'ordre."""
+    return [(o["id"], "oeuf" if isinstance(o.get("oeuf"), dict) or o.get("forme") == "oeuf" else "mannequin")
+            for o in scene.get("objets") or []
+            if not o.get("partie_de") and (isinstance(o.get("oeuf"), dict) or isinstance(o.get("mannequin"), dict)
+                                           or o.get("forme") in ("oeuf", "mannequin"))]
+
+
+def changer_modelisation(scene, ident, forme):
+    """1.4.169 (Philippe, 21/12 : « l'IA propose et je décide ») : la personne passe d'œuf à pantin ou l'inverse, sans IA
+    (gratuit) : mêmes place, trajet et couleur ; les gestes du pantin sont gardés pour y revenir."""
+    if forme not in ("oeuf", "mannequin"):
+        return scene
+    plie = replier(scene)
+    for o in plie["objets"]:
+        if o["id"] == ident and o.get("forme") in ("oeuf", "mannequin") and o["forme"] != forme:
+            o["forme"] = forme
+            if forme == "mannequin" and not o.get("gestes"):
+                o["gestes"] = [{"t": 0, "geste": "debout"}]
+    neuve = valider(plie, [os.path.dirname(o["fichier"]) for o in plie["objets"] if o.get("fichier")])
+    for k in ("pieces_glb", "dessins_ref", "fichiers_dessins"):
+        if scene.get(k):
+            neuve[k] = scene[k]
+    return neuve
+
+
 # ------------------------------------------------------------------ l'IA écrit et corrige la scène
 CONSIGNE_SCENE = """You build a rough 3D DRAFT ("brouillon") of one video shot in simple shapes, to lock the camera move and the
 gestures before a video AI renders it for real. Answer with ONE JSON object only (no code, no comments):
@@ -199,6 +265,10 @@ A mannequin faces -y at rot [0, 0, 0] (towards a camera placed at negative y); t
 the next one; always give one at t = 0):
 {gestes}
 At most 4 mannequins. For "marche", move the mannequin with its cles at about 1.2 m/s at the same time.
+SIMPLE PERSON: a person who only stands, waits, walks, arrives or leaves is {"id", "forme": "oeuf", "taille", "couleur" (one
+clear colour per person), "fiche", "cles"}: a plain coloured egg with a small nose on the side it faces (-y at rot 0). It
+fixes the place and the path only; the video AI invents the natural gestures. Choose "mannequin" only when a precise gesture
+must be read in the draft (wave, salute, sit, point). Any number of eggs. The user may switch each person afterwards.
 Rules: metres, z up, ground at z = 0. Build each object from several named parts with the closest shapes (an airplane:
 "fuseau" fuselage, "aile" wings and tailplane, an "aile" rotated 90° about x for the fin, "helice" propeller, "roue" wheels,
 "capot" canopy; a watch: glass, bezel, screen, case, buttons, battery, back, strap) with distinct flat colours, so each part reads
@@ -366,6 +436,12 @@ def replier(scene):
             o = dict(o, forme="mannequin", taille=o["mannequin"].get("taille", 1.75), gestes=o["mannequin"].get("gestes") or [])
             o.pop("mannequin", None)
             o.pop("dims", None)
+        elif isinstance(o.get("oeuf"), dict):               # 1.4.169
+            o = dict(o, forme="oeuf", taille=o["oeuf"].get("taille", 1.75), gestes=o["oeuf"].get("gestes") or [])
+            if o["oeuf"].get("couleur_bas"):
+                o["couleur_bas"] = o["oeuf"]["couleur_bas"]
+            o.pop("oeuf", None)
+            o.pop("dims", None)
         objets.append(o)
     out["objets"] = objets
     return out
@@ -413,6 +489,93 @@ def fabriquer(scene, sortie, params=None, progression=None, arret=lambda: False,
             "scene": scene}
 
 
+CONSIGNE_RELECTURE = """You check a rough 3D DRAFT of one video shot. You receive the description of the shot, the scene (JSON)
+and {n} frames of the rendered draft in time order (at {instants} s). LOOK at the frames and compare them with the
+description. Check, in this order: the main subject is whole inside the frame in every frame; people and objects stand on
+the ground (nothing floats or sinks); nothing passes through anything; each person is where the description says (left,
+right, near what, facing what) and enters or leaves the frame when it says; sizes are plausible next to each other (a person
+is 1.7 m, a car 4.5 m, a business jet 20 m); the camera move is the one described; the picture is readable (not too far, not
+hidden). Small imprecisions are fine: this is a grey draft, never ask for beauty, textures or detail.
+Answer with ONE JSON object: {"ok": true|false, "defauts": ["one short sentence in French per real defect seen in the
+frames, with its time"], "scene": null if ok, else the FULL corrected scene in the same format, changing only what fixes the
+defects}."""
+
+
+def images_relecture(video, dossier, n=4):
+    """n images du brouillon réparties dans le temps (début, milieu…, fin) : [(instant, chemin)]."""
+    from . import moteur
+    duree = float(moteur.sonder(video).get("duree") or 0)
+    out = []
+    for k in range(n):
+        t = max(0.0, min(duree - 0.08, duree * k / max(1, n - 1)))
+        ch = os.path.join(dossier, f"relecture_{k}.jpg")
+        moteur.lancer(["-y", "-v", "error", "-ss", f"{t:.3f}", "-i", video, "-frames:v", "1", "-vf", "scale=768:-2", "-q:v", "4", ch])
+        if os.path.isfile(ch):
+            out.append((round(t, 2), ch))
+    return out
+
+
+def cout_relecture(params, passes=3, n=4):
+    """Le prix au plus de la relecture par l'IA (le rendu Blender est gratuit)."""
+    from . import ia
+    return round(passes * ia.estimer_cout(params, texte_jetons=7000, images=n, sortie_jetons=5000)[2], 2)
+
+
+def relire(params, scene, video, description, n=4):
+    """1.4.169 (Philippe, 21/12 : boucle « regarder et corriger ») : l'IA REGARDE des images du brouillon rendu et dit ce qui
+    ne va pas ; renvoie (défauts, scène corrigée ou None si tout va). Elle n'écrit que des données de scène."""
+    from . import ia
+    d = tempfile.mkdtemp(prefix="brouillon3d-relecture-")
+    try:
+        vues = images_relecture(video, d, n)
+        if not vues:
+            raise RuntimeError(_("Le brouillon n'a pas pu être lu pour la relecture."))
+        objets_glb = scene.get("pieces_glb") or None
+        dossiers = tuple({os.path.dirname(v["fichier"]) for v in (objets_glb or {}).values() if isinstance(v, dict)}
+                         | {os.path.dirname(o["fichier"]) for o in scene.get("objets", []) if o.get("fichier")})
+        L, H = scene["taille"]
+        consigne = (CONSIGNE_RELECTURE.replace("{n}", str(len(vues))).replace("{instants}", ", ".join(f"{t:g}" for t, _c in vues))
+                    + "\n\nSCENE FORMAT:\n" + _consigne(L, H, scene["duree"], bool(objets_glb)) + _bibliotheque(objets_glb))
+        r = ia.demander(params, consigne, "DESCRIPTION:\n" + description + "\n\nSCENE:\n"
+                        + json.dumps(replier(scene), ensure_ascii=False), images=[c for _t, c in vues], json_attendu=True,
+                        max_jetons=7000)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    if not isinstance(r, dict):
+        raise RuntimeError(_("L'IA n'a pas su relire le brouillon."))
+    defauts = [str(x)[:240] for x in (r.get("defauts") or []) if x][:8]
+    if r.get("ok") or not isinstance(r.get("scene"), dict):
+        return defauts, None
+    neuve = valider(r["scene"], dossiers)
+    if scene.get("pieces_glb"):
+        neuve["pieces_glb"] = scene["pieces_glb"]
+        marquer_pieces(neuve, scene["pieces_glb"])
+    for k in ("dessins_ref", "fichiers_dessins"):
+        if scene.get(k):
+            neuve[k] = scene[k]
+    return defauts, neuve
+
+
+def relire_et_corriger(params, brouillon, description, sortie, passes=3, progression=None, arret=lambda: False):
+    """Jusqu'à « passes » tours : relire le brouillon rendu, le corriger, le rendre de nouveau. Renvoie (brouillon, journal) ;
+    journal = [(tour, [défauts])]. S'arrête dès que l'IA ne voit plus de défaut."""
+    journal, base = [], os.path.splitext(sortie)[0]
+    for k in range(1, passes + 1):
+        if arret():
+            break
+        if progression:
+            progression((k - 1) / passes, _("Relecture {k} sur {n} : l'IA regarde le brouillon…", k=k, n=passes))
+        defauts, neuve = relire(params, brouillon["scene"], brouillon["video"], description)
+        journal.append((k, defauts))
+        if neuve is None:
+            break
+        if progression:
+            progression((k - 0.6) / passes, _("Relecture {k} sur {n} : Blender refait le brouillon…", k=k, n=passes))
+        brouillon = fabriquer(neuve, f"{base}_{k}.mp4", params,
+                              (lambda f, txt="", k=k: progression((k - 0.6 + 0.6 * f) / passes, txt)) if progression else None, arret)
+    return brouillon, journal
+
+
 def position(positions, t, objet):
     """[cx, cy, x0, y0, x1, y1] (0 à 1) de l'objet à l'instant t du brouillon, ou None."""
     imgs = positions.get("images") or []
@@ -441,7 +604,8 @@ def consigne_video(params, scene, description, legendes):
     roles = ", ".join(f"@Image{i + 1} ({l})" for i, l in enumerate(legendes)) or "(none)"
     texte = ("DESCRIPTION: " + description + "\n\nDRAFT SCENE (what @Video1 shows, positions in metres, times in seconds; "
              "a \"mannequin\" is a grey jointed figure standing for a real person who does the listed gestures; its \"fiche\" "
-             "names the reference image that gives that person's face and clothes):\n"
+             "names the reference image that gives that person's face and clothes; an \"oeuf\" is a coloured egg standing for a "
+             "real person: it gives only where that person is and where they go, describe natural human gestures for them):\n"
              + json.dumps(replier(scene), ensure_ascii=False))
     return ia.demander(params, CONSIGNE_VIDEO.replace("{images}", roles), texte, max_jetons=3000).strip()
 
