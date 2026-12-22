@@ -13404,5 +13404,11 @@
  "Remotion n'utilise pas les blocs éprouvés, les effets pixel ni la 3D (ils sont écrits pour HyperFrames) : pour un titre qui s'illumine ou des confettis soignés, HyperFrames donne en général mieux.": "Remotion nutzt weder die bewährten Bausteine noch Pixeleffekte noch 3D (sie sind für HyperFrames geschrieben): für einen leuchtenden Titel oder saubere Konfetti ist HyperFrames meist besser.",
  "Sur une piste vidéo libre, sans couper ni décaler le film (idéal en transparent). Une animation pleine image posée ainsi fait préparer chaque passage à la lecture (moins fluide) : « Insérer » la joue directement.": "Auf einer freien Videospur, ohne den Film zu schneiden oder zu verschieben (ideal für Transparentes). Eine so gelegte bildfüllende Animation wird bei der Wiedergabe abschnittsweise vorbereitet (weniger flüssig): „Einfügen“ spielt sie direkt ab.",
  "« {n} » a un fond : posée telle quelle, elle bougera avec son rectangle (le Piper roulerait avec son ciel et sa piste). Si l'objet doit bouger seul (rouler, tourner, éclater), retirez le fond : gratuit, sur ce poste, l'original n'est pas touché. Pour une image de fond ou un décor, gardez-la entière.\n\nRetirer le fond ?": "„{n}“ hat einen Hintergrund: unverändert eingesetzt, bewegt es sich mit seinem Rechteck (die Piper würde samt Himmel und Piste rollen). Soll das Objekt allein beweglich sein (rollen, drehen, zerplatzen), entfernen Sie den Hintergrund: kostenlos, auf diesem Rechner, das Original bleibt unberührt. Für Hintergrund oder Kulisse ganz lassen.\n\nHintergrund entfernen?",
- "✓ Fond retiré de « {n} » (copie : {c}).": "✓ Hintergrund von „{n}“ entfernt (Kopie: {c})."
+ "✓ Fond retiré de « {n} » (copie : {c}).": "✓ Hintergrund von „{n}“ entfernt (Kopie: {c}).",
+ "Image avec un fond": "Bild mit Hintergrund",
+ "Image avec un fond :": "Bild mit Hintergrund:",
+ "Me demander": "Mich fragen",
+ "Ne jamais retirer": "Nie entfernen",
+ "Toujours retirer le fond": "Hintergrund immer entfernen",
+ "Une image posée « telle quelle » avec un fond bouge avec son rectangle. Le retrait du fond est gratuit, sur ce poste, et l'original n'est pas touché. Les décors (image de fond) restent entiers.": "Ein „unverändert“ eingesetztes Bild mit Hintergrund bewegt sich mit seinem Rechteck. Das Entfernen ist kostenlos, auf diesem Rechner, das Original bleibt unberührt. Kulissen (Hintergrundbilder) bleiben ganz."
 }

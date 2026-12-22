@@ -13404,5 +13404,11 @@
  "Remotion n'utilise pas les blocs éprouvés, les effets pixel ni la 3D (ils sont écrits pour HyperFrames) : pour un titre qui s'illumine ou des confettis soignés, HyperFrames donne en général mieux.": "Remotion no usa los bloques probados, los efectos de píxel ni el 3D (están escritos para HyperFrames): para un título que se ilumina o confeti cuidado, HyperFrames suele dar mejor resultado.",
  "Sur une piste vidéo libre, sans couper ni décaler le film (idéal en transparent). Une animation pleine image posée ainsi fait préparer chaque passage à la lecture (moins fluide) : « Insérer » la joue directement.": "En una pista de vídeo libre, sin cortar ni desplazar la película (ideal para transparentes). Una animación a pantalla completa así colocada se prepara por tramos al reproducir (menos fluida): «Insertar» la reproduce directamente.",
  "« {n} » a un fond : posée telle quelle, elle bougera avec son rectangle (le Piper roulerait avec son ciel et sa piste). Si l'objet doit bouger seul (rouler, tourner, éclater), retirez le fond : gratuit, sur ce poste, l'original n'est pas touché. Pour une image de fond ou un décor, gardez-la entière.\n\nRetirer le fond ?": "«{n}» tiene fondo: puesta tal cual, se moverá con su rectángulo (el Piper rodaría con su cielo y su pista). Si el objeto debe moverse solo (rodar, girar, estallar), retire el fondo: gratis, en este equipo, el original no se toca. Para un fondo o un decorado, déjela entera.\n\n¿Retirar el fondo?",
- "✓ Fond retiré de « {n} » (copie : {c}).": "✓ Fondo retirado de «{n}» (copia: {c})."
+ "✓ Fond retiré de « {n} » (copie : {c}).": "✓ Fondo retirado de «{n}» (copia: {c}).",
+ "Image avec un fond": "Imagen con fondo",
+ "Image avec un fond :": "Imagen con fondo:",
+ "Me demander": "Preguntarme",
+ "Ne jamais retirer": "No retirar nunca",
+ "Toujours retirer le fond": "Retirar siempre el fondo",
+ "Une image posée « telle quelle » avec un fond bouge avec son rectangle. Le retrait du fond est gratuit, sur ce poste, et l'original n'est pas touché. Les décors (image de fond) restent entiers.": "Una imagen puesta «tal cual» con fondo se mueve con su rectángulo. Retirar el fondo es gratis, en este equipo, y el original no se toca. Los decorados (imágenes de fondo) quedan enteros."
 }

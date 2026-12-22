@@ -13404,5 +13404,11 @@
  "Remotion n'utilise pas les blocs éprouvés, les effets pixel ni la 3D (ils sont écrits pour HyperFrames) : pour un titre qui s'illumine ou des confettis soignés, HyperFrames donne en général mieux.": "Remotion non usa i blocchi collaudati, gli effetti pixel né il 3D (sono scritti per HyperFrames): per un titolo luminoso o coriandoli curati, HyperFrames dà in genere un risultato migliore.",
  "Sur une piste vidéo libre, sans couper ni décaler le film (idéal en transparent). Une animation pleine image posée ainsi fait préparer chaque passage à la lecture (moins fluide) : « Insérer » la joue directement.": "Su una traccia video libera, senza tagliare né spostare il film (ideale per i trasparenti). Un'animazione a tutto schermo posta così viene preparata a tratti in riproduzione (meno fluida): «Inserisci» la riproduce direttamente.",
  "« {n} » a un fond : posée telle quelle, elle bougera avec son rectangle (le Piper roulerait avec son ciel et sa piste). Si l'objet doit bouger seul (rouler, tourner, éclater), retirez le fond : gratuit, sur ce poste, l'original n'est pas touché. Pour une image de fond ou un décor, gardez-la entière.\n\nRetirer le fond ?": "«{n}» ha uno sfondo: messa così com'è, si muoverà con il suo rettangolo (il Piper rotolerebbe con cielo e pista). Se l'oggetto deve muoversi da solo (rotolare, girare, esplodere), rimuova lo sfondo: gratuito, su questo computer, l'originale non viene toccato. Per uno sfondo o una scenografia, la tenga intera.\n\nRimuovere lo sfondo?",
- "✓ Fond retiré de « {n} » (copie : {c}).": "✓ Sfondo rimosso da «{n}» (copia: {c})."
+ "✓ Fond retiré de « {n} » (copie : {c}).": "✓ Sfondo rimosso da «{n}» (copia: {c}).",
+ "Image avec un fond": "Immagine con sfondo",
+ "Image avec un fond :": "Immagine con sfondo:",
+ "Me demander": "Chiedimelo",
+ "Ne jamais retirer": "Non rimuovere mai",
+ "Toujours retirer le fond": "Rimuovi sempre lo sfondo",
+ "Une image posée « telle quelle » avec un fond bouge avec son rectangle. Le retrait du fond est gratuit, sur ce poste, et l'original n'est pas touché. Les décors (image de fond) restent entiers.": "Un'immagine messa «così com'è» con uno sfondo si muove con il suo rettangolo. Rimuovere lo sfondo è gratuito, su questo computer, e l'originale non viene toccato. Le scenografie (immagini di sfondo) restano intere."
 }

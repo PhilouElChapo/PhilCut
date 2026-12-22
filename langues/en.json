@@ -13413,5 +13413,11 @@
  "Remotion n'utilise pas les blocs éprouvés, les effets pixel ni la 3D (ils sont écrits pour HyperFrames) : pour un titre qui s'illumine ou des confettis soignés, HyperFrames donne en général mieux.": "Remotion does not use the proven blocks, pixel effects or 3D (they are written for HyperFrames): for a glowing title or polished confetti, HyperFrames generally does better.",
  "Sur une piste vidéo libre, sans couper ni décaler le film (idéal en transparent). Une animation pleine image posée ainsi fait préparer chaque passage à la lecture (moins fluide) : « Insérer » la joue directement.": "On a free video track, without cutting or shifting the film (ideal for transparent). A full-frame animation placed this way has each passage prepared at playback (less smooth): \"Insert\" plays it directly.",
  "« {n} » a un fond : posée telle quelle, elle bougera avec son rectangle (le Piper roulerait avec son ciel et sa piste). Si l'objet doit bouger seul (rouler, tourner, éclater), retirez le fond : gratuit, sur ce poste, l'original n'est pas touché. Pour une image de fond ou un décor, gardez-la entière.\n\nRetirer le fond ?": "\"{n}\" has a background: placed as is, it will move with its rectangle (the Piper would roll with its sky and runway). If the object must move alone (roll, turn, explode), remove the background: free, on this computer, the original is untouched. For a backdrop or a set, keep it whole.\n\nRemove the background?",
- "✓ Fond retiré de « {n} » (copie : {c}).": "✓ Background removed from \"{n}\" (copy: {c})."
+ "✓ Fond retiré de « {n} » (copie : {c}).": "✓ Background removed from \"{n}\" (copy: {c}).",
+ "Image avec un fond": "Image with a background",
+ "Image avec un fond :": "Image with a background:",
+ "Me demander": "Ask me",
+ "Ne jamais retirer": "Never remove",
+ "Toujours retirer le fond": "Always remove the background",
+ "Une image posée « telle quelle » avec un fond bouge avec son rectangle. Le retrait du fond est gratuit, sur ce poste, et l'original n'est pas touché. Les décors (image de fond) restent entiers.": "An image placed \"as is\" with a background moves with its rectangle. Removing the background is free, on this computer, and the original is untouched. Backdrops (background images) stay whole."
 }

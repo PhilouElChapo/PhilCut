@@ -86,6 +86,21 @@ class DialogueMotionLibre(QDialog):
         self._minuteur_biblio.timeout.connect(self._montrer_mes_images)
         self.description.textChanged.connect(self._minuteur_biblio.start)
         gauche.addWidget(self.liste_images)
+        hf = QHBoxLayout()                                    # 1.4.176 : réglage du retrait du fond des images ajoutées
+        etiq_fond = QLabel(_("Image avec un fond :"))
+        self.choix_fond = QComboBox()
+        for lib, val in ((_("Me demander"), "demander"), (_("Toujours retirer le fond"), "oui"), (_("Ne jamais retirer"), "non")):
+            self.choix_fond.addItem(lib, val)
+        self.choix_fond.setAccessibleName(_("Image avec un fond"))
+        self.choix_fond.setToolTip(_("Une image posée « telle quelle » avec un fond bouge avec son rectangle. Le retrait du fond est "
+                                     "gratuit, sur ce poste, et l'original n'est pas touché. Les décors (image de fond) restent entiers."))
+        self.choix_fond.setCurrentIndex(max(0, self.choix_fond.findData(self.params.get("motion_fond_images") or "demander")))
+        self.choix_fond.currentIndexChanged.connect(
+            lambda _i: self.params.__setitem__("motion_fond_images", self.choix_fond.currentData()))
+        etiq_fond.setBuddy(self.choix_fond)
+        hf.addWidget(etiq_fond)
+        hf.addWidget(self.choix_fond, 1)
+        gauche.addLayout(hf)
         self._mes_images = []
         f = QFormLayout()
         self.format = QComboBox()
@@ -1486,6 +1501,8 @@ class DialogueMotionLibre(QDialog):
         if F.a_deja_transparence(img):
             return chemin
         oui = getattr(self, "_test_fond", None)
+        if oui is None and self.params.get("motion_fond_images") in ("oui", "non"):
+            oui = self.params["motion_fond_images"] == "oui"
         if oui is None:
             oui = QMessageBox.question(
                 self, _("Fond de l'image"),

@@ -152,6 +152,12 @@ class SansFond(unittest.TestCase):
         self.assertTrue(F.a_deja_transparence(F.lire(neuf)))
         self.assertTrue(os.path.isfile(chemin))                                # l'original n'est pas touché
         self.assertEqual(dl._proposer_sans_fond(neuf, "piper"), neuf)          # déjà transparente : aucune question
+        dl._test_fond = None                                                    # réglage mémorisé : aucune question posée
+        dl.choix_fond.setCurrentIndex(dl.choix_fond.findData("oui"))
+        self.assertEqual(dl.params["motion_fond_images"], "oui")
+        self.assertNotEqual(dl._proposer_sans_fond(chemin, "piper"), chemin)
+        dl.choix_fond.setCurrentIndex(dl.choix_fond.findData("non"))
+        self.assertEqual(dl._proposer_sans_fond(chemin, "piper"), chemin)
         dl.close(); f.close()
 
 
