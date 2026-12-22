@@ -19,6 +19,8 @@ ROLES = {
     # texte (écriture, relecture, analyse)
     "texte_claude": {"nom": "Claude Sonnet", "defaut": "claude-sonnet-5-5", "usage": _("Ecriture et analyse (Claude)")},
     "texte_claude_fort": {"nom": "Claude Opus", "defaut": "claude-opus-5-6", "usage": _("Ecriture difficile (Claude)")},
+    # 1.4.182 (Philippe, 22/12) : Opus écrit la première scène Blender, le dernier Sonnet la corrige et la relit
+    "texte_claude_3d": {"nom": "Claude Sonnet (3D)", "defaut": "claude-sonnet-5-6", "usage": _("Corrections du brouillon 3D (Claude)")},
     "texte_gemini": {"nom": "Gemini Flash", "defaut": "gemini-2.5-flash", "auto": "flash", "usage": _("Ecriture et analyse (Gemini)")},
     "texte_gemini_fort": {"nom": "Gemini Pro", "defaut": "gemini-2.5-pro", "auto": "pro", "usage": _("Ecriture difficile (Gemini)")},
     "texte_gemini_secours": {"nom": "Gemini Flash", "defaut": ["gemini-flash-latest", "gemini-flash-lite-latest"],

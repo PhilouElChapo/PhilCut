@@ -186,6 +186,22 @@ class Opus(unittest.TestCase):
         for p in ({"clef_claude": "k", "motion_pro_modele": "rapide"}, {"clef_gemini": "g"},
                   {"clef_claude": "k", "clef_gemini": "g", "ia_moteur": "gemini"}):
             self.assertNotIn("ia_modele_claude", B3.params_3d(p))
+            self.assertNotIn("ia_modele_claude", B3.params_3d(p, True))
+
+    def test_opus_ecrit_sonnet_corrige(self):
+        from app import brouillon3d as B3, ia, motion_pro as MP
+        vus = []
+
+        def demander(params, *a, **k):
+            vus.append(params.get("ia_modele_claude"))
+            return {"duree": 3, "objets": [{"id": "a", "forme": "cube", "dims": [1, 1, 1], "cles": [{"t": 0, "pos": [0, 0, 0]}]}],
+                    "camera": {"cles": [{"t": 0, "pos": [0, -5, 1], "vise": [0, 0, 0]}]}}
+        p = {"clef_claude": "k"}
+        with mock.patch.object(ia, "demander", demander):
+            scene = B3.ecrire(p, "un cube")
+            B3.corriger(p, scene, "plus grand")
+        self.assertEqual(vus, ["claude-opus-5-6", "claude-sonnet-5-6"])
+        self.assertGreater(MP.prix_scene(p), MP.prix_scene(dict(p, motion_pro_modele="rapide")))
 
 
 if __name__ == "__main__":

@@ -441,7 +441,7 @@ def prix(prep, modele_id, params=None, tours=2):
     ecrire = prix_ecrire(modele_id) + 0.02 * (len(prep.get("blocs") or []) + len(prep.get("plans") or []))
     relecture = tours * (0.03 + prix_ecrire(modele_id) * 0.8)
     g = modele_guide(params or {})
-    p3 = sum(GV.prix_guide(g, x["duree"]) + PRIX_SCENE for x in prep.get("plans3d") or []) if g else 0.0
+    p3 = sum(GV.prix_guide(g, x["duree"]) + prix_scene(params or {}) for x in prep.get("plans3d") or []) if g else 0.0
     if g and avec_pieces(params or {}):                    # 1.4.121 : un objet 3D en pièces par sujet dessiné (OmniPart)
         from . import pieces3d as P3
         objets = {im["id"] for im in prep.get("images") or [] if not im.get("telle") and not _personne(im)}
@@ -622,7 +622,16 @@ def filmer(params, vid, dossier, format_="16:9", progression=None, arret=None):
 
 
 # ------------------------------------------------------------------ 1.4.88 : plan guidé par un brouillon 3D
-PRIX_SCENE = 0.25          # la scène écrite par l'IA de texte (1.4.181 : Opus 5.6, réflexion comprise), puis la consigne
+PRIX_SCENE = 0.25          # la scène écrite par Opus (réflexion comprise), puis la consigne vidéo
+PRIX_SCENE_SIMPLE = 0.06   # la même par le modèle habituel (« Rapide », Gemini)
+
+
+def prix_scene(params):
+    """1.4.182 : le prix affiché suit le modèle qui écrit vraiment la scène."""
+    from . import brouillon3d as B3
+    return PRIX_SCENE if B3.params_3d(params) is not params else PRIX_SCENE_SIMPLE
+
+
 
 
 def modele_guide(params):

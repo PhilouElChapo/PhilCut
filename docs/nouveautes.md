@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.181 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.182 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.182 (Blender : Opus ecrit, Sonnet corrige)
+- La premiere scene Blender est ecrite par Claude Opus 5.6 ; les corrections et les relectures par Claude Sonnet 5.6, deux fois moins cher.
+- Le prix affiche suit le modele utilise : environ 0,25 $ par scene avec Opus, 0,06 $ avec « Rapide » ou Gemini.
 
 ### 1.4.181 (objets en 3D : vraies textures, finition par l'IA ; Blender ecrit par Opus 5.6)
 - Atelier image, « Tourner en 3D… » : l'objet est dessine avec son maillage et ses vraies textures, au lieu de points colores (fini l'aspect flou et troue). Apercu leger pendant le geste, net des que la souris s'arrete.
