@@ -39,6 +39,12 @@ def journal(texte):
         pass
 
 
+def sans_demander(rel):
+    """1.4.183 (Philippe, 22/12 : la même fiche « modifiée des deux côtés » proposée sans cesse) : une fiche de la bibliothèque
+    de créations changée sur deux postes est réunie d'office (rien ne se perd) ; aucune fenêtre."""
+    return rel.startswith("creations_partagees/") and rel.endswith(".json")
+
+
 def racine_distante(compte):
     if compte.get("_racine"):                          # compte des rushes : le dossier d'échange choisi (0.9.42)
         return "/" + "/".join(p for p in compte["_racine"].split("/") if p)
@@ -331,7 +337,8 @@ def _synchroniser_vrai(params, compte, emplacement, choix, sens, plan):
                 action = "envoyer"
             else:
                 action = None
-            if action and (plan is not None or (choix is not None and rel not in choix) or (sens is not None and action not in sens and f"{action}:{rel}" not in sens)):
+            if action and (plan is not None or (choix is not None and rel not in choix) or (sens is not None and action not in sens and f"{action}:{rel}" not in sens
+                                                                                           and not (action == "fusionner" and sans_demander(rel)))):
                 if plan is not None:
                     plan.append({"rel": rel, "action": action, "taille": (d[0] if d else (os.path.getsize(lp) if l_mtime else 0)),
                                  "date": d[1] if d else ""})
@@ -399,10 +406,23 @@ def _synchroniser_vrai(params, compte, emplacement, choix, sens, plan):
                         recus += 1
                         _JOURNAL.append(("recu", rel))
                     else:
+                        # une fiche datée : pour un même champ, la version modifiée en dernier gagne
+                        recente_la = sans_demander(rel) and str(b.get("modifie") or "") > str(a.get("modifie") or "") \
+                            if isinstance(a, dict) and isinstance(b, dict) else False
                         with open(lp, "w", encoding="utf-8") as f:
-                            json.dump(_fusion(a, b), f, ensure_ascii=False, indent=1)
+                            json.dump(_fusion(b, a) if recente_la else _fusion(a, b), f, ensure_ascii=False, indent=1)
                         os.remove(tmp)
-                        e.envoyer(lp, dp)
+                        try:
+                            e.envoyer(lp, dp)
+                        except Exception as err:            # noqa: BLE001
+                            # 1.4.183 : la réunion est faite ici ; il ne reste qu'à l'envoyer (retenté seul). Avant, l'échec
+                            # arrêtait tout et la même fenêtre revenait à chaque démarrage
+                            _echec(rel, err)
+                            recus += 1
+                            _JOURNAL.append(("recu", rel))
+                            nouvel_etat[rel] = {"local": 0, "empreinte": "", "distant": d[1]}
+                            continue
+                        ECHECS.pop(rel, None)
                         journal(f"conflit sur {rel} : les deux versions fusionnées")
                         envoyes += 1
                         _JOURNAL.append(("envoye", rel))
@@ -435,7 +455,16 @@ def _synchroniser_vrai(params, compte, emplacement, choix, sens, plan):
             if os.path.exists(lp):
                 nouvel_etat[rel] = {"local": os.path.getmtime(lp), "empreinte": _empreinte(lp), "distant": (d or (0, None))[1]}
 
-    parcourir("")
+    try:
+        parcourir("")
+    except BaseException:
+        if plan is None and nouvel_etat:                   # 1.4.183 : coupé en route : ce qui est fait n'est pas à refaire
+            try:
+                with open(chemin_etat, "w", encoding="utf-8") as f:
+                    json.dump({**etat, **nouvel_etat}, f, indent=1)
+            except OSError:
+                pass
+        raise
     if plan is not None:
         return 0, 0
     with open(chemin_etat, "w", encoding="utf-8") as f:

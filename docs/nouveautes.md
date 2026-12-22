@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.182 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.183 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.183 (synchronisation : la meme fiche ne revient plus)
+- Une fiche de la bibliotheque de creations changee sur deux postes est reunie d'office, sans fenetre : rien n'est perdu, la version la plus recente gagne pour un meme champ.
+- Un envoi vers le Drive qui echoue n'arrete plus toute la synchronisation : il est retente seul. Un fichier en double dans le Drive ne cree plus de conflit sans fin.
 
 ### 1.4.182 (Blender : Opus ecrit, Sonnet corrige)
 - La premiere scene Blender est ecrite par Claude Opus 5.6 ; les corrections et les relectures par Claude Sonnet 5.6, deux fois moins cher.

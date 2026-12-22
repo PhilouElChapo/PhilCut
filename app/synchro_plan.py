@@ -193,6 +193,8 @@ def decrire(plan, params, compte=None, emplacement=None):
             famille = "apprentissage"
             titre = _("Apprentissage")
             detail = os.path.splitext(os.path.basename(rel))[0]
+        if act == "fusionner" and miroir.sans_demander(rel):
+            routine = True                                 # 1.4.183 : réunie d'office, sans fenêtre
         if act == "fusionner":
             detail = (detail + " — " if detail else "") + _("modifié des deux côtés : les deux versions seront réunies")
         elif act == "supprimer_ici":
