@@ -105,6 +105,13 @@ class DialogueFond(QDialog):
         self.b_main.setEnabled(False)
         self.b_main.clicked.connect(self.corriger_a_la_main)
         hb.addWidget(self.b_main)
+        from . import atelier_image as AI_                                        # 1.4.180 : cas difficiles, par l'IA cloud
+        self.b_ia = QPushButton(_("Par l'IA cloud (environ {p} $)…", p=f"{AI_.PRIX_CLOUD:.2f}".replace(".", ",")))
+        self.b_ia.setToolTip(_("Cheveux, verre, sujet de la couleur du fond : Nano Banana 3 trouve la forme du sujet. Seule cette "
+                               "forme est gardée : les pixels restent ceux de votre image, rien n'est redessiné. Le prix est "
+                               "demandé avant l'envoi."))
+        self.b_ia.clicked.connect(self.par_ia)
+        hb.addWidget(self.b_ia)
         hb.addStretch(1)
         self.b_ok = QPushButton(_("Garder l'image sans fond"))
         self.b_ok.setStyleSheet("font-weight:600;padding:6px 14px")
@@ -158,7 +165,33 @@ class DialogueFond(QDialog):
         self.b_ok.setEnabled(True)
         self.b_main.setEnabled(True)
         self.etat.setText(_("Fait en {s:.1f} s ({m}). Pas parfait ? Changez la méthode ou la tolérance.",
-                            s=time.monotonic() - self._t0, m=F.METHODES[utilisee]))
+                            s=time.monotonic() - self._t0, m=F.METHODES.get(utilisee) or _("IA cloud")))
+
+    def par_ia(self):
+        """1.4.180 : le fond retiré par l'IA cloud, après accord sur le prix ; `_test_ia` (essais) : True / False."""
+        from . import atelier_image as AI_
+        params = getattr(self.parent(), "params", None) or {}
+        oui = getattr(self, "_test_ia", None)
+        if oui is None:
+            from PySide6.QtWidgets import QMessageBox
+            oui = params.get("ia_confirmer_cout", True) is False or QMessageBox.question(
+                self, _("Envoi à l'IA cloud"),
+                _("Retirer le fond par l'IA\n1 image(s) envoyée(s), environ {p} $ (facturé sur votre clef). Envoyer ?",
+                  p=f"{AI_.PRIX_CLOUD:.2f}".replace(".", ","))) == QMessageBox.Yes
+        if not oui or (self.tache is not None and self.tache.isRunning()):
+            return
+        img, rec = self.image, self.recadrer.isChecked()
+
+        def travail(t):
+            t.avancer(0.3, _("L'IA cherche la forme du sujet…"))
+            out = F.appliquer_decoupe(img, AI_.detourer_cloud(params, img))
+            return (F.recadrer_au_sujet(out) if rec else out), "ia", out[:, :, 3].copy()
+        self.tache = Tache(travail, _("Retirer le fond"))
+        self.tache.progression.connect(lambda f, x: (self.barre.show(), self.barre.setValue(int(f * 1000)), self.etat.setText(x)),
+                                       Qt.QueuedConnection)
+        self.tache.fini.connect(self._fini, Qt.QueuedConnection)
+        self._t0 = time.monotonic()
+        self.tache.start()
 
     def corriger_a_la_main(self, ouvrir=None):
         """1.4.135 (Philippe, 14/12 22h39 : « générer l'automatique et améliorer, puis coller au contour ») : l'Atelier image

@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.179 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.180 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.180 (module image : retouches rapides, fond ameliore et par l'IA, lien avec Motion design)
+- Atelier image, onglet Retouche, « Retouches rapides » (gratuit, sur ce poste) : Yeux rouges, Boutons et taches, Blanchir les dents (peignez-les), Trouver les fils et cables (montres en rouge, a verifier, puis onglet Effacer).
+- Les memes en cloud, quand le poste ne suffit pas : onglet Effacer, retouches toutes pretes « Yeux rouges », « Peau : boutons », « Dents », « Fils et cables ». Avec une zone peinte, rien d'autre ne change.
+- Retirer le fond : nouvelle methode « Ameliore » (contour affine : cheveux, fourrure) et bouton « Par l'IA cloud » (prix demande avant). De la reponse de l'IA, seule la forme est gardee : les pixels restent ceux de votre image.
+- Motion design IA : sous la liste des images, « Retoucher l'image choisie… » (ouvre l'Atelier image, decor compris) et « Retirer son fond… ».
 
 ### 1.4.179 (decor ou objet, fenetre du fond, conseils dans l'aide)
 - Mes images : deux choix a l'ajout, « Objet, logo, personnage a animer » (le fond peut etre retire) ou « Decor ou image entiere » (fond garde, jamais retire). L'IA est prevenue qu'un decor reste entier, derriere tout, sans rotation ni eclatement.

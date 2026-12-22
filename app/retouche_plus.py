@@ -351,3 +351,131 @@ def jouer_lots(fichiers, dossier, etapes, ext=".jpg", progression=None, arret=la
         if progression:
             progression((i + 1) / max(1, len(fichiers)))
     return faits, rates
+
+
+# ------------------------------------------------------------------ 1.4.180 : retouches rapides (yeux rouges, dents, boutons, fils)
+def _zone(masque, forme):
+    """Le masque peint (bool), ou tout (aucune zone peinte)."""
+    if masque is not None and (masque > 127).any():
+        return masque > 127
+    return np.ones(forme, bool)
+
+
+def yeux_rouges(img, masque=None):
+    """Philippe, 22/12 : « retirer les yeux rouges, la fonction n'est pas prévue ». Les pupilles rouges du flash (rouge vif, bien
+    plus fort que le vert et le bleu, en petites taches compactes) deviennent sombres et neutres, le reflet blanc gardé.
+    Avec une zone peinte : seulement dedans (tout rouge vif y est repris). Sans zone : seules les petites taches rondes.
+    Renvoie (image, nombre de pupilles)."""
+    import cv2
+    H, L = img.shape[:2]
+    b, g, r = [img[:, :, k].astype(np.float32) for k in range(3)]
+    rougeur = r / (g + b + 1.0)                                    # ≈ 0,5 pour du gris
+    rouge = (r > 110) & (rougeur > 0.95) & (r > g * 1.7) & (r > b * 1.5)
+    peint = masque is not None and (masque > 127).any()
+    rouge &= _zone(masque, (H, L))
+    m = cv2.morphologyEx(rouge.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+    n, lab, st, _c = cv2.connectedComponentsWithStats(m, connectivity=8)
+    garde = np.zeros((H, L), np.uint8)
+    nb = 0
+    maxi = (0.02 if peint else 0.0025) * H * L                     # une pupille est petite ; sans zone, on est prudent
+    for i in range(1, n):
+        x, y, w, h, aire = st[i]
+        if aire < 6 or aire > maxi:
+            continue
+        if not peint and (max(w, h) > 2.2 * min(w, h) or aire < 0.45 * w * h):      # ni allongée ni creuse : ronde
+            continue
+        garde[lab == i] = 255
+        nb += 1
+    if not nb:
+        return img, 0
+    garde = cv2.dilate(garde, np.ones((3, 3), np.uint8))
+    a = cv2.GaussianBlur(garde.astype(np.float32) / 255.0, (0, 0), 1.0)
+    sombre = np.minimum((g + b) / 2.0, 255.0) * 0.55                # la pupille : la moyenne vert-bleu, assombrie
+    clair = np.minimum(np.minimum(r, g), b) > 200                  # le reflet du flash reste blanc
+    a = np.where(clair, 0.0, a)
+    out = img.copy()
+    for k, canal in enumerate((b, g, r)):
+        out[:, :, k] = np.clip(canal * (1 - a) + sombre * a, 0, 255).astype(np.uint8)
+    return out, nb
+
+
+def blanchir_dents(img, masque, force=0.6):
+    """Les dents de la zone peinte : le jaune est retiré et la lumière un peu montée (espace Lab), le relief gardé ; les
+    lèvres et les gencives (trop rouges ou trop sombres) ne sont pas touchées."""
+    import cv2
+    if masque is None or not (masque > 127).any():
+        return img
+    lab = cv2.cvtColor(np.ascontiguousarray(img[:, :, :3]), cv2.COLOR_BGR2LAB).astype(np.float32)
+    Lc, A, B = lab[:, :, 0], lab[:, :, 1], lab[:, :, 2]
+    dent = (masque > 127) & (Lc > 95) & (A < 150)                  # clair, pas rouge : une dent, pas une lèvre
+    a = cv2.GaussianBlur(dent.astype(np.float32), (0, 0), 1.5) * max(0.0, min(1.0, float(force)))
+    lab[:, :, 2] = B - (B - 128.0) * 0.85 * a                      # moins de jaune
+    lab[:, :, 1] = A - (A - 128.0) * 0.35 * a
+    lab[:, :, 0] = np.clip(Lc + 22.0 * a * (1.0 - Lc / 255.0) * 2.0, 0, 255)
+    out = img.copy()
+    out[:, :, :3] = cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2BGR)
+    return out
+
+
+def imperfections(img, masque=None, force=0.6):
+    """Boutons, taches et petits points de la peau : ce qui tranche sur son voisinage en petites taches (plus sombre ou plus
+    rouge que la peau autour) est rempli par la peau voisine ; le grain reste ailleurs. Renvoie (image, nombre de taches)."""
+    import cv2
+    H, L = img.shape[:2]
+    bgr = np.ascontiguousarray(img[:, :, :3])
+    lab = cv2.cvtColor(bgr, cv2.COLOR_BGR2LAB).astype(np.float32)
+    r = max(3, int(round(min(H, L) / 160)))
+    k = 2 * r + 1
+    ecart_l = cv2.GaussianBlur(lab[:, :, 0], (0, 0), r * 1.5) - cv2.GaussianBlur(lab[:, :, 0], (0, 0), max(1.0, r / 4))
+    ecart_a = cv2.GaussianBlur(lab[:, :, 1], (0, 0), max(1.0, r / 4)) - cv2.GaussianBlur(lab[:, :, 1], (0, 0), r * 1.5)
+    seuil = 16.0 - 9.0 * max(0.0, min(1.0, float(force)))           # plus fort : des taches plus légères sont prises
+    tache = ((ecart_l > seuil) | (ecart_a > seuil * 0.6)) & _zone(masque, (H, L))
+    m = cv2.morphologyEx(tache.astype(np.uint8), cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+    n, lab_c, st, _c = cv2.connectedComponentsWithStats(m, connectivity=8)
+    garde = np.zeros((H, L), np.uint8)
+    nb = 0
+    for i in range(1, n):
+        x, y, w, h, aire = st[i]
+        if aire < 4 or max(w, h) > 3 * k or max(w, h) > 3.0 * min(w, h):    # un trait (sourcil, ride, cheveu) n'est pas un bouton
+            continue
+        garde[lab_c == i] = 255
+        nb += 1
+    if not nb:
+        return img, 0
+    garde = cv2.dilate(garde, np.ones((3, 3), np.uint8), iterations=max(1, r // 3))
+    out = img.copy()
+    out[:, :, :3] = cv2.inpaint(bgr, garde, max(3, r), cv2.INPAINT_TELEA)
+    return out, nb
+
+
+def trouver_fils(img, masque=None, epaisseur=None):
+    """Fils et câbles, trouvés sur ce poste (gratuit) : des traits fins et longs, plus sombres ou plus clairs que ce qui les
+    entoure (ciel, façade). Renvoie le masque (uint8) à vérifier puis à effacer ; imparfait sur un fond chargé (branches,
+    grillage), d'où la vérification à l'œil avant d'effacer. Avec une zone peinte : cherché seulement dedans."""
+    import cv2
+    H, L = img.shape[:2]
+    gris = cv2.cvtColor(np.ascontiguousarray(img[:, :, :3]), cv2.COLOR_BGR2GRAY)
+    e = int(epaisseur or max(3, round(max(H, L) / 300)))           # épaisseur maximale d'un fil
+    noyau = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * e + 1, 2 * e + 1))
+    sombre = cv2.morphologyEx(gris, cv2.MORPH_BLACKHAT, noyau)     # fils sombres sur fond clair
+    clair = cv2.morphologyEx(gris, cv2.MORPH_TOPHAT, noyau)        # fils clairs sur fond sombre
+    trait = np.maximum(sombre, clair)
+    fin = (trait > 22).astype(np.uint8)
+    # un fil passe sur un fond calme : là où tout bouge autour (feuillage, tuiles), ce n'est pas retenu
+    flou = cv2.GaussianBlur(gris.astype(np.float32), (0, 0), 4 * e)
+    agitation = cv2.GaussianBlur(np.abs(cv2.medianBlur(gris, 2 * e + 1).astype(np.float32) - flou), (0, 0), 4 * e)
+    fin &= (agitation < 14).astype(np.uint8)
+    fin &= _zone(masque, (H, L)).astype(np.uint8)
+    fin = cv2.morphologyEx(fin, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+    n, lab, st, _c = cv2.connectedComponentsWithStats(fin, connectivity=8)
+    garde = np.zeros((H, L), np.uint8)
+    long_mini = 0.12 * max(H, L)
+    for i in range(1, n):
+        x, y, w, h, aire = st[i]
+        longueur = float(np.hypot(w, h))
+        if longueur < long_mini or aire > longueur * (2 * e + 2):   # long, et mince sur toute sa longueur
+            continue
+        garde[lab == i] = 255
+    if garde.any():
+        garde = cv2.dilate(garde, np.ones((3, 3), np.uint8), iterations=max(1, e // 2))
+    return garde

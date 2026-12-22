@@ -524,6 +524,26 @@ def styliser_zone(params, img, masque=None, style="cartoon", libre="", transpare
     return res
 
 
+def detourer_cloud(params, img, dossier=None):
+    """1.4.180 : retrait du fond par Nano Banana 3 (cas difficiles : cheveux, verre, sujet de la couleur du fond). Le sujet est
+    demandé seul, sans changement, sur fond transparent (fal) ou vert uni (retiré ensuite) ; l'appelant ne garde que la forme
+    (fond.appliquer_decoupe) : les pixels restent ceux de l'original. Renvoie l'image BGRA de l'IA."""
+    import tempfile
+    d = dossier or tempfile.mkdtemp(prefix="atelier-fond-")
+    natif = bool(_cle_fal(params))
+    fond = ("on a fully transparent background" if natif
+            else "on a perfectly uniform pure green (#00FF00) background, evenly lit, with no green spill on the subject")
+    consigne = ("Remove the background of this picture. Keep the main subject EXACTLY as it is: same position, same size, same "
+                f"framing, same pixels, nothing redrawn, nothing added, nothing moved. Output the subject alone {fond}.")
+    src = img if img.shape[2] == 4 else np.dstack([img, np.full(img.shape[:2], 255, np.uint8)])
+    res = decoder(_nano3(params, src, consigne, None, d, fond="transparent" if natif else None))
+    if res[:, :, 3].min() > 250:                                   # pas de transparence native : le vert est retiré
+        from .motion_pro import retirer_vert
+        retirer_vert(ecrire(res, os.path.join(d, "fond_brut.png")), os.path.join(d, "fond.png"))
+        res = lire(os.path.join(d, "fond.png"))
+    return res
+
+
 SENS_TETE = {"droite": "seen in strict profile, facing to the RIGHT of the picture",
              "gauche": "seen in strict profile, facing to the LEFT of the picture",
              "face": "seen from the front, facing the camera"}
@@ -1085,6 +1105,18 @@ RECETTES = (
     ("restaurer", _("Restaurer une vieille photo (rayures, déchirures, taches)"),
      "restore this old damaged photograph: remove scratches, tears, stains and dust, recover faded contrast, keep the faces "
      "exactly as they are, keep the original colours of the photo"),
+    # 1.4.180 : les retouches rapides, version cloud (quand celle de ce poste ne suffit pas) ; avec une zone peinte, rien ne change ailleurs
+    ("yeux_rouges", _("Yeux rouges : les corriger"),
+     "fix the red-eye effect caused by the camera flash: make the pupils naturally dark, keep the iris colour and the catchlights; "
+     "change nothing else"),
+    ("imperfections", _("Peau : enlever boutons et petites taches"),
+     "remove pimples, blemishes and small spots from the skin, keeping the natural skin texture, moles that define the face, and "
+     "every facial feature unchanged"),
+    ("dents", _("Dents : les blanchir naturellement"),
+     "whiten the teeth to a natural, believable white; change nothing else"),
+    ("fils", _("Fils et câbles électriques : les enlever"),
+     "remove all the overhead power lines, wires and cables, and fill what was behind them naturally (sky, buildings, trees); "
+     "change nothing else"),
     ("peau", _("Portrait : peau adoucie, grain naturel gardé"),
      "gently smooth the skin of the face while keeping natural skin texture, pores and all facial features unchanged"),
     ("regard", _("Portrait : le regard vers l'objectif"),

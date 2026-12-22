@@ -378,6 +378,9 @@ def _guides_integres():
                     "déflouter, tourner un objet en 3D. Par l'IA cloud (environ 0,04 $, prix demandé avant) : reflets, flou plus "
                     "fort, retouche par une phrase, cadre agrandi dont l'IA invente les bords."),
          "etapes": [
+             {"texte": _("Retouches rapides (onglet Retouche, gratuit) : « Yeux rouges », « Boutons et taches », « Blanchir les "
+                         "dents » (peignez-les d'abord), « Trouver les fils et câbles » (montrés en rouge, puis onglet Effacer). "
+                         "Pas assez bon : la retouche toute prête du même nom, en cloud ; avec une zone peinte, rien d'autre ne change.")},
              {"texte": _("Clic droit sur une photo de la timeline › « Retoucher l'image (effacer, ajouter, lumière)… » (pour une "
                          "vidéo : arrêtez-vous sur l'image voulue, bouton « Atelier image » de la barre de la timeline).")},
              {"texte": _("Onglet Effacer : peignez ou cliquez l'objet, puis « Effacer » ; « Chercher son ombre, son reflet et sa "

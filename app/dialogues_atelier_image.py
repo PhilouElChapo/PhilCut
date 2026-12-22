@@ -2842,6 +2842,28 @@ class DialogueAtelierImage(QDialog):
         from . import retouche_plus as RP
         w = QWidget()
         v = QVBoxLayout(w)
+        # ---- 1.4.180 : retouches rapides (Philippe, 22/12 : « yeux rouges… plein de petites choses, en code on n'a rien »)
+        v.addWidget(QLabel("<b>" + _("Retouches rapides (gratuit, sur ce poste)") + "</b>"))
+        lb = QLabel(_("Un clic. Pour plus de précision, peignez d'abord la zone (les yeux, les dents, le visage, le ciel). "
+                      "Résultat insuffisant ? « Revenir d'une étape », puis onglet Effacer › retouche toute prête du même nom, "
+                      "en cloud : avec la zone peinte, rien d'autre ne change."))
+        lb.setWordWrap(True)
+        v.addWidget(lb)
+        h = QHBoxLayout()
+        for lib, fn, bulle in (
+                (_("Yeux rouges"), self.yeux_rouges, _("Les pupilles rouges du flash redeviennent sombres ; le reflet reste")),
+                (_("Boutons et taches"), self.imperfections, _("Les petites taches de la peau sont remplies par la peau voisine ; "
+                                                               "le curseur « Lissage » règle la sensibilité")),
+                (_("Blanchir les dents"), self.blanchir_dents, _("Peignez les dents : le jaune est retiré, les lèvres ne bougent pas")),
+                (_("Trouver les fils et câbles"), self.trouver_fils, _("Les fils trouvés sont montrés en rouge : corrigez au pinceau "
+                                                                       "ou à la gomme, puis onglet Effacer › « Effacer sur ce poste » "
+                                                                       "ou « Effacer en cloud »"))):
+            bq = QPushButton(lib)
+            bq.setToolTip(bulle)
+            bq.clicked.connect(fn)
+            h.addWidget(bq)
+        v.addLayout(h)
+        v.addSpacing(4)
         # ---- peau
         v.addWidget(QLabel("<b>" + _("Peau (séparation de fréquences)") + "</b>"))
         lb = QLabel(_("Les taches et rougeurs sont lissées, le grain et les pores gardés : la peau reste vraie. Peignez le visage "
@@ -3005,6 +3027,63 @@ class DialogueAtelierImage(QDialog):
         self._changer(img)
         self.etat.setText(_("Peau lissée, grain gardé. « Avant / après » pour comparer ; trop lisse : baissez « Lissage » ou montez "
                             "« Grain gardé » et recommencez après « Revenir d'une étape »."))
+
+    # ---- 1.4.180 : retouches rapides
+    def _zone_peinte(self):
+        m = self.toile.masque_np()
+        return m if (m > 127).any() else None
+
+    def yeux_rouges(self):
+        from . import retouche_plus as RP
+        img, n = RP.yeux_rouges(self._image_reglee(), self._zone_peinte())
+        if not n:
+            self.etat.setText(_("Aucune pupille rouge trouvée. Peignez les yeux et recommencez, ou onglet Effacer › retouche toute "
+                                "prête « Yeux rouges » (cloud)."))
+            return 0
+        self._changer(img)
+        self.etat.setText(_("Yeux rouges corrigés ({n}). « Avant / après » pour comparer.", n=n))
+        return n
+
+    def imperfections(self):
+        from . import retouche_plus as RP
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            img, n = RP.imperfections(self._image_reglee(), self._zone_peinte(), self.s_peau.value() / 100.0)
+        finally:
+            QApplication.restoreOverrideCursor()
+        if not n:
+            self.etat.setText(_("Aucune petite tache trouvée. Montez « Lissage » (sensibilité) ou peignez la zone, puis recommencez."))
+            return 0
+        self._changer(img)
+        self.etat.setText(_("{n} petite(s) tache(s) retirée(s). Trop ou pas assez ? « Revenir d'une étape », réglez « Lissage », "
+                            "ou peignez seulement le visage.", n=n))
+        return n
+
+    def blanchir_dents(self):
+        from . import retouche_plus as RP
+        m = self._zone_peinte()
+        if m is None:
+            self.etat.setText(_("Peignez d'abord les dents (un trait large suffit : les lèvres ne sont pas touchées)."))
+            return False
+        self._changer(RP.blanchir_dents(self._image_reglee(), m, 0.6))
+        self.etat.setText(_("Dents blanchies. Encore ? Recommencez ; trop : « Revenir d'une étape »."))
+        return True
+
+    def trouver_fils(self):
+        from . import retouche_plus as RP
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            m = RP.trouver_fils(self._image_reglee(), self._zone_peinte())
+        finally:
+            QApplication.restoreOverrideCursor()
+        if not m.any():
+            self.etat.setText(_("Aucun fil trouvé sur ce poste (fond trop chargé ?). Onglet Effacer : « Repérer les distractions » "
+                                "ou la retouche toute prête « Fils et câbles » (cloud)."))
+            return False
+        self.toile.poser_masque(m)
+        self.etat.setText(_("Fils trouvés, en rouge : vérifiez, corrigez au pinceau ou à la gomme, puis onglet Effacer › « Effacer "
+                            "sur ce poste » (gratuit) ou « Effacer en cloud »."))
+        return True
 
     def maquiller(self):
         from . import retouche_plus as RP

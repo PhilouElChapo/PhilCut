@@ -19,7 +19,9 @@ try:
 except ImportError:      # pragma: no cover
     cv2 = None
 
-METHODES = {"auto": _("Automatique"), "uni": _("Fond uni (logo, dessin, fond blanc)"), "photo": _("Sujet d'une photo (objet, personne)")}
+METHODES = {"auto": _("Automatique"), "uni": _("Fond uni (logo, dessin, fond blanc)"), "photo": _("Sujet d'une photo (objet, personne)"),
+            # 1.4.180 (Philippe, 22/12 : « les modes amélioré et IA pour le retrait du fond ») ; l'IA cloud est un bouton à part (payant)
+            "ameliore": _("Amélioré : contour affiné (cheveux, fourrure, bords fins)")}
 
 
 def lire(chemin):
@@ -107,12 +109,29 @@ def retirer_fond(img, methode="auto", tolerance=30, progression=None, enferme=Fa
     if methode == "auto":
         methode = "uni" if fond_uni_probable(bgr) else "photo"
     av(0.2, _("Fond uni : retrait de la couleur des bords…") if methode == "uni" else _("Sujet d'une photo : détourage…"))
-    alpha = _fond_uni(bgr, float(tolerance), enferme) if methode == "uni" else _photo(bgr)
+    if methode == "ameliore":                # le sujet trouvé comme pour une photo, puis le bord recalé sur l'image
+        from . import selection_image as SI
+        av(0.5, _("Contour affiné sur les détails de l'image…"))
+        alpha = SI.affiner(img, np.where(_photo(bgr) > 127, 255, 0).astype(np.uint8))
+    else:
+        alpha = _fond_uni(bgr, float(tolerance), enferme) if methode == "uni" else _photo(bgr)
     if img.shape[2] == 4:
         alpha = np.minimum(alpha, img[..., 3])
     av(0.9, _("Bords adoucis…"))
     out = np.dstack([bgr, alpha])
     return out, methode
+
+
+def appliquer_decoupe(img, decoupee):
+    """1.4.180 : le fond retiré par une IA cloud. On ne garde de sa réponse que la FORME (sa transparence) ; les pixels restent
+    ceux de l'image d'origine : l'IA ne peut donc rien redessiner. Renvoie l'image BGRA d'origine avec cette transparence."""
+    h, w = img.shape[:2]
+    a = decoupee[:, :, 3] if decoupee.shape[2] == 4 else np.full(decoupee.shape[:2], 255, np.uint8)
+    if a.shape[:2] != (h, w):
+        a = cv2.resize(a, (w, h), interpolation=cv2.INTER_LINEAR)
+    if img.shape[2] == 4:
+        a = np.minimum(a, img[..., 3])
+    return np.dstack([img[..., :3], a])
 
 
 def recadrer_au_sujet(img, marge=0.03):

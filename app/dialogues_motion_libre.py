@@ -86,6 +86,18 @@ class DialogueMotionLibre(QDialog):
         self._minuteur_biblio.timeout.connect(self._montrer_mes_images)
         self.description.textChanged.connect(self._minuteur_biblio.start)
         gauche.addWidget(self.liste_images)
+        hr_ = QHBoxLayout()                                   # 1.4.180 : l'image choisie, retouchée sans sortir (module image)
+        self.b_retoucher = QPushButton(_("Retoucher l'image choisie…"))
+        self.b_retoucher.setToolTip(_("Ouvre l'Atelier image sur l'image choisie dans la liste : effacer des fils, un objet, "
+                                      "corriger… L'image gardée remplace celle de la liste ; l'original n'est pas modifié."))
+        self.b_retoucher.clicked.connect(self.retoucher_image)
+        self.b_sans_fond = QPushButton(_("Retirer son fond…"))
+        self.b_sans_fond.setToolTip(_("Fenêtre du retrait de fond (simple, amélioré ou par l'IA) pour l'image choisie"))
+        self.b_sans_fond.clicked.connect(self.retirer_fond_image)
+        hr_.addWidget(self.b_retoucher)
+        hr_.addWidget(self.b_sans_fond)
+        hr_.addStretch(1)
+        gauche.addLayout(hr_)
         hf = QHBoxLayout()                                    # 1.4.176 : réglage du retrait du fond des images ajoutées
         etiq_fond = QLabel(_("Image avec un fond :"))
         self.choix_fond = QComboBox()
@@ -1560,6 +1572,52 @@ class DialogueMotionLibre(QDialog):
                 m.pop("decor")
             self._montrer_mes_images()
             self.liste_images.setCurrentRow(i)
+
+    def _image_choisie(self):
+        i = self.liste_images.currentRow()
+        if not 0 <= i < len(self._mes_images) and len(self._mes_images) == 1:
+            i = 0
+        if not 0 <= i < len(self._mes_images):
+            self.etat.setText(_("Choisissez d'abord une image dans la liste (ou ajoutez-en une)."))
+            return None, None
+        return i, self._mes_images[i]
+
+    def _remplacer_image(self, i, chemin):
+        self._mes_images[i]["chemin"] = chemin
+        self._montrer_mes_images()
+        self.liste_images.setCurrentRow(i)
+        self.etat.setText(_("✓ « {n} » : c'est l'image retouchée qui servira ({c}).", n=self._mes_images[i]["id"],
+                            c=os.path.basename(chemin)))
+
+    def retoucher_image(self, ouvrir=None):
+        """1.4.180 (Philippe, 22/12) : l'Atelier image ouvert sur une image de la liste (décor compris) ; ce qu'il garde la remplace."""
+        i, m = self._image_choisie()
+        if m is None or m["chemin"].lower().endswith(".svg"):
+            return None
+        from .dialogues_atelier_image import DialogueAtelierImage, Hote
+        h = Hote()
+        h.titre = m["id"]
+        gardes = []
+        h.garder = gardes.append
+        d = DialogueAtelierImage(self, m["chemin"], h, self.params)
+        (ouvrir or (lambda dl: dl.exec()))(d)
+        if gardes:
+            self._remplacer_image(i, gardes[-1])
+            return gardes[-1]
+        return None
+
+    def retirer_fond_image(self, ouvrir=None):
+        i, m = self._image_choisie()
+        if m is None or m["chemin"].lower().endswith(".svg"):
+            return None
+        from .dialogues_fond import DialogueFond
+        d = DialogueFond(self, m["chemin"])
+        (ouvrir or (lambda dl: dl.exec()))(d)
+        if d.resultat:
+            m.pop("decor", None)                              # sans fond, ce n'est plus un décor entier
+            self._remplacer_image(i, d.resultat)
+            return d.resultat
+        return None
 
     def citer_biblio(self):
         """1.4.89 : un personnage ou un objet de la bibliothèque, ajouté par son nom à la description."""
