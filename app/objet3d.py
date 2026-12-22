@@ -3,8 +3,10 @@ canapé qu'on positionnait en le tournant n'importe où ; de simple jpg il est d
 
 - Fabrication de l'objet 3D (fichier GLB) à partir de l'image de l'objet : par l'IA cloud (fal.ai, votre clef, prix affiché
   et demandé) : TRELLIS (le moins cher) ou Hunyuan 3D (plus fin) ; sur ce poste plus tard (TripoSR, après un essai réel).
-- Rendu sur ce poste, sans carte 3D : l'objet est semé de points colorés (sa texture) qu'on projette sous l'angle voulu,
-  du plus loin au plus proche ; un éclairage doux suit l'angle. Le rendu remplace l'objet dans l'image, avec sa transparence.
+- Rendu sur ce poste, sans carte 3D : le maillage est dessiné avec ses textures (1.4.181 ; avant, des points colorés, encore
+  utilisés pour TripoSR) ; un éclairage doux suit l'angle. Le rendu remplace l'objet dans l'image, avec sa transparence.
+- Finition (1.4.181, atelier_image.finir_angle) : ce rendu donne la pose, l'image d'origine donne l'aspect, l'IA cloud refait
+  l'objet net (la même méthode que « Rotate Object » de Photoshop : 3D légère pour tourner, puis image nette).
 """
 import json
 import os
@@ -17,7 +19,11 @@ from . import registre_ia as REG
 
 MODELES = {
     "trellis": {"nom": "TRELLIS (fal.ai)", "point": REG.modele("objet3d_trellis"), "image": "image_url", "prix": 0.02,
-                "extra": {"texture_size": 1024, "mesh_simplify": 0.95}},
+                "extra": {"texture_size": 2048, "mesh_simplify": 0.95}},        # 1.4.181 : 2048 au lieu de 1024, même prix
+    # 1.4.181 (Philippe, 22/12 : « l'image n'est pas conforme, comme si on était en basse définition ») : le plus net
+    "trellis2": {"nom": _("TRELLIS 2 (fal.ai, textures 4K, le plus net)"), "point": REG.modele("objet3d_trellis2"),
+                 "image": "image_url", "prix": 0.35,
+                 "extra": {"resolution": 1536, "texture_size": 4096, "decimation_target": 150000}},
     "hunyuan": {"nom": "Hunyuan 3D rapide (fal.ai, plus fin)", "point": REG.modele("objet3d_hunyuan"),
                 "image": "input_image_url", "prix": 0.225, "extra": {}},
 }
@@ -158,7 +164,10 @@ def _texture(js, binaire, materiau):
     if tex is None:
         return None, fac
     try:
-        src = js["textures"][tex["index"]]["source"]
+        t = js["textures"][tex["index"]]
+        src = t.get("source")                              # 1.4.181 : TRELLIS 2 range ses textures en WebP (extension glTF)
+        for ext in ("EXT_texture_webp", "KHR_texture_basisu"):
+            src = src if src is not None else (t.get("extensions") or {}).get(ext, {}).get("source")
         bv = js["bufferViews"][js["images"][src]["bufferView"]]
         o = binaire[bv.get("byteOffset", 0):bv.get("byteOffset", 0) + bv["byteLength"]]
         img = cv2.imdecode(np.frombuffer(o, np.uint8), cv2.IMREAD_COLOR)
@@ -168,77 +177,77 @@ def _texture(js, binaire, materiau):
 
 
 class Objet3D:
-    """Un objet 3D semé de points colorés (position, couleur BGR, normale), prêt à être tourné et rendu."""
+    """Un objet 3D prêt à être tourné et rendu : un maillage avec ses textures (GLB), ou, sans maillage (TripoSR sur ce poste,
+    tête de repère), des points colorés (position, couleur BGR, normale)."""
 
-    def __init__(self, points, couleurs, normales):
+    def __init__(self, points, couleurs, normales, mailles=None):
         c = (points.max(0) + points.min(0)) / 2
         r = float(np.linalg.norm(points - c, axis=1).max()) or 1.0
         self.p = (points - c) / r                         # centré, dans la sphère unité
         self.c, self.n = couleurs, normales
+        self.mailles = [dict(m, P=((m["P"] - c) / r).astype(np.float32)) for m in mailles or []]
 
     @classmethod
-    def depuis_glb(cls, chemin, n_points=350000, graine=1):
+    def depuis_glb(cls, chemin, n_points=0, graine=1):
+        """1.4.181 (Philippe, 22/12 : « textures mal plaquées… donc à corriger ») : le maillage et ses textures sont gardés tels
+        quels et dessinés triangle par triangle ; avant, l'objet était semé de points colorés, d'où l'aspect flou.
+        (n_points, graine : gardés pour les anciens appels, sans effet.)"""
         js, binaire = _lire_glb(chemin)
-        rng = np.random.default_rng(graine)
-        tris, cols, nors = [], [], []
-        # chaque maillage avec la matrice de son nœud (et de ses parents)
-        def visiter(i, M):
+        mailles = []
+
+        def visiter(i, M):                                # chaque maillage avec la matrice de son nœud (et de ses parents)
             noeud = js["nodes"][i]
             M2 = M @ _matrice(noeud)
             if "mesh" in noeud:
                 for prim in js["meshes"][noeud["mesh"]]["primitives"]:
                     if prim.get("mode", 4) != 4:
                         continue
-                    P = _accesseur(js, binaire, prim["attributes"]["POSITION"])
-                    P = (np.c_[P, np.ones(len(P), np.float32)] @ M2.T)[:, :3]
+                    att = prim["attributes"]
+                    P = _accesseur(js, binaire, att["POSITION"])
+                    P = (np.c_[P, np.ones(len(P), np.float32)] @ M2.T)[:, :3].astype(np.float32)
                     idx = (_accesseur(js, binaire, prim["indices"]).astype(np.int64).ravel() if "indices" in prim
                            else np.arange(len(P)))
                     idx = idx[:len(idx) // 3 * 3].reshape(-1, 3)
-                    uv = _accesseur(js, binaire, prim["attributes"]["TEXCOORD_0"]) if "TEXCOORD_0" in prim["attributes"] else None
-                    vc = _accesseur(js, binaire, prim["attributes"]["COLOR_0"])[:, :3] if "COLOR_0" in prim["attributes"] else None
+                    if not len(idx):
+                        continue
+                    uv = _accesseur(js, binaire, att["TEXCOORD_0"]).astype(np.float32) if "TEXCOORD_0" in att else None
+                    vc = _accesseur(js, binaire, att["COLOR_0"])[:, :3].astype(np.float32) if "COLOR_0" in att else None
                     mat = js.get("materials", [{}])[prim["material"]] if "material" in prim and js.get("materials") else {}
                     tex, fac = _texture(js, binaire, mat)
-                    tris.append((P, idx, uv, vc, tex, fac))
+                    if "NORMAL" in att:
+                        N = _accesseur(js, binaire, att["NORMAL"]).astype(np.float32) @ np.linalg.pinv(M2[:3, :3])
+                    else:
+                        N = normales_sommets(P, idx)
+                    N = N / (np.linalg.norm(N, axis=1, keepdims=True) + 1e-9)
+                    mailles.append({"P": P, "idx": idx, "uv": uv, "vc": vc, "tex": tex, "fac": fac, "N": N.astype(np.float32)})
             for e in noeud.get("children", []):
                 visiter(e, M2)
         scene = js.get("scenes", [{"nodes": list(range(len(js.get("nodes", []))))}])[js.get("scene", 0)]
         for i in scene.get("nodes", []):
             visiter(i, np.eye(4, dtype=np.float32))
-        if not tris:
+        if not mailles:
             raise ValueError(_("L'objet 3D est vide."))
-        aires = []
-        for P, idx, *_r in tris:
-            a, b, c = P[idx[:, 0]], P[idx[:, 1]], P[idx[:, 2]]
-            aires.append(np.linalg.norm(np.cross(b - a, c - a), axis=1) / 2)
-        total = sum(float(x.sum()) for x in aires) or 1.0
-        pts, cl, nl = [], [], []
-        for (P, idx, uv, vc, tex, fac), ar in zip(tris, aires):
-            n = max(1, int(n_points * float(ar.sum()) / total))
-            if ar.sum() <= 0:
-                continue
-            k = rng.choice(len(idx), n, p=ar / ar.sum())
-            r1, r2 = rng.random(n, dtype=np.float32), rng.random(n, dtype=np.float32)
-            s = np.sqrt(r1)
-            w0, w1, w2 = 1 - s, s * (1 - r2), s * r2
-            t = idx[k]
-            a, b, c = P[t[:, 0]], P[t[:, 1]], P[t[:, 2]]
-            pts.append(a * w0[:, None] + b * w1[:, None] + c * w2[:, None])
-            nor = np.cross(b - a, c - a)
-            nl.append(nor / (np.linalg.norm(nor, axis=1, keepdims=True) + 1e-9))
-            if tex is not None and uv is not None:
-                u = uv[t[:, 0]] * w0[:, None] + uv[t[:, 1]] * w1[:, None] + uv[t[:, 2]] * w2[:, None]
-                th, tw = tex.shape[:2]
-                xs = np.clip((u[:, 0] % 1.0) * (tw - 1), 0, tw - 1).astype(np.int32)
-                ys = np.clip((u[:, 1] % 1.0) * (th - 1), 0, th - 1).astype(np.int32)
-                col = tex[ys, xs].astype(np.float32) * fac[::-1]
-            elif vc is not None:
-                v = vc[t[:, 0]] * w0[:, None] + vc[t[:, 1]] * w1[:, None] + vc[t[:, 2]] * w2[:, None]
-                col = (v[:, ::-1] * 255)
-            else:
-                col = np.tile((fac[::-1] * 200)[None], (n, 1))
-            cl.append(col)
-        return cls(np.concatenate(pts), np.clip(np.concatenate(cl), 0, 255).astype(np.uint8), np.concatenate(nl))
+        P = np.concatenate([m["P"] for m in mailles])
+        return cls(P, np.full((len(P), 3), 200, np.uint8), np.concatenate([m["N"] for m in mailles]), mailles)
 
+
+def normales_sommets(P, idx):
+    """Normale de chaque sommet : la moyenne de celles de ses triangles (les plus grands comptent plus). Deux sommets au même
+    endroit (couture de la texture) reçoivent la même normale : pas de trait de lumière le long des coutures."""
+    a, b, c = P[idx[:, 0]], P[idx[:, 1]], P[idx[:, 2]]
+    fn = np.cross(b - a, c - a)
+    ech = float(np.ptp(P, axis=0).max()) or 1.0
+    cle = np.round((P - P.min(0)) / ech * 1e5).astype(np.int64)
+    cle = (cle[:, 0] * 200003 + cle[:, 1]) * 200003 + cle[:, 2]          # un nombre par endroit, sans confusion possible
+    _u, groupe = np.unique(cle, return_inverse=True)
+    groupe = groupe.ravel()
+    g = groupe[idx].ravel()
+    N = np.stack([np.bincount(g, np.repeat(fn[:, k], 3), minlength=int(groupe.max()) + 1) for k in range(3)], 1)[groupe]
+    # une arête vive (cube, table) : le sommet partagé garde la normale de sa propre face quand elle s'écarte beaucoup
+    propre = np.stack([np.bincount(idx.ravel(), np.repeat(fn[:, k], 3), minlength=len(P)) for k in range(3)], 1)
+    n1 = N / (np.linalg.norm(N, axis=1, keepdims=True) + 1e-9)
+    n2 = propre / (np.linalg.norm(propre, axis=1, keepdims=True) + 1e-9)
+    return np.where(((n1 * n2).sum(1) < 0.8)[:, None], n2, n1).astype(np.float32)
 
 
 # ------------------------------------------------------------------ 1.4.108 : la tête de repère (angle d'une personne)
@@ -332,9 +341,11 @@ def rotation(lacet, tangage, roulis):
     return Rz @ Rx @ Ry
 
 
-def rendre(obj, lacet=0.0, tangage=0.0, roulis=0.0, taille=512, lumiere=0.35, perspective=0.25):
+def rendre(obj, lacet=0.0, tangage=0.0, roulis=0.0, taille=512, lumiere=0.35, perspective=0.25, fin=True):
     """L'objet vu sous cet angle : image BGRA carrée (taille × taille), fond transparent. lumiere : 0 = couleurs seules."""
     import cv2
+    if getattr(obj, "mailles", None):
+        return _rendre_mailles(obj, lacet, tangage, roulis, taille, lumiere, perspective, fin)
     R = rotation(lacet, tangage, roulis)
     p = obj.p @ R.T
     n = obj.n @ R.T
@@ -376,6 +387,127 @@ def rendre(obj, lacet=0.0, tangage=0.0, roulis=0.0, taille=512, lumiere=0.35, pe
         img[:, :, 3] = trous
     img[:, :, 3] = cv2.GaussianBlur(img[:, :, 3], (3, 3), 0.7)
     return img
+
+
+def _tramer(X, Y, W, idx, T, lot=3_000_000):
+    """Trace des triangles (tampon de profondeur, sans carte 3D) : pour chaque pixel, le triangle le plus proche et la place du
+    pixel dedans. X, Y : écran ; W : proximité (1 / distance), linéaire à l'écran. Renvoie (triangle ou -1, b0, b1)."""
+    x, y, w = X[idx], Y[idx], W[idx]
+    x0 = np.clip(np.ceil(x.min(1) - 0.5), 0, T).astype(np.int64)
+    x1 = np.clip(np.floor(x.max(1) - 0.5) + 1, 0, T).astype(np.int64)
+    y0 = np.clip(np.ceil(y.min(1) - 0.5), 0, T).astype(np.int64)
+    y1 = np.clip(np.floor(y.max(1) - 0.5) + 1, 0, T).astype(np.int64)
+    aire = (x[:, 1] - x[:, 0]) * (y[:, 2] - y[:, 0]) - (x[:, 2] - x[:, 0]) * (y[:, 1] - y[:, 0])
+    nb = np.maximum(0, x1 - x0) * np.maximum(0, y1 - y0)
+    vus = np.nonzero((nb > 0) & (np.abs(aire) > 1e-9))[0]
+    prof = np.full(T * T, -np.inf, np.float32)
+    tri = np.full(T * T, -1, np.int64)
+    B0, B1 = np.zeros(T * T, np.float32), np.zeros(T * T, np.float32)
+    cumul = np.cumsum(nb[vus])
+    debut = 0
+    while debut < len(vus):
+        base = cumul[debut - 1] if debut else 0
+        fin_ = max(debut + 1, int(np.searchsorted(cumul, base + lot, side="right")))
+        t = vus[debut:fin_]
+        debut = fin_
+        n = nb[t]
+        q = np.repeat(t, n)
+        rang = np.arange(len(q)) - np.repeat(np.cumsum(n) - n, n)
+        lx = (x1 - x0)[q]
+        px, py = x0[q] + rang % lx, y0[q] + rang // lx
+        fx, fy = px + 0.5, py + 0.5
+        inv = 1.0 / aire[q]
+        b1 = ((fx - x[q, 0]) * (y[q, 2] - y[q, 0]) - (x[q, 2] - x[q, 0]) * (fy - y[q, 0])) * inv
+        b2 = ((x[q, 1] - x[q, 0]) * (fy - y[q, 0]) - (fx - x[q, 0]) * (y[q, 1] - y[q, 0])) * inv
+        b0 = 1.0 - b1 - b2
+        d = (b0 * w[q, 0] + b1 * w[q, 1] + b2 * w[q, 2]).astype(np.float32)
+        ou = py * T + px
+        ok = np.nonzero((b0 >= -1e-5) & (b1 >= -1e-5) & (b2 >= -1e-5) & (d > prof[ou]))[0]
+        ok = ok[np.argsort(d[ok], kind="stable")]          # le plus proche écrit en dernier
+        o = ou[ok]
+        prof[o], tri[o], B0[o], B1[o] = d[ok], q[ok], b0[ok], b1[ok]
+    return tri, B0, B1
+
+
+def _texture_reduite(m, taille):
+    """La texture à une finesse adaptée à la taille du rendu (sinon une 4K vue en petit scintille) ; gardée en mémoire."""
+    import cv2
+    t = m["tex"]
+    cache = m.setdefault("_mips", {})
+    n = 0
+    while max(t.shape[:2]) >> (n + 1) >= taille * 1.5:
+        n += 1
+    if n not in cache:
+        cache[n] = t if not n else cv2.resize(t, (max(1, t.shape[1] >> n), max(1, t.shape[0] >> n)), interpolation=cv2.INTER_AREA)
+    return cache[n]
+
+
+def _rendre_mailles(obj, lacet, tangage, roulis, taille, lumiere, perspective, fin):
+    """Le maillage dessiné avec ses vraies textures ; fin : deux fois plus grand puis réduit (bords et détails lisses)."""
+    import cv2
+    ech = 2 if fin and taille <= 1400 else 1
+    T = int(taille) * ech
+    R = rotation(lacet, tangage, roulis).astype(np.float32)
+    Xs, Ys, Ws, Ns, ids, debuts, total = [], [], [], [], [], [], 0
+    for m in obj.mailles:
+        p = m["P"] @ R.T
+        f = 1.0 / (1.0 - perspective * p[:, 2]) if perspective else np.ones(len(p), np.float32)
+        Xs.append((p[:, 0] * f * 0.46 + 0.5) * T)
+        Ys.append((-p[:, 1] * f * 0.46 + 0.5) * T)
+        Ws.append(f if perspective else p[:, 2] + 10.0)
+        Ns.append(m["N"] @ R.T)
+        ids.append(m["idx"] + total)
+        debuts.append(total)
+        total += len(p)
+    X, Y, W, N, idx = np.concatenate(Xs), np.concatenate(Ys), np.concatenate(Ws), np.concatenate(Ns), np.concatenate(ids)
+    tri, B0, B1 = _tramer(X, Y, W, idx, T)
+    plein = np.nonzero(tri >= 0)[0]
+    img = np.zeros((T * T, 4), np.float32)
+    if len(plein):
+        t = idx[tri[plein]]
+        b = np.stack([B0[plein], B1[plein], 1.0 - B0[plein] - B1[plein]], 1)
+        if perspective:                                    # la texture suit la perspective (pas de cassure entre triangles)
+            b = b * W[t]
+            b /= b.sum(1, keepdims=True)
+        col = np.empty((len(plein), 3), np.float32)
+        bornes = np.append(np.cumsum([0] + [len(m["idx"]) for m in obj.mailles]), len(idx) + 1)
+        for k, m in enumerate(obj.mailles):
+            ici = np.nonzero((tri[plein] >= bornes[k]) & (tri[plein] < bornes[k + 1]))[0]
+            if not len(ici):
+                continue
+            tl, bl = t[ici] - debuts[k], b[ici]
+            fac = np.asarray(m["fac"], np.float32)[::-1]
+            if m["tex"] is not None and m["uv"] is not None:
+                tx = _texture_reduite(m, T)
+                th, tw = tx.shape[:2]
+                u = (m["uv"][tl] * bl[:, :, None]).sum(1)
+                mx = ((u[:, 0] % 1.0) * tw - 0.5).astype(np.float32)
+                my = ((u[:, 1] % 1.0) * th - 0.5).astype(np.float32)
+                # remap veut des cartes de moins de 32 767 de côté : les pixels sont rangés en rectangle
+                L = 4096
+                H = -(-len(mx) // L)
+                cx, cy = np.zeros(H * L, np.float32), np.zeros(H * L, np.float32)
+                cx[:len(mx)], cy[:len(my)] = mx, my
+                c = cv2.remap(tx, cx.reshape(H, L), cy.reshape(H, L), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+                c = c.reshape(-1, 3)[:len(mx)].astype(np.float32) * fac
+            elif m["vc"] is not None:
+                c = (m["vc"][tl] * bl[:, :, None]).sum(1)[:, ::-1] * 255.0
+            else:
+                c = np.tile(fac * 200.0, (len(ici), 1))
+            col[ici] = c
+        if lumiere > 0:
+            dl = np.array([-0.35, 0.55, 0.75], np.float32)
+            dl /= np.linalg.norm(dl)
+            n = (N[t] * b[:, :, None]).sum(1)
+            n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9
+            col *= ((1 - lumiere) + lumiere * 1.25 * np.abs(n @ dl))[:, None]     # normales parfois inversées
+        img[plein, :3] = np.clip(col, 0, 255)
+        img[plein, 3] = 255.0
+    img = img.reshape(T, T, 4)
+    if ech > 1:                                            # réduit sans liseré sombre (couleurs pesées par l'opacité)
+        img = cv2.resize(img, (int(taille), int(taille)), interpolation=cv2.INTER_AREA)
+        img[:, :, :3] /= np.maximum(img[:, :, 3:4] / 255.0, 1e-3)
+    return np.clip(img + 0.5, 0, 255).astype(np.uint8)
 
 
 def recadrer_bgra(img):

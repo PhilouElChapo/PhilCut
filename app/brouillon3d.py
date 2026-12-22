@@ -344,12 +344,23 @@ def marquer_pieces(scene, pieces):
     return scene
 
 
+def params_3d(params):
+    """1.4.181 (Philippe, 22/12 : « Opus 5.6 devient meilleur en 3D et pour animer Blender ») : la scène 3D est écrite, corrigée
+    et relue par le meilleur Claude du registre, quand Claude est l'IA de texte choisie. « Rapide » (Look pro) garde le
+    modèle habituel ; Gemini ou Grok choisis restent choisis."""
+    from . import ia, registre_ia as REG
+    ms = ia.moteurs(params or {})
+    if not ms or ms[0][0] != "claude" or (params or {}).get("motion_pro_modele") == "rapide":
+        return params
+    return dict(params, ia_modele_claude=REG.modele("texte_claude_fort"))
+
+
 def ecrire(params, description, taille=(1280, 720), duree=6.0, objets_glb=None, dossiers_glb=(), personnages=None,
            dessins=None):
     """La scène écrite par l'IA de texte d'après la description (vérifiée). dessins : [(id, description anglaise)]."""
     from . import ia
     L, H = taille
-    r = ia.demander(params, _consigne(L, H, duree, bool(objets_glb)) + _bibliotheque(objets_glb) + _personnages(personnages)
+    r = ia.demander(params_3d(params), _consigne(L, H, duree, bool(objets_glb)) + _bibliotheque(objets_glb) + _personnages(personnages)
                     + _dessins(dessins),
                     description,
                     json_attendu=True, max_jetons=6000)
@@ -368,7 +379,7 @@ def corriger(params, scene, remarque, objets_glb=None, dossiers_glb=(), personna
                                                           if isinstance(v, dict)})
     texte = ("CURRENT SCENE:\n" + json.dumps(replier(scene), ensure_ascii=False) + "\n\nCHANGE ASKED BY THE USER (keep everything else):\n"
              + remarque)
-    r = ia.demander(params, _consigne(L, H, scene["duree"], bool(objets_glb)) + _bibliotheque(objets_glb) + _personnages(personnages),
+    r = ia.demander(params_3d(params), _consigne(L, H, scene["duree"], bool(objets_glb)) + _bibliotheque(objets_glb) + _personnages(personnages),
                     texte + "\n" + _dessins(dessins),
                     json_attendu=True, max_jetons=6000)
     neuve = valider(r, dossiers_glb)
@@ -531,7 +542,7 @@ def remarque_planche(avis):
 def cout_relecture(params, passes=3, n=4):
     """Le prix au plus de la relecture par l'IA (le rendu Blender est gratuit)."""
     from . import ia
-    return round(passes * ia.estimer_cout(params, texte_jetons=7000, images=n, sortie_jetons=5000)[2], 2)
+    return round(passes * ia.estimer_cout(params_3d(params), texte_jetons=7000, images=n, sortie_jetons=9000)[2], 2)
 
 
 def relire(params, scene, video, description, n=4):
@@ -549,7 +560,7 @@ def relire(params, scene, video, description, n=4):
         L, H = scene["taille"]
         consigne = (CONSIGNE_RELECTURE.replace("{n}", str(len(vues))).replace("{instants}", ", ".join(f"{t:g}" for t, _c in vues))
                     + "\n\nSCENE FORMAT:\n" + _consigne(L, H, scene["duree"], bool(objets_glb)) + _bibliotheque(objets_glb))
-        r = ia.demander(params, consigne, "DESCRIPTION:\n" + description + "\n\nSCENE:\n"
+        r = ia.demander(params_3d(params), consigne, "DESCRIPTION:\n" + description + "\n\nSCENE:\n"
                         + json.dumps(replier(scene), ensure_ascii=False), images=[c for _t, c in vues], json_attendu=True,
                         max_jetons=7000)
     finally:

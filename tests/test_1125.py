@@ -57,7 +57,7 @@ class TestPro(unittest.TestCase):
         self.assertGreater(len(cat), 150)
         self.assertIn("confetti", {b["nom"] for b in cat})
         p = {"clef_claude": "sk-x", "clef_gemini": ""}
-        self.assertEqual(MP.modele(p, 3), ("claude", "claude-opus-5-5"))
+        self.assertEqual(MP.modele(p, 3), ("claude", "claude-opus-5-6"))
         self.assertEqual(MP.modele(p, 3, "rapide"), ("claude", "claude-sonnet-5-5"))
         self.assertEqual(MP.modele({"clef_gemini": "g"}, 1, "meilleur"), ("gemini", "gemini-2.5-pro"))
         pm = MP.params_modele(p, "claude", "claude-opus-5-5")
@@ -159,7 +159,7 @@ class TestPro(unittest.TestCase):
         finally:
             (MP.preparer, MP.dessiner, MP.source_bloc, MP.modele_video, ML.creer, ML.corriger, ML.verifier_etapes,
              type(dl)._verifier_et_apercu) = anc
-        self.assertEqual(appels["creer"], "claude-opus-5-5")             # complexité 3 : le meilleur modèle
+        self.assertEqual(appels["creer"], "claude-opus-5-6")             # complexité 3 : le meilleur modèle
         self.assertEqual(appels["ressources"], ["canon"])
         self.assertEqual(appels["dessins"], 1)
         self.assertEqual(len(appels["corriger"]), 1)                      # un tour a corrigé, le second a tout vu

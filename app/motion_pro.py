@@ -40,7 +40,7 @@ CHOIX_MODELE = ("auto", "rapide", "meilleur")
 def prix_ecrire(m):
     """Coût indicatif d'une écriture selon la famille du modèle (Opus, Sonnet, Gemini Pro, Gemini Flash)."""
     m = (m or "").lower()
-    return 0.24 if "opus" in m else 0.15 if "pro" in m and "gemini" in m else 0.04 if "gemini" in m else 0.12
+    return 0.36 if "opus-5-6" in m else 0.24 if "opus" in m else 0.15 if "pro" in m and "gemini" in m else 0.04 if "gemini" in m else 0.12
 
 
 def nom_modele(m):
@@ -622,7 +622,7 @@ def filmer(params, vid, dossier, format_="16:9", progression=None, arret=None):
 
 
 # ------------------------------------------------------------------ 1.4.88 : plan guidé par un brouillon 3D
-PRIX_SCENE = 0.06          # la scène écrite par l'IA de texte, puis la consigne seconde par seconde
+PRIX_SCENE = 0.25          # la scène écrite par l'IA de texte (1.4.181 : Opus 5.6, réflexion comprise), puis la consigne
 
 
 def modele_guide(params):

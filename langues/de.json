@@ -12172,7 +12172,7 @@
  "Images de départ d'une séquence": "Startbilder einer Sequenz",
  "Liaisons entre plans, plans avec beaucoup de références": "Übergänge zwischen Einstellungen, Einstellungen mit vielen Referenzen",
  "Objet en vraie 3D": "Objekt in echtem 3D",
- "Objet en vraie 3D, plus fin": "Objekt in echtem 3D, feiner",
+ "Objet en vraie 3D, plus fin": "Echtes 3D-Objekt, feiner",
  "Plan 3D guidé par le brouillon": "3D-Einstellung nach dem Entwurf",
  "Plans d'un personnage fidèle à sa fiche (prolonger, corriger, assistant)": "Einstellungen einer Figur treu nach ihrem Blatt (verlängern, korrigieren, Assistent)",
  "Plans vidéo (Google)": "Videoeinstellungen (Google)",
@@ -13450,5 +13450,17 @@
  "Yeux rouges corrigés ({n}). « Avant / après » pour comparer.": "Rote Augen korrigiert ({n}). „Vorher / nachher“ zum Vergleichen.",
  "{n} petite(s) tache(s) retirée(s). Trop ou pas assez ? « Revenir d'une étape », réglez « Lissage », ou peignez seulement le visage.": "{n} kleine(r) Fleck(en) entfernt. Zu viel oder zu wenig? „Einen Schritt zurück“, „Glättung“ anpassen oder nur das Gesicht malen.",
  "✓ « {n} » : c'est l'image retouchée qui servira ({c}).": "✓ „{n}“: das retuschierte Bild wird verwendet ({c}).",
- "Retouches rapides (onglet Retouche, gratuit) : « Yeux rouges », « Boutons et taches », « Blanchir les dents » (peignez-les d'abord), « Trouver les fils et câbles » (montrés en rouge, puis onglet Effacer). Pas assez bon : la retouche toute prête du même nom, en cloud ; avec une zone peinte, rien d'autre ne change.": "Schnelle Retuschen (Reiter Retusche, kostenlos): „Rote Augen“, „Pickel und Flecken“, „Zähne aufhellen“ (zuerst malen), „Leitungen und Kabel finden“ (rot gezeigt, dann Reiter Löschen). Nicht gut genug: die gleichnamige fertige Retusche in der Cloud; mit gemaltem Bereich ändert sich sonst nichts."
+ "Retouches rapides (onglet Retouche, gratuit) : « Yeux rouges », « Boutons et taches », « Blanchir les dents » (peignez-les d'abord), « Trouver les fils et câbles » (montrés en rouge, puis onglet Effacer). Pas assez bon : la retouche toute prête du même nom, en cloud ; avec une zone peinte, rien d'autre ne change.": "Schnelle Retuschen (Reiter Retusche, kostenlos): „Rote Augen“, „Pickel und Flecken“, „Zähne aufhellen“ (zuerst malen), „Leitungen und Kabel finden“ (rot gezeigt, dann Reiter Löschen). Nicht gut genug: die gleichnamige fertige Retusche in der Cloud; mit gemaltem Bereich ändert sich sonst nichts.",
+ "Appliquer et finir par l'IA (environ {p} $)…": "Anwenden und per KI vollenden (etwa {p} $)…",
+ "Finir par l'IA l'objet tourné": "Das gedrehte Objekt per KI vollenden",
+ "L'IA refait l'objet net…": "Die KI zeichnet das Objekt scharf neu…",
+ "L'aperçu 3D donne la pose ; « finir par l'IA » refait ensuite l'image nette et ressemblante d'après votre image d'origine. Pour une personne, une ou deux photos en plus (face, trois quarts, profil) aident beaucoup.": "Die 3D-Vorschau gibt die Haltung vor; „per KI vollenden“ erstellt dann aus Ihrem Originalbild ein scharfes, ähnliches Bild. Bei einer Person helfen ein oder zwei weitere Fotos (vorne, Dreiviertel, Profil) sehr.",
+ "Le prix est demandé avant l'envoi. L'aperçu 3D est gardé : « Tourner en 3D… » permet de changer d'angle ensuite.": "Der Preis wird vor dem Senden abgefragt. Die 3D-Vorschau bleibt erhalten: Mit „In 3D drehen…“ lässt sich der Winkel später ändern.",
+ "Objet tourné et refait net par {m}. Pas ressemblant ? « Revenir d'une étape », ajoutez une photo de plus et recommencez. « Harmoniser » accorde sa lumière au décor.": "Objekt gedreht und von {m} scharf neu gezeichnet. Nicht ähnlich? „Einen Schritt zurück“, ein weiteres Foto hinzufügen und erneut versuchen. „Harmonisieren“ passt das Licht an die Szene an.",
+ "Objet tourné, sans la finition de l'IA.": "Objekt gedreht, ohne KI-Vollendung.",
+ "Personnes des photos d'accord (ou c'est moi)": "Personen auf den Fotos sind einverstanden (oder ich bin es)",
+ "Photos du même sujet (4 au plus)": "Fotos desselben Motivs (höchstens 4)",
+ "Photos en plus ({n})…": "Weitere Fotos ({n})…",
+ "TRELLIS 2 (fal.ai, textures 4K, le plus net)": "TRELLIS 2 (fal.ai, 4K-Texturen, am schärfsten)",
+ "Tourner un objet ou une personne : onglet Objets, choisissez l'objet, « Tourner en 3D… » ; tournez-le à la souris (gratuit), puis « Appliquer et finir par l'IA » : la 3D donne la pose, votre image d'origine donne l'aspect, le résultat est net. Pour une personne, ajoutez une ou deux photos (face, trois quarts).": "Ein Objekt oder eine Person drehen: Reiter Objekte, Objekt wählen, „In 3D drehen…“; mit der Maus drehen (kostenlos), dann „Anwenden und per KI vollenden“: 3D gibt die Haltung, Ihr Originalbild das Aussehen, das Ergebnis ist scharf. Bei einer Person ein oder zwei Fotos hinzufügen (vorne, Dreiviertel)."
 }

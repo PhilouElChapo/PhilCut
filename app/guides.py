@@ -378,6 +378,9 @@ def _guides_integres():
                     "déflouter, tourner un objet en 3D. Par l'IA cloud (environ 0,04 $, prix demandé avant) : reflets, flou plus "
                     "fort, retouche par une phrase, cadre agrandi dont l'IA invente les bords."),
          "etapes": [
+             {"texte": _("Tourner un objet ou une personne : onglet Objets, choisissez l'objet, « Tourner en 3D… » ; tournez-le à la "
+                         "souris (gratuit), puis « Appliquer et finir par l'IA » : la 3D donne la pose, votre image d'origine donne "
+                         "l'aspect, le résultat est net. Pour une personne, ajoutez une ou deux photos (face, trois quarts).")},
              {"texte": _("Retouches rapides (onglet Retouche, gratuit) : « Yeux rouges », « Boutons et taches », « Blanchir les "
                          "dents » (peignez-les d'abord), « Trouver les fils et câbles » (montrés en rouge, puis onglet Effacer). "
                          "Pas assez bon : la retouche toute prête du même nom, en cloud ; avec une zone peinte, rien d'autre ne change.")},

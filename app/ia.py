@@ -146,6 +146,8 @@ def estimer_cout(params, texte_jetons=4000, images=0, sortie_jetons=2500, moteur
     moteur = m[0][0] if m else "claude"
     entree = int(texte_jetons + images * JETONS_IMAGE.get(moteur, 250))
     pe, ps = TARIFS.get(moteur, (3.0, 15.0))
+    if moteur == "claude" and "opus" in (params or {}).get("ia_modele_claude", ""):
+        pe, ps = 4.0, 20.0                             # Opus 5.6 (1.4.181 : il écrit les scènes Blender)
     return moteur, entree, round((entree * pe + sortie_jetons * ps) / 1e6, 4)
 
 
@@ -331,20 +333,29 @@ def type_image(octets):
     return "image/png"
 
 
+def _reflechit(modele):
+    """Claude 5.6 et plus : réflexion toujours active (elle ne peut plus être coupée)."""
+    m = re.match(r"claude-[a-z]+-(\d{1,2})(?:-(\d{1,2}))?(?:-|$)", modele or "")
+    return bool(m) and (int(m.group(1)), int(m.group(2) or 0)) >= (5, 6)
+
+
 def _claude(clef, params, consignes, texte, images, max_jetons):
     contenu = [{"type": "image", "source": {"type": "base64", "media_type": type_image(i),
                                              "data": base64.b64encode(i).decode()}} for i in images or []]
     contenu.append({"type": "text", "text": texte})
     # 1.1.12 : une longue consigne (le manuel de l'aide) est gardée en cache chez Anthropic : les questions suivantes coûtent moins
     systeme = [{"type": "text", "text": consignes, "cache_control": {"type": "ephemeral"}}] if len(consignes) > 8000 else consignes
-    corps = lambda m: {"model": m, "max_tokens": max_jetons, "system": systeme,
+    # 1.4.181 : depuis la 5.6, Claude réfléchit toujours avant d'écrire, et cette réflexion compte dans max_tokens : sans
+    # marge, la réponse serait coupée (seuls les jetons utilisés sont payés)
+    corps = lambda m: {"model": m, "max_tokens": max_jetons + (8000 if _reflechit(m) else 0), "system": systeme,
                        "messages": [{"role": "user", "content": contenu}]}
     forcer, autre_entete = False, False
     for _essai in range(3):
         modele = _modele_claude(clef, params, forcer=forcer)
         rapporter(_("→ Envoi à Claude, modèle {m}, attente de la réponse...", m=modele))
         try:
-            d = _http(f"{CLAUDE_API}/messages", corps(modele), _entetes_claude(clef, autre_entete))
+            d = _http(f"{CLAUDE_API}/messages", corps(modele), _entetes_claude(clef, autre_entete),
+                      delai=max(DELAI, 400) if _reflechit(modele) else None)
             if autre_entete:                           # cette clef veut l'autre en-tete : on s'en souvient
                 _entete_claude[clef] = "bearer" if _entete_claude.get(clef) != "bearer" else "x-api-key"
             dernier["coupe"] = d.get("stop_reason") == "max_tokens"       # 1.4.16 : réponse coupée, à continuer

@@ -18,7 +18,7 @@ from .langue import _
 ROLES = {
     # texte (écriture, relecture, analyse)
     "texte_claude": {"nom": "Claude Sonnet", "defaut": "claude-sonnet-5-5", "usage": _("Ecriture et analyse (Claude)")},
-    "texte_claude_fort": {"nom": "Claude Opus", "defaut": "claude-opus-5-5", "usage": _("Ecriture difficile (Claude)")},
+    "texte_claude_fort": {"nom": "Claude Opus", "defaut": "claude-opus-5-6", "usage": _("Ecriture difficile (Claude)")},
     "texte_gemini": {"nom": "Gemini Flash", "defaut": "gemini-2.5-flash", "auto": "flash", "usage": _("Ecriture et analyse (Gemini)")},
     "texte_gemini_fort": {"nom": "Gemini Pro", "defaut": "gemini-2.5-pro", "auto": "pro", "usage": _("Ecriture difficile (Gemini)")},
     "texte_gemini_secours": {"nom": "Gemini Flash", "defaut": ["gemini-flash-latest", "gemini-flash-lite-latest"],
@@ -52,6 +52,7 @@ ROLES = {
     "video_zone": {"nom": "LTX 2.3 (fal.ai)", "defaut": "fal-ai/ltx-2.3-quality/inpaint", "usage": _("Changer une zone d'une vidéo")},
     # 3D, son
     "objet3d_trellis": {"nom": "TRELLIS (fal.ai)", "defaut": "fal-ai/trellis", "usage": _("Objet en vraie 3D")},
+    "objet3d_trellis2": {"nom": "TRELLIS 2 (fal.ai)", "defaut": "fal-ai/trellis-2", "usage": _("Objet en vraie 3D, plus fin")},
     # 1.4.134 (Philippe, 14/12 : « reconstruction de voix par un vrai modèle d'IA ») : la voix nettoyée par l'IA cloud (fal)
     "voix_studio_ia": {"nom": "VEED Clean Audio (fal.ai)", "defaut": "veed/clean-audio",
                        "usage": _("Voix nettoyée façon studio (MossFormer2), 48 kHz")},

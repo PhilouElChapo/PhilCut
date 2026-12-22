@@ -1054,6 +1054,7 @@ class DialogueAtelierImage(QDialog):
             {"img": c.img, "chemin": c.chemin, "pos": (c.pos().x(), c.pos().y()), "k": c.k, "rot": c.rot, "lacet": c.lacet,
              "tangage": c.tangage, "miroir": c.miroir, "glb": getattr(c, "glb", None), "obj3d": getattr(c, "obj3d", None),
              "angles3d": getattr(c, "angles3d", None), "repos": getattr(c, "repos", None),
+             "origine3d": getattr(c, "origine3d", None), "refs3d": getattr(c, "refs3d", ()),
              "rang": getattr(c, "rang", None), "opacite": c.opacite} for c in self.calques]}
 
     def _remettre(self, e):
@@ -1069,6 +1070,7 @@ class DialogueAtelierImage(QDialog):
             c.k, c.rot, c.lacet, c.tangage, c.miroir = d["k"], d["rot"], d["lacet"], d["tangage"], d["miroir"]
             c.glb, c.obj3d, c.angles3d = d["glb"], d["obj3d"], d["angles3d"]
             c.repos, c.rang = d.get("repos"), d.get("rang")
+            c.origine3d, c.refs3d = d.get("origine3d"), d.get("refs3d") or ()
             c.opacite = d.get("opacite", 1.0)
             c.appliquer()
             c.setPos(*d["pos"])
@@ -1831,7 +1833,11 @@ class DialogueAtelierImage(QDialog):
         from . import objet3d as O3
         obj = self._objet3d(source)
         hauteur = int(max(c.img.shape[:2]) * 1.3)
-        rendu = O3.recadrer_bgra(O3.rendre(obj, *angles[:3], taille=max(512, min(2048, hauteur)), lumiere=angles[3]))
+        QApplication.setOverrideCursor(Qt.WaitCursor)              # 1.4.181 : une ou deux secondes en grande taille
+        try:
+            rendu = O3.recadrer_bgra(O3.rendre(obj, *angles[:3], taille=max(512, min(2048, hauteur)), lumiere=angles[3]))
+        finally:
+            QApplication.restoreOverrideCursor()
         d = tempfile.mkdtemp(prefix="atelier-3d-")
         ch = AI.ecrire(rendu, os.path.join(d, "objet3d.png"))
         pos = (c.pos().x(), c.pos().y())
@@ -1840,6 +1846,7 @@ class DialogueAtelierImage(QDialog):
         n = self._nouveau_calque(rendu, ch, pos, k)
         n.glb = source if isinstance(source, str) else (glb or getattr(c, "glb", None))
         n.obj3d, n.angles3d = obj, tuple(angles)
+        n.origine3d, n.refs3d = getattr(c, "origine3d", None), getattr(c, "refs3d", ())
         return n
 
     def _tourner(self, c, source):
@@ -1849,18 +1856,57 @@ class DialogueAtelierImage(QDialog):
         except Exception as e:      # noqa: BLE001
             self.etat.setText(_("✕ Objet 3D illisible : {e}", e=texte_erreur(e)))
             return
-        d = DialogueTournerObjet(self, obj, getattr(c, "angles3d", (0.0, 0.0, 0.0, 0.35)))
+        d = DialogueTournerObjet(self, obj, getattr(c, "angles3d", None) or (0.0, 0.0, 0.0, 0.35), finition=AI.PRIX_CLOUD,
+                                 refs=getattr(c, "refs3d", ()), choisir_photos=self._photos_reference)
         if d.exec() != QDialog.Accepted:
             return
         self.memoriser()
-        self._poser_rendu3d(c, obj, d.angles(), glb=source if isinstance(source, str) else None)
+        n = self._poser_rendu3d(c, obj, d.angles(), glb=source if isinstance(source, str) else None)
+        n.refs3d = tuple(d.refs)
+        if d.finir:
+            self.finir_3d(n)
+            return
         self.etat.setText(_("Objet tourné. « Harmoniser » accorde sa lumière au décor ; « Tourner en 3D… » le retourne sans frais."))
+
+    def _photos_reference(self):
+        from .widgets import ouvrir_fichiers
+        return ouvrir_fichiers(self, _("Photos du même sujet (4 au plus)"), _("Images (*.png *.jpg *.jpeg *.webp)"), "images",
+                               self.params)
+
+    def finir_3d(self, c):
+        """1.4.181 : l'objet tourné (basse définition) refait net par l'IA : le rendu 3D donne la pose, l'image d'origine et les
+        photos en plus donnent l'aspect. L'objet garde sa 3D : on peut le retourner et refaire."""
+        refs = [r for r in getattr(c, "refs3d", ()) if os.path.isfile(r)]
+        origine = getattr(c, "origine3d", None)
+        if not self._confirmer(1 + (origine is not None) + len(refs), _("Finir par l'IA l'objet tourné"), AI.PRIX_CLOUD):
+            self.etat.setText(_("Objet tourné, sans la finition de l'IA."))
+            return
+        params, mot, rendu = self.params, self.moteur.currentData(), c.img
+
+        def fin(net):
+            if c not in self.calques:                      # retiré entre-temps : rien à remplacer
+                return
+            self.memoriser()
+            ch = AI.ecrire(net, os.path.join(tempfile.mkdtemp(prefix="atelier-3d-"), "objet_fini.png"))
+            k = c.k * max(c.img.shape[:2]) / max(1, max(net.shape[:2]))
+            pos, rot = (c.pos().x(), c.pos().y()), c.rot
+            self._retirer_calque(c)
+            n = self._nouveau_calque(net, ch, pos, k)
+            n.rot = rot
+            n.glb, n.obj3d, n.angles3d = getattr(c, "glb", None), getattr(c, "obj3d", None), getattr(c, "angles3d", None)
+            n.origine3d, n.refs3d = origine, tuple(refs)
+            n.appliquer()
+            self.etat.setText(_("Objet tourné et refait net par {m}. Pas ressemblant ? « Revenir d'une étape », ajoutez une photo de "
+                                "plus et recommencez. « Harmoniser » accorde sa lumière au décor.", m=self.moteur.currentText()))
+        self._tache(lambda t: AI.finir_angle(params, origine, rendu, refs, mot), _("L'IA refait l'objet net…"), fin)
 
     def tourner_3d(self):
         c = self._calque()
         if c is None:
             self.etat.setText(_("Choisissez d'abord un objet ajouté ou détaché (onglet Objets)."))
             return
+        if getattr(c, "origine3d", None) is None and getattr(c, "obj3d", None) is None and not getattr(c, "glb", None):
+            c.origine3d = c.img                            # l'aspect vrai, gardé pour la finition
         if getattr(c, "obj3d", None) is not None:
             self._tourner(c, c.obj3d)                  # déjà en 3D : rien à refaire ni à repayer
             return

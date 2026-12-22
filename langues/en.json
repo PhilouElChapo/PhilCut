@@ -12181,7 +12181,7 @@
  "Images de départ d'une séquence": "Start images of a sequence",
  "Liaisons entre plans, plans avec beaucoup de références": "Links between shots, shots with many references",
  "Objet en vraie 3D": "Object in real 3D",
- "Objet en vraie 3D, plus fin": "Object in real 3D, finer",
+ "Objet en vraie 3D, plus fin": "True 3D object, finer",
  "Plan 3D guidé par le brouillon": "3D shot guided by the draft",
  "Plans d'un personnage fidèle à sa fiche (prolonger, corriger, assistant)": "Shots of a character faithful to its sheet (extend, fix, assistant)",
  "Plans vidéo (Google)": "Video shots (Google)",
@@ -13459,5 +13459,17 @@
  "Yeux rouges corrigés ({n}). « Avant / après » pour comparer.": "Red eyes fixed ({n}). \"Before / after\" to compare.",
  "{n} petite(s) tache(s) retirée(s). Trop ou pas assez ? « Revenir d'une étape », réglez « Lissage », ou peignez seulement le visage.": "{n} small spot(s) removed. Too many or too few? \"Go back one step\", adjust \"Smoothing\", or paint only the face.",
  "✓ « {n} » : c'est l'image retouchée qui servira ({c}).": "✓ \"{n}\": the retouched image will be used ({c}).",
- "Retouches rapides (onglet Retouche, gratuit) : « Yeux rouges », « Boutons et taches », « Blanchir les dents » (peignez-les d'abord), « Trouver les fils et câbles » (montrés en rouge, puis onglet Effacer). Pas assez bon : la retouche toute prête du même nom, en cloud ; avec une zone peinte, rien d'autre ne change.": "Quick retouches (Retouch tab, free): \"Red eyes\", \"Pimples and spots\", \"Whiten teeth\" (paint them first), \"Find wires and cables\" (shown in red, then Erase tab). Not good enough: the ready-made retouch of the same name, in the cloud; with a painted area, nothing else changes."
+ "Retouches rapides (onglet Retouche, gratuit) : « Yeux rouges », « Boutons et taches », « Blanchir les dents » (peignez-les d'abord), « Trouver les fils et câbles » (montrés en rouge, puis onglet Effacer). Pas assez bon : la retouche toute prête du même nom, en cloud ; avec une zone peinte, rien d'autre ne change.": "Quick retouches (Retouch tab, free): \"Red eyes\", \"Pimples and spots\", \"Whiten teeth\" (paint them first), \"Find wires and cables\" (shown in red, then Erase tab). Not good enough: the ready-made retouch of the same name, in the cloud; with a painted area, nothing else changes.",
+ "Appliquer et finir par l'IA (environ {p} $)…": "Apply and finish by AI (about ${p})…",
+ "Finir par l'IA l'objet tourné": "Finish the turned object by AI",
+ "L'IA refait l'objet net…": "The AI is redrawing the object sharply…",
+ "L'aperçu 3D donne la pose ; « finir par l'IA » refait ensuite l'image nette et ressemblante d'après votre image d'origine. Pour une personne, une ou deux photos en plus (face, trois quarts, profil) aident beaucoup.": "The 3D preview gives the pose; \"finish by AI\" then redraws a sharp, faithful picture from your original image. For a person, one or two extra photos (front, three-quarter, profile) help a lot.",
+ "Le prix est demandé avant l'envoi. L'aperçu 3D est gardé : « Tourner en 3D… » permet de changer d'angle ensuite.": "The price is asked before sending. The 3D preview is kept: \"Turn in 3D…\" lets you change the angle later.",
+ "Objet tourné et refait net par {m}. Pas ressemblant ? « Revenir d'une étape », ajoutez une photo de plus et recommencez. « Harmoniser » accorde sa lumière au décor.": "Object turned and sharply redrawn by {m}. Not a good likeness? \"Go back one step\", add another photo and try again. \"Harmonise\" matches its light to the scene.",
+ "Objet tourné, sans la finition de l'IA.": "Object turned, without the AI finish.",
+ "Personnes des photos d'accord (ou c'est moi)": "People in the photos agree (or it is me)",
+ "Photos du même sujet (4 au plus)": "Photos of the same subject (4 at most)",
+ "Photos en plus ({n})…": "Extra photos ({n})…",
+ "TRELLIS 2 (fal.ai, textures 4K, le plus net)": "TRELLIS 2 (fal.ai, 4K textures, sharpest)",
+ "Tourner un objet ou une personne : onglet Objets, choisissez l'objet, « Tourner en 3D… » ; tournez-le à la souris (gratuit), puis « Appliquer et finir par l'IA » : la 3D donne la pose, votre image d'origine donne l'aspect, le résultat est net. Pour une personne, ajoutez une ou deux photos (face, trois quarts).": "Turn an object or a person: Objects tab, choose the object, \"Turn in 3D…\"; turn it with the mouse (free), then \"Apply and finish by AI\": the 3D gives the pose, your original image gives the look, the result is sharp. For a person, add one or two photos (front, three-quarter)."
 }

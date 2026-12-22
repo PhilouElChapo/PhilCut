@@ -1342,6 +1342,70 @@ def nouvel_angle(params, obj, angle, moteur="gemini", repere=None, sens=""):
         return _detourer_gris(img)
 
 
+LEGENDE_POSE = "a rough low-resolution 3D preview of the same subject: it gives the exact pose, viewing angle, outline and framing"
+
+
+def finir_angle(params, original, rendu, refs=(), moteur="nano3", dossier=None, demande=""):
+    """1.4.181 (Philippe, 22/12 : « le brouillon donne la forme, l'image donne l'aspect ») : l'objet tourné en 3D refait net.
+    rendu : l'objet 3D sous l'angle choisi (la pose exacte, en basse définition) ; original : l'image d'avant la 3D (l'aspect
+    vrai ; None pour un objet 3D ouvert depuis un fichier) ; refs : chemins d'autres photos du même sujet (4 au plus).
+    Renvoie l'image BGRA du sujet seul, recadrée, à la même taille à l'écran que le rendu."""
+    import tempfile
+    import cv2
+    from . import fond as FD, ia, objet3d as O3
+    d = dossier or tempfile.mkdtemp(prefix="atelier-finir-")
+
+    def sur_gris(img, cote=1280):
+        """Le sujet seul, centré sur un carré gris : les images envoyées ont toutes la même présentation."""
+        s = O3.recadrer_bgra(img if img.shape[2] == 4 else np.dstack([img, np.full(img.shape[:2], 255, np.uint8)]))
+        k = 0.86 * cote / max(s.shape[:2])
+        s = cv2.resize(s, (max(1, round(s.shape[1] * k)), max(1, round(s.shape[0] * k))),
+                       interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC)
+        a = s[:, :, 3:4].astype(np.float32) / 255.0
+        out = np.full((cote, cote, 3), 200, np.uint8)
+        y, x = (cote - s.shape[0]) // 2, (cote - s.shape[1]) // 2
+        out[y:y + s.shape[0], x:x + s.shape[1]] = (s[:, :, :3] * a + 200 * (1 - a)).astype(np.uint8)
+        return out
+
+    images, legendes = [ecrire(sur_gris(rendu), os.path.join(d, "pose.png"))], [LEGENDE_POSE]
+    if original is not None:
+        images.append(ecrire(sur_gris(original), os.path.join(d, "original.png")))
+        legendes.append("the REAL subject: its true identity, face, proportions, materials, colours, markings and text")
+    for r in [r for r in refs or () if r and os.path.isfile(r)][:4]:
+        images.append(r)
+        legendes.append("another real photo of the same subject, seen from another side")
+    vrais = "images 2" + (f" to {len(images)}" if len(images) > 2 else "") if len(images) > 1 else ""
+    if vrais == "images 2":
+        vrais = "image 2"
+    consigne = ("Create one sharp, high-definition picture of the subject. "
+                + "Image 1 is " + LEGENDE_POSE + ": match its pose, angle, outline, proportions in the frame and position precisely. "
+                + (f"Take the whole look from {vrais}, the real subject: same identity, same face, same hair, same clothes, same "
+                   "materials, same colours, same markings and lettering, same drawing or photo style. The surface details of image 1 "
+                   "are blurry approximations: replace them with the real, crisp details. For sides that the real images leave "
+                   "hidden, continue the same design logically. " if vrais else
+                   "Keep the same subject and colours, and turn its blurry surface into real, crisp, detailed materials. ")
+                + (demande.strip().rstrip(".") + ". " if demande.strip() else "")
+                + "The subject alone, whole, on a perfectly uniform light grey (#C8C8C8) background, soft even light, sharp edges.")
+    if moteur == "nano3" and _cle_fal(params):
+        from . import generateurs_video as GV
+        cle = _cle_fal(params)
+        r = GV.demande_fal(cle, NANO3_FAL, {"prompt": consigne, "image_urls": [GV.televerser(cle, x) for x in images],
+                                            "output_format": "png", "num_images": 1})
+        url = ((r.get("images") or [{}])[0]).get("url")
+        if not url:
+            raise ValueError(_("Nano Banana 3 n'a pas renvoyé d'image."))
+        res = lire(GV.telecharger(url, os.path.join(d, "fini.png")))
+    else:
+        res = decoder(ia.generer_image_refs(params, consigne, images, format_="1:1", legendes=legendes,
+                                            moteur="grok" if moteur == "grok" else "gemini"))
+    if res[:, :, 3].min() > 250:                           # le fond gris demandé devient transparent
+        try:
+            res = FD.retirer_fond(res, "uni")[0]
+        except Exception:      # noqa: BLE001
+            res = _detourer_gris(res)
+    return O3.recadrer_bgra(res)
+
+
 def _detourer_gris(img):
     """Le fond gris uni demandé à l'IA devient transparent (couleur des bords)."""
     import cv2

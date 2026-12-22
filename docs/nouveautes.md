@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.180 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.181 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.181 (objets en 3D : vraies textures, finition par l'IA ; Blender ecrit par Opus 5.6)
+- Atelier image, « Tourner en 3D… » : l'objet est dessine avec son maillage et ses vraies textures, au lieu de points colores (fini l'aspect flou et troue). Apercu leger pendant le geste, net des que la souris s'arrete.
+- Nouveau : « Appliquer et finir par l'IA » (environ 0,04 $, prix demande) : la 3D donne la pose, l'image d'origine donne l'aspect. Photos en plus possibles (4 au plus, accord demande). L'objet reste tournable ensuite sans refaire la 3D.
+- Nouveau modele 3D au choix : TRELLIS 2 (textures 4K, environ 0,35 $). TRELLIS passe a des textures 2048, au meme prix.
+- Brouillon Blender : la scene est ecrite, corrigee et relue par Claude Opus 5.6 (sauf si « Rapide » ou Gemini est choisi). Les animations les plus complexes passent aussi a Opus 5.6. Couts affiches releves en consequence.
 
 ### 1.4.180 (module image : retouches rapides, fond ameliore et par l'IA, lien avec Motion design)
 - Atelier image, onglet Retouche, « Retouches rapides » (gratuit, sur ce poste) : Yeux rouges, Boutons et taches, Blanchir les dents (peignez-les), Trouver les fils et cables (montres en rouge, a verifier, puis onglet Effacer).
