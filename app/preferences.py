@@ -773,6 +773,12 @@ class DialoguePreferences(QDialog):
         hl.addWidget(self.motion_libre_caler)
         hl.addStretch(1)
         f.addRow("", hl)
+        self.motion_fond_images = QComboBox()          # 1.4.177 : retrait du fond des images ajoutées « telles quelles »
+        for lib, val in ((_("Me demander"), "demander"), (_("Toujours retirer le fond"), "oui"), (_("Ne jamais retirer"), "non")):
+            self.motion_fond_images.addItem(lib, val)
+        self.motion_fond_images.setCurrentIndex(max(0, self.motion_fond_images.findData(
+            self.params.get("motion_fond_images") or "demander")))
+        f.addRow(_("Image avec un fond :"), self.motion_fond_images)
         hp = QHBoxLayout()                              # 1.1.16 : motion design IA, look pro
         self.motion_pro_dessins = QCheckBox(_("Vrais dessins (Gemini)"))
         self.motion_pro_dessins.setChecked(bool(self.params.get("motion_pro_dessins", True)))
@@ -1430,6 +1436,7 @@ class DialoguePreferences(QDialog):
             p["motion_moteur"] = self.motion_moteur.currentData()
             p["motion_libre_moteur"] = self.motion_libre_moteur.currentData()
             p["motion_libre_bruitages"] = self.motion_libre_bruitages.isChecked()
+            p["motion_fond_images"] = self.motion_fond_images.currentData()
             p["motion_pro_dessins"] = self.motion_pro_dessins.isChecked()
             p["motion_pro_videos"] = self.motion_pro_videos.isChecked()
             p["motion_pro_blocs"] = self.motion_pro_blocs.isChecked()

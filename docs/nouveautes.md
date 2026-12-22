@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.177 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.178 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.178 (reprise de la 1.4.177)
+- Le reglage « Image avec un fond » est aussi dans les Preferences (animations libres). Les installateurs de la 1.4.177 n'ont pas ete fabriques (un controle interne exigeait ce reglage dans les Preferences) : tout son contenu est ici.
 
 ### 1.4.177 (retrait du fond des images : reglage)
 - Nouveau : dans « Motion design IA (look pro) », sous la liste des images, « Image avec un fond » : Me demander (la question reste la regle), Toujours retirer le fond, ou Ne jamais retirer. Gratuit, local, l'original n'est pas touche.
