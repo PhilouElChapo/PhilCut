@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.184 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.185 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.185 (detourer en deux clics ; un objet qui s'eclate entre deux images, sans brouillon 3D)
+- Atelier image, sous le pinceau : « Garder le rouge, enlever tout le reste » et « Inverser la zone » (Ctrl+I). Le vrai damier s'affiche : le fond retire se voit.
+- Plan de liaison entre deux images : « L'objet s'eclate » et « L'objet arrive et s'arrete », camera fixe. Le mouvement de camera n'est plus impose a Grok. « Poser aussi le retour a l'envers (gratuit) » : l'objet se remonte.
+- Atelier image, retouches toutes pretes : « Vue eclatee d'un avion ou d'un vehicule » (meme decor, meme angle) et « Decor seul ».
 
 ### 1.4.184 (Motion design : votre avion, votre decor, fenetre plus lisible ; Atelier image : annuler et gomme du fond)
 - Plan 3D guide : le sujet est votre image (votre Piper), plus un autre avion invente par l'IA. Le plan reprend le decor de l'animation et n'est plus pose dans un cadre. Un ancien plan filme d'apres une autre image n'est plus propose en reprise.

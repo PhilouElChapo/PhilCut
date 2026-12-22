@@ -187,6 +187,25 @@ class Toile(QGraphicsView):
         self._glisse = None
         self.ajuste = True
 
+    def drawBackground(self, p, rect):
+        """1.4.185 (Philippe, 22/12 23h24 : « zone rouge faite, comment enlever le décor, rien ne se passe ») : le vrai damier sous
+        l'image. Les messages en parlaient, mais il n'était pas dessiné : le fond retiré ne se voyait pas."""
+        super().drawBackground(p, rect)
+        r = self.scene_.sceneRect().intersected(rect)
+        if r.isEmpty():
+            return
+        if not hasattr(self, "_damier"):
+            pm = QPixmap(20, 20)
+            pm.fill(QColor(235, 235, 235))
+            q = QPainter(pm)
+            q.fillRect(0, 0, 10, 10, QColor(190, 190, 190))
+            q.fillRect(10, 10, 10, 10, QColor(190, 190, 190))
+            q.end()
+            self._damier = QBrush(pm)
+        k = self.facteur() or 1.0                             # des carreaux de même taille à l'écran, quel que soit le zoom
+        self._damier.setTransform(QTransform().scale(1 / k, 1 / k))
+        p.fillRect(r, self._damier)
+
     # ---------------------------------------------------------------- zoom
     def charger(self, img):
         self.fond.setPixmap(_qpix(img))
@@ -501,6 +520,19 @@ class DialogueAtelierImage(QDialog):
         col.addWidget(b_vider)
         # 1.4.184 (Philippe, 22/12 : « quand j'enlève la zone qui garde du fond, après aucune action pour retirer le fond ») :
         # l'inverse de « Garder seulement la zone » : ce qui est peint s'en va, ou revient de l'image d'origine
+        # 1.4.185 : les deux gestes du détourage, toujours visibles sous le pinceau, et l'inversion entre les deux
+        col.addWidget(QLabel("<b>" + _("Avec la zone rouge") + "</b>"))
+        self.b_garder_zone = QPushButton(_("✂ Garder le rouge, enlever tout le reste"))
+        self.b_garder_zone.setToolTip(_("Le décor devient transparent (damier) ; seul ce qui est en rouge reste"))
+        self.b_garder_zone.setStyleSheet("font-weight:600")
+        self.b_garder_zone.clicked.connect(self.garder_zone_seule)
+        col.addWidget(self.b_garder_zone)
+        self.b_inverser_zone = QPushButton(_("⇄ Inverser la zone (tout sauf le rouge)"))
+        self.b_inverser_zone.setToolTip(_("Le personnage est en rouge ? Après l'inversion, c'est le décor : « Enlever la zone peinte » "
+                                          "l'efface, « Effacer », « Lumière » ou « Réglages » n'agissent que sur lui (Ctrl+I)"))
+        self.b_inverser_zone.clicked.connect(self.inverser_zone)
+        QShortcut(QKeySequence("Ctrl+I"), self, activated=self.inverser_zone)
+        col.addWidget(self.b_inverser_zone)
         hz_ = QHBoxLayout()
         self.b_enlever_zone = QPushButton(_("Enlever la zone peinte"))
         self.b_enlever_zone.setToolTip(_("Un bout de fond resté autour du sujet : peignez-le, puis cliquez ici"))
@@ -3933,6 +3965,17 @@ class DialogueAtelierImage(QDialog):
                                       self.etat.setText(_("Sujet choisi en rouge. Corrigez : pinceau pour ajouter, gomme (ou clic droit) "
                                                           "pour retirer, lasso pour une grande zone ; puis « Affiner le contour » et "
                                                           "« Garder seulement la zone (fond transparent) »."))))
+
+    def inverser_zone(self):
+        """1.4.185 (Philippe : « prévoir intervertir : la zone passe à toute l'image sauf l'ancien rouge »)."""
+        m = self._masque()
+        if m is None:
+            return False
+        self.trait_commence(_("Zone inversée"))
+        self.toile.poser_masque(255 - m)
+        self.etat.setText(_("Zone inversée : c'est maintenant tout le reste qui est en rouge. « Enlever la zone peinte » l'efface ; "
+                            "inversez de nouveau pour revenir au sujet."))
+        return True
 
     def enlever_zone(self):
         import numpy as np

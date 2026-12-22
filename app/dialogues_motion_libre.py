@@ -322,6 +322,8 @@ class DialogueMotionLibre(QDialog):
         hf = QHBoxLayout()
         self.moteur = QComboBox()
         self.moteur.setAccessibleName(_("Où fabriquer"))
+        self.moteur.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)      # 1.4.185 : la barre du bas tient à 1024 px
+        self.moteur.setMinimumContentsLength(14)
         hf.addWidget(self.moteur, 1)
         self.b_fabriquer = QPushButton(_("Fabriquer en qualité et poser…"))
         self.b_fabriquer.clicked.connect(self.fabriquer)

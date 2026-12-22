@@ -168,6 +168,11 @@ class DialogueLiaison(QDialog):
         self.b_poser.setEnabled(False)
         self.b_poser.clicked.connect(self.poser)
         hb.addWidget(self.b_poser)
+        self.b_retour = QPushButton(_("Poser aussi le retour à l'envers (gratuit)"))     # 1.4.185 : éclaté puis remonté
+        self.b_retour.setToolTip(_("La même vidéo jouée à l'envers, posée après l'image B : l'objet se remonte"))
+        self.b_retour.hide()
+        self.b_retour.clicked.connect(self.poser_retour)
+        hb.addWidget(self.b_retour)
         self.b_voix = QPushButton(_("Une phrase avec ma voix sur ce plan…"))
         self.b_voix.setToolTip(_("« Et maintenant, passons à autre chose… » : dite avec la voix du premier plan, posée au début du "
                                  "plan de liaison"))
@@ -228,7 +233,7 @@ class DialogueLiaison(QDialog):
             t.avancer(0.1, _("Images du raccord"))
             imgs = L.images_raccord(p, a, b, d)
             t.avancer(0.5, _("Mouvement de la caméra"))
-            return imgs, L.mesurer(p, a, b, *imgs)
+            return imgs, dict(L.mesurer(p, a, b, *imgs), photos=L.deux_photos(p, a, b))
         self._lancer(travail, _("Plan de liaison : images du raccord"), self._prepare)
 
     def _prepare(self, r, err):
@@ -366,6 +371,26 @@ class DialogueLiaison(QDialog):
                             d=c["src_fin"] - c["src_debut"]))
         self.pose = c
         self.b_voix.show()
+        self.b_retour.setEnabled(True)
+        self.b_retour.show()
+
+    def poser_retour(self):
+        c, b = getattr(self, "pose", None), self.ed.projet.clip(self.b["id"])
+        if c is None or b is None or self._en_calcul():
+            return
+        sortie = os.path.splitext(self.resultat)[0] + "_retour.mp4"
+        self.b_retour.setEnabled(False)
+        self.etat.setText(_("Vidéo à l'envers…"))
+
+        def fin(r, err):
+            if err or not r:
+                self.b_retour.setEnabled(True)
+                self.etat.setText(_("✕ {e}", e=texte_erreur(err)))
+                return
+            L.poser_retour(self.ed.projet, b, c, r)
+            self.ed.rafraichir()
+            self.etat.setText(_("✓ Retour posé après « {n} ». Edition › Annuler pour revenir.", n=b.get("nom", "")))
+        self._lancer(lambda t: L.a_l_envers(self.resultat, sortie), _("Plan de liaison : retour à l'envers"), fin)
 
     def voix_sur_liaison(self):
         """« Continuer avec ma voix » au début du plan de liaison, avec la voix du premier plan (0.9.57)."""

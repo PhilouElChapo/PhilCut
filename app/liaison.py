@@ -103,6 +103,10 @@ def _direction(dx, dy):
     return "down" if dy < 0 else "up"
 
 
+def deux_photos(projet, a, b):
+    return all((projet.media((c or {}).get("media")) or {}).get("genre") == "image" for c in (a, b))
+
+
 def mesurer(projet, a, b, img_a, img_b):
     """Mesures du raccord : lumière (0-255), proximité des couleurs (0-1), mouvements de caméra."""
     import cv2
@@ -134,6 +138,8 @@ def propositions_regles(mes):
             "consigne": f"Smooth cinematic transition shot. The camera {mvt_en} in one continuous move while the scenery gradually "
                         "and naturally transforms into the next location. No cuts, no text, realistic lighting.",
             "duree": 5}]
+    if mes.get("photos"):                    # 1.4.185 : deux images posées l'une après l'autre : un objet à animer, pas un voyage
+        out = [{"titre": t, "idee": i, "consigne": c, "duree": d} for t, i, c, d in PROPOSITIONS_OBJET] + out
     ecart = abs(mes.get("lumiere_a", 128) - mes.get("lumiere_b", 128))
     if ecart > 50:
         sombre_vers_clair = mes.get("lumiere_b", 128) > mes.get("lumiere_a", 128)
@@ -223,6 +229,44 @@ def prix_grok(duree, params=None):
     return V.prix(V.modele(MODELE_GROK, params), max(2, min(15, int(duree))), images=2)
 
 
+def camera_fixe(consigne):
+    c = (consigne or "").lower()
+    return any(x in c for x in ("static camera", "camera is static", "camera stays", "camera does not move", "locked-off", "fixed camera"))
+
+
+def a_l_envers(video, sortie):
+    """1.4.185 : la même vidéo jouée à l'envers (l'objet éclaté se remonte), sans son ; gratuit, sur ce poste."""
+    from . import moteur
+    moteur.lancer(["-y", "-i", video, "-vf", "reverse", "-an", "-c:v", "libx264", "-crf", "17", "-pix_fmt", "yuv420p", sortie])
+    return sortie
+
+
+def poser_retour(projet, b, pose, chemin):
+    """Le retour (à l'envers) juste après B, coupé au même morceau que l'aller. Même Annuler que les autres poses."""
+    from . import moteur
+    total = float(moteur.sonder(chemin).get("duree") or 0)
+    src = (max(0.0, total - float(pose["src_fin"])), max(0.1, total - float(pose["src_debut"])))
+    from .projet import fin_clip
+    suivant = next((c for c in sorted(projet.clips_piste(b["piste"]), key=lambda c: c["debut"])
+                    if c["debut"] >= fin_clip(b) - 0.05 and c["id"] != b["id"]), None)
+    return poser(projet, b, suivant, chemin, src=src)
+
+
+PROPOSITIONS_OBJET = (
+    (_("L'objet s'éclate (caméra fixe)"),
+     _("L'objet entier devient la vue éclatée : les pièces s'écartent en douceur, le décor ne bouge pas. Pour le remontage, posez aussi "
+       "le retour à l'envers (gratuit)."),
+     "Static camera, the background does not move at all. The object gently comes apart into its own parts: every part slides outward "
+     "along a clean straight line at the same time and settles exactly at its place in the last frame. Each part keeps exactly its "
+     "shape, colours, markings and drawing style. Smooth mechanical motion, slow start and soft stop. Nothing new appears.", 5),
+    (_("L'objet arrive et s'arrête (caméra fixe)"),
+     _("La première image est le décor vide, la seconde le même décor avec l'objet : il entre et vient s'arrêter à sa place."),
+     "Static camera, the background does not move at all. The object enters the frame and rolls smoothly to a stop exactly where it is in "
+     "the last frame, wheels turning on the ground, with a natural shadow. It keeps exactly its shape, colours, markings and drawing "
+     "style.", 5),
+)
+
+
 def texte_omni(consigne, duree):
     """Méthode de Google pour Omni 1.2 : la première et la dernière images se désignent par leur ordre et par cette phrase
     (plus de balises)."""
@@ -268,8 +312,9 @@ def fabriquer(mode, img_a, img_b, consigne, sortie, duree, params, format_="16:9
         from . import generateurs_video as V
         if not V.clef(params, "xai"):
             raise ErreurLiaison(manque("grok", params))
-        consigne_en = (consigne.strip().rstrip(".") + ". Smooth continuous camera move from the first frame to the given last "
-                       "frame, no cut, no text.")
+        # 1.4.185 : un objet qui s'éclate se filme caméra fixe ; le mouvement de caméra n'est plus ajouté d'office
+        camera = "Locked-off static camera, one continuous shot" if camera_fixe(consigne) else "Smooth continuous camera move"
+        consigne_en = (consigne.strip().rstrip(".") + f". {camera} from the first frame to the given last frame, no cut, no text.")
         return V.generer(params, MODELE_GROK, consigne_en, sortie, max(2, min(15, int(duree))), format_, image=img_a,
                          image_fin=img_b,
                          progression=(lambda f, *_r: progression(f, _("Grok fabrique le plan…"))) if progression else None,

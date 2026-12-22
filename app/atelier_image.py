@@ -1127,6 +1127,16 @@ RECETTES = (
      "create an exploded view of the main object: separate each of its layers or components and stack them vertically with "
      "clear gaps between them, floating in the air, each component complete and visible, same style, same lighting and same "
      "background"),
+    # 1.4.185 : l'image d'arrivée d'un éclaté filmé (plan de liaison), et le décor vide d'où l'objet arrive
+    ("eclate_engin", _("Vue éclatée d'un avion ou d'un véhicule : pièces écartées autour, même décor"),
+     "create an exploded view of the main vehicle, keeping exactly the same camera angle, framing, background, light and drawing "
+     "style: separate it into its real parts (for an airplane: wing, struts, fuselage, tail fin, tailplane, engine cowling, "
+     "propeller, each wheel), each part whole, moved straight outward from its own place with a clear gap, floating, keeping "
+     "exactly its shape, size, colours and markings; no part is added, duplicated or missing; everything stays inside the frame; "
+     "no text, no labels, no lines"),
+    ("decor_seul", _("Décor seul : enlever l'objet principal et son ombre"),
+     "remove the main subject and its shadow completely and rebuild the empty background behind it naturally, keeping exactly the "
+     "same framing, light, colours and drawing style; the place is empty"),
     ("fond_flou", _("Flou d'arrière-plan (le sujet reste net, comme un grand objectif)"),
      "blur the background with a natural shallow depth of field (bokeh), keeping the main subject perfectly sharp and unchanged"),
     ("visage", _("Visage flou ou abîmé : le rendre net"),
