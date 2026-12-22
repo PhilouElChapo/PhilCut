@@ -143,6 +143,7 @@ class FenetreMotion(unittest.TestCase):
     def test_vignettes_et_retrait(self):
         dl = self.dl
         dl._test_role = "telle"
+        dl._test_fond = False
         dl.ajouter_mon_image(png(self.d, "piper.png", "orange"))
         dl.description.setPlainText("un avion jaune atterrit, puis Pilote Maxime salue")
         dl._montrer_mes_images()

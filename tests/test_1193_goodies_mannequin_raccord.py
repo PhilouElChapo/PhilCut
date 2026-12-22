@@ -328,6 +328,7 @@ class MesImages(unittest.TestCase):
         self.assertFalse(dl.liste_images.isVisible() and dl.liste_images.count())
         d = tempfile.mkdtemp()
         dl._test_role = "telle"
+        dl._test_fond = False
         dl.ajouter_mon_image(png(d, "écusson.png"))
         dl._test_role = "modele"
         dl.ajouter_mon_image(png(d, "piper.png"))

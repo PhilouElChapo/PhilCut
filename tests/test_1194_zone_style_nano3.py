@@ -127,6 +127,7 @@ class Style(unittest.TestCase):
         ch = AI.ecrire(image(), os.path.join(d0, "pilote.png"))
         res = AI.ecrire(image(), os.path.join(d0, "pilote_cartoon.png"))
         dl._test_role, dl._test_zone = "style", res
+        dl._test_fond = False
         m = dl.ajouter_mon_image(ch)
         self.assertEqual((m["role"], m["chemin"]), ("telle", res))
         dl.close()
