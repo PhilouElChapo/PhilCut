@@ -1292,6 +1292,9 @@ class ApercuCreation(QWidget):
         self.fin.setSuffix(" s")
         self.fin.setDecimals(1)
         h2.addWidget(self.fin)
+        h2.addStretch(1)
+        v.addLayout(h2)
+        h2 = QHBoxLayout()                     # 1.4.185 : les fondus sur leur ligne, l'aperçu tient dans une colonne étroite
         self.fondu_e = QCheckBox(_("Fondu au début"))
         self.fondu_e.setChecked(True)
         h2.addWidget(self.fondu_e)

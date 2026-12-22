@@ -307,6 +307,9 @@ class DialogueMotionLibre(QDialog):
         haut.setWidgetResizable(True)
         haut.setFrameShape(QScrollArea.NoFrame)
         haut.setWidget(self.apercu)
+        # 1.4.185 : jamais de défilement en largeur : la colonne est au moins aussi large que les boutons de l'aperçu
+        haut.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        haut.setMinimumWidth(self.apercu.minimumSizeHint().width() + haut.verticalScrollBar().sizeHint().width() + 4)
         self.zone_apercu = haut
         self.partage = QSplitter(Qt.Vertical)     # la limite entre aperçu et étapes se tire à la souris
         self.partage.setChildrenCollapsible(False)
