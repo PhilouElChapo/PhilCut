@@ -171,7 +171,9 @@ the production. Answer in JSON only:
    an exploded view and reassembles, a camera that flies through or around a scene. Allowed: {plans3d}. It is a full-frame shot
    filmed by a video AI that follows a 3D draft. {"id": "short_id", "en": "precise English description of the shot second by
    second: subject, each motion with its seconds, camera path, background, style", "duree": 3 to 12, "refs": [ids of the
-   "images" above that define the look of the subject (the airplane drawing…)]}. Draw everything else (the arrival before, the
+   "images" above that define the look of the subject (the airplane drawing…); when the subject is one of MY IMAGES, use the
+   id of that image: never draw a second version of it]}. In "en", also describe the SET: the same place, ground, sky, colours and light as
+   the rest of the animation (never a plain studio background), so that the shot follows on from the other scenes. Draw everything else (the arrival before, the
    titles after) with code and images; [] if not needed],
  "effets_pixel": [ids of at most 4 PIXEL ART EFFECTS from the PIXEL list below, only if the user asks for pixel art, retro
    game, 8-bit style, or a game-like effect (fire, explosion, magic, weather, pickup, critter, transition) that fits a pixel
@@ -195,7 +197,7 @@ def _slug(t, defaut):
     return s or defaut
 
 
-def lire_preparation(d, noms_blocs, avec_images=True, avec_videos=True, noms_pixel=(), noms_plans=(), avec_3d=False):
+def lire_preparation(d, noms_blocs, avec_images=True, avec_videos=True, noms_pixel=(), noms_plans=(), avec_3d=False, mes=()):
     """La préproduction bornée : complexité 1-3, blocs connus, images et vidéos limitées (ids uniques)."""
     d = d if isinstance(d, dict) else {}
     try:
@@ -244,7 +246,7 @@ def lire_preparation(d, noms_blocs, avec_images=True, avec_videos=True, noms_pix
         if not plan3d_complet(x["en"]):                # 1.4.116 : un plan coupé (« Full-fr ») n'est jamais gardé
             continue
         plans3d.append({"id": i, "en": str(x["en"]).strip()[:900], "duree": duree,
-                        "refs": [r for r in refs if r in {im["id"] for im in images}]})
+                        "refs": [r for r in refs if r in {im["id"] for im in images} | {m["id"] for m in mes or ()}]})
     return {"complexite": cx, "blocs": blocs, "images": images[:MAX_IMAGES], "videos": videos[:MAX_VIDEOS],
             "pixel": pixel, "plans": plans, "plans3d": plans3d[:1], "pourquoi": str(d.get("pourquoi") or "").strip()[:400]}
 
@@ -333,7 +335,8 @@ def mes_images_valides(liste):
         while i in vus:
             i += "_2"
         vus.add(i)
-        out.append({"id": i, "chemin": ch, "role": m["role"], **({"decor": True} if m.get("decor") else {})})
+        out.append({"id": i, "chemin": ch, "role": m["role"], **({"decor": True} if m.get("decor") else {}),
+                    **({"fond_garde": True} if m.get("fond_garde") else {})})
     return out[:8]
 
 
@@ -364,13 +367,24 @@ def lier_mes_images(prep, mes):
             continue
         vus.add(m["id"])
         if m["role"] == "telle":
-            img.update(telle=True, chemin_fourni=m["chemin"])
+            img.update(telle=True, chemin_fourni=m["chemin"], **({"decor": True} if m.get("decor") else {}))
         else:
             img.update(fiche=m["chemin"], nom_biblio=m["id"], genre_biblio="objet", modele_fourni=True)
     for m in mes or []:
         if m["id"] not in vus and m["role"] == "telle":
             prep.setdefault("images", []).append({"id": m["id"], "en": f"the user's image {m['id']}", "forme": "carre",
-                                                  "telle": True, "chemin_fourni": m["chemin"]})
+                                                  "telle": True, "chemin_fourni": m["chemin"],
+                                                  **({"decor": True} if m.get("decor") else {})})
+    # 1.4.184 (Philippe, 22/12 : l'avion éclaté n'était pas son Piper) : un décor n'est jamais le sujet d'un plan 3D ; un plan
+    # sans dessin de référence prend mon image quand il n'y a qu'un objet possible (nommé dans le plan, ou seul)
+    decors = {m["id"] for m in mes or [] if m.get("decor")}
+    objets = [m["id"] for m in mes or [] if not m.get("decor")]
+    for x in prep.get("plans3d") or []:
+        x["refs"] = [r for r in x.get("refs") or [] if r not in decors]
+        if not x["refs"]:
+            texte = str(x.get("en", "")).lower()
+            nommes = [i for i in objets if any(mot in texte for mot in i.lower().split("_") if len(mot) > 3)]
+            x["refs"] = nommes[:1] or (objets if len(objets) == 1 else [])
     return prep
 
 
@@ -398,7 +412,7 @@ def preparer(params, anim, avec_images=True, avec_videos=True, avec_3d=False, bi
     # place, et si l'IA est encore coupée : une seconde demande avec le double, puis on refuse un plan coupé.
     r = demander_entier(params, consigne, texte, 6000)
     return lier_mes_images(lier_biblio(lire_preparation(r, {b["nom"] for b in blocs}, avec_images, avec_videos,
-                                                        {e["id"] for e in pixel}, {p["nom"] for p in plans}, avec_3d), biblio), mes)
+                                                        {e["id"] for e in pixel}, {p["nom"] for p in plans}, avec_3d, mes), biblio), mes)
 
 
 def demander_entier(params, consigne, texte, max_jetons, **k):
@@ -445,7 +459,9 @@ def prix(prep, modele_id, params=None, tours=2):
     if g and avec_pieces(params or {}):                    # 1.4.121 : un objet 3D en pièces par sujet dessiné (OmniPart)
         from . import pieces3d as P3
         objets = {im["id"] for im in prep.get("images") or [] if not im.get("telle") and not _personne(im)}
-        p3 += P3.PRIX * sum(min(2, len([r for r in x.get("refs") or [] if r in objets])) for x in prep.get("plans3d") or [])
+        miennes = {im["id"] for im in prep.get("images") or [] if im.get("telle") and not im.get("decor")}
+        p3 += P3.PRIX * sum(min(2, len([r for k, r in enumerate(x.get("refs") or []) if r in objets or (k == 0 and r in miennes)]))
+                            for x in prep.get("plans3d") or [])
     out = {"dessins": PRIX_IMAGE * len([i for i in prep.get("images") or [] if not i.get("telle")
                                         and i.get("id") not in deja.get("images", {})]), "videos": pv, "plans3d": p3, "ecrire": ecrire,
            "relecture": relecture}
@@ -474,6 +490,20 @@ def noter_payee(dossier, genre, ident, valeur, description=""):
     os.replace(tmp, f)
 
 
+def signature_refs(prep, x):
+    """L'empreinte de mes images dont dépend un plan 3D : image changée (fond retiré, retouche) = plan à refaire."""
+    import hashlib
+    par_id = {i["id"]: i for i in prep.get("images") or []}
+    h = hashlib.md5()
+    for r in x.get("refs") or []:
+        ch = (par_id.get(r) or {}).get("chemin_fourni") or (par_id.get(r) or {}).get("fiche") or ""
+        h.update(r.encode())
+        if ch and os.path.isfile(ch):
+            with open(ch, "rb") as f:
+                h.update(f.read())
+    return h.hexdigest()
+
+
 def ressources_payees(prep, jours=REPRISE_JOURS):
     """{"images": {id: ressource}, "videos": {id: ressource}} : pour chaque dessin, effet ou plan 3D demandé par `prep`, la
     plus récente fabrication du même nom (fichier encore là, `jours` jours au plus), datée dans « _quand »."""
@@ -482,6 +512,8 @@ def ressources_payees(prep, jours=REPRISE_JOURS):
     voulu = {"images": {x["id"] for x in prep.get("images") or [] if not x.get("telle")},
              "videos": {x["id"] for x in (prep.get("videos") or []) + (prep.get("plans3d") or [])}}
     out = {"images": {}, "videos": {}}
+    miennes = {i["id"] for i in prep.get("images") or [] if i.get("telle") or i.get("modele_fourni")}
+    signes = {x["id"]: signature_refs(prep, x) for x in prep.get("plans3d") or [] if miennes & set(x.get("refs") or [])}
     limite = time.time() - jours * 86400
     for rep in sorted(glob.glob(os.path.join(M.dossier(), "ressources", "*")), reverse=True):
         f = os.path.join(rep, "ressources.json")
@@ -497,6 +529,8 @@ def ressources_payees(prep, jours=REPRISE_JOURS):
         for g in out:
             for i, v in (d.get(g) or {}).items():
                 if i in voulu[g] and i not in out[g] and os.path.exists(str(v.get("chemin") or "")):
+                    if i in signes and v.get("signature") != signes[i]:
+                        continue                 # 1.4.184 : filmé d'après une autre image que la mienne : à refaire
                     out[g][i] = dict(v, _quand=quand)
     return out
 
@@ -656,9 +690,12 @@ def _personne(v):
 def refs_objets(plan, images):
     """Les dessins du plan 3D qui sont des objets (pas des personnes) : ceux qui deviennent des objets 3D en pièces (2 au plus)."""
     out = []
-    for i in plan.get("refs") or []:
+    for k, i in enumerate(plan.get("refs") or []):
         v = (images or {}).get(i) or {}
-        if v.get("chemin") and os.path.isfile(v["chemin"]) and not _personne(v) and not v.get("telle"):
+        # 1.4.184 : mon image posée telle quelle aussi (mon Piper devient l'objet 3D), quand elle est LE sujet du plan (la première) ;
+        # un logo ou une tête cités ensuite ne se paient pas en 3D
+        if v.get("chemin") and os.path.isfile(v["chemin"]) and not _personne(v) and (not v.get("telle") or k == 0) \
+                and not v.get("decor"):
             out.append(i)
     return out[:2]
 
@@ -822,7 +859,8 @@ def consigne_ressources(lib, moteur="hyperframes", taille=(1920, 1080)):
             "FULL-FRAME GUIDED 3D SHOTS ALREADY FILMED (a video AI rendered them from a 3D draft; they fill the whole frame and "
             "lie UNDER your elements). Place each one in the ===VIDEOS=== section with a line \"id start_seconds duration_seconds\" "
             "(no position: full frame). While a shot plays: draw NO opaque full-frame background or scenery (it would hide the "
-            "shot); you may draw labels, arrows or titles over it. Make the cut seamless: just before the shot starts, your drawn "
+            "shot); you may draw labels, arrows or titles over it. NEVER put the shot in a frame, card, window or picture, and never "
+            "shrink it: it is the scene itself. Make the cut seamless: just before the shot starts, your drawn "
             "version of the subject must be at the same place and size as the subject in the shot's first frame (positions "
             "below); a short white flash or a quick zoom at the cut is welcome.\n" +
             "\n".join(f"- {k}: {v.get('en', '')} ({v['duree']:g} s)\n" + _positions_texte(v, L, H) for k, v in plans3d.items()))

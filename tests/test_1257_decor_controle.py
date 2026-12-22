@@ -97,7 +97,7 @@ class DecorControle(unittest.TestCase):
         v = B3.valider(SCENE)
         with mock.patch("app.dialogues_creatif.ApercuCreation.charger", lambda *a, **k: None):
             d = DialogueBrouillon3D(None, {}, {"video": self.v, "scene": v}, "Entrée du restaurant", {"nom": "Kling"})
-            with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.No):
+            with mock.patch("app.dialogues_brouillon3d.choisir_clair", return_value=None):
                 d.decor()
             self.assertIsNone(d.tache)                                      # refusé : rien n'est lancé
             d._noter_avis("utile", [(1, ["x"])])

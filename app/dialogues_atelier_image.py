@@ -5,6 +5,7 @@
 déplaçables (source et point visé) avec pipette, ajout depuis la bibliothèque, « Placer un élément de ma bibliothèque »."""
 import math
 import os
+import re
 import tempfile
 
 from PySide6.QtCore import QPointF, QRectF, Qt
@@ -304,6 +305,7 @@ class Toile(QGraphicsView):
         if o == "pinceau":
             self._peint, self._dernier = True, None
             self._efface = e.button() == Qt.RightButton
+            self.dlg.trait_commence(_("Gomme") if self._efface else _("Pinceau"))
             self._peindre(pos, self._efface)
             return
         if o == "lasso":
@@ -366,6 +368,7 @@ class Toile(QGraphicsView):
             ch, self._lasso = self._lasso, None
             self.trace.setPath(QPainterPath())
             if ch.elementCount() > 2:
+                self.dlg.trait_commence(_("Lasso"))
                 self.fermer_lasso(ch, self._efface)
             return
         if getattr(self, "_outil_actif", None):
@@ -423,6 +426,23 @@ class DialogueAtelierImage(QDialog):
         v.addWidget(aide)
         h = QHBoxLayout()
         gauche = QVBoxLayout()
+        # 1.4.184 (Philippe, 22/12 : « manque la flèche pour annuler les actions et la liste des actions à annuler ») : en haut
+        # à gauche, au-dessus de l'image
+        ha = QHBoxLayout()
+        self.b_annuler = QPushButton(_("↶ Annuler"))
+        self.b_annuler.setToolTip(_("Revenir d'une étape (Ctrl+Z) : un trait de pinceau, un lasso, un effacement…"))
+        self.b_annuler.clicked.connect(self.revenir)
+        ha.addWidget(self.b_annuler)
+        self.b_refaire = QPushButton(_("↷ Rétablir"))
+        self.b_refaire.setToolTip("Ctrl+Y")
+        self.b_refaire.clicked.connect(self.retablir)
+        ha.addWidget(self.b_refaire)
+        self.b_historique = QPushButton(_("Historique ▾"))
+        self.b_historique.setToolTip(_("La liste des actions faites : cliquez-en une pour revenir juste avant"))
+        self.b_historique.clicked.connect(self.menu_historique)
+        ha.addWidget(self.b_historique)
+        ha.addStretch(1)
+        gauche.addLayout(ha)
         hz = QHBoxLayout()
         for lib, bulle, f_ in (("−", _("Dézoomer (Ctrl + molette)"), lambda: self.toile.zoomer(1 / 1.25)),
                                ("+", _("Zoomer (Ctrl + molette)"), lambda: self.toile.zoomer(1.25)),
@@ -477,8 +497,20 @@ class DialogueAtelierImage(QDialog):
         col.addWidget(QLabel(_("Taille du pinceau")))
         col.addWidget(self.taille)
         b_vider = QPushButton(_("Vider la zone choisie"))
-        b_vider.clicked.connect(lambda: self.toile.vider_masque())
+        b_vider.clicked.connect(lambda: (self.trait_commence(_("Zone vidée")), self.toile.vider_masque()))
         col.addWidget(b_vider)
+        # 1.4.184 (Philippe, 22/12 : « quand j'enlève la zone qui garde du fond, après aucune action pour retirer le fond ») :
+        # l'inverse de « Garder seulement la zone » : ce qui est peint s'en va, ou revient de l'image d'origine
+        hz_ = QHBoxLayout()
+        self.b_enlever_zone = QPushButton(_("Enlever la zone peinte"))
+        self.b_enlever_zone.setToolTip(_("Un bout de fond resté autour du sujet : peignez-le, puis cliquez ici"))
+        self.b_enlever_zone.clicked.connect(self.enlever_zone)
+        hz_.addWidget(self.b_enlever_zone)
+        self.b_remettre_zone = QPushButton(_("Remettre la zone peinte"))
+        self.b_remettre_zone.setToolTip(_("Un morceau du sujet parti avec le fond : peignez-le, il revient de l'image d'origine"))
+        self.b_remettre_zone.clicked.connect(self.remettre_zone)
+        hz_.addWidget(self.b_remettre_zone)
+        col.addLayout(hz_)
         self.moteur = QComboBox()
         a_gemini = bool((self.params.get("clef_gemini") or "").strip())
         a_fal = bool((self.params.get("clef_fal") or "").strip())
@@ -969,14 +1001,6 @@ class DialogueAtelierImage(QDialog):
         self.etat.setWordWrap(True)
         v.addWidget(self.etat)
         hb = QHBoxLayout()                      # 1.4.69 : toujours visibles, quel que soit l'onglet
-        self.b_annuler = QPushButton(_("↶ Revenir d'une étape"))
-        self.b_annuler.setToolTip("Ctrl+Z")
-        self.b_annuler.clicked.connect(self.revenir)
-        hb.addWidget(self.b_annuler)
-        self.b_refaire = QPushButton(_("↷ Rétablir"))
-        self.b_refaire.setToolTip("Ctrl+Y")
-        self.b_refaire.clicked.connect(self.retablir)
-        hb.addWidget(self.b_refaire)
         from .avant_apres import MODES
         self.b_miroir = QPushButton(_("⇋ Retourner l'image (miroir)"))       # 1.4.127 : le Piper « pas du bon côté »
         self.b_miroir.setToolTip(_("Toute l'image retournée gauche-droite, objets posés compris ; « Revenir d'une étape » annule"))
@@ -1049,8 +1073,8 @@ class DialogueAtelierImage(QDialog):
     # 1.4.102 (Philippe, 11/12 22h11 : « manque le fait de pouvoir revenir en arrière » après la 3D) : une étape garde l'image
     # ET les objets posés (image, place, taille, angle, inclinaison, objet 3D) ; « Revenir » défait aussi un objet tourné en
     # 3D, redessiné sous un autre angle, ajouté, détaché ou retiré.
-    def _etat(self):
-        return {"img": self.img, "calques": [
+    def _etat(self, nom=None):
+        return {"img": self.img, "nom": nom or self._nom_action(), "masque": self.toile.masque.copy(), "calques": [
             {"img": c.img, "chemin": c.chemin, "pos": (c.pos().x(), c.pos().y()), "k": c.k, "rot": c.rot, "lacet": c.lacet,
              "tangage": c.tangage, "miroir": c.miroir, "glb": getattr(c, "glb", None), "obj3d": getattr(c, "obj3d", None),
              "angles3d": getattr(c, "angles3d", None), "repos": getattr(c, "repos", None),
@@ -1077,8 +1101,46 @@ class DialogueAtelierImage(QDialog):
             c.setZValue(10)
             self.toile.scene_.addItem(c)
             self.calques.append(c)
+        m = e.get("masque")
+        if m is not None and m.size() == self.toile.masque.size():       # 1.4.184 : la zone peinte revient aussi
+            self.toile.masque = m.copy()
+            self.toile._maj_voile()
         self.maj_poignees()
         self._apercu_reglages()
+
+    def _nom_action(self):
+        """Le nom de l'action en cours pour la liste : la tâche qui vient de finir, sinon le bouton cliqué."""
+        nom = getattr(self, "_titre_tache", "")
+        if not nom:
+            b = self.sender()
+            nom = b.text() if isinstance(b, QPushButton) else ""
+        return re.sub(r"\s*(\([^)]*\))?\s*…?\s*$", "", nom).strip() or _("Retouche")
+
+    def menu_historique(self):
+        from PySide6.QtWidgets import QMenu
+        m = QMenu(self)
+        for k in range(len(self.historique) - 1, max(-1, len(self.historique) - 21), -1):
+            m.addAction(f"↶ {k + 1}. {self.historique[k].get('nom') or _('Retouche')}", lambda k=k: self.revenir_a(k))
+        if not self.historique:
+            m.addAction(_("Aucune action à annuler")).setEnabled(False)
+        elif len(self.historique) > 1:
+            m.addSeparator()
+            m.addAction(_("Tout annuler (image d'ouverture)"), lambda: self.revenir_a(0))
+        self._menu_h = m                                  # essais
+        m.popup(self.b_historique.mapToGlobal(self.b_historique.rect().bottomLeft()))
+        return m
+
+    def revenir_a(self, k):
+        """Juste avant l'action k de la liste (« Rétablir » les remet une à une)."""
+        while len(self.historique) > k:
+            self.revenir()
+
+    def trait_commence(self, nom):
+        """Un trait de pinceau, de gomme ou un lasso : une étape, comme les autres."""
+        self.historique.append(self._etat(nom))
+        self.refaire.clear()
+        del self.historique[:-60]
+        self._maj_boutons()
 
     def memoriser(self):
         """Une étape avant de changer les objets posés (l'image ne change pas)."""
@@ -1098,13 +1160,13 @@ class DialogueAtelierImage(QDialog):
 
     def revenir(self):
         if self.historique:
-            self.refaire.append(self._etat())
+            self.refaire.append(self._etat(self.historique[-1].get("nom")))
             self._remettre(self.historique.pop())
         self._maj_boutons()
 
     def retablir(self):
         if self.refaire:
-            self.historique.append(self._etat())
+            self.historique.append(self._etat(self.refaire[-1].get("nom")))
             self._remettre(self.refaire.pop())
         self._maj_boutons()
 
@@ -1133,9 +1195,16 @@ class DialogueAtelierImage(QDialog):
         t = Tache(f, titre)
         self.taches.append(t)
         t.progression.connect(lambda fr, txt: self.etat.setText(txt or titre))
-        t.fini.connect(lambda r, e: self.etat.setText(_("✕ {e}", e=texte_erreur(e))) if e else fin(r))
+        t.fini.connect(lambda r, e: self.etat.setText(_("✕ {e}", e=texte_erreur(e))) if e else self._finir_tache(titre, fin, r))
         t.start()
         return t
+
+    def _finir_tache(self, titre, fin, r):
+        self._titre_tache = titre
+        try:
+            fin(r)
+        finally:
+            self._titre_tache = ""
 
     def _masque(self, obligatoire=True):
         m = self.toile.masque_np()
@@ -3864,6 +3933,36 @@ class DialogueAtelierImage(QDialog):
                                       self.etat.setText(_("Sujet choisi en rouge. Corrigez : pinceau pour ajouter, gomme (ou clic droit) "
                                                           "pour retirer, lasso pour une grande zone ; puis « Affiner le contour » et "
                                                           "« Garder seulement la zone (fond transparent) »."))))
+
+    def enlever_zone(self):
+        import numpy as np
+        m = self._masque()
+        if m is None:
+            return False
+        img = self._image_reglee().copy()
+        img[:, :, 3] = np.minimum(img[:, :, 3], 255 - m)
+        self._changer(img)
+        self.etat.setText(_("Zone enlevée (damier = transparent). Il en reste ? Peignez encore. Trop enlevé ? « ↶ Annuler », ou "
+                            "peignez-le et « Remettre la zone peinte ». Puis « Garder cette image »."))
+        return True
+
+    def remettre_zone(self):
+        import numpy as np
+        m = self._masque()
+        if m is None:
+            return False
+        src = self.img_origine if getattr(self, "img_origine", None) is not None else self.img0
+        img = self._image_reglee().copy()
+        if src.shape[:2] != img.shape[:2]:
+            self.etat.setText(_("L'image a été recadrée ou redimensionnée depuis : « ↶ Annuler » jusqu'avant, puis recommencez."))
+            return False
+        a = (m.astype(np.float32) / 255.0)[:, :, None]
+        neuf = img.astype(np.float32)
+        neuf[:, :, :3] = np.where(img[:, :, 3:4] == 0, src[:, :, :3], img[:, :, :3] * (1 - a) + src[:, :, :3] * a)
+        neuf[:, :, 3] = np.maximum(img[:, :, 3], np.minimum(src[:, :, 3], m))
+        self._changer(np.clip(neuf, 0, 255).astype(np.uint8))
+        self.etat.setText(_("Zone remise depuis l'image d'origine."))
+        return True
 
     def garder_zone_seule(self):
         import numpy as np

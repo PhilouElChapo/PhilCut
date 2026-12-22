@@ -36,6 +36,20 @@ def question_fr(parent, titre, texte, boutons, defaut=None):
     return m.exec()
 
 
+def choisir_clair(parent, titre, texte, choix, defaut=0, annuler=True):
+    """1.4.184 (Philippe, 22/12 : « tes boutons sont oui non, pas très logiques : oui non à quoi ? ») : une question dont chaque
+    bouton dit ce qu'il fait. choix : libellés ; renvoie le numéro du choix, ou None (Annuler, fenêtre fermée)."""
+    from PySide6.QtWidgets import QMessageBox
+    m = QMessageBox(QMessageBox.Question, titre, texte, QMessageBox.NoButton, parent)
+    boutons = [m.addButton(lib, QMessageBox.AcceptRole if k == 0 else QMessageBox.ActionRole) for k, lib in enumerate(choix)]
+    if annuler:
+        m.setEscapeButton(m.addButton(_("Annuler"), QMessageBox.RejectRole))
+    m.setDefaultButton(boutons[defaut])
+    m.exec()
+    clic = m.clickedButton()
+    return next((k for k, b in enumerate(boutons) if b is clic), None)
+
+
 def installer_traduction_qt(app, langue):
     """Textes propres à Qt (Oui, Non, Annuler, Copier, Coller, boîtes de fichiers…) dans la langue de PhilCut."""
     import os, sys

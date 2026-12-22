@@ -100,8 +100,8 @@ class DialogueFond(QDialog):
         v.addWidget(self.etat)
         hb = QHBoxLayout()
         self.b_main = QPushButton(_("Corriger à la main (pinceau, lasso)…"))      # 1.4.135
-        self.b_main.setToolTip(_("Ouvre l'Atelier image avec le sujet trouvé en rouge : corrigez au pinceau, à la gomme ou au lasso, "
-                                 "« Affiner le contour », puis « Garder seulement la zone » et « Garder cette image »"))
+        self.b_main.setToolTip(_("Ouvre l'Atelier image sur l'image sans son fond : peignez ce qui en reste pour l'enlever, ou ce qui "
+                                 "manque pour le remettre, puis « Garder cette image »"))
         self.b_main.setEnabled(False)
         self.b_main.clicked.connect(self.corriger_a_la_main)
         hb.addWidget(self.b_main)
@@ -195,16 +195,23 @@ class DialogueFond(QDialog):
 
     def corriger_a_la_main(self, ouvrir=None):
         """1.4.135 (Philippe, 14/12 22h39 : « générer l'automatique et améliorer, puis coller au contour ») : l'Atelier image
-        s'ouvre sur l'image d'origine avec le sujet trouvé en rouge, prêt à corriger ; ce qu'il garde devient le résultat."""
+        s'ouvre sur l'image sans son fond, prête à corriger ; ce qu'il garde devient le résultat."""
         import numpy as np
         from .dialogues_atelier_image import DialogueAtelierImage, Hote
         h = Hote()
         h.titre = os.path.basename(self.chemin)
         gardes = []
         h.garder = gardes.append
-        masque = np.where(self._alpha > 127, 255, 0).astype(np.uint8)
         params = getattr(self.parent(), "params", None) or {}
-        d = DialogueAtelierImage(self, self.chemin, h, params, onglet=_("Sélection"), masque=masque)
+        # 1.4.184 : l'atelier s'ouvre sur l'image DEJA détourée : on peint ce qui reste du fond, « Enlever la zone peinte »
+        import tempfile
+        from . import atelier_image as AI
+        decoupe = np.dstack([self.image[:, :, :3], self._alpha])
+        d = DialogueAtelierImage(self, AI.ecrire(decoupe, os.path.join(tempfile.mkdtemp(prefix="fond-"), "sans_fond.png")), h,
+                                 params, onglet=_("Sélection"))
+        d.img_origine = self.image
+        d.etat.setText(_("Le fond trouvé est déjà parti (damier). Il en reste ? Peignez-le, puis « Enlever la zone peinte ». Il manque "
+                         "un morceau ? Peignez-le, puis « Remettre la zone peinte ». Ensuite « Garder cette image »."))
         (ouvrir or (lambda dl: dl.exec()))(d)
         if gardes:
             self.resultat = gardes[0]

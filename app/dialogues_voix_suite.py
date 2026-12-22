@@ -59,7 +59,7 @@ class DialogueVoixSuite(QDialog):
         self.b_garder.setToolTip(_("Range l'extrait dans « Ma bibliothèque de créations » (genre Voix) : la prochaine fois, choisissez "
                                    "simplement la voix dans la liste. Un deuxième extrait du même nom avec une variante "
                                    "(« calme », « enjouée ») fait une sous-famille."))
-        self.b_garder.clicked.connect(self.garder_voix)
+        self.b_garder.clicked.connect(lambda: self.garder_voix())      # 1.4.184 : le clic passait « faux » comme nom
         hg.addWidget(self.b_garder)
         v.addLayout(hg)
         self.source = QLabel("")

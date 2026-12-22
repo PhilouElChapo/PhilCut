@@ -83,11 +83,8 @@ class Fond(unittest.TestCase):
         vu = {}
 
         def ouvrir(at):
-            m = at.toile.masque_np()
-            vu["masque"] = (int(m[100, 150]), int(m[10, 10]))
+            vu["masque"] = (int(at.img[100, 150, 3]), int(at.img[10, 10, 3]))      # 1.4.184 : ouvert sur l'image déjà détourée
             vu["onglet"] = at.onglets.tabText(at.onglets.currentIndex())
-            at.x_recadrer_sujet.setChecked(False)
-            at.garder_zone_seule()
             with mock.patch("app.creations.dossier", lambda: d):
                 at.garder()
         dl.corriger_a_la_main(ouvrir)

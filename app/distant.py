@@ -307,7 +307,8 @@ class _Http(Emplacement):
         except (urllib.error.URLError, OSError) as e:
             raison = getattr(e, "reason", e)
             self.log(f"✕ {type(raison).__name__ if not isinstance(raison, str) else 'Erreur'} : {raison}")
-            if isinstance(raison, ssl.SSLError) or "CERTIFICATE" in str(raison).upper():
+            if (isinstance(raison, ssl.SSLError) and "EOF" not in str(raison) and "timed out" not in str(raison)) \
+                    or "CERTIFICATE" in str(raison).upper():      # 1.4.184 : une coupure (EOF) n'est pas un certificat refusé
                 raise ErreurDistant(_("Certificat du serveur refusé : {raison}. Cochez « Accepter un certificat non vérifié » "
                                       "si votre NAS utilise un certificat auto-signé.", raison=raison))
             raise ErreurDistant(_("Serveur injoignable : {raison}", raison=raison))
@@ -750,12 +751,20 @@ class _DriveOAuth(_Http):
                 with self._ouvrir(r) as f:
                     contenu = f.read()
                 break
-            except ErreurDistant:
+            except (ErreurDistant, OSError) as err:
                 if self.dernier_code == 401 and essai == 0:
                     self.jeton = None          # jeton expire : on en redemande un
                     _JETONS.pop(self.c["id"], None)
                     continue
-                raise
+                # 1.4.184 (journal de Philippe : des dizaines de « read operation timed out », chaque fois toute la
+                # synchronisation arrêtée) : une lecture coupée par le réseau est refaite une fois
+                if methode == "GET" and self.dernier_code is None and essai == 0:
+                    import time
+                    time.sleep(1.0)
+                    continue
+                if isinstance(err, ErreurDistant):
+                    raise
+                raise ErreurDistant(_("Serveur injoignable : {raison}", raison=err))
         if brut:
             return contenu
         return json.loads(contenu or b"{}")

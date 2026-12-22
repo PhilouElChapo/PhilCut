@@ -100,7 +100,7 @@ class BrouillonRelecture(unittest.TestCase):
             self.assertEqual(d._choix["laura"].currentData(), "oeuf")
             self.assertEqual(d._choix["chauffeur"].currentData(), "mannequin")
             self.assertIn("$", d.b_relire.text())
-            with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.No):
+            with mock.patch("app.dialogues_brouillon3d.choisir_clair", return_value=None):
                 d.relire()                                        # refusé : rien n'est lancé, rien n'est payé
             self.assertIsNone(d.tache)
             d._relu(({"video": self.v, "scene": B3.changer_modelisation(v, "laura", "mannequin")}, [(1, ["Laura flotte."]), (2, [])]), None)

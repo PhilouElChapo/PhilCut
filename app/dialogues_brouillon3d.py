@@ -6,11 +6,12 @@ import time
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                                QPlainTextEdit, QProgressBar, QPushButton, QVBoxLayout)
 
 from . import decor_reel as DR
 from .langue import _
+from .widgets import choisir_clair
 from .taches import Tache, texte_erreur
 
 
@@ -187,9 +188,10 @@ class DialogueBrouillon3D(QDialog):
             return
         from . import brouillon3d as B3
         prix = f"{B3.cout_relecture(self.params):.2f}".replace(".", ",")
-        if QMessageBox.question(self, _("Faire relire le brouillon par l'IA"),
+        if choisir_clair(self, _("Faire relire le brouillon par l'IA"),
                                 _("L'IA va regarder le brouillon et le corriger, 3 tours au plus : environ {p} $ en tout, moins "
-                                  "si elle s'arrête avant. Blender refait le brouillon gratuitement. Lancer ?", p=prix)) != QMessageBox.Yes:
+                                  "si elle s'arrête avant. Blender refait le brouillon gratuitement.", p=prix),
+                                [_("Lancer (environ {p} $)", p=prix)]) != 0:
             return
         params, brouillon, description = self.params, self.brouillon, self.description()
         self._n += 1
@@ -270,10 +272,10 @@ class DialogueBrouillon3D(QDialog):
         prix = f"{DR.PRIX.get(resolution, 0.04):.2f}".replace(".", ",")
         ok = getattr(self, "_test_oui", None)
         if ok is None:
-            ok = QMessageBox.question(self, _("Décor réel"), _(
+            ok = choisir_clair(self, _("Décor réel"), _(
                 "Blender rend d'abord le brouillon sans personnes (gratuit), puis Nano Banana 3 en fait un vrai décor "
-                "(environ {p} $, votre compte fal.ai), puis l'IA le contrôle (environ 0,01 $). Seule l'image grise part. "
-                "Lancer ?", p=prix)) == QMessageBox.Yes
+                "(environ {p} $, votre compte fal.ai), puis l'IA le contrôle (environ 0,01 $). Seule l'image grise part.",
+                p=prix), [_("Lancer (environ {p} $)", p=prix)]) == 0
         if not ok:
             return
         params, scene, description = self.params, self.brouillon["scene"], self.description()

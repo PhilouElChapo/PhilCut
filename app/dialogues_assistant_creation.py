@@ -2012,11 +2012,11 @@ class DialogueAssistant(QDialog):
         lectures = len(seq["plans"]) if relire and self._cloud() else 0
 
         def travail(t):
-            f = B.fabriquer(seq, mode, self.params, lambda x: t.avancer(x * (0.85 if relire else 1.0), _("brouillon")), t.arret_demande)
+            f = B.fabriquer(seq, mode, self.params, lambda x, *_a: t.avancer(x * (0.85 if relire else 1.0), _("brouillon")), t.arret_demande)
             if relire:
                 t.avancer(0.86, _("L'IA relit le brouillon…"))
                 seq["brouillon"]["defauts"] = B.relire(seq, mode, self.params, niveau,
-                                                       lambda x: t.avancer(0.86 + 0.14 * x, _("L'IA relit le brouillon…")))
+                                                       lambda x, *_a: t.avancer(0.86 + 0.14 * x, _("L'IA relit le brouillon…")))
             return f, seq.get("brouillon")
 
         def fin(r, e):
@@ -4941,7 +4941,7 @@ class DialogueAssistant(QDialog):
                 if depart:
                     pl["image"] = depart                 # tout moteur part de l'image validée
             nom = _("plans {a} à {b}", a=i + 1, b=groupe[-1] + 1) if len(groupe) > 1 else _("plan {i}", i=i + 1)
-            fichiers = Q.fabriquer_groupe(seq, groupe, self.params, moteur_video, lambda x: t.avancer(0.85 * x, nom), t.arret_demande)
+            fichiers = Q.fabriquer_groupe(seq, groupe, self.params, moteur_video, lambda x, *_a: t.avancer(0.85 * x, nom), t.arret_demande)
             out = []
             for k, (j, f) in enumerate(zip(groupe, fichiers)):
                 seq["plans"][j]["fichier"] = f

@@ -349,6 +349,14 @@ def sections(texte):
     return out
 
 
+def _sans_espaces_de_noms(code):
+    """1.4.184 (Philippe, 22/12 : « une erreur, obligé de corriger par l'IA ») : « http://www.w3.org/2000/svg » est le NOM d'un
+    format (SVG, XHTML), rien n'est chargé ; les commentaires non plus. Seules les vraies adresses restent une faute."""
+    code = re.sub(r"/\*.*?\*/|<!--.*?-->", "", code or "", flags=re.S)
+    code = re.sub(r"(?m)^\s*//.*$", "", code)
+    return re.sub(r"https?://www\.w3\.org/[\w/.#-]*", "", code)
+
+
 def verifier_code(js, html=""):
     """Les fautes qui casseraient le rendu image par image : refusées avant de payer un rendu (renvoie la liste)."""
     fautes = []
@@ -359,7 +367,10 @@ def verifier_code(js, html=""):
               (r"https?://", _("adresse internet (rien ne doit être chargé)")),
               (r"gsap\.(to|from|fromTo)\s*\(", _("animation hors de tl")))
     for motif, quoi in regles:
-        if re.search(motif, js or "") or (motif == r"https?://" and re.search(motif, html or "")):
+        if motif == r"https?://":
+            if re.search(motif, _sans_espaces_de_noms(js)) or re.search(motif, _sans_espaces_de_noms(html)):
+                fautes.append(quoi)
+        elif re.search(motif, js or ""):
             fautes.append(quoi)
     return fautes
 
@@ -405,7 +416,7 @@ def verifier_tsx(tsx):
               (r"\bfetch\s*\(|\brequire\s*\(|\bimport\s*\(", _("chargement de code ou de données")),
               (r"@keyframes|transition\s*:", _("animation CSS (non suivie par le rendu image par image)")))
     for motif, quoi in regles:
-        if re.search(motif, tsx or ""):
+        if re.search(motif, _sans_espaces_de_noms(tsx) if motif == r"https?://" else tsx or ""):
             fautes.append(quoi)
     for m in re.finditer(r"""^\s*import\b[^;]*?from\s*["']([^"']+)["']""", tsx or "", flags=re.M | re.S):
         if m.group(1) not in IMPORTS_PERMIS:

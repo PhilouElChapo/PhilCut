@@ -946,6 +946,8 @@ class Fenetre(QMainWindow):
         sortie = d.chemin.text().strip()
         if not sortie:
             return
+        if not os.path.splitext(sortie)[1]:                 # 1.4.184 (journal du 22/12 : « Hyperframes » sans .mp4, export refusé)
+            sortie += ".mp4"
         os.makedirs(os.path.dirname(sortie) or ".", exist_ok=True)
         self.params["dernier_dossier_export"] = os.path.dirname(sortie)
         self.params["export_destination"] = d.dest.currentData()

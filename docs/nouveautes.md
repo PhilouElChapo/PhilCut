@@ -4,7 +4,17 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.183 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.184 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.184 (Motion design : votre avion, votre decor, fenetre plus lisible ; Atelier image : annuler et gomme du fond)
+- Plan 3D guide : le sujet est votre image (votre Piper), plus un autre avion invente par l'IA. Le plan reprend le decor de l'animation et n'est plus pose dans un cadre. Un ancien plan filme d'apres une autre image n'est plus propose en reprise.
+- Plan 3D guide : « Grok » ne recoit aucune image et repeint les formes du brouillon. PhilCut le dit avant de payer et propose autre chose ; les raccords payants ne sont plus proposes avec lui.
+- Fond retire ou image retouchee apres la construction : l'image est remplacee dans l'animation et l'apercu refait, gratuitement. Avant de construire, PhilCut signale les images qui ont encore leur fond.
+- « Nouvelle animation » vide tout : etapes, images, apercu, duree. Les questions ont des boutons clairs (« Reprendre ceux-la (gratuit) », « Tout refaire (payant) »).
+- Fenetre Motion design : boutons, progression et messages toujours visibles en bas ; apercu en haut, etapes et explication en onglets dessous.
+- Fausse erreur « adresse internet » (nom du format SVG) supprimee : plus de correction payante pour rien.
+- Atelier image : « Annuler », « Retablir » et « Historique » au-dessus de l'image, traits de pinceau et lasso compris ; « Enlever la zone peinte » et « Remettre la zone peinte ». « Corriger a la main » s'ouvre sur l'image deja sans fond.
+- Export : « .mp4 » ajoute si le nom n'a pas d'extension. Une coupure du reseau n'est plus annoncee comme un certificat refuse, et une lecture coupee est retentee.
 
 ### 1.4.183 (synchronisation : la meme fiche ne revient plus)
 - Une fiche de la bibliotheque de creations changee sur deux postes est reunie d'office, sans fenetre : rien n'est perdu, la version la plus recente gagne pour un meme champ.
