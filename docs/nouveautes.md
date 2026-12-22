@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.178 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.179 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.179 (decor ou objet, fenetre du fond, conseils dans l'aide)
+- Mes images : deux choix a l'ajout, « Objet, logo, personnage a animer » (le fond peut etre retire) ou « Decor ou image entiere » (fond garde, jamais retire). L'IA est prevenue qu'un decor reste entier, derriere tout, sans rotation ni eclatement.
+- Le retrait du fond ouvre la fenetre du module image (avant / apres, methode, tolerance) au lieu d'un coup muet ; avec le reglage « Image avec un fond » sur « Toujours », il reste automatique. Les modes ameliore et IA, et la retouche d'un decor (fils electriques), viendront avec PhilPic ; en attendant : clic droit sur un plan › « Retoucher l'image… ».
+- L'aide (pas a pas piloté et question libre) connait maintenant : HyperFrames pour titre lumineux, confettis et 3D ; « Plaquer » decoche ; « Inserer » pour une animation pleine image ; le choix objet / decor.
 
 ### 1.4.178 (reprise de la 1.4.177)
 - Le reglage « Image avec un fond » est aussi dans les Preferences (animations libres). Les installateurs de la 1.4.177 n'ont pas ete fabriques (un controle interne exigeait ce reglage dans les Preferences) : tout son contenu est ici.

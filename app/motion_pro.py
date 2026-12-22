@@ -333,7 +333,7 @@ def mes_images_valides(liste):
         while i in vus:
             i += "_2"
         vus.add(i)
-        out.append({"id": i, "chemin": ch, "role": m["role"]})
+        out.append({"id": i, "chemin": ch, "role": m["role"], **({"decor": True} if m.get("decor") else {})})
     return out[:8]
 
 
@@ -342,7 +342,10 @@ def _texte_mes_images(mes):
         return ""
     lignes = []
     for m in mes:
-        if m["role"] == "telle":
+        if m["role"] == "telle" and m.get("decor"):          # 1.4.179 : image gardée entière, posée comme décor
+            lignes.append(f"- {m['id']}: the user's OWN image used as the BACKDROP (set), kept whole with its background, never redrawn: "
+                          "list it in \"images\" with this id, show it full-frame behind everything, and never rotate or explode it")
+        elif m["role"] == "telle":
             lignes.append(f"- {m['id']}: the user's OWN image (logo, badge, photo), used EXACTLY as it is: list it in \"images\" with "
                           "this id and say what it shows; it is never redrawn")
         else:

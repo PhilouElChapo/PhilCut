@@ -1447,7 +1447,8 @@ class DialogueMotionLibre(QDialog):
     def _role_demande(self, nom, actuel="telle", avec_style=False):
         from PySide6.QtWidgets import QInputDialog
         from . import motion_pro as MP
-        choix = [("telle", _("Telle quelle (logo, écusson, photo) : gratuit")),
+        choix = [("telle", _("Objet, logo, personnage à animer (le fond peut être retiré) : gratuit")),
+                 ("decor", _("Décor ou image entière (on garde le fond, rien n'est retiré) : gratuit")),
                  ("modele", _("Modèle à redessiner au style de l'animation : environ {p} $", p=_prix(MP.PRIX_IMAGE)))]
         if avec_style:                                       # 1.4.95 : une partie de la photo, dans un style choisi
             choix.append(("style", _("Une partie de l'image, redessinée dans un style (cartoon, manga…) : environ {p} $",
@@ -1470,6 +1471,9 @@ class DialogueMotionLibre(QDialog):
         role = self._role_demande(nom, avec_style=True)
         if role is None:
             return None
+        decor = role == "decor"                              # 1.4.179 : décor gardé entier ; le retrait par le module image viendra
+        if decor:
+            role = "telle"
         if role == "style":                                  # la partie choisie, redessinée : posée ensuite telle quelle
             from .dialogues_zone_style import DialogueZoneStyle
             d = DialogueZoneStyle(self, self.params, chemin)
@@ -1479,9 +1483,9 @@ class DialogueMotionLibre(QDialog):
                 return None
             chemin, role = d.resultat, "telle"
             nom = MP.nom_image(nom + "_" + (d.style.currentData() or "style"))
-        if role == "telle":
+        if role == "telle" and not decor:
             chemin = self._proposer_sans_fond(chemin, nom)
-        self._mes_images.append({"id": nom, "chemin": chemin, "role": role})
+        self._mes_images.append({"id": nom, "chemin": chemin, "role": role, **({"decor": True} if decor else {})})
         self._mes_images = MP.mes_images_valides(self._mes_images)
         self._montrer_mes_images()
         self.etat.setText(_("✓ « {n} » : écrivez son nom dans la description pour dire où elle sert (sinon l'IA choisit).", n=nom))
@@ -1501,6 +1505,7 @@ class DialogueMotionLibre(QDialog):
         if F.a_deja_transparence(img):
             return chemin
         oui = getattr(self, "_test_fond", None)
+        interactif = oui is None and self.params.get("motion_fond_images") not in ("oui", "non")
         if oui is None and self.params.get("motion_fond_images") in ("oui", "non"):
             oui = self.params["motion_fond_images"] == "oui"
         if oui is None:
@@ -1511,6 +1516,13 @@ class DialogueMotionLibre(QDialog):
                   "n'est pas touché. Pour une image de fond ou un décor, gardez-la entière.\n\nRetirer le fond ?", n=nom),
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) == QMessageBox.Yes
         if not oui:
+            return chemin
+        if interactif:                       # 1.4.179 : la fenêtre du module image (avant / après, méthode, tolérance) plutôt qu'un coup muet
+            from .dialogues_fond import retirer_fond as fenetre_fond
+            sortie = fenetre_fond(self, chemin)
+            if sortie:
+                self.etat.setText(_("✓ Fond retiré de « {n} » (copie : {c}).", n=nom, c=os.path.basename(sortie)))
+                return sortie
             return chemin
         try:
             neuf, _methode = F.retirer_fond(img, "auto")
@@ -1540,9 +1552,12 @@ class DialogueMotionLibre(QDialog):
         if not 0 <= i < len(self._mes_images):
             return
         m = self._mes_images[i]
-        role = self._role_demande(m["id"], m["role"])
+        role = self._role_demande(m["id"], "decor" if m.get("decor") else m["role"])
         if role:
-            m["role"] = role
+            m["decor"] = role == "decor"
+            m["role"] = "telle" if role == "decor" else role
+            if not m["decor"]:
+                m.pop("decor")
             self._montrer_mes_images()
             self.liste_images.setCurrentRow(i)
 

@@ -716,6 +716,13 @@ def _guides_integres():
              {"texte": _("« Ecrite pour » : HyperFrames (libre, aussi rendu chez HeyGen) ou Remotion (gratuit pour un particulier, "
                          "3 personnes au plus ou une association : cochez la case de licence). Le choix d'office se règle dans "
                          "Préférences › Assistant et IA ; changer en cours fait réécrire l'animation par « Changer ».")},
+             {"texte": _("Mes images : « Ajouter mon image ». Objet, logo ou personnage à animer : PhilCut propose de retirer le fond "
+                         "(gratuit, sur ce poste, l'original reste intact) ; sinon l'image bouge avec son rectangle. Décor ou image "
+                         "entière : choisissez « Décor », le fond est gardé. Le réglage « Image avec un fond » (sous la liste) "
+                         "évite la question. Retoucher un décor (fils électriques…) : clic droit sur un plan › « Retoucher l'image… ».")},
+             {"texte": _("Pour un titre qui s'illumine, des confettis, de la 3D : choisissez HyperFrames. Remotion n'utilise pas les "
+                         "blocs éprouvés, les effets pixel ni la 3D. Avec un avion qui éclate, laissez « Plaquer les dessins sur le "
+                         "brouillon 3D » décoché, sinon le modèle vidéo recopie la forme du brouillon.")},
              {"texte": _("« Construire l'animation » : le prix est demandé ; PhilCut vérifie la composition puis montre un aperçu "
                          "léger, gratuit, rendu sur ce poste (le moteur choisi, installé une fois). Le plan de l'IA s'affiche, "
                          "une ligne par étape avec ses secondes : chaque étape de votre texte doit y être.")},
@@ -726,7 +733,8 @@ def _guides_integres():
              {"texte": _("Ecrivez ce qu'il faut changer, « Changer » ; « Version d'avant » revient en arrière. Si PhilCut trouve "
                          "une erreur, « Faire corriger ces erreurs par l'IA ».")},
              {"texte": _("« Fabriquer en qualité et poser… » : sur ce poste (gratuit) ou chez HeyGen ; puis au-dessus du film ou à "
-                         "la ligne rouge.")},
+                         "la ligne rouge. Une animation qui remplit tout l'écran : « Insérer à la ligne rouge » (lecture directe, son "
+                         "gardé) ; « Poser au-dessus » sert aux animations transparentes.")},
              {"texte": _("« Réduire » ou « Fermer » rangent la fenêtre sans rien perdre : la barre du bas ou le même menu la "
                          "rouvrent telle quelle ; « Nouvelle animation » repart de zéro.")},
          ]},

@@ -161,6 +161,35 @@ class SansFond(unittest.TestCase):
         dl.close(); f.close()
 
 
+class Decor(unittest.TestCase):
+    def test_decor_garde_entier_et_dit_a_l_ia(self):
+        import tempfile, cv2, numpy as np
+        from app.fenetre import Fenetre
+        from app.dialogues_motion_libre import DialogueMotionLibre
+        from app import motion_pro as MP
+        d = tempfile.mkdtemp()
+        img = np.full((200, 300, 3), (200, 230, 180), np.uint8)
+        cv2.circle(img, (150, 100), 50, (0, 0, 220), -1)
+        ch = os.path.join(d, "tarmac.jpg")
+        cv2.imwrite(ch, img)
+        f = Fenetre(); f.bienvenue = lambda *a, **k: None
+        dl = DialogueMotionLibre(f.nouveau_projet("16:9"))
+        dl._test_role = "decor"
+        dl._test_fond = True                                   # même si on acceptait de retirer le fond : un décor reste entier
+        m = dl.ajouter_mon_image(ch)
+        self.assertEqual((m["role"], m["chemin"], m.get("decor")), ("telle", ch, True))
+        t = MP._texte_mes_images(dl._mes_images)
+        self.assertIn("BACKDROP", t)
+        dl._test_role = "telle"
+        m2 = dl.ajouter_mon_image(ch)                          # objet à animer : fond retiré, pas de mention décor
+        self.assertNotEqual(m2["chemin"], ch)
+        self.assertNotIn("decor", m2)
+        t2 = MP._texte_mes_images([m2])
+        self.assertNotIn("BACKDROP", t2)
+        self.assertIn("EXACTLY as it is", t2)                  # consigne des objets inchangée
+        dl.close(); f.close()
+
+
 class Avertissements(unittest.TestCase):
     def test_remotion_et_plaquer_sont_signales_avant_de_payer(self):
         from app.fenetre import Fenetre
