@@ -310,6 +310,28 @@ class G12Securite(unittest.TestCase):
 
 
 class G13FenetresDeProgression(unittest.TestCase):
+    def test_clic_sans_valeur_parasite(self):
+        """G15 (23/12/2026, « le bouton Choisir ne donne rien ») : un clic envoie « False » au premier paramètre de la méthode branchée ;
+        une méthode à paramètre facultatif se branche donc par « lambda: self.methode() »."""
+        import ast
+        import glob
+        fautes = []
+        for p in sorted(glob.glob(os.path.join(RACINE, "app", "*.py"))):
+            with open(p, encoding="utf-8") as f:
+                arbre = ast.parse(f.read())
+            for c in [x for x in ast.walk(arbre) if isinstance(x, ast.ClassDef)]:
+                meth = {f.name: f for f in c.body if isinstance(f, ast.FunctionDef)}
+                for x in ast.walk(c):
+                    if not (isinstance(x, ast.Call) and isinstance(x.func, ast.Attribute) and x.func.attr == "connect" and x.args
+                            and isinstance(x.func.value, ast.Attribute) and x.func.value.attr in ("clicked", "triggered")):
+                        continue
+                    a = x.args[0]
+                    if isinstance(a, ast.Attribute) and isinstance(a.value, ast.Name) and a.value.id == "self" and a.attr in meth:
+                        args = meth[a.attr].args
+                        if len(args.args) > 1 and len(args.defaults) == len(args.args) - 1:
+                            fautes.append(f"{os.path.basename(p)}:{x.lineno} {a.attr}")
+        self.assertEqual(fautes, [], "G15 : écrire « lambda: self.methode() » : " + ", ".join(fautes))
+
     def test_pas_de_bouton_reduire_windows(self):
         from PySide6.QtCore import Qt
         from PySide6.QtWidgets import QWidget

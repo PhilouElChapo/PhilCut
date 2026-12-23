@@ -156,7 +156,7 @@ class DialogueClipGroupe(QDialog):
         h.addWidget(QLabel(_("Groupe entier :")))
         b = QPushButton(_("Prendre un groupe de ma bibliothèque…"))
         b.setToolTip(_("Les mêmes musiciens, avec leurs visages, que dans vos autres clips"))
-        b.clicked.connect(self._groupe_biblio)
+        b.clicked.connect(lambda: self._groupe_biblio())
         h.addWidget(b)
         # 1.3.12 (Philippe, 27/11 : « pourquoi Voix du chant ? ») : la chanson du clip est déjà chantée ; cette voix ne sert
         # qu'à la Fabrique musique, pour les prochains morceaux du groupe gardé. Le bouton le dit (fonction gardée).
@@ -331,7 +331,7 @@ class DialogueClipGroupe(QDialog):
         self.b_exporter = QPushButton(_("Enregistrer le clip avec la chanson…"))     # 1.3.11 (Philippe, 27/11)
         self.b_exporter.setToolTip(_("Un fichier vidéo à part (MP4) : les plans à leur place, avec la chanson ; rien n'est posé "
                                      "dans le film"))
-        self.b_exporter.clicked.connect(self.exporter)
+        self.b_exporter.clicked.connect(lambda: self.exporter())
         hb.addWidget(self.b_exporter)
         hb.addStretch(1)
         b = QPushButton(_("Fermer"))

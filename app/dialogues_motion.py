@@ -1,7 +1,7 @@
 """Fenêtres des animations (0.9.99) : « Ma charte » (couleurs, polices, logo, allure ; tirée d'un logo, d'une image ou d'un
 site) et « Animation » (chiffres, barres, courbe, titre animé : décrire, coller ses données, voir trois propositions, régler
 au curseur, choisir le moteur conseillé, fabriquer, regarder, poser)."""
-import copy, os, webbrowser
+import copy, os, time, webbrowser
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor, QPixmap
@@ -1200,14 +1200,20 @@ class ResultatAnimation(QDialog):
         # mêlée dans le fichier gardé (médias, bibliothèque), avec les bruitages, fondu à la fin
         from PySide6.QtWidgets import QCheckBox, QLabel
         hm = QHBoxLayout()
-        self.avec_musique = QCheckBox(_("Avec une musique de fond dans le fichier gardé :"))
+        self.avec_musique = QCheckBox(_("Avec une musique de fond :"))
         self.l_musique = QLabel(_("(aucune)"))
         self.musique = None
         bm = QPushButton(_("Choisir…"))
-        bm.clicked.connect(self.choisir_musique)
+        bm.clicked.connect(lambda: self.choisir_musique())
         hm.addWidget(self.avec_musique)
         hm.addWidget(self.l_musique, 1)
         hm.addWidget(bm)
+        # 1.4.190 (Philippe, 23/12 : « je ne peux pas écouter pour savoir ») : l'animation et sa musique, ensemble, dans l'aperçu
+        self.b_ecouter = QPushButton(_("▶ Ecouter avec l'animation"))
+        self.b_ecouter.setEnabled(False)
+        self.b_ecouter.clicked.connect(lambda: self.ecouter())
+        hm.addWidget(self.b_ecouter)
+        self.avec_musique.toggled.connect(lambda _on: self._maj_ecoute())
         v.addLayout(hm)
         # 1.4.115 (Philippe, 13/12 10h07 : « la générer en fonction de ce que tu as vu pour faire quelque chose de raccord … jouée
         # à la manière d'AC/DC par exemple ») : créée sur ce poste d'après l'animation (ambiance, durée, tempo calé sur les plans)
@@ -1215,7 +1221,7 @@ class ResultatAnimation(QDialog):
         self.b_sur_mesure = QPushButton(_("✨ Créer la musique sur mesure d'après l'animation…"))
         self.b_sur_mesure.setToolTip(_("Ambiance d'après ce que montre l'animation, à sa durée, tempo calé sur les changements de "
                                        "plan ; un style au choix (« à la manière de … ») ; IA musique de ce poste, gratuit"))
-        self.b_sur_mesure.clicked.connect(self.musique_sur_mesure)
+        self.b_sur_mesure.clicked.connect(lambda: self.musique_sur_mesure())
         self.l_sur_mesure = QLabel("")
         self.l_sur_mesure.setWordWrap(True)
         hm2.addWidget(self.b_sur_mesure)
@@ -1229,13 +1235,13 @@ class ResultatAnimation(QDialog):
         b2 = QPushButton(_("Insérer à la ligne rouge"))
         b2.setToolTip(_("Le film est décalé d'autant (Ctrl+Z revient). Conseillé pour une animation pleine image : lecture directe, "
                         "son gardé."))
-        b2.clicked.connect(self.inserer)
+        b2.clicked.connect(lambda: self.inserer())
         b3 = QPushButton(_("Garder dans les médias"))
-        b3.clicked.connect(self.garder)
+        b3.clicked.connect(lambda: self.garder())
         b4 = QPushButton(_("☆ Garder dans ma bibliothèque"))           # 1.4.110 : pour la reprendre dans d'autres projets
         b4.setToolTip(_("Dans les médias de ce projet et dans votre bibliothèque (« Animation / plan fini »), avec ses bruitages "
                         "et sa recette : Médias › clic droit › « Depuis ma bibliothèque… » dans un autre projet"))
-        b4.clicked.connect(self.garder_biblio)
+        b4.clicked.connect(lambda: self.garder_biblio())
         for b in (b1, b2, b3, b4):
             h.addWidget(b)
         h.addStretch(1)
@@ -1244,6 +1250,27 @@ class ResultatAnimation(QDialog):
         h.addWidget(b)
         v.addLayout(h)
         self.resize(760, 440)
+
+    def _maj_ecoute(self):
+        self.b_ecouter.setEnabled(bool(self.musique and self.avec_musique.isChecked()))
+
+    def ecouter(self):
+        """Le film avec ses bruitages et la musique choisie, joué tout de suite dans l'aperçu."""
+        self.apercu.arreter()
+        ch = self.chemin_avec_sons()
+        self.apercu.charger(ch, video=True)
+        if getattr(self.apercu, "lecteur", None) is not None:
+            self.apercu.basculer()
+        return ch
+
+    def _a_poser(self):
+        """1.4.190 (Philippe, 23/12 : « j'ai pas eu le son généré ») : ce qui part sur la timeline emporte la musique choisie, et alors les bruitages."""
+        if not (self.musique and self.avec_musique.isChecked()):
+            return self.chemin                                 # sans musique, chaque bruitage reste à part, sur sa piste
+        ch = self.chemin_avec_sons()
+        if ch != self.chemin:
+            self.anim["sons_dans_fichier"] = True              # les bruitages y sont : ils ne sont pas posés une seconde fois
+        return ch
 
     def _poser_bruitages(self, t0):
         """1.1.6 : les bruitages du plan de l'animation libre, posés sur des pistes de son libres (plans ordinaires)."""
@@ -1275,7 +1302,7 @@ class ResultatAnimation(QDialog):
         # d'une seconde) : une animation pleine image (non transparente) qui ne recouvre aucun film va sur la piste Vidéo 1, comme un plan
         if not self.anim.get("transparent") and base_libre(self.ed.projet, t0, float(self.anim.get("duree") or 0) or 3.0):
             return self.inserer(t0)
-        self.ed.poser_au_dessus(self.chemin, t0, M.GENRES.get(self.anim.get("genre"), {}).get("nom", ""),
+        self.ed.poser_au_dessus(self._a_poser(), t0, M.GENRES.get(self.anim.get("genre"), {}).get("nom", ""),
                                 float(self.anim.get("duree") or 0) or None, avec_son=True)
         self._poser_bruitages(t0)
         self.accept()
@@ -1286,7 +1313,7 @@ class ResultatAnimation(QDialog):
         p = self.ed.projet
         p.marquer()
         t0 = self.ed.timeline.position if t0 is None else t0
-        prolonger.inserer(p, self.chemin, t0, "video", M.GENRES.get(self.anim.get("genre"), {}).get("nom", ""))
+        prolonger.inserer(p, self._a_poser(), t0, "video", M.GENRES.get(self.anim.get("genre"), {}).get("nom", ""))
         self.ed.biblio.remplir(p)
         self.ed.rafraichir()
         self.ed.encart.message(_("Animation insérée ; la suite est décalée (Ctrl+Z pour revenir)."), 6000)
@@ -1302,6 +1329,7 @@ class ResultatAnimation(QDialog):
             self.musique = ch
             self.l_musique.setText(os.path.basename(ch))
             self.avec_musique.setChecked(True)
+            self._maj_ecoute()
         return ch
 
     def musique_sur_mesure(self, style=None):
@@ -1329,7 +1357,7 @@ class ResultatAnimation(QDialog):
                     self.l_sur_mesure.setText("✕ " + texte_erreur(err)[:200] if err else _("Pas de musique produite."))
                     return
                 self.choisir_musique(r["chemin"])
-                self.l_sur_mesure.setText(_("✓ Créée : {d} s, {b} bpm calé sur {n} changement(s) de plan. Ecoutez-la, ou recommencez.",
+                self.l_sur_mesure.setText(_("✓ Créée : {d} s, {b} bpm calé sur {n} changement(s) de plan. « Ecouter avec l'animation » la joue.",
                                             d=int(r["duree"]), b=r["bpm"], n=len(r["coupures"])))
             except RuntimeError:
                 pass
@@ -1347,7 +1375,10 @@ class ResultatAnimation(QDialog):
         if not sons and not musique:
             return self.chemin
         base, ext = os.path.splitext(self.chemin)
-        sortie = base + "_son" + (ext if ext.lower() == ".mp4" else ".mov")
+        ext = ext if ext.lower() == ".mp4" else ".mov"
+        sortie = f"{base}_son{ext}"
+        if os.path.exists(sortie):                             # peut-être en lecture dans l'aperçu : jamais réécrit
+            sortie = f"{base}_son_{int(time.time() * 10) % 10 ** 8}{ext}"
         try:
             return bruitages.melanger(self.chemin, sons, sortie, musique=musique)
         except Exception:      # noqa: BLE001 : sans le mélange, le film reste (les bruitages se posent à part)

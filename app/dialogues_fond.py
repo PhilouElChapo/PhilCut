@@ -103,7 +103,7 @@ class DialogueFond(QDialog):
         self.b_main.setToolTip(_("Ouvre l'Atelier image sur l'image sans son fond : peignez ce qui en reste pour l'enlever, ou ce qui "
                                  "manque pour le remettre, puis « Garder cette image »"))
         self.b_main.setEnabled(False)
-        self.b_main.clicked.connect(self.corriger_a_la_main)
+        self.b_main.clicked.connect(lambda: self.corriger_a_la_main())
         hb.addWidget(self.b_main)
         from . import atelier_image as AI_                                        # 1.4.180 : cas difficiles, par l'IA cloud
         self.b_ia = QPushButton(_("Par l'IA cloud (environ {p} $)…", p=f"{AI_.PRIX_CLOUD:.2f}".replace(".", ",")))

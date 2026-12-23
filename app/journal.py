@@ -13,6 +13,24 @@ def chemin():
     return os.path.join(d, "echanges.log")
 
 
+def chemin_motion():
+    """1.4.190 (Philippe, 23/12 : « tu peux me dire où on a les logs ») : les constructions d'animations, à part."""
+    return os.path.join(os.path.dirname(chemin()), "motion_design.log")
+
+
+def noter_motion(texte):
+    try:
+        from .distant import masquer
+        p = chemin_motion()
+        with _verrou:
+            if os.path.exists(p) and os.path.getsize(p) > TAILLE_MAX:
+                os.replace(p, p + ".1")
+            with open(p, "a", encoding="utf-8") as f:
+                f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')}  {masquer(str(texte))}\n")
+    except Exception:
+        pass                                       # le journal ne doit jamais faire échouer une construction
+
+
 def ecrire(source, texte):
     """Ajoute une ligne : date, origine (Google Drive, NAS..., IA), texte masque."""
     try:

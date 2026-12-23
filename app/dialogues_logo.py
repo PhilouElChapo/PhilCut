@@ -124,7 +124,7 @@ class DialogueLogo(QDialog):
         b_loc = QPushButton(_("Dessin par l'IA de ce poste (gratuit)…"))
         b_loc.setToolTip(_("Le dessin de la marque, sans texte, fait sur ce poste ; le nom reste écrit en vraie police par "
                            "PhilCut : les lettres sont toujours nettes."))
-        b_loc.clicked.connect(self._image_locale)
+        b_loc.clicked.connect(lambda: self._image_locale())
         h.addWidget(b_loc)
         b_img = QPushButton(_("Image dessinée par Gemini…"))
         b_img.clicked.connect(self._image_ia)

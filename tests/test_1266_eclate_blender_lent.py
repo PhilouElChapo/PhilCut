@@ -29,18 +29,18 @@ class Base(unittest.TestCase):
 class Rythme(Base):
     def test_ralenti_sans_allonger_les_pauses(self):
         s = B3.rythmer(self.scene)
-        self.assertEqual([c["t"] for c in s["objets"][0]["eclatement"]], [0, 1, 4, 5, 8, 9])
-        self.assertEqual((s["duree"], s["camera"]["cles"][-1]["t"]), (9.0, 9.0))
+        self.assertEqual([c["t"] for c in s["objets"][0]["eclatement"]], [0, 1, 3.2, 4.2, 6.4, 7.4])
+        self.assertEqual((s["duree"], s["camera"]["cles"][-1]["t"]), (7.4, 7.4))
         self.assertIs(B3.rythmer(s), s)                                       # déjà lent : rien ne change
 
     def test_eclate_en_formes_simples(self):
         s = dict(self.scene, objets=[self.scene["objets"][1]])
-        self.assertEqual(B3.rythmer(s, "the plane explodes into parts")["duree"], 9.0)
+        self.assertEqual(B3.rythmer(s, "the plane explodes into parts")["duree"], 7.0)
         self.assertEqual(B3.rythmer(s, "the camera turns")["duree"], 5.0)
 
     def test_duree_et_prix_prevus(self):
         r = MP.lire_preparation({"plans3d": [{"id": "e", "en": "exploded view of the Piper", "duree": 4}]}, set(), avec_3d=True)
-        self.assertEqual(r["plans3d"][0]["duree"], 9)
+        self.assertEqual(r["plans3d"][0]["duree"], 7)
 
     def test_etirer_et_tourner(self):
         self.assertEqual(B3.etirer(self.scene, 10)["objets"][0]["eclatement"][2]["t"], 4.0)

@@ -330,6 +330,8 @@ def recadrer(bpy, scene, objets, cam, cible, cad):
     ob = objets.get(scene.get("principal") or "")
     if ob is None:
         return
+    if scene.get("camera_fixe"):
+        return recadrer_fixe(bpy, scene, objets, cam, cible)
     for c in scene["camera"]["cles"]:
         image = 1 + round(float(c["t"]) * cad)
         sc.frame_set(image)
@@ -357,6 +359,70 @@ def recadrer(bpy, scene, objets, cam, cible, cad):
             change = True
         if change:
             print(f"PHILCUT_RECADRAGE t={c['t']} cadre={[round(v, 2) for v in cadre] if cadre else None}", flush=True)
+
+
+def resserrer(scene, q):
+    """Le même éclaté, moins ample : chaque pièce s'écarte q fois moins de sa place."""
+    for o in scene["objets"]:
+        for c in o.get("eclatement") or []:
+            c["ecart"] = c["ecart"] * q
+        cles = o.get("cles") or []
+        if o.get("forme") != "glb" and cles:
+            p0 = list(cles[0]["pos"])
+            for c in cles:
+                c["pos"] = [a + (b - a) * q for a, b in zip(p0, c["pos"])]
+    return scene
+
+
+def recadrer_fixe(bpy, scene, objets, cam, cible):
+    """1.4.190 : une seule place de caméra pour tout le plan, d'où l'objet se voit entier, éclaté compris."""
+    from bpy_extras.object_utils import world_to_camera_view
+    from mathutils import Vector
+    sc = bpy.context.scene
+    pas = max(1, sc.frame_end // 16)
+    points, entier = [], []
+    for image in list(range(1, sc.frame_end + 1, pas)) + [sc.frame_end]:
+        sc.frame_set(image)
+        for ob in objets.values():
+            for x in [ob] + list(ob.children_recursive):
+                if x.type == "MESH":
+                    coins = [x.matrix_world @ Vector(c) for c in x.bound_box]
+                    points += coins
+                    if image == 1:
+                        entier += coins
+    if not entier:
+        return
+    sc.frame_set(1)
+    vise = (Vector([min(p[k] for p in entier) for k in range(3)]) + Vector([max(p[k] for p in entier) for k in range(3)])) / 2
+    axe = cam.matrix_world.translation - cible.matrix_world.translation
+    rayon = max((p - vise).length for p in entier)
+    axe = axe.normalized() * rayon * 1.6
+    for _k in range(30):
+        cam.location, cible.location = vise + axe, vise
+        for o in (cam, cible):
+            for c in scene["camera"]["cles"]:
+                o.keyframe_insert("location", frame=1 + round(float(c["t"]) * sc.render.fps))
+        sc.frame_set(1)
+        bpy.context.view_layer.update()
+        pts = [world_to_camera_view(sc, cam, p) for p in points]
+        if all(p.z > 0 and 0.03 < p.x < 0.97 and 0.03 < p.y < 0.97 for p in pts):
+            break
+        axe = axe * 1.12
+    boite = (scene.get("jonction") or {}).get("boite")
+    if boite:                              # l'objet entier sera amené dans cette boîte : ses pièces doivent rester dans l'image
+        def cote(ps):
+            return min(p.x for p in ps), 1 - max(p.y for p in ps), max(p.x for p in ps), 1 - min(p.y for p in ps)
+        e, x = cote([world_to_camera_view(sc, cam, p) for p in entier]), cote(pts)
+        k = boite[2] / max(1e-6, e[2] - e[0])
+        dx, dy = boite[0] + boite[2] / 2 - (e[0] + e[2]) / 2 * k, boite[1] + boite[3] - e[3] * k
+        q = 1.0
+        for n, borne in enumerate((0.02, 0.02, 0.98, 0.98)):
+            d = dx if n % 2 == 0 else dy
+            a, b = e[n] * k + d, x[n] * k + d
+            if (b - borne) * (1 if n > 1 else -1) > 0 and abs(b - a) > 1e-6:
+                q = min(q, max(0.35, (borne - a) / (b - a)))
+        scene["_ampleur"] = q
+    print(f"PHILCUT_RECADRAGE fixe distance={axe.length:.2f}", flush=True)
 
 
 def habiller(bpy, scene, objets, cam):
@@ -460,6 +526,15 @@ def positions(bpy, objets, cam, image):
 
 def rendre(bpy, scene, dossier, moteur="workbench"):
     objets, cam = construire(bpy, scene)
+    if scene.pop("_ampleur", 1.0) < 0.98:             # 1.4.190 : une roue ou l'hélice sortait de l'image
+        q = 1.0
+        for _k in range(3):                           # la perspective n'est pas proportionnelle : on vérifie
+            objets, cam = construire(bpy, scene)
+            q = scene.pop("_ampleur", 1.0)
+            if q > 0.98:
+                break
+            resserrer(scene, q)
+            objets, cam = construire(bpy, scene)
     habilles = habiller(bpy, scene, objets, cam)
     print(f"PHILCUT_DESSINS {habilles}", flush=True)
     _moteur(bpy, moteur, bool(habilles) or any(o.get("textures") for o in scene["objets"]))   # 1.4.121 : GLB texturé

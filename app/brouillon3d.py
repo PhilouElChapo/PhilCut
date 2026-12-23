@@ -198,6 +198,10 @@ def valider(scene, dossiers_glb=()):
         out["rendu_final"] = True
     if scene.get("fond_transparent"):                        # 1.4.134 : fond posé ensuite (couleur exacte de la photo)
         out["fond_transparent"] = True
+    if scene.get("camera_fixe"):                             # 1.4.190
+        out["camera_fixe"] = True
+    if isinstance(scene.get("jonction"), dict):              # 1.4.190 : l'image dont le plan part et où il revient
+        out["jonction"] = scene["jonction"]
     p = _slug(scene.get("principal")) if scene.get("principal") else ""
     out["principal"] = p if p in vus else out["objets"][0]["id"]
     return out
@@ -241,7 +245,7 @@ def changer_modelisation(scene, ident, forme):
             if forme == "mannequin" and not o.get("gestes"):
                 o["gestes"] = [{"t": 0, "geste": "debout"}]
     neuve = valider(plie, [os.path.dirname(o["fichier"]) for o in plie["objets"] if o.get("fichier")])
-    for k in ("pieces_glb", "dessins_ref", "fichiers_dessins"):
+    for k in ("pieces_glb", "dessins_ref", "fichiers_dessins", "jonction"):
         if scene.get(k):
             neuve[k] = scene[k]
     return neuve
@@ -396,7 +400,7 @@ def corriger(params, scene, remarque, objets_glb=None, dossiers_glb=(), personna
     if scene.get("pieces_glb"):
         neuve["pieces_glb"] = scene["pieces_glb"]
         marquer_pieces(neuve, scene["pieces_glb"])
-    for k in ("dessins_ref", "fichiers_dessins"):
+    for k in ("dessins_ref", "fichiers_dessins", "jonction"):
         if scene.get(k):
             neuve[k] = scene[k]
     return neuve
@@ -471,7 +475,8 @@ def replier(scene):
 # ------------------------------------------------------------------ rythme d'un éclaté
 # 1.4.188 (Philippe, 23/12 : « fais-moi un Blender lent, tu le rends trop rapide ») : rien ne fixait le rythme ; en 5 s, les pièces
 # partaient et revenaient en 1 à 2 s. Un éclaté : 1 s entier, 3 s pour s'ouvrir, 2 s ouvert, 3 s pour se refermer
-DUREE_ECLATE, OUVERTURE_MINI = 9.0, 3.0
+# 1.4.190 (Philippe, 23/12 23h46 : « on a ralenti, mais un peu trop ») : 2,2 s pour s'ouvrir et autant pour se refermer
+DUREE_ECLATE, OUVERTURE_MINI = 7.0, 2.2
 ECLATE = re.compile(r"explod|break(?:s|ing)? (?:apart|into)|comes? apart|disassembl|separat\w+ (?:into|parts)|éclat|démont", re.I)
 
 
@@ -583,6 +588,10 @@ def fabriquer(scene, sortie, params=None, progression=None, arret=lambda: False,
     """Le brouillon en MP4 (sans son) ; renvoie {video, positions, premiere, derniere} (images PNG de début et de fin).
     dessins : {id: chemin du dessin} projetés sur les pièces marquées (1.4.106 ; sinon ceux gardés dans la scène)."""
     from . import blender, moteur
+    from . import jonction as J
+    if isinstance(scene.get("jonction"), dict) and os.path.isfile(scene["jonction"].get("decor") or ""):
+        scene = J.preparer_scene(scene)
+        par_image = par_image or J.poseur(scene["jonction"], scene["taille"])
     brut = scene
     scene = valider(scene, [os.path.dirname(o["fichier"]) for o in scene.get("objets", []) if o.get("fichier")])
     d = tempfile.mkdtemp(prefix="brouillon3d-")
@@ -607,12 +616,13 @@ def fabriquer(scene, sortie, params=None, progression=None, arret=lambda: False,
         for n, x in enumerate(images):
             par_image(os.path.join(d, x), n, len(images))
     moteur.lancer(["-y", "-v", "error", "-framerate", str(scene["cadence"]), "-i", os.path.join(d, "img_%04d.png"),
-                   "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", sortie])
+                   "-vf", "scale=out_color_matrix=bt709:out_range=tv", *J.moteur_709(), "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", sortie])
     base = os.path.splitext(sortie)[0]
     shutil.copy2(os.path.join(d, images[0]), base + "_premiere.png")
     shutil.copy2(os.path.join(d, images[-1]), base + "_derniere.png")
     with open(os.path.join(d, "positions.json"), encoding="utf-8") as f:
         pos = json.load(f)
+    pos = J.deplacer_positions(pos, (getattr(par_image, "memoire", None) or {}).get("m"), scene["taille"])
     with open(base + "_positions.json", "w", encoding="utf-8") as f:
         json.dump(pos, f)
     scene.pop("textures", None)                              # fichiers du dossier temporaire, effacé juste après
@@ -697,7 +707,7 @@ def relire(params, scene, video, description, n=4):
     if scene.get("pieces_glb"):
         neuve["pieces_glb"] = scene["pieces_glb"]
         marquer_pieces(neuve, scene["pieces_glb"])
-    for k in ("dessins_ref", "fichiers_dessins"):
+    for k in ("dessins_ref", "fichiers_dessins", "jonction"):
         if scene.get(k):
             neuve[k] = scene[k]
     return defauts, neuve
@@ -755,7 +765,7 @@ def est_dessine(*textes):
     return any(DESSIN.search(t or "") for t in textes)
 
 
-def amorce_guide(legendes, dessine=False):
+def amorce_guide(legendes, dessine=False, jonction=False):
     """1.4.187 : ce qui est dit d'abord, toujours, quel que soit le texte écrit par l'IA : à quoi sert le brouillon, à quoi servent
     les images (méthode des vidéos Blender et du guide RFIA : « on enlève tout ce que le modèle pourrait copier »)."""
     roles = " ".join(f"@Image{k + 1} is {l}." for k, l in enumerate(legendes))
@@ -763,7 +773,11 @@ def amorce_guide(legendes, dessine=False):
     return ("@Video1 is the camera and layout guide only: follow its camera path, framing, timing and the place of each element. "
             + roles + " Every subject is exactly the one of its image: same silhouette, proportions, parts, colours, markings and "
             f"details; its simple volumes in @Video1 are fully replaced by it. Everything on screen is fully finished in {style}, "
-            "with rich textures, shading and natural contact shadows.\n\n")
+            "with rich textures, shading and natural contact shadows."
+            # 1.4.190 : l'image de jonction est toujours la première
+            + (" The camera is locked on a tripod: the set stays still, exactly the set of @Image1. The first second and the last second of the "
+               "shot are exactly @Image1: same framing, same subject at the same place and size, whole and at rest." if jonction else "")
+            + "\n\n")
 
 
 def _pour_la_consigne(scene):

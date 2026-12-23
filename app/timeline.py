@@ -1311,6 +1311,20 @@ class Timeline(QGraphicsView):
             self.balayage.emit(False)
         super().mouseReleaseEvent(e)
 
+    def _etat_barre(self, t):
+        """L'état de la petite barre de couleur sous les minutes, à l'instant t ("" s'il n'y en a pas)."""
+        etats = self.etats_preparation() if callable(getattr(self, "etats_preparation", None)) else []
+        return next((x for a, b, x in etats if a <= t <= b), "")
+
+    def menu_preparation(self, m):
+        """1.4.190 (Philippe, 23/12 : « j'ai un effet timeline vert mais je n'arrive pas à le supprimer ») : ce n'est pas un effet, le clic
+        droit le dit et permet de l'enlever."""
+        a = m.addAction(_("Barre verte : ce passage est prêt pour une lecture fluide (ce n'est pas un effet)"))
+        a.setEnabled(False)
+        m.addAction(_("Refaire la préparation"), lambda: self.demande_menu.emit("", "preparation_refaire"))
+        m.addAction(_("Ne plus préparer ni montrer cette barre"), lambda: self.demande_menu.emit("", "preparation_couper"))
+        return m
+
     def contextMenuEvent(self, e):
         """Clic droit : sur un plan, son menu ; ailleurs (règle, piste vide), couper et choisir une partie à cet endroit."""
         it = self.itemAt(e.pos())
@@ -1324,6 +1338,11 @@ class Timeline(QGraphicsView):
             m.addAction(_("Renommer le marqueur…"), lambda: self._renommer_marqueur(mq))
             m.addAction(_("Supprimer ce marqueur"), lambda: self._retirer_marqueur(mq["id"]))
             m.addAction(_("Supprimer tous les marqueurs"), lambda: self._retirer_marqueur(None))
+            m.exec(e.globalPos())
+            return
+        if sp.y() < H_REGLE and sp.x() >= MARGE_G and self._etat_barre((sp.x() - MARGE_G) / self.pps):
+            m = QMenu()
+            self.menu_preparation(m)
             m.exec(e.globalPos())
             return
         piste = self.piste_a(sp.y())

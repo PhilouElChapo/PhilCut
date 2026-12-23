@@ -2397,7 +2397,7 @@ class DialogueAtelierImage(QDialog):
         self._couleur_texte = "#ffffff"
         self.b_couleur_texte = QPushButton(_("Couleur"))
         self.b_couleur_texte.setStyleSheet("background:#ffffff; color:#000000")
-        self.b_couleur_texte.clicked.connect(self.choisir_couleur_texte)
+        self.b_couleur_texte.clicked.connect(lambda: self.choisir_couleur_texte())
         h.addWidget(self.b_couleur_texte)
         self.x_contour = QCheckBox(_("Contour"))
         self.x_contour.setChecked(True)
@@ -3074,7 +3074,7 @@ class DialogueAtelierImage(QDialog):
         self.b_logo_filigrane = QPushButton(_("Logo…"))
         self.b_logo_filigrane.setToolTip(_("Une image (PNG transparent de préférence) à la place du texte ; cliquez encore pour "
                                            "revenir au texte"))
-        self.b_logo_filigrane.clicked.connect(self.choisir_logo_filigrane)
+        self.b_logo_filigrane.clicked.connect(lambda: self.choisir_logo_filigrane())
         h.addWidget(self.b_logo_filigrane)
         v.addLayout(h)
         h = QHBoxLayout()
@@ -3128,7 +3128,7 @@ class DialogueAtelierImage(QDialog):
         v.addWidget(lb)
         h = QHBoxLayout()
         self.b_enreg = QPushButton(_("● Enregistrer"))
-        self.b_enreg.clicked.connect(self.basculer_enregistrement)
+        self.b_enreg.clicked.connect(lambda: self.basculer_enregistrement())
         h.addWidget(self.b_enreg)
         self.c_actions = QComboBox()
         h.addWidget(self.c_actions, 1)

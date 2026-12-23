@@ -610,6 +610,18 @@ class VoletProposition(QWidget):
         return {"recette": self.recette, "choix": {k: c.isChecked() for k, c in self.cases.items()}}
 
 
+class BarreContexte(QWidget):
+    """Les gestes proposés pour le plan choisi : rangés de nouveau à chaque changement de largeur."""
+
+    def __init__(self, editeur):
+        super().__init__()
+        self._ed = editeur
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._ed._ranger_ctx()
+
+
 class Editeur(QWidget):
     titre_change = Signal()
     demande_outil = Signal(str)
@@ -640,7 +652,7 @@ class Editeur(QWidget):
         b_imp = QToolButton()
         b_imp.setIcon(icone("importer", theme.COULEURS["accent"]))
         b_imp.setToolTip(_("Importer des rushes, musiques ou images"))
-        b_imp.clicked.connect(self.importer)
+        b_imp.clicked.connect(lambda: self.importer())
         hg.addWidget(b_imp)
         b_rep = QToolButton()
         b_rep.setText("◂")
@@ -853,7 +865,7 @@ class Editeur(QWidget):
         self.info_tl.setStyleSheet(f"color:{theme.COULEURS['texte2']}")
         barre_tl.addSpacing(10)
         # 1.4.78 : barre d'outils de la timeline selon ce qui est choisi (façon CapCut, sur la ligne des outils pour ne rien prendre en hauteur) : les gestes utiles pour ce plan, sans menu
-        self.barre_ctx = QWidget()
+        self.barre_ctx = BarreContexte(self)
         self.barre_ctx.setObjectName("barre_ctx")
         self.barre_ctx.setStyleSheet("#barre_ctx{border-left:1px solid rgba(128,128,128,0.35)}"
                                      "#barre_ctx QToolButton{padding:3px 9px;border-radius:9px}"
@@ -1125,7 +1137,7 @@ class Editeur(QWidget):
         self.b_lire_rendu.setStyleSheet("QToolButton{font-weight:700;color:%s}" % theme.COULEURS["accent"])
         self.b_lire_rendu.setToolTip(_("Lire avec les effets : PhilCut prépare les 15 secondes à partir du curseur (effets, transitions, "
                                        "incrustations, textes, son mélangé) puis les lit ici même."))
-        self.b_lire_rendu.clicked.connect(self.lire_rendu)
+        self.b_lire_rendu.clicked.connect(lambda: self.lire_rendu())
         h.addWidget(self.b_lire_rendu)
         for ic, aide, f in (("image_suiv", _("Image suivante (→)"), lambda: self.aller_a(self.timeline.position + 1 / self.projet.cadence)), ("fin", _("Fin"), lambda: self.aller_a(self.projet.duree()))):
             h.addWidget(self._petit(ic, aide, f))
@@ -1493,13 +1505,48 @@ class Editeur(QWidget):
                 b.clicked.connect(lambda _c=False, k=k: self._action_ctx(k))
                 self._lay_ctx.addWidget(b)
                 boutons.append(b)
+            # 1.4.190 (Philippe, 23/12 : « c'est sympa mais illisible, regarde les boutons ») : ceux qui n'ont pas la place vont dans « Plus »
+            self._b_plus_ctx = QToolButton()
+            self._b_plus_ctx.setText(_("Plus ▾"))
+            self._b_plus_ctx.setAutoRaise(True)
+            self._b_plus_ctx.clicked.connect(lambda _c=False: self._menu_plus_ctx())
+            self._lay_ctx.addWidget(self._b_plus_ctx)
             self._lay_ctx.addStretch(1)
         for k, b in enumerate(boutons):
             if k < len(actions):
                 b.setText(actions[k][0])
                 b.setToolTip(actions[k][1])
-            b.setVisible(k < len(actions))
         self.barre_ctx.setVisible(bool(actions))
+        self._ranger_ctx()
+
+    def _ranger_ctx(self):
+        """Seulement des boutons lisibles en entier ; les autres dans le menu « Plus »."""
+        boutons = getattr(self, "_boutons_ctx", None)
+        if not boutons:
+            return
+        n, esp = len(getattr(self, "_actions_ctx", [])), self._lay_ctx.spacing()
+        large = [b.sizeHint().width() + esp for b in boutons[:n]]
+        place, plus = self.barre_ctx.width() - 10, self._b_plus_ctx.sizeHint().width() + esp
+        montres = n
+        if sum(large) > place:
+            montres, total = 0, plus
+            while montres < n and total + large[montres] <= place:
+                total += large[montres]
+                montres += 1
+        self._montres_ctx = montres
+        for k, b in enumerate(boutons):
+            b.setVisible(k < montres)
+        self._b_plus_ctx.setVisible(montres < n)
+
+    def _menu_plus_ctx(self, ouvrir=True):
+        m = QMenu(self)
+        m.setToolTipsVisible(True)
+        for k in range(self._montres_ctx, len(self._actions_ctx)):
+            a = m.addAction(self._boutons_ctx[k].text(), lambda k=k: self._action_ctx(k))
+            a.setToolTip(self._boutons_ctx[k].toolTip())
+        if ouvrir:
+            m.exec(self._b_plus_ctx.mapToGlobal(self._b_plus_ctx.rect().bottomLeft()))
+        return m
 
     def _action_ctx(self, k):
         fs = getattr(self, "_actions_ctx", [])
@@ -2154,6 +2201,16 @@ class Editeur(QWidget):
         return non_bloquante(self, ("mosaique", mc_id), lambda: DialogueMosaique(self, mc_id))
 
     def _demande_menu(self, ident, quoi):
+        if quoi == "preparation_refaire":                       # 1.4.190 : clic droit sur la barre verte de la timeline
+            self.b_prepa.setChecked(True)
+            self.preparation.refaire()
+            self.encart.message(_("Les passages avec effets sont préparés de nouveau, en arrière-plan."), 5000)
+            return
+        if quoi == "preparation_couper":
+            self.b_prepa.setChecked(False)
+            self.encart.message(_("Barre retirée. La lecture des passages avec effets sera moins fluide ; le bouton à deux flèches sous "
+                                  "l'aperçu la remet."), 8000)
+            return
         if quoi.startswith("angle:") or quoi == "mosaique":           # 1.4.2
             from . import multicam as MC
             c = self.projet.clip(ident)

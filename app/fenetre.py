@@ -377,6 +377,8 @@ class Fenetre(QMainWindow):
         ou.addAction(_("Centre d'activité (tâches en cours, téléchargements)…"), self.voir_activite)
         ou.addAction(_("Journal des échanges (Drives, IA)…"), self.journal_echanges)
         ou.addAction(_("Journal des plantages et erreurs…"), self.journal_plantages)
+        ou.addAction(_("Journal du motion design…"), lambda: self.journal_echanges(
+            __import__("app.journal", fromlist=["x"]).chemin_motion(), _("Journal du motion design"), _("Aucune construction notée pour l'instant.")))
         ou.addAction(_("Ouvrir le dossier des données"), lambda: self.ouvrir_externe(dossier_donnees()))
         ai = mb.addMenu(_("&Aide"))
         a = ai.addAction(icone("ia"), _("Demander à l'aide (discussion avec l'IA)…"), self.aide_ia)      # 1.1.12

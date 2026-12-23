@@ -101,6 +101,12 @@ class Preparation(QObject):
             self.arreter_tache()
             self.change.emit()
 
+    def refaire(self):
+        """Oublie ce qui est prêt et recommence (clic droit sur la barre verte)."""
+        self.arreter_tache()
+        self.prets.clear()
+        self.regler(True)
+
     def _recalculer(self):
         p = self.ed.projet
         duree = p.duree()

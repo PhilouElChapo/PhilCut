@@ -9,7 +9,7 @@ import time
 from PySide6.QtCore import QSize, Qt, QTimer, QUrl
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
                                QGroupBox, QScrollArea,
-                               QListWidget, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSplitter, QTabWidget, QVBoxLayout,
+                               QListWidget, QPlainTextEdit, QProgressBar, QPushButton, QSplitter, QTabWidget, QVBoxLayout,
                                QWidget)
 from .widgets import choisir_clair
 
@@ -57,7 +57,7 @@ class DialogueMotionLibre(QDialog):
         b_img = QPushButton(_("+ Mon image…"))                              # 1.4.93
         b_img.setToolTip(_("Un logo, une livrée, la photo d'un objet : posée telle quelle, ou redessinée au style de "
                            "l'animation. Double-clic sur une image : change son rôle."))
-        b_img.clicked.connect(self.ajouter_mon_image)
+        b_img.clicked.connect(lambda: self.ajouter_mon_image())
         hperso.addWidget(b_img)
         self.b_retirer_image = QPushButton(_("Retirer l'image"))
         self.b_retirer_image.clicked.connect(self.retirer_mon_image)
@@ -93,10 +93,10 @@ class DialogueMotionLibre(QDialog):
         self.b_retoucher = QPushButton(_("Retoucher l'image choisie…"))
         self.b_retoucher.setToolTip(_("Ouvre l'Atelier image sur l'image choisie dans la liste : effacer des fils, un objet, "
                                       "corriger… L'image gardée remplace celle de la liste ; l'original n'est pas modifié."))
-        self.b_retoucher.clicked.connect(self.retoucher_image)
+        self.b_retoucher.clicked.connect(lambda: self.retoucher_image())
         self.b_sans_fond = QPushButton(_("Retirer son fond…"))
         self.b_sans_fond.setToolTip(_("Fenêtre du retrait de fond (simple, amélioré ou par l'IA) pour l'image choisie"))
-        self.b_sans_fond.clicked.connect(self.retirer_fond_image)
+        self.b_sans_fond.clicked.connect(lambda: self.retirer_fond_image())
         hr_.addWidget(self.b_retoucher)
         hr_.addWidget(self.b_sans_fond)
         hr_.addStretch(1)
@@ -221,6 +221,10 @@ class DialogueMotionLibre(QDialog):
         self.b_projet.clicked.connect(self.ouvrir_projet)
         hv.addWidget(self.b_avant)
         hv.addWidget(self.b_projet)
+        b_journal = QPushButton(_("Journal…"))
+        b_journal.setToolTip(_("Tout ce qui s'est passé pendant les constructions (étapes, consignes envoyées, erreurs), avec un bouton Copier"))
+        b_journal.clicked.connect(lambda: self.voir_journal())
+        hv.addWidget(b_journal)
         hv.addStretch(1)
         gauche.addLayout(hv)
         hmod = QHBoxLayout()                     # 1.1.3 : mes modèles d'animation (bibliothèque, sur tous les postes)
@@ -286,7 +290,7 @@ class DialogueMotionLibre(QDialog):
         self.b_changer_etape = QPushButton(_("Changer cette étape (environ {p} $)", p=_prix(ML.PRIX_CORRIGER)))
         self.b_changer_etape.setToolTip(_("L'IA ne reprend que l'étape choisie ; les autres gardent leur moment, leur aspect et "
                                           "leurs éléments"))
-        self.b_changer_etape.clicked.connect(self.changer_etape)
+        self.b_changer_etape.clicked.connect(lambda: self.changer_etape())
         self.b_changer_etape.setEnabled(False)
         he.addWidget(self.b_changer_etape)
         self.b_retirer_etape = QPushButton(_("Retirer cette étape"))
@@ -368,7 +372,7 @@ class DialogueMotionLibre(QDialog):
     def _etat_en_cours(self):
         if not self.a_garder():
             return None
-        a = self.lire()
+        a = getattr(self, "_ancienne", None) if self.anim is None and getattr(self, "_ancienne", None) else self.lire()
         return {"anim": {k: v for k, v in a.items() if k != "charte"}}
 
     def _groupe_pro(self):
@@ -439,6 +443,13 @@ class DialogueMotionLibre(QDialog):
                                      "fois par dessin (repris ensuite), compris dans le prix annoncé avant."))
         self.pro_pieces.setChecked(bool(p.get("motion_pro_pieces", True)))
         gl.addWidget(self.pro_pieces, 10, 0, 1, 2)
+        # 1.4.190 (Philippe, 23/12 : « dommage, la cassure de l'éclaté, qui ne reprend pas où en était l'avion »)
+        self.pro_raccord = QCheckBox(_("Raccord invisible : l'éclaté part de l'image du film"))
+        self.pro_raccord.setToolTip(_("Pour un éclaté d'une de vos images détourées : même décor, même place, caméra fixe ; l'objet s'ouvre là où "
+                                      "il se trouve et se referme au même endroit. Décoché : la caméra tourne autour, mais le décor change "
+                                      "d'un coup."))
+        self.pro_raccord.setChecked(bool(p.get("motion_pro_raccord", True)))
+        gl.addWidget(self.pro_raccord, 11, 0, 1, 2)
         for r, (lib, cb, cle) in enumerate(((_("Effets vidéo par"), self.pro_video_par, "motion_pro_video"),
                                             (_("Plan 3D par"), self.pro_guide_par, "motion_pro_guide"))):
             hx = QHBoxLayout()
@@ -467,7 +478,7 @@ class DialogueMotionLibre(QDialog):
         for w, cle in ((self.pro_dessins, "motion_pro_dessins"), (self.pro_videos, "motion_pro_videos"),
                        (self.pro_blocs, "motion_pro_blocs"), (self.pro_3d, "motion_pro_3d"),
                        (self.pro_guide, "motion_pro_guide_actif"), (self.pro_habiller, "motion_pro_habiller"),
-                       (self.pro_pieces, "motion_pro_pieces")):
+                       (self.pro_pieces, "motion_pro_pieces"), (self.pro_raccord, "motion_pro_raccord")):
             w.toggled.connect(lambda v, c=cle: self.params.__setitem__(c, bool(v)))
         self.pro_tours.valueChanged.connect(lambda v: self.params.__setitem__("motion_pro_tours", int(v)))
         self.pro_modele.currentIndexChanged.connect(lambda _i: self.params.__setitem__("motion_pro_modele",
@@ -562,16 +573,33 @@ class DialogueMotionLibre(QDialog):
             a["duree"] = a.get("duree") or 0.0
         return a
 
+    def voir_journal(self):
+        from . import journal
+        f = self.ed.window()
+        if hasattr(f, "journal_echanges"):
+            f.journal_echanges(journal.chemin_motion(), _("Journal du motion design"), _("Aucune construction notée pour l'instant."))
+
     def _lancer(self, travail, titre, fin):
+        from .journal import noter_motion
+        noter_motion("── " + titre)
+        vu = {"t": ""}
+
+        def noter(txt):                          # chaque étape une fois, sans les pourcentages
+            import re
+            court = re.sub(r"\d+([.,]\d+)?\s*(%|/\s*\d+)", "", txt or "").strip()
+            if court and court != vu["t"]:
+                vu["t"] = court
+                noter_motion("   " + court)
         self.tache = Tache(travail, titre)
         self.taches.append(self.tache)
         self.ed.encart.suivre(self.tache, titre)
         self.barre.setValue(0)
         self.barre.show()
-        self.tache.progression.connect(lambda f, txt: (self.barre.setValue(int(f * 1000)), txt and self.etat.setText(txt)),
+        self.tache.progression.connect(lambda f, txt: (self.barre.setValue(int(f * 1000)), txt and self.etat.setText(txt), noter(txt)),
                                        Qt.QueuedConnection)
 
         def fini(r, e):
+            noter_motion("   " + ("✕ " + texte_erreur(e) if e else "✓"))
             try:
                 self.barre.hide()
                 self.tache = None
@@ -651,14 +679,36 @@ class DialogueMotionLibre(QDialog):
             return a, "", [e.journal or str(e)]
         return a, self._avec_sons(a, r), []
 
+    def _rendre_ancienne(self):
+        """La construction n'a rien donné : l'animation d'avant est encore là, et c'est dit."""
+        if self.anim is None and getattr(self, "_ancienne", None):
+            self.anim, self._ancienne = self._ancienne, None
+            self._montrer_etapes()
+            self.message.setText(_("La nouvelle animation n'a pas été construite : c'est la précédente qui est gardée ici (« {t} »).",
+                                   t=self.anim.get("titre", "")))
+            self._maj()
+
+    def _fin_ancienne(self, r, e):
+        """Aperçu refait d'une animation DEJA construite (image changée, modèle repris) : le texte dit que ce n'est pas la nouvelle."""
+        self._fin_ia(r, e)
+        if r and not e:
+            self.message.setText("⚠ " + _("Animation déjà construite, avec sa description d'alors. Si vous avez changé la description, la durée ou "
+                                          "les images, cliquez « Construire l'animation ».") + "\n\n" + self.message.text())
+
     def _fin_ia(self, r, e):
         if e:
             self.etat.setText(_("✕ {e}", e=texte_erreur(e)[:400]))
+            self._rendre_ancienne()
             return
         if not r:
             self.etat.setText(_("Arrêté."))
+            self._rendre_ancienne()
             return
         a, apercu, erreurs = r
+        self._ancienne = None
+        for x in (a.get("pro") or {}).get("ratees") or []:
+            from .journal import noter_motion
+            noter_motion("   ✕ " + x)
         self.anim = a
         self._erreurs = erreurs
         self._manquants = []
@@ -882,6 +932,9 @@ class DialogueMotionLibre(QDialog):
             return
         a = self.lire()
         a.pop("libre", None)
+        # 1.4.190 (Philippe, 23/12 : « j'ai la lecture du plan, c'est le même ») : pendant une construction, l'ancienne animation est mise de
+        # côté ; elle ne revient que si la nouvelle est abandonnée
+        self._ancienne, self.anim = self.anim or getattr(self, "_ancienne", None), None
         self._vider_apercu()
         self._erreurs = []
         self._montrer_etapes_vides()
@@ -917,6 +970,7 @@ class DialogueMotionLibre(QDialog):
         def travail(t):
             t.avancer(0.1, _("Ma bibliothèque : personnages et objets nommés…"))
             biblio = MP.bibliotheque_citee(params, a.get("description", "")) if dessins else []
+            biblio = [b for b in biblio if b["id"] not in {m["id"] for m in a["mes_images"]}]        # 1.4.190 : prise telle quelle
             t.avancer(0.2, _("L'IA prépare : blocs, dessins, effets, complexité…"))
             prep = MP.preparer(params, dict(a, moteur_libre=a["moteur_libre"] if blocs or a["avec_pixel"] else "remotion"),
                                dessins, videos, guide, biblio) if biblio else \
@@ -929,14 +983,16 @@ class DialogueMotionLibre(QDialog):
 
     def _apres_preparation(self, a, prep, e):
         from . import motion_pro as MP
-        if e:
-            self.etat.setText(_("✕ {e}", e=texte_erreur(e)[:400]))
+        if e or not prep:
+            self.etat.setText(_("✕ {e}", e=texte_erreur(e)[:400]) if e else _("Arrêté."))
+            self._rendre_ancienne()
             return
         fam, modele = MP.modele(self.params, prep["complexite"], self.pro_modele.currentData())
         tours = self.pro_tours.value()
         self._proposer_reprise(prep)
         if not self._guide_voit_mes_images(prep):
             self.etat.setText(_("Rien n'a été fabriqué ; changez les réglages « Look pro » ou la description, puis reconstruisez."))
+            self._rendre_ancienne()
             return
         prix = MP.prix(prep, modele, self.params, tours)
         lignes = [prep.get("pourquoi") or "",
@@ -994,6 +1050,7 @@ class DialogueMotionLibre(QDialog):
         self.message.setText(texte)
         if not self._accord(texte + "\n\n" + _("Total au plus"), prix["total"]):
             self.etat.setText(_("Rien n'a été fabriqué ; changez les réglages « Look pro » ou la description, puis reconstruisez."))
+            self._rendre_ancienne()
             return
         params, params_m = self.params, MP.params_modele(self.params, fam, modele)
         dossier = os.path.join(M.dossier(), "ressources", time.strftime("%Y%m%d_%H%M%S"))
@@ -1160,8 +1217,19 @@ class DialogueMotionLibre(QDialog):
             if not blender.trouver(params):
                 blender.installer(lambda f, txt="": t.avancer(0.35 + 0.3 * f, txt), t.arret_demande)
             brouillons = {}
+            from . import jonction as J
             for plan in prep["plans3d"]:
                 pieces = {}
+                try:                             # 1.4.190 : l'image dont l'éclaté part et où il revient, décidée avant tout le reste
+                    if J.possible(params, plan, res["images"]):
+                        t.avancer(0.64, _("L'IA place « {i} » dans le décor (raccord invisible)…", i=J._sujet(plan, res["images"])))
+                        plan["jonction"] = J.creer(params, plan, res["images"], tuple(a["taille"]), dossier)
+                        plan["en"] = plan["en"] + J.DEROULE
+                except InterruptedError:
+                    raise
+                except Exception as err:      # noqa: BLE001 : sans jonction, le plan se fait comme avant
+                    plan.pop("jonction", None)
+                    ratees.append(_("raccord invisible : {e}", e=texte_erreur(err)[:160]))
                 if MP.avec_pieces(params):       # 1.4.121 : le sujet dessiné devient un objet 3D en vraies pièces (OmniPart)
                     from . import pieces3d as P3
                     for i in MP.refs_objets(plan, res["images"]):
@@ -1189,7 +1257,7 @@ class DialogueMotionLibre(QDialog):
             for plan in list(prep["plans3d"]):
                 d = DialogueBrouillon3D(self, params, brouillons[plan["id"]], plan["en"], MP.modele_guide(params),
                                         plan["duree"], dossier)
-                d.regler(plan, res["images"])
+                d.regler(plan, res["images"], ratees)
                 if d.exec() != QDialog.Accepted:
                     prep["plans3d"].remove(plan)
                     ratees.append(_("plan 3D « {i} » : laissé de côté, fait en dessins", i=plan["id"]))
@@ -1262,16 +1330,29 @@ class DialogueMotionLibre(QDialog):
                 b.setdefault("pro", {}).setdefault("relectures", []).append(_("erreur de code corrigée"))
             elif apercu:
                 t.avancer(0.62, _("Relecture {n}/{m} : l'IA regarde son aperçu, étape par étape…", n=n + 1, m=tours))
+                from . import jonction as J, raccord3d as RC
+                try:                             # 1.4.190 : le passage dessin → 3D mesuré sur l'aperçu, sur ce poste
+                    raccord = J.remarque(RC.coupures(apercu, b), b)
+                except Exception:      # noqa: BLE001
+                    raccord = ""
                 try:
                     vus = ML.verifier_etapes(params, b, apercu)
                 except Exception:      # noqa: BLE001 : la relecture est un plus
-                    break
+                    if not raccord:
+                        break
+                    vus = []
                 manquent = [x for x in vus if not x.get("vue")]
+                if raccord and not manquent:
+                    t.avancer(0.66, _("Relecture {n}/{m} : le passage vers la 3D se voit, l'IA le corrige…", n=n + 1, m=tours))
+                    b = ML.corriger(params_m, b, remarque=raccord)
+                    b.setdefault("pro", {}).setdefault("relectures", []).append(_("raccord 3D corrigé"))
+                    b, apercu, erreurs = self._verifier_et_apercu(t, b)
+                    continue
                 if not manquent:
                     b.setdefault("pro", {}).setdefault("relectures", []).append(_("tout se voit"))
                     break
                 remarque = "These steps are not visible in the render, fix them so each one clearly shows: " + "; ".join(
-                    f"step {x['n']} ({x['a']:g}-{x['b']:g} s) {x['texte']} -> {x.get('remarque') or 'not visible'}" for x in manquent)
+                    f"step {x['n']} ({x['a']:g}-{x['b']:g} s) {x['texte']} -> {x.get('remarque') or 'not visible'}" for x in manquent) + ("\n" + raccord if raccord else "")
                 t.avancer(0.66, _("Relecture {n}/{m} : {k} étape(s) à corriger…", n=n + 1, m=tours, k=len(manquent)))
                 b = ML.corriger(params_m, b, remarque=remarque)
                 b.setdefault("pro", {}).setdefault("relectures", []).append(_("{k} étape(s) corrigée(s)", k=len(manquent)))
@@ -1280,8 +1361,8 @@ class DialogueMotionLibre(QDialog):
             b, apercu, erreurs = self._verifier_et_apercu(t, b)
         return b, apercu, erreurs
 
-    def corriger(self, erreur=""):
-        remarque = self.remarque.text().strip() if not erreur else ""
+    def corriger(self, erreur="", demande=""):
+        remarque = demande or (self.remarque.text().strip() if not erreur else "")
         transposer = bool(self.anim and ML.code_de(self.anim) and ML.code_de(self.anim) != self.moteur_choisi())
         if not erreur and not remarque and not transposer:
             self.etat.setText(_("Ecrivez d'abord ce qu'il faut changer."))
@@ -1380,10 +1461,10 @@ class DialogueMotionLibre(QDialog):
             self.etat.setText(_("✓ Animation fabriquée."))
             if coupes:
                 self.etat.setText(_("✓ Animation fabriquée ; raccord du plan 3D adouci par un fondu de 0,3 s."))
+            if coupes and self.proposer_raccord(a, r, coupes[0]):      # 1.4.190 : la question d'abord, le résultat ensuite
+                return
             if not getattr(self, "_test_oui", False):
                 ResultatAnimation(self.ed, r, a).exec()
-            if coupes:
-                self.proposer_raccord(a, r, coupes[0])
         self._lancer(travail, _("Animation libre : {m}", m=M.MOTEURS[k]["nom"]), fin)
 
     # ------------------------------------------------------------------ 1.4.89 : raccord dessin → plan 3D
@@ -1402,19 +1483,27 @@ class DialogueMotionLibre(QDialog):
         if p2 is None:
             return None
         if choix is None and not getattr(self, "_test_oui", False):
-            bo = QMessageBox(self)
-            bo.setWindowTitle(_("Raccord du plan 3D"))
-            bo.setText(_("Au passage {s} du plan 3D « {i} » ({t} s), l'image change d'un coup. PhilCut a posé un fondu de 0,3 s "
-                         "(gratuit) : regardez le film. Pour un raccord invisible :",
-                         s=_("vers") if coupure["sens"] == "entree" else _("depuis"), i=coupure["id"], t=f"{coupure['t']:.1f}"))
-            bo.setInformativeText(_("• Refaire le plan en lui imposant l'image de départ (l'image du film à cet instant) : environ "
-                                    "{a} $.\n• Tout ce passage en 3D : le plan commence 4 s plus tôt, l'IA retire les dessins de "
-                                    "ce moment ; vous revoyez le brouillon avant : environ {b} $.", a=_prix(p2), b=_prix(p3)))
-            b2 = bo.addButton(_("Image de départ ({p} $)", p=_prix(p2)), QMessageBox.AcceptRole)
-            b3 = bo.addButton(_("Tout en 3D ({p} $)", p=_prix(p3)), QMessageBox.AcceptRole)
-            bo.addButton(_("Garder avec le fondu"), QMessageBox.RejectRole)
-            bo.exec()
-            choix = "depart" if bo.clickedButton() is b2 else "tout3d" if bo.clickedButton() is b3 else None
+            joint = bool((((a.get("libre") or {}).get("ressources") or {}).get("videos") or {}).get(coupure["id"], {}).get("jonction"))
+            libs = [_("Garder ce fondu (gratuit)")]
+            suites = [None]
+            if joint:
+                libs.append(_("Faire caler le dessin par l'IA (environ {p} $)", p=_prix(ML.PRIX_CORRIGER)))
+                suites.append("caler")
+            else:
+                libs += [_("Refaire le plan 3D à partir de l'image du film (environ {p} $)", p=_prix(p2)),
+                         _("Faire aussi en 3D les 4 secondes d'avant (environ {p} $)", p=_prix(p3))]
+                suites += ["depart", "tout3d"]
+            r = choisir_clair(
+                self, _("Passage du dessin à la 3D"),
+                _("A {t} s, l'image change d'un coup : le dessin et le plan 3D ne montrent pas l'objet à la même place.\nPhilCut a adouci ce "
+                  "passage par un fondu de 0,3 s. C'est souvent suffisant ; vous pourrez toujours y revenir.",
+                  t=f"{coupure['t']:.1f}".replace(".", ",")), libs)
+            choix = suites[r] if r is not None and 0 <= r < len(suites) else None
+        if choix == "caler":
+            from . import jonction as J
+            self.anim = a
+            self.corriger(demande=J.remarque([coupure], a))
+            return "caler"
         if choix == "depart":
             return self._raccord_depart(a, video, coupure)
         if choix == "tout3d":
@@ -1498,6 +1587,7 @@ class DialogueMotionLibre(QDialog):
             self._biblio_vue = MP.bibliotheque_citee(self.params, self.description.toPlainText())
         except Exception:      # noqa: BLE001 : la liste ne doit jamais empêcher d'écrire
             self._biblio_vue = []
+        self._biblio_vue = [b for b in self._biblio_vue if b["id"] not in {m["id"] for m in self._mes_images}]
         self.liste_images.clear()
         roles = {"telle": _("telle quelle"), "modele": _("modèle à redessiner")}
         lignes = [(m["id"], roles.get(m["role"], m["role"]), m.get("chemin")) for m in self._mes_images]
@@ -1661,11 +1751,31 @@ class DialogueMotionLibre(QDialog):
 
     def _image_choisie(self):
         i = self.liste_images.currentRow()
-        if not 0 <= i < len(self._mes_images) and len(self._mes_images) == 1:
+        b = i - len(self._mes_images)
+        if 0 <= b < len(self._biblio_vue):         # 1.4.190 (Philippe, 23/12 : « c'est la première image qui vient ») : jamais une autre image
+            return self._image_de_la_biblio(self._biblio_vue[b])
+        if i < 0 and len(self._mes_images) == 1:
             i = 0
         if not 0 <= i < len(self._mes_images):
             self.etat.setText(_("Choisissez d'abord une image dans la liste (ou ajoutez-en une)."))
             return None, None
+        return i, self._mes_images[i]
+
+    def _image_de_la_biblio(self, b):
+        """Un personnage de la bibliothèque est redessiné par l'IA, sans fond ; on peut aussi prendre son image telle quelle."""
+        choix = getattr(self, "_test_biblio", None)
+        if choix is None:
+            choix = choisir_clair(
+                self, self.windowTitle(),
+                _("« {n} » vient de votre bibliothèque. A la construction, l'IA le redessine dans le style de l'animation, déjà sans fond : il "
+                  "n'y a rien à retirer.\nVous pouvez aussi utiliser cette image telle quelle.", n=b["nom"]),
+                [_("Laisser l'IA le redessiner"), _("Utiliser cette image telle quelle (gratuit)")])
+        if choix != 1:
+            return None, None
+        self._mes_images.append({"id": b["id"], "chemin": b["fiche"], "role": "telle"})
+        i = len(self._mes_images) - 1
+        self._montrer_mes_images()
+        self.liste_images.setCurrentRow(i)
         return i, self._mes_images[i]
 
     def _remplacer_image(self, i, chemin):
@@ -1700,8 +1810,10 @@ class DialogueMotionLibre(QDialog):
         if not cadre.save(sortie):
             return False
         v["chemin"] = sortie
+        if self.description.toPlainText().strip() != str(self.anim.get("description") or "").strip():
+            return True                    # 1.4.190 : la description a changé : une nouvelle animation se prépare, l'ancienne n'est pas remontrée
         a = self.lire()
-        self._lancer(lambda t: self._verifier_et_apercu(t, a), _("Aperçu avec l'image corrigée (gratuit)"), self._fin_ia)
+        self._lancer(lambda t: self._verifier_et_apercu(t, a), _("Aperçu avec l'image corrigée (gratuit)"), self._fin_ancienne)
         return True
 
     def _fonds_a_retirer(self):
@@ -1816,7 +1928,7 @@ class DialogueMotionLibre(QDialog):
         self.moteur_libre.setCurrentIndex(max(0, self.moteur_libre.findData(ML.moteur_de(a))))
         self.etat.setText(_("✓ « {n} » repris.", n=nom))
         if ML.code_de(a):
-            self._lancer(lambda t: self._verifier_et_apercu(t, self.lire()), _("Animation libre : modèle"), self._fin_ia)
+            self._lancer(lambda t: self._verifier_et_apercu(t, self.lire()), _("Animation libre : modèle"), self._fin_ancienne)
         self._maj()
         return a
 
@@ -1857,7 +1969,7 @@ class DialogueMotionLibre(QDialog):
                                             "images choisies (les fichiers restent sur votre disque)."),
                 [_("Repartir de zéro"), _("Garder mon animation")], defaut=1, annuler=False) != 0:
             return
-        self.anim, self._erreurs, self.apercu_fichier, self.resultat = None, [], "", ""
+        self.anim, self._ancienne, self._erreurs, self.apercu_fichier, self.resultat = None, None, [], "", ""
         self._vider_apercu()
         self.description.clear()
         # 1.4.184 (Philippe, 22/12 : « nouvelle animation, il reset que la partie de gauche ») : tout, à droite aussi

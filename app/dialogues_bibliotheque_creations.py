@@ -542,7 +542,7 @@ class DialogueBibliothequeCreations(QDialog):
         h = QHBoxLayout()
         b = QPushButton(_("Enregistrer"))
         b.setStyleSheet("font-weight:600")
-        b.clicked.connect(self.enregistrer)
+        b.clicked.connect(lambda: self.enregistrer())
         h.addWidget(b)
         sons = self._sons(e)
         essai = e["genre"] in ("voix", "musicien") and self._reference_voix(e)
@@ -1057,7 +1057,7 @@ class DialogueBibliothequeCreations(QDialog):
             bd = QPushButton(_("Décrire d'après les photos…"))
             bd.setToolTip(_("L'IA écrit la description de ce qu'on voit (allure, cheveux, âge apparent, tenue, style), sans jamais "
                             "dire qui c'est ; avec « Inventé », on crée alors quelqu'un de nouveau qui en garde l'esprit"))
-            bd.clicked.connect(self.decrire_photos)
+            bd.clicked.connect(lambda: self.decrire_photos())
             h.addWidget(bd)
         fiche = (e.get("fichiers") or {}).get("planche")
         if fiche and os.path.exists(fiche) and e.get("genre") in ("personnage", "musicien"):

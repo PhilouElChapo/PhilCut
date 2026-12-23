@@ -174,7 +174,7 @@ the production. Answer in JSON only:
    an exploded view and reassembles, a camera that flies through or around a scene. Allowed: {plans3d}. It is a full-frame shot
    filmed by a video AI that follows a 3D draft. {"id": "short_id", "en": "precise English description of the shot second by
    second: subject, each motion with its seconds, camera path, background, style", "duree": 3 to 12 (an exploded view that closes
-   again needs 9 or more: 1 s whole, 3 s to open, 2 s held, 3 s to close), "refs": [ids of the
+   again needs 7: 1 s whole, 2.2 s to open, 1.6 s held, 2.2 s to close), "refs": [ids of the
    "images" above that define the look of the subject (the airplane drawing…); when the subject is one of MY IMAGES, use the
    id of that image: never draw a second version of it]}. In "en", also describe the SET: the same place, ground, sky, colours and light as
    the rest of the animation (never a plain studio background), so that the shot follows on from the other scenes. Draw everything else (the arrival before, the
@@ -787,6 +787,8 @@ def scene_plan3d(params, plan, taille, dossier, images=None, habiller=None, piec
     if dessins:
         scene["dessins_ref"] = [list(x) for x in dessins]
         scene["fichiers_dessins"] = {i: images[i]["chemin"] for i, _en in dessins}
+    if plan.get("jonction"):
+        scene["jonction"] = plan["jonction"]
     return B3.rythmer(scene, plan.get("en", ""))
 
 
@@ -814,6 +816,10 @@ def references_plan(plan, images, m, brouillon):
     chemins, legendes = chemins[: m.get("max_images", 4)], legendes[: m.get("max_images", 4)]
     if m.get("max_images", 0) == 0:
         legendes = []
+    j = (brouillon.get("scene") or {}).get("jonction")
+    if j and os.path.isfile(j.get("image") or "") and m.get("max_images", 0) > 0:          # 1.4.190
+        return ([j["image"]] + chemins)[: m["max_images"]], (["the START AND END FRAME of the shot: the exact set, framing, and place and size of the "
+                                                               "subject"] + legendes)[: m["max_images"]]
     if brouillon.get("decor_reel") and os.path.exists(brouillon["decor_reel"]) and m.get("max_images", 0) > 0:
         # 1.4.171 : le décor réel validé par Philippe part en première référence (même lieu, mêmes volumes)
         chemins = [brouillon["decor_reel"]] + chemins[: m.get("max_images", 4) - 1]
@@ -826,17 +832,22 @@ def filmer_plan3d(params, plan, brouillon, images, dossier, format_="16:9", prog
     from . import brouillon3d as B3, generateurs_video as GV
     if brouillon.get("finition") in ("blender", "embellir"):        # 1.4.188 : l'éclaté de Blender, tel quel ou embelli
         return finir_par_blender(params, plan, brouillon, images, dossier, progression, arret or (lambda: False))
-    m = modele_guide(params)
+    m = modele_guide(dict(params or {}, motion_pro_guide=brouillon["modele_guide"]) if brouillon.get("modele_guide") else params)
     if m is None:
         raise ValueError(_("Aucun modèle ne sait suivre un brouillon avec vos clefs : connectez fal.ai (Kling) ou xAI (Grok)."))
     chemins, legendes = references_plan(plan, images, m, brouillon)
     consigne = brouillon.get("consigne") or B3.consigne_video(params, brouillon["scene"], plan["en"], legendes[: m.get("max_images", 4)])
     dessine = B3.est_dessine(plan.get("en"), *legendes)
     if not brouillon.get("consigne") and not m.get("muse") and not m.get("sans_video"):          # 1.4.187 (la consigne relue par Philippe les contient déjà) : les rôles d'abord, toujours les mêmes, avant le déroulé
-        consigne = B3.amorce_guide(legendes, dessine) + consigne
+        consigne = B3.amorce_guide(legendes, dessine, bool(brouillon["scene"].get("jonction"))) + consigne
+    from .journal import noter_motion
+    noter_motion(f"   Plan 3D « {plan['id']} » : {m['id']}, {plan['duree']:g} s, brouillon et {len(chemins)} image(s) "
+                 f"({' ; '.join(legendes)})\n   Consigne envoyée : {consigne}")
     sortie = os.path.join(dossier, f"vid_{plan['id']}.mp4")
     depart = None
-    if m.get("muse") and (params or {}).get("clef_gemini"):
+    if m.get("muse") and brouillon["scene"].get("jonction"):          # 1.4.190 : la première image existe déjà, gratuite
+        depart = brouillon["scene"]["jonction"]["image"]
+    elif m.get("muse") and (params or {}).get("clef_gemini"):
         # 1.4.162 (conseil du guide Meta) : la mise en place rendue d'abord en image photoréaliste, avec les fiches
         try:
             depart = depart_reel(params, brouillon["video"], chemins, legendes, plan.get("en", ""), dossier, format_, dessine)
@@ -845,7 +856,8 @@ def filmer_plan3d(params, plan, brouillon, images, dossier, format_="16:9", prog
             ecrire("motion_pro", f"première image réelle du plan 3D impossible : {e}")
     GV.generer_guide(params, m["id"], brouillon["video"], chemins, consigne, sortie, plan["duree"], format_, progression,
                      arret or (lambda: False), depart=depart, dessine=dessine)
-    return {"chemin": sortie, "duree": float(plan["duree"]), "role": "plan", "brouillon": brouillon["video"],
+    sortie, jonction = coudre_jonction(brouillon, sortie)
+    return {"chemin": sortie, **jonction, "duree": float(plan["duree"]), "role": "plan", "brouillon": brouillon["video"],
             "refs": list(plan.get("refs") or []),
             "positions": brouillon["positions"], "principal": brouillon["scene"].get("principal"), "consigne": consigne,
             "modele": m["id"]}
@@ -859,9 +871,11 @@ def _clarte(img, alpha):
     return float(np.percentile(g, 75)) if g.size > 50 else 0.0
 
 
-def poser_sur_decor(decor, taille, fond="#3c3f44", sujet=None):
-    """La fonction qui pose chaque image transparente de Blender sur le décor peint, avec une ombre douce au sol."""
+def poser_sur_decor(decor, taille, fond="#3c3f44", sujet=None, boite=None):
+    """La fonction qui pose chaque image transparente de Blender sur le décor peint, avec une ombre douce au sol.
+    boite (1.4.190) : [x, y, l, h] en fractions : la première image y est amenée, les suivantes suivent (jonction avec les dessins)."""
     import cv2
+    from .jonction import ombrer
     import numpy as np
     L, H = taille
     img = cv2.imread(decor) if decor and os.path.isfile(decor) else None
@@ -884,6 +898,13 @@ def poser_sur_decor(decor, taille, fond="#3c3f44", sujet=None):
             return
         if rendu.shape[:2] != (H, L):
             rendu = cv2.resize(rendu, (L, H), interpolation=cv2.INTER_AREA)
+        if boite and "m" not in memoire:
+            x, y, w, h = cv2.boundingRect((rendu[:, :, 3] > 12).astype(np.uint8))
+            if w and h:
+                k_ = boite[2] * L / w
+                memoire["m"] = [[k_, 0.0, (boite[0] + boite[2] / 2) * L - (x + w / 2) * k_], [0.0, k_, (boite[1] + boite[3]) * H - (y + h) * k_]]
+        if memoire.get("m"):
+            rendu = cv2.warpAffine(rendu, np.float32(memoire["m"]), (L, H), flags=cv2.INTER_AREA if memoire["m"][0][0] < 1 else cv2.INTER_CUBIC)
         alpha = rendu[:, :, 3]
         x, y, w, h = cv2.boundingRect(alpha)
         out = base
@@ -893,14 +914,11 @@ def poser_sur_decor(decor, taille, fond="#3c3f44", sujet=None):
                 k_ = min(1.9, max(1.0, vise / max(1.0, _clarte(rendu, alpha)))) if vise else 1.0
                 memoire["lut"] = np.clip(np.arange(256) * k_, 0, 255).astype(np.uint8)
             rendu = cv2.merge([cv2.LUT(rendu[:, :, c], memoire["lut"]) for c in range(3)] + [alpha])
-            ombre = np.zeros((H // 4, L // 4), np.uint8)
-            cv2.ellipse(ombre, (int((x + w / 2) / 4), int(min(H - 2, sol - 0.01 * H) / 4)),
-                        (max(2, int(w * 0.11)), max(2, int(w * 0.01))), 0, 0, 360, 110, -1, cv2.LINE_AA)
-            ombre = cv2.resize(cv2.GaussianBlur(ombre, (0, 0), max(1.5, 0.004 * w)), (L, H), interpolation=cv2.INTER_LINEAR)
-            out = cv2.multiply(base, cv2.merge([255 - ombre] * 3), scale=1 / 255)
+            out = ombrer(base, x, sol, w)
         a3 = cv2.merge([alpha] * 3)
         fini = cv2.add(cv2.multiply(rendu[:, :, :3], a3, scale=1 / 255), cv2.multiply(out, 255 - a3, scale=1 / 255))
         cv2.imwrite(ch, fini, [cv2.IMWRITE_PNG_COMPRESSION, 1])
+    poser.memoire = memoire
     return poser
 
 
@@ -921,7 +939,17 @@ def rendu_blender(params, plan, brouillon, images, dossier, progression=None, ar
     sc.update(sol=False if decor else sc.get("sol", True), couleurs_exactes=True, rendu_final=True, fond_transparent=bool(decor))
     return B3.fabriquer(sc, os.path.join(dossier, f"blender_{plan['id']}_{int(time.time() * 1000) % 10 ** 8}.mp4"), params, progression, arret,
                         par_image=poser_sur_decor(decor, sc["taille"], sujet=next(
-                             ((images or {}).get(i, {}).get("chemin") for i in plan.get("refs") or []), None)) if decor else None)
+                             ((images or {}).get(i, {}).get("chemin") for i in plan.get("refs") or []), None),
+                             boite=(sc.get("jonction") or {}).get("boite")) if decor else None)
+
+
+def coudre_jonction(brouillon, chemin):
+    """1.4.190 : (le plan cousu sur l'image de jonction, {"jonction": …}) ; inchangé quand le plan n'en a pas."""
+    j = (brouillon.get("scene") or {}).get("jonction")
+    if not j or not os.path.isfile(j.get("image") or ""):
+        return chemin, {}
+    from . import jonction as J
+    return J.coudre(chemin, j, os.path.splitext(chemin)[0] + "_joint.mp4"), {"jonction": j}
 
 
 def finir_par_blender(params, plan, brouillon, images, dossier, progression=None, arret=lambda: False):
@@ -937,7 +965,9 @@ def finir_par_blender(params, plan, brouillon, images, dossier, progression=None
         mot = M.moteurs(params)[0]
         (GV.retoucher_muse if mot == "muse" else GV.retoucher_xai)(params, chemin, style, sortie, suite, arret)
         chemin, modele = sortie, mot + "-embellir"
+    chemin, jonction = coudre_jonction(brouillon, chemin)
     return {"chemin": chemin, "duree": float(r["scene"]["duree"]), "role": "plan", "brouillon": brouillon["video"], "refs": list(plan.get("refs") or []),
+            **jonction,
             "positions": r["positions"], "principal": r["scene"].get("principal"), "consigne": "", "modele": modele}
 
 
@@ -1016,6 +1046,7 @@ def consigne_ressources(lib, moteur="hyperframes", taille=(1920, 1080)):
     vids = {k: v for k, v in (res.get("videos") or {}).items() if v.get("role") != "plan"}
     plans3d = {k: v for k, v in (res.get("videos") or {}).items() if v.get("role") == "plan"}
     if plans3d:
+        from . import jonction as J
         L, H = taille
         morceaux.append(
             "FULL-FRAME GUIDED 3D SHOTS ALREADY FILMED (a video AI rendered them from a 3D draft; they fill the whole frame and "
@@ -1025,7 +1056,8 @@ def consigne_ressources(lib, moteur="hyperframes", taille=(1920, 1080)):
             "shrink it: it is the scene itself. Make the cut seamless: just before the shot starts, your drawn "
             "version of the subject must be at the same place and size as the subject in the shot's first frame (positions "
             "below); a short white flash or a quick zoom at the cut is welcome.\n" +
-            "\n".join(f"- {k}: {v.get('en', '')} ({v['duree']:g} s)\n" + _positions_texte(v, L, H) for k, v in plans3d.items()))
+            "\n".join(f"- {k}: {v.get('en', '')} ({v['duree']:g} s)\n" + (J.texte(k, v, taille) if v.get("jonction") else _positions_texte(v, L, H))
+                      for k, v in plans3d.items()))
     if vids:
         morceaux.append(
             "REALISTIC VIDEO EFFECTS ALREADY FILMED (black background; PhilCut lays them over your animation in screen mode, the "

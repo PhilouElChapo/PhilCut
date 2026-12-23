@@ -50,9 +50,12 @@ def essais_concernes(fichiers, tout=False):
 def controles_rapides(fichiers):
     fautes = []
     py = [f for f in fichiers if f.endswith(".py")]
-    if py:
-        r = subprocess.run([sys.executable, "-m", "pyflakes", *py], cwd=RACINE, capture_output=True, text=True)
-        fautes += [x for x in (r.stdout + r.stderr).splitlines() if x.strip()]
+    for f in py:                                    # seulement ce que cet envoi ajoute : les remarques anciennes ne cachent pas les neuves
+        def remarques(source):
+            r = subprocess.run([sys.executable, "-m", "pyflakes"], input=source, cwd=RACINE, capture_output=True, text=True)
+            return [re.sub(r"^<stdin>:\d+:\d+:? ", "", x) for x in (r.stdout + r.stderr).splitlines() if x.strip()]
+        avant = remarques(git("show", "origin/main:" + f))
+        fautes += [f"{f} : {x}" for x in remarques(lire(f)) if x not in avant]
     if any(f.startswith("app/") for f in fichiers):
         version = re.search(r'VERSION = "([^"]+)"', lire("app/config.py")).group(1)
         avant = re.search(r'VERSION = "([^"]+)"', git("show", "origin/main:app/config.py"))

@@ -4,7 +4,18 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.189 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.190 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.190 (motion design : l'eclate part de l'image du film et y revient)
+- « Raccord invisible » (Look pro, coche) : votre objet detoure est place dans le decor peint ; l'animation finit sur cette image, l'eclate en part et y revient, meme decor, camera fixe. Toutes les pieces restent dans l'image. Pendant les relectures, le passage est mesure et corrige.
+- Eclate moins lent : 2,2 s pour s'ouvrir et autant pour se refermer, 7 s en tout.
+- Fenetre du brouillon : le modele qui refilme se choisit sur place, prix a jour ; les outils de controle sont replies, chacun explique en une phrase ; un decoupage en pieces 3D rate est dit avant de payer.
+- Musique de l'animation : « Choisir » ouvre bien les fichiers, « Ecouter avec l'animation » la joue, et elle suit l'animation posee dans le film. « Inserer a la ligne rouge » insere bien a la ligne rouge.
+- 25 boutons du logiciel recevaient une valeur parasite au clic : corriges, avec un controle automatique.
+- Images : une image de la bibliotheque choisie n'est plus remplacee par la premiere de la liste.
+- Pendant une construction, le plan de l'ancienne animation ne s'affiche plus.
+- « Journal… » : tout ce qui s'est passe pendant les constructions, avec un bouton Copier (aussi dans le menu Outils).
+- Timeline : clic droit sur la barre verte (passage pret pour la lecture) pour la refaire ou l'enlever ; barre d'outils du plan : des boutons lisibles en entier, les autres dans « Plus ».
 
 ### 1.4.189 (l'eclate du motion design : Blender, lent, avec les pieces de votre image)
 - Un eclate dure 9 s : 3 s pour s'ouvrir, 3 s pour se refermer (il partait et revenait en 1 a 2 s).

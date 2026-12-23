@@ -7,7 +7,7 @@ import time
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (QDoubleSpinBox, QCheckBox, QComboBox, QDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
-                               QPlainTextEdit, QProgressBar, QPushButton, QVBoxLayout)
+                               QPlainTextEdit, QProgressBar, QPushButton, QVBoxLayout, QWidget)
 
 from . import decor_reel as DR
 from .langue import _
@@ -31,6 +31,11 @@ class DialogueBrouillon3D(QDialog):
         from .dialogues_creatif import ApercuCreation
         self.apercu = ApercuCreation(self)
         v.addWidget(self.apercu, 1)
+        self.l_avis = QLabel("")                         # 1.4.190 : ce qui n'a pas marché (pièces 3D…) se lit ici, avant de payer
+        self.l_avis.setWordWrap(True)
+        self.l_avis.setStyleSheet("color:#e0a030")
+        self.l_avis.hide()
+        v.addWidget(self.l_avis)
         v.addWidget(QLabel(_("Le plan, tel que l'IA l'a compris")))
         self.texte = QPlainTextEdit(description)
         self.texte.setMaximumHeight(90)
@@ -46,35 +51,54 @@ class DialogueBrouillon3D(QDialog):
         v.addLayout(h)
         # 1.4.169 (Philippe, 21/12) : l'IA regarde le brouillon rendu et le corrige, 3 tours au plus ; œuf ou pantin par personne
         from . import brouillon3d as B3
-        hr = QHBoxLayout()
+        # 1.4.190 (Philippe, 23/12 : « ces touches-là auraient servi à quoi ? je ne vois pas trop l'intérêt ») : repliées, chacune avec sa
+        # phrase ; elles ne servent que si le brouillon ne va pas
+        self.b_outils = QPushButton("")
+        self.b_outils.setCheckable(True)
+        self.b_outils.setStyleSheet("text-align:left;padding:5px 10px")
+        v.addWidget(self.b_outils)
+        self.zone_outils = QWidget()
+        go = QGridLayout(self.zone_outils)
+        go.setContentsMargins(12, 0, 0, 0)
+        v.addWidget(self.zone_outils)
+
+        def deplier(on):
+            self.zone_outils.setVisible(on)
+            self.b_outils.setText(("▾ " if on else "▸ ") + _("Le brouillon ne va pas ? Outils facultatifs"))
+        self.b_outils.toggled.connect(deplier)
+        deplier(False)
         self.b_relire = QPushButton(_("🔍 Faire relire par l'IA (3 tours au plus, environ {p} $ en tout)",
                                       p=f"{B3.cout_relecture(params):.2f}".replace(".", ",")))
         self.b_relire.setToolTip(_("L'IA regarde quatre images du brouillon, dit ce qui ne va pas (sujet hors cadre, personne qui "
                                    "flotte, mauvaise place, tailles fausses), corrige la scène, et Blender le refait (gratuit). "
                                    "Elle s'arrête dès qu'elle ne voit plus de défaut."))
         self.b_relire.clicked.connect(self.relire)
-        hr.addWidget(self.b_relire)
         self.b_planche = QPushButton(_("🖼 Planche d'avis (6 images)"))
         self.b_planche.setToolTip(_("Six images datées du brouillon : vous cochez celles qui ne vont pas et écrivez un mot ; "
                                     "l'IA corrige d'après vos remarques (quelques centimes), Blender refait le brouillon (gratuit)."))
         self.b_planche.clicked.connect(self.planche)
-        hr.addWidget(self.b_planche)
-        hr.addStretch(1)
-        v.addLayout(hr)
-        hd = QHBoxLayout()
         self.b_decor = QPushButton(_("🏞 Décor réel (Nano Banana 3, environ {p} $)", p=f"{DR.PRIX['1K']:.2f}".replace(".", ",")))
         self.b_decor.setToolTip(_("Blender rend le brouillon sans personnes ; l'IA en fait un vrai décor qui garde les formes et le "
                                   "cadrage ; vous le validez ; il part ensuite en première référence du plan. Rien ne part sans "
                                   "votre clic."))
-        self.b_decor.clicked.connect(self.decor)
-        hd.addWidget(self.b_decor)
+        self.b_decor.clicked.connect(lambda: self.decor())
         self.b_consigne = QPushButton(_("📝 Consigne vidéo, seconde par seconde"))
         self.b_consigne.setToolTip(_("L'IA décrit le plan seconde par seconde d'après le brouillon (environ 0,01 $) ; vous la relisez "
                                      "et la corrigez avant de fabriquer."))
         self.b_consigne.clicked.connect(self.consigne)
-        hd.addWidget(self.b_consigne)
-        hd.addStretch(1)
-        v.addLayout(hd)
+        self.l_decor = None
+        for n, (b, phrase) in enumerate((
+                (self.b_planche, _("Vous montrez ce qui ne va pas, image par image ; l'IA corrige.")),
+                (self.b_relire, _("L'IA cherche elle-même les défauts et les corrige.")),
+                (self.b_decor, _("Un vrai lieu à la place du décor en volumes.")),
+                (self.b_consigne, _("Lire et changer le texte exact envoyé à l'IA vidéo.")))):
+            lb = QLabel(phrase)
+            lb.setWordWrap(True)
+            go.addWidget(b, n, 0)
+            go.addWidget(lb, n, 1)
+            if b is self.b_decor:
+                self.l_decor = lb
+        go.setColumnStretch(1, 1)
         ht = QHBoxLayout()                              # 1.4.188 : la vitesse et la face, sans IA
         ht.addWidget(QLabel(_("Durée du plan")))
         self.duree = QDoubleSpinBox()
@@ -132,6 +156,14 @@ class DialogueBrouillon3D(QDialog):
         self.b_ok = QPushButton(_("Ce brouillon me va : fabriquer le plan"))
         self.b_ok.setStyleSheet("font-weight:600;padding:6px 14px")
         self.b_ok.clicked.connect(lambda: self._finir("video"))
+        # 1.4.190 (Philippe, 23/12 : « pourquoi Seedance ? perso j'aurais pris Grok ou Muse ») : le modèle se choisit ici, prix à jour
+        self.modele_par = QComboBox()
+        self.modele_par.setAccessibleName(_("Modèle qui refilme le plan"))
+        self.modele_par.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.modele_par.setMinimumContentsLength(16)
+        self.modele_par.activated.connect(lambda _i: self.choisir_modele(self.modele_par.currentData()))
+        self.modele_par.hide()
+        hb.addWidget(self.modele_par)
         hb.addWidget(self.b_ok)
         v.addLayout(hb)
         if duree:
@@ -141,10 +173,33 @@ class DialogueBrouillon3D(QDialog):
         self._montrer()
         self._finitions()
 
-    def regler(self, plan, images):
+    def regler(self, plan, images, avis=()):
         """Le plan et ses images (fenêtre Motion design) : les roles de la consigne, et les finitions possibles."""
         self.plan, self.images = plan, images
+        self.l_avis.setText("\n".join("⚠ " + a for a in avis or ()))
+        self.l_avis.setVisible(bool(avis))
+        from . import generateurs_video as GV
+        self.modele_par.clear()
+        for m in GV.guides(self.params):
+            if m.get("max_images", 0) > 0 and not m.get("sans_video"):       # ceux qui reçoivent le brouillon ET mes images
+                self.modele_par.addItem(str(m["nom"]).split(" :")[0], m["id"])
+        self.modele_par.setCurrentIndex(max(0, self.modele_par.findData((self.modele or {}).get("id"))))
+        self.modele_par.setVisible(self.modele_par.count() > 1 and self.modele_par.findData((self.modele or {}).get("id")) >= 0)
+        joint = bool((self.brouillon.get("scene") or {}).get("jonction"))
+        self.b_decor.setVisible(not joint)                       # le décor peint de l'animation est déjà là
+        self.l_decor.setVisible(not joint)
         self._finitions()
+
+    def choisir_modele(self, ident):
+        from . import generateurs_video as GV
+        m = next((x for x in GV.guides(self.params) if x["id"] == ident), None)
+        if m is None:
+            return
+        self.modele = m
+        self.brouillon["modele_guide"] = ident
+        self.brouillon.pop("consigne", None)                     # les images ne sont pas citées pareil d'un modèle à l'autre
+        self._finitions()
+        self.etat.setText(str(m["nom"]).split(" :")[0] + " : " + str(m.get("note", "")))
 
     def _finitions(self):
         from . import brouillon3d as B3, generateurs_video as GV, magnifier as M
@@ -158,7 +213,7 @@ class DialogueBrouillon3D(QDialog):
             self.b_embellir.setText(_("Blender embelli par l'IA (environ {p} $)", p=f"{M.prix(mots[0], duree):.2f}".replace(".", ",")))
         m = self.modele or {}
         if m.get("prix_s") and getattr(self, "plan", None):
-            self.b_ok.setText(_("Refilmer par {n} (environ {p} $)", n=str(m.get("nom", "")).split(" :")[0],
+            self.b_ok.setText(_("Refilmer par {n} (environ {p} $)", n=str(m.get("nom", "")).split(" :")[0].split(" 2")[0],
                                 p=f"{GV.prix_guide(m, duree):.2f}".replace(".", ",")))
             # un modèle qui ne reçoit pas d'images repeindrait le brouillon : jamais proposé pour mon image
             self.b_ok.setVisible(bool(m.get("max_images", 0)) or not self.plan.get("refs"))
@@ -264,8 +319,9 @@ class DialogueBrouillon3D(QDialog):
 
     def _adopter(self, r):
         """Le nouveau brouillon garde le décor réel validé ; sa consigne écrite ne vaut plus (la scène a changé)."""
-        if self.brouillon.get("decor_reel"):
-            r["decor_reel"] = self.brouillon["decor_reel"]
+        for k in ("decor_reel", "modele_guide"):
+            if self.brouillon.get(k):
+                r[k] = self.brouillon[k]
         r.pop("consigne", None)
         self.brouillon = r
 
@@ -419,10 +475,10 @@ class DialogueBrouillon3D(QDialog):
             self._consigne_fait(self.brouillon["consigne"], None)
             return
         from . import motion_pro as MP
-        m = MP.modele_guide(params) or {}
+        m = self.modele or MP.modele_guide(params) or {}
         plan = getattr(self, "plan", None) or {"en": description, "refs": []}        # 1.4.187 : posés par la fenêtre Motion design
         legendes = MP.references_plan(plan, getattr(self, "images", None), m, self.brouillon)[1]
-        amorce = "" if m.get("muse") or m.get("sans_video") else B3.amorce_guide(legendes, B3.est_dessine(description, *legendes))
+        amorce = "" if m.get("muse") or m.get("sans_video") else B3.amorce_guide(legendes, B3.est_dessine(description, *legendes), bool(scene.get("jonction")))
         self._lancer(lambda t: amorce + B3.consigne_video(params, scene, description, legendes), self._consigne_fait)
 
     def _consigne_fait(self, texte, err):
