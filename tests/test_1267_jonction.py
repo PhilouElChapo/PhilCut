@@ -92,6 +92,13 @@ class Jonction(Base):
         self.assertIn("at 6.4 s", rq)
         self.assertEqual(J.remarque([], {"libre": lib}), "")
 
+    def test_grok_retire(self):
+        """24/12 : jamais proposé pour suivre un brouillon, même s'il était choisi avant."""
+        p = {"clef_fal": "a:b", "clef_xai": "k", "motion_pro_guide": "grok-guide"}
+        self.assertNotIn("grok-guide", [m["id"] for m in GV.guides(p)])
+        self.assertEqual(MP.modele_guide(p)["id"], "seedance-guide")
+        self.assertIsNone(MP.modele_guide({"clef_xai": "k"}))
+
     def test_fenetre_du_brouillon(self):
         from app.dialogues_brouillon3d import DialogueBrouillon3D
         br = {"video": film(os.path.join(self.d, "b.mp4")), "scene": dict(self.scene, jonction=self.j), "positions": {}}

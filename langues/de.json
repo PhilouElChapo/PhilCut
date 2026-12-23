@@ -11712,7 +11712,6 @@
  "Autre instant": "Anderer Zeitpunkt",
  "Embellir par l'IA (0,04 $)": "Per KI verschönern (0,04 $)",
  "Image terne ? « Embellir par l'IA » la refait (prix demandé avant) ; un second clic revient à l'image du film.": "Blasses Bild? „Per KI verschönern“ erstellt es neu (Preis wird vorher abgefragt); ein zweiter Klick kehrt zum Filmbild zurück.",
- "Aucun modèle ne sait suivre un brouillon avec vos clefs : connectez fal.ai (Kling) ou xAI (Grok).": "Kein Modell kann mit Ihren Schlüsseln einem Entwurf folgen: fal.ai (Kling) oder xAI (Grok) verbinden.",
  "Blender décompressé, mais introuvable dans {d}.": "Blender entpackt, aber nicht gefunden in {d}.",
  "Blender introuvable sur blender.org : {e}": "Blender auf blender.org nicht gefunden: {e}",
  "Blender n'a rendu aucune image.": "Blender hat kein Bild gerendert.",
@@ -13599,5 +13598,6 @@
  "raccord invisible : {e}": "unsichtbarer Anschluss: {e}",
  "« {n} » vient de votre bibliothèque. A la construction, l'IA le redessine dans le style de l'animation, déjà sans fond : il n'y a rien à retirer.\nVous pouvez aussi utiliser cette image telle quelle.": "„{n}“ stammt aus Ihrer Bibliothek. Beim Erstellen zeichnet die KI es im Stil der Animation neu, bereits ohne Hintergrund: Es gibt nichts zu entfernen.\nSie können dieses Bild auch unverändert verwenden.",
  "▶ Ecouter avec l'animation": "▶ Mit der Animation anhören",
- "✓ Créée : {d} s, {b} bpm calé sur {n} changement(s) de plan. « Ecouter avec l'animation » la joue.": "✓ Erstellt: {d} s, {b} bpm, auf {n} Schnitt(e) abgestimmt. „Mit der Animation anhören“ spielt sie ab."
+ "✓ Créée : {d} s, {b} bpm calé sur {n} changement(s) de plan. « Ecouter avec l'animation » la joue.": "✓ Erstellt: {d} s, {b} bpm, auf {n} Schnitt(e) abgestimmt. „Mit der Animation anhören“ spielt sie ab.",
+ "Aucun modèle ne sait suivre un brouillon avec vos clefs : connectez fal.ai (Kling, Muse, Seedance).": "Mit Ihren Schlüsseln kann kein Modell einem Entwurf folgen: Verbinden Sie fal.ai (Kling, Muse, Seedance)."
 }

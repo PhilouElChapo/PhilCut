@@ -1596,7 +1596,8 @@ GUIDES = [
      "modele": REG.modele("video_omni"), "repli": REG.repli("video_omni"), "prix_s": 0.07, "duree_auto": True,
      "durees": list(range(3, 16)), "max_images": 4, "formats": ["16:9", "9:16"], "sans_video": True,
      "note": _("ouvert en Europe ; suit les dessins et le déroulé, moins fidèle aux mouvements de caméra")},
-    {"id": "grok-guide", "fournisseur": "xai", "nom": "Grok : rend le brouillon réel (xAI)", "prix_s": PRIX_RETOUCHE_S,
+    # 1.4.191 (Philippe, 24/12 : « A : retirer Grok ») : ce service de xAI ne reçoit aucune image, il recopiait les volumes gris ; plus proposé
+    {"id": "grok-guide", "retire": True, "fournisseur": "xai", "nom": "Grok : rend le brouillon réel (xAI)", "prix_s": PRIX_RETOUCHE_S,
      "durees": list(range(1, 16)), "max_images": 0,
      "note": _("moins cher ; sans image de référence, l'aspect tient par la consigne seulement")},
 ]
@@ -1606,7 +1607,7 @@ def guides(params=None):
     """Les modèles « plan guidé » utilisables avec les clefs de ce poste, le plus fidèle d'abord."""
     en_ligne = {m["id"]: m for m in _catalogue_en_ligne() if m.get("guide")} if params is not None else {}
     out = [dict(m, **en_ligne.get(m["id"], {})) for m in GUIDES]
-    return [m for m in out if clef(params, m["fournisseur"])] if params is not None else out
+    return [m for m in out if clef(params, m["fournisseur"]) and not m.get("retire")] if params is not None else out
 
 
 def guide(ident, params=None):

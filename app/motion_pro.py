@@ -834,7 +834,7 @@ def filmer_plan3d(params, plan, brouillon, images, dossier, format_="16:9", prog
         return finir_par_blender(params, plan, brouillon, images, dossier, progression, arret or (lambda: False))
     m = modele_guide(dict(params or {}, motion_pro_guide=brouillon["modele_guide"]) if brouillon.get("modele_guide") else params)
     if m is None:
-        raise ValueError(_("Aucun modèle ne sait suivre un brouillon avec vos clefs : connectez fal.ai (Kling) ou xAI (Grok)."))
+        raise ValueError(_("Aucun modèle ne sait suivre un brouillon avec vos clefs : connectez fal.ai (Kling, Muse, Seedance)."))
     chemins, legendes = references_plan(plan, images, m, brouillon)
     consigne = brouillon.get("consigne") or B3.consigne_video(params, brouillon["scene"], plan["en"], legendes[: m.get("max_images", 4)])
     dessine = B3.est_dessine(plan.get("en"), *legendes)

@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.190 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.191 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.191 (Grok ne suit plus les brouillons 3D)
+- « Plan 3D par » : Grok est retire (il ne recevait pas vos images et recopiait les volumes gris). Restent Seedance, Muse, Kling et Gemini Omni. Grok reste disponible pour les autres videos et pour « Magnifier ».
 
 ### 1.4.190 (motion design : l'eclate part de l'image du film et y revient)
 - « Raccord invisible » (Look pro, coche) : votre objet detoure est place dans le decor peint ; l'animation finit sur cette image, l'eclate en part et y revient, meme decor, camera fixe. Toutes les pieces restent dans l'image. Pendant les relectures, le passage est mesure et corrige.
