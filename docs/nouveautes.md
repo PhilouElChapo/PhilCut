@@ -4,9 +4,9 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.188 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.189 (comprend tout ce qui est sorti depuis la 0.4.4)
 
-### 1.4.188 (l'eclate du motion design : Blender, lent, avec les pieces de votre image)
+### 1.4.189 (l'eclate du motion design : Blender, lent, avec les pieces de votre image)
 - Un eclate dure 9 s : 3 s pour s'ouvrir, 3 s pour se refermer (il partait et revenait en 1 a 2 s).
 - Fenetre du brouillon : « Garder ce rendu Blender (gratuit) » pose les pieces faites de votre image sur le decor peint, avec les couleurs de l'image ; « Blender embelli par l'IA » ajoute matiere et lumiere ; « Refilmer par… » reste au choix. Prix sur les boutons.
 - « Duree du plan » puis « Refaire a cette vitesse », et « Tourner l'objet d'un quart de tour » : gratuits, sans IA.
