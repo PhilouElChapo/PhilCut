@@ -1163,6 +1163,9 @@ class Fenetre(QMainWindow):
                 ent(None, _("Mes plans IA déjà fabriqués (dossier)…"),
                     _("Les plans vidéo générés et les logos fabriqués sont gardés dans ce dossier, même s'ils ne sont plus dans un projet."),
                     self._dossier_fabrique),
+                ent(icone("ia"), _("Magnifier le plan choisi (mêmes éléments, plus beau)…"),
+                    _("Une animation finie repassée par une IA vidéo : matière, lumière, ombres, fluidité ; prix annoncé, original gardé"),
+                    quand(lambda e: e.sur_plan_choisi("magnifier", "video"))),
                 ent(icone("ia"), _("Plan de liaison entre deux plans…"),
                     _("Un plan qui part de la dernière image d'un plan et arrive à la première image du suivant : l'IA regarde les "
                       "deux images et propose des passages. Transition 3D gratuite, IA de ce poste, ou Gemini (prix annoncé)."),

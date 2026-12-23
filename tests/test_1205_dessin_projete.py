@@ -85,7 +85,7 @@ class Dessin(unittest.TestCase):
         ch = dessin(d)
         vu = {}
 
-        def ecrire(params, desc, t, duree, objets_glb=None, dossiers_glb=(), personnages=None, dessins=None):
+        def ecrire(params, desc, t, duree, objets_glb=None, dossiers_glb=(), personnages=None, dessins=None, images=None):
             vu.update(dessins=dessins, persos=personnages, desc=desc)
             return B3.valider(AVION)
         images = {"piper_plane": {"chemin": ch, "en": "yellow cartoon Piper"},

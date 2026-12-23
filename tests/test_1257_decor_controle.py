@@ -86,7 +86,7 @@ class DecorControle(unittest.TestCase):
         brouillon = {"video": self.v, "scene": B3.valider(SCENE), "positions": {}, "decor_reel": self.img, "consigne": "0-3 s: x"}
         modele = {"id": "kling", "max_images": 4}
         with mock.patch.object(MP, "modele_guide", lambda p: modele), \
-                mock.patch("app.generateurs_video.generer_guide", lambda params, mid, video, chemins, consigne, sortie, duree, fmt, prog, arret, depart=None: vus.update(chemins=chemins, consigne=consigne)):
+                mock.patch("app.generateurs_video.generer_guide", lambda params, mid, video, chemins, consigne, sortie, duree, fmt, prog, arret, depart=None, dessine=False: vus.update(chemins=chemins, consigne=consigne)):
             MP.filmer_plan3d({}, {"id": "p1", "en": "x", "duree": 3, "refs": []}, brouillon, {}, self.d)
         self.assertEqual(vus["chemins"][0], self.img)                      # le décor réel est la première référence
         self.assertEqual(vus["consigne"], "0-3 s: x")                      # la consigne relue par Philippe est celle qui part

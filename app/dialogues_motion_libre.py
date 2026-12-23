@@ -396,7 +396,7 @@ class DialogueMotionLibre(QDialog):
                                  "rebondit, s'effondre), lueur, grain, flou, et 244 effets pixel art (pixelfx) ; gratuits, "
                                  "calculés sur ce poste ; l'IA s'en sert quand la description le demande"))
         self.pro_3d.setChecked(bool(p.get("motion_pro_3d", True)))
-        self.pro_guide = QCheckBox(_("Plan 3D guidé (Blender, puis Kling ou Grok)"))      # 1.4.88
+        self.pro_guide = QCheckBox(_("Plan 3D guidé (brouillon Blender, puis IA vidéo)"))      # 1.4.88
         self.pro_guide.setToolTip(_("Pour un objet qui tourne ou s'éclate, une caméra qui traverse : un brouillon 3D gratuit fait "
                                     "par Blender, que vous regardez et corrigez, puis votre modèle vidéo le rend réel avec "
                                     "l'aspect des dessins ; le prix est demandé"))
@@ -1021,7 +1021,7 @@ class DialogueMotionLibre(QDialog):
                     res["images"][img["id"]] = prep["deja"]["images"][img["id"]]
                     continue
                 try:
-                    res["images"][img["id"]] = dict(MP.dessiner(params, img, dossier), en=img["en"],
+                    res["images"][img["id"]] = dict(MP.dessiner(params, img, dossier, comme=MP.image_de_style(prep)), en=img["en"],
                                                      **{k: img[k] for k in ("fiche", "nom_biblio", "genre_biblio", "telle", "decor")
                                                         if k in img})
                     MP.noter_payee(dossier, "images", img["id"], res["images"][img["id"]], a.get("description", ""))
@@ -1078,13 +1078,12 @@ class DialogueMotionLibre(QDialog):
         g = MP.modele_guide(self.params)
         if g is None or g.get("max_images", 0) > 0:
             return True
-        autre = next((m for m in GV.guides(self.params) if m.get("max_images", 0) > 0), None)
+        autres = [m for m in GV.guides(self.params) if m.get("max_images", 0) > 0 and not m.get("sans_video")][:3]
         duree = max(x["duree"] for x in prep["plans3d"])
         choix = getattr(self, "_test_guide", 0 if getattr(self, "_test_oui", False) else None)
         if choix is None:
             libs = [_("Sans plan 3D : mon image animée par le code (gratuit)")]
-            if autre:
-                libs.append(_("Passer à {n} (environ {p} $)", n=autre["nom"].split(" :")[0], p=_prix(GV.prix_guide(autre, duree))))
+            libs += [_("Passer à {n} (environ {p} $)", n=m["nom"].split(" :")[0], p=_prix(GV.prix_guide(m, duree))) for m in autres]
             choix = choisir_clair(
                 self, self.windowTitle(),
                 _("« {m} » ne reçoit aucune image : il recopierait les formes simples du brouillon, pas votre objet.\nUn modèle qui "
@@ -1092,7 +1091,8 @@ class DialogueMotionLibre(QDialog):
                   m=g["nom"]), libs)
         if choix is None:
             return False
-        if choix == 1 and autre:
+        if 1 <= choix <= len(autres):
+            autre = autres[choix - 1]
             self.params["motion_pro_guide"] = autre["id"]
             self.pro_guide_par.setCurrentIndex(max(0, self.pro_guide_par.findData(autre["id"])))
             return True
@@ -1149,7 +1149,7 @@ class DialogueMotionLibre(QDialog):
                     res["images"][img["id"]] = prep["deja"]["images"][img["id"]]
                     continue
                 try:
-                    res["images"][img["id"]] = dict(MP.dessiner(params, img, dossier), en=img["en"],
+                    res["images"][img["id"]] = dict(MP.dessiner(params, img, dossier, comme=MP.image_de_style(prep)), en=img["en"],
                                                      **{k: img[k] for k in ("fiche", "nom_biblio", "genre_biblio", "telle", "decor")
                                                         if k in img})
                     MP.noter_payee(dossier, "images", img["id"], res["images"][img["id"]], a.get("description", ""))
@@ -1189,6 +1189,7 @@ class DialogueMotionLibre(QDialog):
             for plan in list(prep["plans3d"]):
                 d = DialogueBrouillon3D(self, params, brouillons[plan["id"]], plan["en"], MP.modele_guide(params),
                                         plan["duree"], dossier)
+                d.plan, d.images = plan, res["images"]
                 if d.exec() != QDialog.Accepted:
                     prep["plans3d"].remove(plan)
                     ratees.append(_("plan 3D « {i} » : laissé de côté, fait en dessins", i=plan["id"]))
@@ -1450,6 +1451,7 @@ class DialogueMotionLibre(QDialog):
             r = a["libre"]["ressources"]["videos"][coupure["id"]]
             d = DialogueBrouillon3D(self, self.params, brouillon, r.get("en", ""), MP.modele_guide(self.params),
                                     float(r.get("duree") or 5) + recul, os.path.dirname(brouillon["video"]))
+            d.plan, d.images = dict(r, refs=r.get("refs") or []), (((a.get("libre") or {}).get("ressources") or {}).get("images") or {})
             if not getattr(self, "_test_oui", False) and d.exec() != QDialog.Accepted:
                 self.etat.setText(_("Rien n'a changé : le fondu reste en place."))
                 return

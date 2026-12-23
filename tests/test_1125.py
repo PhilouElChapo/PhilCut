@@ -127,7 +127,7 @@ class TestPro(unittest.TestCase):
         MP.preparer = lambda p, a, i, v, g=False: {"complexite": 3, "blocs": ["confetti"], "images": [{"id": "canon", "en": "cannon"}],
                                           "videos": [], "pourquoi": "essai"}
 
-        def dessiner(p, img, dossier, style=""):
+        def dessiner(p, img, dossier, style="", comme=None):
             appels["dessins"] += 1
             return {"chemin": base["libre"]["ressources"]["images"]["canon"]["chemin"], "largeur": 160, "hauteur": 140}
         MP.dessiner = dessiner

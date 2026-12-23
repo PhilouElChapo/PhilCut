@@ -683,7 +683,7 @@ def prix_muse_prolonger(duree_source, duree):
 
 
 def restyler_muse(params, video, consigne, sortie, images=None, depart=None, progression=None, arret=lambda: False,
-                  son="No speech, no music."):
+                  son="No speech, no music.", dessine=None):
     """1.4.162 (guide Meta : « previs : the camera, positions and timing of @Video1 » ; « restyle @Video1, do not continue
     it ») : une vidéo de mise en place (brouillon Blender, éclaté) refaite en prise de vue réelle par Muse Video 2. images :
     [(ce qu'elle montre, chemin)] → @Image1… ; depart : une première image déjà rendue réelle (conseil de Meta : la mise en
@@ -698,8 +698,11 @@ def restyler_muse(params, video, consigne, sortie, images=None, depart=None, pro
     if depart and os.path.exists(depart):
         refs = refs[:18] + [("the first frame of the shot, already photorealistic: start exactly from it", depart)]
     roles = "; ".join(f"@Image{k + 1} is {t}" for k, (t, _c) in enumerate(refs) if t)
-    texte = ("Restyle @Video1 into a live-action shot, do not continue it: keep exactly the camera, the positions, the sizes "
-             "and the timing of @Video1, second by second. " + (roles + ". " if roles else "") + positiver(consigne).strip()
+    # 1.4.187 : dessine = None (éclaté réaliste, comme avant), sinon plan 3D guidé : un dessin animé reste un dessin animé
+    genre = ("a finished shot in exactly the drawing style of the reference images" if dessine else "a live-action shot")
+    forme = "" if dessine is None else ("The shape, the parts and the proportions of every subject are those of its reference image. ")
+    texte = (f"Restyle @Video1 into {genre}, do not continue it: keep exactly the camera, the positions, the sizes "
+             "and the timing of @Video1, second by second. " + forme + (roles + ". " if roles else "") + positiver(consigne).strip()
              + (" " + son if son else ""))
     corps = {"prompt": texte[:6000], "video_urls": [televerser(cle, src)], "resolution": "720p"}
     if refs:
@@ -1116,7 +1119,7 @@ def prix_retouche(duree):
     return round(PRIX_RETOUCHE_S * float(duree or 0), 2)
 
 
-def retoucher_xai(params, video, consigne, sortie, progression=None, arret=lambda: False):
+def retoucher_xai(params, video, consigne, sortie, progression=None, arret=lambda: False, conserver=True):
     """La vidéo retouchée par Grok selon la consigne (en anglais, par l'affirmative) ; le reste est gardé. Au-delà de 8,5 s,
     la vidéo est retouchée en morceaux, recollés ensuite."""
     from . import moteur
@@ -1136,7 +1139,7 @@ def retoucher_xai(params, video, consigne, sortie, progression=None, arret=lambd
             src = os.path.join(dossier, f".morceau_{k}_{os.path.basename(sortie)}")
             moteur.lancer(["-y", "-v", "error", "-ss", f"{k * pas_:.3f}", "-i", video, "-t", f"{pas_:.3f}", "-c:v", "libx264",
                            "-preset", "veryfast", "-crf", "16", "-c:a", "aac", src])
-        corps = {"model": MODELE_RETOUCHE, "prompt": positiver(consigne).rstrip(". ") + "." + CONSERVER,
+        corps = {"model": MODELE_RETOUCHE, "prompt": positiver(consigne).rstrip(". ") + "." + (CONSERVER if conserver else ""),
                  "video": {"url": _video_xai(src)}}
         import hashlib
         empreinte = hashlib.sha1(json.dumps(corps, sort_keys=True).encode("utf-8")).hexdigest()[:16]
@@ -1572,6 +1575,12 @@ def noter_envoi(ident, consigne, duree, image=None, references=None, image_fin=N
 # des autres listes : ils ne savent pas partir d'un texte seul. Philippe (10/12) : Kling ou Grok d'abord, Seedance ensuite.
 # Prix indicatifs relevés le 10/12/2026 (corrigés par le catalogue en ligne) ; chacun passe un essai réel avant d'être conseillé.
 GUIDES = [
+    # 1.4.187 (Philippe, 23/12 : « regarde ce que nous avons mal fait ») : le modèle de la méthode vue en vidéo, jamais branché sur
+    # le brouillon ; prix relevé le 23/12/2026 : 0,19 $ la seconde en 720p avec une vidéo jointe, secondes envoyées ET fabriquées
+    {"id": "seedance-guide", "fournisseur": "fal", "seedance": True, "nom": "Seedance 2.5 Flash : brouillon et images (fal)",
+     "modele": REG.modele("video_guide_seedance"), "prix_s": 0.38, "durees": list(range(4, 31)), "max_images": 9,
+     "formats": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
+     "note": _("la méthode des vidéos Blender : le brouillon donne la caméra et les places, vos images donnent l'aspect ; 720p")},
     # 1.4.162 (Philippe, 19/12 : « Muse pour les scènes complexes ») : le brouillon devient @Video1, 19 images de référence, et
     # une première image rendue réelle (Gemini) ; facturé sur les secondes envoyées et fabriquées
     {"id": "muse-guide", "fournisseur": "fal", "muse": True, "nom": "Muse Video 2 : suit le brouillon, 19 images (fal)",
@@ -1609,13 +1618,50 @@ def prix_guide(m, duree):
     d = max(1.0, float(duree))
     if m.get("duree_auto"):
         d = max(d, 10.0)
+    if m.get("seedance"):
+        return round(float(m.get("prix_s") or 0) * max(4.0, d), 2)
     if m.get("muse"):                                # 4 s au moins, plus la première image rendue réelle (Gemini)
         return round(float(m.get("prix_s") or 0) * max(4.0, d) + 0.04, 2)
     return round(float(m.get("prix_s") or 0) * d, 2)
 
 
+def sur_fond_uni(chemin):
+    """1.4.187 : une image détourée posée sur un gris clair uni (un fond transparent arrive noir, ou avec d'anciennes couleurs)."""
+    from PySide6.QtGui import QColor, QImage, QPainter
+    q = QImage(chemin)
+    if q.isNull() or not q.hasAlphaChannel():
+        return chemin
+    out = QImage(q.size(), QImage.Format_RGB32)
+    out.fill(QColor("#d9dbdd"))
+    p = QPainter(out)
+    p.drawImage(0, 0, q)
+    p.end()
+    sortie = os.path.splitext(chemin)[0] + "_fond_uni.png"
+    return sortie if out.save(sortie) else chemin
+
+
+def guider_seedance(cle, m, brouillon, images, consigne, sortie, duree, format_, progression=None, arret=lambda: False):
+    """1.4.187 : la méthode de la vidéo suivie par Philippe (10/12) : le brouillon en @Video1 (caméra, places, minutage) et les
+    images en @Image1… (l'aspect). Doc fal relevée le 23/12/2026."""
+    av = progression_souple(progression)
+    av and av(0.02, _("Envoi du brouillon à fal.ai…"))
+    corps = {"prompt": consigne, "video_urls": [televerser(cle, brouillon)], "resolution": "720p", "generate_audio": False,
+             "duration": str(int(max(m["durees"][0], min(m["durees"][-1], round(float(duree))))))}
+    if format_ in (m.get("formats") or []):
+        corps["aspect_ratio"] = format_
+    refs = [i for i in (images or []) if i and os.path.exists(i)][: int(m.get("max_images", 9))]
+    if refs:
+        av and av(0.05, _("Envoi des images de référence…"))
+        corps["image_urls"] = [televerser(cle, sur_fond_uni(assez_grande(i))) for i in refs]
+    r = demande_fal(cle, m["modele"], corps, progression, arret, attente=900.0)
+    url = ((r or {}).get("video") or {}).get("url")
+    if not url:
+        raise ErreurGenerateur(_("Réponse inattendue de fal.ai : {r}", r=str(r)[:200]))
+    return telecharger(url, sortie)
+
+
 def generer_guide(params, ident, brouillon, images, consigne, sortie, duree, format_="16:9", progression=None,
-                  arret=lambda: False, depart=None):
+                  arret=lambda: False, depart=None, dessine=False):
     """Le plan final : il suit le brouillon (caméra, gestes) avec l'aspect des images de référence."""
     m = guide(ident)
     if m is None:
@@ -1625,11 +1671,15 @@ def generer_guide(params, ident, brouillon, images, consigne, sortie, duree, for
         raise ErreurGenerateur(_("Il faut la clef de {f} : Préférences › IA › Connecter une IA.",
                                  f=FOURNISSEURS[m["fournisseur"]]["nom"]))
     if m["fournisseur"] == "xai":
-        return retoucher_xai(params, brouillon, consigne, sortie, progression, arret)
+        # 1.4.187 (Philippe, 23/12 : « l'IA veut absolument suivre les modèles Blender ») : la phrase « tout le reste comme dans la
+        # vidéo d'origine », faite pour les retouches, partait aussi avec le brouillon : on demandait de GARDER les formes grises
+        return retoucher_xai(params, brouillon, consigne, sortie, progression, arret, conserver=False)
+    if m.get("seedance"):
+        return guider_seedance(cle, m, brouillon, images, consigne, sortie, duree, format_, progression, arret)
     if m.get("muse"):
         # les rôles des images sont déjà écrits dans la consigne (brouillon3d.consigne_video), dans le même ordre
         return restyler_muse(params, brouillon, consigne, sortie, [("", ch) for ch in images or []], depart, progression,
-                             arret)
+                             arret, dessine=dessine)
     if m["fournisseur"] == "google":
         from .fabrique import generer_omni
         refs = [i for i in (images or []) if i and os.path.exists(i)][: int(m.get("max_images", 4))]

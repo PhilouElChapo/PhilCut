@@ -356,13 +356,20 @@ def params_3d(params, correction=False):
 
 
 def ecrire(params, description, taille=(1280, 720), duree=6.0, objets_glb=None, dossiers_glb=(), personnages=None,
-           dessins=None):
-    """La scène écrite par l'IA de texte d'après la description (vérifiée). dessins : [(id, description anglaise)]."""
+           dessins=None, images=None):
+    """La scène écrite par l'IA de texte d'après la description (vérifiée). dessins : [(id, description anglaise)].
+    images (1.4.187) : [(id, chemin)] montrées à l'IA : dans la méthode suivie, l'IA construit le brouillon « de CETTE montre » ;
+    PhilCut ne lui montrait pas le Piper, elle inventait un avion à aile basse."""
     from . import ia
     L, H = taille
+    images = [(i, c) for i, c in images or [] if c and os.path.isfile(c)][:3]
+    if images:
+        description += ("\n\nREFERENCE PICTURES attached, in order: " + ", ".join(i for i, _c in images) + ". LOOK at them and give the "
+                        "volumes of each subject the same silhouette and proportions as its picture: place of the wings (high or low), "
+                        "struts, tail, wheels, number of parts, and the same side facing the camera at t = 0. Volumes only, no detail.")
     r = ia.demander(params_3d(params), _consigne(L, H, duree, bool(objets_glb)) + _bibliotheque(objets_glb) + _personnages(personnages)
                     + _dessins(dessins),
-                    description,
+                    description, images=[c for _i, c in images] or None,
                     json_attendu=True, max_jetons=6000)
     return valider(r, dossiers_glb)
 
@@ -459,6 +466,27 @@ def replier(scene):
 
 
 # ------------------------------------------------------------------ rendu
+def en_gris(scene):
+    """1.4.187 (décision de Philippe du 21/12, « gris seulement », et guide RFIA : « décor en gris uni ») : tout en gris neutres,
+    sauf les personnes (un œuf ou un pantin garde sa couleur, qui dit qui il est). Une couleur dans le brouillon était recopiée."""
+    if scene.get("couleurs_exactes") or any(o.get("textures") or o.get("dessin") for o in scene.get("objets") or []):
+        return scene
+
+    def gris(c, bas=0.42, haut=0.80):
+        try:
+            v = [int(c[k:k + 2], 16) / 255 for k in (1, 3, 5)]
+        except (TypeError, ValueError, IndexError):
+            v = [0.6] * 3
+        n = round(255 * (bas + (haut - bas) * (0.3 * v[0] + 0.59 * v[1] + 0.11 * v[2])))
+        return f"#{n:02x}{n:02x}{n:02x}"
+    out = copy.deepcopy(scene)
+    for o in out.get("objets") or []:
+        if not (o.get("partie_de") or isinstance(o.get("oeuf"), dict) or isinstance(o.get("mannequin"), dict)):
+            o["couleur"] = gris(o.get("couleur"))
+    out["fond"], out["couleur_sol"] = "#d9dbdd", gris(out.get("couleur_sol"), 0.5, 0.66)
+    return out
+
+
 def fabriquer(scene, sortie, params=None, progression=None, arret=lambda: False, dessins=None):
     """Le brouillon en MP4 (sans son) ; renvoie {video, positions, premiere, derniere} (images PNG de début et de fin).
     dessins : {id: chemin du dessin} projetés sur les pièces marquées (1.4.106 ; sinon ceux gardés dans la scène)."""
@@ -478,7 +506,7 @@ def fabriquer(scene, sortie, params=None, progression=None, arret=lambda: False,
         if brut.get("dessins_ref"):
             scene["dessins_ref"] = brut["dessins_ref"]
     with open(os.path.join(d, "scene.json"), "w", encoding="utf-8") as f:
-        json.dump(scene, f)
+        json.dump(scene if fichiers or (params or {}).get("brouillon_couleurs") else en_gris(scene), f)
     blender.rendre(os.path.join(d, "scene.json"), d, params, progression, arret)
     images = sorted(x for x in os.listdir(d) if x.startswith("img_") and x.endswith(".png"))
     if not images:
@@ -610,16 +638,50 @@ def position(positions, t, objet):
 
 
 # ------------------------------------------------------------------ consigne du modèle vidéo
-CONSIGNE_VIDEO = """You write the prompt for a video AI that receives @Video1 (a rough grey 3D draft made of simple shapes) and the
-reference images {images}. The final shot must follow @Video1 EXACTLY for camera path, framing, timing and motion of every part,
-second by second, while the look (shapes, materials, colours, style) comes from the reference images and the description.
-Write ONE English prompt: first the roles ("@Video1 gives only the camera path and the motion; @Image1 is …; the look, colours
-and materials come from the reference images"), then the shot second by second ("0-2 s: …"), then the style.
+CONSIGNE_VIDEO = """You write the prompt for a video AI that receives @Video1 (a layout of the shot in simple volumes) and the
+reference images {images}.
+@Video1 gives ONLY the camera path, the framing, the timing and the PLACE of each element on screen. The IMAGES give everything
+we see: silhouette, proportions, number and position of the parts, colours, markings, materials and drawing style. When the
+volumes of @Video1 differ from an image, the image always wins (a high-wing airplane in the image stays a high-wing airplane).
+Write ONE English prompt: first the role of each reference, then the shot second by second ("0-2 s: …") saying what the REAL
+subject does and what the camera does, then the set (place, ground, sky, light), then the style of the images.
+Never describe the volumes themselves: no cylinder, box, sphere, no size in metres, no colour taken from the layout.
 Rules for that prompt (1.4.161, Meta's guide and Philippe): every sentence is POSITIVE, it says what we see, never what to avoid
 (write "plain unbranded surfaces", "clean picture", "keep the same face, eyes, hair and outfit"); a negation must never drop a
-requirement, turn it into what to keep. Call the figures of the draft by who they are ("the pilot", "the hostess") and describe
-them as real people; the words mannequin, dummy, render, Blender, placeholder, grey shape and draft stay out of the prompt (they
-turn people into mannequins). Answer with the prompt only."""
+requirement, turn it into what to keep. Call the figures by who they are ("the pilot", "the hostess") and describe them as real
+people, or as the drawn characters of the images when the style is a cartoon; the words mannequin, dummy, render, Blender,
+placeholder, grey shape and draft stay out of the prompt (they turn people into mannequins). Answer with the prompt only."""
+
+DESSIN = re.compile(r"cartoon|illustrat|drawn|drawing|anime|hand-?paint|flat (?:design|colou?r)|comic|ink (?:line|outline)|dessin|bande dessin", re.I)
+
+
+def est_dessine(*textes):
+    """Le style demandé est un dessin (cartoon, illustration…) et non une prise de vue réelle."""
+    return any(DESSIN.search(t or "") for t in textes)
+
+
+def amorce_guide(legendes, dessine=False):
+    """1.4.187 : ce qui est dit d'abord, toujours, quel que soit le texte écrit par l'IA : à quoi sert le brouillon, à quoi servent
+    les images (méthode des vidéos Blender et du guide RFIA : « on enlève tout ce que le modèle pourrait copier »)."""
+    roles = " ".join(f"@Image{k + 1} is {l}." for k, l in enumerate(legendes))
+    style = "the exact drawing style of the images" if dessine else "a finished, photorealistic film look"
+    return ("@Video1 is the camera and layout guide only: follow its camera path, framing, timing and the place of each element. "
+            + roles + " Every subject is exactly the one of its image: same silhouette, proportions, parts, colours, markings and "
+            f"details; its simple volumes in @Video1 are fully replaced by it. Everything on screen is fully finished in {style}, "
+            "with rich textures, shading and natural contact shadows.\n\n")
+
+
+def _pour_la_consigne(scene):
+    """La scène lue par l'IA qui écrit la consigne : places, trajets et caméra ; ni formes, ni couleurs, ni tailles des objets
+    (elle les décrivait, et le modèle vidéo les filmait)."""
+    s = replier(scene)
+    objets = []
+    for o in s.get("objets") or []:
+        if o.get("forme") not in ("oeuf", "mannequin"):
+            o = {k: v for k, v in o.items() if k not in ("forme", "dims", "couleur", "fichier", "dessin", "textures")}
+        objets.append(o)
+    return {k: v for k, v in dict(s, objets=objets).items()
+            if k not in ("fond", "couleur_sol", "pieces_glb", "fichiers_dessins", "dessins_ref")}
 
 
 def consigne_video(params, scene, description, legendes):
@@ -630,7 +692,7 @@ def consigne_video(params, scene, description, legendes):
              "a \"mannequin\" is a grey jointed figure standing for a real person who does the listed gestures; its \"fiche\" "
              "names the reference image that gives that person's face and clothes; an \"oeuf\" is a coloured egg standing for a "
              "real person: it gives only where that person is and where they go, describe natural human gestures for them):\n"
-             + json.dumps(replier(scene), ensure_ascii=False))
+             + json.dumps(_pour_la_consigne(scene), ensure_ascii=False))
     return ia.demander(params, CONSIGNE_VIDEO.replace("{images}", roles), texte, max_jetons=3000).strip()
 
 

@@ -118,7 +118,7 @@ class Melange(unittest.TestCase):
         self.assertEqual(r["plans3d"][0]["refs"], ["avion"])
         self.assertEqual(MP.lire_preparation({"plans3d": [{"id": "x", "en": "y"}]}, set())["plans3d"], [])
         params = {"clef_fal": "k"}
-        self.assertEqual(MP.modele_guide(params)["id"], "muse-guide")          # 1.4.162 : Muse par défaut
+        self.assertEqual(MP.modele_guide(params)["id"], "seedance-guide")      # 1.4.187 : le modèle de la méthode Blender
         p = MP.prix(r, "claude-sonnet-5-5", params)
         self.assertGreater(p["plans3d"], 2.0)
         self.assertIsNone(MP.modele_guide({}))
@@ -176,7 +176,7 @@ class Melange(unittest.TestCase):
         self.assertEqual(vu["corps"]["image_urls"], ["https://fal/avion.png"])
         self.assertEqual(vu["corps"]["duration"], "5")
         self.assertEqual(r["role"], "plan")
-        with mock.patch.object(GV, "retoucher_xai", lambda params, v, c, s, p=None, a=None: s):
+        with mock.patch.object(GV, "retoucher_xai", lambda params, v, c, s, p=None, a=None, conserver=True: s):
             self.assertEqual(GV.generer_guide({"clef_xai": "k"}, "grok-guide", brouillon, [img], "c", os.path.join(d, "g.mp4"), 5),
                              os.path.join(d, "g.mp4"))
 

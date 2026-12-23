@@ -33,8 +33,8 @@ class Muse(unittest.TestCase):
     def test_guide_muse(self):
         params = {"clef_fal": "f"}
         m = GV.guides(params)[0]
-        self.assertEqual(m["id"], "muse-guide")
-        self.assertEqual(GV.prix_guide(m, 3), round(0.16 * 4 + 0.04, 2))
+        self.assertEqual(m["id"], "seedance-guide")          # 1.4.187 : la méthode Blender ; Muse reste au choix
+        self.assertEqual(GV.prix_guide(GV.guide("muse-guide"), 3), round(0.16 * 4 + 0.04, 2))
         with mock.patch.object(GV, "attendre_fal", self.faux), mock.patch.object(GV, "televerser", lambda c, ch: "u"):
             GV.generer_guide(params, "muse-guide", self.v, [self.img], "@Image1 is the pilot. 0-2 s: he walks, no text.",
                              os.path.join(self.d, "o.mp4"), 3, depart=self.img)

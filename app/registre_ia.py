@@ -45,6 +45,8 @@ ROLES = {
                             "usage": _("Retoucher une vidéo, rendre un brouillon réel (xAI)")},
     "video_guide_kling": {"nom": "Kling O3 vidéo vers vidéo (fal.ai)", "defaut": "fal-ai/kling-video/o3/pro/video-to-video/reference",
                           "usage": _("Plan 3D guidé par le brouillon")},
+    "video_guide_seedance": {"nom": "Seedance 2.5 Flash, vidéo et images de référence (fal.ai)",
+                             "defaut": "bytedance/seedance-2.5/flash/reference-to-video", "usage": _("Plan 3D guidé par le brouillon")},
     "video_reference": {"nom": "Kling O3 Référence", "defaut": "kling-o3-ref",
                         "usage": _("Plans d'un personnage fidèle à sa fiche (prolonger, corriger, assistant)")},
     "video_reference_grok": {"nom": "Grok Imagine 1.5 Référence", "defaut": "grok-15-ref",

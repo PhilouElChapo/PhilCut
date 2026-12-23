@@ -1900,6 +1900,8 @@ class Timeline(QGraphicsView):
             a.setToolTip(_("Les lèvres du personnage suivent la voix ou la chanson posée sous ce plan"))
             a = m.addAction(_("Prolonger ce plan (image tenue, ralenti ou IA)…"), lambda: self.demande_menu.emit(clip["id"], "prolonger"))
             a.setToolTip(_("Quelques secondes de plus, ou la suite de la scène par l'IA, à partir de la dernière image"))   # 0.9.72
+            a = m.addAction(_("Magnifier par l'IA vidéo (mêmes éléments, plus beau)…"), lambda: self.demande_menu.emit(clip["id"], "magnifier"))
+            a.setToolTip(_("Une animation finie repassée par une IA vidéo : matière, lumière, ombres, fluidité ; prix annoncé, original gardé"))
             if self._plan_suivant(clip):                       # 0.9.56
                 m.addAction(_("Plan de liaison avec le plan suivant…"), lambda: self.demande_menu.emit(clip["id"], "liaison"))
         a = m.addAction(_("Muet"), lambda: self._muet(clip))

@@ -2275,6 +2275,8 @@ class Editeur(QWidget):
             self.aplatir_plan(ident)
         elif quoi == "atelier_image":
             self.atelier_image(ident)
+        elif quoi == "magnifier":
+            self.magnifier(ident)
         elif quoi == "decor":
             self.poser_decor(ident)
         elif quoi == "objet_video":
@@ -3498,6 +3500,17 @@ class Editeur(QWidget):
             return self.fabrique_musique()
         from .dialogues_creatif import DialogueAtelierIA
         self._ouvrir_atelier(DialogueAtelierIA(self, famille))
+
+    def magnifier(self, cid):
+        """1.4.187 : une animation finie, embellie par une IA vidéo sans changer ses éléments."""
+        from .dialogues_magnifier import DialogueMagnifier
+        c = self.projet.clip(cid)
+        m = self.projet.media(c["media"]) if c else None
+        if not m or m.get("genre") != "video" or not os.path.exists(m.get("chemin") or ""):
+            self.encart.message(_("Choisissez une vidéo de la timeline (une animation posée, par exemple)."))
+            return None
+        from .widgets import non_bloquante
+        return non_bloquante(self, ("magnifier", cid), lambda: DialogueMagnifier(self, c, m))
 
     def plan_liaison(self, clip=None):
         """Plan de liaison (0.9.56) entre un plan et le suivant ; sans plan donné : le plan sous la tête de lecture, ou le

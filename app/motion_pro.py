@@ -159,7 +159,10 @@ the production. Answer in JSON only:
    text reveals, particles, transitions, counters…); [] if none fits],
  "images": [at most 4 objects, characters or props that must LOOK REAL or detailed (a cannon, an airplane, a gift, a product…),
    drawn once as illustrations: {"id": "short_id", "en": "precise English description of the object alone, its view angle and
-   style", "forme": "carre" | "large" | "haut"}; do not list texts, simple shapes, particles or backgrounds. A character whose
+   style", "forme": "carre" | "large" | "haut"}; do not list texts, simple shapes or particles. THE SET: when the animation
+   takes place somewhere (a runway, a street, a room…) and MY IMAGES give no backdrop, the first entry is that place, empty,
+   painted full-frame: {"id": "decor", "decor": true, "forme": "large", "en": "the empty place, ground, sky, light, same drawing
+   style as the subjects"}; a set built from code shapes looks 30 years old. A character whose
    gesture is animated by code (a wave, a salute) needs the moving limb as its own image (e.g. "pilot_body" without the right
    arm, and "pilot_arm"), so the code can rotate it at the shoulder. Two different characters NEVER share one drawing: each
    named character, each character of MY LIBRARY and each of MY IMAGES that plays a role gets its own entry (two pilots = two
@@ -214,7 +217,8 @@ def lire_preparation(d, noms_blocs, avec_images=True, avec_videos=True, noms_pix
             continue
         vus.add(i)
         images.append({"id": i, "en": str(x["en"]).strip()[:400],
-                       "forme": x.get("forme") if x.get("forme") in ("carre", "large", "haut") else "carre"})
+                       "forme": x.get("forme") if x.get("forme") in ("carre", "large", "haut") else "carre",
+                       **({"decor": True} if x.get("decor") is True and not any(m.get("decor") for m in list(mes or []) + images) else {})})
     videos = []
     for k, x in enumerate((d.get("videos") or []) if avec_videos else []):
         if not isinstance(x, dict) or not str(x.get("en", "")).strip():
@@ -594,7 +598,19 @@ def retirer_vert(source, sortie):
     return ww, hh
 
 
-def dessiner(params, img, dossier, style=""):
+def image_de_style(prep):
+    """1.4.187 : mon image qui donne le style aux dessins et au décor (le sujet du plan 3D d'abord, sinon la première)."""
+    miennes = [i for i in (prep or {}).get("images") or [] if i.get("telle") and os.path.isfile(i.get("chemin_fourni") or "")
+               and not i["chemin_fourni"].lower().endswith(".svg")]
+    sujets = {r for x in (prep or {}).get("plans3d") or [] for r in x.get("refs") or []}
+    return next((i["chemin_fourni"] for i in miennes if i["id"] in sujets), miennes[0]["chemin_fourni"] if miennes else None)
+
+
+STYLE_COMME = (" The reference picture gives the STYLE only: draw in exactly the same hand, the same line, shading, texture, palette and "
+               "light, so that both look taken from one film. Draw only what is described here.")
+
+
+def dessiner(params, img, dossier, style="", comme=None):
     """Un dessin de la préproduction : PNG transparent dans `dossier`. Renvoie {chemin, largeur, hauteur}."""
     from . import ia
     sortie = os.path.join(dossier, f"img_{img['id']}.png")
@@ -607,6 +623,19 @@ def dessiner(params, img, dossier, style=""):
             from PySide6.QtCore import Qt
             q = q.scaled(2048, 2048, Qt.KeepAspectRatio, Qt.SmoothTransformation)
         q.save(sortie)
+        return {"chemin": sortie, "largeur": q.width(), "hauteur": q.height()}
+    if img.get("decor"):                     # 1.4.187 : le décor peint, plein cadre ; fini les pistes et les arbres en formes de code
+        consigne = (f"{img['en']}. {style or 'High-quality detailed illustration, painted light, depth and atmosphere'}. A complete wide "
+                    "film set filling the whole frame, with foreground, middle ground and distance; the place is empty, plain "
+                    "unbranded surfaces.")
+        octets = (ia.generer_image_refs(params, consigne + STYLE_COMME, [comme], format_="16:9", legendes=["the drawing style to follow"])
+                  if comme else ia.generer_image(params, consigne))
+        with open(sortie, "wb") as f:
+            f.write(octets)
+        from PySide6.QtGui import QImage
+        q = QImage(sortie)
+        if q.isNull():
+            raise ValueError(_("Image illisible : {f}", f=sortie))
         return {"chemin": sortie, "largeur": q.width(), "hauteur": q.height()}
     brut = os.path.join(dossier, f"dessin_{img['id']}_brut.png")
     if img.get("fiche") and os.path.exists(img["fiche"]):      # 1.4.89 : dessiné d'après sa fiche de la bibliothèque
@@ -621,6 +650,9 @@ def dessiner(params, img, dossier, style=""):
                         "full body, in the style asked.")
             legende = f"sheet of {img.get('nom_biblio', img['id'])}"
         octets = ia.generer_image_refs(params, consigne, [img["fiche"]], legendes=[legende])
+    elif comme:
+        octets = ia.generer_image_refs(params, consigne_dessin(img, style) + STYLE_COMME, [comme],
+                                       legendes=["the drawing style to follow"])
     else:
         octets = ia.generer_image(params, consigne_dessin(img, style))
     with open(brut, "wb") as f:
@@ -741,7 +773,9 @@ def scene_plan3d(params, plan, taille, dossier, images=None, habiller=None, piec
                              "en": (images or {}).get(i, {}).get("en", "")}
         dessins = [d for d in dessins if d[0] not in pieces]       # déjà l'aspect du dessin : rien à projeter dessus
     scene = B3.ecrire(params, desc, t, plan["duree"], objets_glb=objets_glb or None,
-                      dossiers_glb=tuple({os.path.dirname(g) for g in pieces.values()}), personnages=persos, dessins=dessins)
+                      dossiers_glb=tuple({os.path.dirname(g) for g in pieces.values()}), personnages=persos, dessins=dessins,
+                      images=[(i, (images or {})[i].get("chemin")) for i in plan.get("refs", []) if i in (images or {})
+                              and i not in ids_persos])
     if objets_glb:
         scene["pieces_glb"] = objets_glb
         B3.marquer_pieces(scene, objets_glb)
@@ -757,12 +791,10 @@ def brouillon_plan3d(params, plan, scene, dossier, progression=None, arret=lambd
     return B3.fabriquer(scene, os.path.join(dossier, f"brouillon_{plan['id']}.mp4"), params, progression, arret)
 
 
-def filmer_plan3d(params, plan, brouillon, images, dossier, format_="16:9", progression=None, arret=None):
-    """Le plan final, qui suit le brouillon, avec l'aspect des dessins de référence. Renvoie {chemin, duree, role, …}."""
-    from . import brouillon3d as B3, generateurs_video as GV
-    m = modele_guide(params)
-    if m is None:
-        raise ValueError(_("Aucun modèle ne sait suivre un brouillon avec vos clefs : connectez fal.ai (Kling) ou xAI (Grok)."))
+def references_plan(plan, images, m, brouillon):
+    """Les images envoyées avec le brouillon, dans l'ordre (@Image1…), et ce que chacune montre. La consigne à relire (fenêtre du
+    brouillon) et l'envoi prennent la même liste (1.4.187 : la consigne relue ne citait jamais mes images)."""
+    images = images or {}
     chemins, legendes = [], []
     for i in plan.get("refs", []):
         v = images.get(i) or {}
@@ -781,25 +813,38 @@ def filmer_plan3d(params, plan, brouillon, images, dossier, format_="16:9", prog
         # 1.4.171 : le décor réel validé par Philippe part en première référence (même lieu, mêmes volumes)
         chemins = [brouillon["decor_reel"]] + chemins[: m.get("max_images", 4) - 1]
         legendes = ["the REAL SET of the shot: same place, same volumes, same light"] + legendes[: m.get("max_images", 4) - 1]
+    return chemins, legendes
+
+
+def filmer_plan3d(params, plan, brouillon, images, dossier, format_="16:9", progression=None, arret=None):
+    """Le plan final, qui suit le brouillon, avec l'aspect des dessins de référence. Renvoie {chemin, duree, role, …}."""
+    from . import brouillon3d as B3, generateurs_video as GV
+    m = modele_guide(params)
+    if m is None:
+        raise ValueError(_("Aucun modèle ne sait suivre un brouillon avec vos clefs : connectez fal.ai (Kling) ou xAI (Grok)."))
+    chemins, legendes = references_plan(plan, images, m, brouillon)
     consigne = brouillon.get("consigne") or B3.consigne_video(params, brouillon["scene"], plan["en"], legendes[: m.get("max_images", 4)])
+    dessine = B3.est_dessine(plan.get("en"), *legendes)
+    if not brouillon.get("consigne") and not m.get("muse") and not m.get("sans_video"):          # 1.4.187 (la consigne relue par Philippe les contient déjà) : les rôles d'abord, toujours les mêmes, avant le déroulé
+        consigne = B3.amorce_guide(legendes, dessine) + consigne
     sortie = os.path.join(dossier, f"vid_{plan['id']}.mp4")
     depart = None
     if m.get("muse") and (params or {}).get("clef_gemini"):
         # 1.4.162 (conseil du guide Meta) : la mise en place rendue d'abord en image photoréaliste, avec les fiches
         try:
-            depart = depart_reel(params, brouillon["video"], chemins, legendes, plan.get("en", ""), dossier, format_)
+            depart = depart_reel(params, brouillon["video"], chemins, legendes, plan.get("en", ""), dossier, format_, dessine)
         except Exception as e:                       # noqa: BLE001 : sans elle, Muse part du brouillon seul
             from .journal import ecrire
             ecrire("motion_pro", f"première image réelle du plan 3D impossible : {e}")
     GV.generer_guide(params, m["id"], brouillon["video"], chemins, consigne, sortie, plan["duree"], format_, progression,
-                     arret or (lambda: False), depart=depart)
+                     arret or (lambda: False), depart=depart, dessine=dessine)
     return {"chemin": sortie, "duree": float(plan["duree"]), "role": "plan", "brouillon": brouillon["video"],
             "refs": list(plan.get("refs") or []),
             "positions": brouillon["positions"], "principal": brouillon["scene"].get("principal"), "consigne": consigne,
             "modele": m["id"]}
 
 
-def depart_reel(params, video, chemins, legendes, plan_en, dossier, format_="16:9"):
+def depart_reel(params, video, chemins, legendes, plan_en, dossier, format_="16:9", dessine=False):
     """La première image du brouillon 3D rendue réelle par Gemini (Nano Banana) : même cadrage, mêmes places et poses,
     l'aspect des fiches. Environ 0,04 $."""
     from . import ia, moteur
@@ -809,6 +854,10 @@ def depart_reel(params, video, chemins, legendes, plan_en, dossier, format_="16:
                 "angle, framing, positions, sizes and poses. The people and the objects look exactly like the other reference "
                 "images: the same facial features, hair, outfits, designs, colours and markings, real materials and natural "
                 "light, real people. " + (plan_en or "").strip())
+    if dessine:                                   # 1.4.187 : un cartoon devenait une photo : le style est celui des images
+        consigne = ("Turn the FIRST image, a layout of the shot, into one finished film frame in exactly the drawing style of the other "
+                    "reference images: the same camera angle, framing and places as the layout; the subjects are exactly those of the "
+                    "reference images, same silhouette, proportions, parts, colours and markings. " + (plan_en or "").strip())
     png = ia.generer_image_refs(params, consigne, [cadre] + list(chemins)[:4], format_=format_,
                                 legendes=["the layout to follow exactly: camera, positions, sizes and poses"] + list(legendes)[:4])
     sortie = os.path.join(dossier, f"depart_reel_{int(time.time() * 1000) % 10 ** 9}.png")
@@ -845,7 +894,23 @@ def consigne_ressources(lib, moteur="hyperframes", taille=(1920, 1080)):
         morceaux.append(
             "ILLUSTRATIONS ALREADY DRAWN FOR YOU (transparent PNG, use them instead of drawing these objects in SVG; give each a "
             f"width in u and keep its proportions; animate them like any element). Access: {acces}, e.g. {balise}.\n" +
-            "\n".join(f"- {k}: {v['en']} ({v.get('largeur', '?')}×{v.get('hauteur', '?')} px)" for k, v in imgs.items()))
+            "\n".join(f"- {k}: {v['en']} ({v.get('largeur', '?')}×{v.get('hauteur', '?')} px)"
+                      + (" — THE SET: full-frame picture behind everything" if v.get("decor") else "") for k, v in imgs.items()))
+        # 1.4.187 (Philippe, 23/12 : « les animations font années 90 ») : ce qui sépare un film d'aujourd'hui d'un vieux dessin animé
+        morceaux.append(
+            "FINISH (the look of a film made today):\n"
+            + ("- The set is the painted picture above, full-frame, covering the frame (object-fit: cover), with a slow camera move "
+               "(scale 1.0 to 1.08 and a small pan). Never draw sky, sun, ground, trees or buildings again in SVG or CSS over it.\n"
+               if any(v.get("decor") for v in imgs.values()) else
+               "- Do not build a place out of flat SVG or CSS shapes (sun, trees, houses, runway stripes): prefer a rich gradient or "
+               "textured background with depth and light.\n")
+            + "- An object stands IN the set: a soft blurred contact shadow on the ground that follows it, the same light direction, a "
+              "size that fits the perspective.\n"
+              "- Motion has weight: anticipation, overshoot, follow-through, motion blur on fast moves, slightly different timing for "
+              "each element; never a constant linear slide, never everything at once.\n"
+              "- A flat picture (a head, an airplane seen from the side) never turns edge-on: at most 25° around its vertical axis, "
+              "with a small swing or a nod instead of a full turn, unless the user explicitly asks for a full turn.\n"
+              "- Finish with a light colour grade, a subtle vignette and fine grain over the whole frame.")
         noms = [v["nom_biblio"] for v in imgs.values() if v.get("nom_biblio")]
         if noms:                                  # 1.4.108 : « Pilote Maxime » devenait un titre ajouté en fin de film
             morceaux.append("NAMES FROM MY LIBRARY (" + ", ".join(noms) + ") in the description say which character or object "

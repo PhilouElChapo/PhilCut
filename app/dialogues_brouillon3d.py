@@ -322,8 +322,12 @@ class DialogueBrouillon3D(QDialog):
         if self.brouillon.get("consigne"):
             self._consigne_fait(self.brouillon["consigne"], None)
             return
-        legendes = ["the real set"] if self.brouillon.get("decor_reel") else []
-        self._lancer(lambda t: B3.consigne_video(params, scene, description, legendes), self._consigne_fait)
+        from . import motion_pro as MP
+        m = MP.modele_guide(params) or {}
+        plan = getattr(self, "plan", None) or {"en": description, "refs": []}        # 1.4.187 : posés par la fenêtre Motion design
+        legendes = MP.references_plan(plan, getattr(self, "images", None), m, self.brouillon)[1]
+        amorce = "" if m.get("muse") or m.get("sans_video") else B3.amorce_guide(legendes, B3.est_dessine(description, *legendes))
+        self._lancer(lambda t: amorce + B3.consigne_video(params, scene, description, legendes), self._consigne_fait)
 
     def _consigne_fait(self, texte, err):
         self._occuper(False)

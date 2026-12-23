@@ -4,7 +4,14 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.186 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.187 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.187 (l'IA video ne recopie plus les formes de Blender ; decor peint ; « Magnifier »)
+- Plan 3D guide : PhilCut demandait a Grok de garder « tout comme dans la video d'origine », donc les formes du brouillon. Corrige. Le brouillon est rendu en gris, l'IA qui le construit voit votre image, et la consigne dit d'abord : la camera et les places viennent du brouillon, l'aspect vient de vos images.
+- Nouveau modele pour suivre un brouillon : Seedance 2.5 Flash (fal), celui de la methode Blender ; il recoit la video et vos images.
+- Un dessin anime reste un dessin anime avec Muse (il devenait une prise de vue reelle).
+- Motion design : le decor est peint par l'IA d'images dans le style de vos dessins, au lieu d'etre fait de formes de code ; ombres au sol, mouvements avec du poids, etalonnage leger.
+- Clic droit sur une video › « Magnifier par l'IA video » (aussi Fabrique IA › Video) : memes elements, plus de matiere et de lumiere ; prix affiche, original garde, comparaison avant de poser.
 
 ### 1.4.186 (detourer en deux clics ; un objet qui s'eclate entre deux images, sans brouillon 3D)
 - Atelier image, sous le pinceau : « Garder le rouge, enlever tout le reste » et « Inverser la zone » (Ctrl+I). Le vrai damier s'affiche : le fond retire se voit.

@@ -78,7 +78,7 @@ class Scene(unittest.TestCase):
     def test_scene_plan3d_et_correction(self):
         vu = {}
 
-        def ecrire(params, desc, taille, duree, objets_glb=None, dossiers_glb=(), personnages=None, dessins=None):
+        def ecrire(params, desc, taille, duree, objets_glb=None, dossiers_glb=(), personnages=None, dessins=None, images=None):
             vu.update(objets_glb=objets_glb, dossiers=dossiers_glb, dessins=dessins)
             return B3.valider(self._brut(), dossiers_glb)
         plan = {"id": "avion_eclate", "en": "the plane lands then explodes into its parts", "duree": 5, "refs": ["avion"]}
