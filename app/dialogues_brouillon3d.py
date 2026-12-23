@@ -6,7 +6,7 @@ import time
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
+from PySide6.QtWidgets import (QDoubleSpinBox, QCheckBox, QComboBox, QDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                                QPlainTextEdit, QProgressBar, QPushButton, QVBoxLayout)
 
 from . import decor_reel as DR
@@ -75,6 +75,23 @@ class DialogueBrouillon3D(QDialog):
         hd.addWidget(self.b_consigne)
         hd.addStretch(1)
         v.addLayout(hd)
+        ht = QHBoxLayout()                              # 1.4.188 : la vitesse et la face, sans IA
+        ht.addWidget(QLabel(_("Durée du plan")))
+        self.duree = QDoubleSpinBox()
+        self.duree.setRange(2.0, 15.0)
+        self.duree.setSingleStep(1.0)
+        self.duree.setDecimals(1)
+        self.duree.setSuffix(" s")
+        ht.addWidget(self.duree)
+        self.b_duree = QPushButton(_("🐢 Refaire à cette vitesse (gratuit)"))
+        self.b_duree.setToolTip(_("Plus long = plus lent : tout le mouvement est étiré, rien d'autre ne change"))
+        self.b_duree.clicked.connect(self.appliquer_duree)
+        ht.addWidget(self.b_duree)
+        self.b_tourner = QPushButton(_("↻ Tourner l'objet d'un quart de tour (gratuit)"))
+        self.b_tourner.clicked.connect(self.tourner)
+        ht.addWidget(self.b_tourner)
+        ht.addStretch(1)
+        v.addLayout(ht)
         self.zone_avis = QHBoxLayout()
         v.addLayout(self.zone_avis)
         self.zone_personnes = QVBoxLayout()
@@ -96,15 +113,87 @@ class DialogueBrouillon3D(QDialog):
         b_sans.clicked.connect(self.reject)
         hb.addWidget(b_sans)
         hb.addStretch(1)
+        # 1.4.188 : un objet en vraies pièces peut être fini par Blender (gratuit), par Blender puis l'IA, ou refilmé par l'IA
+        self.b_blender = QPushButton(_("Garder ce rendu Blender (gratuit)"))
+        self.b_blender.setToolTip(_("Les pièces faites de votre image, rendues en qualité par Blender et posées sur le décor peint ; "
+                                    "rien n'est redessiné par une IA vidéo"))
+        self.b_blender.clicked.connect(lambda: self._finir("blender"))
+        hb.addWidget(self.b_blender)
+        self.b_embellir = QPushButton("")
+        self.b_embellir.setToolTip(_("Le même rendu, puis l'IA vidéo ajoute matière et lumière en gardant les pièces et le mouvement"))
+        self.b_embellir.clicked.connect(lambda: self._finir("embellir"))
+        hb.addWidget(self.b_embellir)
         self.b_ok = QPushButton(_("Ce brouillon me va : fabriquer le plan"))
         self.b_ok.setStyleSheet("font-weight:600;padding:6px 14px")
-        self.b_ok.clicked.connect(self.accept)
+        self.b_ok.clicked.connect(lambda: self._finir("video"))
         hb.addWidget(self.b_ok)
         v.addLayout(hb)
         if duree:
             self.etat.setText(_("Plan de {d} s. Prix du plan demandé au début : rien d'autre n'est payé ici.", d=duree))
         self.resize(820, 680)
+        self.modele = modele
         self._montrer()
+        self._finitions()
+
+    def regler(self, plan, images):
+        """Le plan et ses images (fenêtre Motion design) : les roles de la consigne, et les finitions possibles."""
+        self.plan, self.images = plan, images
+        self._finitions()
+
+    def _finitions(self):
+        from . import brouillon3d as B3, generateurs_video as GV, magnifier as M
+        sc = self.brouillon.get("scene") or {}
+        pieces, duree = B3.en_pieces(sc), float(sc.get("duree") or 5)
+        mots = M.moteurs(self.params)
+        self.b_blender.setVisible(pieces)
+        self.b_embellir.setVisible(pieces and bool(mots))
+        self.b_tourner.setVisible(pieces)
+        if mots:
+            self.b_embellir.setText(_("Blender embelli par l'IA (environ {p} $)", p=f"{M.prix(mots[0], duree):.2f}".replace(".", ",")))
+        m = self.modele or {}
+        if m.get("prix_s") and getattr(self, "plan", None):
+            self.b_ok.setText(_("Refilmer par {n} (environ {p} $)", n=str(m.get("nom", "")).split(" :")[0],
+                                p=f"{GV.prix_guide(m, duree):.2f}".replace(".", ",")))
+            # un modèle qui ne reçoit pas d'images repeindrait le brouillon : jamais proposé pour mon image
+            self.b_ok.setVisible(bool(m.get("max_images", 0)) or not self.plan.get("refs"))
+            if self.b_ok.isHidden() and not pieces:
+                self.etat.setText(_("« {m} » ne reçoit pas vos images et recopierait ces volumes : choisissez un autre modèle (« Plan 3D "
+                                    "par »), ou « Sans plan 3D ».", m=m.get("nom", "")))
+        self.duree.blockSignals(True)
+        self.duree.setValue(duree)
+        self.duree.blockSignals(False)
+
+    def _finir(self, finition):
+        self.brouillon["finition"] = finition
+        self.accept()
+
+    def changer_scene(self, scene, titre):
+        """La même scène, plus lente ou tournée : refaite par Blender, gratuit, sans IA."""
+        if self.tache is not None and self.tache.isRunning():
+            return
+        from . import brouillon3d as B3
+        self._n += 1
+        params, sortie = self.params, os.path.join(self.dossier, f"brouillon_regle_{self._n}_{time.strftime('%H%M%S')}.mp4")
+        self.etat.setText(titre)
+
+        def fin(r, err):
+            self._occuper(False)
+            if err:
+                self.etat.setText(_("✕ {e}", e=texte_erreur(err)[:300]))
+                return
+            self._adopter(r)
+            self._montrer()
+            self._finitions()
+            self.etat.setText(_("Brouillon refait : plan de {d} s.", d=f"{r['scene']['duree']:g}".replace(".", ",")))
+        self._lancer(lambda t: B3.fabriquer(scene, sortie, params, t.avancer, t.arret_demande), fin)
+
+    def appliquer_duree(self):
+        from . import brouillon3d as B3
+        self.changer_scene(B3.etirer(self.brouillon["scene"], self.duree.value()), _("Blender refait le mouvement à cette vitesse…"))
+
+    def tourner(self):
+        from . import brouillon3d as B3
+        self.changer_scene(B3.tourner(self.brouillon["scene"]), _("Blender tourne l'objet…"))
 
     MODELISATIONS = (("mannequin", "modélisation précise de mouvement (pantin)"),
                      ("oeuf", "modélisation simple type œuf (déplacement)"))
@@ -136,7 +225,8 @@ class DialogueBrouillon3D(QDialog):
             self._choix[ident] = c
 
     def _occuper(self, oui):
-        for b in (self.b_corriger, self.b_ok, self.b_relire, self.b_planche, self.b_decor, self.b_consigne):
+        for b in (self.b_corriger, self.b_ok, self.b_relire, self.b_planche, self.b_decor, self.b_consigne, self.b_blender,
+                  self.b_embellir, self.b_duree, self.b_tourner):
             b.setEnabled(not oui)
         for c in self._choix.values():
             c.setEnabled(not oui)

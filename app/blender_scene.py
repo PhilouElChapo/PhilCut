@@ -466,6 +466,16 @@ def rendre(bpy, scene, dossier, moteur="workbench"):
     if scene.get("fond_transparent"):                 # 1.4.134 : fond transparent, la couleur de la photo est posée ensuite
         bpy.context.scene.render.film_transparent = True
         bpy.context.scene.render.image_settings.color_mode = "RGBA"
+    if scene.get("rendu_final"):                      # 1.4.188 : ce rendu sera l'image finale : bords lissés, trait fin entre les pièces
+        try:
+            sc_ = bpy.context.scene
+            sc_.display.render_aa = "32"
+            sh_ = sc_.display.shading
+            sh_.cavity_type = "BOTH"
+            sh_.show_object_outline = True
+            sh_.object_outline_color = (0.09, 0.06, 0.04)
+        except Exception as e:      # noqa: BLE001
+            print(f"PHILCUT_FINAL {e}", flush=True)
     if scene.get("couleurs_exactes"):                 # 1.4.132 : éclaté d'une photo : fond et textures sans courbe de rendu
         try:
             bpy.context.scene.view_settings.view_transform = "Standard"

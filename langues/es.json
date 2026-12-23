@@ -13549,5 +13549,18 @@
  "Une animation finie repassée par une IA vidéo : matière, lumière, ombres, fluidité ; prix annoncé, original gardé": "Una animación terminada repasada por una IA de vídeo: textura, luz, sombras, fluidez; precio anunciado, original conservado",
  "ex. : lumière de fin de journée, poussière sous les roues": "ej.: luz de atardecer, polvo bajo las ruedas",
  "la méthode des vidéos Blender : le brouillon donne la caméra et les places, vos images donnent l'aspect ; 720p": "el método de los vídeos Blender: el borrador da la cámara y los lugares, sus imágenes dan el aspecto; 720p",
- "✓ Posé au-dessus du plan, sans son. Supprimez ce clip pour revenir à l'original.": "✓ Colocado encima del plano, sin sonido. Borre este clip para volver al original."
+ "✓ Posé au-dessus du plan, sans son. Supprimez ce clip pour revenir à l'original.": "✓ Colocado encima del plano, sin sonido. Borre este clip para volver al original.",
+ "Blender embelli par l'IA (environ {p} $)": "Blender embellecido por IA (unos {p} $)",
+ "Blender refait le mouvement à cette vitesse…": "Blender rehace el movimiento a esta velocidad…",
+ "Blender tourne l'objet…": "Blender gira el objeto…",
+ "Brouillon refait : plan de {d} s.": "Borrador rehecho: plano de {d} s.",
+ "Durée du plan": "Duración del plano",
+ "Garder ce rendu Blender (gratuit)": "Conservar este render de Blender (gratis)",
+ "Le même rendu, puis l'IA vidéo ajoute matière et lumière en gardant les pièces et le mouvement": "El mismo render, luego la IA de vídeo añade textura y luz conservando las piezas y el movimiento",
+ "Les pièces faites de votre image, rendues en qualité par Blender et posées sur le décor peint ; rien n'est redessiné par une IA vidéo": "Las piezas hechas de su imagen, renderizadas con calidad por Blender y puestas sobre el decorado pintado; nada es redibujado por una IA de vídeo",
+ "Plus long = plus lent : tout le mouvement est étiré, rien d'autre ne change": "Más largo = más lento: se estira todo el movimiento, nada más cambia",
+ "Refilmer par {n} (environ {p} $)": "Volver a filmar con {n} (unos {p} $)",
+ "« {m} » ne reçoit pas vos images et recopierait ces volumes : choisissez un autre modèle (« Plan 3D par »), ou « Sans plan 3D ».": "«{m}» no recibe sus imágenes y copiaría estos volúmenes: elija otro modelo («Plano 3D por») o «Sin plano 3D».",
+ "↻ Tourner l'objet d'un quart de tour (gratuit)": "↻ Girar el objeto un cuarto de vuelta (gratis)",
+ "🐢 Refaire à cette vitesse (gratuit)": "🐢 Rehacer a esta velocidad (gratis)"
 }

@@ -1076,8 +1076,8 @@ class DialogueMotionLibre(QDialog):
         if not any(miennes & set(x.get("refs") or []) for x in prep.get("plans3d") or []):
             return True
         g = MP.modele_guide(self.params)
-        if g is None or g.get("max_images", 0) > 0:
-            return True
+        if g is None or g.get("max_images", 0) > 0 or MP.avec_pieces(self.params):
+            return True                     # 1.4.188 : avec de vraies pièces, la fenêtre du brouillon propose Blender, sans ce modèle
         autres = [m for m in GV.guides(self.params) if m.get("max_images", 0) > 0 and not m.get("sans_video")][:3]
         duree = max(x["duree"] for x in prep["plans3d"])
         choix = getattr(self, "_test_guide", 0 if getattr(self, "_test_oui", False) else None)
@@ -1189,13 +1189,14 @@ class DialogueMotionLibre(QDialog):
             for plan in list(prep["plans3d"]):
                 d = DialogueBrouillon3D(self, params, brouillons[plan["id"]], plan["en"], MP.modele_guide(params),
                                         plan["duree"], dossier)
-                d.plan, d.images = plan, res["images"]
+                d.regler(plan, res["images"])
                 if d.exec() != QDialog.Accepted:
                     prep["plans3d"].remove(plan)
                     ratees.append(_("plan 3D « {i} » : laissé de côté, fait en dessins", i=plan["id"]))
                     continue
                 brouillons[plan["id"]] = d.brouillon
                 plan["en"] = d.description()
+                plan["duree"] = float((d.brouillon.get("scene") or {}).get("duree") or plan["duree"])      # 1.4.188 : la vitesse choisie
             self.etat.setText(_("Brouillon validé : fabrication du plan, puis écriture de l'animation…"))
             self._lancer(lambda t: temps2(t, res, ratees, brouillons), _("Motion design IA : fabrication"), self._fin_ia)
 
@@ -1451,7 +1452,7 @@ class DialogueMotionLibre(QDialog):
             r = a["libre"]["ressources"]["videos"][coupure["id"]]
             d = DialogueBrouillon3D(self, self.params, brouillon, r.get("en", ""), MP.modele_guide(self.params),
                                     float(r.get("duree") or 5) + recul, os.path.dirname(brouillon["video"]))
-            d.plan, d.images = dict(r, refs=r.get("refs") or []), (((a.get("libre") or {}).get("ressources") or {}).get("images") or {})
+            d.regler(dict(r, refs=r.get("refs") or []), (((a.get("libre") or {}).get("ressources") or {}).get("images") or {}))
             if not getattr(self, "_test_oui", False) and d.exec() != QDialog.Accepted:
                 self.etat.setText(_("Rien n'a changé : le fondu reste en place."))
                 return

@@ -194,6 +194,8 @@ def valider(scene, dossiers_glb=()):
         out["camera"]["cles"] = [{"t": 0.0, "pos": [6, -8, 3], "vise": [0, 0, 0.5], "focale": 35}]
     if scene.get("couleurs_exactes"):                        # 1.4.132 : éclaté d'une photo (couleurs telles quelles)
         out["couleurs_exactes"] = True
+    if scene.get("rendu_final"):                             # 1.4.188
+        out["rendu_final"] = True
     if scene.get("fond_transparent"):                        # 1.4.134 : fond posé ensuite (couleur exacte de la photo)
         out["fond_transparent"] = True
     p = _slug(scene.get("principal")) if scene.get("principal") else ""
@@ -273,7 +275,8 @@ Rules: metres, z up, ground at z = 0. Build each object from several named parts
 "fuseau" fuselage, "aile" wings and tailplane, an "aile" rotated 90° about x for the fin, "helice" propeller, "roue" wheels,
 "capot" canopy; a watch: glass, bezel, screen, case, buttons, battery, back, strap) with distinct flat colours, so each part reads
 clearly. Always give "pos" and "rot" in the first key (t = 0) of every object. Keys interpolate smoothly; give a key at each change of motion, at t = 0
-and at the end. For an exploded view, move the parts apart along clear axes, hold, then bring them back if asked. For a gesture,
+and at the end. For an exploded view, move the parts apart along clear axes, hold, then bring them back if asked, SLOWLY: about 1 s
+whole, at least 3 s to open, 2 s held open, at least 3 s to close; the camera nearly still meanwhile. For a gesture,
 parent the forearm to the upper arm and rotate it. Keep the main subject inside the frame all the time; the camera never goes
 through objects unless asked. Size {W}×{H}, {duree} seconds unless the description says otherwise."""
 
@@ -465,11 +468,100 @@ def replier(scene):
     return out
 
 
+# ------------------------------------------------------------------ rythme d'un éclaté
+# 1.4.188 (Philippe, 23/12 : « fais-moi un Blender lent, tu le rends trop rapide ») : rien ne fixait le rythme ; en 5 s, les pièces
+# partaient et revenaient en 1 à 2 s. Un éclaté : 1 s entier, 3 s pour s'ouvrir, 2 s ouvert, 3 s pour se refermer
+DUREE_ECLATE, OUVERTURE_MINI = 9.0, 3.0
+ECLATE = re.compile(r"explod|break(?:s|ing)? (?:apart|into)|comes? apart|disassembl|separat\w+ (?:into|parts)|éclat|démont", re.I)
+
+
+def est_eclate(texte):
+    return bool(ECLATE.search(texte or ""))
+
+
+def _au_temps(scene, f, duree):
+    """La même scène, chaque instant t (pièces, gestes, éclatement, caméra) déplacé en f(t)."""
+    out = copy.deepcopy(scene)
+
+    def temps(liste):
+        for c in liste or []:
+            if isinstance(c, dict) and "t" in c:
+                c["t"] = round(f(float(c["t"])), 3)
+    for o in out.get("objets") or []:
+        temps(o.get("cles"))
+        temps(o.get("eclatement"))
+        temps(o.get("gestes"))
+        for g in ("mannequin", "oeuf"):
+            if isinstance(o.get(g), dict):
+                temps(o[g].get("gestes"))
+    temps((out.get("camera") or {}).get("cles"))
+    out["duree"] = round(duree, 3)
+    return out
+
+
+def etirer(scene, duree):
+    """La même scène jouée en `duree` secondes : tout est étiré ensemble."""
+    duree = max(1.0, min(float(DUREE_MAX), float(duree)))
+    k = duree / max(0.1, float(scene.get("duree") or 1.0))
+    return _au_temps(scene, lambda t: t * k, duree)
+
+
+def ouverture(scene):
+    """Le temps, en secondes, du passage le plus rapide d'un éclaté (pièces qui partent ou reviennent) ; None sans éclaté."""
+    ecarts = [b["t"] - a["t"] for o in scene.get("objets") or [] for a, b in zip(o.get("eclatement") or [], (o.get("eclatement") or [])[1:])
+              if abs(b["ecart"] - a["ecart"]) > 0.3]
+    return min(ecarts) if ecarts else None
+
+
+def rythmer(scene, description=""):
+    """Un éclaté trop rapide est ralenti (jamais accéléré) : seuls les moments où les pièces bougent s'allongent, pas les pauses."""
+    if ouverture(scene) is None:
+        return etirer(scene, DUREE_ECLATE) if est_eclate(description) and float(scene["duree"]) < DUREE_ECLATE else scene
+    fin = float(scene["duree"])
+    bords, vifs = {0.0, fin}, []
+    for o in scene.get("objets") or []:
+        e = o.get("eclatement") or []
+        bords |= {float(c["t"]) for c in e}
+        vifs += [(a["t"], b["t"]) for a, b in zip(e, e[1:]) if abs(b["ecart"] - a["ecart"]) > 0.3 and b["t"] - a["t"] < OUVERTURE_MINI]
+    if not vifs:
+        return scene
+    bords = sorted(bords)
+    points, total = [(0.0, 0.0)], 0.0
+    for a, b in zip(bords, bords[1:]):
+        k = max([OUVERTURE_MINI / max(0.05, y - x) for x, y in vifs if x <= a and b <= y] or [1.0])
+        total += (b - a) * k
+        points.append((b, total))
+    serre = min(1.0, DUREE_MAX / max(0.1, total))
+
+    def f(t):
+        for (x0, y0), (x1, y1) in zip(points, points[1:]):
+            if t <= x1:
+                return (y0 + (y1 - y0) * (t - x0) / max(1e-6, x1 - x0)) * serre
+        return points[-1][1] * serre
+    return _au_temps(scene, f, total * serre)
+
+
+def en_pieces(scene):
+    """Un objet en vraies pièces (fait d'après mon image) est dans la scène : le rendu Blender peut servir d'image finale."""
+    return any(o.get("forme") == "glb" and o.get("fichier") for o in scene.get("objets") or [])
+
+
+def tourner(scene, degres=90):
+    """L'objet en pièces tourné sur lui-même (sa face n'est pas toujours la bonne à la sortie d'OmniPart)."""
+    out = copy.deepcopy(scene)
+    for o in out.get("objets") or []:
+        if o.get("forme") == "glb":
+            for c in o.get("cles") or []:
+                r = list(c.get("rot") or [0, 0, 0])
+                c["rot"] = [r[0], r[1], round(r[2] + degres, 2)]
+    return out
+
+
 # ------------------------------------------------------------------ rendu
 def en_gris(scene):
     """1.4.187 (décision de Philippe du 21/12, « gris seulement », et guide RFIA : « décor en gris uni ») : tout en gris neutres,
     sauf les personnes (un œuf ou un pantin garde sa couleur, qui dit qui il est). Une couleur dans le brouillon était recopiée."""
-    if scene.get("couleurs_exactes") or any(o.get("textures") or o.get("dessin") for o in scene.get("objets") or []):
+    if scene.get("couleurs_exactes") or any(o.get("dessin") for o in scene.get("objets") or []):
         return scene
 
     def gris(c, bas=0.42, haut=0.80):
@@ -481,13 +573,13 @@ def en_gris(scene):
         return f"#{n:02x}{n:02x}{n:02x}"
     out = copy.deepcopy(scene)
     for o in out.get("objets") or []:
-        if not (o.get("partie_de") or isinstance(o.get("oeuf"), dict) or isinstance(o.get("mannequin"), dict)):
+        if not (o.get("partie_de") or o.get("textures") or isinstance(o.get("oeuf"), dict) or isinstance(o.get("mannequin"), dict)):
             o["couleur"] = gris(o.get("couleur"))
     out["fond"], out["couleur_sol"] = "#d9dbdd", gris(out.get("couleur_sol"), 0.5, 0.66)
     return out
 
 
-def fabriquer(scene, sortie, params=None, progression=None, arret=lambda: False, dessins=None):
+def fabriquer(scene, sortie, params=None, progression=None, arret=lambda: False, dessins=None, par_image=None):
     """Le brouillon en MP4 (sans son) ; renvoie {video, positions, premiere, derniere} (images PNG de début et de fin).
     dessins : {id: chemin du dessin} projetés sur les pièces marquées (1.4.106 ; sinon ceux gardés dans la scène)."""
     from . import blender, moteur
@@ -511,6 +603,9 @@ def fabriquer(scene, sortie, params=None, progression=None, arret=lambda: False,
     images = sorted(x for x in os.listdir(d) if x.startswith("img_") and x.endswith(".png"))
     if not images:
         raise RuntimeError(_("Blender n'a rendu aucune image."))
+    if par_image:                                             # 1.4.188 : rendu transparent posé sur le décor, image par image
+        for n, x in enumerate(images):
+            par_image(os.path.join(d, x), n, len(images))
     moteur.lancer(["-y", "-v", "error", "-framerate", str(scene["cadence"]), "-i", os.path.join(d, "img_%04d.png"),
                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", sortie])
     base = os.path.splitext(sortie)[0]

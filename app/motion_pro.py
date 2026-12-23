@@ -173,7 +173,8 @@ the production. Answer in JSON only:
  "plans3d": [at most 1 GUIDED 3D SHOT, only for a moment code cannot do convincingly: an object that turns in 3D, breaks into
    an exploded view and reassembles, a camera that flies through or around a scene. Allowed: {plans3d}. It is a full-frame shot
    filmed by a video AI that follows a 3D draft. {"id": "short_id", "en": "precise English description of the shot second by
-   second: subject, each motion with its seconds, camera path, background, style", "duree": 3 to 12, "refs": [ids of the
+   second: subject, each motion with its seconds, camera path, background, style", "duree": 3 to 12 (an exploded view that closes
+   again needs 9 or more: 1 s whole, 3 s to open, 2 s held, 3 s to close), "refs": [ids of the
    "images" above that define the look of the subject (the airplane drawing…); when the subject is one of MY IMAGES, use the
    id of that image: never draw a second version of it]}. In "en", also describe the SET: the same place, ground, sky, colours and light as
    the rest of the animation (never a plain studio background), so that the shot follows on from the other scenes. Draw everything else (the arrival before, the
@@ -246,6 +247,9 @@ def lire_preparation(d, noms_blocs, avec_images=True, avec_videos=True, noms_pix
             duree = max(3, min(12, int(round(float(x.get("duree") or 5)))))
         except (TypeError, ValueError):
             duree = 5
+        from .brouillon3d import DUREE_ECLATE, est_eclate
+        if est_eclate(x["en"]):                         # 1.4.188 : un éclaté se regarde ; prix compté sur cette durée
+            duree = max(duree, int(DUREE_ECLATE))
         refs = [_slug(r, "") for r in (x.get("refs") or []) if isinstance(r, str)]
         if not plan3d_complet(x["en"]):                # 1.4.116 : un plan coupé (« Full-fr ») n'est jamais gardé
             continue
@@ -769,7 +773,8 @@ def scene_plan3d(params, plan, taille, dossier, images=None, habiller=None, piec
     if pieces:
         from . import pieces3d as P3
         for i, g in pieces.items():
-            objets_glb[i] = {"fichier": g, "nb": P3.compter(g), "textures": habiller,
+            objets_glb[i] = {"fichier": g, "nb": P3.compter(g), "textures": True,       # 1.4.188 : les vraies pièces gardent
+                             # toujours les couleurs de mon image (la boîte décorée du 13/12 venait des dessins plaqués sur des cubes)
                              "en": (images or {}).get(i, {}).get("en", "")}
         dessins = [d for d in dessins if d[0] not in pieces]       # déjà l'aspect du dessin : rien à projeter dessus
     scene = B3.ecrire(params, desc, t, plan["duree"], objets_glb=objets_glb or None,
@@ -782,7 +787,7 @@ def scene_plan3d(params, plan, taille, dossier, images=None, habiller=None, piec
     if dessins:
         scene["dessins_ref"] = [list(x) for x in dessins]
         scene["fichiers_dessins"] = {i: images[i]["chemin"] for i, _en in dessins}
-    return scene
+    return B3.rythmer(scene, plan.get("en", ""))
 
 
 def brouillon_plan3d(params, plan, scene, dossier, progression=None, arret=lambda: False):
@@ -819,6 +824,8 @@ def references_plan(plan, images, m, brouillon):
 def filmer_plan3d(params, plan, brouillon, images, dossier, format_="16:9", progression=None, arret=None):
     """Le plan final, qui suit le brouillon, avec l'aspect des dessins de référence. Renvoie {chemin, duree, role, …}."""
     from . import brouillon3d as B3, generateurs_video as GV
+    if brouillon.get("finition") in ("blender", "embellir"):        # 1.4.188 : l'éclaté de Blender, tel quel ou embelli
+        return finir_par_blender(params, plan, brouillon, images, dossier, progression, arret or (lambda: False))
     m = modele_guide(params)
     if m is None:
         raise ValueError(_("Aucun modèle ne sait suivre un brouillon avec vos clefs : connectez fal.ai (Kling) ou xAI (Grok)."))
@@ -842,6 +849,96 @@ def filmer_plan3d(params, plan, brouillon, images, dossier, format_="16:9", prog
             "refs": list(plan.get("refs") or []),
             "positions": brouillon["positions"], "principal": brouillon["scene"].get("principal"), "consigne": consigne,
             "modele": m["id"]}
+
+
+def _clarte(img, alpha):
+    """La luminosité d'un sujet (pixels opaques) : le 3e quartile, peu sensible aux hélices noires et aux ombres."""
+    import cv2
+    import numpy as np
+    g = cv2.cvtColor(img[:, :, :3], cv2.COLOR_BGR2GRAY)[alpha > 200]
+    return float(np.percentile(g, 75)) if g.size > 50 else 0.0
+
+
+def poser_sur_decor(decor, taille, fond="#3c3f44", sujet=None):
+    """La fonction qui pose chaque image transparente de Blender sur le décor peint, avec une ombre douce au sol."""
+    import cv2
+    import numpy as np
+    L, H = taille
+    img = cv2.imread(decor) if decor and os.path.isfile(decor) else None
+    if img is not None:
+        k = max(L / img.shape[1], H / img.shape[0])
+        img = cv2.resize(img, None, fx=k, fy=k, interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC)
+        y, x = (img.shape[0] - H) // 2, (img.shape[1] - L) // 2
+        base = img[y:y + H, x:x + L].copy()
+    else:
+        r, g, b = (int(fond[i:i + 2], 16) for i in (1, 3, 5))
+        base = np.full((H, L, 3), (b, g, r), np.uint8)
+    memoire = {}
+    modele = cv2.imread(sujet, cv2.IMREAD_UNCHANGED) if sujet and os.path.isfile(sujet) else None
+    vise = _clarte(modele, modele[:, :, 3] if modele.shape[2] == 4 else np.full(modele.shape[:2], 255, np.uint8)) \
+        if modele is not None and modele.ndim == 3 else 0.0
+
+    def poser(ch, _n, _total):
+        rendu = cv2.imread(ch, cv2.IMREAD_UNCHANGED)
+        if rendu is None or rendu.ndim < 3 or rendu.shape[2] < 4:
+            return
+        if rendu.shape[:2] != (H, L):
+            rendu = cv2.resize(rendu, (L, H), interpolation=cv2.INTER_AREA)
+        alpha = rendu[:, :, 3]
+        x, y, w, h = cv2.boundingRect(alpha)
+        out = base
+        if w and h:
+            sol = memoire.setdefault("sol", y + h)              # le sol : sous l'objet entier, à la première image
+            if "lut" not in memoire:                            # l'éclairage de Blender assombrit : même clarté que mon image
+                k_ = min(1.9, max(1.0, vise / max(1.0, _clarte(rendu, alpha)))) if vise else 1.0
+                memoire["lut"] = np.clip(np.arange(256) * k_, 0, 255).astype(np.uint8)
+            rendu = cv2.merge([cv2.LUT(rendu[:, :, c], memoire["lut"]) for c in range(3)] + [alpha])
+            ombre = np.zeros((H // 4, L // 4), np.uint8)
+            cv2.ellipse(ombre, (int((x + w / 2) / 4), int(min(H - 2, sol - 0.01 * H) / 4)),
+                        (max(2, int(w * 0.11)), max(2, int(w * 0.01))), 0, 0, 360, 110, -1, cv2.LINE_AA)
+            ombre = cv2.resize(cv2.GaussianBlur(ombre, (0, 0), max(1.5, 0.004 * w)), (L, H), interpolation=cv2.INTER_LINEAR)
+            out = cv2.multiply(base, cv2.merge([255 - ombre] * 3), scale=1 / 255)
+        a3 = cv2.merge([alpha] * 3)
+        fini = cv2.add(cv2.multiply(rendu[:, :, :3], a3, scale=1 / 255), cv2.multiply(out, 255 - a3, scale=1 / 255))
+        cv2.imwrite(ch, fini, [cv2.IMWRITE_PNG_COMPRESSION, 1])
+    return poser
+
+
+def rendu_blender(params, plan, brouillon, images, dossier, progression=None, arret=lambda: False):
+    """1.4.188 (Philippe, 23/12 : « il faut Blender qui éclate ; celui des premières versions marchait, on posait des images moches ») :
+    l'éclaté rendu en qualité par Blender, avec les vraies pièces aux couleurs de mon image, sur le décor peint. Gratuit."""
+    from . import brouillon3d as B3
+    import copy
+    sc = copy.deepcopy(brouillon["scene"])
+    decor = next((v["chemin"] for v in (images or {}).values() if v.get("decor") and os.path.isfile(v.get("chemin") or "")), None) \
+        or brouillon.get("decor_reel")
+    garde = {o["id"] for o in sc["objets"] if o.get("forme") == "glb"}
+    if decor:                                        # le décor est peint : les volumes du brouillon (piste, hangar) s'en vont
+        sc["objets"] = [o for o in sc["objets"] if o["id"] in garde or o.get("parent") in garde]
+    L, H = sc["taille"]
+    k = min(1920 / max(L, H), 3.0)
+    sc["taille"] = [int(L * k) // 2 * 2, int(H * k) // 2 * 2]
+    sc.update(sol=False if decor else sc.get("sol", True), couleurs_exactes=True, rendu_final=True, fond_transparent=bool(decor))
+    return B3.fabriquer(sc, os.path.join(dossier, f"blender_{plan['id']}_{int(time.time() * 1000) % 10 ** 8}.mp4"), params, progression, arret,
+                        par_image=poser_sur_decor(decor, sc["taille"], sujet=next(
+                             ((images or {}).get(i, {}).get("chemin") for i in plan.get("refs") or []), None)) if decor else None)
+
+
+def finir_par_blender(params, plan, brouillon, images, dossier, progression=None, arret=lambda: False):
+    """Le plan rendu par Blender ; « embellir » : repassé ensuite par l'IA vidéo, qui garde ici à raison les formes et le mouvement."""
+    from . import brouillon3d as B3, magnifier as M, generateurs_video as GV
+    part = 0.6 if brouillon["finition"] == "embellir" else 1.0
+    r = rendu_blender(params, plan, brouillon, images, dossier, (lambda f, t="": progression(part * f, t)) if progression else None, arret)
+    chemin, modele = r["video"], "blender"
+    if brouillon["finition"] == "embellir":
+        style = M.consigne("fidele" if B3.est_dessine(plan.get("en")) else "doux3d")
+        sortie = os.path.splitext(chemin)[0] + "_embelli.mp4"
+        suite = (lambda f, t="": progression(part + (1 - part) * f, t)) if progression else None
+        mot = M.moteurs(params)[0]
+        (GV.retoucher_muse if mot == "muse" else GV.retoucher_xai)(params, chemin, style, sortie, suite, arret)
+        chemin, modele = sortie, mot + "-embellir"
+    return {"chemin": chemin, "duree": float(r["scene"]["duree"]), "role": "plan", "brouillon": brouillon["video"], "refs": list(plan.get("refs") or []),
+            "positions": r["positions"], "principal": r["scene"].get("principal"), "consigne": "", "modele": modele}
 
 
 def depart_reel(params, video, chemins, legendes, plan_en, dossier, format_="16:9", dessine=False):

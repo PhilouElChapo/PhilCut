@@ -13558,5 +13558,18 @@
  "Une animation finie repassée par une IA vidéo : matière, lumière, ombres, fluidité ; prix annoncé, original gardé": "A finished animation redone by a video AI: texture, light, shadows, fluidity; price shown, original kept",
  "ex. : lumière de fin de journée, poussière sous les roues": "e.g. late afternoon light, dust under the wheels",
  "la méthode des vidéos Blender : le brouillon donne la caméra et les places, vos images donnent l'aspect ; 720p": "the Blender video method: the draft gives the camera and the places, your images give the look; 720p",
- "✓ Posé au-dessus du plan, sans son. Supprimez ce clip pour revenir à l'original.": "✓ Placed above the shot, without sound. Delete this clip to go back to the original."
+ "✓ Posé au-dessus du plan, sans son. Supprimez ce clip pour revenir à l'original.": "✓ Placed above the shot, without sound. Delete this clip to go back to the original.",
+ "Blender embelli par l'IA (environ {p} $)": "Blender enhanced by AI (about ${p})",
+ "Blender refait le mouvement à cette vitesse…": "Blender is redoing the movement at this speed…",
+ "Blender tourne l'objet…": "Blender is turning the object…",
+ "Brouillon refait : plan de {d} s.": "Draft redone: {d} s shot.",
+ "Durée du plan": "Shot duration",
+ "Garder ce rendu Blender (gratuit)": "Keep this Blender render (free)",
+ "Le même rendu, puis l'IA vidéo ajoute matière et lumière en gardant les pièces et le mouvement": "The same render, then the video AI adds texture and light while keeping the parts and the movement",
+ "Les pièces faites de votre image, rendues en qualité par Blender et posées sur le décor peint ; rien n'est redessiné par une IA vidéo": "The parts made from your image, rendered in quality by Blender and placed on the painted set; nothing is redrawn by a video AI",
+ "Plus long = plus lent : tout le mouvement est étiré, rien d'autre ne change": "Longer = slower: the whole movement is stretched, nothing else changes",
+ "Refilmer par {n} (environ {p} $)": "Refilm with {n} (about ${p})",
+ "« {m} » ne reçoit pas vos images et recopierait ces volumes : choisissez un autre modèle (« Plan 3D par »), ou « Sans plan 3D ».": "“{m}” does not receive your images and would copy these volumes: choose another model (“3D shot by”), or “Without 3D shot”.",
+ "↻ Tourner l'objet d'un quart de tour (gratuit)": "↻ Turn the object a quarter turn (free)",
+ "🐢 Refaire à cette vitesse (gratuit)": "🐢 Redo at this speed (free)"
 }
