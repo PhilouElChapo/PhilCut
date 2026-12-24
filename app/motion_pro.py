@@ -777,10 +777,16 @@ def scene_plan3d(params, plan, taille, dossier, images=None, habiller=None, piec
                              # toujours les couleurs de mon image (la boîte décorée du 13/12 venait des dessins plaqués sur des cubes)
                              "en": (images or {}).get(i, {}).get("en", "")}
         dessins = [d for d in dessins if d[0] not in pieces]       # déjà l'aspect du dessin : rien à projeter dessus
+    lieu = decor_du_plan(plan, images)
+    if lieu:                                                   # 1.4.192 : l'IA qui place la caméra voit le lieu
+        desc += (f"\nPicture \"{lieu}\" is THE SET, seen from the camera at t = 0: start from the same viewpoint, and put simple grey volumes "
+                 "for its main elements (walls, doors, parked aircraft, furniture) at the same places and sizes as in the picture; people move "
+                 "in its free space.")
     scene = B3.ecrire(params, desc, t, plan["duree"], objets_glb=objets_glb or None,
                       dossiers_glb=tuple({os.path.dirname(g) for g in pieces.values()}), personnages=persos, dessins=dessins,
-                      images=[(i, (images or {})[i].get("chemin")) for i in plan.get("refs", []) if i in (images or {})
-                              and i not in ids_persos])
+                      images=([(lieu, images[lieu]["chemin"])] if lieu else [])
+                      + [(i, (images or {})[i].get("chemin")) for i in plan.get("refs", []) if i in (images or {})
+                         and i not in ids_persos and i != lieu])
     if objets_glb:
         scene["pieces_glb"] = objets_glb
         B3.marquer_pieces(scene, objets_glb)
@@ -798,19 +804,32 @@ def brouillon_plan3d(params, plan, scene, dossier, progression=None, arret=lambd
     return B3.fabriquer(scene, os.path.join(dossier, f"brouillon_{plan['id']}.mp4"), params, progression, arret)
 
 
+LEGENDE_LIEU = "the REAL SET of the shot, the place where everything happens: same place, same volumes, same objects, same light"
+
+
+def decor_du_plan(plan, images):
+    """L'image du lieu (mon décor, ou le décor dessiné) pour un plan guidé, sauf quand le raccord invisible la porte déjà."""
+    if plan.get("jonction") or plan.get("sans_decor"):
+        return None
+    return next((i for i, v in (images or {}).items() if v.get("decor") and os.path.isfile(v.get("chemin") or "")), None)
+
+
 def references_plan(plan, images, m, brouillon):
     """Les images envoyées avec le brouillon, dans l'ordre (@Image1…), et ce que chacune montre. La consigne à relire (fenêtre du
     brouillon) et l'envoi prennent la même liste (1.4.187 : la consigne relue ne citait jamais mes images)."""
     images = images or {}
     chemins, legendes = [], []
+    lieu = decor_du_plan(plan, images)
     for i in plan.get("refs", []):
         v = images.get(i) or {}
+        if i == lieu:
+            continue
         if v.get("chemin"):
             chemins.append(v["chemin"])
             legendes.append(f"{i}: {v.get('en', '')[:120]}")
     for i in plan.get("refs", []):                       # 1.4.89 : la fiche de la bibliothèque aussi, s'il reste de la place
         v = images.get(i) or {}
-        if v.get("fiche") and os.path.exists(v["fiche"]) and len(chemins) < m.get("max_images", 4):
+        if v.get("fiche") and v["fiche"] not in chemins and os.path.exists(v["fiche"]) and len(chemins) < m.get("max_images", 4):
             chemins.append(v["fiche"])
             legendes.append(f"{i} (fiche {v.get('nom_biblio', i)}: face, clothes)")
     chemins, legendes = chemins[: m.get("max_images", 4)], legendes[: m.get("max_images", 4)]
@@ -824,6 +843,11 @@ def references_plan(plan, images, m, brouillon):
         # 1.4.171 : le décor réel validé par Philippe part en première référence (même lieu, mêmes volumes)
         chemins = [brouillon["decor_reel"]] + chemins[: m.get("max_images", 4) - 1]
         legendes = ["the REAL SET of the shot: same place, same volumes, same light"] + legendes[: m.get("max_images", 4) - 1]
+    elif lieu and m.get("max_images", 0) > 0:
+        # 1.4.192 (Philippe, 24/12 : « photo décor à corriger ») : depuis la 1.4.184 mon décor n'était plus un sujet, mais il ne partait
+        # plus du tout : la personne marchait dans un hangar inventé. Il part en premier, comme LIEU
+        chemins = [images[lieu]["chemin"]] + chemins[: m["max_images"] - 1]
+        legendes = [images[lieu].get("legende") or LEGENDE_LIEU] + legendes[: m["max_images"] - 1]
     return chemins, legendes
 
 
@@ -847,6 +871,8 @@ def filmer_plan3d(params, plan, brouillon, images, dossier, format_="16:9", prog
     depart = None
     if m.get("muse") and brouillon["scene"].get("jonction"):          # 1.4.190 : la première image existe déjà, gratuite
         depart = brouillon["scene"]["jonction"]["image"]
+    elif m.get("muse") and os.path.isfile(brouillon.get("depart") or ""):      # 1.4.192 : film : la dernière image du plan d'avant
+        depart = brouillon["depart"]
     elif m.get("muse") and (params or {}).get("clef_gemini"):
         # 1.4.162 (conseil du guide Meta) : la mise en place rendue d'abord en image photoréaliste, avec les fiches
         try:
@@ -985,8 +1011,8 @@ def depart_reel(params, video, chemins, legendes, plan_en, dossier, format_="16:
         consigne = ("Turn the FIRST image, a layout of the shot, into one finished film frame in exactly the drawing style of the other "
                     "reference images: the same camera angle, framing and places as the layout; the subjects are exactly those of the "
                     "reference images, same silhouette, proportions, parts, colours and markings. " + (plan_en or "").strip())
-    png = ia.generer_image_refs(params, consigne, [cadre] + list(chemins)[:4], format_=format_,
-                                legendes=["the layout to follow exactly: camera, positions, sizes and poses"] + list(legendes)[:4])
+    png = ia.generer_image_refs(params, consigne, [cadre] + list(chemins)[:6], format_=format_,
+                                legendes=["the layout to follow exactly: camera, positions, sizes and poses"] + list(legendes)[:6])
     sortie = os.path.join(dossier, f"depart_reel_{int(time.time() * 1000) % 10 ** 9}.png")
     with open(sortie, "wb") as f:
         f.write(png)

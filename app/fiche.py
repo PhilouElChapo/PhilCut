@@ -133,7 +133,7 @@ def _plages(instants, pas):
 def _images(chemin, instants, f):
     out = {"couleurs": [], "visages": {"nb_max": 0, "instants": []}, "mouvement": [], "vignettes": []}
     cap = cv2.VideoCapture(chemin)
-    cascade = cv2.CascadeClassifier(os.path.join(cv2.data.haarcascades, "haarcascade_frontalface_default.xml"))
+    from . import visages as V
     prec = None
     teintes = []
     for t in instants:
@@ -150,7 +150,7 @@ def _images(chemin, instants, f):
             img = cv2.rotate(img, cv2.ROTATE_180)
         petit = cv2.resize(img, (320, int(320 * img.shape[0] / img.shape[1])))
         gris = cv2.cvtColor(petit, cv2.COLOR_BGR2GRAY)
-        vis = cascade.detectMultiScale(gris, 1.2, 4, minSize=(20, 20))
+        vis = V.trouver(petit, 20)
         if len(vis):
             out["visages"]["nb_max"] = max(out["visages"]["nb_max"], len(vis))
             x, y, w, h = max(vis, key=lambda r: r[2] * r[3])

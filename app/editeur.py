@@ -3490,6 +3490,12 @@ class Editeur(QWidget):
         cle = "animation_libre" if not anim else "animation_libre:" + str(anim.get("titre") or anim.get("description", ""))[:60]
         return non_bloquante(self, cle, lambda: DialogueMotionLibre(self, anim))
 
+    def film_motion(self, film):
+        """1.4.192 : « Motion long, comme un film » : un texte découpé en plans, fabriqués un par un."""
+        from .dialogues_film_motion import DialogueFilmMotion
+        from .widgets import non_bloquante
+        return non_bloquante(self, "film_motion:" + str(film.get("dossier", "")), lambda: DialogueFilmMotion(self, film))
+
     def pantin(self, scene=None, chemin_scene=None, clip_id=None):
         """1.3.0 : personnage animé (pantin) : créé par l'IA ou depuis une photo, mouvements, bouche sur la voix."""
         from .dialogues_pantin import DialoguePantin
@@ -3825,6 +3831,8 @@ class Editeur(QWidget):
         elif g == "motion_ia":
             d = self.animation_libre()
             d.appliquer_anim(e.get("anim") or {}, x.get("titre", ""))
+        elif g == "film_motion" and (e.get("film") or {}).get("plans"):
+            d = self.film_motion(e["film"])
         elif g == "pantin":
             d = self.pantin(e.get("scene"), e.get("chemin"))
         else:

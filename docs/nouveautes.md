@@ -4,7 +4,14 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.191 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.192 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.192 (« Motion long, comme un film » ; votre photo de decor part a l'IA video)
+- Motion design : case « Motion long, comme un film ». Un seul texte ; l'IA le decoupe en plans, vous les relisez, puis PhilCut les fabrique un par un. Chaque plan peut repartir de la derniere image du precedent ; un plan rate se refait seul. Prix sur chaque bouton, film garde a chaque etape.
+- Dans le film : les personnes et la camera par l'IA video avec vos fiches (la methode du tarmac), les titres, portraits et eclates par le motion design, un brouillon Blender au choix pour les mouvements difficiles.
+- Portraits : le visage est decoupe dans la fiche de la personne et garde tel quel.
+- Plan 3D guide : votre photo de decor est envoyee a l'IA qui filme et montree a celle qui place la camera (elle ne partait plus depuis la 1.4.184).
+- Visages : la detection ne marchait plus dans les versions installees (cadrage, analyse des rushs) ; nouveau detecteur livre avec PhilCut.
 
 ### 1.4.191 (Grok ne suit plus les brouillons 3D)
 - « Plan 3D par » : Grok est retire (il ne recevait pas vos images et recopiait les volumes gris). Restent Seedance, Muse, Kling et Gemini Omni. Grok reste disponible pour les autres videos et pour « Magnifier ».

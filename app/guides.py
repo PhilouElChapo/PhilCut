@@ -1210,6 +1210,18 @@ def _guides_integres():
              {"texte": _("« Fabriquer et poser… » : la vidéo est calculée sur ce poste (gratuit), vous la regardez, puis vous la "
                          "posez. Plus tard, « Modifier la création IA » sur le média rouvre la scène telle qu'elle était.")},
          ]},
+        {"id": "motion_film", "etat": "ok",
+         "titre": _("Motion long, comme un film : un seul texte, plusieurs plans"),
+         "mots": "film motion long plans plan par plan histoire texte decoupage raccord suite derniere image personnages decor portrait",
+         "intro": _("L'IA découpe votre texte en plans ; PhilCut les fabrique un par un, et chacun peut repartir de la dernière image du "
+                    "précédent. Le découpage n'a pas encore été essayé avec tous les genres de films : relisez-le."),
+         "etapes": [
+             {"texte": _("Dans Motion design, ajoutez vos photos de lieux (choix « Décor ou image entière ») et vos objets détourés ; les personnes sont "
+                         "prises dans votre bibliothèque, par leur nom.")},
+             {"texte": _("Collez tout votre texte, cochez « Motion long, comme un film », puis « Découper en plans ».")},
+             {"texte": _("Relisez chaque plan : le texte, la durée, l'image de départ. Puis « Fabriquer le plan 1 » : le prix est sur le bouton.")},
+             {"texte": _("Regardez, refaites si besoin, passez au suivant. A la fin : « Poser le film à la ligne rouge ».")},
+         ]},
         {"id": "reprendre_creation", "etat": "ok",
          "titre": _("Reprendre une création en cours (après une fermeture ou un plantage)"),
          "mots": "reprendre creation en cours plantage perdu fermer sauvegarde musique clip groupe motion assistant retrouver",

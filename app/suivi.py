@@ -28,12 +28,11 @@ class ErreurSuivi(Exception):
 
 # ------------------------------------------------------------------ détection
 _hog = None
-_visages = None
 
 
 def detecter(img):
     """Boîtes normalisées (x, y, l, h, genre, score) des personnes puis des visages, les plus grandes d'abord."""
-    global _hog, _visages
+    global _hog
     if cv2 is None:
         return []
     H, L = img.shape[:2]
@@ -51,12 +50,9 @@ def detecter(img):
     except Exception:       # noqa: BLE001
         pass
     try:
-        import os
-        if _visages is None:
-            _visages = cv2.CascadeClassifier(os.path.join(cv2.data.haarcascades, "haarcascade_frontalface_default.xml"))
-        gris = cv2.cvtColor(petit, cv2.COLOR_BGR2GRAY)
+        from . import visages
         mini = max(20, int(min(petit.shape[:2]) / 18))
-        for (x, y, w, h) in _visages.detectMultiScale(gris, 1.15, 5, minSize=(mini, mini)):
+        for (x, y, w, h) in visages.trouver(petit, mini):
             out.append((x / echelle / L, y / echelle / H, w / echelle / L, h / echelle / H, "visage", 1.0))
     except Exception:       # noqa: BLE001
         pass

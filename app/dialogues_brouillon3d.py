@@ -136,8 +136,9 @@ class DialogueBrouillon3D(QDialog):
         self.etat.setWordWrap(True)
         v.addWidget(self.etat)
         hb = QHBoxLayout()
-        b_sans = QPushButton(_("Sans plan 3D (fait en dessins)"))
-        b_sans.clicked.connect(self.reject)
+        self.sans = False                                # 1.4.192 : ce bouton (et non la croix) : le plan se fait sans brouillon
+        self.b_sans = b_sans = QPushButton(_("Sans plan 3D (fait en dessins)"))
+        b_sans.clicked.connect(lambda: (setattr(self, "sans", True), self.reject()))
         hf = QHBoxLayout()                              # 1.4.189 : deux lignes, la fenêtre tient sur un petit écran
         hf.addStretch(1)
         hb.addWidget(b_sans)
@@ -319,7 +320,7 @@ class DialogueBrouillon3D(QDialog):
 
     def _adopter(self, r):
         """Le nouveau brouillon garde le décor réel validé ; sa consigne écrite ne vaut plus (la scène a changé)."""
-        for k in ("decor_reel", "modele_guide"):
+        for k in ("decor_reel", "modele_guide", "depart"):
             if self.brouillon.get(k):
                 r[k] = self.brouillon[k]
         r.pop("consigne", None)

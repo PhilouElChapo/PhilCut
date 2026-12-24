@@ -74,6 +74,13 @@ class DialogueMotionLibre(QDialog):
         ham.addStretch(1)
         ham.addWidget(self.b_ameliorer)
         gauche.insertLayout(gauche.indexOf(self.description) + 1, ham)
+        # 1.4.192 (Philippe, 24/12 : « tu mets motion long comme un film ») : un seul texte, découpé en plans fabriqués un par un
+        from .widgets import CaseLongue as _Case
+        self.film_long = _Case(_("🎬 Motion long, comme un film : un seul texte, découpé en plans"))
+        self.film_long.setToolTip(_("Pour une histoire avec plusieurs lieux ou plusieurs moments. L'IA découpe votre texte en plans ; vous les "
+                                    "relisez, puis PhilCut les fabrique un par un, chacun repartant de la dernière image du précédent."))
+        self.film_long.toggled.connect(self._film_change)
+        gauche.addWidget(self.film_long)
         gauche.addLayout(hperso)
         # 1.4.104 (Philippe : « on n'a pas les vignettes ou image qui s'affiche si on survole pour savoir qui est déjà mis ») :
         # mes images et les personnages de la bibliothèque nommés dans la description, avec leur vignette ; survol : en grand
@@ -506,6 +513,46 @@ class DialogueMotionLibre(QDialog):
                 w.setChecked(v)
         self.etat.setText(_("Style shorts animés : conseillé en 9:16, de 30 à 70 s.") if k else "")
 
+    def _film_change(self, on):
+        self.duree.setRange(0, 300 if on else ML.DUREE_MAX)
+        from .film_motion import PRIX_DECOUPE
+        self.b_creer.setText(_("🎬 Découper en plans (environ {p} $)", p=_prix(PRIX_DECOUPE)) if on else
+                             _("✨ Construire l'animation (environ {p} $)", p=_prix(ML.PRIX_CREER)))
+
+    def decouper_film(self):
+        """Le texte découpé en plans, dans la fenêtre du film ; cette fenêtre garde le texte et les images."""
+        from . import film_motion as F, motion_pro as MP
+        texte = self.description.toPlainText().strip()
+        images, duree, taille = MP.mes_images_valides(self._mes_images), self.duree.value(), list(self.format.currentData())
+
+        def fin(film, e):
+            if e or not film:
+                self.etat.setText(_("✕ {e}", e=texte_erreur(e)[:400]) if e else _("Arrêté."))
+                return
+            self.etat.setText(_("✓ {n} plans : relisez-les dans la fenêtre du film.", n=len(film["plans"])))
+            self._film_ouvert = self.ed.film_motion(film)
+        self._lancer(lambda t: (t.avancer(0.2, _("L'IA lit votre texte, regarde vos images et découpe le film en plans…")),
+                                F.decouper(self.params, texte, images, duree, taille))[1], _("Motion long : découpage en plans"), fin)
+
+    def pour_film(self, anim, titre, rendre):
+        """Cette fenêtre fabrique un plan d'un film : remplie d'avance, elle rend la vidéo au film au lieu de la poser."""
+        self._rendre_film = rendre
+        self.film_long.hide()
+        self.setWindowTitle(titre)
+        a = self.appliquer_anim(anim)
+        self.setWindowTitle(titre)
+        self.b_fabriquer.setText(_("✓ Garder ce plan dans le film"))
+        if not ML.code_de(a):
+            self.anim = None
+        self._maj()
+
+    def _rendre_au_film(self, chemin, a):
+        rendre, self._rendre_film = self._rendre_film, None
+        self._suivi_en_cours.oublier()
+        self.apercu.arreter()
+        QDialog.done(self, QDialog.Accepted)
+        rendre(chemin, {k: v for k, v in a.items() if k != "charte"})
+
     def moteur_choisi(self):
         return self.moteur_libre.currentData() or "hyperframes"
 
@@ -922,6 +969,9 @@ class DialogueMotionLibre(QDialog):
     def creer(self):
         if not self.description.toPlainText().strip():
             self.etat.setText(_("Décrivez d'abord l'animation, en quelques phrases."))
+            return
+        if self.film_long.isChecked():
+            self.decouper_film()
             return
         pro = self._pro_actif()
         from . import motion_pro as MP
@@ -1462,6 +1512,9 @@ class DialogueMotionLibre(QDialog):
             if coupes:
                 self.etat.setText(_("✓ Animation fabriquée ; raccord du plan 3D adouci par un fondu de 0,3 s."))
             if coupes and self.proposer_raccord(a, r, coupes[0]):      # 1.4.190 : la question d'abord, le résultat ensuite
+                return
+            if getattr(self, "_rendre_film", None):                   # 1.4.192 : un plan d'un film : rendu au film
+                self._rendre_au_film(r, a)
                 return
             if not getattr(self, "_test_oui", False):
                 ResultatAnimation(self.ed, r, a).exec()
