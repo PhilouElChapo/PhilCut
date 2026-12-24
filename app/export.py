@@ -1214,8 +1214,22 @@ def exporter(projet, sortie, destination="youtube", params=None, progression=Non
 
 
 # ------------------------------------------------------------------ 1.4.78 : noms de fichiers d'export automatiques
-MODELES_NOM = (("projet", _("Nom du projet")), ("projet_date", _("Projet + date")),
+MODELES_NOM = (("libre", _("Nom libre")), ("projet", _("Nom du projet")), ("projet_date", _("Projet + date")),
                ("projet_format_date", _("Projet + format + date")), ("projet_version", _("Projet + version (v1, v2…)")))
+
+
+def chemin_choisi(texte, dossier, ext=".mp4"):
+    """1.4.194 : ce que l'utilisateur a écrit → un vrai chemin : extension remise, caractères interdits par Windows remplacés, dossier ajouté."""
+    import re
+    t = (texte or "").strip().strip('"')
+    if os.name == "nt" or re.match(r"^[A-Za-z]:[\\/]", t):
+        t = t.replace("\\", "/")
+    d, nom = os.path.split(t)
+    fin = os.path.splitext(nom)[1].lower()                    # « Film 1.2 » garde son point ; .mov ou .mkv voulus restent
+    if fin in (".mp4", ".mov", ".mkv", ".webm", ".m4v"):
+        nom, ext = nom[:-len(fin)], fin
+    nom = re.sub(r'[\\/:*?"<>|]+', "-", nom).strip(" .") or "video"
+    return os.path.normpath(os.path.join(d or dossier, nom + ext))
 
 
 def nom_auto(nom_projet, modele, dest, dossier, ext=".mp4", maintenant=None):

@@ -65,26 +65,26 @@ _R = [
     (["beatles", "les beatles", "the beatles"], {"voix": "bright male vocal harmonies, Liverpool pop", "musique": "1960s British pop rock, jangly guitars, bass, catchy melodies"}),
     (["abba"], {"voix": "bright female pop harmonies", "musique": "1970s Europop, disco piano, glossy strings, catchy chorus"}),
     (["bob marley", "marley*"], {"voix": "relaxed soulful Jamaican male vocals", "musique": "roots reggae, offbeat skank guitar, deep bass, one-drop drums"}),
-    (["ac/dc", "acdc", "ac dc"], {"voix": "high screeching hard rock male vocals", "musique": "hard rock, crunchy power chords, driving 4/4 beat"}),
+    (["ac/dc", "acdc", "ac dc"], {"voix": "high screeching hard rock male vocals", "musique": "1970s blues-based hard rock, two overdriven electric guitars playing punchy open power-chord riffs with stops, bluesy pentatonic lead guitar solo, solid eighth-note bass, dry hard-hitting drums, raw live band sound, swaggering, 125 bpm"}),
     (["pink floyd"], {"voix": "dreamy detached male vocals", "musique": "psychedelic progressive rock, long guitar solos, synth pads, spacey"}),
     (["nirvana", "kurt cobain"], {"voix": "raw raspy grunge male vocals, quiet-loud", "musique": "1990s grunge, distorted guitars, heavy drums"}),
     (["daft punk"], {"voix": "vocoder robot vocals", "musique": "French house, filtered disco samples, four-on-the-floor, funky bass",
                      "jeu": "two robot-helmeted performers archetype, chrome, glowing visors"}),
     (["jean-michel jarre", "jarre*"], {"musique": "1970s electronic synth symphony, analog arpeggios, spacey pads, laser show grandeur"}),
     (["vangelis"], {"musique": "lush analog synth score, Yamaha CS-80 brass, melancholic and epic"}),
-    (["hans zimmer", "zimmer*"], {"musique": "epic modern film score, huge braams, pounding percussion, ostinato strings"}),
-    (["john williams"], {"musique": "grand symphonic adventure film score, heroic brass fanfares, soaring strings"}),
+    (["hans zimmer", "zimmer*"], {"musique": "epic modern film score, huge low brass, pounding taiko percussion, relentless string ostinato, deep synth bass, slow build to a massive climax"}),
+    (["john williams"], {"musique": "grand symphonic adventure film score, full orchestra, heroic trumpet and horn fanfares, soaring violins, swirling woodwinds, timpani and cymbals, march rhythm, concert hall"}),
     (["ennio morricone", "morricone"], {"musique": "spaghetti western score, whistling, twangy guitar, choir, trumpet, whip cracks"}),
-    (["mozart"], {"musique": "classical era orchestra, elegant and bright, harpsichord, string quartet"}),
-    (["vivaldi"], {"musique": "baroque strings, harpsichord continuo, energetic violin concerto"}),
+    (["mozart"], {"musique": "classical era symphony, light transparent orchestra, singing first violins, lively second violins and violas, cellos and basses, pairs of oboes, bassoons and horns answering, graceful balanced phrases, sparkling allegro, concert hall, 126 bpm"}),
+    (["vivaldi"], {"musique": "Italian baroque concerto, virtuosic solo violin over a string orchestra, driving repeated sixteenth notes, harpsichord and cello continuo, echo effects between soloist and ensemble, bright church acoustics, 112 bpm"}),
     # 1.4.112 (Philippe, 13/12 01h10 : « à la manière de Debussy, Ravel, Tchaïkovski ») : compositeurs (le style seulement)
     (["debussy", "claude debussy"], {"musique": "French impressionist piano and orchestra, whole-tone and pentatonic colours, floating parallel chords, harp and flute shimmer, watery hazy textures"}),
     (["ravel", "maurice ravel"], {"musique": "French orchestral colour, precise jewel-like orchestration, Spanish and jazz touches, slow hypnotic crescendo, lush harmonies"}),
-    (["tchaikovsky", "tchaïkovski", "tchaikovski"], {"musique": "Russian romantic orchestra, sweeping lyrical string melodies, ballet waltzes, dramatic brass, celesta sparkle"}),
+    (["tchaikovsky", "tchaïkovski", "tchaikovski"], {"musique": "Russian romantic ballet, large symphony orchestra, sweeping violin and cello melodies, harp arpeggios, celesta sparkle, flutes and clarinets, broad brass climaxes, timpani and cymbals, concert hall"}),
     (["chopin"], {"musique": "romantic solo piano, singing rubato melodies, nocturne and waltz, delicate ornaments, melancholy"}),
     (["satie", "erik satie"], {"musique": "sparse minimalist piano, slow gentle repeated chords, simple floating melody, quiet and dreamy"}),
-    (["bach", "jean-sébastien bach", "j.s. bach"], {"musique": "baroque counterpoint, fugue, organ or harpsichord, clear interweaving voices, steady pulse"}),
-    (["beethoven"], {"musique": "classical-romantic symphony, bold dramatic motifs, heroic contrasts, stormy strings and brass"}),
+    (["bach", "jean-sébastien bach", "j.s. bach"], {"musique": "German baroque orchestral suite, interweaving counterpoint, violins, oboes, baroque trumpets and timpani, harpsichord and cello continuo, steady walking bass, fugal entries, church acoustics, 92 bpm"}),
+    (["beethoven"], {"musique": "early romantic symphony, full symphony orchestra, short insistent rhythmic motif passed between strings, woodwinds and horns, sudden loud and soft contrasts, stormy tremolo strings, trumpets and timpani in heroic climaxes, concert hall, 108 bpm"}),
     (["rachmaninov", "rachmaninoff"], {"musique": "late romantic piano concerto, huge rich chords, passionate sweeping strings, bell-like low notes"}),
     (["grieg"], {"musique": "Nordic romantic orchestra, folk-like melodies, morning pastoral flute, trolls march"}),
     (["saint-saëns", "saint-saens"], {"musique": "French romantic, playful elegant orchestra, organ grandeur, descriptive animal-like motifs"}),
@@ -383,7 +383,7 @@ def _description(d, famille, avant=""):
     return ", ".join(morceaux)
 
 
-def transposer(texte, famille="musique", params=None):
+def transposer(texte, famille="musique", params=None, instrumental=False):
     """{"texte": la phrase sans les noms, "styles": [(nom, description anglaise)], "inconnus": [noms annoncés par
     « à la manière de », « comme »… mais pas connus], "ajout": descriptions jointes}. Hors ligne."""
     refs = _toutes(params)
@@ -403,7 +403,7 @@ def transposer(texte, famille="musique", params=None):
             nom, d = refs[cle]
             if not _de_la_famille(d, famille):
                 continue
-            desc = _description(d, famille, net[max(0, debut - 50):debut])
+            desc = _description(d, famille, "orchestre" if instrumental else net[max(0, debut - 50):debut])
             if desc and all(desc != x[2] for x in trouves):
                 trouves.append((debut, nom, desc))
     trouves = [(n, d) for _p, n, d in sorted(trouves)]           # dans l'ordre de la phrase

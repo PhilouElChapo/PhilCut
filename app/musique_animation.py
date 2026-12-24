@@ -108,20 +108,21 @@ def consigne(anim, video, style="", params=None, ia=True):
     from . import moteur
     duree = float((moteur.sonder(video) or {}).get("duree") or (anim or {}).get("duree") or 10.0)
     desc = (anim or {}).get("description") or (anim or {}).get("titre") or ""
-    amb = ambiance_de(desc, params, ia)
     st, inconnus = style_de(style, params)
+    # 1.4.194 : un style demandé passe seul ; l'ambiance de l'animation (« grelots, orchestre de Noël »…) le noyait
+    amb = "" if st else ambiance_de(desc, params, ia)
     bpm_style = 0
     m = re.search(r"(\d{2,3})\s*(?:-\s*\d{2,3}\s*)?bpm", st or "")
     if m:
         bpm_style = int(m.group(1))
     cps = coupures_de(video, anim)
-    bpm = caler_tempo(cps, duree, bpm_style)
+    bpm = caler_tempo(cps, duree, bpm_style, int(bpm_style * 0.95), int(bpm_style * 1.05)) if bpm_style else caler_tempo(cps, duree)
     # le style donne le genre et les instruments ; l'animation donne l'ambiance et l'énergie
     caption = ", ".join(x for x in (st, amb, "instrumental") if x)
     return {"caption": caption, "bpm": bpm, "duree": duree, "coupures": cps, "inconnus": inconnus, "ambiance": amb, "style": st}
 
 
-def creer(anim, video, style="", params=None, progression=None, arret=lambda: False, sortie=None):
+def creer(anim, video, style="", params=None, progression=None, arret=lambda: False, sortie=None, moteur=""):
     """La musique sur mesure (MP3), un peu plus longue que l'animation (elle est coupée en fondu au mélange)."""
     from . import creatif as C
     if progression:
@@ -144,6 +145,10 @@ def creer(anim, video, style="", params=None, progression=None, arret=lambda: Fa
         from .config import dossier_donnees
         sortie = os.path.join(dossier_donnees(), "ia_creations", f"musique_animation_{int(time.time())}.mp3")
     os.makedirs(os.path.dirname(sortie), exist_ok=True)
+    if moteur == "lyria":
+        from . import musique_cloud as MC
+        MC.musique(c["caption"], sortie, max(20.0, c["duree"] + 2.0), params, True, bpm=c["bpm"], progression=progression, arret=arret)
+        return dict(c, chemin=sortie)
     C.musique(c["caption"], sortie, max(10.0, c["duree"] + 2.0), params, instrumental=True, bpm=c["bpm"],
               progression=(lambda f, t="": progression(0.08 + 0.92 * f, t)) if progression else None, arret=arret)
     return {"chemin": sortie, **c}

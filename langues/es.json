@@ -13676,5 +13676,22 @@
  "Poser séparément l'image, les bruitages et la musique (volumes réglables)": "Colocar por separado imagen, efectos de sonido y música (volúmenes ajustables)",
  "Décoché : un seul clip avec tous les sons dedans": "Desmarcado: un solo clip con todos los sonidos dentro",
  "Bruitages de l'animation": "Efectos de sonido de la animación",
- "Sons posés à part": "Sonidos colocados aparte"
+ "Sons posés à part": "Sonidos colocados aparte",
+ "Ce poste : gratuit, bon pour le rock, la pop, l'électro. Lyria (Google, votre clef Gemini) : modèle bien plus gros, conseillé pour un orchestre ; trois minutes au plus. Aucun nom d'artiste n'est envoyé.": "Este equipo: gratis, bueno para rock, pop, electro. Lyria (Google, su clave Gemini): un modelo mucho mayor, recomendado para orquesta; tres minutos como máximo. No se envía ningún nombre de artista.",
+ "Changer le nom": "Cambiar el nombre",
+ "Création par Lyria…": "Creación con Lyria…",
+ "Création par Lyria… vous pouvez continuer à travailler.": "Creación con Lyria… puede seguir trabajando.",
+ "Créer la musique (environ {p} $)": "Crear la música (unos {p} $)",
+ "Ecrivez le nom voulu": "Escriba el nombre deseado",
+ "Il faut une clef Gemini pour Lyria : Edition › Préférences › IA.": "Lyria necesita una clave Gemini: Edición › Preferencias › IA.",
+ "Le morceau est mis à la bonne longueur…": "Ajustando la pieza a la duración correcta…",
+ "Le remplacer": "Reemplazarlo",
+ "Lyria compose et joue le morceau (une à trois minutes)…": "Lyria compone y toca la pieza (de uno a tres minutos)…",
+ "Lyria n'a pas rendu de musique ({r}). Changez la description, sans nom d'artiste ni paroles connues.": "Lyria no devolvió música ({r}). Cambie la descripción, sin nombres de artistas ni letras conocidas.",
+ "Lyria ne part ni d'un morceau ni d'une voix de référence : retirez-les, ou choisissez le moteur de ce poste.": "Lyria no puede partir de una pieza ni de una voz de referencia: quítelas o elija el motor de este equipo.",
+ "Lyria, Google : orchestre (environ {p} $)": "Lyria, Google: orquesta (unos {p} $)",
+ "Moteur de musique": "Motor de música",
+ "Musique : orchestre, instruments riches (clef Gemini)": "Música: orquesta, instrumentos ricos (clave Gemini)",
+ "Nom libre": "Nombre libre",
+ "« {n} » existe déjà dans ce dossier.": "«{n}» ya existe en esta carpeta."
 }

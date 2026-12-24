@@ -68,6 +68,8 @@ ROLES = {
                  "usage": _("Objet 3D en vraies pièces depuis un dessin (éclatés du brouillon 3D)")},
     "objet3d_hunyuan": {"nom": "Hunyuan 3D (fal.ai)", "defaut": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
                         "usage": _("Objet en vraie 3D, plus fin")},
+    "musique_lyria": {"nom": "Lyria (Google)", "defaut": ["lyria-3.5", "lyria-3-pro-preview"],
+                      "usage": _("Musique : orchestre, instruments riches (clef Gemini)")},
     "musique_ace": {"nom": "ACE-Step (fal.ai)", "defaut": "fal-ai/ace-step", "usage": _("Essai d'une voix chantée")},
 }
 

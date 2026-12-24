@@ -1169,12 +1169,16 @@ def demander_style_musique(parent, params):
     v.addWidget(a)
     bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
     boutons_fr(bb)
-    bb.button(QDialogButtonBox.Ok).setText(_("Créer (sur ce poste, gratuit)"))
+    from .dialogues_musique_ia import choix_moteur_musique
+    mot = choix_moteur_musique(params, lambda k, p: bb.button(QDialogButtonBox.Ok).setText(
+        _("Créer (environ {p} $)", p=p) if k else _("Créer (sur ce poste, gratuit)")))
+    v.insertWidget(v.count() - 1, mot)
     bb.accepted.connect(d.accept)
     bb.rejected.connect(d.reject)
     v.addWidget(bb)
     if d.exec() != QDialog.Accepted:
         return None
+    parent._moteur_musique = mot.currentData()
     return e.text().strip()
 
 
@@ -1343,18 +1347,20 @@ class ResultatAnimation(QDialog):
         """Demande le style (facultatif), puis crée la musique sur ce poste ; elle devient la musique de fond du fichier gardé."""
         from . import musique_animation as MA, packs_ia as P
         params = self.ed.params
-        if not P.modele_actif("musique", params):
+        from . import musique_cloud as MC
+        if not P.modele_actif("musique", params) and not MC.disponible(params):
             self.l_sur_mesure.setText(_("Aucune IA musique sur ce poste : Préférences › IA locale › « Musique de qualité »."))
             return None
         if style is None:
             style = demander_style_musique(self, params)
             if style is None:
                 return None
-        anim, video = self.anim, self.chemin
-        t = Tache(lambda tache: MA.creer(anim, video, style, params, tache.avancer, tache.arret_demande), _("Musique sur mesure"))
+        anim, video, moteur_m = self.anim, self.chemin, getattr(self, "_moteur_musique", "")
+        self._moteur_musique = ""                              # payant : redemandé à chaque fois
+        t = Tache(lambda tache: MA.creer(anim, video, style, params, tache.avancer, tache.arret_demande, moteur=moteur_m), _("Musique sur mesure"))
         self._tache_musique = t
         self.b_sur_mesure.setEnabled(False)
-        self.l_sur_mesure.setText(_("Création sur ce poste…"))
+        self.l_sur_mesure.setText(_("Création par Lyria…") if moteur_m else _("Création sur ce poste…"))
         t.progression.connect(lambda f, tx="": self.l_sur_mesure.setText(f"{tx or ''} {int(f * 100)} %"), Qt.QueuedConnection)
 
         def fini(r, err):

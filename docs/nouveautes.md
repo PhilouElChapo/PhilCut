@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.193 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.194 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.194 (nom libre a l'export ; musique : styles respectes, moteur Lyria pour l'orchestre)
+- Export : le nom du fichier s'ecrit librement ; la liste a cote propose des noms tout faits. « .mp4 » est ajoute tout seul, un nom ecrit ne change plus avec la destination, et un fichier existant n'est jamais remplace sans le demander.
+- Musique « a la maniere de » : descriptions bien plus precises (AC/DC, Beethoven, Mozart, Bach, Vivaldi, Tchaikovski, musiques de film) avec leur tempo ; Symphonie, Classique et Baroque detaillent les instruments.
+- La reference citee n'est plus melangee avec « Pop aerienne » ni avec l'ambiance de l'animation, et un morceau instrumental ne recoit plus la voix du chanteur.
+- Moteur de musique au choix : ce poste (gratuit) ou Lyria de Google (votre clef Gemini, prix sur le bouton), un modele bien plus gros, conseille pour un orchestre. Dans la Fabrique musique et le Motion design.
 
 ### 1.4.193 (sons de l'animation poses separement ; « Mon style » : l'IA repond et PhilCut ne se fige plus)
 - Animation posee dans le film : l'image, chaque bruitage et la musique arrivent separement, sur des pistes de son ; chaque volume se regle apres coup. Case a decocher pour tout garder dans un seul clip. Pareil pour les plans motion d'un film.

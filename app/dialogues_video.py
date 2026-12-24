@@ -966,13 +966,49 @@ class DialogueExport(QDialog):
         for k, lib in EX.MODELES_NOM:
             self.modele_nom.addItem(lib, k)
         self.modele_nom.setCurrentIndex(max(0, self.modele_nom.findData(params.get("export_nom") or "projet")))
-        f.addRow(_("Nom du fichier"), self.modele_nom)
-        self.chemin = QLineEdit(EX.nom_auto(projet.nom, self.modele_nom.currentData(), self.dest.currentData(), dossier))
+        # 1.4.194 (Philippe, 24/12 : « le nom du fichier devrait être aussi choisi libre ») : le nom s'écrit ici ; la liste en propose
+        self.nom = QLineEdit()
+        self.nom.setAccessibleName(_("Nom du fichier"))
+        self.nom.setPlaceholderText(_("Ecrivez le nom voulu"))
+        hn = QHBoxLayout()
+        hn.addWidget(self.nom, 1)
+        hn.addWidget(self.modele_nom)
+        f.addRow(_("Nom du fichier"), hn)
+        self._dossier = dossier
+        modele0 = self.modele_nom.currentData()
+        self.chemin = QLineEdit(os.path.normpath(EX.nom_auto(projet.nom, modele0, self.dest.currentData(), dossier)))
+
+        def nom_du_chemin():
+            n = os.path.basename(self.chemin.text().strip().replace("\\", "/"))
+            self.nom.setText(n[:-4] if n.lower().endswith(".mp4") else n)
+
+        def libre():
+            self.modele_nom.blockSignals(True)
+            self.modele_nom.setCurrentIndex(self.modele_nom.findData("libre"))
+            self.modele_nom.blockSignals(False)
+
+        def nom_ecrit(t):
+            libre()
+            d0 = os.path.dirname(EX.chemin_choisi(self.chemin.text(), dossier))
+            self.chemin.setText(EX.chemin_choisi(os.path.join(d0, t.replace("/", "-").replace("\\", "-")), dossier))
+
+        def chemin_ecrit(_t):
+            libre()
+            nom_du_chemin()
 
         def renommer(*_a):
-            d0 = os.path.dirname(self.chemin.text().strip()) or dossier
-            self.chemin.setText(EX.nom_auto(projet.nom, self.modele_nom.currentData(), self.dest.currentData(), d0))
-            params["export_nom"] = self.modele_nom.currentData()
+            k = self.modele_nom.currentData()
+            if k == "libre":                                  # un nom écrit à la main ne bouge plus, même si la destination change
+                self.nom.setFocus()
+                self.nom.selectAll()
+                return
+            d0 = os.path.dirname(EX.chemin_choisi(self.chemin.text(), dossier))
+            self.chemin.setText(os.path.normpath(EX.nom_auto(projet.nom, k, self.dest.currentData(), d0)))
+            nom_du_chemin()
+            params["export_nom"] = k
+        nom_du_chemin()
+        self.nom.textEdited.connect(nom_ecrit)
+        self.chemin.textEdited.connect(chemin_ecrit)
         self.modele_nom.currentIndexChanged.connect(renommer)
         self.dest.currentIndexChanged.connect(renommer)
         b = QPushButton(_("Parcourir…"))
@@ -1064,6 +1100,30 @@ class DialogueExport(QDialog):
         p, _f = QFileDialog.getSaveFileName(self, _("Exporter la vidéo"), self.chemin.text(), "MP4 (*.mp4)")
         if p:
             self.chemin.setText(p if p.lower().endswith(".mp4") else p + ".mp4")
+            self.chemin.textEdited.emit(self.chemin.text())
+            self._remplacer_ok = os.path.normpath(self.chemin.text())      # Windows vient de demander
+
+    def accept(self):
+        """Extension remise, dossier créé, et jamais un fichier existant remplacé sans le demander."""
+        from . import export as EX
+        ch = EX.chemin_choisi(self.chemin.text(), self._dossier)
+        if os.path.exists(ch) and ch != getattr(self, "_remplacer_ok", None):
+            from .widgets import choisir_clair
+            r = choisir_clair(self, _("Exporter"), _("« {n} » existe déjà dans ce dossier.", n=os.path.basename(ch)),
+                              [_("Garder les deux"), _("Le remplacer"), _("Changer le nom")], annuler=False) \
+                if not hasattr(self, "_test_existe") else self._test_existe
+            if r == 0:
+                base, ext = os.path.splitext(ch)
+                k = 2
+                while os.path.exists(f"{base} ({k}){ext}"):
+                    k += 1
+                ch = f"{base} ({k}){ext}"
+            elif r != 1:
+                self.nom.setFocus()
+                self.nom.selectAll()
+                return
+        self.chemin.setText(ch)
+        super().accept()
 
 
 class DialogueFabrique(QDialog):

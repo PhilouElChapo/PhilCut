@@ -36,6 +36,26 @@ def _dossier_sorties():
     return dossier()
 
 
+def choix_moteur_musique(params, change):
+    """1.4.194 : ce poste (gratuit) ou Lyria (clef Gemini). Toujours « ce poste » au départ ; change(moteur, prix) met le prix sur le bouton."""
+    from . import musique_cloud as MC, packs_ia as P
+    prix = f"{MC.PRIX:.2f}".replace(".", ",")
+    c = QComboBox()
+    c.setAccessibleName(_("Moteur de musique"))
+    c.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+    c.setMinimumContentsLength(24)
+    c.setToolTip(_("Ce poste : gratuit, bon pour le rock, la pop, l'électro. Lyria (Google, votre clef Gemini) : modèle bien plus gros, conseillé pour un "
+                   "orchestre ; trois minutes au plus. Aucun nom d'artiste n'est envoyé."))
+    c.addItem(_("Sur ce poste (gratuit)"), "")
+    if MC.disponible(params):
+        c.addItem(_("Lyria, Google : orchestre (environ {p} $)", p=prix), "lyria")
+        if not P.modele_actif("musique", params):
+            c.setCurrentIndex(1)
+    c.currentIndexChanged.connect(lambda _i: change(c.currentData(), prix))
+    change(c.currentData(), prix)
+    return c
+
+
 class DialogueFabriqueMusique(QDialog):
     def __init__(self, parent, params, hote=None, fiche=None, duree=None):
         super().__init__(parent)
@@ -335,7 +355,6 @@ class DialogueFabriqueMusique(QDialog):
             hr.addWidget(b)
         b = QPushButton(_("Récents"))
         mrv = QMenu(b)
-        from . import morceaux_recents as MR
         mrv.aboutToShow.connect(lambda: MR.menu(mrv, lambda c: self._voix_d_un_morceau(c)))
         b.setMenu(mrv)
         hr.addWidget(b)
@@ -404,6 +423,9 @@ class DialogueFabriqueMusique(QDialog):
         self.b_creer = QPushButton(_("Créer la musique"))
         self.b_creer.setStyleSheet("font-weight:600;padding:6px 18px")
         self.b_creer.clicked.connect(self.creer)
+        self.moteur_m = choix_moteur_musique(params, lambda k, p: self.b_creer.setText(
+            _("Créer la musique (environ {p} $)", p=p) if k else _("Créer la musique")))
+        hb.addWidget(self.moteur_m)
         hb.addWidget(self.b_creer)
         self.b_arreter = QPushButton(_("Arrêter"))
         self.b_arreter.hide()
@@ -1112,7 +1134,7 @@ class DialogueFabriqueMusique(QDialog):
     def creer(self):
         if self.tache is not None and self.tache.isRunning():
             return
-        fiche, params = self.fiche(), self.params
+        fiche, params = dict(self.fiche(), moteur=self.moteur_m.currentData()), self.params
         if MI.contradiction_voix(fiche, params):           # 1.4.143 (Philippe, 15/12 : « C ») : homme ET femme demandés
             choix = self._choisir_voix_unique()
             if not choix:
@@ -1141,7 +1163,8 @@ class DialogueFabriqueMusique(QDialog):
         self.apercu.hide()
         self.b_creer.setEnabled(False)
         self.b_arreter.show()
-        self.info.setText(_("Création en cours sur ce poste… vous pouvez continuer à travailler."))
+        self.info.setText(_("Création par Lyria… vous pouvez continuer à travailler.") if fiche["moteur"] else
+                          _("Création en cours sur ce poste… vous pouvez continuer à travailler."))
         self._t0 = time.monotonic()
         self._fraction, self._texte = 0.0, _("Préparation…")
         self.etape.setText(self._texte)

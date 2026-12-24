@@ -13685,5 +13685,22 @@
  "Poser séparément l'image, les bruitages et la musique (volumes réglables)": "Place picture, sound effects and music separately (adjustable volumes)",
  "Décoché : un seul clip avec tous les sons dedans": "Unticked: a single clip with all sounds inside",
  "Bruitages de l'animation": "Sound effects of the animation",
- "Sons posés à part": "Sounds placed separately"
+ "Sons posés à part": "Sounds placed separately",
+ "Ce poste : gratuit, bon pour le rock, la pop, l'électro. Lyria (Google, votre clef Gemini) : modèle bien plus gros, conseillé pour un orchestre ; trois minutes au plus. Aucun nom d'artiste n'est envoyé.": "This computer: free, good for rock, pop, electro. Lyria (Google, your Gemini key): a much larger model, recommended for an orchestra; three minutes at most. No artist name is sent.",
+ "Changer le nom": "Change the name",
+ "Création par Lyria…": "Creating with Lyria…",
+ "Création par Lyria… vous pouvez continuer à travailler.": "Creating with Lyria… you can keep working.",
+ "Créer la musique (environ {p} $)": "Create the music (about ${p})",
+ "Ecrivez le nom voulu": "Type the name you want",
+ "Il faut une clef Gemini pour Lyria : Edition › Préférences › IA.": "Lyria needs a Gemini key: Edit › Preferences › AI.",
+ "Le morceau est mis à la bonne longueur…": "Fitting the track to the right length…",
+ "Le remplacer": "Replace it",
+ "Lyria compose et joue le morceau (une à trois minutes)…": "Lyria is composing and playing the track (one to three minutes)…",
+ "Lyria n'a pas rendu de musique ({r}). Changez la description, sans nom d'artiste ni paroles connues.": "Lyria returned no music ({r}). Change the description, without artist names or known lyrics.",
+ "Lyria ne part ni d'un morceau ni d'une voix de référence : retirez-les, ou choisissez le moteur de ce poste.": "Lyria cannot start from a track or a reference voice: remove them, or choose this computer's engine.",
+ "Lyria, Google : orchestre (environ {p} $)": "Lyria, Google: orchestra (about ${p})",
+ "Moteur de musique": "Music engine",
+ "Musique : orchestre, instruments riches (clef Gemini)": "Music: orchestra, rich instruments (Gemini key)",
+ "Nom libre": "Free name",
+ "« {n} » existe déjà dans ce dossier.": "“{n}” already exists in this folder."
 }

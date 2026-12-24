@@ -39,11 +39,12 @@ STYLES = [
      "strings, brass, taiko drums, choir"),
     ("suspense", _("Suspense"), "cinema", "dark suspense underscore, low strings, pulsing synth, tension", 85, "C minor", "4/4", "low strings, synth pulse"),
     ("aventure", _("Aventure"), "cinema", "adventurous orchestral score, heroic brass, soaring strings", 110, "D major", "4/4", "brass, strings, percussion"),
-    ("symphonie", _("Symphonie (grand orchestre)"), "classique", "romantic era symphony, full symphony orchestra, lush strings, horns, "
-     "woodwinds, timpani, dramatic dynamics, concert hall", 96, "C minor", "4/4", "strings, horns, woodwinds, timpani"),
-    ("classique", _("Classique (musique de chambre)"), "classique", "classical chamber music, string quartet, elegant, refined, "
-     "Classical period", 104, "G major", "4/4", "violins, viola, cello"),
-    ("baroque", _("Baroque"), "classique", "baroque music, harpsichord, strings, counterpoint, ornamented, Baroque period", 100, "D major", "4/4",
+    ("symphonie", _("Symphonie (grand orchestre)"), "classique", "romantic symphony, large symphony orchestra of ninety player"
+     "s, sweeping violins, warm cellos, double basses, flutes, oboes, clarinets, four horns, trumpets, trombones, timpani, themes passed between sections, from quiet woodwind solo to full orchestral climax, concert hall", 96, "C minor", "4/4", "strings, horns, woodwinds, timpani"),
+    ("classique", _("Classique (musique de chambre)"), "classique", "classical chamber music, string quartet, two violins, viola "
+     "and cello in conversation, elegant, refined, Classical period, natural room acoustics", 104, "G major", "4/4", "violins, viola, cello"),
+    ("baroque", _("Baroque"), "classique", "baroque concerto, string orchestra, oboes, harpsichord and c"
+     "ello continuo, counterpoint, ornamented melody, Baroque period, church acoustics", 100, "D major", "4/4",
      "harpsichord, strings, continuo"),
     ("opera", _("Opéra (air)"), "classique", "operatic aria, orchestra accompaniment, dramatic lyrical vocals, bel canto, opera house",
      72, "A minor", "4/4", "orchestra, voice"),
@@ -119,6 +120,29 @@ def _propre(t):
     return re.sub(r"(,\s*){2,}", ", ", t)
 
 
+# 1.4.194 (Philippe, 24/12 : « ça ne respecte pas trop les styles demandés ») : « à la manière de Beethoven » avec le style « Pop aérienne »
+# de la liste envoyait les deux au moteur. Le style de la liste ne reste que s'il va avec la référence.
+_VA_AVEC = {"rock_metal": r"rock|metal|punk", "pop": r"\bpop\b", "electro": r"electronic|synth", "rap": r"hip hop", "jazz_soul": r"jazz|blues|swing|funk|soul",
+            "folk_country": r"folk|country", "chanson": r"chanson|ballad"}
+_FAMILLE_DE = {"classique": "classique", "film": "cinema", "monde": "monde"}
+
+
+def _voix_seule(phrase):
+    from . import styles_ia as S
+    return bool(S._VOIX.search(phrase)) and not S._ORCH.search(phrase)
+
+
+def garder_style(st, styles, phrase):
+    """Le style de la liste accompagne-t-il la référence citée ? Une référence de voix seule ou inconnue de la liste ne le remplace pas."""
+    if not styles or _voix_seule(phrase):
+        return True
+    from . import styles_ia as S
+    g = S.genre(styles[0][0])
+    if g in _FAMILLE_DE:
+        return st[2] == _FAMILLE_DE[g]
+    return bool(re.search(_VA_AVEC[g], st[3], re.I)) if g in _VA_AVEC else st[0] != "pop_aerienne"
+
+
 def consigne(fiche, params=None, traduire=None):
     """La consigne pour le moteur : {"caption", "bpm", "keyscale", "timesignature", "noms": [styles transposés], "inconnus": [...]}.
     traduire(texte) -> anglais (None : le texte est gardé tel quel, pour l'aperçu sans réseau)."""
@@ -126,11 +150,15 @@ def consigne(fiche, params=None, traduire=None):
     st = _STYLE.get(f["style"]) or _STYLE["pop_aerienne"]
     parties = []
     from . import styles_ia as S
-    tr = S.transposer(f.get("phrase") or "", "musique", params)
+    tr = S.transposer(f.get("phrase") or "", "musique", params, instrumental=bool(f.get("instrumental")))      # sans chant : pas la voix du groupe
+    garde = garder_style(st, tr["styles"], f.get("phrase") or "")
     if f.get("utiliser_ia") and f.get("consigne_ia"):
         parties.append(f["consigne_ia"])
     else:
-        parties.append(st[3])
+        if tr["ajout"] and not _voix_seule(f.get("phrase") or ""):      # 1.4.194 : la référence d'abord, elle donne le genre
+            parties.append(tr["ajout"])
+        if garde:
+            parties.append(st[3])
         if f.get("ambiance"):
             parties.append(AMBIANCES_EN.get(f["ambiance"], f["ambiance"]))
         if f.get("structure"):
@@ -142,7 +170,7 @@ def consigne(fiche, params=None, traduire=None):
     libres = [x for x in (reste, f.get("instruments"), f.get("epoque")) if len(re.sub(r"[\W_]+", "", x or "")) > 1]
     for x in libres:
         parties.append(traduire(x) if traduire else x)
-    if tr["ajout"]:
+    if tr["ajout"] and tr["ajout"] not in parties:
         parties.append(tr["ajout"])
     sans = (f.get("sans") or "").strip()            # 1.4.69 : instruments à enlever
     if len(re.sub(r"[\W_]+", "", sans)) > 1:
@@ -163,8 +191,10 @@ def consigne(fiche, params=None, traduire=None):
     if f.get("voix_force") and not f.get("instrumental"):     # 1.4.143 : homme, femme ou duo choisi par l'utilisateur
         cap = forcer_voix(cap, f["voix_force"])
     insp = f.get("inspiration") or {}
-    bpm = int(f.get("tempo") or insp.get("bpm") or st[4] or 0)
-    key = f.get("tonalite") or insp.get("tonalite") or st[5] or ""
+    m = re.search(r"(\d{2,3})(?:\s*-\s*(\d{2,3}))?\s*bpm", tr["ajout"] or "")
+    ref = (int(m.group(1)) + int(m.group(2) or m.group(1))) // 2 if m else 0          # le tempo de la référence, s'il est connu
+    bpm = int(f.get("tempo") or insp.get("bpm") or ref or st[4] or 0)
+    key = f.get("tonalite") or insp.get("tonalite") or (st[5] if garde else "") or ""
     mesure = f.get("mesure") or insp.get("mesure") or st[6] or "4/4"
     return {"caption": cap, "bpm": bpm, "keyscale": key.replace("♭", "b"),
             "timesignature": mesure.split("/")[0], "mesure": mesure, "styles": tr["styles"], "inconnus": tr["inconnus"]}
@@ -745,6 +775,12 @@ def creer(fiche, sortie, params=None, progression=None, arret=lambda: False, tra
         if not (d.get("voix_a_moi") or d.get("voix_accord")):
             raise RuntimeError(_("La voix de référence doit être la vôtre ou celle d'une personne qui a donné son accord (à déclarer)."))
         options["reference"] = ref["chemin"]
+    if f.get("moteur") == "lyria":                          # 1.4.194 : au choix, prix sur le bouton
+        if src.get("chemin") or ref.get("chemin"):
+            raise RuntimeError(_("Lyria ne part ni d'un morceau ni d'une voix de référence : retirez-les, ou choisissez le moteur de ce poste."))
+        from . import musique_cloud as MC
+        return MC.musique(c["caption"], sortie, float(f["duree"]), params, bool(f["instrumental"]), f.get("paroles") or "",
+                          f.get("langue") or "fr", c["bpm"], c["keyscale"], progression, arret), c
     r = C.musique(c["caption"], sortie, float(f["duree"]), params, bool(f["instrumental"]), f.get("paroles") or "", langue=f.get("langue") or "fr",
                   bpm=c["bpm"], progression=progression, arret=arret, voix="", options=options)
     return r, c
@@ -753,6 +789,7 @@ def creer(fiche, sortie, params=None, progression=None, arret=lambda: False, tra
 def recette(fiche, c):
     """Ce qui est gardé à côté du morceau (« .ia.json ») pour le refaire ou le modifier, ici ou sur un autre appareil."""
     f = dict(fiche)
+    lyria = f.pop("moteur", "") == "lyria"                   # jamais dans la recette : « refaire » relancerait un moteur payant
     insp = f.get("inspiration") or {}
     if insp:                                                 # le style du morceau d'inspiration, jamais le morceau
         f["inspiration"] = {k: insp[k] for k in ("caption_en", "resume", "bpm", "tonalite", "mesure", "fichier") if k in insp}
@@ -761,5 +798,5 @@ def recette(fiche, c):
          "voix": f.get("voix"), "langue": f.get("langue")}
     from .recettes_ia import empreinte
     import time
-    r.update(empreinte=empreinte(r), moteur="locale:ace-step", date=time.strftime("%Y-%m-%d %H:%M"))
+    r.update(empreinte=empreinte(r), moteur="gemini:lyria" if lyria else "locale:ace-step", date=time.strftime("%Y-%m-%d %H:%M"))
     return r
