@@ -444,26 +444,74 @@ def demande_ia(noms, famille, contexte=""):
     return CONSIGNE_IA.format(quoi=quoi, aspects=aspects, noms=", ".join(noms), contexte=contexte[:300])
 
 
+MOTS_COURANTS = {"the", "and", "les", "des", "une", "with", "for", "from", "los", "las", "der", "die", "das"}
+
+
+def _sans_noms(v, noms):
+    """La description sans les noms demandés. 1.4.193 : mots entiers seulement (« The Offspring » abîmait « synthesizer » et « anthemic »)."""
+    for n in noms:
+        v = re.sub(r"(?<!\w)" + re.escape(n) + r"(?!\w)", "", v, flags=re.I)
+        for mot in n.split():
+            if len(mot) > 2 and mot.lower() not in MOTS_COURANTS:
+                v = re.sub(r"(?<!\w)" + re.escape(mot) + r"(?!\w)", "", v, flags=re.I)
+    return re.sub(r"\s+([,.;])", r"\1", re.sub(r"\s{2,}", " ", v)).strip(" ,.;:-*\"'`")
+
+
+def _en_texte(v):
+    """Une petite IA range parfois la description dans une liste ou un sous-objet."""
+    if isinstance(v, str):
+        return v
+    if isinstance(v, dict):
+        v = list(v.values())
+    return ", ".join(x for x in (_en_texte(y) for y in v) if x) if isinstance(v, list) else ""
+
+
 def lire_reponse(r, noms):
-    """JSON de l'IA → {nom: description} ; les noms restés dans une description sont retirés."""
-    m = re.search(r"\{.*\}", r or "", re.S)
-    try:
-        d = json.loads(m.group(0)) if m else {}
-    except ValueError:
-        d = {}
+    """Réponse de l'IA → {nom: description} ; les noms restés dans une description sont retirés. 1.4.193 : JSON presque juste, clef
+    différente ou simple phrase acceptés pour un seul nom (tout était jeté, sans rien dire)."""
+    r = re.sub(r"<think>.*?</think>", "", r or "", flags=re.S).strip()
+    m = re.search(r"\{.*\}", r, re.S)
+    d = {}
+    if m:
+        try:
+            d = json.loads(m.group(0))
+        except ValueError:
+            from .ia import reparer_json
+            d = reparer_json(m.group(0))
+    d = d if isinstance(d, dict) else {}
     out = {}
     for k, v in d.items():
-        if not isinstance(v, str):
-            continue
-        for n in noms:
-            for mot in n.split():
-                if len(mot) > 2:
-                    v = re.sub(re.escape(mot), "", v, flags=re.I)
-        v = re.sub(r"\s{2,}", " ", v).strip(" ,.")
-        nom = next((n for n in noms if _net(n) == _net(k)), k)
-        if v:
+        v = _sans_noms(_en_texte(v), noms)
+        nom = next((n for n in noms if _net(n) == _net(str(k))), noms[0] if len(noms) == 1 and len(d) == 1 else None)
+        if v and nom:
             out[nom] = v
+    if not out and len(noms) == 1 and d and "{" in r:            # un seul nom, plusieurs rubriques (« genre », « tempo »…) : réunies
+        v = _sans_noms(_en_texte(d), noms)
+        if v:
+            out[noms[0]] = v
+    if not out and len(noms) == 1 and r and "{" not in r:
+        v = _phrase(r, noms)
+        if v:
+            out[noms[0]] = v
     return out
+
+
+REFUS = ("i can't", "i cannot", "i'm sorry", "i am sorry", "i don't know", "i'm not familiar", "as an ai", "unable to")
+
+
+def _phrase(r, noms):
+    """Une réponse en clair (sans JSON) : la description, ou rien si l'IA s'excuse ou bavarde."""
+    v = " ".join(re.sub(r"```\w*|[*#>]", " ", r).split())
+    if any(x in v.lower().replace("’", "'") for x in REFUS):
+        return ""
+    v = _sans_noms(v, noms)
+    return " ".join(v.split()[:60]).strip(" ,.;:") if len(v.split()) >= 3 else ""
+
+
+CONSIGNE_SIMPLE = """Style to describe: {nom}
+Write ONE line in English, 12 to 25 words, separated by commas: {aspects}.
+Do not write the name. No introduction, no list, no explanation. Example of a good line for another style:
+{exemple}"""
 
 
 def transposer_ia(noms, famille, contexte="", params=None, niveau="locale"):
@@ -480,7 +528,23 @@ def transposer_ia(noms, famille, contexte="", params=None, niveau="locale"):
     else:
         from . import ia
         r = ia.demander(params or {}, systeme, texte, max_jetons=600)
-    return lire_reponse(r if isinstance(r, str) else str(r), noms)
+    r = r if isinstance(r, str) else str(r)
+    out = lire_reponse(r, noms)
+    if niveau != "locale":
+        return out
+    from .journal import ecrire
+    for n in [n for n in noms if n not in out]:          # 1.4.193 : une question plus simple, un nom à la fois, sans JSON
+        ecrire("IA locale", f"style illisible ({modele}) : {r[:300]!r}")
+        aspects = demande_ia([n], famille).split("Describe only style: ")[1].split(". Never")[0]
+        exemple = ("1970s disco pop, layered bright female harmonies, piano and strings, four-on-the-floor drums, glossy production, joyful, 120 bpm"
+                   if famille == "musique" else "1970s warm film stock, soft backlight, muted earth tones, wide desert sets, slow confident gestures")
+        r = ia_locale.generer(modele, CONSIGNE_SIMPLE.format(nom=n, aspects=aspects, exemple=exemple), [], systeme=systeme, params=params)
+        v = lire_reponse(r, [n]).get(n)
+        if v:
+            out[n] = v
+        else:
+            ecrire("IA locale", f"style toujours illisible ({modele}) : {str(r)[:300]!r}")
+    return out
 
 
 def retenir(params, styles, famille="musique"):

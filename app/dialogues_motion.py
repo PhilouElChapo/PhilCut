@@ -1227,6 +1227,11 @@ class ResultatAnimation(QDialog):
         hm2.addWidget(self.b_sur_mesure)
         hm2.addWidget(self.l_sur_mesure, 1)
         v.addLayout(hm2)
+        self.sons_a_part = QCheckBox(_("Poser séparément l'image, les bruitages et la musique (volumes réglables)"))
+        self.sons_a_part.setToolTip(_("Décoché : un seul clip avec tous les sons dedans"))
+        self.sons_a_part.setChecked(bool(ed.params.get("motion_sons_a_part", True)))
+        self.sons_a_part.toggled.connect(lambda on: ed.params.__setitem__("motion_sons_a_part", bool(on)))
+        v.addWidget(self.sons_a_part)
         h = QHBoxLayout()
         b1 = QPushButton(_("Poser au-dessus du film (ligne rouge)"))
         b1.setToolTip(_("Sur une piste vidéo libre, sans couper ni décaler le film (idéal en transparent). Une animation pleine image "
@@ -1263,36 +1268,38 @@ class ResultatAnimation(QDialog):
             self.apercu.basculer()
         return ch
 
+    def separes(self):
+        """1.4.193 (Philippe, 24/12 : « déposer séparément la musique, les bruitages et la vidéo ») : possible et demandé ?"""
+        from . import bruitages
+        return self.sons_a_part.isChecked() and (not self.anim.get("sons_dans_fichier") or bool(bruitages.film_seul(self.anim)))
+
     def _a_poser(self):
-        """1.4.190 (Philippe, 23/12 : « j'ai pas eu le son généré ») : ce qui part sur la timeline emporte la musique choisie, et alors les bruitages."""
-        if not (self.musique and self.avec_musique.isChecked()):
-            return self.chemin                                 # sans musique, chaque bruitage reste à part, sur sa piste
+        """Ce qui part sur la timeline : l'image seule (ses sons sont posés à part), ou un seul fichier avec tout dedans."""
+        from . import bruitages
+        if self.separes():
+            return bruitages.film_seul(self.anim) or self.chemin
         ch = self.chemin_avec_sons()
         if ch != self.chemin:
             self.anim["sons_dans_fichier"] = True              # les bruitages y sont : ils ne sont pas posés une seconde fois
         return ch
 
     def _poser_bruitages(self, t0):
-        """1.1.6 : les bruitages du plan de l'animation libre, posés sur des pistes de son libres (plans ordinaires)."""
-        from . import bruitages
-        sons = (self.anim.get("libre") or {}).get("sons") or []
-        if self.anim.get("genre") != "libre" or not self.anim.get("bruitages", True) or not sons \
-                or self.anim.get("sons_dans_fichier"):            # 1.4.116 : déjà dans le son du film
+        """Les bruitages et la musique de l'animation, chacun sur une piste de son libre (plans ordinaires, volume réglable)."""
+        from . import bruitages, moteur
+        if not self.separes():
             return 0
-        n = 0
-        for t, ident in sons:
-            if ident in bruitages.SONS:
-                try:
-                    bruitages.poser(self.ed.projet, ident, float(t0) + float(t), 1.0)
-                    n += 1
-                except Exception:      # noqa: BLE001 : un son raté n'empêche pas les autres
-                    pass
-        if n:
-            self.ed.biblio.remplir(self.ed.projet)
+        p, poses = self.ed.projet, []
+        if self.musique and self.avec_musique.isChecked():
+            d = float((moteur.sonder(self.chemin) or {}).get("duree") or self.anim.get("duree") or 0) or 10.0
+            poses.append(bruitages.poser_musique(p, self.musique, t0, d))
+        if self.anim.get("genre") == "libre":                 # après la musique, qui a besoin d'une piste libre sur toute la longueur
+            poses += bruitages.poser_de_l_animation(p, self.anim, t0)
+        if poses:
+            self.ed.biblio.remplir(p)
             self.ed.rafraichir()
-            self.ed.encart.message(_("Animation posée avec {n} bruitage(s) sur les pistes de son (chacun se déplace ou se supprime).",
-                                     n=n), 7000)
-        return n
+            self.ed.encart.message(_("Animation posée ; {n} son(s) à part sur les pistes de son : volume, place et coupe se règlent un par un.",
+                                     n=len(poses)), 7000)
+        return len(poses)
 
     def dessus(self):
         self.apercu.arreter()
@@ -1313,11 +1320,11 @@ class ResultatAnimation(QDialog):
         p = self.ed.projet
         p.marquer()
         t0 = self.ed.timeline.position if t0 is None else t0
-        prolonger.inserer(p, self._a_poser(), t0, "video", M.GENRES.get(self.anim.get("genre"), {}).get("nom", ""))
+        c = prolonger.inserer(p, self._a_poser(), t0, "video", M.GENRES.get(self.anim.get("genre"), {}).get("nom", ""))
         self.ed.biblio.remplir(p)
         self.ed.rafraichir()
         self.ed.encart.message(_("Animation insérée ; la suite est décalée (Ctrl+Z pour revenir)."), 6000)
-        self._poser_bruitages(t0)
+        self._poser_bruitages(c["debut"] if c else t0)          # au milieu d'un plan, l'animation part après lui : ses sons aussi
         self.accept()
 
     def choisir_musique(self, ch=None):

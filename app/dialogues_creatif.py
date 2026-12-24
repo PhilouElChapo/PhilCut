@@ -7,14 +7,14 @@ import os, time
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSlider, QSplitter, QVBoxLayout,
                                QWidget)
 
 from . import creatif as C, effets_ia as EI, moteur, traduction_recherche as TR
 from .langue import _
 from .projet import fin_clip
-from .taches import Tache
+from .taches import Tache, texte_erreur
 
 
 def _dossier_sorties():
@@ -1021,7 +1021,7 @@ class DialogueAtelierIA(QDialog):
                 genre = (moteur_err or "").replace("_gpu", "") or {"logo": "image"}.get(e["famille"], e["famille"])
                 self.diagnostic.montrer(str(err), genre, getattr(err, "journal", None), moteur_err)
             else:
-                from .taches import texte_erreur
+
                 self.info.setText(_("✕ La création n'a pas abouti : {e}", e=texte_erreur(err)[:700]))
             self._action(_("Réessayer"), self.creer)
             return
@@ -1467,26 +1467,62 @@ def editer_style(parent, params, fam="musique", nom="", description="", ancien="
     b_ia = QPushButton(_("Proposer avec l'IA (sur ce poste, gratuit)"))
     b_ia.setToolTip(_("L'IA locale décrit le style d'après le nom ; vous relisez avant de garder"))
 
-    def proposer():
+    b_cloud = QPushButton(_("Demander à l'IA cloud (moins d'un centime)"))      # 1.4.193 : elle connaît bien plus d'artistes
+    b_cloud.setToolTip(_("Le nom est envoyé à Claude ou Gemini, sur votre clef ; vous relisez avant de garder"))
+    from . import ia
+    b_cloud.setVisible(ia.disponible(params or {}))
+    travail = {}
+
+    def proposer(niveau="locale"):
+        """1.4.193 (Philippe, 24/12) : en tâche ; le modèle local se charge en quelques dizaines de secondes et figeait tout PhilCut."""
         n = e_nom.text().strip()
+        if travail.get("t") is not None:
+            return
         if not n:
             etat.setText(_("Ecrivez d'abord le nom."))
             return
-        etat.setText(_("L'IA décrit le style…"))
-        QApplication.processEvents()
-        try:
-            r = S.transposer_ia([n], "musique" if fam in ("musique", "voix") else "video", "", params, "locale")
-        except Exception as e:      # noqa: BLE001 : IA locale absente : on peut écrire soi-même
-            etat.setText(_("L'IA n'a pas pu : {e}. Ecrivez la description vous-même.", e=str(e)[:160]))
+        if niveau == "cloud" and not ia.confirmer_cout(d, params, 300, 0, _("Décrire un style")):
             return
-        desc = next(iter(r.values()), "")
-        if desc:
-            e_desc.setPlainText(desc)
-            etat.setText(_("Relisez, corrigez si besoin, puis « Garder »."))
-        else:
-            etat.setText(_("Pas de proposition : écrivez la description vous-même."))
-    b_ia.clicked.connect(proposer)
+
+        t = Tache(lambda _t: S.transposer_ia([n], "musique" if fam in ("musique", "voix") else "video", "", params, niveau), _("Style"))
+        travail["t"] = t
+        for b in (b_ia, b_cloud):
+            b.setEnabled(False)
+        depart = time.time()
+        tic = QTimer(d)
+
+        def attente():
+            etat.setText(_("L'IA décrit le style… {s} s (la première fois, le modèle se charge : jusqu'à une minute)", s=int(time.time() - depart)))
+        tic.timeout.connect(attente)
+        tic.start(1000)
+        attente()
+
+        def fin(r, e):
+            travail["t"] = None
+            try:
+                tic.stop()
+                for b in (b_ia, b_cloud):
+                    b.setEnabled(True)
+                desc = next(iter((r or {}).values()), "")
+                if desc:
+                    e_desc.setPlainText(desc)
+                    etat.setText(_("Relisez, corrigez si besoin, puis « Garder »."))
+                elif e:
+                    etat.setText(_("L'IA n'a pas pu : {e}. Ecrivez la description vous-même.", e=texte_erreur(e)[:200]))
+                elif niveau == "locale" and ia.disponible(params or {}):
+                    etat.setText(_("L'IA de ce poste ne sait pas décrire « {n} » : demandez à l'IA cloud, ou écrivez la description.", n=n))
+                else:
+                    etat.setText(_("Pas de proposition : écrivez la description vous-même."))
+            except RuntimeError:                       # fenêtre fermée entre-temps
+                pass
+        t.lier(d)
+        t.fini.connect(fin, Qt.QueuedConnection)
+        t.start()
+    d._proposer, d._travail, d._etat, d._desc, d._nom, d._b_ia = proposer, travail, etat, e_desc, e_nom, b_ia       # essais
+    b_cloud.clicked.connect(lambda: proposer("cloud"))
+    b_ia.clicked.connect(lambda: proposer())
     hb.addWidget(b_ia)
+    hb.addWidget(b_cloud)
     hb.addStretch(1)
     v.addLayout(hb)
     bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
@@ -1494,7 +1530,8 @@ def editer_style(parent, params, fam="musique", nom="", description="", ancien="
     bb.accepted.connect(d.accept)
     bb.rejected.connect(d.reject)
     v.addWidget(bb)
-    if d.exec() != QDialog.Accepted:
+    regarder = getattr(parent, "_test_editer", None)
+    if (regarder(d) if regarder else d.exec()) != QDialog.Accepted:
         return None
     n, desc = e_nom.text().strip(), " ".join(e_desc.toPlainText().split())
     if not n or not desc:

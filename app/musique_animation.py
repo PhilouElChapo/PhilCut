@@ -137,6 +137,9 @@ def creer(anim, video, style="", params=None, progression=None, arret=lambda: Fa
             st = ", ".join(r.values())
             c["caption"] = ", ".join(x for x in (st, c["ambiance"], "instrumental") if x)
             c["style"] = st
+        else:                                                  # 1.4.193 : dit, au lieu d'une musique faite sans le style demandé
+            raise RuntimeError(_("L'IA de ce poste ne sait pas décrire « {n} ». Ouvrez « Mes styles… » › « + Mon style… » pour écrire sa "
+                                 "description, ou laissez le style vide.", n=", ".join(c["inconnus"])))
     if not sortie:
         from .config import dossier_donnees
         sortie = os.path.join(dossier_donnees(), "ia_creations", f"musique_animation_{int(time.time())}.mp3")

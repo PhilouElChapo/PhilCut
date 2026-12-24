@@ -128,6 +128,82 @@ def poser(projet, ident, debut, volume=1.0):
 
 
 
+def film_seul(anim):
+    """1.4.193 : le film de l'animation avant le mélange de ses bruitages, ou "" (ancienne animation, fichier retiré)."""
+    f = (anim or {}).get("film_sans_bruitages") or ""
+    return f if f and os.path.isfile(f) else ""
+
+
+def _tiennent(projet, sons, t0, maxi=4):
+    """Chaque bruitage trouve-t-il une piste de son libre à son instant ?"""
+    from .projet import fin_clip
+    pistes = [[(c["debut"], fin_clip(c)) for c in projet.clips_piste(p)] for p in projet.pistes_audio()]
+    pistes += [[] for _i in range(maxi - len(pistes))]
+    for t, i in sons:
+        a, b = t0 + t, t0 + t + float(SONS[i][3])
+        libre = next((p for p in pistes if not any(x < b and y > a for x, y in p)), None)
+        if libre is None:
+            return False
+        libre.append((a, b))
+    return True
+
+
+def _poser_reunis(projet, sons, t0):
+    """Les bruitages de l'animation dans un seul son, chacun à son instant."""
+    import time
+    from . import moteur
+    debut = min(t for t, _i in sons)
+    args, parts = [], []
+    for k, (t, i) in enumerate(sons):
+        args += ["-i", chemin(i)]
+        ms = int((t - debut) * 1000)
+        parts.append(f"[{k}:a]aresample=48000,adelay={ms}|{ms}[s{k}]")
+    f = os.path.join(dossier(), f"reunis_{int(time.time() * 1000)}.wav")
+    moteur.lancer(args + ["-filter_complex", ";".join(parts) + ";" + "".join(f"[s{k}]" for k in range(len(sons)))
+                          + f"amix=inputs={len(sons)}:duration=longest:normalize=0[a]", "-map", "[a]", "-c:a", "pcm_s16le", f])
+    m = projet.ajouter_media(f, moteur.sonder(f))
+    d = float((m.get("fiche") or {}).get("duree") or 1)
+    piste = piste_libre(projet, t0 + debut, d)
+    c = projet.ajouter_clip(m["id"], piste, t0 + debut)
+    c["fondu_entree"] = c["fondu_sortie"] = 0.0
+    c["nom"] = m["nom"] = _("Bruitages de l'animation")
+    projet.ranger(piste)
+    return c
+
+
+def poser_de_l_animation(projet, anim, t0):
+    """Chaque bruitage de l'animation à sa place, sur des pistes de son libres ; renvoie les plans créés."""
+    out = []
+    sons = [(float(t), i) for t, i in ((anim or {}).get("libre") or {}).get("sons") or [] if i in SONS]
+    if not sons or not anim.get("bruitages", True):
+        return out
+    if not _tiennent(projet, sons, float(t0)):               # quatre pistes de son au plus : un seul clip plutôt que des sons décalés
+        try:
+            return [_poser_reunis(projet, sons, float(t0))]
+        except Exception:      # noqa: BLE001
+            pass
+    for t, ident in sons:
+        if ident in SONS:
+            try:
+                out.append(poser(projet, ident, float(t0) + float(t), 1.0))
+            except Exception:      # noqa: BLE001 : un son raté n'empêche pas les autres
+                pass
+    return out
+
+
+def poser_musique(projet, fichier, t0, duree, volume=0.55):
+    """La musique de l'animation sur sa piste de son, à la longueur de l'animation, même niveau et même fondu que dans le mélange."""
+    from . import moteur
+    m = projet.ajouter_media(fichier, moteur.sonder(fichier))
+    d = min(float(duree), float((m.get("fiche") or {}).get("duree") or duree))
+    piste = piste_libre(projet, t0, d)
+    c = projet.ajouter_clip(m["id"], piste, float(t0), 0.0, d)
+    c["volume"], c["fondu_entree"], c["fondu_sortie"] = float(volume), 0.0, min(1.5, d / 3)
+    c["nom"] = _("Musique : {n}", n=os.path.splitext(os.path.basename(fichier))[0])
+    projet.ranger(piste)
+    return c
+
+
 def melanger(video, sons, sortie, volume=1.0, musique=None, volume_musique=0.55):
     """1.4.110 (Philippe, 13/12 00h54 : « le son généré entre le brouillon et le définitif a disparu ») : les bruitages de
     l'animation [(t, ident)] mêlés dans le fichier lui-même (au son d'origine s'il y en a), pour qu'un média gardé ou repris

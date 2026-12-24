@@ -138,6 +138,7 @@ class Fenetres(unittest.TestCase):
         ch = r.ecouter()
         self.assertTrue(moteur.sonder(ch)["audio"])
         self.ed.timeline.position = 1.0
+        r.sons_a_part.setChecked(False)                                                         # 1.4.193 : un seul clip, au choix
         with mock.patch("app.prolonger.inserer") as ins:
             next(x for x in r.findChildren(QPushButton) if x.text() == "Insérer à la ligne rouge").click()
         self.assertTrue(moteur.sonder(ins.call_args[0][1])["audio"])                             # la musique part avec

@@ -107,6 +107,7 @@ class BruitagesDansLeFilm(unittest.TestCase):
         self.assertTrue(moteur.sonder(r)["audio"])
         self.assertTrue(a["sons_dans_fichier"])
         ra = ResultatAnimation(ed, r, a)
+        ra.sons_a_part.setChecked(False)                               # 1.4.193 : tout dans un seul clip, au choix
         self.assertEqual(ra._poser_bruitages(0), 0)                    # pas en double
         self.assertEqual(ra.chemin_avec_sons(), r)
 

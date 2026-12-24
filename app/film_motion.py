@@ -334,14 +334,20 @@ def fait(film, k, chemin):
 
 def poser(projet, film, t0):
     """Les plans fabriqués, l'un après l'autre à la ligne rouge ; chacun reste un plan de la timeline (transition, coupe, retrait)."""
-    from . import prolonger
-    clips = []
+    from . import bruitages, prolonger
+    clips, sons = [], []
     for k, p in enumerate(film["plans"]):
         if not os.path.isfile(p.get("chemin") or ""):
             continue
         nom = f"{k + 1}. {p['titre']}"
+        image = bruitages.film_seul(p.get("anim")) if p["genre"] == "motion" else ""      # 1.4.193 : ses bruitages à part, réglables
         # après le premier, on suit le plan du film lui-même : « à l'instant t » tomberait dans le clip d'origine qu'on vient de décaler
-        c = prolonger.poser(projet, clips[-1], p["chemin"], "fin", nom) if clips else prolonger.inserer(projet, p["chemin"], t0, nom=nom)
+        c = prolonger.poser(projet, clips[-1], image or p["chemin"], "fin", nom) if clips else \
+            prolonger.inserer(projet, image or p["chemin"], t0, nom=nom)
         if c:
             clips.append(c)
+            if image:
+                sons.append((p["anim"], c))
+    for anim, c in sons:                                      # après tous les plans : ils ne sont plus décalés
+        bruitages.poser_de_l_animation(projet, anim, c["debut"])
     return clips

@@ -13664,5 +13664,17 @@
  "Dans Motion design, ajoutez vos photos de lieux (choix « Décor ou image entière ») et vos objets détourés ; les personnes sont prises dans votre bibliothèque, par leur nom.": "Fügen Sie in Motion Design Ihre Ortsfotos (Wahl „Kulisse oder ganzes Bild“) und Ihre freigestellten Objekte hinzu; Personen kommen per Namen aus Ihrer Bibliothek.",
  "Collez tout votre texte, cochez « Motion long, comme un film », puis « Découper en plans ».": "Fügen Sie Ihren ganzen Text ein, aktivieren Sie „Langes Motion, wie ein Film“, dann „In Einstellungen teilen“.",
  "Relisez chaque plan : le texte, la durée, l'image de départ. Puis « Fabriquer le plan 1 » : le prix est sur le bouton.": "Prüfen Sie jede Einstellung: Text, Dauer, Startbild. Dann „Einstellung 1 erstellen“: Der Preis steht auf der Schaltfläche.",
- "Regardez, refaites si besoin, passez au suivant. A la fin : « Poser le film à la ligne rouge ».": "Ansehen, bei Bedarf neu erstellen, weiter zur nächsten. Am Ende: „Film an der roten Linie einfügen“."
+ "Regardez, refaites si besoin, passez au suivant. A la fin : « Poser le film à la ligne rouge ».": "Ansehen, bei Bedarf neu erstellen, weiter zur nächsten. Am Ende: „Film an der roten Linie einfügen“.",
+ "Demander à l'IA cloud (moins d'un centime)": "Cloud-KI fragen (unter einem Cent)",
+ "Décrire un style": "Einen Stil beschreiben",
+ "L'IA de ce poste ne sait pas décrire « {n} » : demandez à l'IA cloud, ou écrivez la description.": "Die KI dieses Rechners kann „{n}“ nicht beschreiben: Fragen Sie die Cloud-KI oder schreiben Sie die Beschreibung.",
+ "L'IA de ce poste ne sait pas décrire « {n} ». Ouvrez « Mes styles… » › « + Mon style… » pour écrire sa description, ou laissez le style vide.": "Die KI dieses Rechners kann „{n}“ nicht beschreiben. Öffnen Sie „Meine Stile…“ › „+ Mein Stil…“, um die Beschreibung zu schreiben, oder lassen Sie den Stil leer.",
+ "L'IA décrit le style… {s} s (la première fois, le modèle se charge : jusqu'à une minute)": "Die KI beschreibt den Stil… {s} s (beim ersten Mal wird das Modell geladen: bis zu einer Minute)",
+ "Le nom est envoyé à Claude ou Gemini, sur votre clef ; vous relisez avant de garder": "Der Name wird mit Ihrem Schlüssel an Claude oder Gemini gesendet; Sie prüfen vor dem Behalten",
+ "Musique : {n}": "Musik: {n}",
+ "Animation posée ; {n} son(s) à part sur les pistes de son : volume, place et coupe se règlent un par un.": "Animation eingefügt; {n} Ton/Töne separat auf den Tonspuren: Lautstärke, Position und Schnitt einzeln einstellbar.",
+ "Poser séparément l'image, les bruitages et la musique (volumes réglables)": "Bild, Geräusche und Musik getrennt einfügen (Lautstärken einstellbar)",
+ "Décoché : un seul clip avec tous les sons dedans": "Deaktiviert: ein einziger Clip mit allen Tönen",
+ "Bruitages de l'animation": "Geräusche der Animation",
+ "Sons posés à part": "Töne getrennt einfügen"
 }

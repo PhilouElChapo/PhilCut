@@ -1,6 +1,6 @@
 {
- "version": 1,
- "maj": "2026-11-14",
+ "version": 2,
+ "maj": "2026-12-24",
  "styles": [
   {
    "noms": [
@@ -9759,6 +9759,552 @@
       "ballade",
       "soft",
       "tendre"
+     ]
+    }
+   ]
+  },
+  {
+   "noms": [
+    "the offspring",
+    "offspring"
+   ],
+   "genre": "rock_metal",
+   "mots": "punk skate punk",
+   "voix": "strained high-energy male punk tenor, sarcastic delivery, shouted gang vocals",
+   "musique": "1990s Californian skate punk, fast palm-muted power chords, double-time drums, surf-tinged lead guitar, big sing-along choruses, 170-190 bpm",
+   "variantes": [
+    {
+     "id": "rauque",
+     "noms": {
+      "fr": "Rauque",
+      "en": "Raspy",
+      "de": "Rau",
+      "es": "Ronca",
+      "it": "Roca"
+     },
+     "en": "strained high-energy male punk tenor, sarcastic delivery, shouted gang vocals, raspier gritty edge, rough texture",
+     "mots": [
+      "rauque",
+      "raspy",
+      "rocailleuse"
+     ]
+    },
+    {
+     "id": "puissante",
+     "noms": {
+      "fr": "Puissante (refrain)",
+      "en": "Powerful (chorus)",
+      "de": "Kraftvoll (Refrain)",
+      "es": "Potente (estribillo)",
+      "it": "Potente (ritornello)"
+     },
+     "en": "strained high-energy male punk tenor, sarcastic delivery, shouted gang vocals, full powerful chest voice, big chorus energy",
+     "mots": [
+      "puissante",
+      "puissant",
+      "refrain",
+      "fort"
+     ]
+    },
+    {
+     "id": "douce",
+     "noms": {
+      "fr": "Douce (ballade)",
+      "en": "Soft (ballad)",
+      "de": "Sanft (Ballade)",
+      "es": "Suave (balada)",
+      "it": "Dolce (ballata)"
+     },
+     "en": "strained high-energy male punk tenor, sarcastic delivery, shouted gang vocals, softer gentle ballad delivery, intimate",
+     "mots": [
+      "douce",
+      "doux",
+      "ballade",
+      "soft",
+      "tendre"
+     ]
+    },
+    {
+     "id": "chaude",
+     "noms": {
+      "fr": "Chaude",
+      "en": "Warm",
+      "de": "Warm",
+      "es": "Cálida",
+      "it": "Calda"
+     },
+     "en": "strained high-energy male punk tenor, sarcastic delivery, shouted gang vocals, warmer richer tone",
+     "mots": [
+      "chaude",
+      "chaud",
+      "warm"
+     ]
+    }
+   ]
+  },
+  {
+   "noms": [
+    "blink-182",
+    "blink 182"
+   ],
+   "genre": "rock_metal",
+   "mots": "punk pop punk",
+   "voix": "nasal youthful male punk vocals, playful, two voices trading lines",
+   "musique": "late 1990s pop punk, bright octave guitar riffs, busy inventive drums, bouncy bass, catchy sing-along choruses",
+   "variantes": [
+    {
+     "id": "criee",
+     "noms": {
+      "fr": "Criée",
+      "en": "Screamed",
+      "de": "Geschrien",
+      "es": "Gritada",
+      "it": "Urlata"
+     },
+     "en": "nasal youthful male punk vocals, playful, two voices trading lines, screamed aggressive delivery, intense shouts",
+     "mots": [
+      "criee",
+      "cri",
+      "hurlee"
+     ]
+    },
+    {
+     "id": "rauque",
+     "noms": {
+      "fr": "Rauque",
+      "en": "Raspy",
+      "de": "Rau",
+      "es": "Ronca",
+      "it": "Roca"
+     },
+     "en": "nasal youthful male punk vocals, playful, two voices trading lines, raspier gritty edge, rough texture",
+     "mots": [
+      "rauque",
+      "raspy",
+      "rocailleuse"
+     ]
+    },
+    {
+     "id": "puissante",
+     "noms": {
+      "fr": "Puissante (refrain)",
+      "en": "Powerful (chorus)",
+      "de": "Kraftvoll (Refrain)",
+      "es": "Potente (estribillo)",
+      "it": "Potente (ritornello)"
+     },
+     "en": "nasal youthful male punk vocals, playful, two voices trading lines, full powerful chest voice, big chorus energy",
+     "mots": [
+      "puissante",
+      "puissant",
+      "refrain",
+      "fort"
+     ]
+    },
+    {
+     "id": "douce",
+     "noms": {
+      "fr": "Douce (ballade)",
+      "en": "Soft (ballad)",
+      "de": "Sanft (Ballade)",
+      "es": "Suave (balada)",
+      "it": "Dolce (ballata)"
+     },
+     "en": "nasal youthful male punk vocals, playful, two voices trading lines, softer gentle ballad delivery, intimate",
+     "mots": [
+      "douce",
+      "doux",
+      "ballade",
+      "soft",
+      "tendre"
+     ]
+    }
+   ]
+  },
+  {
+   "noms": [
+    "sum 41"
+   ],
+   "genre": "rock_metal",
+   "mots": "punk pop punk metal",
+   "voix": "snotty male punk vocals with rap-like verses",
+   "musique": "early 2000s pop punk with metal riffs, fast drums, chugging guitars, short solos, party energy",
+   "variantes": [
+    {
+     "id": "criee",
+     "noms": {
+      "fr": "Criée",
+      "en": "Screamed",
+      "de": "Geschrien",
+      "es": "Gritada",
+      "it": "Urlata"
+     },
+     "en": "snotty male punk vocals with rap-like verses, screamed aggressive delivery, intense shouts",
+     "mots": [
+      "criee",
+      "cri",
+      "hurlee"
+     ]
+    },
+    {
+     "id": "rauque",
+     "noms": {
+      "fr": "Rauque",
+      "en": "Raspy",
+      "de": "Rau",
+      "es": "Ronca",
+      "it": "Roca"
+     },
+     "en": "snotty male punk vocals with rap-like verses, raspier gritty edge, rough texture",
+     "mots": [
+      "rauque",
+      "raspy",
+      "rocailleuse"
+     ]
+    },
+    {
+     "id": "puissante",
+     "noms": {
+      "fr": "Puissante (refrain)",
+      "en": "Powerful (chorus)",
+      "de": "Kraftvoll (Refrain)",
+      "es": "Potente (estribillo)",
+      "it": "Potente (ritornello)"
+     },
+     "en": "snotty male punk vocals with rap-like verses, full powerful chest voice, big chorus energy",
+     "mots": [
+      "puissante",
+      "puissant",
+      "refrain",
+      "fort"
+     ]
+    },
+    {
+     "id": "flow_rapide",
+     "noms": {
+      "fr": "Flow serré",
+      "en": "Rapid flow",
+      "de": "Schneller Flow",
+      "es": "Flow rápido",
+      "it": "Flow veloce"
+     },
+     "en": "snotty male punk vocals with rap-like verses, rapid-fire tight rap flow",
+     "mots": [
+      "rapide",
+      "serre",
+      "flow",
+      "fast"
+     ]
+    }
+   ]
+  },
+  {
+   "noms": [
+    "nofx"
+   ],
+   "genre": "rock_metal",
+   "mots": "punk melodic hardcore",
+   "voix": "raspy ironic male punk vocals",
+   "musique": "melodic hardcore punk, very fast skank drums, walking melodic bass, harmonized guitars, occasional ska breaks",
+   "variantes": [
+    {
+     "id": "criee",
+     "noms": {
+      "fr": "Criée",
+      "en": "Screamed",
+      "de": "Geschrien",
+      "es": "Gritada",
+      "it": "Urlata"
+     },
+     "en": "raspy ironic male punk vocals, screamed aggressive delivery, intense shouts",
+     "mots": [
+      "criee",
+      "cri",
+      "hurlee"
+     ]
+    },
+    {
+     "id": "puissante",
+     "noms": {
+      "fr": "Puissante (refrain)",
+      "en": "Powerful (chorus)",
+      "de": "Kraftvoll (Refrain)",
+      "es": "Potente (estribillo)",
+      "it": "Potente (ritornello)"
+     },
+     "en": "raspy ironic male punk vocals, full powerful chest voice, big chorus energy",
+     "mots": [
+      "puissante",
+      "puissant",
+      "refrain",
+      "fort"
+     ]
+    },
+    {
+     "id": "douce",
+     "noms": {
+      "fr": "Douce (ballade)",
+      "en": "Soft (ballad)",
+      "de": "Sanft (Ballade)",
+      "es": "Suave (balada)",
+      "it": "Dolce (ballata)"
+     },
+     "en": "raspy ironic male punk vocals, softer gentle ballad delivery, intimate",
+     "mots": [
+      "douce",
+      "doux",
+      "ballade",
+      "soft",
+      "tendre"
+     ]
+    },
+    {
+     "id": "chaude",
+     "noms": {
+      "fr": "Chaude",
+      "en": "Warm",
+      "de": "Warm",
+      "es": "Cálida",
+      "it": "Calda"
+     },
+     "en": "raspy ironic male punk vocals, warmer richer tone",
+     "mots": [
+      "chaude",
+      "chaud",
+      "warm"
+     ]
+    }
+   ]
+  },
+  {
+   "noms": [
+    "ramones",
+    "les ramones"
+   ],
+   "genre": "rock_metal",
+   "mots": "punk rock 1970s",
+   "voix": "deadpan male punk vocals, simple chants",
+   "musique": "1970s New York punk rock, relentless downstroked power chords, eighth-note bass, basic fast drums, two-minute songs",
+   "variantes": [
+    {
+     "id": "criee",
+     "noms": {
+      "fr": "Criée",
+      "en": "Screamed",
+      "de": "Geschrien",
+      "es": "Gritada",
+      "it": "Urlata"
+     },
+     "en": "deadpan male punk vocals, simple chants, screamed aggressive delivery, intense shouts",
+     "mots": [
+      "criee",
+      "cri",
+      "hurlee"
+     ]
+    },
+    {
+     "id": "rauque",
+     "noms": {
+      "fr": "Rauque",
+      "en": "Raspy",
+      "de": "Rau",
+      "es": "Ronca",
+      "it": "Roca"
+     },
+     "en": "deadpan male punk vocals, simple chants, raspier gritty edge, rough texture",
+     "mots": [
+      "rauque",
+      "raspy",
+      "rocailleuse"
+     ]
+    },
+    {
+     "id": "puissante",
+     "noms": {
+      "fr": "Puissante (refrain)",
+      "en": "Powerful (chorus)",
+      "de": "Kraftvoll (Refrain)",
+      "es": "Potente (estribillo)",
+      "it": "Potente (ritornello)"
+     },
+     "en": "deadpan male punk vocals, simple chants, full powerful chest voice, big chorus energy",
+     "mots": [
+      "puissante",
+      "puissant",
+      "refrain",
+      "fort"
+     ]
+    },
+    {
+     "id": "douce",
+     "noms": {
+      "fr": "Douce (ballade)",
+      "en": "Soft (ballad)",
+      "de": "Sanft (Ballade)",
+      "es": "Suave (balada)",
+      "it": "Dolce (ballata)"
+     },
+     "en": "deadpan male punk vocals, simple chants, softer gentle ballad delivery, intimate",
+     "mots": [
+      "douce",
+      "doux",
+      "ballade",
+      "soft",
+      "tendre"
+     ]
+    }
+   ]
+  },
+  {
+   "noms": [
+    "nirvana"
+   ],
+   "genre": "rock_metal",
+   "mots": "grunge 1990s",
+   "voix": "raspy anguished male vocals, from mumble to raw scream",
+   "musique": "early 1990s grunge, quiet verses and loud distorted choruses, chorus-effect guitar, heavy drums, raw production",
+   "variantes": [
+    {
+     "id": "douce",
+     "noms": {
+      "fr": "Douce (ballade)",
+      "en": "Soft (ballad)",
+      "de": "Sanft (Ballade)",
+      "es": "Suave (balada)",
+      "it": "Dolce (ballata)"
+     },
+     "en": "raspy anguished male vocals, from mumble to raw scream, softer gentle ballad delivery, intimate",
+     "mots": [
+      "douce",
+      "doux",
+      "ballade",
+      "soft",
+      "tendre"
+     ]
+    },
+    {
+     "id": "puissante",
+     "noms": {
+      "fr": "Puissante (refrain)",
+      "en": "Powerful (chorus)",
+      "de": "Kraftvoll (Refrain)",
+      "es": "Potente (estribillo)",
+      "it": "Potente (ritornello)"
+     },
+     "en": "raspy anguished male vocals, from mumble to raw scream, full powerful chest voice, big chorus energy",
+     "mots": [
+      "puissante",
+      "puissant",
+      "refrain",
+      "fort"
+     ]
+    },
+    {
+     "id": "chaude",
+     "noms": {
+      "fr": "Chaude",
+      "en": "Warm",
+      "de": "Warm",
+      "es": "Cálida",
+      "it": "Calda"
+     },
+     "en": "raspy anguished male vocals, from mumble to raw scream, warmer richer tone",
+     "mots": [
+      "chaude",
+      "chaud",
+      "warm"
+     ]
+    },
+    {
+     "id": "aigue",
+     "noms": {
+      "fr": "Aiguë",
+      "en": "High",
+      "de": "Hoch",
+      "es": "Aguda",
+      "it": "Acuta"
+     },
+     "en": "raspy anguished male vocals, from mumble to raw scream, higher register, head voice",
+     "mots": [
+      "aigue",
+      "haute",
+      "high"
+     ]
+    }
+   ]
+  },
+  {
+   "noms": [
+    "rage against the machine"
+   ],
+   "genre": "rock_metal",
+   "mots": "rap metal funk",
+   "voix": "furious shouted rap vocals, militant",
+   "musique": "1990s rap metal, funky heavy drop-tuned riffs, tight groove drums, percussive bass, scratch-like guitar effects",
+   "variantes": [
+    {
+     "id": "flow_rapide",
+     "noms": {
+      "fr": "Flow serré",
+      "en": "Rapid flow",
+      "de": "Schneller Flow",
+      "es": "Flow rápido",
+      "it": "Flow veloce"
+     },
+     "en": "furious shouted rap vocals, militant, rapid-fire tight rap flow",
+     "mots": [
+      "rapide",
+      "serre",
+      "flow",
+      "fast"
+     ]
+    },
+    {
+     "id": "posee",
+     "noms": {
+      "fr": "Posée",
+      "en": "Laid-back",
+      "de": "Entspannt",
+      "es": "Relajada",
+      "it": "Rilassata"
+     },
+     "en": "furious shouted rap vocals, militant, laid-back relaxed rap delivery, behind the beat",
+     "mots": [
+      "posee",
+      "calme",
+      "laid"
+     ]
+    },
+    {
+     "id": "chantee",
+     "noms": {
+      "fr": "Chantée (mélodique)",
+      "en": "Sung (melodic)",
+      "de": "Gesungen (melodisch)",
+      "es": "Cantada (melódica)",
+      "it": "Cantata (melodica)"
+     },
+     "en": "furious shouted rap vocals, militant, melodic sung hook, autotuned",
+     "mots": [
+      "chantee",
+      "melodique",
+      "melodic"
+     ]
+    },
+    {
+     "id": "rauque",
+     "noms": {
+      "fr": "Rauque",
+      "en": "Raspy",
+      "de": "Rau",
+      "es": "Ronca",
+      "it": "Roca"
+     },
+     "en": "furious shouted rap vocals, militant, raspier gritty edge, rough texture",
+     "mots": [
+      "rauque",
+      "raspy",
+      "rocailleuse"
      ]
     }
    ]

@@ -13673,5 +13673,17 @@
  "Dans Motion design, ajoutez vos photos de lieux (choix « Décor ou image entière ») et vos objets détourés ; les personnes sont prises dans votre bibliothèque, par leur nom.": "In Motion design, add your photos of places (choice “Set or whole image”) and your cut-out objects; people are taken from your library, by name.",
  "Collez tout votre texte, cochez « Motion long, comme un film », puis « Découper en plans ».": "Paste all your text, tick “Long motion, like a film”, then “Split into shots”.",
  "Relisez chaque plan : le texte, la durée, l'image de départ. Puis « Fabriquer le plan 1 » : le prix est sur le bouton.": "Review each shot: text, duration, start image. Then “Make shot 1”: the price is on the button.",
- "Regardez, refaites si besoin, passez au suivant. A la fin : « Poser le film à la ligne rouge ».": "Watch, redo if needed, go on to the next. At the end: “Place the film at the red line”."
+ "Regardez, refaites si besoin, passez au suivant. A la fin : « Poser le film à la ligne rouge ».": "Watch, redo if needed, go on to the next. At the end: “Place the film at the red line”.",
+ "Demander à l'IA cloud (moins d'un centime)": "Ask the cloud AI (under one cent)",
+ "Décrire un style": "Describe a style",
+ "L'IA de ce poste ne sait pas décrire « {n} » : demandez à l'IA cloud, ou écrivez la description.": "This computer's AI cannot describe “{n}”: ask the cloud AI, or write the description.",
+ "L'IA de ce poste ne sait pas décrire « {n} ». Ouvrez « Mes styles… » › « + Mon style… » pour écrire sa description, ou laissez le style vide.": "This computer's AI cannot describe “{n}”. Open “My styles…” › “+ My style…” to write its description, or leave the style empty.",
+ "L'IA décrit le style… {s} s (la première fois, le modèle se charge : jusqu'à une minute)": "The AI is describing the style… {s} s (the first time, the model loads: up to a minute)",
+ "Le nom est envoyé à Claude ou Gemini, sur votre clef ; vous relisez avant de garder": "The name is sent to Claude or Gemini, on your key; you review before keeping",
+ "Musique : {n}": "Music: {n}",
+ "Animation posée ; {n} son(s) à part sur les pistes de son : volume, place et coupe se règlent un par un.": "Animation placed; {n} separate sound(s) on the audio tracks: volume, position and trim can be set one by one.",
+ "Poser séparément l'image, les bruitages et la musique (volumes réglables)": "Place picture, sound effects and music separately (adjustable volumes)",
+ "Décoché : un seul clip avec tous les sons dedans": "Unticked: a single clip with all sounds inside",
+ "Bruitages de l'animation": "Sound effects of the animation",
+ "Sons posés à part": "Sounds placed separately"
 }

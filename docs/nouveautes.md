@@ -4,7 +4,15 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.192 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.193 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.193 (sons de l'animation poses separement ; « Mon style » : l'IA repond et PhilCut ne se fige plus)
+- Animation posee dans le film : l'image, chaque bruitage et la musique arrivent separement, sur des pistes de son ; chaque volume se regle apres coup. Case a decocher pour tout garder dans un seul clip. Pareil pour les plans motion d'un film.
+- « Proposer avec l'IA » travaille en arriere-plan, avec les secondes affichees : PhilCut ne se fige plus pendant que le modele se charge.
+- Les reponses presque justes de l'IA locale etaient jetees sans rien dire : elles sont lues, puis une question plus simple est posee si besoin.
+- Nouveau bouton « Demander a l'IA cloud », si vous avez une clef.
+- Des mots des descriptions etaient abimes par les noms en « The » : corrige.
+- Sept groupes de plus dans la liste : The Offspring, Blink-182, Sum 41, NOFX, Ramones, Nirvana, Rage Against the Machine.
 
 ### 1.4.192 (« Motion long, comme un film » ; votre photo de decor part a l'IA video)
 - Motion design : case « Motion long, comme un film ». Un seul texte ; l'IA le decoupe en plans, vous les relisez, puis PhilCut les fabrique un par un. Chaque plan peut repartir de la derniere image du precedent ; un plan rate se refait seul. Prix sur chaque bouton, film garde a chaque etape.

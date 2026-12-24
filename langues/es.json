@@ -13664,5 +13664,17 @@
  "Dans Motion design, ajoutez vos photos de lieux (choix « Décor ou image entière ») et vos objets détourés ; les personnes sont prises dans votre bibliothèque, par leur nom.": "En Motion design, añada sus fotos de lugares (opción «Decorado o imagen entera») y sus objetos recortados; las personas se toman de su biblioteca, por su nombre.",
  "Collez tout votre texte, cochez « Motion long, comme un film », puis « Découper en plans ».": "Pegue todo su texto, marque «Motion largo, como una película» y luego «Dividir en planos».",
  "Relisez chaque plan : le texte, la durée, l'image de départ. Puis « Fabriquer le plan 1 » : le prix est sur le bouton.": "Revise cada plano: texto, duración, imagen inicial. Luego «Crear el plano 1»: el precio está en el botón.",
- "Regardez, refaites si besoin, passez au suivant. A la fin : « Poser le film à la ligne rouge ».": "Vea, rehaga si hace falta, pase al siguiente. Al final: «Colocar la película en la línea roja»."
+ "Regardez, refaites si besoin, passez au suivant. A la fin : « Poser le film à la ligne rouge ».": "Vea, rehaga si hace falta, pase al siguiente. Al final: «Colocar la película en la línea roja».",
+ "Demander à l'IA cloud (moins d'un centime)": "Preguntar a la IA en la nube (menos de un céntimo)",
+ "Décrire un style": "Describir un estilo",
+ "L'IA de ce poste ne sait pas décrire « {n} » : demandez à l'IA cloud, ou écrivez la description.": "La IA de este equipo no sabe describir «{n}»: pregunte a la IA en la nube o escriba la descripción.",
+ "L'IA de ce poste ne sait pas décrire « {n} ». Ouvrez « Mes styles… » › « + Mon style… » pour écrire sa description, ou laissez le style vide.": "La IA de este equipo no sabe describir «{n}». Abra «Mis estilos…» › «+ Mi estilo…» para escribir su descripción, o deje el estilo vacío.",
+ "L'IA décrit le style… {s} s (la première fois, le modèle se charge : jusqu'à une minute)": "La IA describe el estilo… {s} s (la primera vez, el modelo se carga: hasta un minuto)",
+ "Le nom est envoyé à Claude ou Gemini, sur votre clef ; vous relisez avant de garder": "El nombre se envía a Claude o Gemini, con su clave; usted revisa antes de guardar",
+ "Musique : {n}": "Música: {n}",
+ "Animation posée ; {n} son(s) à part sur les pistes de son : volume, place et coupe se règlent un par un.": "Animación colocada; {n} sonido(s) aparte en las pistas de audio: volumen, posición y corte se ajustan uno a uno.",
+ "Poser séparément l'image, les bruitages et la musique (volumes réglables)": "Colocar por separado imagen, efectos de sonido y música (volúmenes ajustables)",
+ "Décoché : un seul clip avec tous les sons dedans": "Desmarcado: un solo clip con todos los sonidos dentro",
+ "Bruitages de l'animation": "Efectos de sonido de la animación",
+ "Sons posés à part": "Sonidos colocados aparte"
 }

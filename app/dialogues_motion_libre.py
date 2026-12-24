@@ -700,6 +700,7 @@ class DialogueMotionLibre(QDialog):
             return video
         if r != video:
             a["sons_dans_fichier"] = True
+            a["film_sans_bruitages"] = video                     # 1.4.193 : pour poser l'image et les bruitages séparément
         return r
 
     def _avec_sons(self, a, video):
