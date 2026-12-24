@@ -151,7 +151,8 @@ class FenetreMotion(unittest.TestCase):
         for i in range(2):
             it = dl.liste_images.item(i)
             self.assertFalse(it.icon().isNull(), it.text())
-            self.assertIn("<img", it.toolTip())
+            from app import grand_apercu as G                                       # 1.4.195 : la bulle, puis la photo en grand
+            self.assertTrue(os.path.isfile(it.data(G.ROLE)))
         self.assertIn("Pilote Maxime", dl.liste_images.item(1).text())
         dl.liste_images.setCurrentRow(1)                                 # retirer le personnage : son nom sort du texte
         dl.retirer_mon_image()
