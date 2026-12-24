@@ -263,34 +263,65 @@ def lire_preparation(d, noms_blocs, avec_images=True, avec_videos=True, noms_pix
 GENRES_BIBLIO = ("personnage", "objet", "musicien")
 
 
+def _net_nom(t):
+    from . import bibliotheque_creations as BC
+    return re.sub(r"[^a-z0-9]+", " ", BC._alpha(t or "")).strip()
+
+
+def fiche_de(e):
+    """L'image qui montre cette personne ou cet objet aux IA. 1.4.196 (Philippe, 25/12 : « la tenue de la directrice, ce n'est pas celle de
+    la bibliothèque ») : la FICHE (en pied, avec sa tenue) ; la vignette choisie, souvent un simple portrait, passait avant elle."""
+    from . import bibliotheque_creations as BC
+    return (e.get("fichiers") or {}).get("planche") or BC.apercu(e)
+
+
+def noms_de(e):
+    """Le nom d'une entrée et ses autres noms (« alias »), en clair."""
+    return [e.get("nom", "")] + [a for a in (e.get("donnees") or {}).get("alias") or [] if a]
+
+
 def bibliotheque_citee(params, description):
     """Les personnages et objets de ma bibliothèque nommés dans la description (« la directrice » → la fiche « Directrice ») :
-    [{id, nom, genre, description, fiche (image de la fiche)}]. Le nom entier, ou son premier mot de 4 lettres et plus,
-    doit être dans le texte (accents et majuscules ignorés)."""
+    [{id, nom, genre, description, fiche (image de la fiche), gros_plans, tenue, alias, mots}]. Le nom entier, un de ses alias, ou son premier
+    mot de 4 lettres et plus (accents et majuscules ignorés). 1.4.196 : le nom le plus long d'abord ; « Pilote Maxime » n'appelle plus
+    aussi la fiche « Pilote »."""
     from . import bibliotheque_creations as BC
-    texte = " " + re.sub(r"[^a-z0-9]+", " ", BC._alpha(description or "")) + " "
-    out, vus = [], set()
+    texte = " " + _net_nom(description) + " "
     try:
         entrees = BC.lister(params, GENRES_BIBLIO)
     except OSError:
         return []
-    for e in entrees:
-        nom = re.sub(r"[^a-z0-9]+", " ", BC._alpha(e.get("nom", ""))).strip()
-        if not nom:
-            continue
-        premier = nom.split()[0]
-        if f" {nom} " not in texte and not (len(premier) >= 4 and f" {premier} " in texte):
-            continue
-        fiche = BC.apercu(e)
+    exacts = {_net_nom(n) for e in entrees for n in noms_de(e)}
+    cles = []
+    for rang, e in enumerate(entrees):
+        for n in dict.fromkeys(_net_nom(x) for x in noms_de(e)):
+            if n:
+                cles.append((n, rang, True))
+        nom = _net_nom(e.get("nom"))
+        premier = nom.split()[0] if nom else ""
+        if len(premier) >= 4 and premier != nom and premier not in exacts:
+            cles.append((premier, rang, False))
+    cites = {}
+    for n, rang, _entier in sorted(cles, key=lambda c: (not c[2], -len(c[0]))):
+        if f" {n} " in texte:
+            cites.setdefault(rang, []).append(n)
+            texte = texte.replace(f" {n} ", "  ")
+    out, vus = [], set()
+    for rang in sorted(cites):
+        e = entrees[rang]
+        fiche = fiche_de(e)
         if not fiche or not os.path.exists(fiche):
             continue
-        i = _slug(nom.replace(" ", "_"), "fiche")
+        i = _slug(_net_nom(e["nom"]).replace(" ", "_"), "fiche")
         if i in vus:
             continue
         vus.add(i)
-        out.append({"id": i, "nom": e["nom"], "genre": e["genre"], "description": (e.get("description") or "")[:300],
-                    "fiche": fiche})
-    return out[:6]
+        d, fichiers = e.get("donnees") or {}, e.get("fichiers") or {}
+        out.append({"id": i, "nom": e["nom"], "genre": e["genre"], "description": (e.get("description") or "")[:300], "fiche": fiche,
+                    "gros_plans": [p for r, p in sorted(fichiers.items()) if r.startswith("gros_plan") and os.path.isfile(p)][:2],
+                    "tenue": d.get("tenue") or None, "faite": bool(fichiers.get("planche")), "entree": e.get("id"),
+                    "alias": list(d.get("alias") or []), "mots": cites[rang]})
+    return out[:10]
 
 
 def _texte_biblio(biblio):
@@ -344,7 +375,8 @@ def mes_images_valides(liste):
             i += "_2"
         vus.add(i)
         out.append({"id": i, "chemin": ch, "role": m["role"], **({"decor": True} if m.get("decor") else {}),
-                    **({"fond_garde": True} if m.get("fond_garde") else {})})
+                    **({"fond_garde": True} if m.get("fond_garde") else {}),
+                    **({"alias": [str(a)[:40] for a in m["alias"] if a][:4]} if m.get("alias") else {})})
     return out[:8]
 
 
@@ -362,6 +394,7 @@ def _texte_mes_images(mes):
         else:
             lignes.append(f"- {m['id']}: the user's model image: list it in \"images\" with this id; it is redrawn in the "
                           "animation style from that image (same shape, colours and markings)")
+    lignes = [x + (f". In the description it is also called: {', '.join(m['alias'])}" if m.get("alias") else "") for x, m in zip(lignes, mes)]
     return "\n\nMY IMAGES (given by the user; use them where they fit the description):\n" + "\n".join(lignes)
 
 
@@ -851,6 +884,36 @@ def references_plan(plan, images, m, brouillon):
     return chemins, legendes
 
 
+def condenser(params, consigne, maxi, marge=60):
+    """1.4.196 (Philippe, 25/12 : « String should have at most 2500 characters ») : une consigne trop longue pour le modèle choisi est
+    resserrée par l'IA de texte (toutes les secondes, toutes les images citées), jamais coupée à la fin du plan."""
+    if not maxi or len(consigne) <= maxi:
+        return consigne
+    from . import ia, generateurs_video as GV
+    vise = maxi - marge
+    cites = set(re.findall(r"@(?:Image|Video)\d+", consigne))
+    try:
+        r = ia.demander(params, f"Shorten this directing prompt for a video AI to at most {int(vise * 0.85)} characters. Keep: every @Image and @Video "
+                        "reference with who or what it is, every time range and what happens in it up to the last second, the camera, the names, "
+                        "the light. Drop repetitions and adjectives. Say everything in the positive. Answer with the prompt only.", consigne,
+                        max_jetons=1500).strip()
+        if len(r) <= vise and len(r) > 200 and cites <= set(re.findall(r"@(?:Image|Video)\d+", r)):
+            return r
+    except Exception as e:      # noqa: BLE001 : sans IA, on raccourcit ici
+        from .journal import ecrire
+        ecrire("motion_pro", f"consigne non resserrée par l'IA : {e}")
+    # ici : les rôles des images en entier, puis chaque phrase du déroulé raccourcie d'autant, sans en perdre une
+    phrases = re.split(r"(?<=[.!?])\s+", " ".join(consigne.split()))
+    garde = [p for p in phrases if re.search(r"@(?:Image|Video)\d+", p)]
+    reste = [p for p in phrases if p not in garde]
+    place = vise - sum(len(p) + 1 for p in garde)
+    if place < 300:
+        return GV.raccourcir(consigne, vise)
+    k = place / max(1, sum(len(p) + 1 for p in reste))
+    courtes = {p: (p if k >= 1 else GV.raccourcir(p, max(12, int((len(p) + 1) * k) - 2)).rstrip(".") + ".") for p in reste}
+    return " ".join(courtes.get(p, p) for p in phrases)[:vise]
+
+
 def filmer_plan3d(params, plan, brouillon, images, dossier, format_="16:9", progression=None, arret=None):
     """Le plan final, qui suit le brouillon, avec l'aspect des dessins de référence. Renvoie {chemin, duree, role, …}."""
     from . import brouillon3d as B3, generateurs_video as GV
@@ -864,6 +927,7 @@ def filmer_plan3d(params, plan, brouillon, images, dossier, format_="16:9", prog
     dessine = B3.est_dessine(plan.get("en"), *legendes)
     if not brouillon.get("consigne") and not m.get("muse") and not m.get("sans_video"):          # 1.4.187 (la consigne relue par Philippe les contient déjà) : les rôles d'abord, toujours les mêmes, avant le déroulé
         consigne = B3.amorce_guide(legendes, dessine, bool(brouillon["scene"].get("jonction"))) + consigne
+    consigne = condenser(params, consigne, m.get("max_consigne"))
     from .journal import noter_motion
     noter_motion(f"   Plan 3D « {plan['id']} » : {m['id']}, {plan['duree']:g} s, brouillon et {len(chemins)} image(s) "
                  f"({' ; '.join(legendes)})\n   Consigne envoyée : {consigne}")

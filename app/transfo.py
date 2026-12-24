@@ -149,6 +149,43 @@ def aplatir(projet, clip, sortie, progression=None, arret=lambda: False):
     return sortie, duree_clip(clip)
 
 
+def sons_sous(projet, clip, marge=0.6):
+    """Les sons des pistes de son qui tiennent sous ce plan (à 0,6 s près) : ceux que l'on peut réunir avec lui."""
+    from .projet import fin_clip
+    a, b = clip["debut"], fin_clip(clip)
+    return [c for c in projet.clips if c["piste"] in projet.pistes_audio() and c["debut"] >= a - marge and fin_clip(c) <= b + marge
+            and fin_clip(c) > a and c["debut"] < b]
+
+
+def reunir_sons(projet, clip, sons, sortie, progression=None, arret=lambda: False):
+    """1.4.196 (Philippe, 25/12 : « pouvoir par la suite réunir les pistes dans la piste vidéo ») : le plan et ces sons, avec leurs volumes
+    et leurs fondus, en un seul fichier ; même calcul que l'export."""
+    import copy
+    from .export import Exportateur, extrait
+    from .projet import Projet, fin_clip
+    p = Projet()
+    p.d.update({k: copy.deepcopy(projet.d.get(k)) for k in ("format", "cadence", "nb_audio", "ducking") if projet.d.get(k) is not None})
+    p.d["son_tel_quel"] = True
+    ids = {clip["media"]} | {c["media"] for c in sons}
+    p.d["medias"] = [copy.deepcopy(m) for m in projet.medias if m["id"] in ids]
+    c = copy.deepcopy(clip)
+    c.update(piste="video", transition=None)
+    p.d["clips"] = [c] + [copy.deepcopy(x) for x in sons]
+    p = extrait(p, clip["debut"], fin_clip(clip))
+    p.d["son_tel_quel"] = True
+    Exportateur(p, sortie, "original", qualite="haute", encodeur="libx264", params={}).lancer(progression=progression, arret=arret)
+    return sortie
+
+
+def remplacer_par_reuni(projet, clip, sons, media):
+    """Le plan prend le fichier réuni ; les sons réunis quittent leurs pistes."""
+    remplacer_par_aplati(projet, clip, media)
+    clip.update(volume=1.0, muet=False, fondu_entree=0.0, fondu_sortie=0.0)
+    ids = {c["id"] for c in sons}
+    projet.d["clips"] = [c for c in projet.clips if c["id"] not in ids]
+    projet.modifie = True
+
+
 def remplacer_par_aplati(projet, clip, media):
     """Le plan prend le fichier aplati : effets et transformation y sont déjà ; la transition reste."""
     from .projet import duree_clip

@@ -4,7 +4,18 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.195 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.196 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.196 (premier vrai film : durees, tenues, refus, retour au brouillon ; alias et surbrillance)
+- Muse avec un brouillon Blender : le plan garde sa duree (il etait coupe a 5 s). Pareil pour une video retouchee par Muse ou « Magnifier ».
+- Seedance et Kling : une consigne trop longue est resserree sans perdre la fin du plan ; un refus du controle de contenu est dit en clair.
+- Film : apres un refus, le brouillon est garde ; « Revoir le brouillon » y revient sans rien repayer, et prend vos fiches corrigees entre-temps. « Mon texte et mes images » revient a la premiere fenetre.
+- Film : les images envoyees se voient avant de payer (en grand au survol). La fiche en pied part avec sa tenue ; avant, la vignette choisie passait devant. « Pilote Maxime » n'appelle plus aussi « Pilote ».
+- Film : IA video au choix sans brouillon (Muse, Kling, Grok selon vos clefs), plans jusqu'a 30 s avec Muse, et « Finir sur la photo du plan suivant ».
+- Brouillon 3D : le plan se lit et se corrige dans votre langue.
+- Motion design : chaque nom du texte prend la couleur de son image ; un nom sans image est souligne ; « Autre nom (alias)… » relie un mot a une image.
+- Timeline, clic droit sur un plan : « Reunir avec les sons poses dessous ».
+- Credits et recharges : chaque IA utilisee par le Motion design et le film a sa ligne ; la fenetre complete est aussi dans le menu Aide.
 
 ### 1.4.195 (les tenues en images ; les photos en grand au survol)
 - Fiche d'un personnage et assistant de creation : la tenue mise se voit (image et description), la liste montre chaque tenue. « Voir les tenues… » les montre toutes en images ; une tenue sans image montre sa description, ou se fait dessiner (Gemini, prix sur le bouton).

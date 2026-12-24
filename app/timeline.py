@@ -1960,6 +1960,10 @@ class Timeline(QGraphicsView):
                 a.setToolTip(_("SeedVR2 agrandit le plan (ou sa partie en jaune) et retrouve les détails ; payant, prix montré avant"))
             a = m.addAction(_("Fond vert : poser un décor dessous…"), lambda: self.demande_menu.emit(clip["id"], "decor"))
             a.setToolTip(_("Une image ou une vidéo (paysage…) se pose sous ce plan ; son fond uni devient transparent"))
+            if clip["piste"] == "video":
+                a = m.addAction(_("Réunir avec les sons posés dessous (un seul plan)"), lambda: self.demande_menu.emit(clip["id"], "reunir_sons"))
+                a.setToolTip(_("Bruitages et musique qui tiennent sous ce plan entrent dans son propre son, avec leurs volumes ; Ctrl+Z les "
+                               "rend séparés"))
             a = m.addAction(_("Aplatir ce plan (le refaire en un seul fichier)…"), lambda: self.demande_menu.emit(clip["id"], "aplatir"))
             a.setToolTip(_("Secours si la lecture ne montre pas les mêmes images que l'export : le plan, avec ses effets, est refait "
                            "en un fichier, image pour image, puis remplace l'original (Ctrl+Z revient)"))

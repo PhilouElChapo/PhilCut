@@ -13,7 +13,7 @@ from . import film_motion as F
 from .grand_apercu import avec_image
 from .langue import _
 from .taches import Tache, texte_erreur
-from .widgets import CaseLongue, choisir_clair, marquer_etat
+from .widgets import CaseLongue, FluxLayout, choisir_clair, marquer_etat
 
 
 def _prix(p):
@@ -52,6 +52,8 @@ class DialogueFilmMotion(QDialog):
         self.b_retirer = QPushButton(_("Retirer ce plan"))
         self.b_retirer.clicked.connect(lambda: self.retirer())
         vg.addWidget(self.b_retirer, 0, Qt.AlignLeft)
+        from .credit_ia import LignesCredit
+        self.credits = LignesCredit(self.params, ["fal"], self)
         partage.addWidget(g)
         d = QWidget()
         vd = QVBoxLayout(d)
@@ -63,9 +65,18 @@ class DialogueFilmMotion(QDialog):
         self.texte.setMinimumHeight(110)
         self.texte.textChanged.connect(self._texte_change)
         vd.addWidget(self.texte, 1)
+        from .surbrillance import Surligneur
+        self.surligneur = Surligneur(self.texte)
         self.l_qui = QLabel("")
         self.l_qui.setWordWrap(True)
         vd.addWidget(self.l_qui)
+        self.zone_envois = QWidget()                     # 1.4.196 (Philippe : « qu'est-ce qui a été envoyé ») : montré avant de payer
+        self.v_envois = FluxLayout(self.zone_envois, marge=0, espace=8)
+        vd.addWidget(self.zone_envois)
+        self.l_alerte = QLabel("")
+        self.l_alerte.setWordWrap(True)
+        self.l_alerte.setStyleSheet("color:#e0a030")
+        vd.addWidget(self.l_alerte)
         f = QFormLayout()
         self.genre = QComboBox()
         self.genre.addItem(_("IA vidéo (personnes et caméra qui bougent)"), "filme")
@@ -78,6 +89,14 @@ class DialogueFilmMotion(QDialog):
         self.depart.activated.connect(lambda _i: self._depart_change())
         self.l_depart = QLabel(_("Part de"))
         f.addRow(self.l_depart, self.depart)
+        self.modele = QComboBox()
+        self.modele.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.modele.setMinimumContentsLength(20)
+        self.modele.setToolTip(_("Sans brouillon Blender. Seuls les modèles qui reçoivent vos fiches sont proposés ; Muse est celui des essais "
+                                 "réussis."))
+        self.modele.activated.connect(lambda _i: self._regle("modele", self.modele.currentData()))
+        self.l_modele = QLabel(_("IA vidéo"))
+        f.addRow(self.l_modele, self.modele)
         self.duree = QSpinBox()
         self.duree.setSuffix(" s")
         self.duree.valueChanged.connect(lambda n: self._regle("duree", n))
@@ -86,6 +105,12 @@ class DialogueFilmMotion(QDialog):
         self.blender = CaseLongue(_("Brouillon Blender d'abord : il fixe la caméra et les places ; vous le regardez avant de payer"))
         self.blender.toggled.connect(lambda on: self._regle("blender", bool(on)))
         vd.addWidget(self.blender)
+        self.vers = CaseLongue(_("Finir sur la photo du plan suivant (raccord d'un lieu à l'autre)"))
+        self.vers.toggled.connect(lambda on: self._regle("vers_suivant", bool(on)))
+        vd.addWidget(self.vers)
+        self.b_neuf = QPushButton(_("Refaire un brouillon neuf (quelques centimes)"))
+        self.b_neuf.clicked.connect(lambda: self._brouillon_neuf())
+        vd.addWidget(self.b_neuf, 0, Qt.AlignLeft)
         zone = QScrollArea()
         zone.setWidgetResizable(True)
         zone.setFrameShape(QScrollArea.NoFrame)
@@ -103,6 +128,8 @@ class DialogueFilmMotion(QDialog):
         self.etat.setWordWrap(True)
         marquer_etat(self.etat)
         v.addWidget(self.etat)
+        self.credits.surveiller(self.etat)
+        v.addWidget(self.credits)
         self.enchainer = QCheckBox(_("Enchaîner les plans sans m'attendre (seuls les brouillons et les plans motion m'arrêtent)"))
         v.addWidget(self.enchainer)
         h = QHBoxLayout()
@@ -114,6 +141,10 @@ class DialogueFilmMotion(QDialog):
         self.b_arreter.clicked.connect(lambda: self.arreter())
         self.b_arreter.hide()
         h.addWidget(self.b_arreter)
+        self.b_texte = QPushButton(_("‹ Mon texte et mes images"))
+        self.b_texte.setToolTip(_("Revient à la fenêtre Motion design avec le texte et les images de ce film ; les plans déjà faits restent ici"))
+        self.b_texte.clicked.connect(lambda: self.revenir_au_texte())
+        h.addWidget(self.b_texte)
         h.addStretch(1)
         self.b_poser = QPushButton(_("Poser le film à la ligne rouge"))
         self.b_poser.clicked.connect(lambda: self.poser())
@@ -192,7 +223,9 @@ class DialogueFilmMotion(QDialog):
                 self.texte.setPlainText(p["texte"])
                 self.genre.setCurrentIndex(self.genre.findData(p["genre"]))
                 self._remplir_depart(k, p)
-                self.duree.setRange(*F.DUREES[p["genre"]])
+                self._remplir_modeles(p)
+                self.vers.setChecked(bool(p.get("vers_suivant")))
+                self.duree.setRange(F.DUREES[p["genre"]][0], F.duree_max(self.params, p))
                 self.duree.setValue(int(p["duree"]))
                 self.blender.setChecked(bool(p.get("blender")))
                 ch = p.get("chemin") or ""
@@ -207,6 +240,65 @@ class DialogueFilmMotion(QDialog):
         finally:
             self._charge = False
         self._maj()
+
+    def _remplir_modeles(self, p):
+        from . import generateurs_video as GV
+        self.modele.clear()
+        for i in F.MODELES:
+            m = GV.modele(i, self.params)
+            if m and GV.clef(self.params, m["fournisseur"]):
+                self.modele.addItem(_("{m}, {p} $ la seconde", m=m["nom"].split(" :")[0], p=_prix(m["prix_s"])), i)
+        self.modele.setCurrentIndex(max(0, self.modele.findData((F.modele_de(self.params, p) or {}).get("id"))))
+
+    def _montrer_envois(self, k, p):
+        """Les images qui partiront, chacune avec ce qu'elle est ; en grand au survol. Et ce qui manque."""
+        from . import surbrillance as SB
+        while self.v_envois.count():
+            w = self.v_envois.takeAt(0).widget()
+            if w is not None:
+                w.deleteLater()
+        for nom, ch in F.envois(self.params, self.film, k):
+            c = QWidget()
+            vc = QVBoxLayout(c)
+            vc.setContentsMargins(0, 0, 0, 0)
+            im = QLabel()
+            im.setPixmap(QPixmap(ch).scaled(96, 64, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            im.setToolTip(nom)
+            avec_image(im, ch)
+            vc.addWidget(im, 0, Qt.AlignHCenter)
+            lb = QLabel(nom[:26])
+            lb.setAlignment(Qt.AlignHCenter)
+            vc.addWidget(lb)
+            self.v_envois.addWidget(c)
+        gens = F.qui(self.params, p)
+        images = [m for m in self.film.get("mes_images") or []]
+        _cites, sans = self.surligneur.regler([list(b.get("mots") or [b["nom"]]) for b in gens]
+                                              + [[SB.plat(m["id"]).replace("_", " ")] + list(m.get("alias") or []) for m in images])
+        alertes = []
+        if sans:
+            alertes.append(_("Sans image ni fiche, l'IA les inventera : {l}.", l=", ".join(sans)))
+        for b in gens:
+            if b["genre"] in ("personnage", "musicien") and b.get("faite") is False:
+                alertes.append(_("« {n} » n'a pas encore de fiche (en pied) : seul son portrait part, sa tenue sera inventée. Bibliothèque › « Faire "
+                                 "sa fiche ».", n=b["nom"]))
+        self.l_alerte.setText("\n".join("⚠ " + a for a in alertes))
+        self.l_alerte.setVisible(bool(alertes))
+
+    def _brouillon_neuf(self):
+        p = self.plan()
+        if p is not None and self.tache is None:
+            p.pop("brouillon", None)
+            self.faire(self.rang())
+
+    def revenir_au_texte(self):
+        """La fenêtre Motion design, avec le texte et les images de ce film s'il n'y a rien d'écrit dedans."""
+        d = self.ed.animation_libre()
+        if d is not None and not d.description.toPlainText().strip():
+            d.film_long.setChecked(True)
+            d._mes_images = [dict(m) for m in self.film.get("mes_images") or []]
+            d.description.setPlainText(self.film.get("texte", ""))
+            d._montrer_mes_images()
+        return d
 
     def _remplir_depart(self, k, p):
         self.depart.clear()
@@ -240,11 +332,15 @@ class DialogueFilmMotion(QDialog):
             return
         p[cle] = valeur
         if cle == "genre":
-            a, b = F.DUREES[valeur]
+            a, b = F.DUREES[valeur][0], F.duree_max(self.params, p)
             p["duree"] = max(a, min(b, p["duree"]))
             if valeur == "motion":
                 p["suite"] = p["blender"] = False
             self._choisi(self.rang())
+        elif cle in ("modele", "blender"):
+            p["duree"] = min(p["duree"], F.duree_max(self.params, p))
+            self._choisi(self.rang())
+            return
         elif cle == "duree":
             p.pop("anim", None)
             p["en"] = ""                                             # ses secondes ne sont plus les bonnes
@@ -258,8 +354,10 @@ class DialogueFilmMotion(QDialog):
                               t=self.film.get("titre") or _("Mon film"), n=len(plans), d=sum(x["duree"] for x in plans), f=len(plans) - len(reste),
                               p=_prix(sum(F.prix(self.params, x) for x in reste))))
         lignes = []
-        if self.film.get("absents"):
-            lignes.append(_("Pas de fiche dans votre bibliothèque pour : {l}. L'IA inventera leur visage.", l=", ".join(self.film["absents"])))
+        from . import motion_pro as MP
+        absents = [a for a in self.film.get("absents") or [] if not MP.bibliotheque_citee(self.params, a)]      # une fiche ajoutée depuis compte
+        if absents:
+            lignes.append(_("Pas de fiche dans votre bibliothèque pour : {l}. L'IA inventera leur visage.", l=", ".join(absents)))
         lignes += self.film.get("remarques") or []
         self.avis.setText("\n".join("⚠ " + x for x in lignes))
         self.avis.setVisible(bool(lignes))
@@ -271,6 +369,15 @@ class DialogueFilmMotion(QDialog):
         filme = p["genre"] == "filme"
         for w in (self.l_depart, self.depart, self.blender):
             w.setVisible(filme)
+        for w in (self.l_modele, self.modele):
+            w.setVisible(filme and not p.get("blender"))
+        self.vers.setVisible(filme and bool(F.photo_suivante(self.film, k)))
+        garde = filme and p.get("blender") and F.brouillon_garde(self.params, self.film, k) is not None
+        self.b_neuf.setVisible(bool(garde))
+        self.b_neuf.setEnabled(not occupe)
+        self._montrer_envois(k, p)
+        self.credits.regler(["fal", "google", "anthropic"] if not filme or p.get("blender") else
+                            [(F.modele_de(self.params, p) or {}).get("fournisseur"), "anthropic"])
         self.liste.item(k).setText(self._ligne(k))
         fait = os.path.isfile(p.get("chemin") or "")
         manque = F.manque(self.params, self.film, k)
@@ -279,7 +386,8 @@ class DialogueFilmMotion(QDialog):
             self.b_faire.setText(_("C'est bon : fabriquer le plan {n} (environ {p} $)", n=suite + 1, p=_prix(F.prix(self.params, plans[suite]))))
             manque = F.manque(self.params, self.film, suite)
         else:
-            self.b_faire.setText((_("Refaire le plan {n} (environ {p} $)") if fait else _("▶ Fabriquer le plan {n} (environ {p} $)"))
+            self.b_faire.setText((_("▶ Revoir le brouillon du plan {n}, puis filmer (environ {p} $)") if garde and not fait else
+                                  _("Refaire le plan {n} (environ {p} $)") if fait else _("▶ Fabriquer le plan {n} (environ {p} $)"))
                                  .format(n=k + 1, p=_prix(F.prix(self.params, p))))
         if not hasattr(self, "b_refaire"):
             self.b_refaire = QPushButton("")
@@ -296,7 +404,7 @@ class DialogueFilmMotion(QDialog):
             self.etat.setText("")
         self.b_retirer.setEnabled(not occupe and len(plans) > 1)
         self.b_poser.setEnabled(not occupe and any(os.path.isfile(x.get("chemin") or "") for x in plans))
-        for w in (self.texte, self.genre, self.depart, self.duree, self.blender):
+        for w in (self.texte, self.genre, self.depart, self.duree, self.blender, self.modele, self.vers):
             w.setEnabled(not occupe)
         self.b_arreter.setVisible(occupe)
 
@@ -391,6 +499,8 @@ class DialogueFilmMotion(QDialog):
             from . import generateurs_video as GV
             from .dialogues_brouillon3d import DialogueBrouillon3D
             d = DialogueBrouillon3D(self, self.params, b, plan["en"], GV.guide(F.GUIDE), plan["duree"], self.film["dossier"])
+            if b.get("modele_guide") and GV.guide(b["modele_guide"]):
+                d.modele = GV.guide(b["modele_guide"])
             d.b_sans.setText(_("Filmer sans ce brouillon (environ {p} $)", p=_prix(F.prix(self.params, dict(self.film["plans"][k], blender=False)))))
             d.regler(plan, images)
             ok = self._test_brouillon(d) if hasattr(self, "_test_brouillon") else d.exec() == QDialog.Accepted
@@ -403,8 +513,14 @@ class DialogueFilmMotion(QDialog):
                 self.etat.setText(_("Brouillon laissé de côté : rien n'a été filmé."))
                 return
             plan["en"] = d.description()
+            F.garder_brouillon(self.film, k, plan, d.brouillon)       # corrigé dans sa fenêtre : c'est celui-là qui revient en cas de refus
+            self._suivi_en_cours.maintenant()
             self._lancer(lambda t: F.filmer_guide(self.params, self.film, k, plan, images, d.brouillon, t.avancer, t.arret_demande),
                          _("Film, plan {n} : l'IA vidéo suit le brouillon", n=k + 1), lambda ch: self._fait(k, ch))
+        garde = F.brouillon_garde(self.params, self.film, k)
+        if garde is not None:                                    # déjà fait : on y revient, rien n'est recalculé
+            fin(garde)
+            return
         self._lancer(lambda t: F.brouillon(self.params, self.film, k, t.avancer, t.arret_demande),
                      _("Film, plan {n} : brouillon Blender", n=k + 1), fin)
 

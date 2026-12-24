@@ -29,7 +29,7 @@ class DialogueMotionLibre(QDialog):
     def __init__(self, ed, anim=None):
         super().__init__(ed)
         from . import charte as CH
-        from .credit_ia import LigneCredit
+        from .credit_ia import LignesCredit
         from .dialogues_creatif import ApercuCreation
         self.ed, self.params = ed, ed.params
         self.tache, self.taches, self.apercu_fichier, self.resultat = None, [], "", ""
@@ -63,6 +63,9 @@ class DialogueMotionLibre(QDialog):
         self.b_retirer_image.clicked.connect(self.retirer_mon_image)
         hperso.addWidget(self.b_retirer_image)
         hperso.addStretch(1)
+        # 1.4.196 (Philippe, 25/12 : « possibilité de mettre un alias… et surbrillance dans le script de la correspondance »)
+        from .surbrillance import Surligneur
+        self.surligneur = Surligneur(self.description)
         # 1.4.104 (Philippe, 11/12 23h03 : « le texte, manque bouton améliorer par IA ») : la description reformulée, les noms
         # gardés ; votre texte et la proposition côte à côte, vous choisissez
         from .assistant_creation import PRIX_LECTURE
@@ -80,6 +83,7 @@ class DialogueMotionLibre(QDialog):
         self.film_long.setToolTip(_("Pour une histoire avec plusieurs lieux ou plusieurs moments. L'IA découpe votre texte en plans ; vous les "
                                     "relisez, puis PhilCut les fabrique un par un, chacun repartant de la dernière image du précédent."))
         self.film_long.toggled.connect(self._film_change)
+        self.film_long.toggled.connect(lambda _on: self._maj())
         gauche.addWidget(self.film_long)
         gauche.addLayout(hperso)
         # 1.4.104 (Philippe : « on n'a pas les vignettes ou image qui s'affiche si on survole pour savoir qui est déjà mis ») :
@@ -96,6 +100,24 @@ class DialogueMotionLibre(QDialog):
         self._minuteur_biblio.timeout.connect(self._montrer_mes_images)
         self.description.textChanged.connect(self._minuteur_biblio.start)
         gauche.addWidget(self.liste_images)
+        self.liste_images.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.liste_images.customContextMenuRequested.connect(self._menu_image)
+        self.l_noms = QLabel("")                              # qui n'a pas d'image, qui n'est pas cité
+        self.l_noms.setWordWrap(True)
+        self.l_noms.setStyleSheet("color:#e0a030")
+        self.l_noms.hide()
+        gauche.addWidget(self.l_noms)
+        ha = QHBoxLayout()
+        self.b_alias = QPushButton(_("Autre nom (alias)…"))
+        self.b_alias.setToolTip(_("Le mot de votre texte qui désigne l'image choisie, par exemple « la piste » pour une photo nommée « lieu_2 »"))
+        self.b_alias.clicked.connect(lambda: self.changer_alias())
+        self.b_ecrire_nom = QPushButton(_("Ecrire son nom dans le texte"))
+        self.b_ecrire_nom.setToolTip(_("Pose le nom de l'image choisie là où est le curseur"))
+        self.b_ecrire_nom.clicked.connect(lambda: self.ecrire_nom())
+        ha.addWidget(self.b_alias)
+        ha.addWidget(self.b_ecrire_nom)
+        ha.addStretch(1)
+        gauche.addLayout(ha)
         hr_ = QHBoxLayout()                                   # 1.4.180 : l'image choisie, retouchée sans sortir (module image)
         self.b_retoucher = QPushButton(_("Retoucher l'image choisie…"))
         self.b_retoucher.setToolTip(_("Ouvre l'Atelier image sur l'image choisie dans la liste : effacer des fils, un objet, "
@@ -195,7 +217,8 @@ class DialogueMotionLibre(QDialog):
         f.addRow("", self.caler)
         gauche.addLayout(f)
         gauche.addWidget(self._groupe_pro())
-        self.credit = LigneCredit(self.params, "anthropic", self, compact=True)
+        # 1.4.196 (Philippe, 25/12 : « comment recharger ces IA ») : chaque service que les cases cochées utilisent, avec « Recharger… »
+        self.credit = LignesCredit(self.params, ["anthropic"], self)
         gauche.addWidget(self.credit)
         # 1.4.184 (Philippe, 22/12 : « c'est pas pratique pour voir le bas, à repenser ») : les boutons, la progression et l'état
         # sont dans une barre fixe en bas ; seules les colonnes défilent
@@ -457,6 +480,9 @@ class DialogueMotionLibre(QDialog):
                                       "d'un coup."))
         self.pro_raccord.setChecked(bool(p.get("motion_pro_raccord", True)))
         gl.addWidget(self.pro_raccord, 11, 0, 1, 2)
+        for w in (self.pro_dessins, self.pro_videos, self.pro_guide):
+            w.toggled.connect(lambda _on: self._maj())
+        self.pro_video_par.currentIndexChanged.connect(lambda _i: self._maj())
         for r, (lib, cb, cle) in enumerate(((_("Effets vidéo par"), self.pro_video_par, "motion_pro_video"),
                                             (_("Plan 3D par"), self.pro_guide_par, "motion_pro_guide"))):
             hx = QHBoxLayout()
@@ -512,6 +538,19 @@ class DialogueMotionLibre(QDialog):
             if w is not None:
                 w.setChecked(v)
         self.etat.setText(_("Style shorts animés : conseillé en 9:16, de 30 à 70 s.") if k else "")
+
+    def services(self):
+        """Les services payants que les choix de la fenêtre utilisent : Claude ou Gemini écrit, Gemini dessine, fal ou xAI filme."""
+        from . import ia, generateurs_video as GV
+        ms = ia.moteurs(self.params)
+        out = [{"claude": "anthropic", "gemini": "google"}.get(ms[0][0]) if ms else "anthropic"]
+        if self.pro_dessins.isChecked():
+            out.append("google")
+        if self.pro_videos.isChecked() or self.pro_guide.isChecked() or self.film_long.isChecked():
+            out.append("fal")
+            m = GV.modele(self.pro_video_par.currentData() or "", self.params) if self.pro_videos.isChecked() else None
+            out.append((m or {}).get("fournisseur"))
+        return out
 
     def _film_change(self, on):
         self.duree.setRange(0, 300 if on else ML.DUREE_MAX)
@@ -586,6 +625,8 @@ class DialogueMotionLibre(QDialog):
         self._maj()
 
     def _maj(self):
+        if hasattr(self, "pro_video_par") and hasattr(self, "credit"):
+            self.credit.regler(self.services())
         occupe = bool(self.tache and self.tache.isRunning())
         a_code = bool(self.anim and ML.code_de(self.anim))
         a_jour = a_code and ML.code_de(self.anim) == self.moteur_choisi()
@@ -807,7 +848,7 @@ class DialogueMotionLibre(QDialog):
                               if ML.code_de(a) == "remotion" else
                               _("Composition écrite. Pour la voir ici, installez HyperFrames sur ce poste ; ou fabriquez-la chez "
                                 "HeyGen."))
-        self.credit.montrer("anthropic")
+        self.credit.regler(self.services())
 
     # ------------------------------------------------------------------ 1.4.107 : changer une étape seulement
     def _plan(self):
@@ -1635,7 +1676,7 @@ class DialogueMotionLibre(QDialog):
         description : vignette, et l'image en grand au survol."""
         from . import motion_pro as MP
         from PySide6.QtWidgets import QListWidgetItem
-        from PySide6.QtGui import QIcon, QPixmap
+        from PySide6.QtGui import QPixmap
         from html import escape
         from .grand_apercu import avec_image
         try:
@@ -1643,21 +1684,36 @@ class DialogueMotionLibre(QDialog):
         except Exception:      # noqa: BLE001 : la liste ne doit jamais empêcher d'écrire
             self._biblio_vue = []
         self._biblio_vue = [b for b in self._biblio_vue if b["id"] not in {m["id"] for m in self._mes_images}]
+        choisi = self.liste_images.currentRow()
         self.liste_images.clear()
+        from . import surbrillance as SB
+        sources = [[SB.plat(m["id"]).replace("_", " ")] + list(m.get("alias") or []) for m in self._mes_images] \
+            + [list(b.get("mots") or [b["nom"]]) for b in self._biblio_vue]
+        cites, sans = self.surligneur.regler(sources)
         roles = {"telle": _("telle quelle"), "modele": _("modèle à redessiner")}
         lignes = [(m["id"], roles.get(m["role"], m["role"]), m.get("chemin")) for m in self._mes_images]
         lignes += [(b["nom"], _("ma bibliothèque : dessiné d'après sa fiche"), b.get("fiche")) for b in self._biblio_vue]
-        for nom, role, chemin in lignes:
-            it = QListWidgetItem(f"{nom}  —  {role}")
+        for rang, (nom, role, chemin) in enumerate(lignes):
+            alias = (self._mes_images[rang].get("alias") if rang < len(self._mes_images) else
+                     self._biblio_vue[rang - len(self._mes_images)].get("alias")) or []
+            it = QListWidgetItem(nom + (f" = {', '.join(alias)}" if alias else "") + f"  —  {role}"
+                                 + ("" if rang in cites else "  —  " + _("⚠ pas nommée dans le texte")))
+            it.setIcon(SB.icone_avec_pastille(None, rang))
             if chemin and os.path.exists(chemin):
                 pix = QPixmap(chemin)
                 if not pix.isNull():
-                    it.setIcon(QIcon(pix.scaled(112, 112, Qt.KeepAspectRatio, Qt.SmoothTransformation)))
+                    it.setIcon(SB.icone_avec_pastille(pix, rang))
                 it.setToolTip(f"<b>{escape(nom)}</b><br>{escape(role)}")
                 avec_image(it, chemin)                          # 1.4.195 : la bulle, puis l'image en grand
             self.liste_images.addItem(it)
         self.liste_images.setVisible(bool(lignes))
         self.b_retirer_image.setVisible(bool(lignes))
+        if 0 <= choisi < len(lignes):
+            self.liste_images.setCurrentRow(choisi)
+        for b in (self.b_alias, self.b_ecrire_nom):
+            b.setVisible(bool(lignes))
+        self.l_noms.setText("⚠ " + _("Sans image ni fiche, l'IA les inventera : {l}.", l=", ".join(sans)) if sans else "")
+        self.l_noms.setVisible(bool(sans))
 
     def ameliorer_description(self):
         from . import assistant_idee as I, motion_pro as MP
@@ -1776,6 +1832,61 @@ class DialogueMotionLibre(QDialog):
             return chemin
         self.etat.setText(_("✓ Fond retiré de « {n} » (copie : {c}).", n=nom, c=os.path.basename(sortie)))
         return sortie
+
+    def _menu_image(self, pos):
+        from PySide6.QtWidgets import QMenu
+        if self.liste_images.itemAt(pos) is None:
+            return
+        self.liste_images.setCurrentItem(self.liste_images.itemAt(pos))
+        m = QMenu(self)
+        m.addAction(_("Autre nom (alias)…"), lambda: self.changer_alias())
+        m.addAction(_("Ecrire son nom dans le texte"), lambda: self.ecrire_nom())
+        m.addAction(_("Retirer l'image"), lambda: self.retirer_mon_image())
+        m.exec(self.liste_images.mapToGlobal(pos))
+
+    def _ligne_choisie(self):
+        """(ma ligne, la fiche de la bibliothèque) de la ligne choisie ; la seule ligne si rien n'est choisi."""
+        i = self.liste_images.currentRow()
+        if i < 0 and self.liste_images.count() == 1:
+            i = 0
+        n = len(self._mes_images)
+        if i < 0:
+            self.etat.setText(_("Choisissez d'abord une image dans la liste."))
+            return None, None
+        return (self._mes_images[i], None) if i < n else (None, self._biblio_vue[i - n])
+
+    def changer_alias(self, texte=None):
+        """Les autres noms de l'image (séparés par des virgules) ; pour une fiche, ils restent dans la bibliothèque."""
+        m, b = self._ligne_choisie()
+        if m is None and b is None:
+            return
+        nom, avant = (m["id"], m.get("alias")) if m else (b["nom"], b.get("alias"))
+        if texte is None:
+            from PySide6.QtWidgets import QInputDialog
+            texte, ok = QInputDialog.getText(self, _("Autre nom (alias)…"), _("Dans votre texte, « {n} » s'appelle aussi (séparez par des virgules) :",
+                                                                             n=nom), QLineEdit.Normal, ", ".join(avant or []))
+            if not ok:
+                return
+        alias = [" ".join(x.split())[:40] for x in texte.split(",") if x.strip()][:4]
+        if m:
+            m["alias"] = alias
+        else:
+            from . import bibliotheque_creations as BC
+            e = BC.lire(self.params, b["genre"], b["entree"])
+            if e:
+                BC.garder(self.params, b["genre"], e["nom"], e.get("description", ""), None, {"alias": alias}, e["id"])
+        self._montrer_mes_images()
+
+    def ecrire_nom(self):
+        m, b = self._ligne_choisie()
+        if m is None and b is None:
+            return
+        c = self.description.textCursor()
+        avant = self.description.toPlainText()[:c.position()]
+        c.insertText(("" if not avant or avant[-1].isspace() else " ") + ((m or {}).get("alias") or [m["id"] if m else b["nom"]])[0] + " ")
+        self.description.setTextCursor(c)
+        self.description.setFocus()
+        self._montrer_mes_images()
 
     def retirer_mon_image(self):
         i = self.liste_images.currentRow()

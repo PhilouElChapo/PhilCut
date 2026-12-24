@@ -682,6 +682,11 @@ def prix_muse_prolonger(duree_source, duree):
     return round(PRIX_MUSE_S * (max(4.0, min(30.0, float(duree_source or 0))) + max(4, min(30, int(duree)))), 2)
 
 
+def duree_rendue(secondes):
+    """La durée demandée à Muse pour une vidéo refaite : celle de la vidéo envoyée (4 à 30 s entières)."""
+    return int(max(4, min(30, round(float(secondes or 5)))))
+
+
 def restyler_muse(params, video, consigne, sortie, images=None, depart=None, progression=None, arret=lambda: False,
                   son="No speech, no music.", dessine=None):
     """1.4.162 (guide Meta : « previs : the camera, positions and timing of @Video1 » ; « restyle @Video1, do not continue
@@ -704,7 +709,8 @@ def restyler_muse(params, video, consigne, sortie, images=None, depart=None, pro
     texte = (f"Restyle @Video1 into {genre}, do not continue it: keep exactly the camera, the positions, the sizes "
              "and the timing of @Video1, second by second. " + forme + (roles + ". " if roles else "") + positiver(consigne).strip()
              + (" " + son if son else ""))
-    corps = {"prompt": texte[:6000], "video_urls": [televerser(cle, src)], "resolution": "720p"}
+    # 1.4.196 (Philippe, 25/12 : « avec Muse que du 5 secondes ») : la durée n'était jamais envoyée, et fal rend 5 s sans elle
+    corps = {"prompt": texte[:12000], "video_urls": [televerser(cle, src)], "resolution": "720p", "duration": duree_rendue(_d)}
     if refs:
         av and av(0.05, _("Envoi des images de référence…"))
         corps["reference_image_urls"] = [televerser(cle, reduire_muse(assez_grande(ch))) for _t, ch in refs]
@@ -752,7 +758,7 @@ def retoucher_muse(params, video, consigne, sortie, progression=None, arret=lamb
     # inchangée ») : la retouche, puis une seule phrase pour le reste ; « do not continue it » est la formule officielle
     corps = {"prompt": ("Edit @Video1, do not continue it: " + positiver(consigne).rstrip(". ") + ". The rest of @Video1 stays "
                         "as it is, with its original audio."),
-             "video_urls": [televerser(cle, src)], "resolution": "720p"}
+             "video_urls": [televerser(cle, src)], "resolution": "720p", "duration": duree_rendue(_d)}      # 1.4.196 : sinon 5 s
     if urls:
         corps["reference_image_urls"] = urls
     attendre_fal(cle, MUSE_RETOUCHE, corps, sortie, progression, arret, attente=600.0)
@@ -1226,6 +1232,10 @@ def credit(params, fournisseur):
 FAL_FILE = "https://queue.fal.run"
 
 
+class ContenuRefuse(ErreurGenerateur):
+    """1.4.196 : refus du contrôle de contenu (Muse, Seedance…), dit en clair. PhilCut ne relance jamais tout seul après."""
+
+
 def _http(url, cle, corps=None, methode=None, delai=120):
     entetes = {"Authorization": f"Key {cle}", "Content-Type": "application/json", "User-Agent": "PhilCut"}
     req = urllib.request.Request(url, data=json.dumps(corps).encode("utf-8") if corps is not None else None, headers=entetes,
@@ -1237,6 +1247,10 @@ def _http(url, cle, corps=None, methode=None, delai=120):
         detail = e.read().decode("utf-8", "replace")[:300]
         if e.code in (401, 403):
             raise ErreurGenerateur(_("Clef fal.ai refusée (vérifiez-la, et le crédit du compte) : {d}", d=detail)) from e
+        if "content_policy_violation" in detail or "content checker" in detail:
+            raise ContenuRefuse(_("Le contrôle de contenu du service a refusé cette demande : une image ou une phrase lui a paru interdite (il "
+                                  "ne dit pas laquelle ; peut-être le visage d'une personne réelle). Regardez les images envoyées, "
+                                  "changez celle qui est en cause, ou essayez un autre modèle.")) from e
         raise ErreurGenerateur(f"HTTP {e.code} : {detail}") from e
 
 
@@ -1432,7 +1446,7 @@ def ajuster_corps(corps, message):
     if "end image" in bas and "multi prompt" in bas and c.get("end_image_url"):
         c.pop("end_image_url")
         return c
-    m = re.search(r"must not exceed (\d+) characters", message)
+    m = re.search(r"(?:must not exceed|at most) (\d+) characters", message)
     if m:
         n = int(m.group(1)) - 12
         if c.get("multi_prompt"):
@@ -1578,7 +1592,7 @@ GUIDES = [
     # 1.4.187 (Philippe, 23/12 : « regarde ce que nous avons mal fait ») : le modèle de la méthode vue en vidéo, jamais branché sur
     # le brouillon ; prix relevé le 23/12/2026 : 0,19 $ la seconde en 720p avec une vidéo jointe, secondes envoyées ET fabriquées
     {"id": "seedance-guide", "fournisseur": "fal", "seedance": True, "nom": "Seedance 2.5 Flash : brouillon et images (fal)",
-     "modele": REG.modele("video_guide_seedance"), "prix_s": 0.38, "durees": list(range(4, 31)), "max_images": 9,
+     "modele": REG.modele("video_guide_seedance"), "prix_s": 0.38, "durees": list(range(4, 31)), "max_images": 9, "max_consigne": 2500,
      "formats": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
      "note": _("la méthode des vidéos Blender : le brouillon donne la caméra et les places, vos images donnent l'aspect ; 720p")},
     # 1.4.162 (Philippe, 19/12 : « Muse pour les scènes complexes ») : le brouillon devient @Video1, 19 images de référence, et
@@ -1588,7 +1602,7 @@ GUIDES = [
      "note": _("le brouillon garde la caméra, les places et le minutage ; les fiches donnent les visages et l'aspect ; 720p")},
     {"id": "kling-o3-guide", "fournisseur": "fal", "nom": "Kling O3 : suit le brouillon et les images (fal)",
      "modele": REG.modele("video_guide_kling"), "prix_s": 0.224, "durees": list(range(3, 16)),
-     "max_images": 4, "formats": ["16:9", "9:16", "1:1"],
+     "max_images": 4, "max_consigne": 2500, "formats": ["16:9", "9:16", "1:1"],
      "note": _("le plus fidèle : la caméra du brouillon, l'aspect des images ; prix indicatif")},
     # 1.4.104 (Philippe, 11/12 23h03 : « regarde Gemini ») : Omni 1.2 Flash. La retouche d'une vidéo envoyée n'est pas ouverte
     # dans l'UE, en Suisse ni au Royaume-Uni (doc Google) : Omni reçoit les dessins et le déroulé tiré du brouillon, pas le brouillon

@@ -18,7 +18,8 @@ from .langue import _
 
 MOTEUR = "muse-2-ref"                      # celui du tarmac réussi ; ne pas changer sans essai réel
 GUIDE = "muse-guide"                       # le même modèle, avec le brouillon Blender
-DUREES = {"filme": (4, 15), "motion": (4, 60)}
+DUREES = {"filme": (4, 30), "motion": (4, 60)}
+MODELES = ("muse-2-ref", "kling-o3-ref", "kling-4-flash-ref", "grok-15-ref")      # sans brouillon : ceux qui reçoivent mes fiches
 MAX_PLANS = 14
 PRIX_DECOUPE = 0.06
 PRIX_MOTION = 1.5                          # préparation, dessins, écriture et relectures, au plus
@@ -65,6 +66,7 @@ Rules:
 def _plan(d, k, ids):
     genre = "motion" if d.get("genre") == "motion" else "filme"
     a, b = DUREES[genre]
+    b = min(b, 15) if genre == "filme" else b                  # découpé court ; l'utilisateur peut allonger (30 s avec Muse)
     try:
         duree = max(a, min(b, int(round(float(d.get("duree") or (8 if genre == "filme" else 12))))))
     except (TypeError, ValueError):
@@ -96,10 +98,12 @@ def decouper(params, texte, mes_images, duree=0, taille=(1920, 1080)):
     if duree:
         demande += f"\n\nTotal duration wished: {duree:g} s."
     demande += f"\nFrame: {'vertical' if taille[1] > taille[0] else 'horizontal'}."
-    demande += "\n\nMY LIBRARY (people and objects that have a sheet):\n" + ("\n".join(f"- {b['nom']} ({b['genre']})" for b in biblio) or "- none")
+    demande += "\n\nMY LIBRARY (people and objects that have a sheet):\n" + ("\n".join(
+        f"- {b['nom']} ({b['genre']})" + (f", also called: {', '.join(b['alias'])}" if b.get("alias") else "") for b in biblio) or "- none")
     vues = [m for m in mes_images or [] if os.path.isfile(m["chemin"])][:8]
     demande += "\n\nMY IMAGES (attached, in this order):\n" + ("\n".join(
-        f"- {m['id']}: " + ("the picture of a PLACE" if m.get("decor") else "an object, a person or a logo") for m in vues) or "- none")
+        f"- {m['id']}: " + ("the picture of a PLACE" if m.get("decor") else "an object, a person or a logo")
+        + (f"; in the text it is also called: {', '.join(m['alias'])}" if m.get("alias") else "") for m in vues) or "- none")
     from . import brouillon3d as B3
     r = MP.demander_entier(B3.params_3d(params), CONSIGNE_DECOUPE, demande, 9000, images=[m["chemin"] for m in vues] or None)
     film = lire_decoupe(r, vues)
@@ -127,6 +131,64 @@ def qui(params, plan):
     return MP.bibliotheque_citee(params, plan.get("texte", ""))
 
 
+def habit(b):
+    """La tenue choisie pour cette personne dans ma bibliothèque, en anglais ; "" si aucune."""
+    from . import tenues as T
+    return T.texte_anglais(b.get("tenue"))
+
+
+def tenues_en(gens):
+    """1.4.196 (Philippe, 25/12) : la tenue choisie est dite, elle n'était écrite nulle part."""
+    lignes = [f"{b['nom']} wears {habit(b)}." for b in gens if habit(b)]
+    return "\n" + " ".join(lignes) if lignes else ""
+
+
+def arrivee(film, k):
+    """L'image sur laquelle le plan doit finir : la photo du lieu du plan suivant, si la case est cochée."""
+    ch = photo_suivante(film, k)
+    return ch if film["plans"][k].get("vers_suivant") else ""
+
+
+def photo_suivante(film, k):
+    s = film["plans"][k + 1] if k + 1 < len(film["plans"]) else None
+    return image(film, s.get("lieu")) if s and not s.get("suite") else ""
+
+
+def envois(params, film, k):
+    """[(ce que c'est, image)] : exactement ce qui part à l'IA vidéo pour ce plan, montré avant de payer."""
+    p, out = film["plans"][k], []
+    if p["genre"] != "filme":
+        return [(b["nom"], b["fiche"]) for b in qui(params, p)] + [(i, image(film, i)) for i in p.get("images") or [] if image(film, i)]
+    if p.get("suite") and k > 0:
+        ch = film["plans"][k - 1].get("chemin") or ""
+        fin = os.path.splitext(ch)[0] + "_fin.jpg"
+        if os.path.isfile(fin):
+            out.append((_("départ : fin du plan {n}", n=k), fin))
+    lieu = image(film, p.get("lieu"))
+    if lieu:
+        out.append((_("lieu") if p.get("suite") else _("départ"), lieu))
+    for b in qui(params, p):
+        out.append((b["nom"], b["fiche"]))
+        out += [(_("{n}, de près", n=b["nom"]), g) for g in b.get("gros_plans") or []]
+    out += [(i, image(film, i)) for i in p.get("images") or [] if i != p.get("lieu") and image(film, i) and not _est_lieu(film, i)]
+    if arrivee(film, k):
+        out.append((_("arrivée"), arrivee(film, k)))
+    return out
+
+
+def modele_de(params, plan):
+    """L'IA vidéo d'un plan sans brouillon : celle choisie, sinon Muse (la méthode du tarmac)."""
+    from . import generateurs_video as GV
+    m = GV.modele(plan.get("modele") or MOTEUR, params)
+    return m if m and GV.clef(params, m["fournisseur"]) else GV.modele(MOTEUR, params)
+
+
+def duree_max(params, plan):
+    if plan["genre"] == "motion":
+        return DUREES["motion"][1]
+    return 15 if plan.get("blender") else max((modele_de(params, plan) or {}).get("durees") or [15])
+
+
 def image(film, ident):
     return next((m["chemin"] for m in film.get("mes_images") or [] if m["id"] == ident and os.path.isfile(m["chemin"])), "")
 
@@ -152,7 +214,7 @@ def manque(params, film, k):
     if not p["texte"].strip():
         return _("Ecrivez ce qui se passe dans ce plan.")
     if p["genre"] == "filme":
-        if not GV.clef(params, "fal"):
+        if not GV.clef(params, (modele_de(params, p) or {}).get("fournisseur") or "fal") or (p.get("blender") and not GV.clef(params, "fal")):
             return _("Il faut une clef fal.ai (Muse) : Edition › Préférences › IA.")
         if p.get("suite") and k > 0 and not os.path.isfile(film["plans"][k - 1].get("chemin") or ""):
             return _("Fabriquez d'abord le plan {m} : celui-ci part de sa dernière image.", m=k)
@@ -168,7 +230,7 @@ def prix(params, plan):
         return round(PRIX_MOTION + (GV.prix_guide(g, 7) + 0.45 if g else 0.0), 2)
     if plan.get("blender"):
         return round(GV.prix_guide(GV.guide(GUIDE), plan["duree"]) + MP.prix_scene(params), 2)
-    return round(GV.prix(GV.modele(MOTEUR, params), plan["duree"]), 2)
+    return round(GV.prix(modele_de(params, plan), plan["duree"]), 2)
 
 
 def eclate_du_plan(plan):
@@ -204,15 +266,17 @@ def filmer(params, film, k, progression=None, arret=lambda: False):
     from . import generateurs_video as GV
     p = film["plans"][k]
     dep = depart(film, k)
-    refs = [(b["nom"], [b["fiche"]]) for b in qui(params, p)]
+    gens = qui(params, p)
+    refs = [(b["nom"], [b["fiche"]] + list(b.get("gros_plans") or [])) for b in gens]
     lieu = image(film, p.get("lieu"))
     if lieu and lieu != dep:                       # plan qui suit : la photo du lieu garde le lieu juste
         refs.append(("The place", [lieu]))
     refs += [(i, [image(film, i)]) for i in p.get("images") or [] if i != p.get("lieu") and image(film, i) and not _est_lieu(film, i)]
-    texte, sortie = consigne_en(params, p), _sortie(film, k)
-    _noter(film, k, f"{MOTEUR}, {p['duree']} s, départ : {os.path.basename(dep) or 'libre'}, fiches : {', '.join(n for n, _i in refs) or '-'}\n"
+    texte, sortie, m = consigne_en(params, p) + tenues_en(gens), _sortie(film, k), modele_de(params, p)
+    _noter(film, k, f"{m['id']}, {p['duree']} s, départ : {os.path.basename(dep) or 'libre'}, fiches : {', '.join(n for n, _i in refs) or '-'}\n"
                     f"   Consigne envoyée : {texte}")
-    return GV.generer(params, MOTEUR, texte, sortie, p["duree"], format_de(film), dep or None, progression, arret, references=refs)
+    plus = {"image_fin": arrivee(film, k)} if arrivee(film, k) else {}
+    return GV.generer(params, m["id"], texte, sortie, p["duree"], format_de(film), dep or None, progression, arret, references=refs, **plus)
 
 
 def _est_lieu(film, ident):
@@ -231,10 +295,14 @@ def preparer_guide(params, film, k):
                                         "places, same light")
     for b in qui(params, p):
         images[b["id"]] = {"chemin": b["fiche"], "fiche": b["fiche"], "nom_biblio": b["nom"], "genre_biblio": b["genre"],
-                           "en": f"{b['nom']}: {b['description']}"}
+                           "en": f"{b['nom']}" + (f", wearing {habit(b)}" if habit(b) else "") + f": {b['description']}"}
+        for n, g in enumerate(b.get("gros_plans") or []):
+            images[f"{b['id']}_face{n + 1}"] = {"chemin": g, "telle": True, "en": f"the face of {b['nom']}, close-up"}
     for i in p.get("images") or []:
         if i != p.get("lieu") and image(film, i) and not _est_lieu(film, i) and i not in images:
             images[i] = {"chemin": image(film, i), "telle": True, "en": f"the object {i}"}
+    if arrivee(film, k):
+        images["end"] = {"chemin": arrivee(film, k), "telle": True, "en": "how the shot ENDS: the last second reaches this frame"}
     plan = {"id": f"plan{k + 1:02d}", "en": consigne_en(params, p), "duree": p["duree"], "refs": [i for i in images if i != "set"]}
     if p.get("suite"):
         plan["en"] += "\nThe set picture is the exact first frame: place the people and the camera as they are in it."
@@ -253,7 +321,33 @@ def brouillon(params, film, k, progression=None, arret=lambda: False):
     b = MP.brouillon_plan3d(params, plan, scene, film["dossier"], lambda f, t="": av(0.5 + 0.5 * f, t), arret)
     if film["plans"][k].get("suite"):
         b["depart"] = images["set"]["chemin"]
+    garder_brouillon(film, k, plan, b)
     b["modele_guide"] = GUIDE                      # des personnes réelles : le modèle qui a tenu les visages du tarmac
+    return plan, images, b
+
+
+def _empreinte(film, k):
+    p = film["plans"][k]
+    avant = film["plans"][k - 1].get("chemin") if p.get("suite") and k > 0 else ""
+    return [p["texte"], p["duree"], p.get("lieu") or "", bool(p.get("suite")), avant or "", bool(p.get("vers_suivant"))]
+
+
+def garder_brouillon(film, k, plan, b):
+    """1.4.196 (Philippe, 25/12 : « je ne peux pas revenir sur la fenêtre précédente ») : le brouillon reste avec son plan ; un refus de
+    l'IA vidéo y ramène, sans rien recalculer ni repayer."""
+    film["plans"][k]["brouillon"] = {"cle": _empreinte(film, k), "en": plan["en"], "b": {c: b[c] for c in ("video", "scene", "positions", "depart",
+                                     "modele_guide", "decor_reel", "consigne") if b.get(c) is not None}}
+
+
+def brouillon_garde(params, film, k):
+    """(plan 3D, images relues dans la bibliothèque, brouillon) si le plan n'a pas changé depuis, sinon None."""
+    g = film["plans"][k].get("brouillon") or {}
+    b = dict(g.get("b") or {})
+    if g.get("cle") != _empreinte(film, k) or not os.path.isfile(b.get("video") or ""):
+        return None
+    plan, images = preparer_guide(params, film, k)          # les fiches d'aujourd'hui : un personnage refait est pris en compte
+    plan["en"] = g.get("en") or plan["en"]
+    b.setdefault("positions", {})
     return plan, images, b
 
 

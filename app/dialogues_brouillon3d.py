@@ -37,8 +37,9 @@ class DialogueBrouillon3D(QDialog):
         self.l_avis.hide()
         v.addWidget(self.l_avis)
         v.addWidget(QLabel(_("Le plan, tel que l'IA l'a compris")))
-        self.texte = QPlainTextEdit(description)
-        self.texte.setMaximumHeight(90)
+        from .consigne_bilingue import ConsigneBilingue           # 1.4.196 (Philippe, 25/12 : « devrait aussi être traduit »)
+        self.texte = ConsigneBilingue(58)
+        self.texte.setPlainText(description)
         v.addWidget(self.texte)
         h = QHBoxLayout()
         self.remarque = QLineEdit()
@@ -364,7 +365,7 @@ class DialogueBrouillon3D(QDialog):
         lignes = []
         for k, defauts in journal:
             lignes.append(_("Relecture {k} : {d}", k=k, d=" ; ".join(defauts) if defauts else _("rien à corriger")))
-        self.texte.appendPlainText("\n" + "\n".join(lignes))
+        self._ajouter_texte("\n" + "\n".join(lignes))
         self._montrer()
         self._personnes()
         self._demander_avis(journal)
@@ -494,6 +495,9 @@ class DialogueBrouillon3D(QDialog):
             self.brouillon["consigne"] = dlg.texte().strip()
             self.etat.setText(_("Consigne gardée : elle sera utilisée pour fabriquer le plan."))
 
+    def _ajouter_texte(self, t):
+        self.texte.setPlainText(self.texte.toPlainText() + "\n" + t.strip("\n"))
+
     def description(self):
         return self.texte.toPlainText().strip()
 
@@ -533,7 +537,7 @@ class DialogueBrouillon3D(QDialog):
             self.etat.setText(_("✕ {e}", e=texte_erreur(err)[:300]))
             return
         self._adopter(r)
-        self.texte.appendPlainText("\n" + _("Correction : {r}", r=self.remarque.text().strip()))
+        self._ajouter_texte("\n" + _("Correction : {r}", r=self.remarque.text().strip()))
         self.remarque.clear()
         self._montrer()
         self.etat.setText(_("Brouillon corrigé : regardez-le de nouveau."))

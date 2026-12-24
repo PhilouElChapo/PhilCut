@@ -2333,6 +2333,8 @@ class Editeur(QWidget):
             self.atelier_son(ident)
         elif quoi == "aplatir":
             self.aplatir_plan(ident)
+        elif quoi == "reunir_sons":
+            self.reunir_sons(ident)
         elif quoi == "atelier_image":
             self.atelier_image(ident)
         elif quoi == "magnifier":
@@ -4128,6 +4130,46 @@ class Editeur(QWidget):
         self.encart.message(_("Son « {n} » posé à {t} sur la piste {p} ({d:.1f} s) ; réglez son volume dans l'Inspecteur.",
                               n=mi["nom"], t=_tc(t), p=piste, d=d), 8000)
         return ci
+
+    def reunir_sons(self, cid):
+        """1.4.196 : le plan et les bruitages et musiques posés dessous réunis dans la piste vidéo ; Ctrl+Z les rend séparés."""
+        from . import transfo as TF
+        from .creations import dossier
+        c = self.projet.clip(cid)
+        if not c or c["piste"] != "video":
+            self.encart.message(_("Choisissez un plan de la piste Vidéo 1."), 6000)
+            return None
+        sons = TF.sons_sous(self.projet, c)
+        if not sons:
+            self.encart.message(_("Aucun son ne tient sous ce plan : ceux qui dépassent (une musique de tout le film) restent à part."), 8000)
+            return None
+        import re as _re
+        base = _re.sub(r"[^\w .-]", "", c.get("nom") or "plan")[:40].strip() or "plan"
+        sortie = os.path.join(dossier(), f"{base} avec ses sons {int(time.time())}.mp4")
+        t = Tache(lambda tache: TF.reunir_sons(self.projet, c, sons, sortie, lambda f: tache.avancer(f), lambda: tache.arret), _("Réunir les sons"))
+        self.taches.append(t)
+        self.encart.suivre(t, _("« {n} » et {k} son(s) réunis en un seul plan", n=c.get("nom") or base, k=len(sons)))
+
+        def fini(r, e):
+            if t in self.taches:
+                self.taches.remove(t)
+            if e or not r:
+                if e:
+                    QMessageBox.warning(self, _("Réunir les sons"), str(e)[-400:])
+                return
+            ici = {x["id"] for x in self.projet.clips}
+            if c["id"] not in ici:                                # le plan a été retiré pendant le calcul
+                return
+            self.projet.marquer()
+            m = self.projet.ajouter_media(sortie, moteur.sonder(sortie))
+            m["nom"] = os.path.basename(sortie)
+            TF.remplacer_par_reuni(self.projet, self.projet.clip(cid), [x for x in sons if x["id"] in ici], m)
+            self.biblio.remplir(self.projet)
+            self.rafraichir()
+            self.encart.message(_("Sons réunis dans le plan. Ctrl+Z les rend séparés."), 8000)
+        t.fini.connect(fini, Qt.QueuedConnection)
+        t.start()
+        return t
 
     def aplatir_plan(self, cid):
         """1.4.63 : secours « Aplatir ce plan » : refait en un fichier (export puis réimport, faits par PhilCut)."""

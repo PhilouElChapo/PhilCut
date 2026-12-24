@@ -381,6 +381,7 @@ class Fenetre(QMainWindow):
             __import__("app.journal", fromlist=["x"]).chemin_motion(), _("Journal du motion design"), _("Aucune construction notée pour l'instant.")))
         ou.addAction(_("Ouvrir le dossier des données"), lambda: self.ouvrir_externe(dossier_donnees()))
         ai = mb.addMenu(_("&Aide"))
+        ai.addAction(_("Crédits et recharges des IA…"), lambda: self.credits_ia())      # 1.4.196 (Philippe : « et aide »)
         a = ai.addAction(icone("ia"), _("Demander à l'aide (discussion avec l'IA)…"), self.aide_ia)      # 1.1.12
         a.setToolTip(_("Posez votre question en clair : l'aide connaît les menus et les guides de PhilCut, voit l'écran si vous "
                        "le voulez, et vous montre où cliquer"))
@@ -1234,6 +1235,8 @@ class Fenetre(QMainWindow):
                 plan(_("Fond vert : poser un décor dessous…"), "decor", "image", _("Le vert devient transparent.")),
                 plan(_("Illustrer ce qui est dit dans ce plan (vidéo de narration)…"), "narration", "son",
                      _("Une image animée par idée, sous les mots.")),
+                plan(_("Réunir avec les sons posés dessous (un seul plan)"), "reunir_sons", "image",
+                     _("Bruitages et musique entrent dans le plan.")),
                 plan(_("Aplatir ce plan (le refaire en un seul fichier)…"), "aplatir", "image",
                      _("Effets et réglages calculés une fois pour toutes."))],
             # 1.4.119 (Philippe, 13/12 20h58 : « les deux dernières lignes du menu sont identiques ») : « Séparer… » et
