@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QFra
                                QProgressBar, QPushButton, QRadioButton, QScrollArea, QSpinBox, QTextEdit, QVBoxLayout, QWidget)
 
 from . import liaison as L
+from .grand_apercu import avec_image
 from .langue import _
 from .taches import Tache, texte_erreur
 
@@ -244,6 +245,7 @@ class DialogueLiaison(QDialog):
         self.images, self.mesures = r
         for w, ch in zip((self.vue_a, self.vue_b), self.images):
             w.setPixmap(QPixmap(ch).scaled(w.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            avec_image(w, ch)
         mes = self.mesures
         mvt = {"right": _("vers la droite"), "left": _("vers la gauche"), "up": _("vers le haut"), "down": _("vers le bas"), "": _("immobile")}
         self.lab_mesures.setText(_("Lumière {la} % → {lb} % ; couleurs proches à {c} % ; caméra à la fin de A : {ma} ; au début de B : {mb}.",

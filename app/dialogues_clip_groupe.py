@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
 from . import clip_groupe as CG
+from .grand_apercu import avec_image
 from .langue import _
 from .taches import Tache, texte_erreur
 
@@ -495,6 +496,7 @@ class DialogueClipGroupe(QDialog):
     def _montrer_depart(self, pl):
         from PySide6.QtGui import QPixmap
         ch = pl.get("image")
+        avec_image(self.img_depart, ch)
         if ch and os.path.exists(ch):
             self.img_depart.setPixmap(QPixmap(ch).scaled(self.img_depart.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
         else:

@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFormLayout
 
 from . import catalogue_prompts as CP
 from .cartes_assistant import aide
+from .grand_apercu import avec_image
 from .langue import _
 from .taches import texte_erreur
 
@@ -99,6 +100,7 @@ class DialogueCatalogue(QDialog):
             return
         self.l_desc.setText(f"<b>{e['nom_affiche']}</b><br>{e['description_affichee']}<br><i>{e['en']}</i>")
         im = CP.image(e, reseau=False)
+        avec_image(self.l_image, im)
         if im:
             self.l_image.setPixmap(QPixmap(im).scaled(300, 200, Qt.KeepAspectRatio, Qt.SmoothTransformation))
         else:

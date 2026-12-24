@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.194 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.195 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.195 (les tenues en images ; les photos en grand au survol)
+- Fiche d'un personnage et assistant de creation : la tenue mise se voit (image et description), la liste montre chaque tenue. « Voir les tenues… » les montre toutes en images ; une tenue sans image montre sa description, ou se fait dessiner (Gemini, prix sur le bouton).
+- « Nouvelle tenue… » sans quitter le personnage : decrite, composee piece par piece ou d'apres une photo ; elle est mise tout de suite.
+- Photos : au survol, la bulle dit quoi faire, puis, le temps de la lire, la photo s'affiche en grand a cote de la souris. Bibliotheque, gros plans, medias, images du motion design, plans du film, assistant, clip de groupe.
 
 ### 1.4.194 (nom libre a l'export ; musique : styles respectes, moteur Lyria pour l'orchestre)
 - Export : le nom du fichier s'ecrit librement ; la liste a cote propose des noms tout faits. « .mp4 » est ajoute tout seul, un nom ecrit ne change plus avec la destination, et un fichier existant n'est jamais remplace sans le demander.

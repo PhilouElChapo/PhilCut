@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QHBox
                                QProgressBar, QPushButton, QScrollArea, QSpinBox, QSplitter, QVBoxLayout, QWidget)
 
 from . import film_motion as F
+from .grand_apercu import avec_image
 from .langue import _
 from .taches import Tache, texte_erreur
 from .widgets import CaseLongue, choisir_clair, marquer_etat
@@ -159,10 +160,10 @@ class DialogueFilmMotion(QDialog):
             if not os.path.exists(v):
                 try:
                     from . import moteur
-                    moteur.lancer(["-y", "-v", "error", "-ss", "1", "-i", ch, "-frames:v", "1", "-vf", "scale=224:-2", v])
+                    moteur.lancer(["-y", "-v", "error", "-ss", "1", "-i", ch, "-frames:v", "1", "-vf", "scale=960:-2", v])
                 except Exception:      # noqa: BLE001 : la vignette est un plus
                     return QPixmap()
-            return QPixmap(v)
+            return QPixmap(v).scaled(112, 63, Qt.KeepAspectRatio, Qt.SmoothTransformation)
         lieu = F.image(self.film, p.get("lieu"))
         return QPixmap(lieu).scaled(112, 63, Qt.KeepAspectRatio, Qt.SmoothTransformation) if lieu else QPixmap()
 
@@ -175,6 +176,9 @@ class DialogueFilmMotion(QDialog):
             pix = self._vignette(n)
             if not pix.isNull():
                 it.setIcon(QIcon(pix))
+                ch = self.film["plans"][n].get("chemin") or ""
+                v = os.path.splitext(ch)[0] + "_vignette.jpg"
+                avec_image(it, v if ch and os.path.isfile(v) else F.image(self.film, self.film["plans"][n].get("lieu")))
             self.liste.addItem(it)
         self.liste.setCurrentRow(max(0, min(k, len(self.film["plans"]) - 1)))
         self.liste.blockSignals(False)

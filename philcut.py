@@ -118,6 +118,8 @@ def main():
     app = QApplication(sys.argv)
     from app.widgets import installer_infobulles, installer_menus_au_survol
     installer_infobulles(app)
+    from app import grand_apercu
+    grand_apercu.installer(app)                   # 1.4.195 : la photo en grand au survol, après la bulle
     installer_menus_au_survol(app)                # 1.4.75 : les boutons-menus s'ouvrent au survol
     app.setApplicationName("PhilCut")
     app.setOrganizationName("PhilouElChapo")

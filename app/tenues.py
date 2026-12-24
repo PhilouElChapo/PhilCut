@@ -79,18 +79,19 @@ def toutes(params):
         for e in B.lister(params, ["tenue"]):
             out.append({"id": "biblio:" + e["id"], "nom": e["nom"], "description": e.get("description", ""),
                         "en": (e.get("donnees") or {}).get("en", ""), "image": (e.get("fichiers") or {}).get("image_tenue", ""),
+                        "vue": B.apercu(e),          # 1.4.195 : ce qu'on montre (une photo rangée aussi) ; « image » seule part aux IA
                         "source": "biblio"})
     except Exception:          # noqa: BLE001 : sans bibliothèque, les tenues toutes faites restent
         pass
     for x in pretes():
-        out.append(dict(x, image="", source="pret"))
+        out.append(dict(x, image="", vue="", source="pret"))
     try:                                           # 0.9.89 : les tenues complètes de la bibliothèque toute faite
         from . import catalogue_prompts as CP
         vus = {_net(x["nom"]) for x in out}
         for e in CP.entrees("tenue"):
             if _net(e["nom_affiche"]) not in vus:
                 out.append({"id": "cat:" + e["id"], "nom": e["nom_affiche"], "description": e["description_affichee"], "en": e["en"],
-                            "image": CP.image(e), "source": "pret", "famille": "tenue"})
+                            "image": CP.image(e), "vue": CP.image(e), "source": "pret", "famille": "tenue"})
     except Exception:          # noqa: BLE001
         pass
     return out

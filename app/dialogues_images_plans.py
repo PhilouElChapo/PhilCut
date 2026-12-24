@@ -13,6 +13,7 @@ from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (QDialog, QHBoxLayout, QInputDialog, QLabel, QMessageBox, QPushButton, QVBoxLayout)
 
 from . import sequence_ia as Q
+from .grand_apercu import avec_image
 from .langue import _
 from .taches import Tache, texte_erreur
 from .widgets import suivre_en_fond
@@ -29,6 +30,7 @@ class CadreImage(QLabel):
         self.setWordWrap(True)
 
     def montrer(self, chemin, vide):
+        avec_image(self, chemin)
         if chemin and os.path.exists(chemin):
             self.setPixmap(QPixmap(chemin).scaled(420, 236, Qt.KeepAspectRatio, Qt.SmoothTransformation))
         else:

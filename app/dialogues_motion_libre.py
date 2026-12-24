@@ -6,7 +6,7 @@ import copy
 import os
 import time
 
-from PySide6.QtCore import QSize, Qt, QTimer, QUrl
+from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
                                QGroupBox, QScrollArea,
                                QListWidget, QPlainTextEdit, QProgressBar, QPushButton, QSplitter, QTabWidget, QVBoxLayout,
@@ -1637,6 +1637,7 @@ class DialogueMotionLibre(QDialog):
         from PySide6.QtWidgets import QListWidgetItem
         from PySide6.QtGui import QIcon, QPixmap
         from html import escape
+        from .grand_apercu import avec_image
         try:
             self._biblio_vue = MP.bibliotheque_citee(self.params, self.description.toPlainText())
         except Exception:      # noqa: BLE001 : la liste ne doit jamais empêcher d'écrire
@@ -1652,8 +1653,8 @@ class DialogueMotionLibre(QDialog):
                 pix = QPixmap(chemin)
                 if not pix.isNull():
                     it.setIcon(QIcon(pix.scaled(112, 112, Qt.KeepAspectRatio, Qt.SmoothTransformation)))
-                it.setToolTip(f"<b>{escape(nom)}</b><br>{escape(role)}<br><img src=\"{escape(QUrl.fromLocalFile(chemin).toString())}\" "
-                              f"width=\"240\">")
+                it.setToolTip(f"<b>{escape(nom)}</b><br>{escape(role)}")
+                avec_image(it, chemin)                          # 1.4.195 : la bulle, puis l'image en grand
             self.liste_images.addItem(it)
         self.liste_images.setVisible(bool(lignes))
         self.b_retirer_image.setVisible(bool(lignes))

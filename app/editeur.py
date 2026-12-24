@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout, 
 from . import moteur, outils as O, recettes, assistant as A, suivi, theme
 from .apercu import Apercu
 from .icones import icone
+from .grand_apercu import avec_image
 from .langue import _
 from .projet import fin_clip, duree_clip
 from .taches import Tache, importer_media
@@ -241,6 +242,8 @@ class Bibliotheque(QListWidget):
             it.setData(Qt.UserRole, m["id"])
             from . import tri_rushes as TR
             it.setIcon(QIcon(TR.dessiner(vignette_media(m), m)))
+            if m.get("genre") == "image":
+                avec_image(it, m.get("chemin"))                  # 1.4.195 : la photo en grand, après la bulle
             res = a.get("resume") or (m.get("analyse") or {}).get("resume") or moteur.resume_fiche(m.get("fiche"))
             if a.get("textes"):
                 res += "\n" + _("Textes lus : {t}", t=", ".join(a["textes"]))

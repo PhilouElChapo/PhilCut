@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QGridLayout, QCheckBox, QComboBox, QDialog, QHBox
 
 from . import bibliotheque_creations as B
 from .cartes_assistant import ChampAmeliorable, aide, choisir_proposition, vider
+from .grand_apercu import avec_image
 from .langue import _
 from .taches import Tache, texte_erreur
 from .widgets import garder_calcul, suivre_en_fond
@@ -308,6 +309,7 @@ class DialogueBibliothequeCreations(QDialog):
             icone = icone_entree(e)
             if icone:
                 it.setIcon(icone)
+            avec_image(it, B.apercu(e))
             self.liste.addItem(it)
         self.liste.blockSignals(False)
         k = next((i for i, e in enumerate(self.entrees) if e["id"] == ident), 0 if self.entrees else -1)
@@ -341,6 +343,7 @@ class DialogueBibliothequeCreations(QDialog):
         if ap:
             im = QLabel()
             im.setPixmap(QPixmap(ap).scaled(420, 220, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            avec_image(im, ap)
             self.v_detail.addWidget(im)
         if e["genre"] in ("personnage", "musicien", "objet"):
             self.v_detail.addWidget(aide(_("✓ Fiche faite : c'est elle que les moteurs vidéo reçoivent pour garder le même visage (ou "
@@ -380,16 +383,11 @@ class DialogueBibliothequeCreations(QDialog):
         if e["genre"] in GENRES_GROS_PLAN:
             self._bande_gros_plans(e)
         if e["genre"] == "personnage":
-            from . import tenues as T
+            from .dialogues_tenues import ChoixTenue           # 1.4.195 : la tenue se voit, et se crée ici
             h = QHBoxLayout()
-            h.addWidget(QLabel(_("Tenue")))
-            ct = QComboBox()
-            ct.addItem(_("Celle des photos (ou de la description)"), "")
-            for x in T.toutes(self.params):
-                ct.addItem(("★ " if x["source"] == "biblio" else "") + x["nom"], x["id"])
-            actuelle = (d.get("tenue") or {}).get("id", "")
-            ct.setCurrentIndex(max(0, ct.findData(actuelle)))
-            ct.setToolTip(_("La fiche est dessinée avec cette tenue ; dans l'assistant, chaque scène peut en choisir une autre"))
+            h.addWidget(QLabel(_("Tenue")), 0, Qt.AlignTop)
+            ct = ChoixTenue(self.params, (d.get("tenue") or {}).get("id", ""), _("Celle des photos (ou de la description)"),
+                            _("La fiche est dessinée avec cette tenue ; dans l'assistant, chaque scène peut en choisir une autre"))
             self.extra["tenue"] = ct
             h.addWidget(ct, 1)
             self.v_detail.addLayout(h)
@@ -694,6 +692,7 @@ class DialogueBibliothequeCreations(QDialog):
         it = QListWidgetItem(f"{m.get('nom', '')} — {m.get('role', '')}")
         if m.get("image") and os.path.exists(m["image"]):
             it.setIcon(QIcon(QPixmap(m["image"]).scaled(48, 36, Qt.KeepAspectRatio, Qt.SmoothTransformation)))
+            avec_image(it, m["image"])
         it.setData(Qt.UserRole, {k: m.get(k, "") for k in ("role", "nom", "description", "biblio", "genre")})
         lm.addItem(it)
 
@@ -846,6 +845,7 @@ class DialogueBibliothequeCreations(QDialog):
                 im = QLabel()
                 im.setPixmap(QPixmap(p).scaled(72, 72, Qt.KeepAspectRatio, Qt.SmoothTransformation))
                 im.setToolTip(os.path.basename(p))
+                avec_image(im, p)
                 col.addWidget(im)
                 bx = QToolButton()
                 bx.setText("✕")
@@ -1036,6 +1036,7 @@ class DialogueBibliothequeCreations(QDialog):
             im = QLabel()
             im.setPixmap(QPixmap(p).scaled(72, 72, Qt.KeepAspectRatio, Qt.SmoothTransformation))
             im.setToolTip(os.path.basename(p) + "\n" + _("Clic : en faire la vignette de « {n} »", n=e.get("nom", "")))
+            avec_image(im, p)
             im.setCursor(Qt.PointingHandCursor)
             if role == choisie:
                 im.setStyleSheet("border: 3px solid #8b7cff;")
@@ -2005,6 +2006,7 @@ def choisir_entree(parent, params, genres, titre=None, plusieurs=False, vide=Non
         icone = icone_entree(e)
         if icone:
             it.setIcon(icone)
+        avec_image(it, B.apercu(e))
         lst.addItem(it)
     lst.setCurrentRow(0)
     if plusieurs:                                    # 1.3.11 : Ctrl-clic ou Maj-clic pour en prendre plusieurs

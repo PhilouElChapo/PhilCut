@@ -20,6 +20,7 @@ from . import assistant_idee as I
 from . import sequence_ia as Q
 from . import pas_a_pas as PAP
 from .cartes_assistant import COULEURS, CarteElement, ChampAmeliorable, ImageCadres, aide, choisir_proposition, vider
+from .grand_apercu import avec_image
 from .langue import _
 from .widgets import choisir_element
 from .taches import Tache, texte_erreur
@@ -58,6 +59,7 @@ class Vignette(QLabel):
         self.setMinimumSize(largeur, int(largeur * 0.56))
         self.setStyleSheet("border:1px solid #555;border-radius:6px")
         self.setWordWrap(True)
+        avec_image(self, chemin)
         if chemin and os.path.exists(chemin):
             self.setPixmap(QPixmap(chemin).scaled(largeur, int(largeur * 0.8), Qt.KeepAspectRatio, Qt.SmoothTransformation))
             self.setCursor(Qt.PointingHandCursor)
@@ -72,6 +74,7 @@ class Vignette(QLabel):
                 self.setText(vide)
             return
         self.chemin = chemin
+        avec_image(self, chemin)
         if chemin and os.path.exists(chemin):
             self.setPixmap(QPixmap(chemin).scaled(largeur, int(largeur * 0.8), Qt.KeepAspectRatio, Qt.SmoothTransformation))
             self.setCursor(Qt.PointingHandCursor)
@@ -1317,20 +1320,16 @@ class DialogueAssistant(QDialog):
         e = carte.e
         ht = QHBoxLayout()
         ht.addWidget(QLabel(_("Tenue dans cette scène")))
-        ct = QComboBox()
-        ct.addItem(_("Celle de sa fiche") if biblio else _("Celle de l'image ou de la description"), "")
-        for x in T.toutes(self.params):
-            ct.addItem(("★ " if x["source"] == "biblio" else "") + x["nom"], x["id"])
-        ct.setCurrentIndex(max(0, ct.findData((e.get("tenue") or {}).get("id", ""))))
-        ct.setToolTip(_("★ = votre bibliothèque. Sa fiche est dessinée avec cette tenue, et chaque plan la rappelle.") +
-                      ("\n" + _("Une autre tenue que celle de sa fiche : la fiche est refaite pour cette création (environ 0,04 $) ; "
-                                "sa fiche de bibliothèque ne change pas.") if biblio else ""))
-
-        def tenue(_i, ct=ct, carte=carte):
-            t = T.trouver(self.params, ct.currentData())
+        def tenue(ident, carte=carte):
+            t = T.trouver(self.params, ident)
             carte.e["tenue"] = {"id": t["id"], "nom": t["nom"], "description": t["description"], "en": t.get("en", ""),
                                 "image": t.get("image", "")} if t else None
-        ct.currentIndexChanged.connect(tenue)
+        from .dialogues_tenues import ChoixTenue               # 1.4.195 : la tenue se voit, et se crée ici
+        ct = ChoixTenue(self.params, (e.get("tenue") or {}).get("id", ""), _("Celle de sa fiche") if biblio else
+                        _("Celle de l'image ou de la description"),
+                        _("★ = votre bibliothèque. Sa fiche est dessinée avec cette tenue, et chaque plan la rappelle.") +
+                        ("\n" + _("Une autre tenue que celle de sa fiche : la fiche est refaite pour cette création (environ 0,04 $) ; "
+                                  "sa fiche de bibliothèque ne change pas.") if biblio else ""), tenue)
         ht.addWidget(ct, 1)
         v.addLayout(ht)
 
