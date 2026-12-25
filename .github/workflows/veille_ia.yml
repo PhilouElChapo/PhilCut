@@ -37,7 +37,9 @@ jobs:
         if: steps.m.outputs.change == 'oui'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload moteurs-ia dist/moteurs-ia.json dist/moteurs-creatifs.json --clobber
+        run: |
+          python outils_dev/moteurs_creatifs.py controler dist
+          gh release upload moteurs-ia dist/moteurs-ia.json dist/moteurs-creatifs.json --clobber
       - name: Services cloud (fal.ai)
         id: c
         if: success() || failure()

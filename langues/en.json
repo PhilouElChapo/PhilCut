@@ -13885,5 +13885,6 @@
  "⚠ La voix semble être celle d'une femme, alors que vous vouliez un homme.": "⚠ The voice sounds like a woman's, but you wanted a man.",
  "✓ Voici « {n} » : si elle vous plaît, faites un essai sur 20 s.": "✓ Here is “{n}”: if you like it, make a 20 s trial.",
  "✂ Garder un passage": "✂ Keep a section",
- "✕ Voix non changée : vous entendez encore la voix d'origine. {e}": "✕ Voice not changed: you still hear the original voice. {e}"
+ "✕ Voix non changée : vous entendez encore la voix d'origine. {e}": "✕ Voice not changed: you still hear the original voice. {e}",
+ "Ce moteur ({g}) n'est pas proposé pour votre système dans le catalogue en ligne. Rien n'est perdu : réessayez plus tard avec « Reprendre ».": "This engine ({g}) is not offered for your system in the online catalogue. Nothing is lost: try again later with “Resume”."
 }

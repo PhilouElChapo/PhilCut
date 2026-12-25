@@ -188,7 +188,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -e
+          # 25/12 : le catalogue publie sert de base, sinon les moteurs a part (levres, labo, motion, bouches, ZONOS3) disparaissent
+          mkdir -p publie && gh release download moteurs-ia -p moteurs-creatifs.json -D publie
+          cp publie/moteurs-creatifs.json dist/catalogue-publie.json
           python outils_dev/moteurs_creatifs.py assembler dist
+          python outils_dev/moteurs_creatifs.py controler dist
           fichiers=$(ls dist/philcut-sd* dist/philcut-ace* dist/philcut-esrgan* dist/philcut-rife* 2>/dev/null || true)
           echo "$fichiers"
           gh release upload moteurs-ia $fichiers dist/moteurs-creatifs.json --clobber

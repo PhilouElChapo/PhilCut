@@ -520,8 +520,12 @@ def installer_moteur(genre, progression=None, arret=lambda: False, forcer=False)
     if genre == "detourage" or (moteur_installe(genre) and not forcer):
         return True
     info = moteur_info(genre)
+    if not info:                 # 1.4.202 : la copie du catalogue date (gardée un jour) ; on relit celui en ligne avant de refuser
+        manifeste(rafraichir=True)
+        info = moteur_info(genre)
     if not info:
-        raise ErreurIA(_("Pas de moteur « {g} » pour ce système dans le catalogue.", g=genre))
+        raise ErreurIA(_("Ce moteur ({g}) n'est pas proposé pour votre système dans le catalogue en ligne. Rien n'est perdu : "
+                         "réessayez plus tard avec « Reprendre ».", g=genre))
     requis = (manifeste().get("moteurs", {}).get(genre) or {}).get("requiert")
     if requis and not moteur_installe(requis):      # 1.4.73 : le Labo se sert du Python portable du moteur « levres »
         installer_moteur(requis, progression, arret)

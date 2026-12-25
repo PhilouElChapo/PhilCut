@@ -394,7 +394,7 @@ def assembler(dossier):
         json.dump(man, fo, ensure_ascii=False, indent=1)
     for g, m in man["moteurs"].items():
         for s in ("windows", "linux"):
-            print(f"::notice title={g} {s}::{m[s]['fichier']} ({m[s]['taille'] / 1e6:.0f} Mo)" if s in m else f"::warning::{g} {s} absent")
+            print(f"::notice title={g} {s}::{m[s]['fichier']} ({m[s].get('taille', 0) / 1e6:.0f} Mo)" if s in m else f"::warning::{g} {s} absent")
     return 0
 
 

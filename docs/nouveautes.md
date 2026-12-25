@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.201 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.202 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.202 (moteurs de nouveau telechargeables)
+- La voix ZONOS3, les levres, le labo, les animations et les bouches des personnages sont de nouveau dans le catalogue des moteurs : une mise a jour les en avait effaces.
+- Un moteur absent de la copie locale du catalogue est recherche en ligne avant d'afficher une erreur.
 
 ### 1.4.201 (le chant refait, la fenetre a sa taille)
 - « Chanter avec ma voix » et « Rechanter avec... » : l'erreur « No module named 'pkg_resources' », qui laissait la voix d'origine, est corrigee. Si le chant n'a pas pu etre refait, c'est ecrit en rouge.

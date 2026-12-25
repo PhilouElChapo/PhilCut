@@ -13876,5 +13876,6 @@
  "⚠ La voix semble être celle d'une femme, alors que vous vouliez un homme.": "⚠ Die Stimme klingt nach einer Frau, Sie wollten aber einen Mann.",
  "✓ Voici « {n} » : si elle vous plaît, faites un essai sur 20 s.": "✓ Hier ist „{n}“: Wenn sie gefällt, machen Sie einen 20-s-Test.",
  "✂ Garder un passage": "✂ Abschnitt behalten",
- "✕ Voix non changée : vous entendez encore la voix d'origine. {e}": "✕ Stimme nicht geändert: Sie hören noch die ursprüngliche Stimme. {e}"
+ "✕ Voix non changée : vous entendez encore la voix d'origine. {e}": "✕ Stimme nicht geändert: Sie hören noch die ursprüngliche Stimme. {e}",
+ "Ce moteur ({g}) n'est pas proposé pour votre système dans le catalogue en ligne. Rien n'est perdu : réessayez plus tard avec « Reprendre ».": "Diese Engine ({g}) wird für Ihr System im Online-Katalog nicht angeboten. Nichts ist verloren: Versuchen Sie es später mit „Fortsetzen“ erneut."
 }
