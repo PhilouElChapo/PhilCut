@@ -13947,5 +13947,16 @@
  "Un ou plusieurs morceaux de cet ordinateur ; rien n'est envoyé": "Uno o più brani di questo computer; nulla viene inviato",
  "✓ Manière de chanter décrite d'après {n} morceau(x).": "✓ Modo di cantare descritto da {n} brano/i.",
  "✓ Voix isolée pour {n} son(s) : « ▶ voix seule » la fait entendre.": "✓ Voce isolata per {n} suono/i: «▶ solo voce» la fa ascoltare.",
- "✕ Illisible : {l}.": "✕ Illeggibile: {l}."
+ "✕ Illisible : {l}.": "✕ Illeggibile: {l}.",
+ "« {n} » est déjà ajouté.": "«{n}» è già aggiunto.",
+ "✓ « {n} » ajouté ({k} depuis l'ouverture). Choisissez-en un autre, ou « Fermer ».": "✓ «{n}» aggiunto ({k} dall'apertura). Sceglietene un altro, o «Chiudi».",
+ "<b>Un morceau dont décrire le style</b> : cherchez, écoutez, téléchargez, puis « Ajouter ce morceau au style ». Un morceau protégé sert seulement de modèle de style : il est décrit, jamais copié.": "<b>Un brano di cui descrivere lo stile</b>: cercate, ascoltate, poi «Aggiungi questo brano allo stile». Un brano protetto serve solo da modello di stile: viene descritto, mai copiato.",
+ "Ajouter ce morceau au style": "Aggiungi questo brano allo stile",
+ "Ajouter des fichiers…": "Aggiungi file…",
+ "Ajouter des morceaux (sur ce poste)…": "Aggiungi brani (su questo computer)…",
+ "Compter {n} fichier(s) jamais écouté(s)": "Conta {n} file mai ascoltato/i",
+ "Morceaux du même style": "Brani dello stesso stile",
+ "Remplacer la description actuelle ?": "Sostituire la descrizione attuale?",
+ "✓ Style fait de {n} morceau(x).": "✓ Stile fatto di {n} brano/i.",
+ "✓ {n} fichier(s) ajouté(s) à « {f} ».": "✓ {n} file aggiunto/i a «{f}»."
 }

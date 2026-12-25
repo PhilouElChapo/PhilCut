@@ -13956,5 +13956,16 @@
  "Un ou plusieurs morceaux de cet ordinateur ; rien n'est envoyé": "One or more songs from this computer; nothing is sent",
  "✓ Manière de chanter décrite d'après {n} morceau(x).": "✓ Way of singing described from {n} song(s).",
  "✓ Voix isolée pour {n} son(s) : « ▶ voix seule » la fait entendre.": "✓ Voice separated for {n} sound(s): “▶ voice only” plays it.",
- "✕ Illisible : {l}.": "✕ Unreadable: {l}."
+ "✕ Illisible : {l}.": "✕ Unreadable: {l}.",
+ "« {n} » est déjà ajouté.": "“{n}” is already added.",
+ "✓ « {n} » ajouté ({k} depuis l'ouverture). Choisissez-en un autre, ou « Fermer ».": "✓ “{n}” added ({k} since opening). Choose another one, or “Close”.",
+ "<b>Un morceau dont décrire le style</b> : cherchez, écoutez, téléchargez, puis « Ajouter ce morceau au style ». Un morceau protégé sert seulement de modèle de style : il est décrit, jamais copié.": "<b>A song whose style to describe</b>: search, listen, then “Add this song to the style”. A protected song only serves as a style model: it is described, never copied.",
+ "Ajouter ce morceau au style": "Add this song to the style",
+ "Ajouter des fichiers…": "Add files…",
+ "Ajouter des morceaux (sur ce poste)…": "Add songs (on this computer)…",
+ "Compter {n} fichier(s) jamais écouté(s)": "Count {n} file(s) never listened to",
+ "Morceaux du même style": "Songs in the same style",
+ "Remplacer la description actuelle ?": "Replace the current description?",
+ "✓ Style fait de {n} morceau(x).": "✓ Style made from {n} song(s).",
+ "✓ {n} fichier(s) ajouté(s) à « {f} ».": "✓ {n} file(s) added to “{f}”."
 }

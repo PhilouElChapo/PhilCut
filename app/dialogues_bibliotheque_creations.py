@@ -504,7 +504,7 @@ class DialogueBibliothequeCreations(QDialog):
         fich = e.get("fichiers") or {}
         if fich and e["genre"] != "voix":
             hf = QHBoxLayout()
-            hf.addWidget(aide(_("Fichiers : {l}", l=", ".join(sorted(os.path.basename(x) for x in fich.values())))), 1)
+            hf.addWidget(aide(_("Fichiers : {l}", l=", ".join(sorted(nom_du_fichier(e, r, x) for r, x in fich.items())))), 1)
             # 1.4.125 (Philippe : « comment reprendre proprement la fiche en supprimant des informations ») : retirer un fichier
             bf = self._menu_retirer(fich)
             hf.addWidget(bf)
@@ -556,8 +556,8 @@ class DialogueBibliothequeCreations(QDialog):
                 b.clicked.connect(lambda: self.ecouter(sons[0][1]))
             b.setToolTip(_("Ecoute ici, sans rien fabriquer"))
             h.addWidget(b)
-        if e["genre"] != "voix":
-            b = QPushButton(_("Ajouter un fichier…"))
+        if e["genre"] not in ("voix", "style_musical"):      # un style : « Ajouter des morceaux… », écoutés et comptés
+            b = QPushButton(_("Ajouter des fichiers…"))
             b.clicked.connect(self.ajouter_fichier)
             h.addWidget(b)
         if e["genre"] in ("personnage", "musicien", "objet"):
@@ -582,10 +582,15 @@ class DialogueBibliothequeCreations(QDialog):
             b.clicked.connect(self.faire_image_tenue)
             h.addWidget(b)
         if e["genre"] == "style_musical":
-            b = QPushButton(_("Ajouter un morceau (sur ce poste)…") if morceaux_du_style(e) else _("Ecouter un morceau (sur ce poste)…"))
+            oublies = self._fichiers_non_ecoutes(e)
+            if oublies:                             # ajoutés avant par « Ajouter un fichier… » : gardés, mais jamais écoutés
+                b = QPushButton(_("Compter {n} fichier(s) jamais écouté(s)", n=len(oublies)))
+                b.clicked.connect(lambda: self.style_depuis_morceaux(oublies))
+                h.addWidget(b)
+            b = QPushButton(_("Ajouter des morceaux (sur ce poste)…"))
             b.setToolTip(_("Chaque morceau écouté précise le style : PhilCut garde les points communs (instruments, tempo de … à …, "
                            "tonalité). Mettez des morceaux du même type de compo"))
-            b.clicked.connect(lambda: self.style_depuis_morceau())
+            b.clicked.connect(lambda: self.ajouter_morceaux_style())
             h.addWidget(b)
             b = QPushButton(_("Chercher en ligne…"))
             b.setToolTip(_("Archives libres, YouTube Music, YouTube : le morceau trouvé est écouté sur ce poste et son style "
@@ -634,7 +639,7 @@ class DialogueBibliothequeCreations(QDialog):
         bf.setToolTip(_("Le fichier choisi part dans la corbeille de la bibliothèque ; la fiche reste."))
         mf = QMenu(bf)
         for role, ch in sorted(fich.items()):
-            mf.addAction(os.path.basename(ch), lambda r=role: self.retirer_fichier(r))
+            mf.addAction(nom_du_fichier(self.courante, role, ch), lambda r=role: self.retirer_fichier(r))
         bf.setMenu(mf)
         return bf
 
@@ -749,7 +754,7 @@ class DialogueBibliothequeCreations(QDialog):
         e = self.courante
         if e is None or role not in (e.get("fichiers") or {}):
             return None
-        nom = os.path.basename(e["fichiers"][role])
+        nom = nom_du_fichier(e, role, e["fichiers"][role])
         if getattr(self, "_test_oui", None) is None and QMessageBox.question(
                 self, _("Retirer un fichier"), _("Retirer « {f} » de cette fiche ? Il va dans la corbeille de la bibliothèque.",
                                                  f=nom)) != QMessageBox.Yes:
@@ -1246,7 +1251,7 @@ class DialogueBibliothequeCreations(QDialog):
             else ""
 
     def ajouter_fichier(self):
-        from .widgets import ouvrir_fichier, ouvrir_fichiers
+        from .widgets import ouvrir_fichiers
         e = self.courante
         if e is None:
             return
@@ -1256,21 +1261,28 @@ class DialogueBibliothequeCreations(QDialog):
             if chs:
                 self.ajouter_sons(chs)
             return
-        son = e["genre"] in ("voix", "musique", "style_musical")
-        ch = ouvrir_fichier(self, _("Fichier"), SONS if son else IMAGES, "musique" if son else "image", self.params)
-        if ch:
-            n = len(e.get("fichiers") or {}) + 1
-            self.enregistrer({("son" if son else "image") + str(n): ch})
+        if e["genre"] == "style_musical":
+            return self.ajouter_morceaux_style()
+        son = e["genre"] == "musique"
+        chs = ouvrir_fichiers(self, _("Fichiers"), SONS if son else IMAGES, "musique" if son else "image", self.params)
+        if chs:
+            self.ajouter_fichiers(chs, "morceau" if son else "image")
+
+    def ajouter_fichiers(self, chemins, prefixe):
+        """1.4.204 (Philippe, 25/12 22h23 : « reprends dans la bibliothèque toutes ces erreurs ») : le seul chemin d'ajout ; chaque
+        fichier reçoit un nom libre et garde son nom d'origine. Avant, un numéro déduit du nombre de fichiers écrasait le dernier
+        après un retrait, et chaque morceau trouvé en ligne écrasait le précédent."""
+        e = self.courante
+        neufs = roles_libres(e, prefixe, chemins)
+        noms = dict((e.get("donnees") or {}).get("noms_sons") or {}, **{r: os.path.basename(c) for r, c in neufs.items()})
+        self.enregistrer(neufs, {"noms_sons": noms})
+        self.etat.setText(_("✓ {n} fichier(s) ajouté(s) à « {f} ».", n=len(neufs), f=e["nom"]))
+        return neufs
 
     def ajouter_sons(self, chemins):
         """Les sons ajoutés à la fiche voix, chacun sous un nom libre (aucun ne remplace un autre)."""
         e = self.courante
-        pris, neufs, k = set(e.get("fichiers") or {}), {}, 1
-        for ch in chemins:
-            while f"son{k}" in pris:
-                k += 1
-            neufs[f"son{k}"] = ch
-            pris.add(f"son{k}")
+        neufs = roles_libres(e, "son", chemins)
         noms = dict((e.get("donnees") or {}).get("noms_sons") or {}, **{r: os.path.basename(c) for r, c in neufs.items()})
         self.enregistrer(neufs, {"noms_sons": noms, "vraie": True})
         e = self.courante or {}
@@ -1396,7 +1408,8 @@ class DialogueBibliothequeCreations(QDialog):
         out = []
         for role, ch in sorted((e.get("fichiers") or {}).items()):
             if isinstance(ch, str) and ch.lower().endswith(self.SONS_EXT) and os.path.exists(ch):
-                lib = self.NOMS_SONS.get(role.split("_")[0] if role.startswith("extrait") else role) or os.path.basename(ch)
+                lib = ((e.get("donnees") or {}).get("noms_sons") or {}).get(role) or self.NOMS_SONS.get(
+                    role.split("_")[0] if role.startswith("extrait") else role) or os.path.basename(ch)
                 out.append((_(lib) + (f" ({os.path.basename(ch)})" if role.startswith("extrait_") else ""), ch))
         return out
 
@@ -1619,12 +1632,12 @@ class DialogueBibliothequeCreations(QDialog):
             self.etat.setText(_("Cochez d'abord l'accord de la personne (ou c'est vous)."))
             return
         if quoi == "musique":
-            utiliser, lib = lambda ch: self.enregistrer({"morceau": ch}), _("Garder ce morceau")
+            utiliser, lib = lambda ch: self.ajouter_fichiers([ch], "morceau"), _("Garder ce morceau")
             aide_ = _("<b>Un morceau à garder dans votre bibliothèque</b> : cherchez, écoutez, téléchargez, puis « Garder ce "
                       "morceau ». Ne gardez que ce que vous avez le droit d'utiliser (rappel ci-dessous).")
         elif quoi == "style_musical":
-            utiliser, lib = self.style_depuis_morceau, _("Ecouter ce morceau (style)")
-            aide_ = _("<b>Un morceau dont décrire le style</b> : cherchez, écoutez, téléchargez, puis « Ecouter ce morceau ». Un "
+            utiliser, lib = lambda ch: self.style_depuis_morceaux([ch]), _("Ajouter ce morceau au style")
+            aide_ = _("<b>Un morceau dont décrire le style</b> : cherchez, écoutez, téléchargez, puis « Ajouter ce morceau au style ». Un "
                       "morceau protégé sert seulement de modèle de style : il est décrit, jamais copié.")
         else:
             timbre = quoi == "timbre"
@@ -1634,7 +1647,8 @@ class DialogueBibliothequeCreations(QDialog):
                       "Jamais un chanteur ou une personne connue : pour cela, sa manière de chanter est décrite (« à la manière "
                       "de »), le timbre n'est pas gardé.") if timbre else \
                 _("<b>Une manière de chanter</b> : la voix est isolée et décrite sur ce poste ; le timbre n'est pas gardé.")
-        DialogueMusiqueEnLigne(self, self.params, utiliser=utiliser, libelle_utiliser=lib, aide=aide_).exec()
+        DialogueMusiqueEnLigne(self, self.params, utiliser=utiliser, libelle_utiliser=lib, aide=aide_,
+                               rester=quoi in ("timbre", "musique", "style_musical")).exec()
 
     def preparer_modele(self):
         e = self.courante
@@ -1663,8 +1677,7 @@ class DialogueBibliothequeCreations(QDialog):
             return ims[1:2] if un and len(ims) > 1 else ims
 
         def fin(ims):
-            n = len(e.get("fichiers") or {})
-            self.enregistrer({f"image{n + k + 1}": x for k, x in enumerate(ims)})
+            self.ajouter_fichiers(ims, "image")
         self._lancer(travail, _("Images tirées de l'extrait"), fin)
 
     def style_visuel_depuis(self, ch=None):
@@ -1684,9 +1697,11 @@ class DialogueBibliothequeCreations(QDialog):
         params = self.params
 
         def fin(r):
-            if r.get("description"):
+            ancienne = self.desc.texte().strip()
+            if r.get("description") and (not ancienne or getattr(self, "_test_oui", None) or QMessageBox.question(
+                    self, _("Description"), _("Remplacer la description actuelle ?") + "\n\n" + r["description"]) == QMessageBox.Yes):
                 self.desc.mettre(r["description"])
-            self.enregistrer(None, {"style_decrit": r})
+                self.enregistrer(None, {"style_decrit": r})
         self._lancer(lambda t: A.decrire_style_visuel(params, ch, niveau), _("Description du style visuel"), fin)
 
     def entrainer_voix(self):
@@ -1780,6 +1795,67 @@ class DialogueBibliothequeCreations(QDialog):
             self.enregistrer(r.get("fichiers"), r.get("donnees"))
         self._lancer(travail, _("La voix est isolée sur ce poste"), fin)
 
+    @staticmethod
+    def _fichiers_non_ecoutes(e):
+        vus = {m.get("chemin") for m in morceaux_du_style(e)}
+        return [ch for r, ch in sorted((e.get("fichiers") or {}).items()) if r.startswith("son") and ch not in vus]
+
+    def ajouter_morceaux_style(self):
+        from .widgets import ouvrir_fichiers
+        chs = ouvrir_fichiers(self, _("Morceaux du même style"), SONS, "musique", self.params)
+        if len(chs or ()) == 1:
+            self.style_depuis_morceau(chs[0])            # un seul : on peut n'en écouter qu'un passage
+        elif chs:
+            self.style_depuis_morceaux(chs)
+
+    def style_depuis_morceaux(self, chs):
+        """1.4.204 : plusieurs morceaux écoutés en entier, l'un après l'autre ; ceux ajoutés pendant l'écoute passent à la suite."""
+        from . import musique_ia as MI
+        e = self.courante
+        if e is None or not chs:
+            return
+        if self._en_calcul():
+            self._styles_en_attente = getattr(self, "_styles_en_attente", []) + [(e["id"], c) for c in chs]
+            return
+        params, avant, ident = self.params, morceaux_du_style(e), e["id"]
+
+        def travail(t):
+            ms, rates = list(avant), []
+            for k, ch in enumerate(chs):
+                try:
+                    r = MI.analyser(ch, params, lambda f, tx="", k=k: t.avancer(0.85 * (k + f) / len(chs), tx), t.arret_demande)
+                except InterruptedError:
+                    raise
+                except Exception:      # noqa: BLE001 : un fichier illisible n'empêche pas les autres
+                    rates.append(os.path.basename(ch))
+                    continue
+                r["fichier"] = os.path.basename(ch)
+                ms = [m for m in ms if m.get("chemin") != ch] + [MI._morceau_de(r, ch)]
+            if len(rates) == len(chs):
+                raise ValueError(_("✕ Illisible : {l}.", l=", ".join(rates)))
+            return calculer_style(ms, params, t), rates
+
+        def suite():
+            attente, self._styles_en_attente = getattr(self, "_styles_en_attente", []), []
+            restants = [c for i, c in attente if i == (self.courante or {}).get("id")]
+            if restants:
+                self.style_depuis_morceaux(restants)
+
+        def fin(x):
+            r, rates = x
+            if (self.courante or {}).get("id") != ident:     # une autre fiche est ouverte : le résultat va quand même à la bonne
+                B.garder(params, e["genre"], e["nom"], r["inspiration"].get("resume", "") or e.get("description", ""), None, r, ident)
+                return
+            if not self.desc.texte() or len(r["morceaux"]) > 1:
+                self.desc.mettre(r["inspiration"].get("resume", ""))
+            self.enregistrer(None, r)
+            texte = _("✓ Style fait de {n} morceau(x).", n=len(r["morceaux"]))
+            if r["inspiration"].get("ecart"):
+                texte = "⚠ " + r["inspiration"]["ecart"]
+            self.etat.setText(texte + (" " + _("✕ Illisible : {l}.", l=", ".join(rates)) if rates else ""))
+            QTimer.singleShot(300, self, suite)
+        self._lancer(travail, _("Ecoute du morceau sur ce poste"), fin)
+
     def style_depuis_morceau(self, ch=None):
         from . import musique_ia as MI
         from .dialogues_musique_ia import choisir_passage
@@ -1841,6 +1917,25 @@ def resume_modele(e):
     morceaux.append(_("durée {d} s", d=int(float(f.get("duree") or 0))))
     return _("Un modèle garde toute la fiche de la Fabrique musique (le style, mais aussi les paroles, la voix, la durée, "
              "l'inspiration) ; un style musical ne garde que le son. Ce modèle : {l}.", l=" ; ".join(morceaux))
+
+
+def roles_libres(e, prefixe, chemins):
+    """{rôle libre: chemin} pour ajouter des fichiers à une fiche sans jamais en remplacer un : son1, son2… ; le premier morceau d'une
+    musique s'appelle « morceau » (c'est lui qui est posé dans un film)."""
+    pris = set(e.get("_fichiers") or {}) | set(e.get("fichiers") or {})
+    out, k = {}, 1
+    for ch in chemins:
+        role = prefixe if prefixe == "morceau" and "morceau" not in pris else ""
+        while not role:
+            role = f"{prefixe}{k}" if f"{prefixe}{k}" not in pris and not (prefixe == "morceau" and k == 1) else ""
+            k += 1
+        out[role] = ch
+        pris.add(role)
+    return out
+
+
+def nom_du_fichier(e, role, ch):
+    return ((e.get("donnees") or {}).get("noms_sons") or {}).get(role) or os.path.basename(ch)
 
 
 def morceaux_du_style(e):

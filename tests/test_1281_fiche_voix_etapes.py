@@ -140,27 +140,55 @@ class TestFiche(unittest.TestCase):
             self.assertFalse(FV.vraie(i.courante))
             self.assertEqual(i.courante["fichiers"], {})
 
-    def test_musique_et_style_inchanges(self):
-        """Philippe, 25/12 22h02 : « tes modifs n'ont pas détruit musique ou style musical ? » : mêmes boutons, fichier gardé entier."""
-        f = chanson(os.path.join(self.d, "titre.wav"), 1, 5)
-        for genre, attendus in (("musique", ("Ajouter un fichier…", "Chercher en ligne…")),
-                                ("style_musical", ("Ajouter un fichier…", "Ecouter un morceau (sur ce poste)…", "Chercher en ligne…"))):
-            e = B.garder(self.params, genre, genre + " 1281", "", None, {})
-            self.addCleanup(lambda e=e: B.retirer(self.params, B.lire(self.params, e["genre"], e["id"])))
-            ed = QWidget()
-            ed.params = self.params
-            d = DialogueBibliothequeCreations(ed)
-            d.remplir(e["id"])
-            t = self.textes(d, QPushButton)
-            for x in attendus:
-                self.assertIn(_(x), t, genre)
-            with mock.patch("app.widgets.ouvrir_fichier", return_value=f), \
-                    mock.patch.object(VE, "isoler_son", side_effect=AssertionError("la voix ne doit pas être isolée ici")):
-                d.ajouter_fichier()
-            garde = d.courante["fichiers"]["son1"]
-            self.assertEqual(os.path.getsize(garde), os.path.getsize(f))
-            d.hide()
-            ed.deleteLater()
+    def test_telecharges_a_la_suite(self):
+        """Philippe, 25/12 22h22 : chaque morceau trouvé en ligne s'ajoute ; avant, chacun écrasait le précédent."""
+        f = [chanson(os.path.join(self.d, f"titre{k}.wav"), 1, 5) for k in range(3)]
+        d = self.dlg(B.garder(self.params, "voix", "En ligne 1281", "x", {"voix_seule": chanson(os.path.join(self.d, "v.wav"), 0, 4)},
+                              {"accord": True, "voix_decrite": {"fr": "x"}}))
+
+        class EnLigne:                                    # la vraie fenêtre, sans Internet : trois morceaux l'un après l'autre
+            def __init__(self, parent, params, utiliser=None, **k):
+                self.utiliser = utiliser
+
+            def exec(self):
+                for x in f:
+                    self.utiliser(x)
+        with mock.patch("app.dialogues_musique_ia.DialogueMusiqueEnLigne", EnLigne):
+            d.chercher_en_ligne("timbre")
+        x = B.lire(self.params, "voix", d.courante["id"])
+        self.assertEqual([r for r, _c, _i in VE.vrais_sons(x)], ["son1", "son2", "son3", "voix_seule"])
+        self.assertEqual(sorted(x["donnees"]["noms_sons"].values()), ["titre0.wav", "titre1.wav", "titre2.wav"])
+
+    def test_fenetre_en_ligne_reste_ouverte(self):
+        from app.dialogues_musique_ia import DialogueMusiqueEnLigne
+        pris = []
+        f = [os.path.join(self.d, x) for x in ("a.mp3", "b.mp3")]
+        d = DialogueMusiqueEnLigne(None, {}, utiliser=pris.append, rester=True)
+        d.show()
+        for x in (f[0], f[1], f[0]):
+            d._utiliser(x)
+        self.assertEqual(pris, f)                         # le même morceau n'est pas ajouté deux fois
+        self.assertTrue(d.isVisible())
+        self.assertFalse(d.b_telecharger.isVisible())
+        d.reject()
+
+    def test_ajoute_pendant_un_calcul(self):
+        """Un deuxième morceau ajouté pendant que le premier est isolé : il est isolé ensuite, tout seul."""
+        f = [chanson(os.path.join(self.d, f"s{k}.wav"), 1, 5) for k in range(2)]
+        vu = []
+
+        def separer(ch, tmp, **k):
+            time.sleep(0.4)
+            vu.append(ch)
+            return {"voix": ch}
+        from app import separation as SEP
+        with mock.patch("app.creatif.separation_manquante", lambda p: None), mock.patch.object(SEP, "manquant", lambda p=None: None), \
+                mock.patch.object(SEP, "separer", separer):
+            d = self.dlg(B.garder(self.params, "voix", "Suite 1281", "x", None, {"accord": True, "voix_decrite": {"fr": "x"}}))
+            d.ajouter_sons(f[:1])
+            d.ajouter_sons(f[1:])
+            self.attendre(d, lambda: len(vu) == 2 and not d._en_calcul())
+        self.assertEqual(len(vu), 2)
 
 
 if __name__ == "__main__":

@@ -4,7 +4,15 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.203 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.204 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.204 (plusieurs morceaux trouves en ligne pour une voix)
+- Une voix, « Chercher en ligne... » : chaque morceau s'ajoute aux sons de la personne, sans ecraser le precedent, et la fenetre reste ouverte pour en ajouter d'autres.
+- Les voix des morceaux ajoutes a la suite sont isolees l'une apres l'autre.
+- Musique : chaque morceau trouve en ligne s'ajoute (musique entiere, voix comprise), sans ecraser le precedent.
+- Style musical : plusieurs morceaux d'un coup, ou trouves en ligne a la suite ; tous comptent dans le style. Les fichiers ajoutes avant sans etre ecoutes se comptent d'un clic.
+- Toutes les fiches (personnes, objets, lieux, tenues, logos...) : retirer un fichier puis en ajouter un autre n'ecrase plus le dernier ; plusieurs fichiers a la fois ; le nom d'origine des fichiers est garde.
+- Style visuel : PhilCut demande avant de remplacer la description.
 
 ### 1.4.203 (la fiche d'une voix en trois etapes)
 - Ma bibliotheque, une voix : 1. ses sons (chacun s'ecoute tel quel ou voix seule, se recoupe, se retire), 2. apprendre sa voix, 3. ecouter le resultat (une phrase ecrite, ou un morceau chante).

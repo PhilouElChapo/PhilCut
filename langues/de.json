@@ -13947,5 +13947,16 @@
  "Un ou plusieurs morceaux de cet ordinateur ; rien n'est envoyé": "Ein oder mehrere Lieder von diesem Computer; nichts wird gesendet",
  "✓ Manière de chanter décrite d'après {n} morceau(x).": "✓ Art zu singen nach {n} Lied(ern) beschrieben.",
  "✓ Voix isolée pour {n} son(s) : « ▶ voix seule » la fait entendre.": "✓ Stimme für {n} Ton/Töne getrennt: „▶ nur Stimme“ spielt sie ab.",
- "✕ Illisible : {l}.": "✕ Nicht lesbar: {l}."
+ "✕ Illisible : {l}.": "✕ Nicht lesbar: {l}.",
+ "« {n} » est déjà ajouté.": "„{n}“ ist bereits hinzugefügt.",
+ "✓ « {n} » ajouté ({k} depuis l'ouverture). Choisissez-en un autre, ou « Fermer ».": "✓ „{n}“ hinzugefügt ({k} seit dem Öffnen). Wählen Sie ein weiteres oder „Schließen“.",
+ "<b>Un morceau dont décrire le style</b> : cherchez, écoutez, téléchargez, puis « Ajouter ce morceau au style ». Un morceau protégé sert seulement de modèle de style : il est décrit, jamais copié.": "<b>Ein Lied, dessen Stil beschrieben werden soll</b>: suchen, anhören, dann „Dieses Lied zum Stil hinzufügen“. Ein geschütztes Lied dient nur als Stilvorbild: Es wird beschrieben, nie kopiert.",
+ "Ajouter ce morceau au style": "Dieses Lied zum Stil hinzufügen",
+ "Ajouter des fichiers…": "Dateien hinzufügen…",
+ "Ajouter des morceaux (sur ce poste)…": "Lieder hinzufügen (auf diesem Computer)…",
+ "Compter {n} fichier(s) jamais écouté(s)": "{n} nie angehörte Datei(en) einbeziehen",
+ "Morceaux du même style": "Lieder im selben Stil",
+ "Remplacer la description actuelle ?": "Die aktuelle Beschreibung ersetzen?",
+ "✓ Style fait de {n} morceau(x).": "✓ Stil aus {n} Lied(ern).",
+ "✓ {n} fichier(s) ajouté(s) à « {f} ».": "✓ {n} Datei(en) zu „{f}“ hinzugefügt."
 }

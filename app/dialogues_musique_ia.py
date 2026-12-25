@@ -1682,11 +1682,12 @@ PAR_PAGE, MAX_RESULTATS = 30, 300
 class DialogueMusiqueEnLigne(QDialog):
     """Chercher, écouter, télécharger un son (YouTube Music, YouTube, archives libres), avec ce qui est permis expliqué."""
 
-    def __init__(self, parent, params, poser=None, utiliser=None, libelle_utiliser=None, aide=None):
+    def __init__(self, parent, params, poser=None, utiliser=None, libelle_utiliser=None, aide=None, rester=False):
         super().__init__(parent)
         from . import musique_en_ligne as ML, musiques
         self.params, self.poser, self.ML = params, poser, ML
         self.utiliser = utiliser             # 0.9.44 : choisi depuis la Fabrique musique (s'inspirer, voix de référence)
+        self.rester, self.ajoutes = rester, []     # 1.4.204 : la fenêtre reste ouverte, on ajoute plusieurs morceaux à la suite
         self.resultats, self._taches, self.lecteur, self.dernier = [], [], None, None
         self.telecharges, self.nombre, self._recherche = {}, PAR_PAGE, None          # 0.9.63
         self.setWindowTitle(_("Musique en ligne"))
@@ -1778,6 +1779,7 @@ class DialogueMusiqueEnLigne(QDialog):
         hb.addWidget(self.b_ecouter)
         self.b_telecharger = QPushButton(_("Télécharger"))
         self.b_telecharger.clicked.connect(lambda: self.telecharger())
+        self.b_telecharger.setVisible(not rester)        # télécharger sans ajouter : le morceau n'arrivait pas dans la fiche
         hb.addWidget(self.b_telecharger)
         self.b_poser = QPushButton(_("Poser dans le film"))
         self.b_poser.clicked.connect(lambda: self._puis(self.poser))
@@ -2071,6 +2073,8 @@ class DialogueMusiqueEnLigne(QDialog):
             self.b_utiliser.setEnabled(True)
             if apres:
                 apres(r)
+            if self.rester:
+                return
             self.info.setText(_("✓ Téléchargé : {f}", f=r) + ("\n" + _("Déclaré libre : la Fabrique musique pourra le réorchestrer.") if libre else
                                                               "\n" + _("Non déclaré libre : la Fabrique musique pourra seulement s'en inspirer.")))
         self._lancer(lambda t: ML.telecharger(x, dossier, libre, t.avancer, lambda: t.arret), _("Téléchargement"),
@@ -2091,6 +2095,15 @@ class DialogueMusiqueEnLigne(QDialog):
 
     def _utiliser(self, ch=None):
         ch = ch or self.dernier
+        if ch and self.utiliser and self.rester:
+            nom = os.path.basename(ch)
+            if ch in self.ajoutes:
+                self.info.setText(_("« {n} » est déjà ajouté.", n=nom))
+                return
+            self.utiliser(ch)
+            self.ajoutes.append(ch)
+            self.info.setText(_("✓ « {n} » ajouté ({k} depuis l'ouverture). Choisissez-en un autre, ou « Fermer ».", n=nom, k=len(self.ajoutes)))
+            return
         if ch and self.utiliser:
             self.accept()
             self.utiliser(ch)

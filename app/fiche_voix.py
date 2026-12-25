@@ -250,8 +250,10 @@ def _plus(dlg, e, v):
 # ------------------------------------------------------------------------------------------------ gestes
 def isoler_les_sons(dlg, roles):
     """La voix de chaque son ajouté, isolée à la suite sur ce poste ; la fiche sans description est décrite dans la foulée."""
-    if dlg._en_calcul():
-        return                                    # un calcul tourne déjà : l'isolement se fera à l'écoute ou à l'apprentissage
+    if dlg._en_calcul():                          # un son ajouté pendant qu'un autre est isolé : il passe juste après
+        ident, avant = getattr(dlg, "_a_isoler", None) or (dlg.courante["id"], [])
+        dlg._a_isoler = (dlg.courante["id"], (avant if ident == dlg.courante["id"] else []) + list(roles))
+        return
     from . import musique_ia as MI
     e, params = dlg.courante, dlg.params
     sons = [(r, ch) for r, ch, isolee in VE.vrais_sons(e) if r in roles and not isolee]
@@ -272,8 +274,15 @@ def isoler_les_sons(dlg, roles):
         r = MI.decrire_voix(faits[0], None, t.arret_demande) if faits and a_decrire else {}
         return len(faits), rates, {k: r[k] for k in ("en", "fr") if k in r}
 
+    def suite():
+        ident, restants = getattr(dlg, "_a_isoler", None) or ("", [])
+        dlg._a_isoler = None
+        if restants and (dlg.courante or {}).get("id") == ident:
+            isoler_les_sons(dlg, restants)
+
     def fin(r):
         n, rates, decrite = r
+        QTimer.singleShot(300, dlg, suite)
         if (dlg.courante or {}).get("id") != e["id"]:
             if decrite:                            # une autre fiche est ouverte : la description va quand même à la bonne
                 B.garder(params, "voix", e["nom"], e.get("description") or decrite.get("fr", ""), None, {"voix_decrite": decrite}, e["id"])
