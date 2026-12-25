@@ -21,6 +21,7 @@ class DialogueChanter(QDialog):
         self.params = params or {}
         self.morceau, self.reference = morceau, reference
         self.utiliser = utiliser
+        self.creee = ""                                  # nom d'une voix inventée par PhilCut : elle n'est à personne, aucun accord à donner
         self.taches, self.tache, self.resultat, self.lecteur = [], None, None, None
         self.setWindowTitle(_("Chanter avec ma voix"))
         self.setMinimumWidth(560)
@@ -36,14 +37,23 @@ class DialogueChanter(QDialog):
         self.l_morceau = QLabel()
         self.l_morceau.setWordWrap(True)
         g.addWidget(self.l_morceau, 0, 1)
+        hm = QHBoxLayout()
+        # 1.4.200 (Philippe, 25/12 : « je ne peux pas écouter ça ») : le morceau et la voix s'écoutent avant de lancer
+        self.b_ec_morceau = QPushButton(_("▶ Écouter"))
+        self.b_ec_morceau.clicked.connect(lambda: self.ecouter(self.morceau))
+        hm.addWidget(self.b_ec_morceau)
         b = QPushButton(_("Choisir…"))
         b.clicked.connect(lambda: self.choisir_morceau())
-        g.addWidget(b, 0, 2)
+        hm.addWidget(b)
+        g.addLayout(hm, 0, 2)
         g.addWidget(QLabel(_("Votre voix")), 1, 0)
         self.l_ref = QLabel()
         self.l_ref.setWordWrap(True)
         g.addWidget(self.l_ref, 1, 1)
         hb = QHBoxLayout()
+        self.b_ec_voix = QPushButton(_("▶ Écouter"))
+        self.b_ec_voix.clicked.connect(lambda: self.ecouter(self.reference))
+        hb.addWidget(self.b_ec_voix)
         b = QPushButton(_("Choisir…"))
         b.clicked.connect(self.choisir_reference)
         hb.addWidget(b)
@@ -202,33 +212,78 @@ class DialogueChanter(QDialog):
         if not ch:                                       # accord non coché : l'enregistrement est pris, la case reste à cocher
             fi = e.get("fichiers") or {}
             ch = fi.get("voix_seule") or next((v for k, v in sorted(fi.items()) if k == "parole" or k.startswith("parole_")), None)
+        if not ch and not (e.get("donnees") or {}).get("reel"):
+            self.proposer_extrait(e)
+            return None
         if not ch or not os.path.exists(ch):
             self.etat.setText(_("« {n} » n'a pas d'enregistrement de voix gardé (seulement une description).", n=e.get("nom", "")))
             return None
-        self.reference = ch
+        if VF.creee(e, ch):
+            return self.poser_creee(e["nom"], ch)
+        self.reference, self.creee = ch, ""
         accord = bool((e.get("donnees") or {}).get("accord") or e.get("accord"))
         self.accord.setChecked(accord)
         self.isoler.setChecked(not seule and self.isoler.isEnabled())      # une voix gardée est déjà seule, un fichier ajouté non
         self._maj()
         return ch
 
+    def poser_creee(self, nom, chemin):
+        """1.4.200 (Philippe, 25/12 : « gardez ma voix, or je ne peux pas écouter ça ») : une voix inventée (Archangel) sert de timbre."""
+        self.reference, self.creee = chemin, nom
+        self.isoler.setChecked(self.isoler.isEnabled())      # son extrait a un piano derrière
+        self._vider_actions()
+        self._maj()
+        return chemin
+
+    def proposer_extrait(self, e, variante=None):
+        """Cette voix n'a encore jamais chanté : PhilCut la fait chanter une fois, sur ce poste ; vous l'écoutez, elle est gardée."""
+        from . import voix_familles as VF
+        nom = VF.nom_affiche(e) + (" › " + variante["nom"] if variante else "")
+        self._vider_actions()
+        self.etat.setText(_("« {n} » est décrite, mais n'a encore jamais chanté.", n=nom))
+        self._action(_("Faire chanter « {n} » 15 s (gratuit, sur ce poste)", n=nom), lambda: self.creer_extrait(e, variante))
+
+    def creer_extrait(self, e, variante=None):
+        from . import voix_familles as VF
+        params, c = self.params, VF.choix(e, variante)
+        sortie = os.path.join(VF.dossier_extraits(), f"pre_{os.getpid()}_{int(time.time())}.wav")
+
+        def fin(r, err):
+            self.barre.hide()
+            self.b_arreter.hide()
+            if err or not r:
+                self.etat.setText(_("✕ {e}", e=texte_erreur(err)[:400]) if err else _("Calcul arrêté."))
+                self._maj()
+                return
+            e2 = VF.garder_extrait(params, e, r, variante) or e
+            self.poser_creee(c["nom"], VF.extrait_de(e2, next((v for v in VF.variantes(e2) if variante and v["id"] == variante["id"]), None)) or r)
+            self.etat.setText(_("✓ Voici « {n} » : si elle vous plaît, faites un essai sur 20 s.", n=c["nom"]))
+            self.ecouter(self.reference)
+        self._demarrer(Tache(lambda t: VF.preecoute(c["voix_decrite"]["en"], "", sortie, params, "en", "local", c.get("reference"), 15,
+                                                    lambda f, x="": t.avancer(f, x), lambda: t.arret), _("Pré-écoute d'une voix")), fin)
+
     def choisir_reference(self):
         from .widgets import ouvrir_fichier
         ch = ouvrir_fichier(self, _("Enregistrement de votre voix"), _("Sons") + SONS, "musique", self.params)
         if ch:
-            self.reference = ch
+            self.reference, self.creee = ch, ""
             self.accord.setChecked(False)          # l'accord se redonne pour chaque nouvelle voix
             self._maj()
 
     def _maj(self):
         self.l_morceau.setText(os.path.basename(self.morceau) if self.morceau else _("(aucun)"))
-        self.l_ref.setText(os.path.basename(self.reference) if self.reference else _("(aucune)"))
+        self.l_ref.setText(_("{n} (voix créée par PhilCut)", n=self.creee) if self.creee else
+                           os.path.basename(self.reference) if self.reference else _("(aucune)"))
+        self.accord.setVisible(not self.creee)
+        self.b_ec_morceau.setEnabled(bool(self.morceau))
+        self.b_ec_voix.setEnabled(bool(self.reference))
+        permis = bool(self.creee) or self.accord.isChecked()
         m = LL.manque("voixchant")
         if not m and not self.morceau:
             m = _("Choisissez le morceau.")
         elif not m and not self.reference:
             m = _("Choisissez un enregistrement de votre voix.")
-        elif not m and not self.accord.isChecked():
+        elif not m and not permis:
             m = _("Cochez la case d'accord : seulement votre voix, ou celle d'une personne d'accord.")
         if not m:
             m = LL.lent()
@@ -237,7 +292,7 @@ class DialogueChanter(QDialog):
         import sys
         self.b_installer.setVisible(bool(LL.manque("voixchant")) and sys.platform == "win32")
         libre = not (self.tache is not None and self.tache.isRunning())
-        ok = libre and not LL.manque("voixchant") and bool(self.morceau and self.reference and self.accord.isChecked())
+        ok = libre and not LL.manque("voixchant") and bool(self.morceau and self.reference and permis)
         self.b_essai.setEnabled(ok)
         self.b_tout.setEnabled(ok)
 
@@ -274,11 +329,14 @@ class DialogueChanter(QDialog):
                 src = os.path.join(tempfile.mkdtemp(prefix="philcut-essai-chant-"), "essai.wav")
                 moteur.lancer(["-y", "-v", "error", "-ss", str(depart), "-i", morceau, "-t", "20", "-ac", "2", "-ar", "44100", src])
             return LL.chanter_avec_ma_voix(src, ref, sortie, cfg, demi, garder, params, t.avancer, lambda: t.arret, pas=pas, modele=modele)
-        self.tache = Tache(faire, _("Chanter avec ma voix"))
+        self._demarrer(Tache(faire, _("Chanter avec ma voix")), lambda r, e: self._fini(r, e, essai))
+
+    def _demarrer(self, tache, fin):
+        self.tache = tache
         self.taches.append(self.tache)
         self.tache.lier(self)
         self.tache.progression.connect(self._avance)
-        self.tache.fini.connect(lambda r, e: self._fini(r, e, essai))
+        self.tache.fini.connect(fin)
         self._t0 = time.monotonic()
         self.barre.setValue(0)
         self.barre.show()
@@ -312,7 +370,7 @@ class DialogueChanter(QDialog):
         self.resultat = r
         self.etat.setText(_("Essai prêt : écoutez-le, changez les réglages si besoin, puis « Fabriquer tout le morceau ».")
                           if essai else _("Morceau prêt avec votre voix. Ecoutez-le, puis choisissez :"))
-        self._action("▶ " + _("Écouter"), self.ecouter)
+        self._action("▶ " + _("Écouter"), lambda: self.ecouter())
         if not essai:
             if self.utiliser:
                 self._action(self.libelle_utiliser, self._utiliser)
@@ -331,18 +389,23 @@ class DialogueChanter(QDialog):
         self.actions.addWidget(b)
         return b
 
-    def ecouter(self):
-        from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
-        if not self.resultat:
+    def ecouter(self, chemin=None):
+        """Le résultat, ou le morceau, ou la voix ; un second clic met en pause."""
+        chemin = chemin or self.resultat
+        if not chemin or not os.path.exists(chemin):
             return
+        if hasattr(self, "_test_ecoute"):
+            self._test_ecoute(chemin)
+            return
+        from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
         if self.lecteur is None:
             self.lecteur, self._sortie = QMediaPlayer(self), QAudioOutput(self)
             self.lecteur.setAudioOutput(self._sortie)
-        if self.lecteur.playbackState() == QMediaPlayer.PlayingState and self.lecteur.source() == QUrl.fromLocalFile(self.resultat):
+        if self.lecteur.playbackState() == QMediaPlayer.PlayingState and self.lecteur.source() == QUrl.fromLocalFile(chemin):
             self.lecteur.pause()
             return
-        if self.lecteur.source() != QUrl.fromLocalFile(self.resultat):
-            self.lecteur.setSource(QUrl.fromLocalFile(self.resultat))
+        if self.lecteur.source() != QUrl.fromLocalFile(chemin):
+            self.lecteur.setSource(QUrl.fromLocalFile(chemin))
         self.lecteur.play()
 
     def _utiliser(self):

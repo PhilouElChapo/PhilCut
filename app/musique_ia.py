@@ -228,7 +228,8 @@ def consigne(fiche, params=None, traduire=None):
         else:
             parties.append("without " + (traduire(sans) if traduire else sans))
     if not f.get("instrumental"):
-        vd = (f.get("voix_decrite") or {}).get("en")
+        from . import voix_familles as VF
+        vd = VF.completer(params, f["voix_decrite"], f.get("voix_choisie")).get("en") if (f.get("voix_decrite") or {}).get("en") else ""
         v = vd or voix_disponibles().get(f.get("voix") or "auto", ("", ""))[1]      # la voix décrite d'un morceau passe avant
         if v:
             parties.append(v)
@@ -237,11 +238,18 @@ def consigne(fiche, params=None, traduire=None):
     cap = _propre(", ".join(p for p in parties if p))
     if f.get("voix_force") and not f.get("instrumental"):     # 1.4.143 : homme, femme ou duo choisi par l'utilisateur
         cap = forcer_voix(cap, f["voix_force"])
+    elif not f.get("instrumental") and (f.get("voix_decrite") or {}).get("en") and not re.search(_DUO, vd.lower()):
+        g = VF.genre_du_texte(vd)                             # 1.4.200 : dit d'abord et à la fin, la description du morceau est longue
+        if g:
+            cap = _propre(("female" if g == "femme" else "male") + " lead vocals, " + forcer_voix(cap, g))
     insp = f.get("inspiration") or {}
     m = re.search(r"(\d{2,3})(?:\s*-\s*(\d{2,3}))?\s*bpm", tr["ajout"] or "")
     ref = (int(m.group(1)) + int(m.group(2) or m.group(1))) // 2 if m else 0          # le tempo de la référence, s'il est connu
     bpm = int(f.get("tempo") or insp.get("bpm") or ref or st[4] or 0)
     key = f.get("tonalite") or insp.get("tonalite") or (st[5] if garde else "") or ""
+    autre = "minor" if "major" in key else "major" if "minor" in key else ""       # « minor key » du morceau contre une tonalité majeure
+    if autre:
+        cap = _propre(re.sub(r"\b" + autre + r" key,?\s*", "", cap, flags=re.I))
     mesure = f.get("mesure") or insp.get("mesure") or st[6] or "4/4"
     return {"caption": cap, "bpm": bpm, "keyscale": key.replace("♭", "b"),
             "timesignature": mesure.split("/")[0], "mesure": mesure, "styles": tr["styles"], "inconnus": tr["inconnus"]}
@@ -258,7 +266,7 @@ _AVANT_EN = r"(?:(?:driven|led|sung|performed|carried|delivered|fronted|dominate
 def sans_voix(caption):
     """La description d'un morceau sans ce qui parle de ses chanteurs (le reste, instruments et ambiance, est gardé)."""
     c = re.sub(r"\b" + _AVANT_EN + r"(?:(?:all-)?(?:fe)?male\s+)?" + _CHANT_EN + r"\b[^.,;]*", "", caption or "", flags=re.I)
-    c = re.sub(r"\b(?:and|with|by|the|a|an|of)\s*(?=[.,;]|$)", "", c, flags=re.I)
+    c = re.sub(r"(?:\b(?:and|with|by|the|a|an|of)\b\s*)+(?=[.,;]|$)", "", c, flags=re.I)
     c = re.sub(r"\s+([.,;])", r"\1", c)
     return _propre(re.sub(r"(?:[.,;]\s*){2,}", ", ", c))
 
@@ -880,7 +888,43 @@ def creer(fiche, sortie, params=None, progression=None, arret=lambda: False, tra
                           f.get("langue") or "fr", c["bpm"], c["keyscale"], progression, arret), c
     r = C.musique(c["caption"], sortie, float(f["duree"]), params, bool(f["instrumental"]), f.get("paroles") or "", langue=f.get("langue") or "fr",
                   bpm=c["bpm"], progression=progression, arret=arret, voix="", options=options)
+    c["genre_voulu"], c["genre_entendu"] = genre_voulu(f, params), ""
+    if c["genre_voulu"]:
+        if progression:
+            progression(0.99, _("PhilCut écoute si la voix est la bonne…"))
+        c["genre_entendu"] = genre_entendu(r, params, arret)
     return r, c
+
+
+def genre_voulu(f, params=None):
+    """"femme" ou "homme" si la fiche le dit, sinon ""."""
+    from . import voix_familles as VF
+    if (f or {}).get("instrumental"):
+        return ""
+    if f.get("voix_force"):
+        return f["voix_force"] if f["voix_force"] in ("femme", "homme") else ""
+    if not (f.get("voix_decrite") or {}).get("en"):
+        return ""
+    return VF.genre_du_texte(VF.completer(params, f["voix_decrite"], f.get("voix_choisie")).get("en"))
+
+
+def genre_entendu(chemin, params=None, arret=lambda: False):
+    """1.4.200 : le chant du morceau créé, isolé sur ce poste, semble d'un homme ou d'une femme (sa hauteur) ; "" si ce n'est pas net."""
+    import shutil
+    import tempfile
+    from . import labo_local as LL, separation as S
+    if S.manquant(params):
+        return ""
+    d = tempfile.mkdtemp(prefix="philcut-ecoute-")
+    try:
+        f0 = LL.hauteur_mediane(S.separer(chemin, d, 0.0, 60.0, params, None, arret)["voix"], 60)
+        return "homme" if 0 < f0 < 175 else "femme" if f0 > 215 else ""
+    except InterruptedError:
+        raise
+    except Exception:      # noqa: BLE001 : ce contrôle n'empêche jamais d'avoir son morceau
+        return ""
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
 
 
 def recette(fiche, c):

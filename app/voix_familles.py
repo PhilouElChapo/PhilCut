@@ -159,8 +159,96 @@ def reglages_depuis_mesures(m):
     return r
 
 
-def decrire(reglages):
-    """7 réglages → (description anglaise pour le moteur, résumé dans la langue de PhilCut)."""
+# 1.4.200 (Philippe, 25/12 : « Archangel… la VOIX EST MASCULINE ») : « Archangel » disait bien « voix de femme », mais ses variantes, refaites
+# d'après les seuls curseurs, ne le disaient plus : le moteur choisissait un homme
+_HAUTEURS = {"femme": ("deep low female vocals, contralto range", "low female vocals, alto range", "female vocals, mezzo range",
+                       "high female vocals, soprano range", "very high female vocals, soprano range"),
+             "homme": ("deep low male vocals, bass range", "male vocals, baritone range", "male vocals, high baritone range",
+                       "high male vocals, tenor range", "very high male vocals, falsetto")}
+_SANS_GENRE = ("low-mid baritone range vocals", "high vocals, alto to tenor range", "very high soprano vocals")      # les curseurs, pas la personne
+
+
+def genre_du_texte(texte):
+    """"femme", "homme", ou "" (rien de dit, ou les deux)."""
+    from .musique_ia import genres_voix
+    t = texte or ""
+    for x in _SANS_GENRE:
+        t = t.replace(x, "")
+    g = genres_voix(t)
+    return g.pop() if len(g) == 1 else ""
+
+
+def genre_de(e, variante=None):
+    """Homme ou femme, pour une voix gardée et toutes ses variantes : ce que vous avez dit, sinon son nom, sa description, ses mesures."""
+    d = e.get("donnees") or {}
+    if d.get("genre_voix") in ("femme", "homme"):
+        return d["genre_voix"]
+    vd = d.get("voix_decrite") or {}
+    for t in (e.get("nom"), (variante or {}).get("nom"), vd.get("en"), vd.get("fr"), e.get("description")):
+        g = genre_du_texte(t)
+        if g:
+            return g
+    f0 = float(((vd.get("mesures") or d.get("mesures") or {}).get("f0")) or 0)
+    return "femme" if f0 >= 210 else "homme" if 0 < f0 < 165 else ""
+
+
+def avec_genre(vd, genre, reglages=None):
+    """La description {en, fr}, qui dit toujours si c'est un homme ou une femme."""
+    vd = dict(vd or {})
+    if not genre or genre_du_texte(vd.get("en")) == genre:
+        return vd
+    if reglages and vd.get("en") == decrire(reglages)[0]:
+        vd["en"], vd["fr"] = decrire(reglages, genre)
+        return vd
+    vd["en"] = ("female" if genre == "femme" else "male") + " vocals, " + (vd.get("en") or "")
+    vd["fr"] = (_("voix de femme") if genre == "femme" else _("voix d'homme")) + ", " + (vd.get("fr") or "")
+    return vd
+
+
+def entree_de(params, choisie=None, nom=""):
+    """(entrée, variante) de la bibliothèque pour une voix posée dans une fiche, même gardée avant : par son identifiant, sinon par son nom."""
+    try:
+        voix = mes_voix(params)
+    except Exception:      # noqa: BLE001 : bibliothèque illisible
+        return None, None
+    c = choisie or {}
+    e = next((x for x in voix if c.get("entree") and x["id"] == c["entree"]), None)
+    base, _s, v = (nom or c.get("nom") or "").partition(" › ")
+    if e is None:
+        e = next((x for x in voix if base and _net(base) in (_net(x["nom"]), _net(nom_affiche(x)))), None)
+    if e is None:
+        return None, None
+    return e, next((x for x in variantes(e) if x.get("id") == c.get("variante") or (v and _net(x.get("nom")) == _net(v))), None)
+
+
+def completer(params, vd, choisie=None):
+    """La voix décrite d'une fiche, avec son genre retrouvé dans la bibliothèque (une fiche d'hier est donc réparée)."""
+    vd = dict(vd or {})
+    if vd.get("genre") in ("femme", "homme"):
+        return avec_genre(vd, vd["genre"])
+    if genre_du_texte(vd.get("en")):
+        return vd
+    e, va = entree_de(params, choisie, vd.get("fichier") or "")
+    return avec_genre(vd, genre_de(e, va) if e else genre_du_texte(vd.get("fr")) or genre_du_texte(vd.get("fichier")),
+                      ((va or {}).get("reglages") or reglages_de(e)) if e else None)
+
+
+def creee(e, chemin):
+    """Ce fichier est-il un extrait fabriqué par PhilCut d'après une description (la voix de personne) ?"""
+    return bool(chemin) and not (e.get("donnees") or {}).get("reel") and chemin in [extrait_de(e)] + [extrait_de(e, v) for v in variantes(e)]
+
+
+def timbre_cree(params, choisie=None, nom=""):
+    """L'extrait chanté fabriqué par PhilCut pour cette voix inventée (celui de « ▶ Pré-écouter »), ou "" : il peut redonner le même timbre à
+    un morceau. Jamais le passage du morceau d'où elle a été décrite : ce serait la voix d'un autre."""
+    e, va = entree_de(params, choisie, nom)
+    if e is None or (e.get("donnees") or {}).get("reel"):
+        return ""
+    return next((c for c in (extrait_de(e, va) if va else "", extrait_de(e)) if c and os.path.exists(c)), "")
+
+
+def decrire(reglages, genre=""):
+    """7 réglages → (description anglaise pour le moteur, résumé dans la langue de PhilCut) ; genre : "femme", "homme" ou ""."""
     g = dict(NEUTRES, **(reglages or {}))
     en, fr = [], []
     h = g["hauteur"]
@@ -174,6 +262,9 @@ def decrire(reglages):
         en.append("high vocals, alto to tenor range"); fr.append(_("voix haute"))
     else:
         en.append("very high soprano vocals"); fr.append(_("voix très aiguë"))
+    if genre in _HAUTEURS:
+        en[0] = _HAUTEURS[genre][min(4, int(h // 20))]
+        fr.insert(0, _("voix de femme") if genre == "femme" else _("voix d'homme"))
     if g["etendue"] >= 65:
         en.append("wide range with big leaps"); fr.append(_("grande étendue"))
     elif g["etendue"] <= 25:
@@ -211,10 +302,10 @@ def appliquer(base, ecarts):
     return r
 
 
-def variante_type(cle, base):
+def variante_type(cle, base, genre=""):
     nom, ecarts, mots = TYPES[cle]
     reg = appliquer(base, ecarts)
-    en, fr = decrire(reg)
+    en, fr = decrire(reg, genre)
     return {"id": cle, "nom": nom, "mots": list(mots), "reglages": reg, "voix_decrite": {"en": en, "fr": fr}}
 
 
@@ -269,7 +360,7 @@ def ajouter_variante(params, e, nom, reglages, mots=None, extrait=None, ident=No
         raise ValueError(_("Donnez un nom à la variante."))
     vs = [v for v in (e.get("donnees") or {}).get("variantes") or [] if v.get("id") != ident]
     ident = ident or uuid.uuid4().hex[:8]
-    en, fr = decrire(reglages)
+    en, fr = decrire(reglages, genre_de(e))
     v = {"id": ident, "nom": nom, "mots": [m for m in dict.fromkeys([_net(nom)] + [_net(x) for x in (mots or [])]) if m],
          "reglages": dict(NEUTRES, **(reglages or {})), "voix_decrite": {"en": en, "fr": fr}, "cree": time.strftime("%Y-%m-%d %H:%M")}
     fichiers = {}
@@ -339,8 +430,12 @@ def voix_chantees(params):
         if not ch:
             sons = [(c, i) for r, c, i in VE.extraits(e) if not r.startswith("extrait")]        # « extrait » : une pré-écoute faite par le moteur
             ch, seule = sons[0] if sons else ("", True)
-        if not ch:
-            out.append((e, "", True, _("décrite seulement, sans enregistrement")))
+        cree = "" if ch or d.get("reel") else next((c for c in [extrait_de(e)] + [extrait_de(e, v) for v in variantes(e)]
+                                                    if c and os.path.exists(c)), "")
+        if cree:                                       # 1.4.200 : une voix inventée : son extrait, fait par PhilCut, n'est la voix de personne
+            out.append((e, cree, False, ""))
+        elif not ch:
+            out.append((e, "", True, _("décrite seulement : faites-la chanter une fois (Mes voix… › ▶ Pré-écouter)")))
         elif not (d.get("accord") or e.get("accord")):
             out.append((e, "", True, _("accord de la personne non coché")))
         else:
@@ -452,6 +547,7 @@ def choix(e, variante=None):
     d = e.get("donnees") or {}
     reg = (variante or {}).get("reglages") or reglages_de(e)
     vd = (variante or {}).get("voix_decrite") or d.get("voix_decrite") or dict(zip(("en", "fr"), decrire(reg)))
+    vd = avec_genre(vd, genre_de(e, variante), reg)
     nom = nom_affiche(e) + (" › " + variante["nom"] if variante else "")
     r = {"nom": nom, "entree": e["id"], "variante": (variante or {}).get("id", ""), "reglages": reg,
          "voix_decrite": {"en": vd.get("en", ""), "fr": vd.get("fr", ""), "fichier": nom}}

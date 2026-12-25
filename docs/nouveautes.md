@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.199 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.200 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.200 (la voix choisie est la bonne)
+- Fabrique musique : une voix de femme gardee dans la bibliotheque reste une voix de femme dans toutes ses variantes (« Chaude », « Grave »...) ; avant, le moteur ne le savait plus et chantait souvent en homme. Les fiches d'avant sont reparees. « C'est une voix de femme / d'homme » se lit et se corrige sous la voix.
+- Apres la creation, PhilCut ecoute le chant (sur ce poste) et previent si la voix semble ne pas etre la bonne.
+- « Rechanter avec... » : le chant est refait avec la voix creee par PhilCut (la votre, Archangel...), la musique ne change pas. Gratuit, sur ce poste.
+- « Chanter avec ma voix » : la voix choisie est deja prise ; le morceau et la voix s'ecoutent avant de lancer.
 
 ### 1.4.199 (tracer les deplacements d'un plan)
 - Assistant video, etape 5 : bouton « Regler les deplacements (Blender) ». On trace sur l'image qui va ou, on corrige vu de dessus, on joue le resultat tout de suite, puis Blender le montre en gris (gratuit, sur ce poste). L'IA video le suit ensuite avec vos fiches ; la prise actuelle est gardee.

@@ -246,6 +246,17 @@ class DialogueFabriqueMusique(QDialog):
         bvd = QVBoxLayout(self.boite_voix_decrite)
         bvd.setContentsMargins(0, 0, 0, 0)
         bvd.addWidget(self.voix_decrite_info)
+        # 1.4.200 (Philippe, 25/12 : « la VOIX EST MASCULINE ») : homme ou femme se lit et se choisit ici ; retenu avec la voix
+        hge = QHBoxLayout()
+        hge.addWidget(QLabel(_("C'est une voix")))
+        self.genre_voix = QComboBox()
+        for lib, k in ((_("non précisée"), ""), (_("de femme"), "femme"), (_("d'homme"), "homme")):
+            self.genre_voix.addItem(lib, k)
+        self.genre_voix.setAccessibleName(_("C'est une voix"))
+        self.genre_voix.activated.connect(lambda _i: self._genre_choisi())
+        hge.addWidget(self.genre_voix)
+        hge.addStretch(1)
+        bvd.addLayout(hge)
         bvd.addWidget(self.b_sans_voix_decrite, 0, Qt.AlignLeft)
         self.boite_voix_decrite.hide()
         f.addRow(self.boite_voix_decrite)
@@ -627,7 +638,9 @@ class DialogueFabriqueMusique(QDialog):
         sortie = os.path.splitext(chemin)[0] + "_ma_voix.wav"
         self._original = chemin
         from . import voix_entrainement as VE
-        seule = next((s for _e, ch, s, _r in self._voix_enregistrees() if ch == ref), True)
+        from . import voix_familles as VF
+        creee = ref == VF.timbre_cree(params, self.voix_choisie, (self.voix_decrite or {}).get("fichier") or "")
+        seule = next((s for _e, ch, s, _r in self._voix_enregistrees() if ch == ref), not creee)      # un extrait créé a un piano derrière
         modele = VE.modele_de_reference(params, ref)
 
         def faire(tache):
@@ -731,10 +744,10 @@ class DialogueFabriqueMusique(QDialog):
             self._style_choisi = True
             self._montrer_inspiration(dict(f["inspiration"]))
             self.style.setCurrentIndex(max(0, self.style.findData(f["style"])))
+        if f.get("voix_choisie"):                          # d'abord : la voix décrite y retrouve son genre
+            self.voix_choisie = dict(f["voix_choisie"])
         if f.get("voix_decrite"):
             self._poser_voix_decrite(dict(f["voix_decrite"]))
-        if f.get("voix_choisie"):
-            self.voix_choisie = dict(f["voix_choisie"])
         if f.get("groupe"):
             self.groupe_choisi = dict(f["groupe"])
             self.groupe_info.setText(_("Groupe : {n}", n=self.groupe_choisi.get("nom", "")))
@@ -821,7 +834,20 @@ class DialogueFabriqueMusique(QDialog):
             self.apercu.show()
             self.info.setText(_("Même morceau, nouvelle voix : écoutez-le, puis choisissez :"))
             self._actions_poser()
-        DialogueChanter(self, self.params, ch, self.ref_ma_voix(), utiliser, _("Le mettre dans l'aperçu")).exec()
+        self._ouvrir_chant(DialogueChanter(self, self.params, ch, self.ref_ma_voix(), utiliser, _("Le mettre dans l'aperçu")))
+
+    def _ouvrir_chant(self, d):
+        """La voix choisie dans la fiche (Archangel) est déjà prise ; si elle n'a jamais chanté, on propose de la faire chanter une fois."""
+        from . import voix_familles as VF
+        vd = self.voix_decrite or {}
+        e, va = VF.entree_de(self.params, self.voix_choisie, vd.get("fichier") or "") if vd else (None, None)
+        if e is not None and not d.reference:
+            timbre = VF.timbre_cree(self.params, self.voix_choisie, vd.get("fichier") or "")
+            if timbre and VF.creee(e, timbre):
+                d.poser_creee(VF.nom_affiche(e) + (" › " + va["nom"] if va else ""), timbre)
+            elif not (e.get("donnees") or {}).get("reel"):
+                d.proposer_extrait(e, va)
+        d.exec() if not hasattr(self, "_test_chant") else self._test_chant(d)
 
     def _choisir_style(self):
         from .dialogues_creatif import choisir_style
@@ -897,7 +923,7 @@ class DialogueFabriqueMusique(QDialog):
         m.exec()
         b = m.clickedButton()
         if b is creer:
-            v = VF.variante_type(t["type"], VF.reglages_de(e))
+            v = VF.variante_type(t["type"], VF.reglages_de(e), VF.genre_de(e))
             e2 = VF.ajouter_variante(self.params, e, v["nom"], v["reglages"], v["mots"])
             return next((x for x in VF.variantes(e2) if VF._net(x["nom"]) == VF._net(v["nom"])), None)
         return boutons.get(b, False)
@@ -958,12 +984,30 @@ class DialogueFabriqueMusique(QDialog):
                      _("D'une à plusieurs minutes : la voix est d'abord séparée de la musique."), fin)
 
     def _poser_voix_decrite(self, r):
-        self.voix_decrite = {k: r[k] for k in ("en", "fr", "fichier") if k in r}
+        from . import voix_familles as VF
+        r = VF.completer(self.params, r, self.voix_choisie)
+        self.voix_decrite = {k: r[k] for k in ("en", "fr", "fichier", "genre") if k in r}
+        self.genre_voix.setCurrentIndex(max(0, self.genre_voix.findData(VF.genre_du_texte(r.get("en")))))
         self.instrumental.setChecked(False)
         self.voix.setEnabled(False)
         self.voix_decrite_info.setText(_("🎤 Voix « {f} » : {d}. Le moteur chante de cette manière.", f=r.get("fichier", ""), d=r.get("fr", "")))
         self.boite_voix_decrite.show()
         self._maj()
+
+    def _genre_choisi(self):
+        """Homme ou femme dit par vous : la description suit, et la voix de la bibliothèque le retient pour toutes ses variantes."""
+        from . import bibliotheque_creations as B, voix_familles as VF
+        g = self.genre_voix.currentData()
+        if not self.voix_decrite or not g:
+            return
+        e, va = VF.entree_de(self.params, self.voix_choisie, self.voix_decrite.get("fichier") or "")
+        if e is not None:
+            e = B.garder(self.params, "voix", e["nom"], e.get("description", ""), None, {"genre_voix": g}, e["id"]) or e
+            vd = VF.choix(e, va)["voix_decrite"] if not (self.voix_choisie or {}).get("modifiee") else \
+                dict(zip(("en", "fr"), VF.decrire(self.voix_choisie.get("reglages"), g)))
+        else:
+            vd = VF.avec_genre({k: MI.re.sub(MI._HOMME + "|" + MI._FEMME, "", self.voix_decrite.get(k) or "", flags=MI.re.I) for k in ("en", "fr")}, g)
+        self._poser_voix_decrite(dict(vd, genre=g, fichier=self.voix_decrite.get("fichier", "")))
 
     def _sans_voix_decrite(self):
         self.voix_decrite = None
@@ -1345,9 +1389,26 @@ class DialogueFabriqueMusique(QDialog):
         self._action(_("☆ Garder dans ma bibliothèque"), lambda: self._garder_biblio(fiche))
         self._action(_("Chanter avec ma voix…"), self._chanter)            # 1.4.73 : vraie conversion, sur ce poste
         self._action(_("Recréer"), self.creer)
+        self._proposer_timbre(fiche, c, chemin)
         ref = self.ref_ma_voix()
         if ref and not fiche.get("instrumental"):          # 1.4.122 : enchaîné tout seul
             self._rechanter(chemin, ref)
+
+    def _proposer_timbre(self, fiche, c, chemin):
+        """1.4.200 : le chant refait avec l'extrait de la voix choisie (une voix créée par PhilCut) ; dit en clair si ce n'est pas la bonne."""
+        if fiche.get("instrumental") or not fiche.get("voix_decrite") or self.ref_ma_voix():
+            return
+        from . import voix_familles as VF
+        nom = (fiche["voix_decrite"].get("fichier") or _("Voix")).split(" (")[0]
+        timbre = VF.timbre_cree(self.params, fiche.get("voix_choisie"), fiche["voix_decrite"].get("fichier") or "")
+        faux = bool(c.get("genre_entendu")) and c["genre_entendu"] != c.get("genre_voulu")
+        if timbre:
+            self._action(_("Rechanter avec « {n} » (gratuit)", n=nom), lambda: self._rechanter(chemin, timbre))
+        if faux:
+            t = _("⚠ La voix semble être celle d'un homme, alors que vous vouliez une femme.") if c["genre_voulu"] == "femme" else \
+                _("⚠ La voix semble être celle d'une femme, alors que vous vouliez un homme.")
+            self.info.setText(t + " " + (_("« Rechanter avec « {n} » » garde la musique et change seulement la voix.", n=nom) if timbre else
+                                         _("« Chanter avec ma voix… » peut lui donner la voix de « {n} » ; ou « Recréer » refait un essai.", n=nom)))
 
     def _actions_poser(self):
         """Les boutons qui se servent du morceau de l'aperçu."""
@@ -1373,8 +1434,8 @@ class DialogueFabriqueMusique(QDialog):
             self.apercu.charger(chemin, video=False)
             self.info.setText(_("Morceau avec votre voix dans l'aperçu : écoutez-le, puis posez-le."))
         ref = getattr(self, "reference", None)
-        DialogueChanter(self, self.params, self.resultat, ref if ref and os.path.exists(ref) else None, utiliser,
-                        _("Le mettre dans l'aperçu")).exec()
+        self._ouvrir_chant(DialogueChanter(self, self.params, self.resultat, ref if ref and os.path.exists(ref) else None, utiliser,
+                                           _("Le mettre dans l'aperçu")))
 
     def _poser(self, a_la_ligne):
         r = self.apercu.reglages()

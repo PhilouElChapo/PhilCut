@@ -76,13 +76,13 @@ class TestBibliothequePartout(unittest.TestCase):
         dl = DialogueFabriqueMusique(self.ed, self.ed.params)
         dl._test_biblio = "Chanteuse chaude"
         dl._voix_biblio()
-        self.assertEqual(dl.voix_decrite["en"], "warm")
+        self.assertEqual(dl.voix_decrite["en"], "female vocals, warm")          # 1.4.200 : une chanteuse est dite « female »
         dl._test_biblio = "Rock mélodique"
         dl._style_biblio()
         self.assertEqual(dl.inspiration["bpm"], 140)
         self.assertFalse(dl.partir.isEnabled())                 # un style gardé inspire, il ne se réorchestre pas
         f = dl.fiche()
-        self.assertEqual(f["voix_decrite"]["en"], "warm")
+        self.assertEqual(f["voix_decrite"]["en"], "female vocals, warm")
         dl.resultat = png(self.d, "faux.mp3")
         dl._test_precision = ""
         dl._garder_biblio(f)

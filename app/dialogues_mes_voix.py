@@ -185,7 +185,8 @@ class DialogueMesVoix(QDialog):
             self._poser_curseurs(reg)
             self.titre.setText(VF.nom_affiche(e) + (" › " + va["nom"] if va else ""))
             vd = (va or {}).get("voix_decrite") or (e.get("donnees") or {}).get("voix_decrite") or {}
-            self.desc.setText(vd.get("fr") or VF.decrire(reg)[1])
+            vd = VF.avec_genre(vd, VF.genre_de(e, va), reg)
+            self.desc.setText(vd.get("fr") or VF.decrire(reg, VF.genre_de(e, va))[1])
         elif cat:
             self.titre.setText(e["nom"] + " " + _("(à la manière de)") + (" › " + va["nom"] if va else ""))
             self.desc.setText(_("Décrite au moteur, jamais copiée : {d}", d=(va or {}).get("en") or e["en"]))
@@ -203,9 +204,13 @@ class DialogueMesVoix(QDialog):
     def reglages(self):
         return {k: s.value() for k, s in self.curseurs.items()}
 
+    def _genre(self):
+        quoi, e, va = self._courant()
+        return VF.genre_de(e, va) if quoi == "mienne" else ""
+
     def _reglage_change(self, *_a):
         self._modifie = True
-        self.desc.setText(VF.decrire(self.reglages())[1] + "  " + _("(changée pour ce morceau)"))
+        self.desc.setText(VF.decrire(self.reglages(), self._genre())[1] + "  " + _("(changée pour ce morceau)"))
 
     def _revenir(self):
         self._selection()
@@ -217,7 +222,7 @@ class DialogueMesVoix(QDialog):
             c = VF.choix(e, va)
             if self._modifie:                         # pour ce morceau seulement : le modèle ne change pas
                 reg = self.reglages()
-                en, fr = VF.decrire(reg)
+                en, fr = VF.decrire(reg, VF.genre_de(e, va))
                 c.update(reglages=reg, voix_decrite={"en": en, "fr": fr, "fichier": c["nom"] + " " + _("(changée)")}, modifiee=True)
         elif quoi == "catalogue":
             c = VF.choix_catalogue(e, va)
@@ -259,7 +264,7 @@ class DialogueMesVoix(QDialog):
             return
         if quoi == "mienne":
             c = VF.choix(e, va)
-            en = VF.decrire(self.reglages())[0] if self._modifie else c["voix_decrite"]["en"]
+            en = VF.decrire(self.reglages(), VF.genre_de(e, va))[0] if self._modifie else c["voix_decrite"]["en"]
             ref = c.get("reference")
         else:
             en, ref = (va or {}).get("en") or e["en"], None
@@ -361,7 +366,7 @@ class DialogueMesVoix(QDialog):
         quoi, e, _va = self._courant()
         if quoi != "mienne":
             return
-        v = VF.variante_type(cle, VF.reglages_de(e))
+        v = VF.variante_type(cle, VF.reglages_de(e), VF.genre_de(e))
         e2 = VF.ajouter_variante(self.params, e, v["nom"], v["reglages"], v["mots"])
         self.info.setText(_("✓ Variante « {n} » ajoutée : réglez-la si besoin, puis « Garder comme variante… ».", n=v["nom"]))
         self._recharger(e2["id"], VF._net(v["nom"]))
