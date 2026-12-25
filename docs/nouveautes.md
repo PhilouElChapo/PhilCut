@@ -4,7 +4,15 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.196 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.197 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.197 (25/12/2026)
+- Musique, partir d'un morceau : le curseur « Proche du morceau » etait a l'envers, il est remis a l'endroit (a gauche = au plus pres).
+- Musique : quand une voix est demandee, le chanteur du morceau d'origine est retire avant la creation (sur ce poste) et sa description n'est plus envoyee. Choix « Chant d'origine » : le retirer, ou garder sa melodie.
+- Nouveau bouton « Changer seulement la voix de ce morceau » : meme musique, meme melodie, autre timbre.
+- « Chantee avec » devient « Puis rechantee avec » : toutes les voix y sont, en gris avec la raison quand elles ne peuvent pas servir. L'octave s'adapte a la voix choisie.
+- Styles : « Le meme que le morceau d'origine », une famille « Country, folk, Amerique », et vos propres styles dans la meme liste (famille « Mes styles »).
+- Assistant video et Sequence IA : les noms qui ont une image sont surlignes, ceux qui n'en ont pas sont signales ; les alias sont reconnus.
 
 ### 1.4.196 (premier vrai film : durees, tenues, refus, retour au brouillon ; alias et surbrillance)
 - Muse avec un brouillon Blender : le plan garde sa duree (il etait coupe a 5 s). Pareil pour une video retouchee par Muse ou « Magnifier ».

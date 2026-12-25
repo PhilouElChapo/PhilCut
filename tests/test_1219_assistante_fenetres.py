@@ -49,7 +49,7 @@ class AssistanteFenetres(unittest.TestCase):
         d = self._ouvrir(DialogueFabriqueMusique(self.ed, self.ed.params))
         self._faire({"champ": "Phrase", "valeur": "une chanson rock sur le pilote Maxime"})
         self._faire({"bouton": "Sans paroles", "valeur": False})                 # une chanson : avec paroles
-        self._faire({"liste": "Chantée avec", "valeur": "La voix créée par le moteur"})
+        self._faire({"liste": "Puis rechantée avec", "valeur": "La voix créée par le moteur"})
         self._faire({"bouton": "Sans paroles", "valeur": True})
         self.assertTrue(d.instrumental.isChecked())
         self.assertFalse(d.ma_voix.isEnabled())
@@ -70,7 +70,7 @@ class AssistanteFenetres(unittest.TestCase):
         self.assertTrue(APG.est_payant({"bouton": "Fabriquer les plans"}))
 
     def test_consigne_connait_les_fenetres(self):
-        for mot in ("Motion design IA", "Chantée avec", "Fabriquer les plans", "pantin", "Afficher"):
+        for mot in ("Motion design IA", "Puis rechantée avec", "Fabriquer les plans", "pantin", "Afficher"):
             self.assertIn(mot, APG.CONSIGNE_PILOTE)
 
 

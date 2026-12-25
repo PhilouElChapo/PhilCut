@@ -103,3 +103,40 @@ class Surligneur(QSyntaxHighlighter):
             f.setUnderlineStyle(QTextCharFormat.WaveUnderline)
             f.setUnderlineColor(QColor("#ff9800"))
             self.setFormat(a, b - a, f)
+
+
+class Suivi:
+    """1.4.197 : la même surbrillance pour tout champ de l'IA, avec sa ligne « avec image / sans image », sans écrire ce suivi à chaque fois.
+    sources(texte) -> [(nom montré, [noms et alias], image présente ?)]."""
+
+    def __init__(self, champ, etiquette, sources):
+        from PySide6.QtCore import QTimer
+        self.surligneur, self.etiquette, self.sources = Surligneur(champ), etiquette, sources
+        etiquette.setWordWrap(True)
+        etiquette.setVisible(False)
+        self.minuterie = QTimer(champ)
+        self.minuterie.setSingleShot(True)
+        self.minuterie.setInterval(350)
+        self.minuterie.timeout.connect(self.maj)
+        champ.textChanged.connect(self.minuterie.start)
+        self.maj()
+
+    def maj(self):
+        from html import escape
+        from .langue import _
+        texte = self.surligneur.champ.toPlainText()
+        s = self.sources(texte) if texte.strip() else []
+        avec, sans = [x for x in s if x[2]], [x for x in s if not x[2]]
+        cites, inconnus = self.surligneur.regler([list(x[1]) for x in avec])
+        connus = {plat(n) for x in sans for n in x[1]}
+        vus = [x[0] for x in sans if reperer(texte, [x[1]])]
+        manque = vus + [n for n in inconnus if plat(n) not in connus]
+        bouts = []
+        if cites:
+            bouts.append(_("Avec leur image : {l}", l=", ".join(
+                f"<span style='background:{COULEURS[r % len(COULEURS)]};color:#fff'>&nbsp;{escape(avec[r][0])}&nbsp;</span>" for r in sorted(cites))))
+        if manque:
+            bouts.append("<span style='color:#ff9800'>⚠ " + _("Sans image, l'IA les inventera : {l}", l=escape(", ".join(manque))) + "</span>")
+        self.etiquette.setText("<br>".join(bouts))
+        self.etiquette.setVisible(bool(bouts))
+        return [avec[r][0] for r in sorted(cites)], manque

@@ -102,11 +102,14 @@ class DialogueFabriqueMusique(QDialog):
         self.famille = QComboBox()
         self.famille.setAccessibleName(_("Famille de style"))
         self.famille.addItem(_("Tous les styles"), "")
+        self.famille.addItem(_("Mes styles"), "perso")
         for k, lib in MI.FAMILLES.items():
             self.famille.addItem(lib, k)
         self.style = QComboBox()
         self.style.setAccessibleName(_("Style"))
         self.famille.currentIndexChanged.connect(self._remplir_styles)
+        self._style_choisi = False
+        self.style.activated.connect(lambda _i: setattr(self, "_style_choisi", True))
         hs = QHBoxLayout()
         hs.addWidget(self.famille)
         hs.addWidget(self.style, 1)
@@ -224,7 +227,13 @@ class DialogueFabriqueMusique(QDialog):
         b_mv.setToolTip(_("Ouvre la bibliothèque pour garder un enregistrement de votre voix (une seule fois)."))
         b_mv.clicked.connect(self._ranger_ma_voix)
         hmv.addWidget(b_mv)
-        f.addRow(_("Chantée avec"), hmv)
+        f.addRow(_("Puis rechantée avec"), hmv)
+        # 1.4.197 (Philippe, 25/12 : « je ne comprends pas la ligne du dessous… d'autres voix mais pas toutes ??? »)
+        a_mv = QLabel(_("« Voix » décrit au moteur la manière de chanter. « Puis rechantée avec » refait ensuite le chant avec le vrai timbre "
+                        "d'une voix enregistrée ; en gris, les voix qui n'ont pas ce qu'il faut."))
+        a_mv.setWordWrap(True)
+        a_mv.setStyleSheet("color:#9a9a9a")
+        f.addRow("", a_mv)
         self._remplir_ma_voix()
         self.ma_voix.currentIndexChanged.connect(self._ma_voix_change)
         self.voix_decrite, self.voix_choisie = None, None
@@ -327,6 +336,7 @@ class DialogueFabriqueMusique(QDialog):
         self.proximite = QSlider(Qt.Horizontal)
         self.proximite.setRange(5, 100)
         self.proximite.setValue(50)
+        self.proximite.valueChanged.connect(lambda _x: self._maj())
         hf.addWidget(self.proximite, 1)
         hf.addWidget(QLabel(_("Libre")))
         self.fidele = QCheckBox(_("Garder sa structure de près"))
@@ -335,6 +345,31 @@ class DialogueFabriqueMusique(QDialog):
         self.boite_partir.setLayout(hf)
         self.boite_partir.setEnabled(False)
         vi.addWidget(self.boite_partir)
+        # 1.4.197 (Philippe, 25/12) : le chant du morceau d'origine, dit et choisi
+        self.boite_chant = QWidget()
+        vch = QVBoxLayout(self.boite_chant)
+        vch.setContentsMargins(0, 0, 0, 0)
+        hch = QHBoxLayout()
+        hch.addWidget(QLabel(_("Chant d'origine")))
+        self.chant_origine = QComboBox()
+        for lib, k in ((_("Automatique"), ""), (_("Retirer le chanteur (le moteur réinvente la mélodie du chant)"), "retirer"),
+                       (_("Garder la mélodie chantée (la voix d'origine peut s'entendre)"), "garder")):
+            self.chant_origine.addItem(lib, k)
+        self.chant_origine.currentIndexChanged.connect(self._maj)
+        hch.addWidget(self.chant_origine, 1)
+        vch.addLayout(hch)
+        self.chant_info = QLabel("")
+        self.chant_info.setWordWrap(True)
+        self.chant_info.setStyleSheet("color:#c98a00")
+        vch.addWidget(self.chant_info)
+        self.boite_chant.hide()
+        vi.addWidget(self.boite_chant)
+        self.b_voix_seule = QPushButton(_("Changer seulement la voix de ce morceau…"))
+        self.b_voix_seule.setToolTip(_("Le morceau n'est pas recréé : même musique, même mélodie, même interprétation ; seul le timbre du chant "
+                                       "change, avec une voix enregistrée (sur ce poste, gratuit). Mieux avec un soliste qu'avec un choeur."))
+        self.b_voix_seule.clicked.connect(lambda: self._changer_voix_seule())
+        self.b_voix_seule.setEnabled(False)
+        vi.addWidget(self.b_voix_seule, 0, Qt.AlignLeft)
         vc.insertWidget(0, g)
         # --- voix de référence
         g = QGroupBox(_("4. Couleur de voix (facultatif)"))
@@ -504,29 +539,32 @@ class DialogueFabriqueMusique(QDialog):
         actuel = self.style.currentData()
         self.style.blockSignals(True)
         self.style.clear()
+        if getattr(self, "inspiration", None):
+            self.style.addItem(MI.ORIGINE[1], MI.ORIGINE[0])
+        self._a_moi_styles = {"perso:" + p["id"]: p for p in MI.styles_a_moi(self.params)}      # 1.4.197 : les miens avec les autres
+        for k, p in self._a_moi_styles.items():
+            if fam in ("", "perso"):
+                self.style.addItem(p["nom"] if fam else f"{p['nom']}  ·  {_('Mes styles')}", k)
+        if fam == "perso" and not self._a_moi_styles:
+            self.style.addItem(_("Aucun encore : « à la manière de »… › + Mon style"), "pop_aerienne")
         for s in MI.STYLES:
             if not fam or s[2] == fam:
                 self.style.addItem(s[1] if fam else f"{s[1]}  ·  {MI.FAMILLES[s[2]]}", s[0])
         i = self.style.findData(actuel)
+        if i < 0 and not fam:
+            i = self.style.findData("pop_aerienne")
         self.style.setCurrentIndex(max(0, i))
         self.style.blockSignals(False)
         self._maj()
 
     # ------------------------------------------------------------------ 1.4.122 : chantée avec ma vraie voix
     def _voix_enregistrees(self):
-        """Les voix de la bibliothèque qui ont un enregistrement gardé (avec l'accord), [(entrée, fichier)]."""
-        from . import bibliotheque_creations as B
-        out = []
+        """Toutes les voix de la bibliothèque : [(entrée, fichier ou "", voix déjà seule ?, raison si elle ne peut pas servir)]."""
+        from . import voix_familles as VF
         try:
-            entrees = B.lister(self.params, "voix")
+            return VF.voix_chantees(self.params)
         except Exception:      # noqa: BLE001
-            return out
-        for e in entrees:
-            fi = e.get("fichiers") or {}
-            ch = fi.get("voix_seule") or next((v for k, v in sorted(fi.items()) if k == "parole" or k.startswith("parole_")), None)
-            if ch and os.path.exists(ch) and ((e.get("donnees") or {}).get("accord") or e.get("accord")):
-                out.append((e, ch))
-        return out
+            return []
 
     def _remplir_ma_voix(self):
         garde = self.params.get("musique_ma_voix") or ""
@@ -534,8 +572,12 @@ class DialogueFabriqueMusique(QDialog):
         self.ma_voix.clear()
         self.ma_voix.addItem(_("La voix créée par le moteur"), "")
         from . import voix_entrainement as VE
-        for e, ch in self._voix_enregistrees():                 # 1.4.146 : « Archangel » plutôt que « Ma voix : Archangel »
-            self.ma_voix.addItem(_("{n} (voix entraînée)", n=e.get("nom", "")) if VE.modele(e) else e.get("nom", ""), e["id"])
+        for e, _ch, _s, raison in sorted(self._voix_enregistrees(), key=lambda v: bool(v[3])):     # les voix prêtes d'abord
+            if raison:
+                self.ma_voix.addItem(_("{n} : {r}", n=e.get("nom", ""), r=raison), "")
+                self.ma_voix.model().item(self.ma_voix.count() - 1).setEnabled(False)
+            else:                                                # 1.4.146 : « Archangel » plutôt que « Ma voix : Archangel »
+                self.ma_voix.addItem(_("{n} (voix entraînée)", n=e.get("nom", "")) if VE.modele(e) else e.get("nom", ""), e["id"])
         i = self.ma_voix.findData(garde)
         self.ma_voix.setCurrentIndex(max(0, i))
         self.ma_voix.blockSignals(False)
@@ -546,12 +588,14 @@ class DialogueFabriqueMusique(QDialog):
             self.params.enregistrer()
         except AttributeError:
             pass
+        if hasattr(self, "chant_origine"):
+            self._maj()
 
     def _ranger_ma_voix(self):
         if self.hote.bibliotheque:
             self.hote.bibliotheque()
             self.info.setText(_("Dans la bibliothèque : Nouveau › Voix, donnez un enregistrement de vous, cochez l'accord, "
-                                "gardez ; elle apparaît ensuite dans « Chantée avec »."))
+                                "gardez ; elle apparaît ensuite dans « Puis rechantée avec »."))
         else:
             self.info.setText(_("Ouvrez Ma bibliothèque › Nouveau › Voix, gardez un enregistrement de vous, cochez l'accord."))
         self._remplir_ma_voix()
@@ -570,7 +614,7 @@ class DialogueFabriqueMusique(QDialog):
         i = self.ma_voix.currentData()
         if not i:
             return None
-        return next((ch for e, ch in self._voix_enregistrees() if e["id"] == i), None)
+        return next((ch for e, ch, _s, _r in self._voix_enregistrees() if e["id"] == i and ch), None)
 
     def _rechanter(self, chemin, ref):
         """Le morceau créé, rechanté aussitôt avec ma voix ; l'original reste écoutable."""
@@ -582,8 +626,18 @@ class DialogueFabriqueMusique(QDialog):
         params = self.params
         sortie = os.path.splitext(chemin)[0] + "_ma_voix.wav"
         self._original = chemin
-        t = Tache(lambda tache: LL.chanter_avec_ma_voix(chemin, ref, sortie, 0.72, 0, 0.0, params, tache.avancer,
-                                                        lambda: tache.arret, pas=30), _("Chantée avec ma voix"))
+        from . import voix_entrainement as VE
+        seule = next((s for _e, ch, s, _r in self._voix_enregistrees() if ch == ref), True)
+        modele = VE.modele_de_reference(params, ref)
+
+        def faire(tache):
+            voix = ref
+            if not seule:                                  # un enregistrement ajouté tel quel : sa voix d'abord isolée
+                from . import levres
+                voix = levres.isoler_voix(ref, params, lambda f, txt="": tache.avancer(0.1 * f, txt), lambda: tache.arret)
+            return LL.chanter_avec_ma_voix(chemin, voix, sortie, 0.72, "auto", 0.0, params, tache.avancer, lambda: tache.arret, pas=30,
+                                           modele=modele)
+        t = Tache(faire, _("Chantée avec ma voix"))
         self.tache_voix = t
         from .widgets import suivre_en_fond
         suivre_en_fond(self, t, _("Fabrique musique : le chant refait avec votre voix"))
@@ -631,8 +685,12 @@ class DialogueFabriqueMusique(QDialog):
                  epoque=self.epoque.text().strip(), duree=self.duree.value(), instrumental=self.instrumental.isChecked(),
                  paroles=self.paroles.toPlainText(), langue=self.langue.currentData() or "fr", inspiration=self.inspiration,
                  consigne_ia=self.consigne_ia.toPlainText().strip(), utiliser_ia=self.utiliser_ia.isChecked() and self.utiliser_ia.isVisible())
+        if f["style"] in getattr(self, "_a_moi_styles", {}):
+            f["style_perso"] = dict(self._a_moi_styles[f["style"]])
         if self.inspiration and self.partir.isChecked():
-            f["source"] = {"chemin": self.inspiration.get("chemin"), "force": self.proximite.value() / 100, "fidele": self.fidele.isChecked()}
+            f["source"] = {"chemin": self.inspiration.get("chemin"), "force": (105 - self.proximite.value()) / 100,
+                           "fidele": self.fidele.isChecked(), "chant": self.chant_origine.currentData() or "",
+                           "rechante": bool(self.ma_voix.currentData())}       # 1.4.197 : à gauche « Proche » = 1 (était à l'envers)
         if self.reference:
             f["voix_reference"] = {"chemin": self.reference}
         if self.voix_decrite:
@@ -649,7 +707,7 @@ class DialogueFabriqueMusique(QDialog):
 
     def appliquer_fiche(self, f):
         f = dict(MI.fiche_vide(), **(f or {}))
-        st = MI._STYLE.get(f["style"])
+        st = MI._STYLE.get(f["style"]) or f["style"] in getattr(self, "_a_moi_styles", {})
         if st:
             self.famille.setCurrentIndex(0)
             self.style.setCurrentIndex(max(0, self.style.findData(f["style"])))
@@ -670,7 +728,9 @@ class DialogueFabriqueMusique(QDialog):
             self.utiliser_ia.show()
             self.utiliser_ia.setChecked(bool(f.get("utiliser_ia")))
         if f.get("inspiration"):
+            self._style_choisi = True
             self._montrer_inspiration(dict(f["inspiration"]))
+            self.style.setCurrentIndex(max(0, self.style.findData(f["style"])))
         if f.get("voix_decrite"):
             self._poser_voix_decrite(dict(f["voix_decrite"]))
         if f.get("voix_choisie"):
@@ -691,7 +751,8 @@ class DialogueFabriqueMusique(QDialog):
             texte += "\n" + _("(vos mots sont traduits en anglais au moment de créer)")
         if f.get("source"):
             texte += "\n" + _("Réorchestration du morceau « {n} », proximité {p} %.", n=os.path.basename(f["source"]["chemin"] or ""),
-                              p=int(100 - self.proximite.value() + 5))
+                              p=105 - self.proximite.value())
+            self._dire_chant(f)
         self.apercu_consigne.setText(texte)
         lignes = [_("🎭 « {n} » → {d}", n=n, d=d) for n, d in c["styles"]]
         if c["inconnus"]:
@@ -701,6 +762,7 @@ class DialogueFabriqueMusique(QDialog):
         self.style_info.setText("\n".join(lignes))
         self.style_info.setVisible(bool(lignes))
         self.boite_partir.setEnabled(self.partir.isChecked())
+        self.boite_chant.setVisible(bool(f.get("source")))
         if self.reference:
             self.ref_info.setText(_("Couleur de voix prise de : {f}", f=os.path.basename(self.reference)))
         else:
@@ -728,12 +790,46 @@ class DialogueFabriqueMusique(QDialog):
             self.voix.blockSignals(False)
             self.voix.setEnabled(not self.instrumental.isChecked() and not self.voix_decrite)
 
+    def _dire_chant(self, f):
+        """Ce que devient le chant du morceau d'origine avec les choix en cours."""
+        from . import separation as S
+        if MI.chant_retire(f):
+            m = S.manquant(self.params)
+            t = _("Le chanteur d'origine sera retiré avant la création (sur ce poste, gratuit) ; la mélodie du chant sera nouvelle.")
+            if m:
+                t = _("⚠ Le chanteur d'origine ne peut pas être retiré : {m} Sans cela, sa voix peut s'entendre.", m=m)
+        elif f["source"].get("rechante") and not f.get("instrumental"):
+            t = _("La mélodie chantée est gardée ; le chant est ensuite refait avec la voix choisie.")
+        elif f.get("instrumental") or MI.voix_voulue(f):
+            t = _("⚠ La voix d'origine peut s'entendre à la place de celle que vous avez choisie.")
+        else:
+            t = _("Le chant d'origine sert de modèle : la voix peut lui ressembler.")
+        self.chant_info.setText(t)
+
+    def _changer_voix_seule(self):
+        """1.4.197 (Philippe, 25/12 : « je ne voyais pas comment sur un morceau déjà joué avec voix on peut juste changer la voix »)."""
+        ch = (self.inspiration or {}).get("chemin")
+        if not ch or not os.path.exists(ch) or not MI.peut_partir_de(ch):
+            return
+        from .dialogues_chant import DialogueChanter
+        self.apercu.arreter()
+
+        def utiliser(chemin):
+            self.resultat = chemin
+            self._vider_actions()
+            self.apercu.charger(chemin, video=False)
+            self.apercu.show()
+            self.info.setText(_("Même morceau, nouvelle voix : écoutez-le, puis choisissez :"))
+            self._actions_poser()
+        DialogueChanter(self, self.params, ch, self.ref_ma_voix(), utiliser, _("Le mettre dans l'aperçu")).exec()
+
     def _choisir_style(self):
         from .dialogues_creatif import choisir_style
         nom = choisir_style(self, self.params, "musique")
         if nom:
             p = self.phrase.toPlainText().rstrip(" ,")
             self.phrase.setPlainText((p + ", " if p else "") + _("à la manière de") + " " + nom)
+        self._remplir_styles()                             # un style créé là apparaît aussitôt dans la liste
 
     # ---- 1.2.0 : « Mes voix… »
     def _etat_en_cours(self):
@@ -1067,9 +1163,13 @@ class DialogueFabriqueMusique(QDialog):
         txt += "\n" + _("Ce style est ajouté à la consigne ; le tempo, la tonalité et la mesure aussi, si vous les laissez sur « auto ».")
         self.insp_info.setText(txt)
         self.b_sans_insp.show()
+        self._remplir_styles()
+        if self.style.currentData() == "pop_aerienne" and not getattr(self, "_style_choisi", False) and r.get("caption_en"):
+            self.style.setCurrentIndex(max(0, self.style.findData(MI.ORIGINE[0])))      # le style d'office s'efface devant le morceau
         ch = r.get("chemin") or ""
         libre = bool(ch and os.path.exists(ch) and MI.peut_partir_de(ch))
         self.partir.setEnabled(libre)
+        self.b_voix_seule.setEnabled(libre)
         if not libre:
             self.partir.setChecked(False)
         self.a_moi.setEnabled(bool(ch and os.path.exists(ch)))
@@ -1080,9 +1180,13 @@ class DialogueFabriqueMusique(QDialog):
         self.inspiration = None
         self.partir.setChecked(False)
         self.partir.setEnabled(False)
+        self.b_voix_seule.setEnabled(False)
         self.a_moi.setChecked(False)
         self.a_moi.setEnabled(False)
         self.b_sans_insp.hide()
+        self._remplir_styles()
+        if not getattr(self, "_style_choisi", False):
+            self.style.setCurrentIndex(max(0, self.style.findData("pop_aerienne")))
         self.insp_info.setText(_("Aucun morceau choisi."))
         self._maj()
 
@@ -1237,6 +1341,16 @@ class DialogueFabriqueMusique(QDialog):
         self.info.setText(_("Musique créée. Écoutez-la, gardez le passage voulu, puis choisissez :"))
         self.apercu.charger(chemin, video=False)
         self.apercu.show()
+        self._actions_poser()
+        self._action(_("☆ Garder dans ma bibliothèque"), lambda: self._garder_biblio(fiche))
+        self._action(_("Chanter avec ma voix…"), self._chanter)            # 1.4.73 : vraie conversion, sur ce poste
+        self._action(_("Recréer"), self.creer)
+        ref = self.ref_ma_voix()
+        if ref and not fiche.get("instrumental"):          # 1.4.122 : enchaîné tout seul
+            self._rechanter(chemin, ref)
+
+    def _actions_poser(self):
+        """Les boutons qui se servent du morceau de l'aperçu."""
         h = self.hote
         if h.poser:
             self._action(_("Poser sous la vidéo"), lambda: self._poser(False))
@@ -1247,12 +1361,6 @@ class DialogueFabriqueMusique(QDialog):
             self._action(_("Remplacer le morceau d'origine"), lambda: (self.apercu.arreter(), h.remplacer(self.resultat, self.apercu.reglages()),
                                                                       self.info.setText(_("✓ Remplacé (Annuler pour revenir à l'ancien)."))))
         self._action(_("Enregistrer sous…"), self._enregistrer_sous)
-        self._action(_("☆ Garder dans ma bibliothèque"), lambda: self._garder_biblio(fiche))
-        self._action(_("Chanter avec ma voix…"), self._chanter)            # 1.4.73 : vraie conversion, sur ce poste
-        self._action(_("Recréer"), self.creer)
-        ref = self.ref_ma_voix()
-        if ref and not fiche.get("instrumental"):          # 1.4.122 : enchaîné tout seul
-            self._rechanter(chemin, ref)
 
     def _chanter(self):
         """1.4.73 : la voix du morceau créé prend le timbre de votre enregistrement (Seed-VC, sur ce poste) ; le morceau

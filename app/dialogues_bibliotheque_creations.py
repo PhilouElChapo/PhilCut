@@ -1750,7 +1750,7 @@ class DialogueBibliothequeCreations(QDialog):
             self._lancer(lambda t: VE.entrainer(e, params, prep, lambda f, x="": t.avancer(f, x)),
                          _("Entraînement de « {n} » chez Modal", n=e["nom"]),
                          lambda x: (self.remplir(x["id"]), self.etat.setText(
-                             _("✓ « {n} » : voix entraînée. Elle sert maintenant à « Chantée avec », à la voix off, au doublage "
+                             _("✓ « {n} » : voix entraînée. Elle sert maintenant à « Puis rechantée avec », à la voix off, au doublage "
                                "et aux sous-titres lus.", n=x["nom"]))))
         self._lancer(lambda t: VE.preparer(e, params, dossier, progression=lambda f, x="": t.avancer(f, x),
                                            arret=lambda: t.arret),
@@ -1922,7 +1922,7 @@ def texte_fidelite(e, reference=None):
         parole = inv(_("voix inventée par l'IA d'après la description"))
         chant = inv(_("voix chantée inventée par l'IA d'après la description"))
     lignes.append(_("Voix off, doublage, sous-titres lus, « Continuer avec ma voix » : {t}", t=parole))
-    lignes.append(_("« Chantée avec » (Fabrique musique) : {t}", t=chant))
+    lignes.append(_("« Puis rechantée avec » (Fabrique musique) : {t}", t=chant))
     lignes.append(_("Garder son timbre pour une musique (ACE-Step) : {t}",
                     t=inv(_("couleur de la voix seulement, chant créé par l'IA")) if timbre or entrainee else
                     inv(_("non disponible sans timbre gardé"))))

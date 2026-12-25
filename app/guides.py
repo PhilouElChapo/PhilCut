@@ -83,8 +83,8 @@ def _guides_integres():
              {"texte": _("Fabrique IA › Musique › « Créer une musique par IA (Fabrique musique)… »."),
               "montrer": {"menu": [_("Fabrique IA"), _("Musique"), _("Créer une musique par IA (Fabrique musique)…")]},
               "fait": "fenetre:DialogueFabriqueMusique"},
-             {"texte": _("Décochez « Sans paroles », puis dans « Chantée avec », choisissez « Ma voix : … » (le choix reste)."),
-              "montrer": {"liste": _("Chantée avec")}},
+             {"texte": _("Décochez « Sans paroles », puis dans « Puis rechantée avec », choisissez « Ma voix : … » (le choix reste)."),
+              "montrer": {"liste": _("Puis rechantée avec")}},
              {"texte": _("Style, paroles, durée comme d'habitude, puis « Créer la musique » : le morceau est fait, puis le chant est "
                          "refait avec votre voix. « Écouter avec la voix du moteur » fait réentendre l'original."),
               "montrer": {"bouton": _("Créer la musique")}}]},

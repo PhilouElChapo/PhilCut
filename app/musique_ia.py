@@ -22,7 +22,8 @@ from .langue import _
 # ------------------------------------------------------------------ styles
 # (clef, nom, famille, consigne anglaise, tempo, tonalité, mesure, instruments proposés)
 FAMILLES = {"pop": _("Pop, rock, électro"), "calme": _("Calme, ambiance"), "cinema": _("Cinéma"), "classique": _("Classique, opéra, sacré"),
-            "jazz": _("Jazz, blues, swing"), "monde": _("Musiques du monde"), "retro": _("Rétro, époques"), "chanson": _("Chanson, voix")}
+            "jazz": _("Jazz, blues, swing"), "monde": _("Musiques du monde"), "retro": _("Rétro, époques"),
+            "country": _("Country, folk, Amérique"), "chanson": _("Chanson, voix")}
 STYLES = [
     ("pop_aerienne", _("Pop aérienne"), "pop", "airy uplifting pop, bright synths, soft drums, positive, travel vlog", 112, "", "4/4", "synths, soft drums, bass"),
     ("rock", _("Rock dynamique"), "pop", "driving rock, electric guitars, powerful drums, adventure", 128, "E minor", "4/4", "electric guitars, bass, drums"),
@@ -76,10 +77,24 @@ STYLES = [
     ("chiptune", _("Chiptune 8 bits"), "retro", "8-bit chiptune, video game, square waves, arpeggios", 140, "", "4/4", "square waves"),
     ("chanson", _("Chanson française"), "chanson", "French chanson, accordion, piano, intimate storytelling", 100, "", "4/4", "accordion, piano"),
     ("ballade", _("Ballade"), "chanson", "heartfelt pop ballad, piano and strings, emotional build", 72, "", "4/4", "piano, strings"),
-    ("country", _("Country"), "chanson", "country song, acoustic guitar, pedal steel, fiddle", 104, "G major", "4/4", "acoustic guitar, pedal steel"),
+    # 1.4.197 (Philippe, 25/12 : « on n'a même pas country » : il était caché dans « Chanson, voix »)
+    ("country", _("Country"), "country", "country song, acoustic guitar, pedal steel, fiddle", 104, "G major", "4/4", "acoustic guitar, pedal steel"),
+    ("bluegrass", _("Bluegrass"), "country", "bluegrass, fast banjo picking, fiddle, mandolin, upright bass, acoustic string band", 140, "G major", "4/4",
+     "banjo, fiddle, mandolin, upright bass"),
+    ("folk_us", _("Folk américain traditionnel"), "country", "traditional American folk, acoustic guitar, banjo, harmonica, simple and warm, old-time",
+     108, "G major", "4/4", "acoustic guitar, banjo, harmonica"),
+    ("western", _("Western"), "country", "western film score, twangy baritone guitar, whistling, harmonica, wide open desert, galloping rhythm", 112,
+     "E minor", "4/4", "twangy guitar, harmonica, whistling"),
+    ("honkytonk", _("Honky-tonk"), "country", "honky-tonk country, saloon piano, pedal steel, fiddle, shuffle rhythm, 1950s dance hall", 124, "C major", "4/4",
+     "saloon piano, pedal steel, fiddle"),
+    ("country_rock", _("Country rock"), "country", "country rock, twangy electric guitars, slide guitar, driving drums, road trip", 124, "A major", "4/4",
+     "electric guitars, slide guitar, drums"),
     ("gospel", _("Gospel"), "chanson", "gospel, choir, Hammond organ, clapping, uplifting", 96, "", "4/4", "choir, organ"),
 ]
-_STYLE = {s[0]: s for s in STYLES}
+# 1.4.197 (Philippe, 25/12 : « être le plus proche de l'original ») : aucun style ajouté, l'écoute du morceau choisi fait la consigne.
+# Hors de STYLES : il n'a de sens qu'avec un morceau (la Fabrique ne le montre que là).
+ORIGINE = ("origine", _("Le même que le morceau d'origine"), "country", "", 0, "", "4/4", "")
+_STYLE = {s[0]: s for s in STYLES + [ORIGINE]}
 
 AMBIANCES = [("", _("Ambiance au choix")), ("joyeuse", _("Joyeuse")), ("energique", _("Energique")), ("calme", _("Calme")),
              ("romantique", _("Romantique")), ("melancolique", _("Mélancolique")), ("epique", _("Epique")), ("tendue", _("Tendue")),
@@ -143,11 +158,40 @@ def garder_style(st, styles, phrase):
     return bool(re.search(_VA_AVEC[g], st[3], re.I)) if g in _VA_AVEC else st[0] != "pop_aerienne"
 
 
+def styles_a_moi(params):
+    """1.4.197 (Philippe, 25/12 : « le style musique aussi, on pouvait créer ; as-tu mixé cela ») : mes styles musicaux de la bibliothèque, au
+    même rang que les styles livrés : [{id, nom, en, bpm, tonalite, mesure}]."""
+    from . import bibliotheque_creations as B, styles_ia as S
+    try:
+        entrees = B.lister(params, "style_musical")
+    except Exception:      # noqa: BLE001 : bibliothèque illisible : les styles livrés suffisent
+        return []
+    out = []
+    for e in entrees:
+        i = (e.get("donnees") or {}).get("inspiration") or {}
+        en = S.description_biblio(e)
+        if en:
+            out.append({"id": e["id"], "nom": e["nom"], "en": en, "bpm": int(i.get("bpm") or 0), "tonalite": i.get("tonalite") or "",
+                        "mesure": i.get("mesure") or ""})
+    return out
+
+
+def style_perso(f):
+    """Un de mes styles choisi dans la liste, sous la forme d'un style livré ; sinon None."""
+    p = f.get("style_perso") or {}
+    if not str(f.get("style") or "").startswith("perso:") or not p.get("en"):
+        return None
+    en = sans_voix(p["en"]) if f.get("instrumental") or voix_voulue(f) else p["en"]
+    return (f["style"], p.get("nom", ""), "perso", en, int(p.get("bpm") or 0), p.get("tonalite") or "", p.get("mesure") or "4/4", "")
+
+
 def consigne(fiche, params=None, traduire=None):
     """La consigne pour le moteur : {"caption", "bpm", "keyscale", "timesignature", "noms": [styles transposés], "inconnus": [...]}.
     traduire(texte) -> anglais (None : le texte est gardé tel quel, pour l'aperçu sans réseau)."""
     f = dict(fiche_vide(), **(fiche or {}))
-    st = _STYLE.get(f["style"]) or _STYLE["pop_aerienne"]
+    st = style_perso(f) or _STYLE.get(f["style"]) or _STYLE["pop_aerienne"]
+    if st is ORIGINE and not (f.get("inspiration") or {}).get("caption_en"):
+        st = _STYLE["pop_aerienne"]
     parties = []
     from . import styles_ia as S
     tr = S.transposer(f.get("phrase") or "", "musique", params, instrumental=bool(f.get("instrumental")))      # sans chant : pas la voix du groupe
@@ -165,7 +209,10 @@ def consigne(fiche, params=None, traduire=None):
             parties.append(STRUCTURES_EN.get(f["structure"], f["structure"]))
         insp = f.get("inspiration") or {}
         if insp.get("caption_en"):
-            parties.append(insp["caption_en"])
+            cap_insp = insp["caption_en"]
+            if f.get("instrumental") or voix_voulue(f):          # 1.4.197 : « all-male choir » du morceau contre la voix demandée
+                cap_insp = sans_voix(cap_insp)
+            parties.append(cap_insp)
     reste = re.sub(r"(?i)\b(chant[ée]e?s?|jou[ée]e?s?|interpr[ée]t[ée]e?s?|sung|played|performed)\b", "", tr["texte"] or "")
     libres = [x for x in (reste, f.get("instruments"), f.get("epoque")) if len(re.sub(r"[\W_]+", "", x or "")) > 1]
     for x in libres:
@@ -198,6 +245,41 @@ def consigne(fiche, params=None, traduire=None):
     mesure = f.get("mesure") or insp.get("mesure") or st[6] or "4/4"
     return {"caption": cap, "bpm": bpm, "keyscale": key.replace("♭", "b"),
             "timesignature": mesure.split("/")[0], "mesure": mesure, "styles": tr["styles"], "inconnus": tr["inconnus"]}
+
+
+# ------------------------------------------------------------------ 1.4.197 : la voix demandée contre celle du morceau
+# Philippe, 25/12 : « Archangel est déclaré comme féminin, je me retrouve avec une voix d'homme ». Le morceau d'origine (un choeur d'hommes)
+# arrivait trois fois au moteur : dans le son réorchestré, comme modèle de timbre, et dans la description écoutée (« all-male choir »).
+_CHANT_EN = r"(?:choirs?|choral|chorale|singers?|singing|sung|vocals?|vocalists?|voices?|duet|baritone|tenor|soprano|alto)"
+_AVANT_EN = r"(?:(?:driven|led|sung|performed|carried|delivered|fronted|dominated|featuring|features|with)\s+(?:(?!and\b)[\w'-]+,?\s+){0,6}?" \
+            r"|(?:(?!(?:and|the|of|by|with)\b)[\w'-]+\s+){0,3}?)"
+
+
+def sans_voix(caption):
+    """La description d'un morceau sans ce qui parle de ses chanteurs (le reste, instruments et ambiance, est gardé)."""
+    c = re.sub(r"\b" + _AVANT_EN + r"(?:(?:all-)?(?:fe)?male\s+)?" + _CHANT_EN + r"\b[^.,;]*", "", caption or "", flags=re.I)
+    c = re.sub(r"\b(?:and|with|by|the|a|an|of)\s*(?=[.,;]|$)", "", c, flags=re.I)
+    c = re.sub(r"\s+([.,;])", r"\1", c)
+    return _propre(re.sub(r"(?:[.,;]\s*){2,}", ", ", c))
+
+
+def voix_voulue(fiche):
+    """L'utilisateur a demandé une voix précise (décrite, choisie dans la liste, ou de référence)."""
+    f = fiche or {}
+    return not f.get("instrumental") and bool((f.get("voix_decrite") or {}).get("en") or (f.get("voix") or "auto") != "auto"
+                                              or (f.get("voix_reference") or {}).get("chemin"))
+
+
+def chant_retire(fiche):
+    """Le chanteur du morceau d'origine est-il retiré avant la réorchestration ? source["chant"] : "retirer", "garder" ou "" (automatique :
+    retiré si une voix est demandée ou sans chant ; gardé si le chant est refait ensuite avec une voix enregistrée)."""
+    f = fiche or {}
+    src = f.get("source") or {}
+    if not src.get("chemin"):
+        return False
+    if src.get("chant") in ("retirer", "garder"):
+        return src["chant"] == "retirer"
+    return not src.get("rechante") and (bool(f.get("instrumental")) or voix_voulue(f))
 
 
 # ------------------------------------------------------------------ 1.4.143 : voix d'homme ET de femme dans la consigne
@@ -769,6 +851,21 @@ def creer(fiche, sortie, params=None, progression=None, arret=lambda: False, tra
         if not peut_partir_de(src["chemin"]):
             raise RuntimeError(_("Ce morceau n'est pas déclaré libre de droits ou à vous : PhilCut peut seulement s'inspirer de son style."))
         options.update(source=src["chemin"], force_source=float(src.get("force", 0.5)), fidele=bool(src.get("fidele")))
+        if chant_retire(f):
+            from . import separation as S
+            manque = S.manquant(params)
+            if manque and src.get("chant") == "retirer":
+                raise RuntimeError(_("Pour retirer le chanteur d'origine : {m}", m=manque))
+            if not manque:
+                import tempfile
+                entier = progression
+                pistes = S.separer(src["chemin"], tempfile.mkdtemp(prefix="philcut-sans-chant-"), 0.0, float(f["duree"]), params,
+                                   (lambda x, t="": entier(0.3 * x, _("Chanteur d'origine retiré (sur ce poste)…"))) if entier else None, arret)
+                options["source"] = pistes["musique"]
+                if entier:
+                    progression = lambda x, t="": entier(0.3 + 0.7 * x, t)
+        if options["source"] == src["chemin"] and voix_voulue(f):
+            options["timbre_source"] = False              # la mélodie du morceau, pas le timbre de son chanteur
     ref = f.get("voix_reference") or {}
     if ref.get("chemin"):
         d = droits(ref["chemin"])

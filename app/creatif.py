@@ -265,7 +265,7 @@ def _extrait_wav(source, duree, dossier):
 
 def _musique(style, sortie, duree, params, instrumental, paroles, langue, bpm, progression, arret, cle, m, e, genre, voix="", options=None):
     """options (0.9.37, fabrique musique) : keyscale, timesignature ; source (morceau libre ou à vous, réorchestré :
-    « cover » d'ACE-Step, sans l'étape de composition), force_source (0..1), fidele (garde la structure de près) ;
+    « cover » d'ACE-Step, sans l'étape de composition), force_source (0..1 : 1 = au plus près du morceau, 0 = il n'est pas suivi), fidele (garde la structure de près) ;
     reference (timbre : votre voix ou celle d'une personne d'accord)."""
     options = options or {}
     caption = dict((k, c) for k, _n, c in STYLES_MUSIQUE).get(style, style)
@@ -295,7 +295,7 @@ def _musique(style, sortie, duree, params, instrumental, paroles, langue, bpm, p
         chemin = os.path.join(d, "demande.json")
         with open(chemin, "w", encoding="utf-8") as f:
             json.dump(req, f, ensure_ascii=False)
-        _lancer(genre, ["--models", P.dossier_modele(cle), "--src-audio", src] + (ref or (["--ref-audio", src] if options.get("fidele") else []))
+        _lancer(genre, ["--models", P.dossier_modele(cle), "--src-audio", src] + (ref or (["--ref-audio", src] if options.get("fidele") and options.get("timbre_source", True) else []))
                 + ["--request", chemin], progression, arret, journal="musique", etape=_("Réorchestration du morceau"))
         sons = [f for f in os.listdir(d) if f.lower().endswith((".mp3", ".wav")) and f != "source.wav"]
         if not sons:

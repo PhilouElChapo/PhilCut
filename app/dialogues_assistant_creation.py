@@ -896,6 +896,11 @@ class DialogueAssistant(QDialog):
         self.histoire.setAccessibleName(_("Que voulez-vous faire ?"))      # 1.4.101 : nom pour l'aide qui pilote
         self.c_histoire.change.connect(self._deviner)
         v.addWidget(self.c_histoire, 1)
+        # 1.4.197 (Philippe, 25/12 : « surbrillance ok ») : les noms du récit qui ont leur fiche dans la bibliothèque, et ceux qui n'en ont pas
+        from .surbrillance import Suivi
+        self.l_noms = QLabel("")
+        v.addWidget(self.l_noms)
+        self.suivi_noms = Suivi(self.histoire, self.l_noms, self._noms_du_recit)
         v.addWidget(QLabel(_("L'assistant comprend :")))
         self.g_genre = QButtonGroup(self)
         self.r_suite = QRadioButton(_("La suite de ce plan (elle part de sa dernière image, avec les mêmes personnes)"))
@@ -1053,6 +1058,8 @@ class DialogueAssistant(QDialog):
         self.c_realisateur.setVisible(not mus and not logo)
         self.l_rush.setVisible(not mus and not logo)
         self.l_manques.setVisible(not mus)
+        if hasattr(self, "suivi_noms"):
+            self.suivi_noms.maj()
         if not hasattr(self, "_exemples_video"):
             self._exemples_video = self.c_histoire.t.placeholderText()
         self.c_histoire.t.setPlaceholderText(self.EXEMPLES_MUSIQUE if mus else self._exemples_video)
@@ -2579,10 +2586,27 @@ class DialogueAssistant(QDialog):
             if any(not pl.get("fichier") for pl in self.seq["plans"]) and not PAP.actif(self.seq):
                 self.faire_brouillon("animatique", realisateur=True)
 
+    def _noms_du_recit(self, texte):
+        """Les fiches de la bibliothèque nommées dans le récit : l'assistant les prend d'office (_bibliotheque_auto). Pas pour une musique."""
+        if hasattr(self, "r_musique") and self.r_musique.isChecked():
+            return []
+        from . import bibliotheque_creations as B, motion_pro as MP, surbrillance as SB
+        try:
+            entrees = B.lister(self.params, ("personnage", "musicien", "objet", "lieu"))
+        except OSError:
+            return []
+        out = []
+        for e in entrees:
+            noms = [n for n in MP.noms_de(e) if len(n) > 2]
+            if noms and any(x for x in SB.reperer(texte, [noms])):
+                ch = MP.fiche_de(e) or B.apercu(e)
+                out.append((e["nom"], noms, bool(ch and os.path.exists(ch))))
+        return out
+
     def _bibliotheque_auto(self):
         """Chaque carte dont le nom correspond à une entrée de la bibliothèque (même genre, accents ignorés) la prend. Renvoie
         les noms pris."""
-        from . import bibliotheque_creations as B
+        from . import bibliotheque_creations as B, motion_pro as MP
         import unicodedata
 
         def net(t):
@@ -2600,7 +2624,7 @@ class DialogueAssistant(QDialog):
             n = net(e.get("nom"))
             if not n:
                 continue
-            x = next((y for y in entrees if net(y["nom"]) == n), None) or (None if decoupe else
+            x = next((y for y in entrees if n in [net(a) for a in MP.noms_de(y)]), None) or (None if decoupe else      # nom ou alias
                 next((y for y in entrees if len(net(y["nom"])) > 3 and (net(y["nom"]) in n or n in net(y["nom"]))), None))
             if x is None:
                 continue

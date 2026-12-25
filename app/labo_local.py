@@ -203,10 +203,33 @@ def convertir_voix(source, reference, sortie, ressemblance=0.7, demi_tons=0, pas
     return sortie
 
 
+def hauteur_mediane(chemin, secondes=90):
+    """La hauteur habituelle d'une voix seule (Hz), 0 si on n'entend pas de voix."""
+    import numpy as np
+    from . import autotune as AT
+    _t, f = AT.hauteurs(AT.lire_mono(chemin)[: int(secondes * AT.TAUX)])
+    f = f[f > 0]
+    return float(np.median(f)) if len(f) >= 20 else 0.0
+
+
+def octave_pour(voix, reference):
+    """1.4.197 (Philippe, 25/12 : voix de femme choisie, voix d'homme entendue) : un timbre de femme posé sur un chant d'homme, à la même
+    hauteur, garde l'air d'un homme. L'octave (0, +12 ou -12 demi-tons) qui rapproche le chant de la voix choisie ; la mélodie ne change pas."""
+    import math
+    try:
+        a, b = hauteur_mediane(voix), hauteur_mediane(reference)
+    except Exception:      # noqa: BLE001 : hauteur illisible : la mélodie reste où elle est
+        return 0
+    if not a or not b:
+        return 0
+    ecart = 12 * math.log2(b / a)
+    return 12 if ecart > 7 else -12 if ecart < -7 else 0
+
+
 def chanter_avec_ma_voix(morceau, reference, sortie, ressemblance=0.7, demi_tons=0, garder=0.0, params=None,
                          progression=None, arret=lambda: False, separer=None, pas=30, modele=None):
     """Le morceau `morceau` chanté avec la voix de `reference` : voix séparée (Demucs), convertie (Seed-VC), remise sur la
-    musique. `garder` (0 à 0,5) laisse entendre un peu de la voix d'origine sous la nouvelle. Renvoie `sortie` (WAV)."""
+    musique. demi_tons : un nombre, ou "auto" (l'octave de la voix choisie). `garder` (0 à 0,5) laisse entendre un peu de la voix d'origine sous la nouvelle. Renvoie `sortie` (WAV)."""
     from . import moteur
     from . import separation as S
     av = lambda f, t="": progression and progression(f, t)
@@ -216,6 +239,10 @@ def chanter_avec_ma_voix(morceau, reference, sortie, ressemblance=0.7, demi_tons
                                     progression=lambda f, t="": av(0.01 + 0.24 * f, _("Séparation : {t}", t=t)), arret=arret)
     ref = os.path.join(tmp, "reference.wav")
     moteur.lancer(["-y", "-v", "error", "-i", reference, "-t", "25", "-ac", "1", "-ar", "44100", ref])
+    if demi_tons == "auto":
+        demi_tons = octave_pour(pistes["voix"], ref)
+        if demi_tons:
+            av(0.25, _("Chant monté d'une octave pour cette voix…") if demi_tons > 0 else _("Chant descendu d'une octave pour cette voix…"))
     nouvelle = os.path.join(tmp, "voix_convertie.wav")
     if modele is None:                     # 1.4.146 : la voix entraînée de la fiche, si elle l'a été
         from . import voix_entrainement as VE

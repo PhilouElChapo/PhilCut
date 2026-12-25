@@ -94,6 +94,7 @@ class DialogueChanter(QDialog):
         g.addLayout(h, 5, 1, 1, 2)
         g.addWidget(QLabel(_("Hauteur")), 6, 0)
         self.hauteur = QComboBox()
+        self.hauteur.addItem(_("Automatique : l'octave de la voix choisie"), "auto")      # 1.4.197
         self.hauteur.addItem(_("Garder la mélodie telle quelle"), 0)
         self.hauteur.addItem(_("Une octave plus bas"), -12)
         self.hauteur.addItem(_("Une octave plus haut"), 12)
@@ -196,15 +197,18 @@ class DialogueChanter(QDialog):
         e = entree or choisir_entree(self, self.params, ("voix",), _("Ma voix, depuis la bibliothèque"))
         if not e:
             return None
-        fi = e.get("fichiers") or {}
-        ch = fi.get("voix_seule") or next((v for k, v in sorted(fi.items()) if k == "parole" or k.startswith("parole_")), None)
+        from . import voix_familles as VF
+        ch, seule = next(((c, s) for x, c, s, _r in VF.voix_chantees(self.params) if x["id"] == e.get("id") and c), ("", True))
+        if not ch:                                       # accord non coché : l'enregistrement est pris, la case reste à cocher
+            fi = e.get("fichiers") or {}
+            ch = fi.get("voix_seule") or next((v for k, v in sorted(fi.items()) if k == "parole" or k.startswith("parole_")), None)
         if not ch or not os.path.exists(ch):
             self.etat.setText(_("« {n} » n'a pas d'enregistrement de voix gardé (seulement une description).", n=e.get("nom", "")))
             return None
         self.reference = ch
         accord = bool((e.get("donnees") or {}).get("accord") or e.get("accord"))
         self.accord.setChecked(accord)
-        self.isoler.setChecked(False)                    # une voix gardée est déjà seule
+        self.isoler.setChecked(not seule and self.isoler.isEnabled())      # une voix gardée est déjà seule, un fichier ajouté non
         self._maj()
         return ch
 
@@ -251,10 +255,13 @@ class DialogueChanter(QDialog):
         morceau, ref = self.morceau, self.reference
         cfg = 0.3 + 0.7 * self.ressemblance.value() / 100.0
         isoler = self.isoler.isChecked() and self.isoler.isEnabled()
-        garder, demi, pas = self.garder.value() / 100.0, int(self.hauteur.currentData()), int(self.qualite.currentData())
+        garder, demi, pas = self.garder.value() / 100.0, self.hauteur.currentData(), int(self.qualite.currentData())
         depart, params = self.depart.value(), self.params
         base = os.path.splitext(os.path.basename(morceau))[0][:40]
         sortie = os.path.join(LL.dossier_sorties(), f"{base} {'essai ' if essai else ''}ma voix {int(time.time())}.wav")
+
+        from . import voix_entrainement as VE
+        modele = VE.modele_de_reference(params, ref)         # avant d'isoler : le fichier isolé n'est plus celui de la fiche
 
         def faire(t):
             nonlocal ref
@@ -266,7 +273,7 @@ class DialogueChanter(QDialog):
             if essai:
                 src = os.path.join(tempfile.mkdtemp(prefix="philcut-essai-chant-"), "essai.wav")
                 moteur.lancer(["-y", "-v", "error", "-ss", str(depart), "-i", morceau, "-t", "20", "-ac", "2", "-ar", "44100", src])
-            return LL.chanter_avec_ma_voix(src, ref, sortie, cfg, demi, garder, params, t.avancer, lambda: t.arret, pas=pas)
+            return LL.chanter_avec_ma_voix(src, ref, sortie, cfg, demi, garder, params, t.avancer, lambda: t.arret, pas=pas, modele=modele)
         self.tache = Tache(faire, _("Chanter avec ma voix"))
         self.taches.append(self.tache)
         self.tache.lier(self)

@@ -223,6 +223,10 @@ class DialogueSequence(QDialog):
             "ex. : Deux amies arrivent au marché un matin d'été. L'une choisit des tomates, l'autre goûte un fromage et rit. "
             "Puis elles s'assoient à la terrasse d'un café. Une fillette passe en courant avec un cerf-volant."))
         v.addWidget(self.histoire, 1)
+        from .surbrillance import Suivi
+        self.l_noms = QLabel("")
+        v.addWidget(self.l_noms)
+        self.suivi_noms = Suivi(self.histoire, self.l_noms, self._noms_connus)
         h = QHBoxLayout()
         for lib, niveau, aide in ((_("Découper en plans (IA de ce poste)"), "locale", _("Rien ne sort de ce poste")),
                                   (_("Découper en plans (IA cloud)"), "cloud", _("Votre clef Claude ou Gemini ; texte seulement")),
@@ -238,6 +242,11 @@ class DialogueSequence(QDialog):
         aide.setWordWrap(True)
         v.addWidget(aide)
         self.onglets.addTab(w, _("1. Histoire"))
+
+    def _noms_connus(self, _texte=""):
+        """1.4.197 : les personnages et lieux de la séquence, avec ou sans image (planche ou photo)."""
+        la = lambda x: any(c and os.path.exists(c) for c in [x.get("planche")] + list(x.get("images") or []))
+        return [(x["nom"], [x["nom"]], la(x)) for x in self.seq.get("personnages", []) + self.seq.get("lieux", []) if x.get("nom")]
 
     def decouper(self, niveau):
         self.seq["histoire"] = self.histoire.toPlainText().strip()
@@ -564,6 +573,10 @@ class DialogueSequence(QDialog):
         self.p_action = QPlainTextEdit()
         self.p_action.setMaximumHeight(60)
         f.addRow(_("Ce qu'on voit"), self.p_action)
+        from .surbrillance import Suivi
+        self.p_noms = QLabel("")
+        f.addRow("", self.p_noms)
+        self.suivi_plan = Suivi(self.p_action, self.p_noms, self._noms_connus)
         # 0.9.70 : une seule action simple par plan, sinon le moteur enchaîne mal (traverser une table pour s'asseoir…)
         self.boite_multi = QWidget()
         hm2 = QHBoxLayout(self.boite_multi)

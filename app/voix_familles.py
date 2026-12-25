@@ -325,6 +325,29 @@ def voix_parlees(params):
     return sorted(out, key=lambda x: _net(x["nom"]))
 
 
+def voix_chantees(params):
+    """Toutes les voix de la bibliothèque, avec l'enregistrement qui donne leur vrai timbre : [(entrée, fichier, voix déjà seule ?, raison)] ;
+    fichier vide et raison dite quand il n'y en a pas. 1.4.197 (Philippe, 25/12 : « je retrouve d'autres voix mais pas toutes ??? ») : la
+    liste en cachait sans dire pourquoi, et oubliait les voix faites de fichiers ajoutés (même entraînées)."""
+    from . import voix_entrainement as VE
+    out = []
+    for e in mes_voix(params):
+        fi, d = e.get("fichiers") or {}, e.get("donnees") or {}
+        ch, seule = fi.get("voix_seule"), True
+        if not ch or not os.path.exists(ch):
+            ch = next((v for k, v in sorted(fi.items()) if (k == "parole" or k.startswith("parole_")) and os.path.exists(v)), "")
+        if not ch:
+            sons = [(c, i) for r, c, i in VE.extraits(e) if not r.startswith("extrait")]        # « extrait » : une pré-écoute faite par le moteur
+            ch, seule = sons[0] if sons else ("", True)
+        if not ch:
+            out.append((e, "", True, _("décrite seulement, sans enregistrement")))
+        elif not (d.get("accord") or e.get("accord")):
+            out.append((e, "", True, _("accord de la personne non coché")))
+        else:
+            out.append((e, ch, seule, ""))
+    return out
+
+
 def garder_parole(params, nom, chemin, accord, variante=""):
     """Garde l'extrait de voix parlée `chemin` (WAV) sous « nom » (sa voix, avec l'accord) ; `variante` (« calme »,
     « enjouée »…) en fait une sous-famille de la même voix. Renvoie l'entrée."""

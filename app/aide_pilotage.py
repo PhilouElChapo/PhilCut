@@ -47,7 +47,7 @@ FENETRES (noms exacts de leurs éléments ; ouvre-les par les chemins du manuel)
   puis « Changer » (payant) ; « Fabriquer en qualité et poser… » termine.
 - Ma bibliothèque de créations : liste « Afficher » (genre), champ « Chercher… », boutons « Nouveau… » (puis le genre :
   Personnage, Voix, Style musical…), « Toute faite… », « Retirer » ; une fiche ouverte a ses champs Nom, Description.
-- Fabrique musique : listes « Famille de style », « Style », « Ambiance », « Voix », « Langue », « Chantée avec » (« Ma voix :
+- Fabrique musique : listes « Famille de style », « Style », « Ambiance », « Voix », « Langue », « Puis rechantée avec » (« Ma voix :
   … » refait le chant avec la vraie voix de l'utilisateur, gratuit), « Modèle sur ce poste » ; champs « Phrase »,
   « Instruments », « Durée » ; case « Sans paroles » ; « Créer la musique » est gratuit (sur ce poste).
 - Personnage animé (pantin) : onglets « Personnages », « Mouvements », « Visage », « Scène » ; « + Nouveau personnage… »,

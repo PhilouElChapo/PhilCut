@@ -10,7 +10,7 @@ démêler : trouver la voix ou trouver le chant ».
 3. Chaque morceau est classé « chant » ou « parole » d'après la hauteur de la voix (notes tenues = chant) : c'est montré
    avant l'envoi, et un seul modèle apprend les deux (celui du chant, qui suit la hauteur, convient aussi à la parole).
 4. L'entraînement part chez Modal (prix annoncé avant, carte graphique L4) ; le modèle (≈ 400 Mo) revient dans la fiche.
-5. Ensuite, sur ce poste et gratuitement : « Chantée avec », voix off, doublage, sous-titres lus utilisent ce modèle.
+5. Ensuite, sur ce poste et gratuitement : « Puis rechantée avec », voix off, doublage, sous-titres lus utilisent ce modèle.
 """
 import os
 import shutil
