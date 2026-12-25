@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.202 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.203 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.203 (la fiche d'une voix en trois etapes)
+- Ma bibliotheque, une voix : 1. ses sons (chacun s'ecoute tel quel ou voix seule, se recoupe, se retire), 2. apprendre sa voix, 3. ecouter le resultat (une phrase ecrite, ou un morceau chante).
+- La fiche dit quels sons ont servi et lesquels sont nouveaux. « Garder son timbre » n'est plus a faire : PhilCut tire le timbre des sons tout seul.
+- Une voix inventee par l'IA : sa description suffit, rien a ajouter ni a entrainer.
+- Chanter avec une voix : le timbre est pris la ou l'on entend vraiment la voix, plus dans l'introduction du morceau.
 
 ### 1.4.202 (moteurs de nouveau telechargeables)
 - La voix ZONOS3, les levres, le labo, les animations et les bouches des personnages sont de nouveau dans le catalogue des moteurs : une mise a jour les en avait effaces.

@@ -30,7 +30,7 @@ class TestSons(unittest.TestCase):
         Cl = next(c for c in vars(D).values() if isinstance(c, type) and hasattr(c, "ajouter_sons"))
         s = mock.Mock(courante={"fichiers": {"voix_seule": "v", "son2": "a"}, "donnees": {"entrainee": {"pas": 1}}})
         Cl.ajouter_sons(s, ["x", "y"])
-        s.enregistrer.assert_called_once_with({"son1": "x", "son3": "y"})
+        s.enregistrer.assert_called_once_with({"son1": "x", "son3": "y"}, {"noms_sons": {"son1": "x", "son3": "y"}, "vraie": True})
         s.decrire_auto.assert_not_called()
 
 

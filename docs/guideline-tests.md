@@ -459,7 +459,7 @@ Il faut une clef fal.ai avec un peu de crédit.
 ## T91 — 0.9.81 : ma bibliothèque de créations, lieux
 
 1. Fabrique IA › « Ma bibliothèque de créations… » : vide au départ. « Nouveau… » › Musicien : nom « Bassiste aux cheveux gris », instrument « basse », description, « ✨ Améliorer », « Enregistrer ». « Faire sa fiche (Gemini)… » : prix demandé, la fiche apparaît.
-2. « Nouveau… » › Voix : « Chanteuse rock chaude », rôle Chanteuse ; « Décrire d'après un morceau… » avec un morceau d'Archangel : la description arrive. Essayer « Garder son timbre… » (case d'accord d'abord).
+2. « Nouveau… » › Voix : « Chanteuse rock chaude », rôle Chanteuse ; « Décrire d'après un morceau… » avec un morceau d'Archangel : la description arrive. Choisir « Une vraie personne », cocher l'accord, « + Ajouter des sons… » (plusieurs), « ▶ voix seule », puis « Apprendre sa voix… » et « ▶ Lui faire dire ».
 3. « Nouveau… » › Style musical : « Archangel, rock mélodique » ; « Ecouter un morceau (sur ce poste)… » : « Entendu : … ».
 4. Assistant vidéo (T90) : une carte « Lieu » apparaît (le décor de l'image) ; « + Un lieu » en ajoute. « ☆ Garder » sur la carte du chauffeur, nom « Chauffeur de limousine ». A l'étape des images : « ☆ Garder » à côté de sa fiche (elle part avec).
 5. Nouvel assistant : sur la carte du chauffeur, « Dans ma bibliothèque » › « Chauffeur de limousine » : le budget ne compte plus sa fiche.

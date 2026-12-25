@@ -1,0 +1,291 @@
+"""1.4.203 — la fiche d'une voix en trois étapes (Ma bibliothèque › Voix).
+
+Philippe, 25/12 21h52 : « pas clair du tout ; nous on veut pouvoir garder la voix, écouter les fichiers enregistrés ayant servi,
+et après écouter le résultat, et pourquoi pas le résultat avec une phrase ». Il croyait que « Garder son timbre » suffisait.
+
+Une vraie personne : 1. ses sons (chacun s'écoute, se recoupe, se retire) ; 2. apprendre sa voix ; 3. écouter le résultat (une
+phrase écrite, ou un morceau chanté). Le timbre de référence est tiré des sons tout seul : plus de bouton pour cela.
+Une voix inventée : sa description suffit ; rien à ajouter ni à entraîner."""
+import os
+
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QRadioButton,
+                               QToolButton, QVBoxLayout, QWidget)
+
+from . import bibliotheque_creations as B
+from . import voix_entrainement as VE
+from .langue import _
+
+
+def vraie(e):
+    """La voix d'une vraie personne (True), ou une voix inventée par l'IA (False)."""
+    d = e.get("donnees") or {}
+    if "vraie" in d:
+        return bool(d["vraie"])
+    if d.get("reel") or d.get("accord") or VE.modele(e) or any(r != "ecoute_origine" for r, _c, _i in VE.vrais_sons(e)):
+        return True
+    # une fiche encore vide : on propose d'abord d'y mettre des sons ; décrite ou réglée, c'est une voix inventée
+    return not (e.get("description") or d.get("voix_decrite") or d.get("variantes") or d.get("reglages") or e.get("fichiers"))
+
+
+def _duree(ch):
+    from . import moteur
+    try:
+        return float((moteur.sonder(ch) or {}).get("duree") or 0)
+    except Exception:      # noqa: BLE001 : fichier illisible, la ligne reste avec son nom
+        return 0.0
+
+
+def _mn(s):
+    return f"{int(s) // 60}:{int(s) % 60:02d}"
+
+
+def nom_du_son(e, role, ch):
+    noms = (e.get("donnees") or {}).get("noms_sons") or {}
+    if noms.get(role):
+        return noms[role]
+    return {"voix_seule": _("Passage gardé (voix seule)"), "ecoute_origine": _("Passage d'origine")}.get(role) or os.path.basename(ch)
+
+
+def _titre(texte):
+    lb = QLabel(f"<b>{texte}</b>")
+    lb.setStyleSheet("font-size:15px; margin-top:8px")
+    lb.setWordWrap(True)
+    return lb
+
+
+def _texte(texte, couleur="#9aa0b4"):
+    lb = QLabel(texte)
+    lb.setWordWrap(True)
+    lb.setStyleSheet(f"color:{couleur}")
+    return lb
+
+
+def _bouton(texte, clic, bulle="", fort=False):
+    b = QPushButton(texte)
+    if bulle:
+        b.setToolTip(bulle)
+    if fort:
+        b.setStyleSheet("font-weight:600")
+    b.clicked.connect(lambda: clic())
+    return b
+
+
+def _petit(texte, clic, bulle):
+    b = QToolButton()
+    b.setText(texte)
+    b.setToolTip(bulle)
+    b.clicked.connect(lambda: clic())
+    return b
+
+
+def _rangee(*ws):
+    h = QHBoxLayout()
+    for w in ws:
+        h.addWidget(w)
+    h.addStretch(1)
+    return h
+
+
+def construire(dlg, e, v):
+    """Pose les étapes de la voix `e` dans la mise en page `v` de la bibliothèque `dlg`."""
+    reelle = vraie(e)
+    g = QButtonGroup(dlg)
+    for oui, lib in ((True, _("Une vraie personne (moi, ou quelqu'un qui est d'accord)")), (False, _("Une voix inventée par l'IA"))):
+        r = QRadioButton(lib)
+        r.setChecked(oui == reelle)
+        r.clicked.connect(lambda _c=False, oui=oui: oui != reelle and QTimer.singleShot(0, lambda: dlg.enregistrer(None, {"vraie": oui})))
+        g.addButton(r)
+        v.addWidget(r)
+    dlg._groupe_voix = g
+    (_reelle if reelle else _inventee)(dlg, e, v)
+    _plus(dlg, e, v)
+
+
+def _lignes_sons(dlg, e, v, sons, appris):
+    grille = QGridLayout()
+    grille.setColumnStretch(1, 1)
+    total = 0.0
+    for k, (role, ch, isolee) in enumerate(sons):
+        s = _duree(ch)
+        total += s
+        grille.addWidget(_petit("▶", lambda ch=ch: dlg.ecouter(ch), _("Ecouter ce son")), k, 0)
+        lb = QLabel(nom_du_son(e, role, ch))
+        lb.setToolTip(nom_du_son(e, role, ch))
+        lb.setMinimumWidth(40)
+        grille.addWidget(lb, k, 1)
+        grille.addWidget(QLabel(_mn(s) if s else ""), k, 2)
+        if appris is not None:
+            su = VE.marque(ch) in appris
+            grille.addWidget(_texte(_("✓ a servi") if su else _("pas encore appris"), "#7fd18b" if su else "#f0a040"), k, 3)
+        grille.addWidget(_petit("✂", lambda role=role, ch=ch: garder_passage(dlg, role, ch),
+                                _("Ne garder qu'un passage : utile si quelqu'un d'autre chante aussi (duo, chœurs)")), k, 5)
+        if not isolee:
+            grille.addWidget(_petit(_("▶ voix seule"), lambda ch=ch: ecouter_voix_seule(dlg, ch),
+                                    _("Ecouter ce que PhilCut retient : la voix sans la musique (calculée une fois, sur ce poste)")), k, 4)
+        grille.addWidget(_petit("✕", lambda role=role: dlg.retirer_fichier(role), _("Retirer ce son de la fiche")), k, 6)
+    v.addLayout(grille)
+    return total
+
+
+def _reelle(dlg, e, v):
+    d = e.get("donnees") or {}
+    ent = d.get("entrainee") or {}
+    apprise = bool(VE.modele(e))
+    sons = VE.vrais_sons(e)
+    appris = set(ent["sons"]) if apprise and "sons" in ent else None
+
+    v.addWidget(_titre(_("1. Ses sons")))
+    v.addWidget(_texte(_("Des morceaux ou des enregistrements où cette personne est seule à chanter ou à parler. La musique est retirée "
+                         "toute seule. Visez 5 à 10 minutes de voix, 2 au moins.")))
+    c = QCheckBox(_("Accord de la personne dont c'est la voix (ou c'est ma voix)"))
+    c.setToolTip(_("Obligatoire : sans cet accord, sa voix n'est ni apprise ni reprise."))
+    c.setChecked(bool(d.get("accord")))
+    c.clicked.connect(lambda: QTimer.singleShot(0, dlg.enregistrer))
+    dlg.extra["accord"] = c
+    v.addWidget(c)
+    if sons:
+        total = _lignes_sons(dlg, e, v, sons, appris)
+        v.addWidget(_texte(_("{n} son(s), {t} en tout, musique comprise.", n=len(sons), t=_mn(total))))
+    dlg.b_ajouter_sons = _bouton(_("+ Ajouter des sons…"), dlg.ajouter_fichier, _("Plusieurs fichiers à la fois si vous voulez"), fort=not sons)
+    v.addLayout(_rangee(dlg.b_ajouter_sons, _bouton(_("Chercher en ligne…"), lambda: dlg.chercher_en_ligne("timbre"),
+                                                   _("Le morceau téléchargé s'ajoute aux sons de cette personne"))))
+
+    v.addWidget(_titre(_("2. Apprendre sa voix")))
+    nouveaux = [1 for _r, ch, _i in sons if appris is not None and VE.marque(ch) not in appris]
+    if not sons:
+        etat = _texte(_("Ajoutez d'abord des sons."))
+    elif not apprise:
+        etat = _texte(_("Pas encore apprise : pour l'instant, PhilCut ne fait qu'approcher son timbre."), "#f0a040")
+    elif nouveaux:
+        etat = _texte(_("⚠ {n} son(s) ajouté(s) depuis : apprenez-la de nouveau pour qu'ils comptent.", n=len(nouveaux)), "#f0a040")
+    else:
+        etat = _texte(_("✓ Apprise le {d}, sur {c} s de chant et {p} s de parole.", d=ent.get("date", "?"), c=int(ent.get("chant_s", 0)),
+                        p=int(ent.get("parole_s", 0))), "#7fd18b")
+    dlg.l_apprise = etat
+    v.addWidget(etat)
+    dlg.b_apprendre = _bouton(_("Apprendre de nouveau…") if apprise else _("Apprendre sa voix…"), dlg.entrainer_voix,
+                              _("Chez Modal, une fois ; la durée de voix trouvée et le prix sont montrés avant, rien ne part sans votre "
+                                "accord. Ensuite, la voix sert sur ce poste, gratuitement"), fort=bool(sons) and (not apprise or bool(nouveaux)))
+    dlg.b_apprendre.setEnabled(bool(sons))
+    v.addLayout(_rangee(dlg.b_apprendre))
+
+    v.addWidget(_titre(_("3. Ecouter le résultat")))
+    h = QHBoxLayout()
+    dlg.phrase_voix = QLineEdit(getattr(dlg, "_derniere_phrase", "") or _(dlg.PHRASE_ESSAI))
+    dlg.phrase_voix.setToolTip(_("Ecrivez ce que la voix doit dire"))
+    h.addWidget(dlg.phrase_voix, 1)
+    dire = lambda: dlg.phrase_essai(texte=dlg.phrase_voix.text().strip() or _(dlg.PHRASE_ESSAI))
+    dlg.b_dire = _bouton(_("▶ Lui faire dire"), dire, _("Sur ce poste, gratuit"), fort=apprise and not nouveaux)
+    h.addWidget(dlg.b_dire)
+    v.addLayout(h)
+    dlg.b_faire_chanter = _bouton(_("♪ Lui faire chanter un morceau…"), lambda: faire_chanter(dlg),
+                                  _("Choisissez un morceau : sa mélodie et ses paroles restent, la voix devient celle-ci (essai de 20 s "
+                                    "possible). Sur ce poste, gratuit"))
+    dernier = os.path.join(e.get("dossier") or "", "essai_voix.wav")
+    boutons = [dlg.b_faire_chanter]
+    if os.path.exists(dernier):
+        boutons.append(_bouton(_("▶ Réécouter la dernière phrase"), lambda: dlg.ecouter(dernier)))
+    for b in [dlg.b_dire] + boutons:
+        b.setEnabled(bool(sons or dlg._reference_voix(e)))
+    v.addLayout(_rangee(*boutons))
+    v.addWidget(_texte(_("Elle est aussi proposée dans la Fabrique musique (« Puis rechantée avec »), la voix off et le doublage.")))
+
+
+def _inventee(dlg, e, v):
+    v.addWidget(_texte(_("La description ci-dessus suffit : rien à ajouter, rien à entraîner. L'IA chante d'après elle.")))
+    v.addLayout(_rangee(_bouton(_("♪ La faire chanter, la régler…"), lambda: dlg.variantes_voix(e),
+                                _("Ouvre « Mes voix… » sur cette voix : pré-écoute, réglages, variantes"), fort=True),
+                        _bouton(_("Décrire d'après un morceau…"), lambda: dlg.voix_depuis_morceau(False),
+                                _("La manière de chanter est décrite sur ce poste ; la voix elle-même n'est pas reprise"))))
+    sons = dlg._sons(e)
+    if sons:
+        v.addWidget(_titre(_("Ses extraits")))
+        for lib, ch in sons:
+            v.addLayout(_rangee(_petit("▶", lambda ch=ch: dlg.ecouter(ch), _("Ecouter ce son")), QLabel(lib)))
+
+
+def _plus(dlg, e, v):
+    """Ce qui sert rarement, replié."""
+    from .dialogues_bibliotheque_creations import texte_fidelite
+    b = QToolButton()
+    b.setText(_("▸ Plus de réglages"))
+    b.setAutoRaise(True)
+    b.setCheckable(True)
+    zone = QWidget()
+    z = QVBoxLayout(zone)
+    z.setContentsMargins(12, 0, 0, 0)
+    noms = ", ".join(x["nom"] for x in (e.get("donnees") or {}).get("variantes") or [])
+    z.addWidget(QLabel(_("Variantes : {v}", v=noms or _("aucune"))))
+    z.addLayout(_rangee(_bouton(_("Variantes et réglages…"), lambda: dlg.variantes_voix(e))))
+    if vraie(e):
+        z.addLayout(_rangee(_bouton(_("Décrire d'après un morceau…"), lambda: dlg.voix_depuis_morceau(False))))
+    dlg.lb_fidelite = QLabel(texte_fidelite(e, dlg._reference_voix(e)))
+    dlg.lb_fidelite.setWordWrap(True)
+    dlg.lb_fidelite.setTextFormat(Qt.RichText)
+    z.addWidget(dlg.lb_fidelite)
+    dlg.lb_detail_essai = _texte("")
+    dlg.lb_detail_essai.hide()
+    z.addWidget(dlg.lb_detail_essai)
+    fich = e.get("fichiers") or {}
+    if fich:
+        z.addLayout(_rangee(dlg._menu_retirer(fich)))
+    zone.setVisible(False)
+
+    def plier(ouvert):
+        zone.setVisible(ouvert)
+        b.setText(_("▾ Plus de réglages") if ouvert else _("▸ Plus de réglages"))
+    b.toggled.connect(plier)
+    dlg.b_plus_voix = b
+    v.addWidget(b)
+    v.addWidget(zone)
+
+
+# ------------------------------------------------------------------------------------------------ gestes
+def ecouter_voix_seule(dlg, ch):
+    """La voix isolée d'un son : tout de suite si elle est déjà faite, sinon calculée sur ce poste puis lue."""
+    e = dlg.courante
+    garde = VE.voix_seule_gardee(e, ch)
+    if garde and os.path.exists(garde):
+        dlg.ecouter(garde)
+        return
+    if dlg._en_calcul():
+        return
+    from . import creatif
+    manque = creatif.separation_manquante(dlg.params)
+    if manque:
+        dlg.etat.setText(manque)
+        return
+    params = dlg.params
+    dlg._lancer(lambda t: VE.isoler_son(e, params, ch, lambda f, x="": t.avancer(f, x), t.arret_demande),
+                _("La voix est isolée de la musique (sur ce poste)"), dlg.ecouter)
+
+
+def garder_passage(dlg, role, ch):
+    """Remplace un son de la fiche par un de ses passages (duo, chœurs, introduction)."""
+    from . import musique_ia as MI
+    from .dialogues_musique_ia import choisir_passage
+    dlg._lacher_son()
+    p = choisir_passage(dlg, ch, _("Garder un passage de ce son"), _("Le passage où cette personne est seule."))
+    if not p:
+        return
+    neuf = MI.extraire_passage(ch, *p)
+    if neuf == ch:
+        return
+    nom = nom_du_son(dlg.courante, role, ch).split(" ✂")[0] + f" ✂ {_mn(p[0])}-{_mn(p[1])}"
+    dlg.courante = B.retirer_fichier(dlg.params, dlg.courante, role)
+    noms = dict((dlg.courante.get("donnees") or {}).get("noms_sons") or {}, **{role: nom})
+    dlg.enregistrer({role: neuf}, {"noms_sons": noms})
+
+
+def faire_chanter(dlg):
+    from .dialogues_chant import DialogueChanter
+    if not dlg.extra["accord"].isChecked():
+        dlg.etat.setText(_("Cochez d'abord l'accord de la personne (ou c'est vous)."))
+        return None
+    dlg._lacher_son()
+    d = DialogueChanter(dlg, dlg.params, None, dlg._reference_voix(dlg.courante))
+    if getattr(dlg, "_test_chanter", None):
+        return dlg._test_chanter(d)
+    d.exec()
+    return d

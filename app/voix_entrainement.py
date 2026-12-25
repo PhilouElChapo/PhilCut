@@ -31,13 +31,108 @@ MINI_TOTAL = 20.0                 # secondes de voix au moins pour que l'entraî
 def extraits(e):
     """Les sons d'une fiche voix : [(rôle, chemin, voix déjà isolée ?)]."""
     out = []
+    auto = bool((e.get("donnees") or {}).get("timbre_auto"))
     for role, ch in sorted((e.get("fichiers") or {}).items()):
+        if role == "voix_seule" and auto:                           # 1.4.203 : tiré des autres sons, il n'est pas un son de plus
+            continue
         if role.startswith(FICHIER_MODELE) or not str(ch).lower().endswith(AUDIO) or not os.path.exists(ch):
             continue
         isolee = role == "voix_seule" or role == "parole" or role.startswith("parole_")
         out.append((role, ch, isolee))
     vrais = [x for x in out if not x[0].startswith("extrait")]     # 1.4.202 : « extrait » est une pré-écoute chantée par le moteur,
     return vrais or out                                             # une autre voix : elle ne se mélange pas aux vrais sons
+
+
+def vrais_sons(e):
+    """Les sons de la personne, sans les pré-écoutes chantées par le moteur."""
+    return [x for x in extraits(e) if not x[0].startswith("extrait")]
+
+
+def marque(ch):
+    """Reconnaît un son qui a servi à l'entraînement (nom et taille : un passage recoupé est un autre son)."""
+    try:
+        return f"{os.path.basename(ch)}:{os.path.getsize(ch)}"
+    except OSError:
+        return ""
+
+
+def voix_seule_gardee(e, ch):
+    """Où est (ou sera) la voix isolée d'un son de la fiche, pour l'écouter sans la recalculer."""
+    from .config import dossier_donnees
+    try:
+        i = os.stat(ch)
+    except OSError:
+        return ""
+    base = os.path.splitext(os.path.basename(ch))[0]
+    return os.path.join(dossier_donnees(), "voix_isolees", str(e.get("id") or "fiche"), f"{base}_{i.st_size}_{int(i.st_mtime)}.flac")
+
+
+def isoler_son(e, params, ch, progression=None, arret=lambda: False, separer=None):
+    """La voix d'un son de la fiche, sans la musique : calculée une fois sur ce poste, puis réutilisée (écoute, entraînement)."""
+    garde = voix_seule_gardee(e, ch)
+    if garde and os.path.exists(garde):
+        return garde
+    from . import moteur, separation as SEP
+    tmp = tempfile.mkdtemp(prefix="philcut-voix-seule-")
+    try:
+        voix = (separer or SEP.separer)(ch, tmp, params=params, progression=progression, arret=arret)["voix"]
+        if arret():
+            raise InterruptedError()
+        os.makedirs(os.path.dirname(garde), exist_ok=True)
+        partiel = garde[:-5] + ".part.flac"
+        moteur.lancer(["-y", "-v", "error", "-i", voix, partiel])
+        os.replace(partiel, garde)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return garde
+
+
+REFERENCE_S = 25.0                # secondes de voix données au moteur comme timbre de référence
+
+
+def reference_depuis(y, bouts, taux=TAUX):
+    """25 s de voix bout à bout, prises dans les passages les plus présents : jamais l'introduction muette d'un morceau."""
+    notes = sorted(bouts, key=lambda b: -float(np.sqrt(np.mean(np.square(y[int(b[0] * taux):int(b[1] * taux)], dtype=np.float64)) + 1e-12)))
+    pris, total = [], 0.0
+    for a, b in notes:
+        if total >= REFERENCE_S:
+            break
+        pris.append((a, min(b, a + REFERENCE_S - total)))
+        total += pris[-1][1] - a
+    return np.concatenate([y[int(a * taux):int(b * taux)] for a, b in sorted(pris)]) if pris else y[:0]
+
+
+def echantillon(voix, sortie):
+    """Écrit dans `sortie` le meilleur timbre de référence d'une voix déjà isolée ; False si l'on n'y trouve pas de voix."""
+    from . import atelier_son as S
+    y = S.lire_tableau(voix, TAUX)
+    y = y.mean(axis=1) if y.ndim == 2 else y
+    r = reference_depuis(y, morceaux(y))
+    if len(r) < 3 * TAUX:
+        return False
+    S.ecrire_wav(np.stack([r, r], axis=1), sortie, TAUX)
+    return True
+
+
+def garder_reference(e, params, voix):
+    """Range la voix de référence tirée des sons de la fiche (ce que faisait à la main « Garder son timbre »)."""
+    from . import bibliotheque_creations as B, musique_ia as MI
+    MI.declarer(voix, voix_accord=True)
+    return B.garder(params, "voix", e["nom"], e.get("description", ""), {"voix_seule": voix}, {"timbre_auto": True, "reel": True}, e["id"])
+
+
+def assurer_reference(e, params, progression=None, arret=lambda: False, isoler=None):
+    """La fiche avec sa voix de référence isolée (faite une fois, sur ce poste, si elle manque)."""
+    fi = e.get("fichiers") or {}
+    if fi.get("voix_seule") or any(k == "parole" or k.startswith("parole_") for k in fi):
+        return e
+    sons = vrais_sons(e)
+    if not sons or not (e.get("donnees") or {}).get("accord"):
+        return e
+    d = tempfile.mkdtemp(prefix="philcut-reference-")
+    voix = sons[0][1] if sons[0][2] else isoler_son(e, params, sons[0][1], progression, arret, isoler)
+    sortie = os.path.join(d, "voix_seule.wav")
+    return garder_reference(e, params, sortie) if not arret() and echantillon(voix, sortie) else e
 
 
 def modele(e):
@@ -126,7 +221,6 @@ def preparer(e, params, dossier, separer=None, progression=None, arret=lambda: F
     """Les morceaux de voix de la fiche, prêts pour l'entraînement : {"extraits": [chemins], "parole": s, "chant": s,
     "ecartes": n, "sources": n}."""
     from . import atelier_son as S
-    from . import separation as SEP
     av = progression or (lambda f, t="": None)
     os.makedirs(dossier, exist_ok=True)
     sources = extraits(e)
@@ -143,9 +237,7 @@ def preparer(e, params, dossier, separer=None, progression=None, arret=lambda: F
             voix = ch
             if not isolee:
                 av(base, _("Extrait {i}/{n} : la voix est séparée de la musique…", i=k + 1, n=len(sources)))
-                pistes = (separer or SEP.separer)(ch, tmp, params=params,
-                                                  progression=lambda f, t="": av(base + part * 0.7 * f, t), arret=arret)
-                voix = pistes["voix"]
+                voix = isoler_son(e, params, ch, lambda f, t="": av(base + part * 0.7 * f, t), arret, separer)
             av(base + part * 0.75, _("Extrait {i}/{n} : découpe aux silences…", i=k + 1, n=len(sources)))
             y = S.lire_tableau(voix, TAUX)
             y = y.mean(axis=1) if y.ndim == 2 else y
@@ -168,8 +260,19 @@ def preparer(e, params, dossier, separer=None, progression=None, arret=lambda: F
                 duree[g] += len(bout) / TAUX
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+    timbre = ""
+    chants = [f for f in faits if os.path.basename(f).startswith("chant_")]
+    if faits:                                       # 1.4.203 : la voix de référence sort des mêmes sons, sans rien demander
+        ys = [S.lire_tableau(f, TAUX) for f in (chants or faits)[:60]]
+        ys = [y.mean(axis=1) if y.ndim == 2 else y for y in ys]
+        bornes = np.cumsum([0] + [len(y) for y in ys]) / TAUX
+        y = np.concatenate(ys)
+        r = reference_depuis(y, list(zip(bornes[:-1], bornes[1:])))
+        os.makedirs(os.path.join(dossier, "reference"), exist_ok=True)
+        timbre = os.path.join(dossier, "reference", "voix_seule.wav")
+        S.ecrire_wav(np.stack([r, r], axis=1), timbre, TAUX)
     av(0.85, _("Extraits prêts"))
-    return {"extraits": faits, "parole": round(duree["parole"], 1), "chant": round(duree["chant"], 1), "ecartes": ecartes,
+    return {"timbre": timbre, "sons": [marque(ch) for _r, ch, _i in sources], "extraits": faits, "parole": round(duree["parole"], 1), "chant": round(duree["chant"], 1), "ecartes": ecartes,
             "sources": len(sources)}
 
 
@@ -184,7 +287,7 @@ def conseil(prep):
     if total >= CONSEIL_TOTAL:
         return ""
     return _("⚠ Seulement {s} s de voix : le timbre sera proche, pas vraiment le sien. Mieux vaut d'abord ajouter 3 à 5 morceaux où "
-             "cette personne chante seule (« Ajouter des sons… ») : au moins 2 minutes de voix, 5 à 10 si possible.", s=int(total))
+             "cette personne chante seule (« + Ajouter des sons… ») : au moins 2 minutes de voix, 5 à 10 si possible.", s=int(total))
 
 
 def entrainer(e, params, prep, progression=None, executer=None):
@@ -199,9 +302,13 @@ def entrainer(e, params, prep, progression=None, executer=None):
     os.makedirs(d, exist_ok=True)
     sortie = os.path.join(d, FICHIER_MODELE + ".pth")
     (executer or CM.entrainer_voix)(params, prep["extraits"], sortie, pas, progression)
+    if prep.get("timbre") and os.path.exists(prep["timbre"]) and (
+            (e.get("donnees") or {}).get("timbre_auto") or not (e.get("fichiers") or {}).get("voix_seule")):
+        e = garder_reference(e, params, prep["timbre"])
     donnees = dict(e.get("donnees") or {})
     import time
-    donnees["entrainee"] = {"date": time.strftime("%Y-%m-%d"), "pas": pas, "chant_s": prep["chant"], "parole_s": prep["parole"]}
+    donnees["entrainee"] = {"date": time.strftime("%Y-%m-%d"), "pas": pas, "chant_s": prep["chant"], "parole_s": prep["parole"],
+                            "sons": prep.get("sons") or []}
     return B.garder(params, "voix", e["nom"], e.get("description", ""), {FICHIER_MODELE: sortie}, donnees, e["id"])
 
 

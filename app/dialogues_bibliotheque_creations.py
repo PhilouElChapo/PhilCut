@@ -443,34 +443,11 @@ class DialogueBibliothequeCreations(QDialog):
             h.addWidget(cr)
             h.addStretch(1)
             self.v_detail.addLayout(h)
-            if (d.get("voix_decrite") or {}).get("fr"):
-                self.v_detail.addWidget(aide(_("Voix décrite : {d}", d=d["voix_decrite"]["fr"])))
-            # 1.2.0 : variantes (chaude, aiguë…) et les 7 réglages, dans « Mes voix… »
-            vs = d.get("variantes") or []
-            hv = QHBoxLayout()
-            hv.addWidget(QLabel(_("Variantes : {v}", v=", ".join(v["nom"] for v in vs) if vs else _("aucune"))))
-            bv = QPushButton(_("Variantes et réglages…"))
-            bv.setToolTip(_("Ouvre « Mes voix… » sur cette voix : curseurs, pré-écoute, « + Ajouter une variante »"))
-            bv.clicked.connect(lambda: self.variantes_voix(e))
-            hv.addWidget(bv)
-            hv.addStretch(1)
-            self.v_detail.addLayout(hv)
-            lf = QLabel(texte_fidelite(e, self._reference_voix(e)))
-            lf.setWordWrap(True)
-            lf.setTextFormat(Qt.RichText)
-            self.v_detail.addWidget(lf)
-            self.lb_fidelite = lf
-            self.lb_detail_essai = aide("")
-            self.lb_detail_essai.hide()
-            self.v_detail.addWidget(self.lb_detail_essai)
-        if e["genre"] in ("personnage", "musicien", "voix"):
-            if e["genre"] == "voix":                    # 1.4.18 : une voix n'a pas de photos
-                self.extra["accord"] = QCheckBox(_("Accord de la personne dont c'est la voix (ou c'est ma voix)"))
-                self.extra["accord"].setToolTip(_("Obligatoire pour « Garder son timbre » : le timbre de l'enregistrement est "
-                                                  "repris. Sans accord, seule une description de la voix est gardée."))
-            else:
-                self.extra["accord"] = QCheckBox(_("Accord de la personne des photos (ou c'est moi)"))
-                self.extra["accord"].setToolTip(_("Obligatoire pour « Réel » et « Inspiré de photos » : la ressemblance est gardée."))
+            from . import fiche_voix
+            fiche_voix.construire(self, e, self.v_detail)        # 1.4.203 : ses sons, l'apprendre, l'écouter
+        if e["genre"] in ("personnage", "musicien"):
+            self.extra["accord"] = QCheckBox(_("Accord de la personne des photos (ou c'est moi)"))
+            self.extra["accord"].setToolTip(_("Obligatoire pour « Réel » et « Inspiré de photos » : la ressemblance est gardée."))
             self.extra["accord"].setChecked(bool(d.get("accord")))
             self.v_detail.addWidget(self.extra["accord"])
         if e["genre"] == "style_musical" and (d.get("inspiration") or {}).get("resume"):
@@ -525,16 +502,11 @@ class DialogueBibliothequeCreations(QDialog):
                                            "dans ce style. Si son morceau d'origine est sur ce poste, la Fabrique permet d'en rester "
                                            "proche.")))
         fich = e.get("fichiers") or {}
-        if fich:
+        if fich and e["genre"] != "voix":
             hf = QHBoxLayout()
             hf.addWidget(aide(_("Fichiers : {l}", l=", ".join(sorted(os.path.basename(x) for x in fich.values())))), 1)
             # 1.4.125 (Philippe : « comment reprendre proprement la fiche en supprimant des informations ») : retirer un fichier
-            bf = QPushButton(_("Retirer un fichier ▾"))
-            bf.setToolTip(_("Le fichier choisi part dans la corbeille de la bibliothèque ; la fiche reste."))
-            mf = QMenu(bf)
-            for role, ch in sorted(fich.items()):
-                mf.addAction(os.path.basename(ch), lambda r=role: self.retirer_fichier(r))
-            bf.setMenu(mf)
+            bf = self._menu_retirer(fich)
             hf.addWidget(bf)
             self.v_detail.addLayout(hf)
         h = QHBoxLayout()
@@ -543,7 +515,7 @@ class DialogueBibliothequeCreations(QDialog):
         b.clicked.connect(lambda: self.enregistrer())
         h.addWidget(b)
         sons = self._sons(e)
-        essai = e["genre"] in ("voix", "musicien") and self._reference_voix(e)
+        essai = e["genre"] == "musicien" and self._reference_voix(e)
         # 1.4.136 (Philippe, 14/12 22h43-44 : « style musical créé, mais il faudrait l'écouter » ; idem un modèle de musique) :
         # les morceaux écoutés du style (s'ils sont sur ce poste), et un court essai joué par l'IA musique de ce poste
         if e["genre"] == "style_musical":
@@ -560,7 +532,7 @@ class DialogueBibliothequeCreations(QDialog):
             b.clicked.connect(lambda: self.essai_musique())
             self.b_essai_musique = b
             h.addWidget(b)
-        if sons or essai:                                # 1.4.18 (Philippe, 01/12 : « on ne peut pas tester »)
+        if (sons or essai) and e["genre"] != "voix":     # 1.4.18 (Philippe, 01/12 : « on ne peut pas tester »)
             b = QPushButton("▶ " + _("Ecouter"))
             # 1.4.125 (Philippe, 13/12 22h05 : « tu n'écoutes pas ce qui est lié à la fiche mais les fichiers » ; choix : les
             # deux) : d'abord la voix telle que PhilCut l'utilisera, puis les fichiers de CETTE fiche, chacun nommé
@@ -584,12 +556,10 @@ class DialogueBibliothequeCreations(QDialog):
                 b.clicked.connect(lambda: self.ecouter(sons[0][1]))
             b.setToolTip(_("Ecoute ici, sans rien fabriquer"))
             h.addWidget(b)
-        b = QPushButton(_("Ajouter des sons…") if e["genre"] == "voix" else _("Ajouter un fichier…"))
-        if e["genre"] == "voix":
-            b.setToolTip(_("Un ou plusieurs morceaux ou enregistrements où cette personne est seule à chanter ou à parler ; la musique "
-                           "est retirée toute seule. 5 à 10 minutes en tout donnent la meilleure voix entraînée"))
-        b.clicked.connect(self.ajouter_fichier)
-        h.addWidget(b)
+        if e["genre"] != "voix":
+            b = QPushButton(_("Ajouter un fichier…"))
+            b.clicked.connect(self.ajouter_fichier)
+            h.addWidget(b)
         if e["genre"] in ("personnage", "musicien", "objet"):
             b = QPushButton(_("Faire sa fiche (Gemini)…"))
             b.setToolTip(_("Face, trois quarts, profil, en pied, d'après ses photos (selon « Création »), sa description et sa "
@@ -610,37 +580,6 @@ class DialogueBibliothequeCreations(QDialog):
             b = QPushButton(_("Faire son image (Gemini)…"))
             b.setToolTip(_("La tenue seule, sur fond neutre, d'après sa description ; environ 0,04 $"))
             b.clicked.connect(self.faire_image_tenue)
-            h.addWidget(b)
-        if e["genre"] == "voix":
-            b = QPushButton(_("Décrire d'après un morceau…"))
-            b.setToolTip(_("La voix est isolée sur ce poste puis décrite ; rien n'est envoyé"))
-            b.clicked.connect(lambda: self.voix_depuis_morceau(False))
-            h.addWidget(b)
-            b = QPushButton(_("Garder son timbre…"))
-            b.setToolTip(_("Seulement votre voix ou celle d'une personne d'accord (case ci-dessus)"))
-            b.clicked.connect(lambda: self.voix_depuis_morceau(True))
-            h.addWidget(b)
-            # 1.4.146 (Philippe, 15/12) : la vraie voix, apprise sur les extraits de la fiche (chez Modal, une fois)
-            b = QPushButton(_("Entraîner cette voix…"))
-            b.setToolTip(_("Apprend la voix sur tous les sons de la fiche (la musique est d'abord retirée, chant et parole "
-                           "triés) : une fois chez Modal, prix annoncé avant ; ensuite, sur ce poste et gratuit, « Chantée "
-                           "avec », voix off, doublage et sous-titres lus utilisent vraiment cette voix"))
-            b.clicked.connect(lambda: self.entrainer_voix())
-            h.addWidget(b)
-            from . import voix_entrainement as VE
-            ent = (e.get("donnees") or {}).get("entrainee") or {}
-            if VE.modele(e) and ent:
-                lb = QLabel(_("✓ Voix entraînée le {d} ({c} s de chant, {p} s de parole) : utilisée partout pour cette voix.",
-                              d=ent.get("date", "?"), c=int(ent.get("chant_s", 0)), p=int(ent.get("parole_s", 0))))
-                lb.setWordWrap(True)
-                lb.setStyleSheet("color:#7fd18b")
-                self.v_detail.addWidget(lb)
-        if e["genre"] == "voix":                    # 1.4.9 : comme pour créer une musique, le morceau peut venir d'Internet
-            b = QPushButton(_("Chercher en ligne…"))
-            m = QMenu(b)
-            m.addAction(_("Décrire la manière de chanter (sur ce poste)…"), lambda: self.chercher_en_ligne("voix"))
-            m.addAction(_("Garder le timbre (vous ou une personne d'accord)…"), lambda: self.chercher_en_ligne("timbre"))
-            b.setMenu(m)
             h.addWidget(b)
         if e["genre"] == "style_musical":
             b = QPushButton(_("Ajouter un morceau (sur ce poste)…") if morceaux_du_style(e) else _("Ecouter un morceau (sur ce poste)…"))
@@ -689,6 +628,15 @@ class DialogueBibliothequeCreations(QDialog):
         # trois par ligne, au lieu de déborder de la fenêtre
         self.v_detail.addLayout(en_grille(h, 2))      # 1.4.57 : deux par ligne, largeur égale (encore rognés à trois)
         self.v_detail.addStretch(1)
+
+    def _menu_retirer(self, fich):
+        bf = QPushButton(_("Retirer un fichier ▾"))
+        bf.setToolTip(_("Le fichier choisi part dans la corbeille de la bibliothèque ; la fiche reste."))
+        mf = QMenu(bf)
+        for role, ch in sorted(fich.items()):
+            mf.addAction(os.path.basename(ch), lambda r=role: self.retirer_fichier(r))
+        bf.setMenu(mf)
+        return bf
 
     @staticmethod
     def _ligne_groupe(lm, m):
@@ -1323,10 +1271,11 @@ class DialogueBibliothequeCreations(QDialog):
                 k += 1
             neufs[f"son{k}"] = ch
             pris.add(f"son{k}")
-        self.enregistrer(neufs)
+        noms = dict((e.get("donnees") or {}).get("noms_sons") or {}, **{r: os.path.basename(c) for r, c in neufs.items()})
+        self.enregistrer(neufs, {"noms_sons": noms, "vraie": True})
         e = self.courante or {}
         if (e.get("donnees") or {}).get("entrainee"):
-            self.etat.setText(_("✓ {n} son(s) ajouté(s) : relancez « Entraîner cette voix… » pour qu'ils comptent.", n=len(neufs)))
+            self.etat.setText(_("✓ {n} son(s) ajouté(s) : cliquez « Apprendre de nouveau… » pour qu'ils comptent.", n=len(neufs)))
         elif not ((e.get("donnees") or {}).get("voix_decrite") or {}).get("fr"):
             self.decrire_auto(chemins[0])
 
@@ -1483,7 +1432,7 @@ class DialogueBibliothequeCreations(QDialog):
         e = e or self.courante
         ref = self._reference_voix(e or {})
         if not ref or not os.path.exists(ref):
-            self.etat.setText(_("Cette voix n'a pas encore de son : « Garder son timbre… » ou « Ajouter des sons… » d'abord."))
+            self.etat.setText(_("Cette voix n'a pas encore de son : « + Ajouter des sons… » d'abord."))
             return None
         sortie = os.path.join(e["dossier"], "essai_voix.wav") if e.get("dossier") else os.path.join(B.dossier(self.params),
                                                                                                    "essai_voix.wav")
@@ -1496,6 +1445,14 @@ class DialogueBibliothequeCreations(QDialog):
         etat = {"x": _("chargement du modèle de voix (une minute la première fois)"), "p": 0, "t0": time.monotonic()}
 
         def travail(tache):
+            nonlocal ref
+            if e.get("genre") == "voix":             # 1.4.203 : la voix de référence est isolée des sons une fois, toute seule
+                try:
+                    etat["e"] = VE.assurer_reference(e, params, lambda f, x="": tache.avancer(
+                        0.3 * f, x or _("voix isolée de la musique")), lambda: tache.arret)
+                except Exception:      # noqa: BLE001 : séparateur absent ou son illisible : l'essai se fait avec le son tel quel
+                    etat["e"] = e
+                ref = self._reference_voix(etat["e"]) or ref
             VX.lire_ma_voix(texte, sortie, params, ref, progression=tache.avancer, arret=lambda: tache.arret, convertir=False)
             fait = False
             if entrainee and not tache.arret:
@@ -1536,6 +1493,8 @@ class DialogueBibliothequeCreations(QDialog):
                     self.etat.setText(_("✕ Essai impossible : {e}", e=texte_erreur(err)[:250] if err else "?"))
                     return
                 chemin, fait = r
+                if etat.get("e") and self.courante and self.courante.get("id") == etat["e"].get("id"):
+                    self.courante = etat["e"]
                 self.ecouter(chemin)
                 if entrainee and not fait:
                     self.etat.setText(_("▶ « {n} » : timbre de l'extrait seulement — la voix entraînée n'a pas servi (le moteur "
@@ -1666,8 +1625,8 @@ class DialogueBibliothequeCreations(QDialog):
                       "morceau protégé sert seulement de modèle de style : il est décrit, jamais copié.")
         else:
             timbre = quoi == "timbre"
-            utiliser = lambda ch: self.voix_depuis_morceau(timbre, ch)
-            lib = _("Garder ce timbre") if timbre else _("Décrire cette voix")
+            utiliser = (lambda ch: self.ajouter_sons([ch])) if timbre else (lambda ch: self.voix_depuis_morceau(False, ch))
+            lib = _("Ajouter à ses sons") if timbre else _("Décrire cette voix")
             aide_ = _("<b>Voix de référence</b> : seulement <b>votre voix, ou celle d'une personne qui vous a donné son accord</b>. "
                       "Jamais un chanteur ou une personne connue : pour cela, sa manière de chanter est décrite (« à la manière "
                       "de »), le timbre n'est pas gardé.") if timbre else \
@@ -1737,7 +1696,7 @@ class DialogueBibliothequeCreations(QDialog):
             self.etat.setText(_("Cochez d'abord l'accord de la personne (ou c'est vous) : sa voix sera apprise."))
             return
         if not VE.extraits(e):
-            self.etat.setText(_("Cette fiche n'a aucun son : « Ajouter des sons… » (chant ou parole de la personne)."))
+            self.etat.setText(_("Cette fiche n'a aucun son : « + Ajouter des sons… » (chant ou parole de la personne)."))
             return
         if not CM.jeton(self.params.get("clef_modal", "")):
             self.etat.setText(_("Il faut un jeton Modal : Préférences › IA (Modal offre 30 $ de calcul par mois)."))
@@ -1945,9 +1904,6 @@ def texte_fidelite(e, reference=None):
         chant = inv(_("voix chantée inventée par l'IA d'après la description"))
     lignes.append(_("Voix off, doublage, sous-titres lus, « Continuer avec ma voix » : {t}", t=parole))
     lignes.append(_("« Puis rechantée avec » (Fabrique musique) : {t}", t=chant))
-    lignes.append(_("Garder son timbre pour une musique (ACE-Step) : {t}",
-                    t=inv(_("couleur de la voix seulement, chant créé par l'IA")) if timbre or entrainee else
-                    inv(_("non disponible sans timbre gardé"))))
     tete = _("Fidélité à l'original — <b>en gras</b> : presque identique ; {i}", i=inv(_("inventé ou refait par l'IA")))
     return tete + "<br>" + "<br>".join("• " + x for x in lignes)
 

@@ -258,14 +258,19 @@ def chanter_avec_ma_voix(morceau, reference, sortie, ressemblance=0.7, demi_tons
     pistes = (separer or S.separer)(morceau, tmp, params=params,
                                     progression=lambda f, t="": av(0.01 + 0.24 * f, _("Séparation : {t}", t=t)), arret=arret)
     ref = os.path.join(tmp, "reference.wav")
-    moteur.lancer(["-y", "-v", "error", "-i", reference, "-t", "25", "-ac", "1", "-ar", "44100", ref])
+    from . import voix_entrainement as VE
+    try:                                   # 1.4.203 : 25 s où l'on entend vraiment la voix (avant : les 25 premières, souvent l'introduction)
+        trouve = VE.echantillon(reference, ref)
+    except Exception:      # noqa: BLE001 : fichier que le lecteur interne ne lit pas : on garde l'ancienne façon
+        trouve = False
+    if not trouve:
+        moteur.lancer(["-y", "-v", "error", "-i", reference, "-t", "25", "-ac", "1", "-ar", "44100", ref])
     if demi_tons == "auto":
         demi_tons = octave_pour(pistes["voix"], ref)
         if demi_tons:
             av(0.25, _("Chant monté d'une octave pour cette voix…") if demi_tons > 0 else _("Chant descendu d'une octave pour cette voix…"))
     nouvelle = os.path.join(tmp, "voix_convertie.wav")
     if modele is None:                     # 1.4.146 : la voix entraînée de la fiche, si elle l'a été
-        from . import voix_entrainement as VE
         modele = VE.modele_de_reference(params, reference)
     convertir_voix(pistes["voix"], ref, nouvelle, ressemblance, demi_tons, pas, progression=progression, arret=arret,
                    debut=0.25, fin=0.95, modele=modele)

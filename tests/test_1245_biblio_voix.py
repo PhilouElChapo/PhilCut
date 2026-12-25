@@ -99,7 +99,7 @@ class Bibliotheque(unittest.TestCase):
         dlg._detail()
         with mock.patch("app.creatif.separation_manquante", lambda p: "pas de séparateur"), \
                 mock.patch("app.musique_ia.decrire_voix", lambda ch, p=None, a=None: {"fr": "voix grave", "en": "deep voice"}), \
-                mock.patch("app.widgets.ouvrir_fichier", lambda *a, **k: self.son):
+                mock.patch("app.widgets.ouvrir_fichiers", lambda *a, **k: [self.son]):
             dlg.ajouter_fichier()
             t0 = time.time()
             while "Voix décrite" not in dlg.etat.text() and time.time() - t0 < 15:
