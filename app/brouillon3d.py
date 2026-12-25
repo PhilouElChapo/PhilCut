@@ -200,6 +200,8 @@ def valider(scene, dossiers_glb=()):
         out["fond_transparent"] = True
     if scene.get("camera_fixe"):                             # 1.4.190
         out["camera_fixe"] = True
+    if scene.get("camera_exacte"):                           # 1.4.199 : le cadre de l'image du plan, jamais recadré
+        out["camera_exacte"] = True
     if isinstance(scene.get("jonction"), dict):              # 1.4.190 : l'image dont le plan part et où il revient
         out["jonction"] = scene["jonction"]
     p = _slug(scene.get("principal")) if scene.get("principal") else ""

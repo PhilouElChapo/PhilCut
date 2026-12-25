@@ -639,7 +639,7 @@ def appliquer(seq, analyse, image=None, image_cartes=None):
                         "consigne", "clef_main", "enchaine_main",
                         # 1.4.26 : la construction pas à pas et les prises suivent le plan
                         "garde", "fin_choisie", "depart_suite", "image_enchainee", "cadrage_depart", "entier", "prises",
-                        "_avant_pas", "depart_envoye", "refs", "entres", "entree_ou", "saut_debut", "debut_coupe"):
+                        "_avant_pas", "depart_envoye", "refs", "entres", "trace", "entree_ou", "saut_debut", "debut_coupe"):
                 if cle in vieux:
                     pl[cle] = vieux[cle]
             if vieux.get("enchaine_main"):

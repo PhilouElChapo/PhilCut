@@ -2260,6 +2260,19 @@ class DialogueAssistant(QDialog):
         self.l_plans.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.l_plans.currentRowChanged.connect(self._voir_plan)
         v.addWidget(self.l_plans, 1)
+        # 1.4.199 (Philippe, 25/12 : « rajouter cette option quand les choses sont complexes, tu peux le proposer ») : le tracé des
+        # déplacements, rendu en gris par Blender ; le parcours habituel ne change pas
+        htr = QHBoxLayout()
+        self.b_tracer = QPushButton(_("🎬 Régler les déplacements (Blender)…"))
+        self.b_tracer.setToolTip(_("Pour un plan complexe, ou un plan raté : vous tracez qui va où sur l'image et vu de dessus, vous le voyez en gris "
+                                   "(gratuit, sur ce poste), puis l'IA vidéo le suit avec vos fiches. La prise actuelle est gardée."))
+        self.b_tracer.clicked.connect(lambda: self.regler_deplacements())
+        htr.addWidget(self.b_tracer)
+        self.l_tracer = QLabel("")
+        self.l_tracer.setWordWrap(True)
+        self.l_tracer.setStyleSheet("color:#c98a00")
+        htr.addWidget(self.l_tracer, 1)
+        v.addLayout(htr)
         from .dialogues_creatif import ApercuCreation
         self.apercu = ApercuCreation(self)
         self.apercu.hide()
@@ -3724,6 +3737,8 @@ class DialogueAssistant(QDialog):
         if 0 <= r < self.l_plans.count():
             self.l_plans.setCurrentRow(r)
         self._remplir_defauts()
+        if hasattr(self, "b_tracer"):
+            self._maj_tracer()
 
     # ------------------------------------------------------------------ 0.9.98 : le correcteur
     def _remplir_defauts(self):
@@ -4010,7 +4025,123 @@ class DialogueAssistant(QDialog):
             out.append(pl["fichier"])
         return out
 
+    def _plan_a_tracer(self):
+        """Le plan choisi dans la liste, sinon celui à fabriquer."""
+        plans = self.seq.get("plans") or []
+        r = self.l_plans.currentRow()
+        if 0 <= r < len(plans):
+            return r
+        i = PAP.etape(self.seq)["plan"] if PAP.actif(self.seq) else next((k for k, p in enumerate(plans) if not p.get("fichier")), 0)
+        return i if 0 <= i < len(plans) else -1
+
+    def _maj_tracer(self):
+        """Proposé, jamais imposé : la raison à côté du bouton, seulement quand le plan est complexe."""
+        i = self._plan_a_tracer()
+        self.b_tracer.setEnabled(i >= 0 and not self._en_calcul())
+        if i < 0:
+            self.l_tracer.setText("")
+            return
+        from . import trace_plan as TP
+        pl = self.seq["plans"][i]
+        raison = TP.complexe(pl.get("action"), Q.visibles(self.seq, pl))
+        self.l_tracer.setText(_("Plan {n} : déplacements déjà tracés, à reprendre si besoin.", n=i + 1) if pl.get("trace") else
+                              _("★ Plan {n} complexe ({r}) : tracez-le avant de payer.", n=i + 1, r=raison) if raison and not pl.get("garde") else "")
+
+    def regler_deplacements(self, i=None):
+        """Tracer → voir en gris (Blender) → l'IA vidéo suit : une prise de plus, l'ancienne est gardée."""
+        from . import trace_plan as TP
+        from .dialogues_trace_plan import DialogueTracePlan
+        i = self._plan_a_tracer() if i is None else i
+        if i < 0 or self._en_calcul():
+            return
+        depart = Q.depart_prevu(self.seq, i) or (self.image if i == 0 and self._suite() else "")
+        if not depart or not os.path.exists(depart):
+            self.etat.setText(_("Plan {n} : il faut d'abord son image de départ (étape « 4. Les images », ou garder le plan d'avant).", n=i + 1))
+            return
+        pl = self.seq["plans"][i]
+        sujets, a_placer = TP.sujets_du_plan(self.seq, i, depart, self._image_cartes() or "")
+        if not sujets:
+            self.etat.setText(_("Plan {n} : aucune personne ni objet à déplacer. Mettez d'abord les personnes et objets dans « Qui » (étape 3).", n=i + 1))
+            return
+        from . import blender
+        note = pl.get("action") or ""
+        if not blender.trouver(self.params):
+            note += "\n" + _("Blender sera téléchargé une fois depuis blender.org (environ {t} Mo).", t=blender.TAILLE_MO)
+        d = DialogueTracePlan(self, _("Plan {n} : régler les déplacements", n=i + 1), depart, sujets, pl.get("duree") or Q.DUREE_PLAN,
+                              pl.get("trace"), note)
+        if a_placer and not pl.get("trace"):
+            d.deplacer_depart.setChecked(True)
+            d.annoncer(_("Placez d'abord chacun sur l'image (tirez-le), puis décochez « Déplacer sa place de départ » pour tracer."))
+        ok = self._test_trace(d) if hasattr(self, "_test_trace") else d.exec() == QDialog.Accepted
+        pl["trace"] = d.trace
+        Q.enregistrer(self.seq)
+        self._maj_tracer()
+        if ok:
+            self._tracer_en_gris(i, d.trace, d.taille, depart)
+
+    def _tracer_en_gris(self, i, trace, taille, depart):
+        from . import trace_plan as TP
+        params, dossier = self.params, Q.dossier(self.seq)
+
+        def fin(b, _e):
+            if not b:
+                return
+            from . import generateurs_video as GV
+            from .dialogues_brouillon3d import DialogueBrouillon3D
+            plan, images = TP.preparer(self.seq, i, trace, depart, taille)
+            m = GV.guide(b["modele_guide"])
+            d = DialogueBrouillon3D(self, params, b, plan["en"], m, plan["duree"], dossier)
+            d.b_sans.setText(_("‹ Revenir au tracé"))
+            avis = [] if any(x["id"] == m["id"] for x in GV.guides(params)) else [
+                _("Aucune clef pour « {m} » : le brouillon reste gratuit, mais le plan final demande une clef fal.ai.", m=m["nom"].split(" :")[0])]
+            d.regler(plan, images, avis)
+            ok = self._test_gris(d) if hasattr(self, "_test_gris") else d.exec() == QDialog.Accepted
+            if not ok:
+                if d.sans:
+                    self.regler_deplacements(i)
+                else:
+                    self.etat.setText(_("Brouillon laissé de côté : le tracé est gardé, rien n'est payé."))
+                return
+            if not self._defaire_d_accord(i, _("Plan {n} d'après le tracé", n=i + 1)):
+                return
+            plan["en"] = d.description()
+            plan["duree"] = float((d.brouillon.get("scene") or {}).get("duree") or plan["duree"])
+            self._filmer_trace(i, plan, images, d.brouillon, GV.prix_guide(d.modele or m, plan["duree"]))
+        self._lancer(lambda t: TP.brouillon(params, trace, taille, dossier, i, depart, t.avancer, lambda: t.arret),
+                     _("Plan {n} : le tracé rendu en gris par Blender", n=i + 1), fin)
+
+    def _filmer_trace(self, i, plan, images, b, prix):
+        from . import motion_pro as MP
+        params, dossier, format_ = self.params, Q.dossier(self.seq), self.seq.get("format", "16:9")
+
+        def travail(t):
+            r = MP.filmer_plan3d(params, plan, b, images, dossier, format_, t.avancer, lambda: t.arret)
+            sortie = os.path.join(dossier, f"plan{i + 1:02d}_trace_{int(time.time())}.mp4")
+            os.replace(r["chemin"], sortie)
+            return sortie
+
+        def fin(ch, _e):
+            if not ch:
+                return
+            pl = self.seq["plans"][i]
+            garde, prises = pl.get("trace"), self._prises(pl)
+            PAP.ranger(pl)
+            pl["prises"] = [x for x in dict.fromkeys(prises + (pl.get("prises") or [])) if os.path.exists(x)]
+            if PAP.actif(self.seq):
+                PAP.defaire_apres(self.seq, i)
+            pl.update(fichier=ch, trace=garde, verdict=None, duree=int(round(plan["duree"])))
+            A.depenser(self.seq, _("Plan {i}", i=i + 1), prix)
+            Q.enregistrer(self.seq)
+            self._remplir_video()
+            self.l_plans.setCurrentRow(i)
+            self._voir_plan(i)
+            self._maj()
+            self.etat.setText(_("✓ Plan {n} fait d'après votre tracé : regardez-le. L'ancienne prise reste dans « Prise ».", n=i + 1))
+        self._lancer(travail, _("Plan {n} : l'IA vidéo suit votre tracé", n=i + 1), fin)
+
     def _voir_plan(self, r):
+        if hasattr(self, "b_tracer"):
+            self._maj_tracer()
         if 0 <= r < len(self.seq["plans"]):
             pl = self.seq["plans"][r]
             f = pl.get("fichier")

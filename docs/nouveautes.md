@@ -4,7 +4,14 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.198 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.199 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.199 (tracer les deplacements d'un plan)
+- Assistant video, etape 5 : bouton « Regler les deplacements (Blender) ». On trace sur l'image qui va ou, on corrige vu de dessus, on joue le resultat tout de suite, puis Blender le montre en gris (gratuit, sur ce poste). L'IA video le suit ensuite avec vos fiches ; la prise actuelle est gardee.
+- Propose seulement quand un plan est complexe (plusieurs deplacements, ou quelqu'un qui bouge parmi d'autres). Le parcours habituel ne change pas.
+- Pour chaque point : heure, pause, hauteur (escalier), geste, expression. Camera : fixe, avance, recule, glisse, monte, ou suit quelqu'un.
+- PhilCut previent si quelqu'un court, touche quelqu'un, traverse un objet ou sort de l'image.
+- Pantin : il court, monte les marches, tend la main, prend, telephone, tourne la tete.
 
 ### 1.4.198 (la surbrillance connait les cadres)
 - Assistant video, continuer un plan : les personnes et objets encadres dans l'image (ou venus d'une photo) sont surlignes comme ceux de la bibliotheque, avec la couleur de leur cadre.

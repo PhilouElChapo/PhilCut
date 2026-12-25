@@ -328,7 +328,7 @@ def recadrer(bpy, scene, objets, cam, cible, cad):
     from mathutils import Vector
     sc = bpy.context.scene
     ob = objets.get(scene.get("principal") or "")
-    if ob is None:
+    if ob is None or scene.get("camera_exacte"):
         return
     if scene.get("camera_fixe"):
         return recadrer_fixe(bpy, scene, objets, cam, cible)

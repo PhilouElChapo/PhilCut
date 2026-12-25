@@ -23,8 +23,16 @@ GESTES = {
     "incline": "a small bow",
     "marche": "walking (move the mannequin with its keys at the same time)",
     "assis": "sitting (on a chair, give one as a cube)",
+    # 1.4.199 (Philippe, 25/12 : « nous devons donc améliorer le pantin »)
+    "court": "running (move the mannequin with its keys at the same time)",
+    "monte": "climbing steps (move the mannequin with its keys, z included)",
+    "tend_main": "holding out the right hand to shake hands or to help",
+    "prend": "reaching forward and taking something with both hands",
+    "telephone": "on the phone, right hand at the ear",
+    "regarde_gauche": "turning the head to the left",
+    "regarde_droite": "turning the head to the right",
 }
-CYCLIQUES = {"salut": 0.28, "applaudit": 0.18, "parle": 0.45, "marche": 0.32}      # demi-période (s)
+CYCLIQUES = {"salut": 0.28, "applaudit": 0.18, "parle": 0.45, "marche": 0.32, "court": 0.2, "monte": 0.42}      # demi-période (s)
 TRANSITION = 0.35
 MAX_MANNEQUINS = 4
 PIVOTS = ("torse", "tete", "ep_g", "cou_g", "ep_d", "cou_d", "han_g", "gen_g", "han_d", "gen_d")
@@ -70,6 +78,32 @@ def _pose(geste, phase=0):
         p["gen_g"], p["gen_d"] = [30 if s < 0 else 5, 0, 0], [30 if s > 0 else 5, 0, 0]
         p["ep_g"], p["ep_d"] = [25 * s, -8, 0], [-25 * s, 8, 0]
         p["cou_g"], p["cou_d"] = [-20, 0, 0], [-20, 0, 0]
+    elif geste == "court":
+        s = 1 if phase else -1
+        p["torse"] = [12, 0, 0]
+        p["han_g"], p["han_d"] = [-45 * s, 0, 0], [45 * s, 0, 0]
+        p["gen_g"], p["gen_d"] = [70 if s < 0 else 20, 0, 0], [70 if s > 0 else 20, 0, 0]
+        p["ep_g"], p["ep_d"] = [40 * s, -8, 0], [-40 * s, 8, 0]
+        p["cou_g"], p["cou_d"] = [-85, 0, 0], [-85, 0, 0]
+    elif geste == "monte":
+        s = 1 if phase else -1
+        p["torse"] = [8, 0, 0]
+        p["han_g"], p["han_d"] = [-60 if s > 0 else 5, 0, 0], [-60 if s < 0 else 5, 0, 0]
+        p["gen_g"], p["gen_d"] = [70 if s > 0 else 5, 0, 0], [70 if s < 0 else 5, 0, 0]
+        p["ep_g"], p["ep_d"] = [15 * s, -8, 0], [-15 * s, 8, 0]
+        p["cou_g"], p["cou_d"] = [-25, 0, 0], [-25, 0, 0]
+    elif geste == "tend_main":
+        p["ep_d"], p["cou_d"] = [-55, 5, 0], [-30, 0, 0]
+    elif geste == "prend":
+        p["torse"] = [12, 0, 0]
+        p["ep_g"], p["ep_d"] = [-60, 5, 0], [-60, -5, 0]
+        p["cou_g"], p["cou_d"] = [-20, 0, 0], [-20, 0, 0]
+        p["tete"] = [12, 0, 0]
+    elif geste == "telephone":
+        p["ep_d"], p["cou_d"] = [-45, 25, 0], [-135, 0, 0]
+        p["tete"] = [0, 6, 0]
+    elif geste in ("regarde_gauche", "regarde_droite"):
+        p["tete"] = [0, 0, 55 if geste == "regarde_gauche" else -55]
     elif geste == "assis":
         p["han_g"], p["han_d"] = [-90, 0, 0], [-90, 0, 0]
         p["gen_g"], p["gen_d"] = [90, 0, 0], [90, 0, 0]
@@ -166,7 +200,7 @@ def deplier(o, duree):
         pos = p["cles"][0]["pos"]
         p["cles"] = [{"t": t, "pos": pos, "rot": pose[nom]} for t, pose, _g in chrono] or p["cles"]
     b = par_id[f"{r}_bassin"]                                # assis : le bassin descend ; marche : léger rebond
-    b["cles"] = [{"t": t, "pos": [0, 0, round(_bassin_z(g, s) + (0.02 * s if g == "marche" and k % 2 else 0), 4)]}
+    b["cles"] = [{"t": t, "pos": [0, 0, round(_bassin_z(g, s) + (0.02 * s if g in ("marche", "court", "monte") and k % 2 else 0), 4)]}
                  for k, (t, _p, g) in enumerate(chrono)] or b["cles"]
     return out
 

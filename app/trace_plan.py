@@ -1,0 +1,507 @@
+"""1.4.199 : le tracé des déplacements d'un plan (sans interface). On trace sur l'image du plan et vu de dessus ; PhilCut en fait la scène
+grise de Blender, sans IA : le trait EST le trajet, la phrase ne dit plus que le reste.
+
+Demande de Philippe (25/12) : « pourrait-on envisager de faire des tracés pour indiquer à Blender que faire, car après la description on
+pourrait être déçu » ; choix 3 : les deux vues ensemble. C'est le storyboard et le plan au sol du cinéma, ajoutés quand un plan est complexe ;
+le parcours habituel de l'assistant ne change pas.
+
+Repères : mètres ; la caméra est au-dessus de (0, 0) et regarde vers +y ; x à droite ; z vers le haut. Une image donne le sol par sa ligne
+d'horizon et la hauteur de la caméra, devinées d'après la taille des personnes encadrées ; les deux se corrigent.
+trace = {"duree", "horizon", "hauteur", "focale", "camera", "sujets": [{"id", "nom", "genre", "couleur", "taille", "dims", "regard", "forme",
+         "points": [{"x", "y", "z", "t" (fixé, sinon None), "pause", "geste", "expression"}]}]} ; le premier point est la place de départ.
+"""
+import math
+import re
+import unicodedata
+
+from .langue import _
+
+CAPTEUR = 36.0                                  # mm : celui de Blender, sur le grand côté de l'image
+FOCALE = 35.0
+MARCHE, COURSE = 1.2, 2.4                       # m/s : pas naturel ; au-delà de COURSE, la personne court
+LOIN = 60.0
+MAX_POINTS = 10
+CAMERAS = (("fixe", _("Fixe")), ("avance", _("Avance lentement")), ("recule", _("Recule lentement")), ("gauche", _("Glisse à gauche")),
+           ("droite", _("Glisse à droite")), ("monte", _("Monte")))
+CAMERAS_EN = {"fixe": "locked-off camera, it does not move", "avance": "slow push in", "recule": "slow pull back",
+              "gauche": "slow tracking to the left", "droite": "slow tracking to the right", "monte": "slow crane up"}
+GESTES = (("", _("Aucun")), ("salut", _("Salue de la main")), ("salut_militaire", _("Salut militaire")), ("tend_main", _("Tend la main")),
+          ("prend", _("Prend quelque chose")), ("montre", _("Montre du doigt")), ("presente", _("Présente")), ("parle", _("Parle")),
+          ("telephone", _("Téléphone")), ("regarde_gauche", _("Regarde à gauche")), ("regarde_droite", _("Regarde à droite")),
+          ("bras_croises", _("Croise les bras")), ("mains_hanches", _("Mains sur les hanches")), ("assis", _("S'assoit")),
+          ("incline", _("S'incline")), ("applaudit", _("Applaudit")), ("bras_leves", _("Lève les bras")))
+EXPRESSIONS = (("", _("Aucune"), ""), ("sourit", _("Sourit"), "smiles naturally"), ("rit", _("Rit"), "laughs"),
+               ("serieux", _("Sérieux"), "serious, focused face"), ("etonne", _("Etonné"), "looks surprised"),
+               ("inquiet", _("Inquiet"), "looks worried"), ("emu", _("Emu"), "looks moved, touched"))
+REGARDS = (("trajet", _("Dans le sens du trajet")), ("camera", _("Vers la caméra")), ("dos", _("Dos à la caméra")),
+           ("gauche", _("Vers la gauche")), ("droite", _("Vers la droite")))
+
+
+def ident(nom):
+    t = "".join(c for c in unicodedata.normalize("NFD", (nom or "").lower()) if unicodedata.category(c) != "Mn")
+    return re.sub(r"[^a-z0-9]+", "_", t).strip("_")[:24] or "sujet"
+
+
+class Camera:
+    """La caméra qui voit le sol comme l'image : passe d'un point de l'image (fractions) au sol, et retour."""
+
+    def __init__(self, taille, horizon=0.42, hauteur=1.6, focale=FOCALE):
+        self.L, self.H = float(taille[0]), float(taille[1])
+        self.horizon, self.h, self.focale = horizon, hauteur, focale
+        self.f = focale / CAPTEUR * max(self.L, self.H)
+        a = math.atan((0.5 - horizon) * self.H / self.f)          # l'horizon au-dessus du centre : elle regarde un peu vers le bas
+        self.c, self.s = math.cos(a), math.sin(a)
+
+    def sol(self, u, v, z=0.0):
+        """Le point (x, y) à la hauteur z sous ce point de l'image ; au-dessus de l'horizon, aussi loin que possible."""
+        X, D = (u - 0.5) * self.L / self.f, (v - 0.5) * self.H / self.f
+        dy, dz = self.c - D * self.s, -self.s - D * self.c
+        k = (z - self.h) / dz if abs(dz) > 1e-6 else -1
+        if k <= 0 or k * dy > LOIN:
+            k = LOIN / max(0.05, dy)
+        return X * k, dy * k
+
+    def ecran(self, x, y, z=0.0):
+        """(u, v, profondeur) ; profondeur négative : derrière la caméra."""
+        dz = z - self.h
+        p = y * self.c - dz * self.s
+        if p <= 0.05:
+            return 0.5, 2.0, p
+        return 0.5 + x / p * self.f / self.L, 0.5 + (-y * self.s - dz * self.c) / p * self.f / self.H, p
+
+    def cles(self, mouvement, duree, suivi=None):
+        """Les clefs de la caméra : elle part toujours du cadre exact de l'image ; suivi : [(t, x, y)] de la personne à suivre."""
+        def cle(t, pos, vise):
+            return {"t": round(t, 3), "pos": [round(a, 4) for a in pos], "vise": [round(a, 4) for a in vise], "focale": self.focale}
+        pos, avant = (0.0, 0.0, self.h), (0.0, self.c, -self.s)
+        vise = tuple(p + 10 * a for p, a in zip(pos, avant))
+        if suivi:
+            t0, x0, y0 = suivi[0]
+            d = max(1.0, math.hypot(x0, y0))
+            return [cle(t, pos, (vise[0] + (x - x0) * 10 / d, vise[1], vise[2])) for t, x, _y in suivi]
+        pas = {"avance": (0, 0.16 * duree, 0), "recule": (0, -0.16 * duree, 0), "gauche": (-0.2 * duree, 0, 0),
+               "droite": (0.2 * duree, 0, 0), "monte": (0, 0, 0.18 * duree)}.get(mouvement, (0, 0, 0))
+        fin = tuple(a + b for a, b in zip(pos, pas))
+        bout = vise if mouvement == "monte" else tuple(a + b for a, b in zip(vise, pas))
+        return [cle(0, pos, vise)] + ([cle(duree, fin, bout)] if any(pas) else [])
+
+
+def deviner_camera(boites, taille=1.72):
+    """(horizon, hauteur de la caméra) d'après les personnes debout encadrées en entier : leur hauteur dans l'image dit leur distance."""
+    pieds = [(b[3], b[3] - b[1]) for b in boites if b and b[3] < 0.97 and b[3] - b[1] > 0.08]
+    if len(pieds) >= 2:
+        k = [taille / h for _y, h in pieds]                       # hauteur + k·horizon = k·pieds, pour chacune
+        n, sk, skk = len(k), sum(k), sum(a * a for a in k)
+        b1, b2 = sum(a * y for a, (y, _h) in zip(k, pieds)), sum(a * a * y for a, (y, _h) in zip(k, pieds))
+        det = n * skk - sk * sk
+        if det > 0.05 * skk:
+            hc, yh = (b1 * skk - b2 * sk) / det, (n * b2 - sk * b1) / det
+            if 0.05 <= yh <= 0.7 and 0.6 <= hc <= 6:
+                return round(yh, 3), round(hc, 2)
+    if pieds:
+        yh = sum(y - h * 1.6 / taille for y, h in pieds) / len(pieds)
+        return round(min(0.65, max(0.05, yh)), 3), 1.6
+    return 0.42, 1.6
+
+
+def camera(trace, taille):
+    return Camera(taille, trace.get("horizon", 0.42), trace.get("hauteur", 1.6), trace.get("focale", FOCALE))
+
+
+def point(x, y, z=0.0, **k):
+    return dict({"x": round(x, 3), "y": round(max(0.4, y), 3), "z": round(z, 2), "t": None, "pause": 0.0, "geste": "", "expression": ""}, **k)
+
+
+def nouveau(sujets, taille, duree=6.0):
+    """Le tracé de départ : chacun à sa place d'après son cadre. sujets : [{"nom", "genre", "couleur", "boite"}] ; sans cadre, la personne
+    attend au bord gauche ou droit, hors de l'image (elle entre)."""
+    debout = [s["boite"] for s in sujets if s.get("genre") != "objet" and s.get("boite")]
+    horizon, hauteur = deviner_camera(debout)
+    t = {"duree": float(duree), "horizon": horizon, "hauteur": hauteur, "focale": FOCALE, "camera": "fixe", "sujets": []}
+    cam = camera(t, taille)
+    vus, dehors = set(), 0
+    for s in sujets:
+        i = ident(s["nom"])
+        while i in vus:
+            i = i[:21] + f"_{len(vus)}"
+        vus.add(i)
+        b, objet = s.get("boite"), s.get("genre") == "objet"
+        dims = [0.8, 0.6, 0.8]
+        if b:
+            u, larg = (b[0] + b[2]) / 2, max(0.02, b[2] - b[0])
+            if b[3] >= 0.97 and not objet:                        # coupée par le bas : la largeur des épaules dit la distance
+                y = max(0.8, 0.5 * cam.f / (larg * cam.L))
+                x = (u - 0.5) * cam.L / cam.f * y
+            else:
+                x, y = cam.sol(u, max(b[3], cam.horizon + 0.02))
+            if objet:
+                p = cam.ecran(x, y)[2]
+                l = min(30.0, larg * cam.L / cam.f * p)
+                dims = [round(l, 2), round(min(4.0, l * 0.5), 2), round(min(12.0, (b[3] - b[1]) * cam.H / cam.f * p), 2)]
+        else:
+            cote = -1 if dehors % 2 == 0 else 1
+            dehors += 1
+            y = 5.0 + 0.8 * (dehors // 2)
+            x = cote * (0.5 * cam.L / cam.f * y + 0.8)
+        t["sujets"].append({"id": i, "nom": s["nom"], "genre": "objet" if objet else "personne", "couleur": s.get("couleur") or "#3b82f6",
+                            "taille": 1.72, "dims": dims, "regard": "camera" if not objet else "trajet", "forme": "", "points": [point(x, y)]})
+    return t
+
+
+def accorder(trace, sujets, taille):
+    """Un tracé gardé reçoit les personnes ajoutées depuis et perd celles retirées ; les trajets restent."""
+    neuf = nouveau(sujets, taille, trace.get("duree", 6.0))
+    anciens = {s["nom"].lower(): s for s in trace.get("sujets") or []}
+    out = dict(trace, sujets=[dict(anciens[s["nom"].lower()], couleur=s["couleur"]) if s["nom"].lower() in anciens else s for s in neuf["sujets"]])
+    return out
+
+
+# ------------------------------------------------------------------ le trait et le temps
+def simplifier(pts, ecart):
+    """Le trait à la main levée ramené à ses quelques points utiles (Douglas-Peucker)."""
+    if len(pts) < 3:
+        return list(pts)
+    (x0, y0), (x1, y1) = pts[0], pts[-1]
+    n = math.hypot(x1 - x0, y1 - y0)
+    d = [abs((x1 - x0) * (y0 - y) - (x0 - x) * (y1 - y0)) / n if n > 1e-9 else math.hypot(x - x0, y - y0) for x, y in pts[1:-1]]
+    k = max(range(len(d)), key=d.__getitem__)
+    if d[k] <= ecart:
+        return [pts[0], pts[-1]]
+    return simplifier(pts[:k + 2], ecart)[:-1] + simplifier(pts[k + 1:], ecart)
+
+
+def trait(pts, ecart):
+    """Au plus MAX_POINTS points, départ et arrivée compris."""
+    out = simplifier(pts, ecart)
+    while len(out) > MAX_POINTS:
+        ecart *= 1.4
+        out = simplifier(pts, ecart)
+    return out
+
+
+def pente(a, b):
+    """La part du morceau où l'on monte (à la fin) ou descend (au début) : on marche au sol jusqu'au pied de l'escalier."""
+    dz, plat = abs(b[2] - a[2]), math.hypot(b[0] - a[0], b[1] - a[1])
+    return 1.0 if dz < 0.01 or plat < 0.01 else min(1.0, max(0.1, dz * 1.6 / plat))
+
+
+def courbe(points, pas=12):
+    """Le chemin lissé qui passe par tous les points : [[(x, y, z)…] par morceau]."""
+    P = [(p["x"], p["y"], p.get("z", 0.0)) for p in points]
+    out = []
+    for i in range(len(P) - 1):
+        a, b, c, d = P[max(0, i - 1)], P[i], P[i + 1], P[min(len(P) - 1, i + 2)]
+        bout, r, dz = [], pente(b, c), c[2] - b[2]
+        for k in range(pas + 1):
+            t = k / pas
+            m = min(1.0, max(0.0, (t - (1 - r)) / r if dz > 0 else t / r))
+            q = tuple(0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t
+                             + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3) for j in (0, 1))
+            bout.append(q + (b[2] + dz * m,))
+        out.append(bout)
+    return out
+
+
+def _long(m):
+    return sum(math.dist(a, b) for a, b in zip(m, m[1:]))
+
+
+def horaires(sujet, duree):
+    """[(arrivée, départ)] à chaque point : un pas naturel, plus vite s'il le faut pour tenir dans le plan ; une heure fixée est tenue."""
+    pts = sujet["points"]
+    longueurs = [_long(m) for m in courbe(pts)]
+    allure = MARCHE if sujet["genre"] != "objet" else 2.0
+    if not any(p.get("t") is not None for p in pts[1:]):
+        reste = duree - sum(float(p.get("pause") or 0) for p in pts) - (0.3 if len(pts) > 1 else 0)
+        allure = max(allure, sum(longueurs) / max(0.3, reste))
+    out, t = [], 0.0
+    for i, p in enumerate(pts):
+        if i:
+            t += longueurs[i - 1] / allure
+            if p.get("t") is not None:
+                t = max(out[-1][1] + 0.1, float(p["t"]))
+        t = min(t, float(duree))
+        dep = min(float(duree), t + float(p.get("pause") or 0))
+        out.append((round(t, 3), round(dep, 3)))
+    # des points sans heure avant une heure fixée : répartis selon la distance
+    i = 1
+    while i < len(pts):
+        j = i
+        while j < len(pts) and pts[j].get("t") is None:
+            j += 1
+        if j < len(pts) and j > i:
+            d0, total = out[i - 1][1], sum(longueurs[i - 1:j]) or 1.0
+            pauses = sum(float(p.get("pause") or 0) for p in pts[i:j])
+            libre, t = max(0.1, float(pts[j]["t"]) - d0 - pauses), d0
+            for k in range(i, j):
+                t += libre * longueurs[k - 1] / total
+                dep = t + float(pts[k].get("pause") or 0)
+                out[k] = (round(t, 3), round(dep, 3))
+                t = dep
+        i = j + 1
+    return out
+
+
+def ou(sujet, t, duree, _garde=None):
+    """(x, y, z, cap en degrés ou None à l'arrêt) à l'instant t."""
+    h, morceaux = _garde or (horaires(sujet, duree), courbe(sujet["points"]))
+    for i, m in enumerate(morceaux):
+        t0, t1 = h[i][1], h[i + 1][0]
+        if t <= t0:
+            return m[0] + (None,)
+        if t < t1:
+            vise, fait = _long(m) * (t - t0) / max(1e-6, t1 - t0), 0.0
+            for a, b in zip(m, m[1:]):
+                d = math.dist(a, b)
+                if fait + d >= vise and d > 1e-9:
+                    k = (vise - fait) / d
+                    cap = math.degrees(math.atan2(b[0] - a[0], -(b[1] - a[1])))      # à 0°, le pantin regarde vers -y (la caméra)
+                    return tuple(p + (q - p) * k for p, q in zip(a, b)) + (cap,)
+                fait += d
+    p = sujet["points"][-1] if morceaux else sujet["points"][0]
+    return p["x"], p["y"], p.get("z", 0.0), None
+
+
+def _tourne(cap, avant):
+    """Le même cap, sans tour complet."""
+    while cap - avant > 180:
+        cap -= 360
+    while cap - avant < -180:
+        cap += 360
+    return cap
+
+
+def cles(sujet, duree):
+    """Les clefs de la scène grise : place, cap et regard final."""
+    garde = (horaires(sujet, duree), courbe(sujet["points"]))
+    fin = garde[0][-1][0]
+    fixe = {"camera": None, "dos": 180.0, "gauche": -90.0, "droite": 90.0}
+    p0, pn = sujet["points"][0], sujet["points"][-1]
+
+    def vers(regard, p, defaut):
+        if regard == "camera":
+            return math.degrees(math.atan2(-p["x"], p["y"]))
+        return fixe.get(regard, defaut) if regard in fixe else defaut
+    if len(sujet["points"]) < 2:
+        cap = vers(sujet.get("regard"), p0, 0.0)
+        return [{"t": 0.0, "pos": [p0["x"], p0["y"], p0["z"]], "rot": [0, 0, round(cap, 1)]}]
+    instants = sorted({round(k * max(0.25, duree / 26), 3) for k in range(27) if k * max(0.25, duree / 26) <= duree} | {a for x in garde[0] for a in x} | {float(duree)})
+    out, cap = [], None
+    premier = next((ou(sujet, t / 40 * duree, duree, garde)[3] for t in range(41) if ou(sujet, t / 40 * duree, duree, garde)[3] is not None), 0.0)
+    cap = premier
+    for t in instants:
+        x, y, z, c = ou(sujet, t, duree, garde)
+        if c is not None:
+            cap = _tourne(c, cap)
+        elif t >= fin + 0.2 and sujet["genre"] != "objet":
+            cap = _tourne(vers(sujet.get("regard"), pn, cap), cap)
+        out.append({"t": t, "pos": [round(x, 3), round(y, 3), round(z, 3)], "rot": [0, 0, round(cap, 1)]})
+    return out[:40]
+
+
+def gestes(sujet, duree):
+    """Ce que fait le pantin : il marche (court, monte) entre les points, et fait son geste à chaque arrêt."""
+    h, m = horaires(sujet, duree), courbe(sujet["points"])
+    out = []
+    for i, p in enumerate(sujet["points"]):
+        g = p.get("geste") or "debout"
+        dernier = i == len(sujet["points"]) - 1
+        if i == 0 and (dernier or h[0][1] > 0) or i and (dernier or h[i][1] > h[i][0]):
+            out.append({"t": h[i][0], "geste": g})
+        if not dernier:
+            v = _long(m[i]) / max(0.05, h[i + 1][0] - h[i][1])
+            suit, plat = sujet["points"][i + 1], "court" if v > COURSE else "marche"
+            dz = suit.get("z", 0) - p.get("z", 0)
+            t0, t1 = h[i][1], h[i + 1][0]
+            r = pente((p["x"], p["y"], p.get("z", 0)), (suit["x"], suit["y"], suit.get("z", 0)))
+            if abs(dz) <= 0.15:
+                out.append({"t": t0, "geste": plat})
+            elif dz > 0:
+                out += ([{"t": t0, "geste": plat}] if r < 1 else []) + [{"t": round(t1 - (t1 - t0) * r, 3), "geste": "monte"}]
+            else:
+                out += [{"t": t0, "geste": "monte"}] + ([{"t": round(t0 + (t1 - t0) * r, 3), "geste": plat}] if r < 1 else [])
+    return out
+
+
+def scene(trace, taille):
+    """La scène de brouillon3d : aucun mot d'IA, seulement le tracé."""
+    d = float(trace["duree"])
+    cam = camera(trace, taille)
+    objets, pantins = [], 0
+    for s in trace["sujets"]:
+        o = {"id": s["id"], "couleur": s["couleur"], "cles": cles(s, d)}
+        if s["genre"] == "objet":
+            o.update(forme="cube", dims=s["dims"])
+            for c in o["cles"]:
+                c["pos"][2] = round(c["pos"][2] + s["dims"][2] / 2, 3)
+                if len(s["points"]) < 2:
+                    c["rot"] = [0, 0, 0]
+        else:
+            forme = s.get("forme") or ("mannequin" if pantins < 4 else "oeuf")
+            pantins += forme == "mannequin"
+            o.update(forme=forme, taille=s["taille"], gestes=gestes(s, d), fiche=s["id"])
+        objets.append(o)
+    suivi = None
+    if str(trace.get("camera") or "").startswith("suit:"):
+        s = next((x for x in trace["sujets"] if x["id"] == trace["camera"][5:]), None)
+        if s and len(s["points"]) > 1:
+            suivi = [(c["t"], c["pos"][0], c["pos"][1]) for c in cles(s, d)]
+    L, H = taille
+    q = 1280 / max(L, H)
+    return {"duree": d, "cadence": 24, "taille": [int(L * q), int(H * q)], "sol": True, "camera_exacte": True, "objets": objets,
+            "camera": {"cles": cam.cles(trace.get("camera"), d, suivi)}, "principal": objets[0]["id"] if objets else ""}
+
+
+# ------------------------------------------------------------------ ce que l'on vérifie, et ce que l'on dit
+def alertes(trace, taille):
+    """Ce qui ferait rater le plan, vu avant de payer : trop vite, on se rentre dedans, on traverse un objet, on sort de l'image."""
+    d, out = float(trace["duree"]), []
+    garde = {s["id"]: (horaires(s, d), courbe(s["points"])) for s in trace["sujets"]}
+    cam = camera(trace, taille)
+    for s in trace["sujets"]:
+        h, m = garde[s["id"]]
+        if s["genre"] != "objet":
+            v = max([_long(b) / max(0.05, h[i + 1][0] - h[i][1]) for i, b in enumerate(m)] or [0])
+            if v > COURSE:
+                out.append(_("{n} court ({v} km/h) : raccourcissez le trait ou allongez le plan.", n=s["nom"], v=round(v * 3.6)))
+        if h[-1][1] >= d and any(p.get("t") is not None and p["t"] > d for p in s["points"]):
+            out.append(_("{n} : une heure est après la fin du plan.", n=s["nom"]))
+    n = int(d * 5)
+    lieux = {s["id"]: [ou(s, k / 5, d, garde[s["id"]]) for k in range(n + 1)] for s in trace["sujets"]}
+    S = trace["sujets"]
+    for a in range(len(S)):
+        for b in range(a + 1, len(S)):
+            if len(S[a]["points"]) < 2 and len(S[b]["points"]) < 2:
+                continue                                          # deux immobiles : c'est l'image, pas un défaut
+            for k in range(n + 1):
+                p, q = lieux[S[a]["id"]][k], lieux[S[b]["id"]][k]
+                if abs(p[2] - q[2]) > 1.0:
+                    continue
+                obj = S[b] if S[b]["genre"] == "objet" else S[a] if S[a]["genre"] == "objet" else None
+                if obj is None:
+                    touche = math.hypot(p[0] - q[0], p[1] - q[1]) < 0.45
+                else:
+                    touche = max(abs(p[0] - q[0]) - obj["dims"][0] / 2, abs(p[1] - q[1]) - obj["dims"][1] / 2) < 0.1
+                    touche = touche and max(p[2], q[2]) < 0.15       # il monte dessus (escalier) : voulu
+                if touche:
+                    out.append(_("{a} et {b} se touchent à {t} s.", a=S[a]["nom"], b=S[b]["nom"], t=f"{k / 5:.1f}".replace(".", ",")))
+                    break
+    if trace.get("camera", "fixe") == "fixe":
+        for s in S:
+            if s["genre"] == "objet" or len(s["points"]) < 2:
+                continue
+            x, y, z, _c = lieux[s["id"]][-1]
+            u, _v, p = cam.ecran(x, y, z + 1)
+            if p <= 0.05 or not 0 <= u <= 1:
+                out.append(_("{n} finit hors de l'image (voulu ?).", n=s["nom"]))
+    return out
+
+
+def _ou_en(cam, x, y, z=0.0):
+    u, _v, p = cam.ecran(x, y, z)
+    if p <= 0.05 or not -0.02 <= u <= 1.02:
+        return "off screen " + ("left" if (x < 0) else "right")
+    return ("left" if u < 0.36 else "right" if u > 0.64 else "centre") + (", foreground" if y < 3.5 else ", background" if y > 9 else "")
+
+
+def en_mots(trace, taille):
+    """Le tracé en anglais pour l'IA vidéo : qui va où et quand, les gestes et les expressions (le pantin n'a pas de visage)."""
+    from .mannequin import GESTES as MG
+    d, cam, out = float(trace["duree"]), camera(trace, taille), []
+    exp = {k: en for k, _l, en in EXPRESSIONS}
+    for s in trace["sujets"]:
+        h, P = horaires(s, d), s["points"]
+        t = [f"{s['nom']} starts {_ou_en(cam, P[0]['x'], P[0]['y'])}"]
+        for i, p in enumerate(P):
+            if i:
+                haut = p.get("z", 0) - P[i - 1].get("z", 0)
+                t.append(f"{'moves' if s['genre'] == 'objet' else 'climbs' if haut > 0.15 else 'goes down' if haut < -0.15 else 'walks'} to the "
+                         f"{_ou_en(cam, p['x'], p['y'], p.get('z', 0))}, arriving at {h[i][0]:.1f}s")
+            faits = [x for x in (MG.get(p.get("geste") or "", ""), exp.get(p.get("expression") or "", "")) if x]
+            if faits and s["genre"] != "objet":
+                t.append(f"there: {' ; '.join(faits)}")
+            if p.get("pause") and i < len(P) - 1:
+                t.append(f"waits until {h[i][1]:.1f}s")
+        if len(P) < 2:
+            t.append("stays in place")
+        out.append(", ".join(t) + ".")
+    c = str(trace.get("camera") or "fixe")
+    suivi = next((s["nom"] for s in trace["sujets"] if c == "suit:" + s["id"]), "")
+    out.append("Camera: " + (f"it pans to follow {suivi}" if suivi else CAMERAS_EN.get(c, CAMERAS_EN["fixe"])) + ".")
+    return "\n".join(out)
+
+
+BOUGE = re.compile(r"\b(?:march|avanc|recul|entr(?:e|ent|er)\b|sort(?:ent|ir)?\b|mont(?:e|ent|er)\b|descend|cour(?:t|ent|ir)\b|travers|rejoi|"
+                   r"approch|s.eloign|contourn|crois(?:e|ent)\b|pass(?:e|ent)\b|se dirig|arriv|quitt|suit\b|suivent|roul|demarr|fait le tour|"
+                   r"walk|run(?:s|ning)?\b|enter|leav|climb|cross|approach|goes?\b|moves?\b)")
+
+
+def complexe(action, noms):
+    """Un plan où le déplacement risque de rater : plusieurs déplacements, ou quelqu'un qui bouge parmi d'autres. "" sinon, ou la raison."""
+    t = "".join(c for c in unicodedata.normalize("NFD", (action or "").lower()) if unicodedata.category(c) != "Mn").replace("’", "'")
+    n = len(BOUGE.findall(t))
+    if n >= 2:
+        return _("plusieurs déplacements")
+    if n and len(noms) >= 2:
+        return _("un déplacement parmi {n} personnes ou objets", n=len(noms))
+    return ""
+
+
+# ------------------------------------------------------------------ un plan de l'assistant vidéo
+COULEURS = ("#3b82f6", "#e5484d", "#2fa36b", "#c98a00", "#a855f7", "#0ea5e9", "#f97316", "#64748b")        # celles des cartes et des cadres
+
+
+def sujets_du_plan(seq, i, depart, image_cartes=""):
+    """(sujets à tracer, True si leur place est à dire). Les cadres de l'étape 2 valent pour l'image où ils ont été tracés ; plus loin,
+    chacun est posé dans l'image, à placer ; ceux qui reviennent attendent au bord (ils entrent)."""
+    import os
+    from . import pas_a_pas as PAP, sequence_ia as Q
+    from .surbrillance import reperer
+    pl = seq["plans"][i]
+    vus = {n.lower() for n in Q.visibles(seq, pl)}
+    P = seq.get("personnages") or []
+    nommes = {P[r]["nom"].lower() for _a, _b, r in reperer(pl.get("action") or "", [[p["nom"]] for p in P])}
+    entrent = {n.lower() for n in PAP.revenants(seq, i)}
+    meme = bool(image_cartes and depart and (image_cartes == depart or i == 0) and os.path.exists(image_cartes))
+    choisis = [(k, p) for k, p in enumerate(P) if p["nom"].lower() in vus | nommes][:8]
+    out, a_placer = [], [p for _k, p in choisis if p["nom"].lower() not in entrent and not (meme and p.get("boite"))]
+    for k, p in choisis:
+        b = p.get("boite") if meme else None
+        if not b and p in a_placer:
+            u = (a_placer.index(p) + 1) / (len(a_placer) + 1)
+            b = [u - 0.06, 0.35, u + 0.06, 0.85]
+        out.append({"nom": p["nom"], "genre": "objet" if p.get("genre") == "objet" else "personne", "couleur": COULEURS[k % len(COULEURS)],
+                    "boite": b})
+    return out, bool(a_placer)
+
+
+def preparer(seq, i, trace, depart, taille):
+    """(plan guidé, images envoyées) : l'image de départ comme lieu et première image, les fiches de chacun, le tracé en mots."""
+    import os
+    la = lambda c: bool(c and os.path.isfile(c))
+    pl = seq["plans"][i]
+    images = {"set": {"chemin": depart, "decor": True, "en": "the set of the shot",
+                      "legende": "the EXACT FIRST FRAME of the shot: same place, same people at the same places, same light"}}
+    par_nom = {p["nom"].lower(): p for p in seq.get("personnages") or []}
+    for s in trace["sujets"]:
+        p = par_nom.get(s["nom"].lower()) or {}
+        fiches = [c for c in [p.get("planche"), p.get("decoupe"), p.get("photo")] + list(p.get("images") or []) if la(c) and c != depart]
+        if fiches:
+            images[s["id"]] = {"chemin": fiches[0], "telle": True, "en": f"{s['nom']}: {(p.get('description') or '')[:90]}"}
+            for n, g in enumerate([c for c in p.get("gros_plans") or [] if la(c)][:2]):
+                images[f"{s['id']}_gp{n + 1}"] = {"chemin": g, "telle": True, "en": f"{s['nom']}, close-up"}
+    en = (pl.get("action") or "").strip() + "\n\nEXACT BLOCKING (what the draft shows, it prevails over the sentence above):\n" + en_mots(trace, taille) + \
+        "\nThe set picture is the exact first frame: place the people and the camera as they are in it."
+    return {"id": f"plan{i + 1:02d}", "en": en, "duree": float(trace["duree"]), "refs": [k for k in images if k != "set"]}, images
+
+
+def brouillon(params, trace, taille, dossier, i, depart, progression=None, arret=lambda: False):
+    """Le tracé rendu en gris par Blender (gratuit, aucune IA) ; Blender est pris sur blender.org la première fois."""
+    import os
+    from . import blender, brouillon3d as B3
+    av = progression or (lambda f, t="": None)
+    if not blender.trouver(params):
+        blender.installer(lambda f, t="": av(0.5 * f, t), arret)
+    b = B3.fabriquer(scene(trace, taille), os.path.join(dossier, f"trace_{i + 1:02d}.mp4"), params, lambda f, t="": av(0.5 + 0.5 * f, t), arret)
+    b["depart"], b["modele_guide"] = depart, "muse-guide"          # le modèle qui a tenu les visages du tarmac
+    return b
