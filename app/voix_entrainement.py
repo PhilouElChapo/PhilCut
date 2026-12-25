@@ -24,6 +24,7 @@ AUDIO = (".wav", ".mp3", ".flac", ".ogg", ".m4a", ".opus", ".aac")
 TAUX = 44100
 MINI_S, MAXI_S, COUPE_S = 1.5, 20.0, 12.0
 FICHIER_MODELE = "modele_entraine"
+CONSEIL_TOTAL = 120.0             # en dessous, le timbre s'approche sans être vraiment celui de la personne : c'est dit avant de payer
 MINI_TOTAL = 20.0                 # secondes de voix au moins pour que l'entraînement serve à quelque chose
 
 
@@ -35,7 +36,8 @@ def extraits(e):
             continue
         isolee = role == "voix_seule" or role == "parole" or role.startswith("parole_")
         out.append((role, ch, isolee))
-    return out
+    vrais = [x for x in out if not x[0].startswith("extrait")]     # 1.4.202 : « extrait » est une pré-écoute chantée par le moteur,
+    return vrais or out                                             # une autre voix : elle ne se mélange pas aux vrais sons
 
 
 def modele(e):
@@ -174,6 +176,15 @@ def preparer(e, params, dossier, separer=None, progression=None, arret=lambda: F
 def resume(prep):
     return _("{n} morceaux de voix : {c} s de chant, {p} s de parole (sur {s} extrait(s) ; {e} passage(s) écarté(s)).",
              n=len(prep["extraits"]), c=int(prep["chant"]), p=int(prep["parole"]), s=prep["sources"], e=prep["ecartes"])
+
+
+def conseil(prep):
+    """1.4.202 (Philippe, 25/12 : « j'aurais dû en télécharger plusieurs ? ») : trop peu de voix pour être fidèle, sinon ""."""
+    total = prep["parole"] + prep["chant"]
+    if total >= CONSEIL_TOTAL:
+        return ""
+    return _("⚠ Seulement {s} s de voix : le timbre sera proche, pas vraiment le sien. Mieux vaut d'abord ajouter 3 à 5 morceaux où "
+             "cette personne chante seule (« Ajouter des sons… ») : au moins 2 minutes de voix, 5 à 10 si possible.", s=int(total))
 
 
 def entrainer(e, params, prep, progression=None, executer=None):

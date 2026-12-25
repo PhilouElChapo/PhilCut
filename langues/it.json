@@ -13877,5 +13877,12 @@
  "✓ Voici « {n} » : si elle vous plaît, faites un essai sur 20 s.": "✓ Ecco «{n}»: se vi piace, fate una prova di 20 s.",
  "✂ Garder un passage": "✂ Tenere un passaggio",
  "✕ Voix non changée : vous entendez encore la voix d'origine. {e}": "✕ Voce non cambiata: sentite ancora la voce originale. {e}",
- "Ce moteur ({g}) n'est pas proposé pour votre système dans le catalogue en ligne. Rien n'est perdu : réessayez plus tard avec « Reprendre ».": "Questo motore ({g}) non è disponibile per il vostro sistema nel catalogo online. Nulla è perso: riprovate più tardi con «Riprendi»."
+ "Ce moteur ({g}) n'est pas proposé pour votre système dans le catalogue en ligne. Rien n'est perdu : réessayez plus tard avec « Reprendre ».": "Questo motore ({g}) non è disponibile per il vostro sistema nel catalogo online. Nulla è perso: riprovate più tardi con «Riprendi».",
+ "Ajouter des sons…": "Aggiungi suoni…",
+ "Cette fiche n'a aucun son : « Ajouter des sons… » (chant ou parole de la personne).": "Questa scheda non ha alcun suono: «Aggiungi suoni…» (canto o parlato della persona).",
+ "Cette voix n'a pas encore de son : « Garder son timbre… » ou « Ajouter des sons… » d'abord.": "Questa voce non ha ancora suono: prima «Tieni il suo timbro…» o «Aggiungi suoni…».",
+ "Morceaux ou paroles où cette personne est seule à chanter ou à parler": "Brani o parlato in cui questa persona canta o parla da sola",
+ "Un ou plusieurs morceaux ou enregistrements où cette personne est seule à chanter ou à parler ; la musique est retirée toute seule. 5 à 10 minutes en tout donnent la meilleure voix entraînée": "Uno o più brani o registrazioni in cui questa persona canta o parla da sola; la musica viene tolta automaticamente. Da 5 a 10 minuti in tutto danno la migliore voce addestrata",
+ "⚠ Seulement {s} s de voix : le timbre sera proche, pas vraiment le sien. Mieux vaut d'abord ajouter 3 à 5 morceaux où cette personne chante seule (« Ajouter des sons… ») : au moins 2 minutes de voix, 5 à 10 si possible.": "⚠ Solo {s} s di voce: il timbro sarà vicino, non davvero il suo. Meglio aggiungere prima da 3 a 5 brani in cui questa persona canta da sola («Aggiungi suoni…»): almeno 2 minuti di voce, da 5 a 10 se possibile.",
+ "✓ {n} son(s) ajouté(s) : relancez « Entraîner cette voix… » pour qu'ils comptent.": "✓ {n} suono/i aggiunto/i: rilanciate «Addestra questa voce…» perché contino."
 }

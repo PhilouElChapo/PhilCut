@@ -13886,5 +13886,12 @@
  "✓ Voici « {n} » : si elle vous plaît, faites un essai sur 20 s.": "✓ Here is “{n}”: if you like it, make a 20 s trial.",
  "✂ Garder un passage": "✂ Keep a section",
  "✕ Voix non changée : vous entendez encore la voix d'origine. {e}": "✕ Voice not changed: you still hear the original voice. {e}",
- "Ce moteur ({g}) n'est pas proposé pour votre système dans le catalogue en ligne. Rien n'est perdu : réessayez plus tard avec « Reprendre ».": "This engine ({g}) is not offered for your system in the online catalogue. Nothing is lost: try again later with “Resume”."
+ "Ce moteur ({g}) n'est pas proposé pour votre système dans le catalogue en ligne. Rien n'est perdu : réessayez plus tard avec « Reprendre ».": "This engine ({g}) is not offered for your system in the online catalogue. Nothing is lost: try again later with “Resume”.",
+ "Ajouter des sons…": "Add sounds…",
+ "Cette fiche n'a aucun son : « Ajouter des sons… » (chant ou parole de la personne).": "This entry has no sound: “Add sounds…” (the person singing or speaking).",
+ "Cette voix n'a pas encore de son : « Garder son timbre… » ou « Ajouter des sons… » d'abord.": "This voice has no sound yet: “Keep its timbre…” or “Add sounds…” first.",
+ "Morceaux ou paroles où cette personne est seule à chanter ou à parler": "Songs or speech where this person sings or speaks alone",
+ "Un ou plusieurs morceaux ou enregistrements où cette personne est seule à chanter ou à parler ; la musique est retirée toute seule. 5 à 10 minutes en tout donnent la meilleure voix entraînée": "One or more songs or recordings where this person sings or speaks alone; the music is removed automatically. 5 to 10 minutes in total give the best trained voice",
+ "⚠ Seulement {s} s de voix : le timbre sera proche, pas vraiment le sien. Mieux vaut d'abord ajouter 3 à 5 morceaux où cette personne chante seule (« Ajouter des sons… ») : au moins 2 minutes de voix, 5 à 10 si possible.": "⚠ Only {s} s of voice: the timbre will be close, not really theirs. Better to first add 3 to 5 songs where this person sings alone (“Add sounds…”): at least 2 minutes of voice, 5 to 10 if possible.",
+ "✓ {n} son(s) ajouté(s) : relancez « Entraîner cette voix… » pour qu'ils comptent.": "✓ {n} sound(s) added: run “Train this voice…” again so that they count."
 }

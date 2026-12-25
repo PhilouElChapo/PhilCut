@@ -13877,5 +13877,12 @@
  "✓ Voici « {n} » : si elle vous plaît, faites un essai sur 20 s.": "✓ Hier ist „{n}“: Wenn sie gefällt, machen Sie einen 20-s-Test.",
  "✂ Garder un passage": "✂ Abschnitt behalten",
  "✕ Voix non changée : vous entendez encore la voix d'origine. {e}": "✕ Stimme nicht geändert: Sie hören noch die ursprüngliche Stimme. {e}",
- "Ce moteur ({g}) n'est pas proposé pour votre système dans le catalogue en ligne. Rien n'est perdu : réessayez plus tard avec « Reprendre ».": "Diese Engine ({g}) wird für Ihr System im Online-Katalog nicht angeboten. Nichts ist verloren: Versuchen Sie es später mit „Fortsetzen“ erneut."
+ "Ce moteur ({g}) n'est pas proposé pour votre système dans le catalogue en ligne. Rien n'est perdu : réessayez plus tard avec « Reprendre ».": "Diese Engine ({g}) wird für Ihr System im Online-Katalog nicht angeboten. Nichts ist verloren: Versuchen Sie es später mit „Fortsetzen“ erneut.",
+ "Ajouter des sons…": "Töne hinzufügen…",
+ "Cette fiche n'a aucun son : « Ajouter des sons… » (chant ou parole de la personne).": "Dieser Eintrag hat keinen Ton: „Töne hinzufügen…“ (Gesang oder Sprache der Person).",
+ "Cette voix n'a pas encore de son : « Garder son timbre… » ou « Ajouter des sons… » d'abord.": "Diese Stimme hat noch keinen Ton: zuerst „Klangfarbe behalten…“ oder „Töne hinzufügen…“.",
+ "Morceaux ou paroles où cette personne est seule à chanter ou à parler": "Lieder oder Sprache, in denen nur diese Person singt oder spricht",
+ "Un ou plusieurs morceaux ou enregistrements où cette personne est seule à chanter ou à parler ; la musique est retirée toute seule. 5 à 10 minutes en tout donnent la meilleure voix entraînée": "Ein oder mehrere Lieder oder Aufnahmen, in denen nur diese Person singt oder spricht; die Musik wird automatisch entfernt. Insgesamt 5 bis 10 Minuten ergeben die beste trainierte Stimme",
+ "⚠ Seulement {s} s de voix : le timbre sera proche, pas vraiment le sien. Mieux vaut d'abord ajouter 3 à 5 morceaux où cette personne chante seule (« Ajouter des sons… ») : au moins 2 minutes de voix, 5 à 10 si possible.": "⚠ Nur {s} s Stimme: Die Klangfarbe wird ähnlich, aber nicht wirklich ihre sein. Besser zuerst 3 bis 5 Lieder hinzufügen, in denen diese Person allein singt („Töne hinzufügen…“): mindestens 2 Minuten Stimme, möglichst 5 bis 10.",
+ "✓ {n} son(s) ajouté(s) : relancez « Entraîner cette voix… » pour qu'ils comptent.": "✓ {n} Ton/Töne hinzugefügt: Starten Sie „Diese Stimme trainieren…“ erneut, damit sie zählen."
 }

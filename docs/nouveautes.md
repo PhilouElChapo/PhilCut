@@ -9,6 +9,7 @@ Guide de test : docs/guideline-tests.md
 ### 1.4.202 (moteurs de nouveau telechargeables)
 - La voix ZONOS3, les levres, le labo, les animations et les bouches des personnages sont de nouveau dans le catalogue des moteurs : une mise a jour les en avait effaces.
 - Un moteur absent de la copie locale du catalogue est recherche en ligne avant d'afficher une erreur.
+- Entrainer une voix : plusieurs morceaux s'ajoutent d'un coup, PhilCut previent avant de payer s'il y a moins de 2 minutes de voix, et les pre-ecoutes chantees par le moteur ne se melangent plus aux vrais sons.
 
 ### 1.4.201 (le chant refait, la fenetre a sa taille)
 - « Chanter avec ma voix » et « Rechanter avec... » : l'erreur « No module named 'pkg_resources' », qui laissait la voix d'origine, est corrigee. Si le chant n'a pas pu etre refait, c'est ecrit en rouge.

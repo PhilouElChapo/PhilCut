@@ -584,7 +584,10 @@ class DialogueBibliothequeCreations(QDialog):
                 b.clicked.connect(lambda: self.ecouter(sons[0][1]))
             b.setToolTip(_("Ecoute ici, sans rien fabriquer"))
             h.addWidget(b)
-        b = QPushButton(_("Ajouter un fichier…"))
+        b = QPushButton(_("Ajouter des sons…") if e["genre"] == "voix" else _("Ajouter un fichier…"))
+        if e["genre"] == "voix":
+            b.setToolTip(_("Un ou plusieurs morceaux ou enregistrements où cette personne est seule à chanter ou à parler ; la musique "
+                           "est retirée toute seule. 5 à 10 minutes en tout donnent la meilleure voix entraînée"))
         b.clicked.connect(self.ajouter_fichier)
         h.addWidget(b)
         if e["genre"] in ("personnage", "musicien", "objet"):
@@ -1295,18 +1298,37 @@ class DialogueBibliothequeCreations(QDialog):
             else ""
 
     def ajouter_fichier(self):
-        from .widgets import ouvrir_fichier
+        from .widgets import ouvrir_fichier, ouvrir_fichiers
         e = self.courante
         if e is None:
+            return
+        if e["genre"] == "voix":                       # 1.4.202 : plusieurs morceaux d'un coup, pour l'entraînement
+            chs = ouvrir_fichiers(self, _("Morceaux ou paroles où cette personne est seule à chanter ou à parler"), SONS, "musique",
+                                  self.params)
+            if chs:
+                self.ajouter_sons(chs)
             return
         son = e["genre"] in ("voix", "musique", "style_musical")
         ch = ouvrir_fichier(self, _("Fichier"), SONS if son else IMAGES, "musique" if son else "image", self.params)
         if ch:
             n = len(e.get("fichiers") or {}) + 1
             self.enregistrer({("son" if son else "image") + str(n): ch})
-            d = (self.courante or {}).get("donnees") or {}
-            if e["genre"] == "voix" and not (d.get("voix_decrite") or {}).get("fr"):
-                self.decrire_auto(ch)
+
+    def ajouter_sons(self, chemins):
+        """Les sons ajoutés à la fiche voix, chacun sous un nom libre (aucun ne remplace un autre)."""
+        e = self.courante
+        pris, neufs, k = set(e.get("fichiers") or {}), {}, 1
+        for ch in chemins:
+            while f"son{k}" in pris:
+                k += 1
+            neufs[f"son{k}"] = ch
+            pris.add(f"son{k}")
+        self.enregistrer(neufs)
+        e = self.courante or {}
+        if (e.get("donnees") or {}).get("entrainee"):
+            self.etat.setText(_("✓ {n} son(s) ajouté(s) : relancez « Entraîner cette voix… » pour qu'ils comptent.", n=len(neufs)))
+        elif not ((e.get("donnees") or {}).get("voix_decrite") or {}).get("fr"):
+            self.decrire_auto(chemins[0])
 
     def decrire_auto(self, ch):
         """1.4.155 (Philippe, 16/12 23h20) : une voix sans description est décrite toute seule dès qu'un son arrive (sur ce
@@ -1461,7 +1483,7 @@ class DialogueBibliothequeCreations(QDialog):
         e = e or self.courante
         ref = self._reference_voix(e or {})
         if not ref or not os.path.exists(ref):
-            self.etat.setText(_("Cette voix n'a pas encore de son : « Garder son timbre… » ou « Ajouter un fichier… » d'abord."))
+            self.etat.setText(_("Cette voix n'a pas encore de son : « Garder son timbre… » ou « Ajouter des sons… » d'abord."))
             return None
         sortie = os.path.join(e["dossier"], "essai_voix.wav") if e.get("dossier") else os.path.join(B.dossier(self.params),
                                                                                                    "essai_voix.wav")
@@ -1715,7 +1737,7 @@ class DialogueBibliothequeCreations(QDialog):
             self.etat.setText(_("Cochez d'abord l'accord de la personne (ou c'est vous) : sa voix sera apprise."))
             return
         if not VE.extraits(e):
-            self.etat.setText(_("Cette fiche n'a aucun son : « Ajouter un fichier… » (chant ou parole de la personne)."))
+            self.etat.setText(_("Cette fiche n'a aucun son : « Ajouter des sons… » (chant ou parole de la personne)."))
             return
         if not CM.jeton(self.params.get("clef_modal", "")):
             self.etat.setText(_("Il faut un jeton Modal : Préférences › IA (Modal offre 30 $ de calcul par mois)."))
@@ -1741,7 +1763,7 @@ class DialogueBibliothequeCreations(QDialog):
             prix = VE.prix(prep)
             if not getattr(self, "_test_oui", False) and QMessageBox.question(
                     self, _("Entraîner cette voix"),
-                    VE.resume(prep) + "\n\n" + _("Entraînement chez Modal : environ {p} $ (pris sur les 30 $ offerts chaque mois), "
+                    VE.resume(prep) + "\n\n" + (VE.conseil(prep) + "\n\n" if VE.conseil(prep) else "") + _("Entraînement chez Modal : environ {p} $ (pris sur les 30 $ offerts chaque mois), "
                                                  "10 à 30 minutes ; la première fois, Modal prépare aussi la machine (environ "
                                                  "10 minutes de plus). Le modèle (environ 400 Mo) revient dans la fiche. "
                                                  "Continuer ?", p=f"{prix:.2f}")) != QMessageBox.Yes:
