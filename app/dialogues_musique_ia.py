@@ -3,6 +3,7 @@
 Elles ne dépendent pas du montage : PhilCut leur passe un « hôte » (poser dans le film, garder dans les médias,
 remplacer un morceau) ; PhilMusic passera le sien (ouvrir dans l'éditeur audio). Sans hôte, le morceau est enregistré.
 """
+import html
 import os
 import time
 
@@ -462,7 +463,7 @@ class DialogueFabriqueMusique(QDialog):
         self.suivi = SuiviAttente()
         v.addWidget(self.suivi)
         from .dialogues_creatif import ApercuCreation
-        self.apercu = ApercuCreation(self)
+        self.apercu = ApercuCreation(self, compact=True)
         self.apercu.hide()
         v.addWidget(self.apercu)
         hb = QHBoxLayout()
@@ -477,17 +478,22 @@ class DialogueFabriqueMusique(QDialog):
         self.b_arreter.hide()
         self.b_arreter.clicked.connect(lambda: self.tache and self.tache.stopper())
         hb.addWidget(self.b_arreter)
-        self.actions = QHBoxLayout()
-        hb.addLayout(self.actions)
         hb.addStretch(1)
+        # 1.4.201 (Philippe, 25/12 : « fenêtre trop grande à cause des boutons du bas, donc les ascenseurs de côté ne sont pas visibles ») :
+        # sept boutons sur une ligne élargissaient la fenêtre au-delà de l'écran ; ils vont à la ligne
+        from .widgets import FluxLayout
+        self.zone_actions = QWidget()
+        self.actions = FluxLayout(self.zone_actions, marge=0, espace=6)
+        self.zone_actions.hide()
         b = QPushButton(_("Fermer"))
         b.clicked.connect(self.reject)
         from .credit_ia import LignesCredit           # 0.9.95 : écrire et améliorer par Claude ou Gemini
         self.credits = LignesCredit(params, ["anthropic", "google"], self)
         if isinstance(getattr(self, "etat", None), QLabel):
             self.credits.surveiller(self.etat)
-        v.addWidget(self.credits)
+        vg.addWidget(self.credits)                    # avec « Améliorer avec l'IA » : c'est elle qui le dépense, le bas reste petit
         hb.addWidget(b)
+        v.addWidget(self.zone_actions)
         v.addLayout(hb)
         self._horloge = QTimer(self)
         self._horloge.setInterval(1000)
@@ -670,8 +676,8 @@ class DialogueFabriqueMusique(QDialog):
                 self.etape.hide()
                 self.b_creer.setEnabled(True)
                 if err or not r:
-                    self.info.setText(_("Le chant avec votre voix n'a pas abouti ({e}) : le morceau garde la voix du moteur.",
-                                        e=texte_erreur(err)[:200] if err else "?"))
+                    self.info.setText("<span style='color:#ff6b6b;font-weight:600'>" + html.escape(
+                        _("✕ Voix non changée : vous entendez encore la voix d'origine. {e}", e=texte_erreur(err)[:200] if err else "?")) + "</span>")
                     return
                 self.resultat = r
                 self.apercu.charger(r, video=False)
@@ -1360,11 +1366,13 @@ class DialogueFabriqueMusique(QDialog):
             w = self.actions.takeAt(0).widget()
             if w:
                 w.deleteLater()
+        self.zone_actions.hide()
 
     def _action(self, texte, fn):
         b = QPushButton(texte)
         b.clicked.connect(fn)
         self.actions.addWidget(b)
+        self.zone_actions.show()
 
     def _fini(self, fiche, r, err):
         self._horloge.stop()

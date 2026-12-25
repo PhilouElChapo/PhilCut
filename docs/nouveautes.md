@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.200 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.201 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.201 (le chant refait, la fenetre a sa taille)
+- « Chanter avec ma voix » et « Rechanter avec... » : l'erreur « No module named 'pkg_resources' », qui laissait la voix d'origine, est corrigee. Si le chant n'a pas pu etre refait, c'est ecrit en rouge.
+- Fabrique musique : les boutons du bas vont a la ligne, l'ascenseur reste visible ; « Garder un passage » se deplie.
+- Partout : dans une page qui defile, la molette fait defiler la page et ne change plus une liste, un nombre ou un curseur par erreur.
 
 ### 1.4.200 (la voix choisie est la bonne)
 - Fabrique musique : une voix de femme gardee dans la bibliotheque reste une voix de femme dans toutes ses variantes (« Chaude », « Grave »...) ; avant, le moteur ne le savait plus et chantait souvent en homme. Les fiches d'avant sont reparees. « C'est une voix de femme / d'homme » se lit et se corrige sous la voix.

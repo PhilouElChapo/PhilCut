@@ -1247,7 +1247,8 @@ class ApercuCreation(QWidget):
     lecture / pause, curseur, « Début ici » et « Fin ici », fondus. Le fichier créé n'est jamais modifié : le plan posé
     commence et finit où l'on a dit."""
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, compact=False):
+        """compact (1.4.201) : une ligne pour écouter ; garder un passage et les fondus se déplient."""
         super().__init__(parent)
         from PySide6.QtWidgets import QSlider, QDoubleSpinBox
         self.chemin, self.duree, self.lecteur, self.video = None, 0.0, None, None
@@ -1271,6 +1272,19 @@ class ApercuCreation(QWidget):
         h.addWidget(self.b_lire)
         self.temps = QLabel("0:00")
         h.addWidget(self.temps)
+        if compact:
+            h.addWidget(self.curseur, 1)
+            self.b_passage = QPushButton(_("✂ Garder un passage"))
+            self.b_passage.setCheckable(True)
+            h.addWidget(self.b_passage)
+            v.addLayout(h)
+            self.zone_passage = QWidget()
+            self.zone_passage.hide()
+            self.b_passage.toggled.connect(self.zone_passage.setVisible)
+            v.addWidget(self.zone_passage)
+            v = QVBoxLayout(self.zone_passage)
+            v.setContentsMargins(0, 0, 0, 0)
+            h = QHBoxLayout()
         h.addStretch(1)
         b = QPushButton("[ " + _("Début ici"))
         b.setToolTip(_("Le morceau gardé commence à l'endroit écouté"))

@@ -13874,5 +13874,7 @@
  "▶ Écouter": "▶ Escuchar",
  "⚠ La voix semble être celle d'un homme, alors que vous vouliez une femme.": "⚠ La voz parece de hombre, pero quería una mujer.",
  "⚠ La voix semble être celle d'une femme, alors que vous vouliez un homme.": "⚠ La voz parece de mujer, pero quería un hombre.",
- "✓ Voici « {n} » : si elle vous plaît, faites un essai sur 20 s.": "✓ Aquí está «{n}»: si le gusta, haga una prueba de 20 s."
+ "✓ Voici « {n} » : si elle vous plaît, faites un essai sur 20 s.": "✓ Aquí está «{n}»: si le gusta, haga una prueba de 20 s.",
+ "✂ Garder un passage": "✂ Conservar un fragmento",
+ "✕ Voix non changée : vous entendez encore la voix d'origine. {e}": "✕ Voz sin cambiar: sigue oyendo la voz original. {e}"
 }

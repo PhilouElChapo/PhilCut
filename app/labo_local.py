@@ -92,6 +92,21 @@ def _commande(genre, arguments, roles_en_plus=None):
     return [exe, script, COMMANDES[genre]] + arguments + mod
 
 
+# 1.4.201 (Philippe, 25/12 : le chant d'Archangel pas refait, « No module named 'pkg_resources' » malgré la 1.4.163) : le Python portable de
+# Windows a un fichier « python310._pth » : il ignore alors PYTHONPATH, et le remplaçant n'était jamais trouvé. Il est donc mis dans le
+# chemin de l'intérieur, avant de lancer le même script
+AMORCE = ("import os, runpy, sys; s, d = sys.argv[1], sys.argv[2]; sys.argv = [s] + sys.argv[3:]; "
+          "sys.path.insert(0, os.path.dirname(os.path.abspath(s))); sys.path.append(d); runpy.run_path(s, run_name='__main__')")
+
+
+def avec_secours(cmd):
+    """La même commande, avec le remplaçant de pkg_resources à portée du script."""
+    return [cmd[0], "-c", AMORCE, cmd[1], dossier_secours()] + cmd[2:]
+
+
+_sans_pkg = False                 # vu manquant une fois : les calculs suivants ne repassent pas par l'échec
+
+
 def lire_ligne(ligne):
     from .levres import lire_ligne as L
     return L(ligne)
@@ -127,9 +142,13 @@ def lancer(genre, arguments, progression=None, arret=lambda: False, debut=0.0, f
     """Lance le script du Labo ; la progression (0 à 1) est ramenée entre `debut` et `fin`.
     1.4.163 (Philippe, 19/12 : « No module named 'pkg_resources' ») : si le moteur échoue faute de pkg_resources (setuptools
     récent), il est relancé une fois avec un remplaçant de ce module."""
+    global _sans_pkg
+    if _sans_pkg:
+        return _lancer(genre, arguments, progression, arret, debut, fin, roles_en_plus, secours=True)
     try:
         return _lancer(genre, arguments, progression, arret, debut, fin, roles_en_plus, secours=False)
     except _SansPkgResources:
+        _sans_pkg = True
         from .journal import ecrire
         ecrire("labo", f"{genre} : pkg_resources absent, nouvel essai avec le remplaçant")
         return _lancer(genre, arguments, progression, arret, debut, fin, roles_en_plus, secours=True)
@@ -154,14 +173,15 @@ def _lancer(genre, arguments, progression=None, arret=lambda: False, debut=0.0, 
             progression and progression(debut, _("Mise à jour du moteur Labo (quelques Mo)…"))
             P.installer_moteur("labo", None, arret, forcer=True)
     cmd = _commande(genre, arguments, roles_en_plus)
+    dossier = os.path.dirname(cmd[1])
+    if secours:
+        cmd = avec_secours(cmd)
     env = dict(os.environ)
     env["PYTHONUNBUFFERED"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"
-    if secours:
-        env["PYTHONPATH"] = os.pathsep.join(x for x in (env.get("PYTHONPATH", ""), dossier_secours()) if x)
     options = {"creationflags": 0x08000000} if os.name == "nt" else {}
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
-                         env=env, cwd=os.path.dirname(cmd[1]), **options)
+                         env=env, cwd=dossier, **options)
     message, dernieres = "", []
     try:
         for ligne in p.stdout:

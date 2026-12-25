@@ -1104,7 +1104,66 @@ class _BoitesMessages(QObject):
         return False
 
 
+class _MoletteSurAscenseur(QObject):
+    """1.4.201 (Philippe, 25/12 : « le focus ne devrait pas être sur des choses sélectionnables de liste mais sur les ascenseurs, cela
+    éviterait des erreurs de sélection ») : dans une page qui défile, la molette au-dessus d'une liste déroulante, d'un nombre ou d'un
+    curseur fait défiler la page et ne change jamais le réglage ; à l'ouverture, le clavier est sur la page, pas sur la première liste."""
+
+    @staticmethod
+    def _reglage(obj):
+        from PySide6.QtWidgets import QAbstractSpinBox, QComboBox, QSlider
+        w = obj
+        while isinstance(w, QWidget):
+            if isinstance(w, (QComboBox, QAbstractSpinBox, QSlider)):
+                return w
+            if w.isWindow():                          # la liste ouverte d'un menu déroulant : la molette y fait défiler les choix
+                return None
+            w = w.parentWidget()
+        return None
+
+    @staticmethod
+    def page(w):
+        """La page qui défile autour de ce réglage (la première qui a de quoi défiler), ou None."""
+        from PySide6.QtWidgets import QScrollArea
+        premiere, w = None, w.parentWidget()
+        while w is not None:
+            if isinstance(w, QScrollArea):
+                premiere = premiere or w
+                if w.verticalScrollBar().maximum() > 0:
+                    return w
+            if w.isWindow():
+                break
+            w = w.parentWidget()
+        return premiere
+
+    def eventFilter(self, obj, ev):
+        from PySide6.QtCore import QEvent, QTimer
+        from PySide6.QtWidgets import QApplication, QDialog
+        t = ev.type()
+        if t == QEvent.Wheel and isinstance(obj, QWidget):
+            w = self._reglage(obj)
+            page = self.page(w) if w is not None else None
+            if page is not None:
+                QApplication.sendEvent(page.verticalScrollBar(), ev)
+                return True
+        elif t == QEvent.Show and isinstance(obj, QDialog) and obj.isWindow():
+            QTimer.singleShot(0, lambda o=obj: self._clavier(o))
+        return False
+
+    def _clavier(self, d):
+        try:
+            w = self._reglage(d.focusWidget()) if d.focusWidget() is not None else None
+            page = self.page(w) if w is not None else None
+            if page is not None:
+                page.setFocusPolicy(Qt.StrongFocus)
+                page.setFocus()
+        except RuntimeError:                              # fenêtre déjà fermée
+            pass
+
+
 def installer_infobulles(app):
+    app._molette = _MoletteSurAscenseur(app)
+    app.installEventFilter(app._molette)
     app._infobulles = _InfoBulles(app)
     app.installEventFilter(app._infobulles)
     app._boites = _BoitesMessages(app)
