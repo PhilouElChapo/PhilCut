@@ -114,6 +114,12 @@ def echantillon(voix, sortie):
     return True
 
 
+def bout_a_bout(fichiers, sortie):
+    from . import atelier_son as S
+    S.ecrire_wav(np.concatenate([S.lire_tableau(f, TAUX) for f in fichiers]), sortie, TAUX)
+    return sortie
+
+
 def garder_reference(e, params, voix):
     """Range la voix de référence tirée des sons de la fiche (ce que faisait à la main « Garder son timbre »)."""
     from . import bibliotheque_creations as B, musique_ia as MI

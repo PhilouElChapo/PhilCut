@@ -13934,5 +13934,18 @@
  "⚠ {n} son(s) ajouté(s) depuis : apprenez-la de nouveau pour qu'ils comptent.": "⚠ {n} Ton/Töne seitdem hinzugefügt: Lernen Sie sie erneut, damit sie zählen.",
  "✓ Apprise le {d}, sur {c} s de chant et {p} s de parole.": "✓ Gelernt am {d}, aus {c} s Gesang und {p} s Sprache.",
  "✓ a servi": "✓ verwendet",
- "✓ {n} son(s) ajouté(s) : cliquez « Apprendre de nouveau… » pour qu'ils comptent.": "✓ {n} Ton/Töne hinzugefügt: Klicken Sie auf „Erneut lernen…“, damit sie zählen."
+ "✓ {n} son(s) ajouté(s) : cliquez « Apprendre de nouveau… » pour qu'ils comptent.": "✓ {n} Ton/Töne hinzugefügt: Klicken Sie auf „Erneut lernen…“, damit sie zählen.",
+ "1. Sa description": "1. Ihre Beschreibung",
+ "2. L'écouter chanter": "2. Singen hören",
+ "Aucune voix trouvée dans ces morceaux.": "Keine Stimme in diesen Liedern gefunden.",
+ "Décrire d'après mes fichiers…": "Nach meinen Dateien beschreiben…",
+ "Ecrivez-la ci-dessus, ou laissez PhilCut l'écrire d'après un ou plusieurs morceaux : la voix est isolée toute seule, puis sa manière de chanter est décrite. La voix elle-même n'est pas reprise.": "Schreiben Sie sie oben, oder lassen Sie PhilCut sie nach einem oder mehreren Liedern schreiben: Die Stimme wird automatisch getrennt, dann wird ihre Art zu singen beschrieben. Die Stimme selbst wird nicht übernommen.",
+ "Le morceau téléchargé sert seulement à décrire la manière de chanter": "Das heruntergeladene Lied dient nur zur Beschreibung der Art zu singen",
+ "Morceaux dont décrire la manière de chanter": "Lieder, deren Art zu singen beschrieben werden soll",
+ "Remplacer la description actuelle par celle des morceaux choisis ?": "Die aktuelle Beschreibung durch die der gewählten Lieder ersetzen?",
+ "Rien à entraîner : l'IA chante d'après la description.": "Nichts zu trainieren: Die KI singt nach der Beschreibung.",
+ "Un ou plusieurs morceaux de cet ordinateur ; rien n'est envoyé": "Ein oder mehrere Lieder von diesem Computer; nichts wird gesendet",
+ "✓ Manière de chanter décrite d'après {n} morceau(x).": "✓ Art zu singen nach {n} Lied(ern) beschrieben.",
+ "✓ Voix isolée pour {n} son(s) : « ▶ voix seule » la fait entendre.": "✓ Stimme für {n} Ton/Töne getrennt: „▶ nur Stimme“ spielt sie ab.",
+ "✕ Illisible : {l}.": "✕ Nicht lesbar: {l}."
 }

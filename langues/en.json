@@ -13943,5 +13943,18 @@
  "⚠ {n} son(s) ajouté(s) depuis : apprenez-la de nouveau pour qu'ils comptent.": "⚠ {n} sound(s) added since: learn it again so that they count.",
  "✓ Apprise le {d}, sur {c} s de chant et {p} s de parole.": "✓ Learned on {d}, from {c} s of singing and {p} s of speech.",
  "✓ a servi": "✓ was used",
- "✓ {n} son(s) ajouté(s) : cliquez « Apprendre de nouveau… » pour qu'ils comptent.": "✓ {n} sound(s) added: click “Learn again…” so that they count."
+ "✓ {n} son(s) ajouté(s) : cliquez « Apprendre de nouveau… » pour qu'ils comptent.": "✓ {n} sound(s) added: click “Learn again…” so that they count.",
+ "1. Sa description": "1. Its description",
+ "2. L'écouter chanter": "2. Hear it sing",
+ "Aucune voix trouvée dans ces morceaux.": "No voice found in these songs.",
+ "Décrire d'après mes fichiers…": "Describe from my files…",
+ "Ecrivez-la ci-dessus, ou laissez PhilCut l'écrire d'après un ou plusieurs morceaux : la voix est isolée toute seule, puis sa manière de chanter est décrite. La voix elle-même n'est pas reprise.": "Write it above, or let PhilCut write it from one or more songs: the voice is separated automatically, then its way of singing is described. The voice itself is not reused.",
+ "Le morceau téléchargé sert seulement à décrire la manière de chanter": "The downloaded song is only used to describe the way of singing",
+ "Morceaux dont décrire la manière de chanter": "Songs whose way of singing to describe",
+ "Remplacer la description actuelle par celle des morceaux choisis ?": "Replace the current description with the one from the chosen songs?",
+ "Rien à entraîner : l'IA chante d'après la description.": "Nothing to train: the AI sings from the description.",
+ "Un ou plusieurs morceaux de cet ordinateur ; rien n'est envoyé": "One or more songs from this computer; nothing is sent",
+ "✓ Manière de chanter décrite d'après {n} morceau(x).": "✓ Way of singing described from {n} song(s).",
+ "✓ Voix isolée pour {n} son(s) : « ▶ voix seule » la fait entendre.": "✓ Voice separated for {n} sound(s): “▶ voice only” plays it.",
+ "✕ Illisible : {l}.": "✕ Unreadable: {l}."
 }

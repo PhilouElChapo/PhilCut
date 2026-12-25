@@ -1276,7 +1276,10 @@ class DialogueBibliothequeCreations(QDialog):
         e = self.courante or {}
         if (e.get("donnees") or {}).get("entrainee"):
             self.etat.setText(_("✓ {n} son(s) ajouté(s) : cliquez « Apprendre de nouveau… » pour qu'ils comptent.", n=len(neufs)))
-        elif not ((e.get("donnees") or {}).get("voix_decrite") or {}).get("fr"):
+        from . import creatif, fiche_voix, separation as SEP
+        if not creatif.separation_manquante(self.params) and SEP.manquant(self.params) is None:
+            fiche_voix.isoler_les_sons(self, list(neufs))     # Philippe, 25/12 21h59 : isolée dès l'ajout, comme depuis Internet
+        elif not (e.get("donnees") or {}).get("entrainee") and not ((e.get("donnees") or {}).get("voix_decrite") or {}).get("fr"):
             self.decrire_auto(chemins[0])
 
     def decrire_auto(self, ch):

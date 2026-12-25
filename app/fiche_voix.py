@@ -5,7 +5,7 @@ et après écouter le résultat, et pourquoi pas le résultat avec une phrase »
 
 Une vraie personne : 1. ses sons (chacun s'écoute, se recoupe, se retire) ; 2. apprendre sa voix ; 3. écouter le résultat (une
 phrase écrite, ou un morceau chanté). Le timbre de référence est tiré des sons tout seul : plus de bouton pour cela.
-Une voix inventée : sa description suffit ; rien à ajouter ni à entraîner."""
+Une voix inventée : sa description suffit, écrite ou tirée de morceaux ; rien à entraîner."""
 import os
 
 from PySide6.QtCore import Qt, QTimer
@@ -193,11 +193,17 @@ def _reelle(dlg, e, v):
 
 
 def _inventee(dlg, e, v):
-    v.addWidget(_texte(_("La description ci-dessus suffit : rien à ajouter, rien à entraîner. L'IA chante d'après elle.")))
+    v.addWidget(_titre(_("1. Sa description")))
+    v.addWidget(_texte(_("Ecrivez-la ci-dessus, ou laissez PhilCut l'écrire d'après un ou plusieurs morceaux : la voix est isolée toute "
+                         "seule, puis sa manière de chanter est décrite. La voix elle-même n'est pas reprise.")))
+    v.addLayout(_rangee(_bouton(_("Décrire d'après mes fichiers…"), lambda: decrire_fichiers(dlg), _("Un ou plusieurs morceaux de cet "
+                                "ordinateur ; rien n'est envoyé"), fort=not e.get("description")),
+                        _bouton(_("Chercher en ligne…"), lambda: dlg.chercher_en_ligne("voix"),
+                                _("Le morceau téléchargé sert seulement à décrire la manière de chanter"))))
+    v.addWidget(_titre(_("2. L'écouter chanter")))
+    v.addWidget(_texte(_("Rien à entraîner : l'IA chante d'après la description.")))
     v.addLayout(_rangee(_bouton(_("♪ La faire chanter, la régler…"), lambda: dlg.variantes_voix(e),
-                                _("Ouvre « Mes voix… » sur cette voix : pré-écoute, réglages, variantes"), fort=True),
-                        _bouton(_("Décrire d'après un morceau…"), lambda: dlg.voix_depuis_morceau(False),
-                                _("La manière de chanter est décrite sur ce poste ; la voix elle-même n'est pas reprise"))))
+                                _("Ouvre « Mes voix… » sur cette voix : pré-écoute, réglages, variantes"), fort=bool(e.get("description")))))
     sons = dlg._sons(e)
     if sons:
         v.addWidget(_titre(_("Ses extraits")))
@@ -242,6 +248,94 @@ def _plus(dlg, e, v):
 
 
 # ------------------------------------------------------------------------------------------------ gestes
+def isoler_les_sons(dlg, roles):
+    """La voix de chaque son ajouté, isolée à la suite sur ce poste ; la fiche sans description est décrite dans la foulée."""
+    if dlg._en_calcul():
+        return                                    # un calcul tourne déjà : l'isolement se fera à l'écoute ou à l'apprentissage
+    from . import musique_ia as MI
+    e, params = dlg.courante, dlg.params
+    sons = [(r, ch) for r, ch, isolee in VE.vrais_sons(e) if r in roles and not isolee]
+    if not sons:
+        return
+    a_decrire = not ((e.get("donnees") or {}).get("voix_decrite") or {}).get("fr")
+
+    def travail(t):
+        faits, rates = [], []
+        for k, (r, ch) in enumerate(sons):
+            nom = nom_du_son(e, r, ch)
+            try:
+                faits.append(VE.isoler_son(e, params, ch, lambda f, x="", k=k, nom=nom: t.avancer(0.9 * (k + f) / len(sons), nom), t.arret_demande))
+            except InterruptedError:
+                raise
+            except Exception:      # noqa: BLE001 : un fichier illisible n'empêche pas les autres
+                rates.append(nom)
+        r = MI.decrire_voix(faits[0], None, t.arret_demande) if faits and a_decrire else {}
+        return len(faits), rates, {k: r[k] for k in ("en", "fr") if k in r}
+
+    def fin(r):
+        n, rates, decrite = r
+        if (dlg.courante or {}).get("id") != e["id"]:
+            if decrite:                            # une autre fiche est ouverte : la description va quand même à la bonne
+                B.garder(params, "voix", e["nom"], e.get("description") or decrite.get("fr", ""), None, {"voix_decrite": decrite}, e["id"])
+            return
+        if decrite:
+            if decrite.get("fr") and not dlg.desc.texte().strip():
+                dlg.desc.mettre(decrite["fr"])
+            dlg.enregistrer(None, {"voix_decrite": decrite})
+        texte = _("✓ Voix isolée pour {n} son(s) : « ▶ voix seule » la fait entendre.", n=n)
+        dlg.etat.setText(texte + (" " + _("✕ Illisible : {l}.", l=", ".join(rates)) if rates else ""))
+    dlg._lancer(travail, _("La voix est isolée de la musique (sur ce poste)"), fin)
+
+
+def decrire_fichiers(dlg, chemins=None):
+    """Une voix inventée décrite d'après un ou plusieurs morceaux : voix isolées, mises bout à bout, décrites. Rien n'est gardé."""
+    import shutil
+    import tempfile
+    from . import creatif, musique_ia as MI, separation as SEP
+    from .widgets import ouvrir_fichiers
+    if dlg._en_calcul():
+        return
+    manque = creatif.separation_manquante(dlg.params) or SEP.manquant(dlg.params)
+    if manque:
+        dlg.etat.setText(manque)
+        return
+    from .dialogues_bibliotheque_creations import SONS
+    chemins = chemins or ouvrir_fichiers(dlg, _("Morceaux dont décrire la manière de chanter"), SONS, "musique", dlg.params)
+    if not chemins:
+        return
+    params, avant, ident = dlg.params, dlg.desc.texte().strip(), dlg.courante["id"]
+    if avant and getattr(dlg, "_test_oui", None) is None:
+        from PySide6.QtWidgets import QMessageBox
+        if QMessageBox.question(dlg, _("Description"), _("Remplacer la description actuelle par celle des morceaux choisis ?")) != QMessageBox.Yes:
+            return
+
+    def travail(t):
+        d = tempfile.mkdtemp(prefix="philcut-manieres-")
+        try:
+            bouts = []
+            for k, ch in enumerate(chemins):
+                voix = VE.isoler_son({"id": "manieres"}, params, ch, lambda f, x="", k=k: t.avancer(
+                    0.9 * (k + f) / len(chemins), os.path.basename(chemins[k])), t.arret_demande)
+                b = os.path.join(d, f"{k}.wav")
+                bouts += [b] if VE.echantillon(voix, b) else []
+            if not bouts:
+                raise ValueError(_("Aucune voix trouvée dans ces morceaux."))
+            tout = os.path.join(d, "tout.wav")
+            VE.bout_a_bout(bouts, tout)
+            r = MI.decrire_voix(tout, None, t.arret_demande)
+            return {k: r[k] for k in ("en", "fr") if k in r}
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+    def fin(r):
+        if (dlg.courante or {}).get("id") != ident:
+            return
+        dlg.desc.mettre(r.get("fr", ""))
+        dlg.enregistrer(None, {"voix_decrite": r, "vraie": False})
+        dlg.etat.setText(_("✓ Manière de chanter décrite d'après {n} morceau(x).", n=len(chemins)))
+    dlg._lancer(travail, _("Description de la voix (sur ce poste)"), fin)
+
+
 def ecouter_voix_seule(dlg, ch):
     """La voix isolée d'un son : tout de suite si elle est déjà faite, sinon calculée sur ce poste puis lue."""
     e = dlg.courante

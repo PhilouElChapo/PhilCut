@@ -13934,5 +13934,18 @@
  "⚠ {n} son(s) ajouté(s) depuis : apprenez-la de nouveau pour qu'ils comptent.": "⚠ {n} suono/i aggiunto/i da allora: imparatela di nuovo perché contino.",
  "✓ Apprise le {d}, sur {c} s de chant et {p} s de parole.": "✓ Imparata il {d}, su {c} s di canto e {p} s di parlato.",
  "✓ a servi": "✓ è servito",
- "✓ {n} son(s) ajouté(s) : cliquez « Apprendre de nouveau… » pour qu'ils comptent.": "✓ {n} suono/i aggiunto/i: cliccate «Imparare di nuovo…» perché contino."
+ "✓ {n} son(s) ajouté(s) : cliquez « Apprendre de nouveau… » pour qu'ils comptent.": "✓ {n} suono/i aggiunto/i: cliccate «Imparare di nuovo…» perché contino.",
+ "1. Sa description": "1. La sua descrizione",
+ "2. L'écouter chanter": "2. Ascoltarla cantare",
+ "Aucune voix trouvée dans ces morceaux.": "Nessuna voce trovata in questi brani.",
+ "Décrire d'après mes fichiers…": "Descrivere dai miei file…",
+ "Ecrivez-la ci-dessus, ou laissez PhilCut l'écrire d'après un ou plusieurs morceaux : la voix est isolée toute seule, puis sa manière de chanter est décrite. La voix elle-même n'est pas reprise.": "Scrivetela qui sopra, o lasciate che PhilCut la scriva da uno o più brani: la voce viene isolata automaticamente, poi se ne descrive il modo di cantare. La voce in sé non viene ripresa.",
+ "Le morceau téléchargé sert seulement à décrire la manière de chanter": "Il brano scaricato serve solo a descrivere il modo di cantare",
+ "Morceaux dont décrire la manière de chanter": "Brani di cui descrivere il modo di cantare",
+ "Remplacer la description actuelle par celle des morceaux choisis ?": "Sostituire la descrizione attuale con quella dei brani scelti?",
+ "Rien à entraîner : l'IA chante d'après la description.": "Niente da addestrare: l'IA canta in base alla descrizione.",
+ "Un ou plusieurs morceaux de cet ordinateur ; rien n'est envoyé": "Uno o più brani di questo computer; nulla viene inviato",
+ "✓ Manière de chanter décrite d'après {n} morceau(x).": "✓ Modo di cantare descritto da {n} brano/i.",
+ "✓ Voix isolée pour {n} son(s) : « ▶ voix seule » la fait entendre.": "✓ Voce isolata per {n} suono/i: «▶ solo voce» la fa ascoltare.",
+ "✕ Illisible : {l}.": "✕ Illeggibile: {l}."
 }

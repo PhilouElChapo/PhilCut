@@ -9,7 +9,8 @@ Guide de test : docs/guideline-tests.md
 ### 1.4.203 (la fiche d'une voix en trois etapes)
 - Ma bibliotheque, une voix : 1. ses sons (chacun s'ecoute tel quel ou voix seule, se recoupe, se retire), 2. apprendre sa voix, 3. ecouter le resultat (une phrase ecrite, ou un morceau chante).
 - La fiche dit quels sons ont servi et lesquels sont nouveaux. « Garder son timbre » n'est plus a faire : PhilCut tire le timbre des sons tout seul.
-- Une voix inventee par l'IA : sa description suffit, rien a ajouter ni a entrainer.
+- La voix est isolee des l'ajout des fichiers, comme pour un morceau venu d'Internet.
+- Une voix inventee par l'IA : sa description suffit, ecrite ou tiree d'un ou plusieurs morceaux (la voix y est isolee) ; rien a entrainer.
 - Chanter avec une voix : le timbre est pris la ou l'on entend vraiment la voix, plus dans l'introduction du morceau.
 
 ### 1.4.202 (moteurs de nouveau telechargeables)

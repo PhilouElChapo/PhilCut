@@ -13934,5 +13934,18 @@
  "⚠ {n} son(s) ajouté(s) depuis : apprenez-la de nouveau pour qu'ils comptent.": "⚠ {n} sonido(s) añadido(s) desde entonces: apréndala de nuevo para que cuenten.",
  "✓ Apprise le {d}, sur {c} s de chant et {p} s de parole.": "✓ Aprendida el {d}, con {c} s de canto y {p} s de habla.",
  "✓ a servi": "✓ ha servido",
- "✓ {n} son(s) ajouté(s) : cliquez « Apprendre de nouveau… » pour qu'ils comptent.": "✓ {n} sonido(s) añadido(s): pulse «Aprender de nuevo…» para que cuenten."
+ "✓ {n} son(s) ajouté(s) : cliquez « Apprendre de nouveau… » pour qu'ils comptent.": "✓ {n} sonido(s) añadido(s): pulse «Aprender de nuevo…» para que cuenten.",
+ "1. Sa description": "1. Su descripción",
+ "2. L'écouter chanter": "2. Escucharla cantar",
+ "Aucune voix trouvée dans ces morceaux.": "No se ha encontrado ninguna voz en estas canciones.",
+ "Décrire d'après mes fichiers…": "Describir a partir de mis archivos…",
+ "Ecrivez-la ci-dessus, ou laissez PhilCut l'écrire d'après un ou plusieurs morceaux : la voix est isolée toute seule, puis sa manière de chanter est décrite. La voix elle-même n'est pas reprise.": "Escríbala arriba, o deje que PhilCut la escriba a partir de una o varias canciones: la voz se aísla automáticamente y luego se describe su manera de cantar. La voz en sí no se reutiliza.",
+ "Le morceau téléchargé sert seulement à décrire la manière de chanter": "La canción descargada solo sirve para describir la manera de cantar",
+ "Morceaux dont décrire la manière de chanter": "Canciones cuya manera de cantar describir",
+ "Remplacer la description actuelle par celle des morceaux choisis ?": "¿Sustituir la descripción actual por la de las canciones elegidas?",
+ "Rien à entraîner : l'IA chante d'après la description.": "Nada que entrenar: la IA canta a partir de la descripción.",
+ "Un ou plusieurs morceaux de cet ordinateur ; rien n'est envoyé": "Una o varias canciones de este equipo; no se envía nada",
+ "✓ Manière de chanter décrite d'après {n} morceau(x).": "✓ Manera de cantar descrita a partir de {n} canción(es).",
+ "✓ Voix isolée pour {n} son(s) : « ▶ voix seule » la fait entendre.": "✓ Voz aislada en {n} sonido(s): «▶ solo voz» la reproduce.",
+ "✕ Illisible : {l}.": "✕ Ilegible: {l}."
 }

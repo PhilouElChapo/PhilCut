@@ -1,14 +1,15 @@
 """1.4.203 (Philippe, 25/12 21h52 : « pas clair du tout ») : la fiche d'une voix en trois étapes."""
-import os, shutil, sys, tempfile, unittest
+import os, shutil, sys, tempfile, time, unittest
 from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path[:0] = [os.path.dirname(os.path.dirname(os.path.abspath(__file__))), os.path.dirname(os.path.abspath(__file__))]
 import numpy as np                                                      # noqa: E402
-from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QRadioButton, QToolButton, QWidget      # noqa: E402
+from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QToolButton, QWidget      # noqa: E402
 
 app = QApplication.instance() or QApplication([])
 from app import atelier_son as S, bibliotheque_creations as B, fiche_voix as FV, voix_entrainement as VE      # noqa: E402
+from app.langue import _                                              # noqa: E402
 from app.dialogues_bibliotheque_creations import DialogueBibliothequeCreations      # noqa: E402
 
 
@@ -48,12 +49,12 @@ class TestFiche(unittest.TestCase):
         with mock.patch.object(d, "decrire_auto"):
             d.ajouter_sons(f)
         t = self.textes(d)
-        for x in ("m0.wav", "m1.wav", "m2.wav", "<b>1. Ses sons</b>", "<b>2. Apprendre sa voix</b>", "<b>3. Ecouter le résultat</b>"):
+        for x in ("m0.wav", "m1.wav", "m2.wav", *(f"<b>{_(x)}</b>" for x in ("1. Ses sons", "2. Apprendre sa voix", "3. Ecouter le résultat"))):
             self.assertIn(x, t)
         self.assertNotIn("Garder son timbre…", t)
         self.assertEqual(t.count("✂"), 3)
         self.assertTrue(d.b_apprendre.isEnabled())
-        self.assertIn("Pas encore apprise", d.l_apprise.text())
+        self.assertIn(_("Pas encore apprise : pour l'instant, PhilCut ne fait qu'approcher son timbre."), d.l_apprise.text())
         # apprise sur deux des trois : le troisième est signalé
         modele = os.path.join(self.d, "modele_entraine.pth")
         open(modele, "wb").write(b"x")
@@ -63,8 +64,8 @@ class TestFiche(unittest.TestCase):
                                     "sons": [VE.marque(x["fichiers"][r]) for r in ("son1", "son2")]}}, x["id"])
         d.remplir(x["id"])
         t = self.textes(d)
-        self.assertEqual((t.count("✓ a servi"), t.count("pas encore appris")), (2, 1))
-        self.assertIn("1 son(s) ajouté(s) depuis", d.l_apprise.text())
+        self.assertEqual((t.count(_("✓ a servi")), t.count(_("pas encore appris"))), (2, 1))
+        self.assertIn(_("⚠ {n} son(s) ajouté(s) depuis : apprenez-la de nouveau pour qu'ils comptent.", n=1), d.l_apprise.text())
         d.resize(1000, 700)
         d.show()
         app.processEvents()
@@ -77,9 +78,9 @@ class TestFiche(unittest.TestCase):
         e = B.garder(self.params, "voix", "Inventée 1281", "voix claire et jeune", None, {})
         d = self.dlg(e)
         t = self.textes(d)
-        self.assertTrue(any("rien à entraîner" in x for x in t))
-        self.assertNotIn("Apprendre sa voix…", t)
-        self.assertEqual([r.isChecked() for r in d.findChildren(QRadioButton) if "voix" in r.text() or "personne" in r.text()], [False, True])
+        self.assertTrue(_("Rien à entraîner : l'IA chante d'après la description.") in t)
+        self.assertNotIn(_("Apprendre sa voix…"), t)
+        self.assertEqual([r.isChecked() for r in d._groupe_voix.buttons()], [False, True])
 
     def test_reference_sans_introduction(self):
         """Le timbre vient d'où l'on chante, pas des 8 s muettes du début ; la fiche le garde sans le compter comme un son."""
@@ -107,6 +108,59 @@ class TestFiche(unittest.TestCase):
             FV.garder_passage(d, "son1", d.courante["fichiers"]["son1"])
         self.assertAlmostEqual(FV._duree(d.courante["fichiers"]["son1"]), 10.0, delta=0.3)
         self.assertIn("duo.wav ✂ 0:10-0:20", self.textes(d))
+
+    def attendre(self, d, cond):
+        fin = time.time() + 30
+        while time.time() < fin and not cond():
+            app.processEvents()
+            time.sleep(0.02)
+
+    def test_isolee_des_l_ajout_et_decrite(self):
+        """Philippe, 25/12 21h59 : un fichier de l'ordinateur est isolé comme un morceau venu d'Internet."""
+        f = [chanson(os.path.join(self.d, f"a{k}.wav"), 1, 5) for k in range(2)]
+        vu = []
+
+        def separer(ch, tmp, **k):
+            vu.append(ch)
+            return {"voix": ch}
+        from app import separation as SEP
+        with mock.patch("app.creatif.separation_manquante", lambda p: None), mock.patch.object(SEP, "manquant", lambda p=None: None), \
+                mock.patch.object(SEP, "separer", separer), \
+                mock.patch("app.musique_ia.decrire_voix", lambda *a, **k: {"fr": "voix claire", "en": "clear voice"}):
+            d = self.dlg(B.garder(self.params, "voix", "Isolée 1281", "", None, {"accord": True}))
+            d.ajouter_sons(f)
+            self.attendre(d, lambda: "✓" in d.etat.text() and "2" in d.etat.text() and d.desc.texte())
+            self.assertEqual(len(vu), 2)
+            self.assertTrue(all(os.path.exists(VE.voix_seule_gardee(d.courante, c)) for _r, c, _i in VE.vrais_sons(d.courante)))
+            self.assertEqual(d.desc.texte(), "voix claire")
+            i = self.dlg(B.garder(self.params, "voix", "Manière 1281", "ancienne", None, {}))
+            FV.decrire_fichiers(i, f)
+            self.attendre(i, lambda: i.desc.texte() == "voix claire")
+            self.assertEqual(i.desc.texte(), "voix claire")
+            self.assertFalse(FV.vraie(i.courante))
+            self.assertEqual(i.courante["fichiers"], {})
+
+    def test_musique_et_style_inchanges(self):
+        """Philippe, 25/12 22h02 : « tes modifs n'ont pas détruit musique ou style musical ? » : mêmes boutons, fichier gardé entier."""
+        f = chanson(os.path.join(self.d, "titre.wav"), 1, 5)
+        for genre, attendus in (("musique", ("Ajouter un fichier…", "Chercher en ligne…")),
+                                ("style_musical", ("Ajouter un fichier…", "Ecouter un morceau (sur ce poste)…", "Chercher en ligne…"))):
+            e = B.garder(self.params, genre, genre + " 1281", "", None, {})
+            self.addCleanup(lambda e=e: B.retirer(self.params, B.lire(self.params, e["genre"], e["id"])))
+            ed = QWidget()
+            ed.params = self.params
+            d = DialogueBibliothequeCreations(ed)
+            d.remplir(e["id"])
+            t = self.textes(d, QPushButton)
+            for x in attendus:
+                self.assertIn(_(x), t, genre)
+            with mock.patch("app.widgets.ouvrir_fichier", return_value=f), \
+                    mock.patch.object(VE, "isoler_son", side_effect=AssertionError("la voix ne doit pas être isolée ici")):
+                d.ajouter_fichier()
+            garde = d.courante["fichiers"]["son1"]
+            self.assertEqual(os.path.getsize(garde), os.path.getsize(f))
+            d.hide()
+            ed.deleteLater()
 
 
 if __name__ == "__main__":
