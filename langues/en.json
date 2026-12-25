@@ -13789,5 +13789,9 @@
  "⚠ La voix d'origine peut s'entendre à la place de celle que vous avez choisie.": "⚠ The original voice may be heard instead of the one you chose.",
  "⚠ Le chanteur d'origine ne peut pas être retiré : {m} Sans cela, sa voix peut s'entendre.": "⚠ The original singer cannot be removed: {m} Without this, that voice may be heard.",
  "✓ « {n} » : voix entraînée. Elle sert maintenant à « Puis rechantée avec », à la voix off, au doublage et aux sous-titres lus.": "✓ “{n}”: voice trained. It is now used for “Then sung again with”, voice-over, dubbing and read-aloud subtitles.",
- "Aucun encore : « à la manière de »… › + Mon style": "None yet: “in the manner of”… › + My style"
+ "Aucun encore : « à la manière de »… › + Mon style": "None yet: “in the manner of”… › + My style",
+ "Pas encore reliés à une image : {l}. A l'étape 2, donnez une photo ou une fiche ; sinon l'IA les inventera.": "Not linked to a picture yet: {l}. In step 2, give a photo or a sheet; otherwise the AI will invent them.",
+ "Pas encore reliés à une image : {l}. A l'étape 2, encadrez-les dans l'image, ou donnez une photo ou une fiche.": "Not linked to a picture yet: {l}. In step 2, frame them in the picture, or give a photo or a sheet.",
+ "Dans votre bibliothèque, mais pas joints à cette vidéo : {l}": "In your library, but not attached to this video: {l}",
+ "✓ « {n} » joint à la vidéo, avec ses images de votre bibliothèque.": "✓ “{n}” attached to the video, with its pictures from your library."
 }

@@ -13780,5 +13780,9 @@
  "⚠ La voix d'origine peut s'entendre à la place de celle que vous avez choisie.": "⚠ Die Originalstimme kann statt der gewählten zu hören sein.",
  "⚠ Le chanteur d'origine ne peut pas être retiré : {m} Sans cela, sa voix peut s'entendre.": "⚠ Der Originalsänger kann nicht entfernt werden: {m} Ohne dies kann seine Stimme zu hören sein.",
  "✓ « {n} » : voix entraînée. Elle sert maintenant à « Puis rechantée avec », à la voix off, au doublage et aux sous-titres lus.": "✓ „{n}“: Stimme trainiert. Sie dient jetzt für „Dann neu gesungen mit“, Off-Stimme, Synchronisation und vorgelesene Untertitel.",
- "Aucun encore : « à la manière de »… › + Mon style": "Noch keiner: „in der Art von“… › + Mein Stil"
+ "Aucun encore : « à la manière de »… › + Mon style": "Noch keiner: „in der Art von“… › + Mein Stil",
+ "Pas encore reliés à une image : {l}. A l'étape 2, donnez une photo ou une fiche ; sinon l'IA les inventera.": "Noch mit keinem Bild verknüpft: {l}. Geben Sie in Schritt 2 ein Foto oder ein Blatt an; sonst erfindet die KI sie.",
+ "Pas encore reliés à une image : {l}. A l'étape 2, encadrez-les dans l'image, ou donnez une photo ou une fiche.": "Noch mit keinem Bild verknüpft: {l}. Rahmen Sie sie in Schritt 2 im Bild ein, oder geben Sie ein Foto oder ein Blatt an.",
+ "Dans votre bibliothèque, mais pas joints à cette vidéo : {l}": "In Ihrer Bibliothek, aber diesem Video nicht beigefügt: {l}",
+ "✓ « {n} » joint à la vidéo, avec ses images de votre bibliothèque.": "✓ „{n}“ dem Video beigefügt, mit den Bildern aus Ihrer Bibliothek."
 }

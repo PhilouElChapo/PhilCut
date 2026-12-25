@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.197 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.198 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.198 (la surbrillance connait les cadres)
+- Assistant video, continuer un plan : les personnes et objets encadres dans l'image (ou venus d'une photo) sont surlignes comme ceux de la bibliotheque, avec la couleur de leur cadre.
+- La surbrillance est aussi dans les plans (etape 3) et dans « Texte du plan ». Avant l'etape 2, un nom sans image n'est plus annonce comme invente : l'assistant dit de l'encadrer.
+- Une personne ou un objet de la bibliotheque nomme dans un plan sans etre joint a la video est signale ; « + Nom » l'ajoute avec ses images.
 
 ### 1.4.197 (25/12/2026)
 - Musique, partir d'un morceau : le curseur « Proche du morceau » etait a l'envers, il est remis a l'endroit (a gauche = au plus pres).

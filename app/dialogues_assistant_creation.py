@@ -6,6 +6,7 @@ l'image, une photo, un morceau à moi, en ligne, le décrire, la liste, l'invent
 texte peut être amélioré par l'IA (les deux versions sont montrées). Voir assistant_idee.py (la méthode, la musique) et
 assistant_creation.py (la vidéo). Le mode manuel (Séquence IA, Fabrique musique) reste à un clic, pré-rempli."""
 import copy
+import html
 import os
 import time
 
@@ -22,6 +23,7 @@ from . import pas_a_pas as PAP
 from .cartes_assistant import COULEURS, CarteElement, ChampAmeliorable, ImageCadres, aide, choisir_proposition, vider
 from .grand_apercu import avec_image
 from .langue import _
+from .surbrillance import plat as SB_plat
 from .widgets import choisir_element
 from .taches import Tache, texte_erreur
 from .widgets import garder_calcul, suivre_en_fond
@@ -900,7 +902,8 @@ class DialogueAssistant(QDialog):
         from .surbrillance import Suivi
         self.l_noms = QLabel("")
         v.addWidget(self.l_noms)
-        self.suivi_noms = Suivi(self.histoire, self.l_noms, self._noms_du_recit)
+        self.suivi_noms = Suivi(self.histoire, self.l_noms, self._noms_du_recit, self._phrase_sans_image)
+        self.c_histoire.change.connect(self.suivi_noms.minuterie.start)            # un texte repris ou amélioré est relu aussi
         v.addWidget(QLabel(_("L'assistant comprend :")))
         self.g_genre = QButtonGroup(self)
         self.r_suite = QRadioButton(_("La suite de ce plan (elle part de sa dernière image, avec les mêmes personnes)"))
@@ -1203,6 +1206,8 @@ class DialogueAssistant(QDialog):
         self._maj_cadres()
 
     def _maj_cadres(self):
+        if hasattr(self, "suivi_noms"):
+            self.suivi_noms.minuterie.start()                 # une carte change : le récit de l'étape 1 suit
         if getattr(self, "image_cadres", None) is None:
             return
         actif = getattr(self, "_active", None)
@@ -1579,6 +1584,11 @@ class DialogueAssistant(QDialog):
         self.t_plans.horizontalHeaderItem(4).setToolTip(_("Au plus deux personnes vues de face ; les autres sont de dos ou de loin. "
                                                           "« Plan de coupe » : aucun visage (mains, pieds, porte, roue…)"))
         self._table(self.t_plans, (1, 3, 4), 0)
+        from .surbrillance import NomsColores                    # 1.4.198 : la couleur de la carte et de son cadre, dans le texte des plans
+        self.noms_colores = NomsColores(self.t_plans, lambda: getattr(self, "_noms_plans", []))
+        for col in (0, 1):
+            self.t_plans.setItemDelegateForColumn(col, self.noms_colores)
+        self.t_plans.itemChanged.connect(lambda _i: self._maj_noms_plans())
         # 1.4.4 : ce que la relecture sur ce poste relève dans les plans, avec « Corriger » (un clic, modifiable ensuite)
         hr = QHBoxLayout()
         self.l_releve = QLabel("")
@@ -1591,6 +1601,11 @@ class DialogueAssistant(QDialog):
         hr.addWidget(self.b_releve)
         v.addLayout(hr)
         v.addWidget(self.t_plans, 1)
+        self.l_noms_plans = QLabel("")
+        self.l_noms_plans.setWordWrap(True)
+        self.l_noms_plans.hide()
+        self.l_noms_plans.linkActivated.connect(self._joindre_biblio)
+        v.addWidget(self.l_noms_plans)
         h = QHBoxLayout()
         for lib, fn in ((_("Ajouter un plan"), self._ajouter_plan), (_("Retirer"), lambda: self._retirer(self.t_plans)),
                         ("▲", lambda: self._deplacer_plan(-1)), ("▼", lambda: self._deplacer_plan(1)),
@@ -1743,6 +1758,7 @@ class DialogueAssistant(QDialog):
             self._ligne_plan(pl)
         t.blockSignals(False)
         t.resizeRowsToContents()
+        self._maj_noms_plans()
         if hasattr(self, "c_pas"):
             self.c_pas.setChecked(self._pas_voulu())
             self._maj_aide_plans()
@@ -2587,9 +2603,12 @@ class DialogueAssistant(QDialog):
                 self.faire_brouillon("animatique", realisateur=True)
 
     def _noms_du_recit(self, texte):
-        """Les fiches de la bibliothèque nommées dans le récit : l'assistant les prend d'office (_bibliotheque_auto). Pas pour une musique."""
+        """Les noms du récit qui ont leur image : d'abord les cartes (personnes et objets encadrés dans l'image, photos), puis les fiches de
+        la bibliothèque, que l'assistant prend d'office (_bibliotheque_auto). Pas pour une musique."""
         if hasattr(self, "r_musique") and self.r_musique.isChecked():
             return []
+        cartes = self._noms_des_cartes()
+        pris = {SB_plat(n) for c in cartes for n in c[1]}
         from . import bibliotheque_creations as B, motion_pro as MP, surbrillance as SB
         try:
             entrees = B.lister(self.params, ("personnage", "musicien", "objet", "lieu"))
@@ -2598,10 +2617,114 @@ class DialogueAssistant(QDialog):
         out = []
         for e in entrees:
             noms = [n for n in MP.noms_de(e) if len(n) > 2]
-            if noms and any(x for x in SB.reperer(texte, [noms])):
+            if noms and not pris & {SB_plat(n) for n in noms} and SB.reperer(texte, [noms]):
                 ch = MP.fiche_de(e) or B.apercu(e)
                 out.append((e["nom"], noms, bool(ch and os.path.exists(ch))))
+        vus = {r for _a, _b, r in SB.reperer(texte, [c[1] for c in cartes])}
+        tous = [c for k, c in enumerate(cartes) if k in vus]
+        libres = [c for c in SB.COULEURS if c not in {x[3] for x in tous}]
+        return tous + [x + (libres[k % len(libres)],) for k, x in enumerate(out)]
+
+    def _noms_des_cartes(self):
+        """1.4.198 (Philippe, 25/12 : « on a même la sélection par cadre des visages, des personnes ») : [(nom, [noms et alias], image ?,
+        couleur de sa carte et de son cadre)] des cartes de l'étape 2, ou de la création reprise."""
+        from . import bibliotheque_creations as B, motion_pro as MP
+        if self.cartes:
+            es = [dict(c.e, genre=c.e["type"], couleur=c._couleur) for c in self.cartes]
+        else:
+            es = [dict(p, couleur=COULEURS[k % len(COULEURS)]) for k, p in enumerate(
+                (self.seq.get("personnages") or []) + [dict(li, genre="lieu") for li in self.seq.get("lieux") or []])]
+        la = lambda x: bool(x and os.path.exists(x))
+        out = []
+        for e in es:
+            nom = (e.get("nom") or "").strip()
+            if not nom:
+                continue
+            noms = [nom]
+            if e.get("biblio"):
+                x = next((B.lire(self.params, g, e["biblio"]) for g in ("personnage", "musicien", "objet", "lieu")
+                          if B.lire(self.params, g, e["biblio"])), None)
+                noms += [n for n in (MP.noms_de(x) if x else []) if n not in noms and len(n) > 2]
+            src = e.get("source") or ("image" if e.get("sur_image") else "inventer")
+            image = la(e.get("planche")) or (src == "image" and la(self._image_cartes())) or (src == "photo" and la(e.get("photo"))) or (
+                src != "inventer" and (la(e.get("decoupe")) or any(la(i) for i in e.get("images") or [])))
+            out.append((nom, noms, image, e["couleur"]))
         return out
+
+    def _phrase_sans_image(self):
+        """Tant que les cartes n'existent pas, rien n'est encore « inventé » : on dit quoi faire à l'étape 2."""
+        if self.cartes:
+            return _("Sans image, l'IA les inventera : {l}")
+        if self._suite():
+            return _("Pas encore reliés à une image : {l}. A l'étape 2, encadrez-les dans l'image, ou donnez une photo ou une fiche.")
+        return _("Pas encore reliés à une image : {l}. A l'étape 2, donnez une photo ou une fiche ; sinon l'IA les inventera.")
+
+    def _biblio_sans_carte(self, texte):
+        """Les entrées de la bibliothèque (nom ou alias) nommées dans le texte, qui n'ont pas de carte."""
+        from . import bibliotheque_creations as B, motion_pro as MP, surbrillance as SB
+        try:
+            entrees = B.lister(self.params, ("personnage", "musicien", "objet", "lieu"))
+        except OSError:
+            return []
+        noms = [[n for n in MP.noms_de(e) if len(n) > 2] for e in entrees]
+        cartes = [c[1] for c in self._noms_des_cartes()]
+        vus = {r for _a, _b, r in SB.reperer(texte, cartes + noms)}                  # le nom le plus long d'abord, cartes comprises
+        pris = {SB_plat(n) for c in cartes for n in c}
+        return [e for k, e in enumerate(entrees) if len(cartes) + k in vus and not pris & {SB_plat(n) for n in noms[k]}]
+
+    def _joindre_biblio(self, lien):
+        """« + Nom » sous les plans : sa carte est ajoutée (fiche, photos), et la personne ou l'objet entre dans les plans qui le nomment."""
+        from . import bibliotheque_creations as B, motion_pro as MP, surbrillance as SB
+        try:
+            x = self._biblio_plans[int(lien)]
+        except (ValueError, IndexError):
+            return
+        genre = next(g for g in ("personne", "objet", "lieu") if x["genre"] in B.CARTES_POUR[g])
+        if not self.cartes and (self.seq.get("personnages") or self.seq.get("lieux")):
+            self._remplir_cartes()
+        e = I.element(genre, x["nom"], "", "bibliotheque", genre=genre)
+        B.vers_carte(x, e)
+        self._carte(e)
+        self._maj_cadres()
+        if genre != "lieu":
+            noms, t = [n for n in MP.noms_de(x) if len(n) > 2], self.t_plans
+            t.blockSignals(True)
+            for r in range(t.rowCount()):
+                qui = t.item(r, 1)
+                if t.item(r, 0) and qui and SB.reperer(t.item(r, 0).text(), [noms]):
+                    deja = [n.strip() for n in qui.text().split(",") if n.strip()]
+                    if x["nom"].lower() not in [n.lower() for n in deja]:
+                        qui.setText(", ".join(deja + [x["nom"]]))
+            t.blockSignals(False)
+            t.resizeRowsToContents()
+        self._lire()
+        Q.enregistrer(self.seq)
+        self._maj_noms_plans()
+        self._maj_prix()
+        self.etat.setText(_("✓ « {n} » joint à la vidéo, avec ses images de votre bibliothèque.", n=x["nom"]))
+
+    def _maj_noms_plans(self):
+        """Sous les plans : qui part avec son image, et qui serait inventé."""
+        from . import surbrillance as SB
+        t = self.t_plans
+        texte = "\n".join(t.item(r, c).text() for r in range(t.rowCount()) for c in (0, 1) if t.item(r, c))
+        noms = self._noms_plans = self._noms_des_cartes()          # gardés : le dessin des cases ne relit pas le disque
+        cites = {r for _a, _b, r in SB.reperer(texte, [n[1] for n in noms])}
+        avec = [n for k, n in enumerate(noms) if k in cites and n[2]]
+        sans = [n[0] for k, n in enumerate(noms) if k in cites and not n[2]]
+        bouts = [_("Avec leur image : {l}", l=", ".join(
+            f"<span style='background:{n[3]};color:{SB.encre(n[3])}'>&nbsp;{html.escape(n[0])}&nbsp;</span>" for n in avec))] if avec else []
+        if sans:
+            bouts.append("<span style='color:#ff9800'>⚠ " + _("Sans image, l'IA les inventera : {l}", l=html.escape(", ".join(sans))) + "</span>")
+        # Philippe, 25/12 : « et biblio aussi, car parfois apparaissent des persos ou objets de la biblio » : nommés dans un plan sans avoir
+        # leur carte, ils ne partiraient pas : c'est dit, et un clic les ajoute
+        self._biblio_plans = [e for e in self._biblio_sans_carte(texte)]
+        if self._biblio_plans:
+            bouts.append(_("Dans votre bibliothèque, mais pas joints à cette vidéo : {l}", l=", ".join(
+                f"<a href='{k}'>+ {html.escape(e['nom'])}</a>" for k, e in enumerate(self._biblio_plans))))
+        self.l_noms_plans.setText("<br>".join(bouts))
+        self.l_noms_plans.setVisible(bool(bouts))
+        t.viewport().update()
 
     def _bibliotheque_auto(self):
         """Chaque carte dont le nom correspond à une entrée de la bibliothèque (même genre, accents ignorés) la prend. Renvoie
@@ -3427,7 +3550,7 @@ class DialogueAssistant(QDialog):
         self._remplir_images((i, "arrivee"))
         self.etat.setText(_("✓ Image clef prise à la ligne rouge (réelle, gratuite)."))
 
-    def _texte_long(self, titre, question, defaut=""):
+    def _texte_long(self, titre, question, defaut="", noms=False):
         """1.4.165 (Philippe, 20/12 : texte du plan sur une seule ligne, à faire défiler : « saut de ligne pour corriger, ce
         serait plus simple ») : un long texte à corriger, dans une grande case où il revient à la ligne. (texte, ok)."""
         from PySide6.QtWidgets import QPlainTextEdit, QDialogButtonBox as _BB
@@ -3443,6 +3566,11 @@ class DialogueAssistant(QDialog):
         c.setPlainText(defaut)
         c.setTabChangesFocus(True)
         v.addWidget(c, 1)
+        if noms:
+            from .surbrillance import Suivi
+            l_n = QLabel("")
+            v.addWidget(l_n)
+            d.suivi = Suivi(c, l_n, lambda _t: self._noms_des_cartes())
         bb = _BB(_BB.Ok | _BB.Cancel)
         bb.accepted.connect(d.accept)
         bb.rejected.connect(d.reject)
@@ -4282,7 +4410,7 @@ class DialogueAssistant(QDialog):
             texte, ok = essai, True
         else:
             texte, ok = self._texte_long(_("Texte du plan {i}", i=i + 1), _("Ce qu'on voit dans ce plan, d'une traite :"),
-                                         pl.get("action", ""))
+                                         pl.get("action", ""), noms=True)
         texte = (texte or "").strip()
         if not ok or not texte or texte == pl.get("action"):
             return

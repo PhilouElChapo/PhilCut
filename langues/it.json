@@ -13780,5 +13780,9 @@
  "⚠ La voix d'origine peut s'entendre à la place de celle que vous avez choisie.": "⚠ La voce originale può sentirsi al posto di quella scelta.",
  "⚠ Le chanteur d'origine ne peut pas être retiré : {m} Sans cela, sa voix peut s'entendre.": "⚠ Il cantante originale non può essere rimosso: {m} Senza questo, la sua voce può sentirsi.",
  "✓ « {n} » : voix entraînée. Elle sert maintenant à « Puis rechantée avec », à la voix off, au doublage et aux sous-titres lus.": "✓ «{n}»: voce addestrata. Ora serve per «Poi ricantata con», la voce fuori campo, il doppiaggio e i sottotitoli letti.",
- "Aucun encore : « à la manière de »… › + Mon style": "Ancora nessuno: «alla maniera di»… › + Il mio stile"
+ "Aucun encore : « à la manière de »… › + Mon style": "Ancora nessuno: «alla maniera di»… › + Il mio stile",
+ "Pas encore reliés à une image : {l}. A l'étape 2, donnez une photo ou une fiche ; sinon l'IA les inventera.": "Non ancora collegati a un'immagine: {l}. Al passo 2, date una foto o una scheda; altrimenti l'IA li inventerà.",
+ "Pas encore reliés à une image : {l}. A l'étape 2, encadrez-les dans l'image, ou donnez une photo ou une fiche.": "Non ancora collegati a un'immagine: {l}. Al passo 2, inquadrateli nell'immagine, o date una foto o una scheda.",
+ "Dans votre bibliothèque, mais pas joints à cette vidéo : {l}": "Nella vostra libreria, ma non allegati a questo video: {l}",
+ "✓ « {n} » joint à la vidéo, avec ses images de votre bibliothèque.": "✓ «{n}» allegato al video, con le sue immagini dalla vostra libreria."
 }
