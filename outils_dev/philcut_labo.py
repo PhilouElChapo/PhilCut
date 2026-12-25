@@ -5,6 +5,7 @@
          --modele role=chemin … [--pas 30] [--ressemblance 0.7] [--demi-tons 0]
   python philcut_labo.py masques --images DOSSIER --clics "0.5,0.4,1;0.2,0.2,0" --depart 0 --sortie DOSSIER --modele sam2=…
   python philcut_labo.py effacer --images DOSSIER --masques DOSSIER --sortie DOSSIER --modele … [--pas 6] [--morceau 81]
+  python philcut_labo.py instruments --source morceau.wav --sortie DOSSIER --modele role=… [--recouvrement 0.25]
   python philcut_labo.py lumiere --image objet.png --sortie sortie.png --modele role=chemin …
          [--direction gauche|droite|haut|bas|aucune] [--consigne "warm sunset light"] [--pas 25] [--graine 12345]
 
@@ -17,6 +18,8 @@
   lumière d'un objet détouré (PNG avec transparence) selon une direction et une phrase ; le contour d'origine est gardé.
 
 - masques (1.4.74) : SAM 2.1 tiny (Meta, Apache 2.0) suit dans tout un plan l'objet désigné d'un ou plusieurs clics ;
+- instruments (1.4.205) : DeFormer (Meta, code et poids CC BY-NC 4.0 : usage non commercial) sépare un morceau en 12 familles
+  d'instruments ; le code de Meta est téléchargé avec le modèle, il n'est pas livré ici ;
 - effacer (1.4.74) : MiniMax-Remover (poids CC BY-NC 4.0 : usage non commercial) remplit la zone des masques sur tout le plan.
 
 Tous les modèles sont des fichiers déjà téléchargés par PhilCut (Préférences › IA locale) : rien n'est téléchargé ici.
@@ -71,13 +74,13 @@ def _dac_sans_audiotools():
         return
     racine = os.path.join(ICI, "site", "dac_min")
     if not os.path.isdir(racine):
-        import dac.nn.quantize  # noqa: F401  (paquet complet installé : essai sous Linux)
+        importlib.import_module("dac.nn.quantize")          # paquet complet installé : essai sous Linux
         return
-    dac = types.ModuleType("dac")
-    dac.__path__ = []
+    dac_m = types.ModuleType("dac")
+    dac_m.__path__ = []
     nn = types.ModuleType("dac.nn")
     nn.__path__ = []
-    sys.modules["dac"], sys.modules["dac.nn"] = dac, nn
+    sys.modules["dac"], sys.modules["dac.nn"] = dac_m, nn
     for nom in ("layers", "quantize"):
         spec = importlib.util.spec_from_file_location(f"dac.nn.{nom}", os.path.join(racine, f"{nom}.py"))
         m = importlib.util.module_from_spec(spec)
@@ -549,6 +552,97 @@ def effacer(a):
     return True
 
 
+# ------------------------------------------------------------------------------------------------------- instruments
+CODE_DEFORMER = (("deformer.model.layers", "code_couches"), ("deformer.model.sparse", "code_bandes"),
+                 ("deformer.model.blocks", "code_blocs"), ("deformer.model.deformer", "code_modele"),
+                 ("deformer.inference", "code_calcul"))
+
+
+def _charger_deformer(r):
+    """Les cinq fichiers de Meta, posés à plat par PhilCut, remis sous leurs noms de modules."""
+    for nom in ("deformer", "deformer.model"):
+        m = types.ModuleType(nom)
+        m.__path__ = []
+        sys.modules[nom] = m
+    for nom, role in CODE_DEFORMER:
+        spec = importlib.util.spec_from_file_location(nom, _fichier(r, role))
+        m = importlib.util.module_from_spec(spec)
+        sys.modules[nom] = m
+        spec.loader.exec_module(m)
+        if nom == "deformer.model.deformer":
+            for x in ("DeFormer", "DeFormerConfig", "SLOT_NAMES"):
+                setattr(sys.modules["deformer.model"], x, getattr(m, x))
+    return sys.modules["deformer.inference"]
+
+
+def _par_tranches(modele, lignes=512):
+    """Une carte de 8 Go ne tient pas les 12 instruments d'un coup dans le décodeur. Chaque ligne y est calculée à part des autres
+    (l'attention ne court que le long du temps) : on les passe par tranches, le résultat est le même."""
+    import torch
+    for f in modele.fusions:
+        entier = f._fuse
+
+        def fusion(x, skip, entier=entier):
+            pas = max(1, lignes // max(1, x.shape[2]))
+            return torch.cat([entier(x[i:i + pas], skip[i:i + pas]) for i in range(0, x.shape[0], pas)])
+        f._fuse = fusion
+    for b in modele.bottleneck.blocks:
+        tout = b.mlp.forward
+        b.mlp.forward = lambda x, tout=tout: torch.cat([tout(x[:, k:k + 1]) for k in range(x.shape[1])], dim=1)
+
+
+def _lire_wav(chemin):
+    import wave
+    import numpy as np
+    with wave.open(chemin, "rb") as w:
+        if (w.getnchannels(), w.getsampwidth(), w.getframerate()) != (2, 2, 44100):
+            raise ValueError("WAV stéréo 16 bits à 44,1 kHz attendu")
+        x = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2")
+    return (x.reshape(-1, 2).T / 32768.0).astype("float32")
+
+
+def instruments(a):
+    import wave
+    import numpy as np
+    import torch
+    r = roles(a.modele)
+    dire(0.02, "Chargement de la séparation des instruments…")
+    inf = _charger_deformer(r)
+    app = _appareil()
+    modele = inf.load_model(_fichier(r, "deformer"), app)
+    _par_tranches(modele)
+    son = torch.from_numpy(_lire_wav(a.source))
+    n, seg = son.shape[1], modele.cfg.segment_samples
+    noms = list(modele.cfg.sources)
+    sep = inf.Separator(modele, overlap=a.recouvrement)
+    debuts = sep._window_starts(max(n, seg))
+    # la fenêtre est celle de Meta ; l'addition se fait ici, en 16 bits sur le disque à la fin, pour montrer la progression
+    plein = torch.nn.functional.pad(son, (0, max(0, seg - n)))
+    poids = torch.hann_window(seg, periodic=True).clamp_min(1e-2)
+    somme = np.zeros((len(noms), 2, plein.shape[1]), dtype=np.float32)
+    norme = np.zeros(plein.shape[1], dtype=np.float32)
+    p = poids.numpy()
+    t0 = time.time()
+    with torch.no_grad():
+        for k, d in enumerate(debuts):
+            y = modele(plein[None, :, d:d + seg].to(app))[0].float().cpu().numpy()
+            somme[..., d:d + seg] += y * p
+            norme[d:d + seg] += p
+            reste = (time.time() - t0) / (k + 1) * (len(debuts) - k - 1)
+            dire(0.08 + 0.86 * (k + 1) / len(debuts), f"Instruments : morceau {k + 1} sur {len(debuts)}, encore {int(reste)} s")
+    os.makedirs(a.sortie, exist_ok=True)
+    for k, nom in enumerate(noms):
+        x = np.clip(somme[k, :, :n] / np.maximum(norme[:n], 1e-8), -1, 1)
+        with wave.open(os.path.join(a.sortie, nom + ".wav"), "wb") as w:
+            w.setnchannels(2)
+            w.setsampwidth(2)
+            w.setframerate(44100)
+            w.writeframes((x.T * 32767.0).astype("<i2").tobytes())
+    if app.type == "cuda":
+        print(f"mémoire de la carte : {torch.cuda.max_memory_allocated() / 1e9:.2f} Go", flush=True)
+    dire(1.0, "Terminé")
+
+
 def verifier():
     import torch, torchaudio, librosa, yaml, munch, einops, diffusers, transformers, safetensors  # noqa: F401
     _dac_sans_audiotools()
@@ -588,6 +682,7 @@ def main(argv=None):
     p.add_argument("--masques")
     p.add_argument("--clics", default="")
     p.add_argument("--depart", type=int, default=0)
+    p.add_argument("--recouvrement", type=float, default=0.25)
     p.add_argument("--dilatation", type=int, default=6)
     p.add_argument("--morceau", type=int, default=81)
     a = p.parse_args(argv)
@@ -603,6 +698,8 @@ def main(argv=None):
             lumiere(a)
         elif a.quoi == "masques":
             masques(a)
+        elif a.quoi == "instruments":
+            instruments(a)
         elif a.quoi == "effacer":
             a.pas = a.pas or 6
             a.cote = a.cote if a.cote != 640 else 832

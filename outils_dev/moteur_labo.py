@@ -24,6 +24,7 @@ SD = "stablediffusionapi/realistic-vision-v51"
 SAM2 = "2b90b9f5ceec907a1c18123530e92e794ad901a4"          # facebookresearch/sam2 (Apache 2.0), code livré dans le moteur
 MINIMAX = "28e12b450d8a72a7547b86940a4985e6ad90d75b"       # zibojia/MiniMax-Remover : son fichier de modèle est téléchargé
 MM = "zibojia/minimax-remover"
+DEFORMER = "https://raw.githubusercontent.com/facebookresearch/DeFormer/479901744958475bca09d0c1e52ae088752fb056/deformer/"
 
 # (rôle, dépôt, fichiers possibles, nom sur le disque : unique dans le dossier du modèle)
 MODELES = {
@@ -80,6 +81,20 @@ MODELES = {
                      ("scheduler", MM, ["scheduler/scheduler_config.json"], "mm_scheduler_config.json"),
                      ("code", "url", ["https://raw.githubusercontent.com/zibojia/MiniMax-Remover/" + MINIMAX
                                       + "/transformer_minimax_remover.py"], "transformer_minimax_remover.py")]},
+    # 1.4.205 (Philippe, 25/12 : « oui il faut l'intégrer » ; « montrer le bon musicien ») : code et poids de Meta téléchargés
+    # avec le modèle, comme MiniMax-Remover : usage non commercial, dit partout où on le propose
+    "instruments_deformer": {
+        "nom": "Séparer 12 instruments (DeFormer, sur ce poste)", "genre": "instruments", "qualite": 4, "memoire_go": 6,
+        "source": "facebook/DeFormer, github.com/facebookresearch/DeFormer",
+        "note": "Une piste par famille d'instruments : batterie, basse, voix, piano, guitare acoustique, guitare électrique, vents, "
+                "percussions mélodiques, claviers, sitar, bruitages, cordes. Le clip sait alors qui joue à chaque instant. Licence "
+                "CC BY-NC 4.0 (Meta) : usage non commercial seulement. Carte NVIDIA conseillée.",
+        "fichiers": [("deformer", "facebook/DeFormer", ["deformer_s.pt"], "deformer_s.pt"),
+                     ("code_couches", "url", [DEFORMER + "model/layers.py"], "deformer_couches.py"),
+                     ("code_bandes", "url", [DEFORMER + "model/sparse.py"], "deformer_bandes.py"),
+                     ("code_blocs", "url", [DEFORMER + "model/blocks.py"], "deformer_blocs.py"),
+                     ("code_modele", "url", [DEFORMER + "model/deformer.py"], "deformer_modele.py"),
+                     ("code_calcul", "url", [DEFORMER + "inference.py"], "deformer_calcul.py")]},
 }
 
 
@@ -172,8 +187,8 @@ def fusion(dist):
     p = os.path.join(dist, "moteurs-creatifs.json")
     man = json.load(open(p, encoding="utf-8"))
     z = os.path.join(dist, ZIP)
-    man["moteurs"]["labo"] = {"nom": "Labo sur ce poste (Seed-VC, IC-Light, SAM 2, MiniMax-Remover ; Python du moteur « levres »)",
-                              "version": f"Seed-VC {SEEDVC}, IC-Light {ICLIGHT}, SAM 2 {SAM2[:7]}, diffusers 0.33.1",
+    man["moteurs"]["labo"] = {"nom": "Labo sur ce poste (Seed-VC, IC-Light, SAM 2, MiniMax-Remover, DeFormer ; Python du moteur « levres »)",
+                              "version": f"Seed-VC {SEEDVC}, IC-Light {ICLIGHT}, SAM 2 {SAM2[:7]}, diffusers 0.33.1, DeFormer",
                               "licence": "GPL-3.0 (Seed-VC), Apache 2.0",
                               "requiert": "levres",
                               "windows": {"fichier": ZIP, "url": RELEASE + ZIP, "taille": os.path.getsize(z), "sha256": empreinte(z)}}

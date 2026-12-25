@@ -35,6 +35,45 @@ def lancer(moteur, args):
         raise SystemExit(f"échec : {cmd[2:4]}")
 
 
+def essai_instruments(moteur, labo, modeles, sortie):
+    """1.4.205 : DeFormer sur deux vrais enregistrements libres de librosa : une trompette seule doit aller aux vents, un morceau
+    batterie et basse à ces deux pistes ; et le calcul par tranches doit rendre exactement ce que rend le code de Meta."""
+    import time
+    import librosa
+    import numpy as np
+    import soundfile as sf
+    rr = roles(labo, "instruments_deformer", os.path.join(modeles, "instruments_deformer"))
+    niveaux = {}
+    for nom, attendus in (("trumpet", {"wind"}), ("choice", {"drums", "bass"})):
+        y, _sr = librosa.load(librosa.ex(nom), sr=44100, mono=False, duration=12.0)
+        y = np.vstack([y, y]) if y.ndim == 1 else y[:2]
+        src = os.path.join(sortie, nom + ".wav")
+        sf.write(src, y.T, 44100, subtype="PCM_16")
+        d = os.path.join(sortie, "instruments_" + nom)
+        t = time.time()
+        lancer(moteur, ["instruments", "--source", src, "--sortie", d] + rr)
+        rms = {f[:-4]: float(np.sqrt(np.mean(np.square(sf.read(os.path.join(d, f))[0])))) for f in sorted(os.listdir(d))}
+        print(f"::notice title=instruments {nom}::{time.time() - t:.0f} s de calcul pour {y.shape[1] / 44100:.0f} s ; "
+              + ", ".join(f"{k} {v:.4f}" for k, v in sorted(rms.items(), key=lambda kv: -kv[1])[:5]))
+        assert len(rms) == 12, "12 pistes attendues"
+        premiers = {k for k, _v in sorted(rms.items(), key=lambda kv: -kv[1])[:len(attendus)]}
+        assert premiers == attendus, f"{nom} : {premiers} au lieu de {attendus}"
+        niveaux[nom] = rms
+    sys.path.insert(0, moteur)
+    import torch
+    import philcut_labo as L
+    r = L.roles([rr[k + 1] for k in range(0, len(rr), 2)])
+    inf = L._charger_deformer(r)
+    m = inf.load_model(r["deformer"], "cpu")
+    x = torch.from_numpy(sf.read(os.path.join(sortie, "choice.wav"), dtype="float32")[0].T.copy())[None, :, :m.cfg.segment_samples]
+    with torch.no_grad():
+        meta = m(x)
+        L._par_tranches(m)
+        ecart = float((m(x) - meta).abs().max())
+    print(f"::notice title=instruments, tranches::écart au code de Meta {ecart:.2e}")
+    assert ecart < 1e-4, "le calcul par tranches change le résultat"
+
+
 def essai_voix(moteur, labo, modeles, sortie, exemples):
     import numpy as np
     import soundfile as sf
@@ -150,10 +189,11 @@ def main(moteur, labo, modeles, sortie, exemples):
     moteur, labo, modeles, sortie, exemples = (os.path.abspath(x) for x in (moteur, labo, modeles, sortie, exemples))
     os.makedirs(sortie, exist_ok=True)
     lancer(moteur, ["--verifier"])
+    essai_instruments(moteur, labo, modeles, sortie)
     essai_voix(moteur, labo, modeles, sortie, exemples)
     essai_lumiere(moteur, labo, modeles, sortie)
     essai_masques_et_effacer(moteur, labo, modeles, sortie)
-    print("::notice::essai réel réussi : voixchant_local, lumiere_local, suivi_sam2_local, effacer_video_local")
+    print("::notice::essai réel réussi : voixchant_local, lumiere_local, suivi_sam2_local, effacer_video_local, instruments_deformer")
     return 0
 
 
