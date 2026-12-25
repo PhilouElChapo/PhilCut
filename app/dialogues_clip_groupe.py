@@ -100,6 +100,18 @@ class DialogueClipGroupe(QDialog):
         self.b_ecouter.clicked.connect(self.ecouter)
         h.addWidget(self.b_ecouter)
         l1.addLayout(h)
+        # 1.4.205 (Philippe, 25/12 : « plans pas raccord avec l'instrumentation ») : qui joue, instrument par instrument
+        from . import instruments as INS
+        hi = QHBoxLayout()
+        self.instruments = QCheckBox(_("Reconnaître les instruments : chaque plan montre le musicien que l'on entend"))
+        self.instruments.setToolTip(INS.AVERTISSEMENT)
+        hi.addWidget(self.instruments, 1)
+        self.b_instruments = QPushButton(_("Installer DeFormer…"))
+        self.b_instruments.setToolTip(_("Environ 200 Mo, sur ce poste, gratuit.") + " " + INS.AVERTISSEMENT)
+        self.b_instruments.clicked.connect(lambda: self._installer_instruments())
+        hi.addWidget(self.b_instruments)
+        l1.addLayout(hi)
+        self._etat_instruments()
         self.bande = BandeParties()
         l1.addWidget(self.bande)
         self.resume = QLabel(_("Pas encore écouté."))
@@ -203,7 +215,9 @@ class DialogueClipGroupe(QDialog):
         l3.addLayout(h)
         # 1.3.12 (choix de Philippe, 27/11) : les lèvres d'un plan qui chante se refont seules, sur ce poste (gratuit) ou
         # dans le cloud si le résultat ne va pas ; la vidéo payée est gardée
-        h = QHBoxLayout()
+        from .widgets import FluxLayout
+        zone = QWidget()
+        h = FluxLayout(zone, marge=0, espace=6)              # six boutons : à la ligne, jamais plus larges que la fenêtre
         self.b_levres = QPushButton(_("Refaire les lèvres de ce plan"))
         self.b_levres.setToolTip(_("Sur ce poste si c'est installé (gratuit, autant de prises que vous voulez), sinon par fal.ai"))
         self.b_levres.clicked.connect(lambda: self.refaire_levres(False))
@@ -224,7 +238,12 @@ class DialogueClipGroupe(QDialog):
                                           "chanson ; prix demandé avant"))
         self.b_comparer_muse.clicked.connect(lambda: self.comparer_muse())
         h.addWidget(self.b_comparer_muse)
-        self.b_garder_muse = QPushButton(_("Garder la version Muse"))
+        self.b_comparer_seedance = QPushButton(_("Seedance suit la chanson (comparer)…"))       # 1.4.205
+        self.b_comparer_seedance.setToolTip(_("Seedance 2.6 refait le plan guidé par le passage exact de la chanson : lèvres si l'on chante, "
+                                              "gestes du musicien sinon ; à côté de la version actuelle ; prix demandé avant"))
+        self.b_comparer_seedance.clicked.connect(lambda: self.comparer_muse(seedance=True))
+        h.addWidget(self.b_comparer_seedance)
+        self.b_garder_muse = QPushButton(_("Garder la version {m}", m="Muse"))
         self.b_garder_muse.clicked.connect(lambda: self.garder_muse())
         self.b_garder_muse.hide()
         h.addWidget(self.b_garder_muse)
@@ -232,8 +251,7 @@ class DialogueClipGroupe(QDialog):
         self.b_garder_cloud.clicked.connect(lambda: self.garder_levres_cloud())
         self.b_garder_cloud.hide()
         h.addWidget(self.b_garder_cloud)
-        h.addStretch(1)
-        l3.addLayout(h)
+        l3.addWidget(zone)
         v.addWidget(g3)
         # 4. fabrication
         g4 = QGroupBox(_("4. Fabrication par le cloud"))
@@ -555,7 +573,9 @@ class DialogueClipGroupe(QDialog):
             if not err:
                 self.table.selectRow(i)
                 self._voir_plan(i)
-                self.etat.setText(_("Plan fabriqué : regardez-le, puis « Garder » ou « Une autre prise »."))
+                from . import clip_son
+                dit = clip_son.verdict(clip["plans"][i])
+                self.etat.setText(_("Plan fabriqué : regardez-le, puis « Garder » ou « Une autre prise ».") + (" " + dit if dit else ""))
             for row in range(self.table.rowCount()):
                 self._etat_plan(row)
         self._lancer(travail, _("Clip : plan {n}", n=i + 1), fin)
@@ -592,6 +612,8 @@ class DialogueClipGroupe(QDialog):
             meme = anc.get("description") == desc and anc.get("role") == role
             img = anc.get("image", "") if meme else ""
             m = {"role": role, "nom": nom or CG.ROLES.get(role, role), "description": desc, "image": img}
+            if anc.get("role") == role and anc.get("joue_en"):   # 1.4.205 : guitare acoustique ou électrique, d'après l'écoute
+                m["joue_en"] = anc["joue_en"]
             if meme and anc.get("biblio"):                 # 1.1.12 : le lien vers la fiche de la bibliothèque est gardé
                 m.update(biblio=anc["biblio"], genre=anc.get("genre", "musicien"))
             g.append(m)
@@ -606,11 +628,14 @@ class DialogueClipGroupe(QDialog):
         self.clip["lieu_texte"] = self.lieu_texte.text().strip() or self.clip.get("lieu_texte", "")
 
     def _afficher(self):
+        from . import clip_son, instruments as INS
         c = self.clip
         an = c["analyse"]
         self.bande.poser(an["sections"], an["duree"])
         self.resume.setText(_("{b} battements par minute, {n} parties. {r}", b=int(an.get("bpm") or 0), n=len(an["sections"]),
-                              r=an.get("resume", "")) + ((" " + _("Voix : {v}.", v=an["voix_fr"])) if an.get("voix_fr") else ""))
+                              r=an.get("resume", "")) + ((" " + _("Voix : {v}.", v=an["voix_fr"])) if an.get("voix_fr") else "") +
+                            ((" " + _("On entend : {l}.", l=INS.resume(an["instruments"]))) if (an.get("instruments") or {}).get("presents")
+                             else ""))
         if not self.lieu_texte.text():
             self.lieu_texte.setText(c.get("lieu_texte", ""))
         self.table_groupe.setRowCount(0)
@@ -625,6 +650,8 @@ class DialogueClipGroupe(QDialog):
                 it.setFlags(it.flags() & ~Qt.ItemIsEditable)
                 it.setForeground(QColor("#9aa4b2"))
                 it.setToolTip(_("Reprend le plan {n}", n=p["reprend"] + 1))
+            elif clip_son.entendu(p):
+                it.setToolTip(_("On entend surtout : {l}", l=clip_son.entendu(p)))
             self.table.setItem(r, 2, it)
             duo = CG.est_duo(c) and c["analyse"].get("chante") and p.get("reprend") is None and \
                 (p.get("voix") or any(x in p["qui"] for x in CG.CHANTEURS))
@@ -905,6 +932,7 @@ class DialogueClipGroupe(QDialog):
         if self._en_calcul() or not self.chemin:
             return
         chemin, params, separer = self.chemin, self.params, self.separer.isChecked()
+        instruments = self.instruments.isChecked() and self.instruments.isEnabled()
 
         def fin(an, err):
             if err:
@@ -923,7 +951,19 @@ class DialogueClipGroupe(QDialog):
                 if g:
                     self._groupe_biblio(g)
             self.etat.setText(_("✓ Morceau écouté : relisez le groupe et les plans, puis fabriquez."))
-        self._lancer(lambda t: CG.analyser(chemin, params, separer, t.avancer, lambda: t.arret), _("Clip : écoute du morceau"), fin)
+        self._lancer(lambda t: CG.analyser(chemin, params, separer, t.avancer, lambda: t.arret, instruments=instruments), _("Clip : écoute du morceau"), fin)
+
+    def _etat_instruments(self):
+        from . import instruments as INS
+        manque = INS.manque()
+        self.instruments.setEnabled(not manque)
+        self.instruments.setChecked(not manque)
+        self.b_instruments.setVisible(bool(manque))
+
+    def _installer_instruments(self):
+        from . import instruments as INS, labo_local as LL
+        from .telechargements import installer_modele
+        installer_modele(self, self.ed, LL.MODELES[INS.GENRE], self._etat_instruments, self.resume)
 
     def reprendre(self, e):
         """1.2.1 : le clip tel qu'il était (groupe, plans, plans déjà fabriqués)."""
@@ -1027,6 +1067,10 @@ class DialogueClipGroupe(QDialog):
         if f and os.path.exists(f):
             self.apercu.show()
             self.apercu.charger(f, video=True)
+            from . import clip_son
+            dit = clip_son.verdict(self.clip["plans"][r])
+            if dit and not self._en_calcul():
+                self.etat.setText(_("Plan {n} : {v}", n=r + 1, v=dit))
             self.apercu.fondu_e.hide()
             self.apercu.fondu_s.hide()
         else:
@@ -1122,23 +1166,31 @@ class DialogueClipGroupe(QDialog):
         self._lancer(lambda t: CG.comparer_levres(clip, r, params, lambda f, x: t.avancer(f, x), lambda: t.arret),
                      _("Comparaison des lèvres du plan {i}", i=r + 1), fin)
 
-    def comparer_muse(self):
+    def comparer_muse(self, seedance=False):
+        """Le plan refait en suivant la chanson, par Muse Video 2 ou (1.4.205) Seedance 2.6, à côté de la version actuelle."""
+        from . import clip_son, generateurs_video as GV
         r = self.table.currentRow()
         if not self.clip or self._en_calcul() or not 0 <= r < len(self.clip["plans"]):
             return
         pl = self.clip["plans"][r]
-        if not CG.chant_par_muse(self.clip, r, self.params):
+        if seedance and not (GV.clef(self.params, "fal") and clip_son.possible(pl)):
+            self.etat.setText(_("Seedance refait un plan de 30 s au plus, avec une clef fal.ai (Préférences › IA › Connecter une IA)."))
+            return
+        if not seedance and not CG.chant_par_muse(self.clip, r, self.params):
             self.etat.setText(_("Muse fait chanter un plan « Chant » de 30 s au plus où l'on chante, avec la voix séparée de la "
                                 "chanson et une clef fal.ai."))
             return
         if not (pl.get("fichier") and os.path.exists(pl["fichier"])):
             self.etat.setText(_("Fabriquez d'abord ce plan : la comparaison se fait avec sa version actuelle."))
             return
-        p = CG.prix_muse(self.clip, r, self.params)
+        if pl.get("reprend") is not None:
+            self.etat.setText(_("Ce plan reprend le plan {n} : choisissez le plan {n}.", n=pl["reprend"] + 1))
+            return
+        nom = "Seedance" if seedance else "Muse"
+        p = GV.prix(clip_son.modele_essai(self.params), clip_son.duree_payee(pl)) if seedance else CG.prix_muse(self.clip, r, self.params)
         if not getattr(self, "_test_oui", False) and QMessageBox.question(
-                self, _("Muse chante ce plan"), _("Le plan {i} refait par Muse Video 2, qui fait chanter sur la voix séparée de la "
-                                                  "chanson : environ {p} $, facturés sur votre compte fal.ai. Puis côte à côte "
-                                                  "avec la version actuelle. Continuer ?", i=r + 1, p=f"{p:.2f}")) \
+                self, _("Comparer"), _("Le plan {i} refait par {m} en suivant le passage exact de la chanson : environ {p} $, facturés sur votre "
+                                       "compte fal.ai. Puis côte à côte avec la version actuelle. Continuer ?", i=r + 1, m=nom, p=f"{p:.2f}")) \
                 != QMessageBox.Yes:
             return
         clip, params = self.clip, self.params
@@ -1147,12 +1199,13 @@ class DialogueClipGroupe(QDialog):
             if res and not e:
                 self.apercu.show()
                 self.apercu.charger(res[1], video=True)
+                self.b_garder_muse.setText(_("Garder la version {m}", m=nom))
                 self.b_garder_muse.show()
                 self._essai_muse = r
-                self.etat.setText(_("Comparaison du plan {i} : à gauche la version actuelle, à droite Muse. Si la droite est "
-                                    "mieux : « Garder la version Muse ».", i=r + 1))
-        self._lancer(lambda t: CG.comparer_muse(clip, r, params, lambda f, x="": t.avancer(f, x), lambda: t.arret),
-                     _("Muse chante le plan {i}", i=r + 1), fin)
+                self.etat.setText(_("Comparaison du plan {i} : à gauche la version actuelle, à droite {m}. Si la droite est mieux : « Garder "
+                                    "la version {m} ».", i=r + 1, m=nom) + (" " + clip_son.verdict(clip["plans"][r]) if seedance else ""))
+        self._lancer(lambda t: CG.comparer_muse(clip, r, params, lambda f, x="": t.avancer(f, x), lambda: t.arret, seedance=seedance),
+                     _("{m} suit la chanson, plan {i}", m=nom, i=r + 1), fin)
 
     def garder_muse(self):
         r = getattr(self, "_essai_muse", None)
@@ -1164,7 +1217,8 @@ class DialogueClipGroupe(QDialog):
             self.etat.setText(str(e))
             return
         self.b_garder_muse.hide()
-        self.etat.setText(_("✓ Plan {i} : version Muse gardée ; l'ancienne reste dans les prises.", i=r + 1))
+        nom = (self.clip["plans"][r].get("essai_muse") or {}).get("moteur") or "Muse"
+        self.etat.setText(_("✓ Plan {i} : version {m} gardée ; l'ancienne reste dans les prises.", i=r + 1, m=nom))
         self._voir_plan(r)
 
     def garder_levres_cloud(self):

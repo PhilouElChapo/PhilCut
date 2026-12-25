@@ -33,6 +33,7 @@ GENRES = {"vision": _("Vision (idées de montage)"), "whisper": _("Voix (sous-ti
           "lumiere": _("Atelier image : refaire la lumière d'un objet (sur ce poste)"),
           "masques_video": _("Suivre un objet sur tout un plan (pour l'effacer)"),
           "effacer_video": _("Effacer un objet dans une vidéo (soigné, usage non commercial)"),
+          "instruments": _("Séparer 12 instruments (musique et clip, usage non commercial)"),
           "motion": _("Animations HyperFrames et Remotion (motion design)"),
           "bouches": _("Bouches des personnages animés (synchro sur la voix)"),
           "visages": _("Visages : plus nets, retouche beauté (personnages)"),

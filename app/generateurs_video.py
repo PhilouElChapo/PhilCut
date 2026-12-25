@@ -120,6 +120,21 @@ MODELES = [
      "resolution": "720p", "prix_s": 0.08, "durees": list(range(4, 31)), "max_prompt": 6000, "niveau": "complexe",
      "formats": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
      "note": _("texte ou image de départ, jusqu'à 30 s, son compris, 720p")},
+    # 1.4.205 (Philippe, 25/12 22h53 : « oui, il faut la mettre dans le code ») : Seedance 2.6 (ByteDance, 18/12/2026) par fal.ai.
+    # Pages de fal relevées le 25/12/2026 : 4 à 30 s, durée en texte ; Flash : 10 images, 5 vidéos, 5 sons ; 2.6 : 30, 10, 10 ; sons de
+    # 1,8 à 30,2 s en tout ; pas d'image de départ à part (la première image est une image citée). Prix au jeton :
+    # 1280 × 720 × 24 / 1024 = 21 600 jetons la seconde, à 0,0094 $ les mille (Flash) ou 0,0234 $. Pas encore essayé avec une vraie clef.
+    {"id": "seedance-26-flash-ref", "fournisseur": "fal", "nom": "Seedance 2.6 Flash Référence : suit votre son, 10 images (fal)",
+     "modele": "bytedance/seedance-2.6/flash/reference-to-video", "references": True, "ref_images": True, "seedance26": True,
+     "max_images": 10, "max_voix": 5, "resolution": "720p", "prix_s": 0.204, "durees": list(range(4, 31)),
+     "formats": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], "max_prompt": 4000,
+     "note": _("nouveau : la chanson ou la voix guide les lèvres et les gestes, plans jusqu'à 30 s, 720p ; pas encore essayé avec une "
+               "vraie clef")},
+    {"id": "seedance-26-ref", "fournisseur": "fal", "nom": "Seedance 2.6 Référence : le plus soigné, 30 images (fal)",
+     "modele": "bytedance/seedance-2.6/reference-to-video", "references": True, "ref_images": True, "seedance26": True,
+     "max_images": 30, "max_voix": 10, "resolution": "720p", "prix_s": 0.506, "durees": list(range(4, 31)),
+     "formats": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], "max_prompt": 4000,
+     "note": _("comme Flash, plus fin et deux fois et demie plus cher ; pas encore essayé avec une vraie clef")},
     {"id": "seedance-2", "fournisseur": "fal", "nom": "Seedance 2.0 (fal)", "modele": "bytedance/seedance-2.0/text-to-video",
      "modele_image": "bytedance/seedance-2.0/image-to-video", "prix_s": 0.30, "durees": list(range(4, 16)),
      "son_param": "generate_audio", "note": _("plans jusqu'à 15 s")},
@@ -428,6 +443,10 @@ def generer_reference(cle, m, consigne, sortie, duree=5, format_="16:9", image=N
         etapes = etapes_muse(duree, image_fin, instants)
         return attendre_fal(cle, m["modele"], corps_muse(cle, m, consigne, duree, format_, image, references, voix,
                                                          etapes=etapes), sortie, progression, arret, attente=600.0)
+    if m.get("seedance26"):               # 1.4.205 : Seedance 2.6 : images et sons cités, la chanson guide le plan
+        return attendre_fal(cle, m["modele"], corps_seedance26(cle, m, consigne, duree, format_, image, references, voix,
+                                                               etapes=etapes_muse(duree, image_fin, instants), son=son), sortie,
+                            progression, arret, attente=600.0)
     if m.get("ref_images"):               # 1.4.33 : Kling 4.0 Flash : des images citées @Image1…, pas des éléments
         avec_depart = bool(image and os.path.exists(image))
         place = int(m.get("max_images", 10)) - (1 if avec_depart else 0)
@@ -568,6 +587,59 @@ def texte_muse(consigne, images, depart=False, voix=(), m=None):
              "from the place image or the shot itself.") if noms else ""
     fin = ("\n" + "\n".join(copier)) if copier else ""
     return avant + raccourcir(consigne, m.get("max_prompt", 6000) - len(avant) - len(apres) - len(fin)) + apres + fin
+
+
+def texte_seedance26(consigne, images, depart=False, voix=(), m=None):
+    """La consigne de Seedance 2.6. Le son est nommé et reçoit un rôle (un son joint sans rôle est ignoré, disent les guides) : « chanter »
+    ou « mimer » : la bouche suit la voix seule ; « jouer » : les musiciens suivent la chanson."""
+    m = m or {}
+    voix = [tuple(v) for v in voix or []]
+    voix_de = [v for v in voix if not (len(v) > 2 and v[2] == "jouer")]       # toujours citées avant la musique (corps_seedance26)
+    fin = "".join(f"\n@Audio{len(voix_de) + n + 1} is the finished soundtrack of this video, from its first second to its last: the "
+                  "musicians play in time with it, hands, sticks and bow land on its beats and notes; the output audio is "
+                  f"@Audio{len(voix_de) + n + 1} alone." for n in range(len(voix) - len(voix_de)))
+    if any(len(v) > 2 for v in voix_de):
+        fin += ("\nThe mouth follows the recording syllable by syllable, from its first to its last, and rests closed while the recording "
+                "is silent; the face stays sharp and fully visible.")
+    return texte_muse(consigne, images, depart, voix_de, dict(m, max_prompt=m.get("max_prompt", 4000) - len(fin))) + fin
+
+
+def corps_seedance26(cle, m, consigne, duree, format_, image=None, references=None, voix=None, envoyer=None, etapes=None, son=False):
+    """La demande de Seedance 2.6 « reference to video » : première image et fiches citées @Image1…, sons cités @Audio1…"""
+    envoi = envoyer or (lambda ch: televerser(cle, ch))
+    depart = bool(image and os.path.exists(image))
+    etapes = [(ch, t) for ch, t in (etapes or []) if ch and os.path.exists(ch)]
+    place = int(m.get("max_images", 10)) - (1 if depart else 0) - len(etapes)
+    choisies = [(t, ch, "etape") for ch, t in etapes] + choisir_images_muse(references, place)
+    urls = ([envoi(reduire_muse(assez_grande(image)))] if depart else []) + [envoi(reduire_muse(assez_grande(i))) for _n, i, _r in choisies]
+    voix = [tuple(v) for v in (voix or []) if v[1] and os.path.exists(v[1])]
+    voix = sorted(voix, key=lambda v: len(v) > 2 and v[2] == "jouer")[:int(m.get("max_voix", 5))]      # la musique après les voix
+    texte = texte_seedance26(consigne, [(n, r) for n, _i, r in choisies], depart, voix, m)
+    noter_consigne("Seedance 2.6", texte)
+    corps = {"prompt": texte, "duration": str(int(duree_reelle(m, duree))), "resolution": m.get("resolution", "720p"),
+             "aspect_ratio": format_ if format_ in m.get("formats", ()) else "16:9",
+             # avec un son joint, le moteur doit fabriquer la bande son pour s'y caler ; le prix est le même, PhilCut remet la sienne
+             "generate_audio": bool(son or voix)}
+    if urls:
+        corps["image_urls"] = urls
+    if voix:
+        reste, sons = 30.0, []                       # 30,2 s de son en tout
+        for v in voix:
+            d = min(reste, 30.0 if len(v) > 2 else 12.0)
+            if d < 2.0:
+                break
+            sons.append(envoi(extrait_voix(v[1], maxi=d, exact=len(v) > 2)))
+            reste -= min(d, duree if len(v) > 2 else 12.0)
+        corps["audio_urls"] = sons
+    return corps
+
+
+def noter_consigne(moteur_, texte):
+    try:
+        from .journal import ecrire
+        ecrire("video", f"{moteur_}, consigne envoyée : " + " ".join(texte.split())[:4000])
+    except Exception:      # noqa: BLE001 : le journal est un plus
+        pass
 
 
 def corps_muse(cle, m, consigne, duree, format_, image=None, references=None, voix=None, envoyer=None, etapes=None):

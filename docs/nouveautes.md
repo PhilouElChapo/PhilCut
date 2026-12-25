@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.204 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.205 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.205 (le clip suit la chanson)
+- « Separer les instruments (12 pistes)... » : clic droit sur une musique, Fabrique IA > Musique, menu Montage. Batterie, basse, guitares, piano, claviers, cordes, vents... chacun sur sa piste, le reste ensemble. Sur ce poste, gratuit ; modele DeFormer (Meta), usage non commercial.
+- Clip de groupe : « Reconnaitre les instruments » : les musiciens proposes sont ceux que l'on entend, et chaque plan montre celui qui joue a ce moment.
+- Seedance 2.6 (Flash et complet, par fal.ai) : dans tous les choix de moteur video ; dans le clip, il recoit le passage exact de la chanson (la voix seule quand on chante) et PhilCut recale l'image sur la chanson. « Seedance suit la chanson (comparer)... » : un plan a cote de la version actuelle, prix demande avant.
 
 ### 1.4.204 (plusieurs morceaux trouves en ligne pour une voix)
 - Une voix, « Chercher en ligne... » : chaque morceau s'ajoute aux sons de la personne, sans ecraser le precedent, et la fenetre reste ouverte pour en ajouter d'autres.

@@ -1933,6 +1933,8 @@ class Timeline(QGraphicsView):
                            "vitesse, hauteur ; le fichier d'origine n'est pas modifié"))
         if (med or {}).get("genre") in ("video", "audio"):           # 0.9.53
             m.addAction(_("Séparer voix, musique et bruits…"), lambda: self.demande_menu.emit(clip["id"], "separer"))
+            a = m.addAction(_("Séparer les instruments (12 pistes)…"), lambda: self.demande_menu.emit(clip["id"], "instruments"))
+            a.setToolTip(_("Batterie, basse, guitares, piano, cordes, vents… chacun sur sa piste ; sur ce poste, gratuit, usage non commercial"))
         if clip["piste"].startswith("video") and (med or {}).get("genre") in ("video", "image") and not (med or {}).get("reglage"):
             a = m.addAction(_("Retoucher l'image (effacer, ajouter, lumière)…"), lambda: self.demande_menu.emit(clip["id"], "atelier_image"))
             a.setToolTip(_("L'image de la ligne rouge (ou la photo) : effacer un objet, en ajouter un, harmoniser la lumière ; sur ce poste "

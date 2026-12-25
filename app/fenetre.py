@@ -346,6 +346,8 @@ class Fenetre(QMainWindow):
                  lambda: self._ed(lambda ed: ed.sur_plan_choisi("atelier_son", "son")), None),
                 (icone("ia"), _("Séparer voix, musique et bruits du plan…"), _("Sur ce poste, gratuit."),
                  lambda: self._ed(lambda ed: ed.sur_plan_choisi("separer", "son")), None),
+                (icone("musique"), _("Séparer les instruments du plan (12 pistes)…"), _("Sur ce poste, gratuit ; usage non commercial."),
+                 lambda: self._ed(lambda ed: ed.sur_plan_choisi("instruments", "son")), None),
                 outil("musique"), outil("voix")]),
             (icone("texte"), _("Textes et habillage"), [
                 outil("goodies"), outil("sous_titres"),
@@ -1146,7 +1148,11 @@ class Fenetre(QMainWindow):
                 ent(icone("ia"), _("Séparer voix, musique et bruits…"),
                     _("Du plan choisi dans le film, sinon d'un fichier : retirer la voix d'une chanson, garder une voix nette, isoler "
                       "l'ambiance. Sur ce poste, gratuit."),
-                    quand(lambda e: e.separer_sons()))]),
+                    quand(lambda e: e.separer_sons())),
+                ent(icone("musique"), _("Séparer les instruments (12 pistes)…"),
+                    _("Du plan choisi dans le film, sinon d'un fichier : batterie, basse, guitares, piano, cordes, vents… chacun sur sa piste, "
+                      "pour baisser, retirer ou garder un instrument. Sur ce poste, gratuit ; usage non commercial."),
+                    quand(lambda e: e.separer_sons(instruments=True)))]),
             (icone("camera"), _("Vidéo"), _("Créer des plans qui manquent au film : à partir d'une phrase, d'une histoire ou d'une image du "
                                               "film. D'abord l'IA de ce poste (gratuite), puis Gemini (votre clef, prix annoncé), puis Google Flow."), [
                 ent(icone("assistant"), _("Assistant de création : guidé pas à pas…"),

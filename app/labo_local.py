@@ -12,16 +12,18 @@ import os, subprocess, sys, tempfile
 from .langue import _
 
 MODELES = {"voixchant": "voixchant_local", "lumiere": "lumiere_local", "masques_video": "suivi_sam2_local",
-           "effacer_video": "effacer_video_local"}
-COMMANDES = {"voixchant": "voix", "lumiere": "lumiere", "masques_video": "masques", "effacer_video": "effacer"}
+           "effacer_video": "effacer_video_local", "instruments": "instruments_deformer"}
+COMMANDES = {"voixchant": "voix", "lumiere": "lumiere", "masques_video": "masques", "effacer_video": "effacer", "instruments": "instruments"}
 NOMS = {"voixchant": _("Chanter avec ma voix (sur ce poste)"),
         "lumiere": _("Refaire la lumière d'un objet (sur ce poste)"),
         "masques_video": _("Suivre un objet sur tout un plan (SAM 2.1, sur ce poste)"),
-        "effacer_video": _("Effacer un objet dans une vidéo (MiniMax-Remover, sur ce poste)")}
+        "effacer_video": _("Effacer un objet dans une vidéo (MiniMax-Remover, sur ce poste)"),
+        "instruments": _("Séparer 12 instruments (DeFormer, sur ce poste)")}
 TAILLES = {"voixchant": _("environ 2,5 Go, plus le moteur « Lèvres » s'il n'est pas déjà là"),
            "lumiere": _("environ 4 Go, plus le moteur « Lèvres » s'il n'est pas déjà là"),
            "masques_video": _("environ 160 Mo, plus le moteur « Lèvres » s'il n'est pas déjà là"),
-           "effacer_video": _("environ 3 Go, plus le moteur « Lèvres » s'il n'est pas déjà là")}
+           "effacer_video": _("environ 3 Go, plus le moteur « Lèvres » s'il n'est pas déjà là"),
+           "instruments": _("environ 200 Mo, plus le moteur « Lèvres » s'il n'est pas déjà là")}
 # ressemblance : de « libre » à « très proche » (force du guidage de Seed-VC vers la voix de référence)
 RESSEMBLANCE = {"libre": 0.3, "proche": 0.7, "tres_proche": 1.0}
 

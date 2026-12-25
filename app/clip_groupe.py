@@ -154,10 +154,11 @@ def sections(x, sr, mesures, voix=None):
     return secs
 
 
-def analyser(chemin, params=None, separer=True, progression=None, arret=lambda: False):
+def analyser(chemin, params=None, separer=True, progression=None, arret=lambda: False, instruments=False):
     """Ecoute la chanson sur ce poste (rien n'est envoyé) : tempo, mesures, parties, énergie, voix séparée et décrite."""
     from . import musique_ia as MI, rythme
-    av = lambda f, t: progression and progression(f, t)
+    entier = 0.55 if instruments else 1.0                # 1.4.205 : le reste va à la séparation des instruments
+    av = lambda f, t: progression and progression(f * entier, t)
     av(0.02, _("Ecoute du tempo et des mesures…"))
     ry = rythme.analyser(chemin)
     x, sr = MI._lire_audio(chemin, sr=22050, max_s=900)
@@ -184,7 +185,11 @@ def analyser(chemin, params=None, separer=True, progression=None, arret=lambda: 
     fr = " ; ".join(x for x in fr.split(" ; ") if not x.startswith(_("tempo {b} battements par minute", b="").split("{")[0].strip()[:5]))
     chante = bool(voix_x is not None and any((s["voix"] or 0) > 0.2 for s in secs))
     av(1.0, _("Morceau écouté."))
-    return {"duree": duree, "bpm": ry.get("bpm") or me.get("bpm") or 0, "mesures": mes, "sections": secs, "caption_en": en,
+    ecoute = {}
+    if instruments:                                       # Philippe, 25/12 : « plans pas raccord avec l'instrumentation »
+        from . import instruments as INS
+        ecoute = INS.ecouter(INS.separer(chemin, progression=lambda f, t="": progression and progression(0.55 + 0.45 * f, t), arret=arret))
+    return {"instruments": ecoute, "duree": duree, "bpm": ry.get("bpm") or me.get("bpm") or 0, "mesures": mes, "sections": secs, "caption_en": en,
             "resume": fr, "voix": voix_chemin, "chante": chante, "voix_en": voix_desc[0] if voix_desc else "",
             "voix_fr": voix_desc[1] if voix_desc else "", "basses": me.get("basses", 0), "percussif": me.get("percussif", 0),
             "brillance": me.get("brillance", 0)}
@@ -204,15 +209,18 @@ def _roles_depuis_texte(t):
 
 
 def groupe_propose(analyse, fiche=None):
-    """Musiciens inventés déduits du morceau (et de la fiche de la Fabrique musique s'il en vient)."""
-    roles = []
-    if fiche:
+    """Musiciens inventés déduits du morceau (et de la fiche de la Fabrique musique s'il en vient). 1.4.205 : si les instruments ont
+    été séparés, ce sont ceux qu'on entend."""
+    from . import clip_son
+    entendus = clip_son.groupe_entendu(analyse)
+    roles = [r for r, _en_, _p in entendus]
+    if not roles and fiche:
         from . import musique_ia as MI
         st = next((s for s in MI.STYLES if s[0] == fiche.get("style")), None)
         roles = _roles_depuis_texte(" ".join(x for x in ((st[7] if st else ""), fiche.get("instruments", ""), fiche.get("phrase", "")) if x))
     if not roles:
         roles = _roles_depuis_texte(analyse.get("caption_en", ""))
-    if len(roles) < 2:                                  # un groupe : au moins trois musiciens, d'après le son
+    if len(roles) < 2 and not entendus:                 # un groupe : au moins trois musiciens, d'après le son
         electro = analyse.get("brillance", 0) > 2600 and analyse.get("percussif", 0) > 1.2
         for r in (["machines", "claviers"] if electro else ["guitare", "basse", "batterie"]):
             if r not in roles:
@@ -225,7 +233,11 @@ def groupe_propose(analyse, fiche=None):
     membres = []
     for i, r in enumerate(roles):
         qui = _("Chanteuse") if r == "chant" and "femme" in vf else ROLES[r]
-        membres.append({"role": r, "nom": qui, "description": LOOKS[i % len(LOOKS)], "image": ""})
+        m = {"role": r, "nom": qui, "description": LOOKS[i % len(LOOKS)], "image": ""}
+        en = next((e for x, e, _p in entendus if x == r), "")
+        if en:
+            m["joue_en"] = en                            # « guitare acoustique », pas « électrique »
+        membres.append(m)
     return membres
 
 
@@ -492,10 +504,16 @@ def decouper(clip):
                   "chante_part": part}
             if deja and not pl["chant"]:
                 src = deja[(k + 1) % len(deja)]                 # même plans, autre ordre
+                from . import clip_son                          # 1.4.205 : seulement un plan dont on entend encore le musicien
+                src = next((x for x in deja[(k + 1) % len(deja):] + deja if clip_son.convient(clip, plans[x], pl, plans)), src)
                 # 1.3.12 : jamais un plan qui chante : ses lèvres suivent une autre phrase de la chanson
-                if plans[src]["fin"] - plans[src]["debut"] >= b - a - 0.05 and not plans[src].get("chant"):
+                if plans[src]["fin"] - plans[src]["debut"] >= b - a - 0.05 and not plans[src].get("chant") \
+                        and clip_son.convient(clip, plans[src], pl, plans):
                     pl.update(reprend=src, action=plans[src]["action"], action_en=plans[src]["action_en"], qui=plans[src]["qui"],
                               camera=plans[src]["camera"], chant=False)
+            if pl["reprend"] is None:                 # 1.4.205 : on montre qui l'on entend
+                from . import clip_son
+                clip_son.accorder(clip, pl, plans)
             plans.append(pl)
         if s["groupe"] not in premiers:
             premiers[s["groupe"]] = [i for i, p in enumerate(plans) if p["groupe"] == s["groupe"] and p["reprend"] is None]
@@ -524,7 +542,7 @@ def rendu_en(clip, traduire=True):
 
 
 def fiche_membre(m, traduire=True):
-    return f"{ROLES_EN.get(m['role'], m['role'])}: {_en(m.get('description', ''), traduire)}"
+    return f"{m.get('joue_en') or ROLES_EN.get(m['role'], m['role'])}: {_en(m.get('description', ''), traduire)}"
 
 
 def consigne(clip, i, traduire=True, muse=False):
@@ -600,7 +618,11 @@ def prix_detail(clip, params, avec_images=True):
         p = clip["plans"][i]
         m = GV.modele(moteur_plan(clip, i, params), params)
         d = int(math.ceil(p["fin"] - p["debut"]))
-        if m and m.get("muse") and chant_par_muse(clip, i, params):    # 1.4.158 : Muse chante, pas de lèvres après
+        if m and m.get("seedance26") and p["fin"] - p["debut"] <= 30.0:                 # 1.4.205 : la chanson guide aussi les lèvres
+            from . import clip_son
+            v += GV.prix(m, clip_son.duree_payee(p))
+            continue_levres = False
+        elif m and m.get("muse") and chant_par_muse(clip, i, params):    # 1.4.158 : Muse chante, pas de lèvres après
             v += prix_muse(clip, i, params)
             continue_levres = False
         else:
@@ -678,6 +700,14 @@ def fabriquer_plan(clip, i, params, avec_images=True, progression=None, arret=la
         av(0.02, _("Image de départ du plan {n}", n=i + 1))
         image_depart(clip, i, params)
     sortie = os.path.join(dossier(clip), f"plan{i + 1:02d}_{int(time.time())}.mp4")
+    from . import clip_son
+    if clip_son.moteur(clip, params) and clip_son.possible(pl):
+        clip_son.fabriquer(clip, i, params, sortie, None, lambda f, t="": av(0.1 + 0.85 * f, t or _("Plan {n} : vidéo", n=i + 1)), arret)
+        pl.update(fichier=sortie, video_brute=sortie, moteur_utilise=clip["moteur"])
+        pl.pop("levres", None)
+        av(1.0, _("Plan {n} prêt", n=i + 1))
+        enregistrer(clip)
+        return sortie
     if (GV.modele(clip.get("moteur") or "", params) or {}).get("muse") and chant_par_muse(clip, i, params):
         # 1.4.158 (Philippe, 19/12 : « quand gros plan sur chanteur, on envoie la voix de la chanson ») : Muse fait chanter
         # le chanteur sur la voix isolée de la chanson ; pas de lèvres refaites après
@@ -772,7 +802,7 @@ def prix_muse(clip, i, params):
     return GV.prix(GV.modele(REG.modele("video_reference_muse", params), params), max(4, int(math.ceil(pl["fin"] - pl["debut"]))))
 
 
-def comparer_muse(clip, i, params, progression=None, arret=lambda: False):
+def comparer_muse(clip, i, params, progression=None, arret=lambda: False, seedance=False):
     """1.4.158 : le plan i fait chanter par Muse (voix de la chanson mimée), à côté de la version actuelle (lèvres refaites
     après), avec la chanson : à gauche l'actuelle, à droite Muse. Le plan ne change pas : `garder_muse` le fait."""
     from . import moteur
@@ -780,15 +810,20 @@ def comparer_muse(clip, i, params, progression=None, arret=lambda: False):
     actuel = pl.get("levres") if pl.get("levres") and os.path.exists(pl["levres"]) else pl.get("fichier")
     if not (actuel and os.path.exists(actuel)):
         raise ValueError(_("La vidéo de ce plan n'est plus là : fabriquez-le d'abord."))
-    if not chant_par_muse(clip, i, params):
+    from . import clip_son
+    if not seedance and not chant_par_muse(clip, i, params):
         raise ValueError(_("Muse fait chanter un plan « Chant » de 30 s au plus où l'on chante, avec la voix séparée de la "
                            "chanson et une clef fal.ai."))
     av = lambda f, t="": progression and progression(f, t)
     dos = dossier(clip)
-    muse = os.path.join(dos, f"plan{i + 1:02d}_essai_muse_{int(time.time())}.mp4")
-    av(0.02, _("Plan {n} : Muse chante sur la voix de la chanson…", n=i + 1))
-    plan_muse(clip, i, params, muse, lambda f, t="": av(0.02 + 0.88 * f, t), arret)
-    av(0.92, _("Côte à côte : l'actuel à gauche, Muse à droite"))
+    nom = "Seedance" if seedance else "Muse"
+    muse = os.path.join(dos, f"plan{i + 1:02d}_essai_{nom.lower()}_{int(time.time())}.mp4")
+    av(0.02, _("Plan {n} : {m} suit la chanson…", n=i + 1, m=nom))
+    if seedance:
+        clip_son.fabriquer(clip, i, params, muse, clip_son.modele_essai(params)["id"], lambda f, t="": av(0.02 + 0.88 * f, t), arret)
+    else:
+        plan_muse(clip, i, params, muse, lambda f, t="": av(0.02 + 0.88 * f, t), arret)
+    av(0.92, _("Côte à côte : l'actuel à gauche, {m} à droite", m=nom))
     d = pl["fin"] - pl["debut"]
     cote = os.path.join(dos, f"plan{i + 1:02d}_comparaison_muse_{int(time.time())}.mp4")
     chanson = clip.get("chemin") if clip.get("chemin") and os.path.exists(clip["chemin"]) else clip["analyse"]["voix"]
@@ -798,7 +833,7 @@ def comparer_muse(clip, i, params, progression=None, arret=lambda: False):
                                       "[a][b]hstack=inputs=2:shortest=1[v]",
                    "-map", "[v]", "-map", "2:a:0", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
                    "-c:a", "aac", "-b:a", "192k", "-shortest", cote])
-    pl["essai_muse"] = {"fichier": muse, "comparaison": cote}
+    pl["essai_muse"] = {"fichier": muse, "comparaison": cote, "moteur": nom}
     enregistrer(clip)
     av(1.0, _("Comparaison prête"))
     return muse, cote
@@ -996,6 +1031,9 @@ def prix_plan(clip, i, params):
     m = GV.modele(moteur_plan(clip, i, params), params)
     d = int(math.ceil(p["fin"] - p["debut"]))
     v = GV.prix(m, d) if m else 0.0
+    if (m or {}).get("seedance26") and p["fin"] - p["debut"] <= 30.0:
+        from . import clip_son
+        return round(GV.prix(m, clip_son.duree_payee(p)), 2)
     if (m or {}).get("muse") and chant_par_muse(clip, i, params):       # 1.4.158 : Muse chante, pas de lèvres après
         return round(prix_muse(clip, i, params), 2)
     if p.get("chant") and ou_levres(params, p) == "cloud":

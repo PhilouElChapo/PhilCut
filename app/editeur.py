@@ -2295,6 +2295,8 @@ class Editeur(QWidget):
             self.couper_son_fin(ident)
         elif quoi == "separer":
             self.separer_sons(self.projet.clip(ident))
+        elif quoi == "instruments":
+            self.separer_sons(self.projet.clip(ident), instruments=True)
         elif quoi == "liaison":
             self.plan_liaison(self.projet.clip(ident))
         elif quoi == "voix_suite":
@@ -3754,9 +3756,10 @@ class Editeur(QWidget):
             self, self.params, m.get("chemin"), None, lambda chemin: self.remplacer_media_clip(cid, chemin),
             _("Remplacer le morceau du plan")))
 
-    def separer_sons(self, clip=None, fichier=None):
-        """Séparer voix, musique et bruits (0.9.53) d'un plan du film ou d'un fichier ; fenêtre non bloquante."""
-        from .dialogues_separation import DialogueSeparation
+    def separer_sons(self, clip=None, fichier=None, instruments=False):
+        """Séparer voix, musique et bruits (0.9.53), ou les 12 instruments (1.4.205), d'un plan du film ou d'un fichier ; fenêtre non
+        bloquante."""
+        from .dialogues_separation import DialogueInstruments, DialogueSeparation
         if clip is None and fichier is None:
             clip = self._clip_selectionne()
             if clip is None:
@@ -3767,7 +3770,8 @@ class Editeur(QWidget):
                 if not fichier:
                     return None
         from .widgets import non_bloquante
-        d = non_bloquante(self, ("separation", (clip or {}).get("id"), fichier), lambda: DialogueSeparation(self, clip, fichier))
+        quoi = DialogueInstruments if instruments else DialogueSeparation
+        d = non_bloquante(self, (quoi.__name__, (clip or {}).get("id"), fichier), lambda: quoi(self, clip, fichier))
         self._separation = d
         return d
 

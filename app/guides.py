@@ -1321,6 +1321,18 @@ def _guides_integres():
              {"texte": _("Pour un fichier qui n'est pas dans le film : Fabrique IA › Musique › « Séparer voix, musique et bruits… »."),
               "montrer": {"menu": [_("Fabrique IA"), _("Musique"), _("Séparer voix, musique et bruits…")]}},
          ]},
+        {"id": "instruments", "etat": "ok",
+         "titre": _("Séparer les instruments d'une musique (guitare, violon, batterie…)"),
+         "mots": "separer instrument guitare violon piano batterie basse cordes piste isoler deformer retirer baisser musique",
+         "intro": _("PhilCut met chaque famille d'instruments sur sa piste, sur ce poste, gratuitement. Le modèle DeFormer (Préférences › IA "
+                    "locale) est réservé à un usage non commercial."),
+         "etapes": [
+             {"texte": _("Cliquez la musique (ou le plan) dans la timeline."), "fait": "plan_choisi"},
+             {"texte": _("Clic droit › « Séparer les instruments (12 pistes)… »."),
+              "montrer": {"clic_droit": [_("Séparer les instruments (12 pistes)…")]}, "fait": "fenetre:DialogueInstruments"},
+             {"texte": _("« Séparer », puis écoutez chaque piste : ce que l'on entend vraiment est déjà coché.")},
+             {"texte": _("« Poser dans le film » : une piste par instrument coché, et « Le reste » avec tout ce qui n'est pas coché.")},
+         ]},
         {"id": "suivi", "etat": "ok",
          "titre": _("Suivre une personne et recadrer"),
          "mots": "suivre suivi personne recadrer recadrage cadrage vertical short reel 9:16",

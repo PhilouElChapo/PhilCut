@@ -51,6 +51,8 @@ ROLES = {
                         "usage": _("Plans d'un personnage fidèle à sa fiche (prolonger, corriger, assistant)")},
     "video_reference_grok": {"nom": "Grok Imagine 1.5 Référence", "defaut": "grok-15-ref",
                              "usage": _("Liaisons entre plans, plans avec beaucoup de références")},
+    "video_reference_seedance": {"nom": "Seedance 2.6 Flash Référence (fal.ai)", "defaut": "seedance-26-flash-ref",
+                                 "usage": _("Plans d'un clip guidés par la chanson (lèvres, gestes)")},
     "video_reference_muse": {"nom": "Muse Video 2 Référence (fal.ai)", "defaut": "muse-2-ref",
                              "usage": _("Scènes complexes : plusieurs personnes, lieu, objets, voix, jusqu'à 30 s")},
     "video_zone": {"nom": "LTX 2.3 (fal.ai)", "defaut": "fal-ai/ltx-2.3-quality/inpaint", "usage": _("Changer une zone d'une vidéo")},
