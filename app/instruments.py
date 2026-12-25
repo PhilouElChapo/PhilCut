@@ -38,6 +38,15 @@ def manque():
     return LL.manque(GENRE)
 
 
+def lent():
+    """Sans carte NVIDIA, neuf minutes de calcul pour quatre secondes de musique (mesuré le 25/12) : on le dit avant."""
+    from . import labo_local as LL
+    if not LL.lent():
+        return ""
+    return _("Pas de carte NVIDIA sur ce poste : comptez plusieurs heures de calcul pour une chanson. A faire plutôt sur un poste "
+             "qui en a une.")
+
+
 def dossier_de(source, debut=0.0, duree=None):
     """Où sont (ou seront) les pistes de ce passage : le même morceau n'est jamais recalculé."""
     from . import separation as S

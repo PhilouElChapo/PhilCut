@@ -48,6 +48,15 @@ class Base(unittest.TestCase):
 
 
 class TestInstruments(Base):
+    def test_sans_carte_nvidia_on_previent(self):
+        from unittest import mock
+        from app import instruments as INS, labo_local as LL, packs_ia as P
+        with mock.patch.object(P, "carte_graphique", lambda: ""):
+            self.assertTrue(INS.lent())
+            self.assertNotEqual(INS.lent(), LL.lent())
+        with mock.patch.object(P, "carte_graphique", lambda: "NVIDIA GeForce RTX 3070"):
+            self.assertEqual(INS.lent(), "")
+
     def test_qui_joue(self):
         p = INS.separer(self.morceau, lancer=faux_labo)
         self.assertEqual(set(p), set(INS.PISTES))

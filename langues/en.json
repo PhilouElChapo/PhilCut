@@ -14028,5 +14028,6 @@
  "✓ Image recalée de {s} s sur la chanson.": "✓ Picture shifted by {s} s to match the song.",
  "✓ On entend : {l}. Ecoutez, cochez, puis « {p} ».": "✓ Heard: {l}. Listen, tick, then “{p}”.",
  "✓ Plan {i} : version {m} gardée ; l'ancienne reste dans les prises.": "✓ Shot {i}: {m} version kept; the old one stays in the takes.",
- "Presque rien sur cette piste": "Almost nothing on this track"
+ "Presque rien sur cette piste": "Almost nothing on this track",
+ "Pas de carte NVIDIA sur ce poste : comptez plusieurs heures de calcul pour une chanson. A faire plutôt sur un poste qui en a une.": "No NVIDIA card on this computer: expect several hours of computing for one song. Better done on a computer that has one."
 }

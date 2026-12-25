@@ -957,7 +957,9 @@ class DialogueClipGroupe(QDialog):
         from . import instruments as INS
         manque = INS.manque()
         self.instruments.setEnabled(not manque)
-        self.instruments.setChecked(not manque)
+        lent = INS.lent()
+        self.instruments.setChecked(not manque and not lent)
+        self.instruments.setToolTip(" ".join(x for x in (lent, INS.AVERTISSEMENT) if x))
         self.b_instruments.setVisible(bool(manque))
 
     def _installer_instruments(self):

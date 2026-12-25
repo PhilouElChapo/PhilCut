@@ -14019,5 +14019,6 @@
  "✓ Image recalée de {s} s sur la chanson.": "✓ Bild um {s} s an das Lied angepasst.",
  "✓ On entend : {l}. Ecoutez, cochez, puis « {p} ».": "✓ Zu hören: {l}. Anhören, markieren, dann „{p}“.",
  "✓ Plan {i} : version {m} gardée ; l'ancienne reste dans les prises.": "✓ Einstellung {i}: {m}-Version behalten; die alte bleibt bei den Aufnahmen.",
- "Presque rien sur cette piste": "Fast nichts auf dieser Spur"
+ "Presque rien sur cette piste": "Fast nichts auf dieser Spur",
+ "Pas de carte NVIDIA sur ce poste : comptez plusieurs heures de calcul pour une chanson. A faire plutôt sur un poste qui en a une.": "Keine NVIDIA-Karte auf diesem Rechner: Für ein Lied dauert die Berechnung mehrere Stunden. Besser auf einem Rechner mit einer solchen Karte."
 }

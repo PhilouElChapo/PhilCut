@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.205 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.206 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.206 (instruments : poste sans carte NVIDIA)
+- Separer ou reconnaitre les instruments sur un poste sans carte NVIDIA : PhilCut previent que le calcul dure des heures, et le clip ne le coche plus de lui-meme.
 
 ### 1.4.205 (le clip suit la chanson)
 - « Separer les instruments (12 pistes)... » : clic droit sur une musique, Fabrique IA > Musique, menu Montage. Batterie, basse, guitares, piano, claviers, cordes, vents... chacun sur sa piste, le reste ensemble. Sur ce poste, gratuit ; modele DeFormer (Meta), usage non commercial.

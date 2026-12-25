@@ -329,8 +329,7 @@ class DialogueInstruments(QDialog):
         self.b_installer.setVisible(bool(m))
         self.b_separer.setEnabled(not m and not self._en_calcul())
         if not m:
-            from . import labo_local as LL
-            self.etat.setText(LL.lent())
+            self.etat.setText(self.INS.lent())
 
     def _installer(self):
         from .labo_local import MODELES
