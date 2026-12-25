@@ -323,6 +323,45 @@ def ajouter_moteur(dossier, genre, prefixe, nom, licence, version=""):
     return 0 if vus else 1
 
 
+# 25/12 : moteurs fabriqués par leur propre workflow ; « assembler » repartait d'un catalogue vide et les effaçait à chaque
+# refabrication (Philippe : « moteur non téléchargeable zonos »). Ils sont repris du catalogue publié, et leur absence bloque.
+A_PART = ("levres", "labo", "motion", "bouches", "voix_zonos")
+
+
+def reprendre(man, ancien):
+    """Garde du catalogue publié tout ce que cette fabrication n'a pas refait : moteurs à part, système raté, modèles."""
+    for genre, m in (ancien.get("moteurs") or {}).items():
+        if genre not in man["moteurs"]:
+            man["moteurs"][genre] = m
+            continue
+        for systeme in ("windows", "linux"):
+            if systeme in m and systeme not in man["moteurs"][genre]:
+                man["moteurs"][genre][systeme] = m[systeme]
+                print(f"::warning::{genre} {systeme} non refabriqué : l'archive déjà publiée est gardée")
+    for cle, m in (ancien.get("modeles") or {}).items():
+        man["modeles"].setdefault(cle, m)
+    return man
+
+
+def manques(man):
+    """Ce qui manque au catalogue : moteurs à part, et moteurs demandés par un modèle ou par un autre moteur."""
+    presents = {g for g, m in man.get("moteurs", {}).items() if "windows" in m or "linux" in m}
+    voulus = set(A_PART) | {m["moteur"] for m in man.get("modeles", {}).values() if m.get("moteur")}
+    voulus |= {m["requiert"] for m in man.get("moteurs", {}).values() if m.get("requiert")}
+    return sorted(voulus - presents)
+
+
+def controler(dossier):
+    """À lancer avant toute publication du catalogue : non nul si un moteur attendu n'y est pas."""
+    man = json.load(open(os.path.join(dossier, "moteurs-creatifs.json"), encoding="utf-8"))
+    perdus = manques(man)
+    if perdus:
+        print(f"::error::catalogue incomplet, non publié : {', '.join(perdus)}")
+        return 1
+    print(f"::notice title=Catalogue::{len(man['moteurs'])} moteurs, {len(man['modeles'])} modèles, rien ne manque")
+    return 0
+
+
 def assembler(dossier):
     v = json.load(open(os.path.join(dossier, "versions-creatifs.json")))
     man = {"format": 1, "date": time.strftime("%Y-%m-%d"), "depot": "PhilouElChapo/PhilCut", "tag": "moteurs-ia",
@@ -344,9 +383,13 @@ def assembler(dossier):
                     p = os.path.join(dossier, f)
                     if os.path.getsize(p) < 100_000:          # archive vide (fabrication ratée) : non publiée
                         print(f"::warning::{f} vide, ignorée")
+                        os.remove(p)                          # sinon elle remplaçait la bonne archive dans la release
                         continue
                     man["moteurs"][genre][systeme] = {"fichier": f, "taille": os.path.getsize(p), "sha256": empreinte(p),
                                                       "url": f"https://github.com/PhilouElChapo/PhilCut/releases/download/moteurs-ia/{f}"}
+    ancien = os.path.join(dossier, "catalogue-publie.json")
+    if os.path.exists(ancien):
+        reprendre(man, json.load(open(ancien, encoding="utf-8")))
     with open(os.path.join(dossier, "moteurs-creatifs.json"), "w", encoding="utf-8") as fo:
         json.dump(man, fo, ensure_ascii=False, indent=1)
     for g, m in man["moteurs"].items():
@@ -401,6 +444,8 @@ if __name__ == "__main__":
         sys.exit(ajouter_moteur(*sys.argv[2:8]))
     if cmd == "maj_modeles":
         sys.exit(maj_modeles(sys.argv[2], *sys.argv[3:]))
+    if cmd == "controler":
+        sys.exit(controler(sys.argv[2]))
     if cmd == "corriger_catalogue":
         sys.exit(corriger_catalogue(sys.argv[2]))
     print(__doc__)

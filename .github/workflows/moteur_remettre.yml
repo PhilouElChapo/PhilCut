@@ -1,0 +1,54 @@
+# 25/12 : remet dans moteurs-creatifs.json les moteurs fabriques a part (levres, labo, motion, bouches, ZONOS3) a partir de
+# leurs archives deja publiees, sans rien recompiler. Leur entree avait ete effacee par la refabrication du 21/12.
+name: Remettre les moteurs a part
+
+on:
+  push:
+    paths:
+      - .github/workflows/moteur_remettre.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  remettre:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Archives deja publiees
+        run: |
+          mkdir -p dist && df -h . | tail -1
+          gh release download moteurs-ia -D dist -p moteurs-creatifs.json -p 'philcut-zonos3-*' -p 'philcut-rhubarb-*' \
+            -p 'philcut-labo-*' -p 'philcut-motion-*' -p 'philcut-levres-*'
+          curl -sSfL -o dist/buffalo_l.zip https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_l.zip
+          ls -la dist
+      - name: Catalogue
+        run: |
+          set -e
+          echo "HyperFrames 0.9.72, GSAP 3.15.0, Chrome 158.0.8127.36, node-v22.24.0-linux-x64.tar.xz" > dist/version-motion.txt
+          python outils_dev/moteur_levres.py catalogue dist dist/buffalo_l.zip
+          python outils_dev/moteur_labo.py catalogue dist
+          python outils_dev/moteur_labo.py fusion dist
+          python outils_dev/moteur_motion.py catalogue dist
+          python outils_dev/moteur_bouches.py catalogue dist "Rhubarb Lip Sync v1.14.0"
+          python outils_dev/moteurs_creatifs.py ajouter_moteur dist voix_zonos philcut-zonos3 "ZONOS3-Mini (zonos3-cli, processeur)" "MIT" 77a3bafdeb2eb2b99d1c15d2bf3339b6062bfc74
+          python outils_dev/moteurs_creatifs.py controler dist
+      - name: Publication
+        run: gh release upload moteurs-ia dist/moteurs-creatifs.json --clobber
+      - name: Telechargement et essai du moteur ZONOS3 avec le code de PhilCut
+        run: |
+          pip install -q numpy
+          python - <<'EOF'
+          import os, sys, tempfile
+          os.environ["PHILCUT_IA_MANIFESTE2"] = "dist/moteurs-creatifs.json"
+          os.environ["PHILCUT_IA_DOSSIER"] = tempfile.mkdtemp()
+          sys.path.insert(0, ".")
+          from app import packs_ia as P
+          for g in ("voix_zonos", "bouches", "motion"):
+              P.installer_moteur(g)
+              print("::notice title=" + g + "::installe :", P.moteur_installe(g))
+              assert P.moteur_installe(g)
+          EOF
