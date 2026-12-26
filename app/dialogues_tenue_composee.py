@@ -122,8 +122,16 @@ class _Fenetre(QDialog):
         return self.tache
 
     def _choisir_photo(self):
-        from .widgets import ouvrir_fichier
-        return ouvrir_fichier(self, _("Photo de la tenue"), _("Images") + IMAGES, "image", self.params)
+        """1.4.211 : une ou plusieurs photos (la veste, le pantalon…), réunies en une seule image sur ce poste."""
+        from .widgets import ouvrir_fichiers
+        ch = ouvrir_fichiers(self, _("Photos des vêtements"), _("Images") + IMAGES, "image", self.params)
+        if not ch:
+            return ""
+        try:
+            return ch[0] if len(ch) == 1 else TV.assembler(ch)
+        except ValueError as e:
+            self.etat.setText("✕ " + texte_erreur(e))
+            return ""
 
     def _boutons(self, lay):
         h = QHBoxLayout()
@@ -161,7 +169,7 @@ class DialogueComposer(_Fenetre):
         self.b_phrase.setToolTip(_("Votre IA lit la phrase et règle les listes ; vous corrigez ensuite ce que vous voulez"))
         self.b_phrase.clicked.connect(lambda: self.remplir())
         h.addWidget(self.b_phrase)
-        self.b_photo = QPushButton(_("D'après une photo…"))
+        self.b_photo = QPushButton(_("D'après des photos…"))
         self.b_photo.setToolTip(_("Un vêtement seul, ou une personne habillée : votre IA lit seulement les vêtements et règle les listes"))
         self.b_photo.clicked.connect(lambda: self.remplir_photo())
         h.addWidget(self.b_photo)
@@ -418,7 +426,7 @@ class DialogueLibre(_Fenetre):
         h.addWidget(self.b_dessin)
         lay.addLayout(h)
         h = QHBoxLayout()
-        self.b_photo = QPushButton(_("Photo…"))
+        self.b_photo = QPushButton(_("Photos…"))
         self.b_photo.clicked.connect(lambda: self.prendre_photo())
         h.addWidget(self.b_photo)
         self.b_sortir = QPushButton(_("Sortir la tenue de la photo ({p} $)", p=_prix()))

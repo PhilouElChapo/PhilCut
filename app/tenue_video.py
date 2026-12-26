@@ -60,6 +60,13 @@ def prix(moteur, duree):
 def consigne(tenue, moteur):
     from . import tenues as T
     d = T.texte_anglais(tenue)
+    if moteur == "wearact" and tenue.get("photo"):
+        d = T.texte_anglais(tenue)
+        if not tenue.get("piece"):
+            return (f"Replace the person's whole outfit with the clothes in [image1]: {d}. Keep the person's face, hairstyle, body, "
+                    "movements and the background unchanged.")
+        return (f"Replace the matching garments of the person with the ones in [image1]: {d}. Keep all the other clothes, the person's "
+                "face, hairstyle, body, movements and the background unchanged.")
     if moteur == "wearact" and tenue.get("composition"):
         from . import tenue_composee as TC
         return TC.consigne_wearact(tenue)
@@ -82,6 +89,73 @@ def sortir(params, photo, texte=""):
     from . import ia, sequence_ia as Q
     c = CONSIGNE_SORTIR + (". Keep this in mind: " + Q._anglais(texte, True) if texte.strip() else "")
     return _png(ia.generer_image_refs(params, c, [photo], legendes=["the clothes to show on their own"]))
+
+
+# 1.4.211 (Philippe, 26/12 13h35 : « fais vérifier l'image, c'est le garde-fou dont je te parlais ») : sa photo part telle quelle chez
+# WearAct quand son IA y voit des vêtements que l'on porte en public ou chez soi (pyjama, maillot, bikini compris). Lingerie et
+# vêtements transparents vont vers Muse, qui a ses propres règles.
+PERMISES = ("courant", "nuit", "sport", "bain", "chaussures", "accessoire")
+CONSIGNE_VERIFIER = (
+    "Tu regardes la photo d'un ou de plusieurs vêtements, pour un logiciel de montage qui les mettra sur une personne filmée. Classe "
+    "l'ensemble dans UNE catégorie : courant (vêtements de ville, de travail, de soirée, manteaux), nuit (pyjama, chemise de nuit, "
+    "peignoir), sport, bain (maillot une pièce, bikini, short de bain), chaussures, accessoire, lingerie (sous-vêtements, nuisette, "
+    "porte-jarretelles), transparent (tissu qui laisse voir le corps), autre (ce n'est pas un vêtement). Quand plusieurs pièces sont "
+    "montrées, prends la catégorie de la plus sensible. Réponds {\"categorie\": \"...\", \"personne\": true si une personne porte "
+    "les vêtements sur la photo, \"description_en\": \"les vêtements en anglais, couleur, matière, coupe et détails, en une phrase\", "
+    "\"nom\": \"les vêtements en français, en quelques mots\"}.")
+
+
+def assembler(chemins):
+    """Plusieurs photos en une seule image, côte à côte sur fond blanc (sur ce poste, gratuit) : chemin PNG."""
+    import cv2
+    import numpy as np
+    chemins = [c for c in chemins if c and os.path.exists(c)]
+    if not chemins:
+        raise ValueError(_("Aucune photo."))
+    ims = []
+    for c in chemins[:4]:
+        im = cv2.imdecode(np.fromfile(c, np.uint8), cv2.IMREAD_UNCHANGED)
+        if im is None:
+            raise ValueError(_("Image illisible : {f}", f=os.path.basename(c)))
+        if im.ndim == 2:
+            im = cv2.cvtColor(im, cv2.COLOR_GRAY2BGR)
+        elif im.shape[2] == 4:                                  # transparent : posé sur du blanc
+            a = im[:, :, 3:4].astype(np.float32) / 255
+            im = (im[:, :, :3] * a + 255 * (1 - a)).astype(np.uint8)
+        h = 900
+        ims.append(cv2.resize(im, (max(1, round(im.shape[1] * h / im.shape[0])), h), interpolation=cv2.INTER_AREA))
+    marge = 40
+    toile = np.full((900 + 2 * marge, sum(i.shape[1] for i in ims) + marge * (len(ims) + 1), 3), 255, np.uint8)
+    x = marge
+    for im in ims:
+        toile[marge:marge + 900, x:x + im.shape[1]] = im
+        x += im.shape[1] + marge
+    f = os.path.join(tempfile.mkdtemp(prefix="philcut-tenue-"), "photos.png")
+    cv2.imencode(".png", toile)[1].tofile(f)
+    return f
+
+
+def verifier_photo(params, chemins, piece=False):
+    """Les photos assemblées puis regardées par l'IA de l'utilisateur : (tenue, permise pour WearAct)."""
+    from uuid import uuid4
+    from . import ia, tenue_composee as TC
+    image = assembler(chemins)
+    r = ia.demander(params, CONSIGNE_VERIFIER, "Voici la photo.", [image], json_attendu=True, max_jetons=800)
+    r = r if isinstance(r, dict) else {}
+    cat = r.get("categorie") if isinstance(r.get("categorie"), str) else "autre"
+    nom = str(r.get("nom") or os.path.splitext(os.path.basename(chemins[0]))[0])[:60]
+    en = str(r.get("description_en") or "the clothes shown in the reference image")[:400]
+    ok = cat in PERMISES
+    t = {"id": "essai:" + uuid4().hex[:8], "nom": nom, "description": nom, "en": en, "image": image, "vue": image, "piece": bool(piece),
+         "source": "essai", "photo": True, "categorie": cat, "personne": bool(r.get("personne")), "verifiee": ok,
+         "empreinte": TC.empreinte(image) if ok else "", "sans_texte": False}
+    return t, ok
+
+
+def photo_valide(t):
+    from . import tenue_composee as TC
+    return bool(t.get("photo") and t.get("verifiee") and t.get("categorie") in PERMISES and t.get("empreinte")
+                and TC.empreinte(t.get("image", "")) == t["empreinte"])
 
 
 def dessiner_libre(params, texte):
@@ -141,7 +215,7 @@ def essai(texte="", image="", piece=True):
 
 def moteur_pour(params, tenue, voulu):
     """Le moteur qui sait faire cette tenue : une image demande Muse, une phrase va aussi avec Grok."""
-    if tenue["source"] != "essai" or tenue.get("composition"):
+    if tenue["source"] != "essai" or tenue.get("composition") or photo_valide(tenue):
         return voulu
     possibles = ["muse"] if tenue.get("sans_texte") else ["muse", "grok"] if tenue.get("image") else ["grok", "muse"]
     if voulu in possibles:
@@ -155,7 +229,8 @@ def fabriquer(params, moteur, chemin, debut, duree, tenue, sortie, progression=N
     duree = min(float(duree), MAX_DUREE)
     if moteur == "wearact":
         from . import tenue_composee as TC
-        if not (TC.valide(tenue) if tenue.get("composition") else tenue["id"] in {t["id"] for t in tenues(params, moteur)}):
+        if not (TC.valide(tenue) if tenue.get("composition") else photo_valide(tenue) if tenue.get("photo")
+                else tenue["id"] in {t["id"] for t in tenues(params, moteur)}):
             raise ValueError(_("WearAct ne prend que les tenues livrées ou composées dans PhilCut ; pour celle-ci, choisissez Muse Video 2."))
     d = tempfile.mkdtemp(prefix="philcut_tenue_")
     try:

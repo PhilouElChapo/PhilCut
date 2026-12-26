@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.210 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.211 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.211 (vos photos de vetements dans WearAct)
+- Changer la tenue > « Photos des vetements... » : une ou plusieurs photos (la veste, le pantalon...), reunies sur ce poste. Votre IA verifie que ce sont des vetements (moins d'un centime), puis la photo elle-meme part chez WearAct, sans dessin.
+- Acceptes : vetements de tous les jours, pyjama, peignoir, sport, maillot et bikini, chaussures, accessoires. Lingerie et tissus transparents passent par Muse.
+- « Composer une tenue » et « Tenue libre » prennent aussi plusieurs photos a la fois.
 
 ### 1.4.210 (composer sa tenue, la voir, la valider)
 - Changer la tenue > « Composer une tenue... » : femme ou homme, jusqu'a six pieces (vetements, chaussures, accessoires), coupe, longueur, matiere, couleur, motif, details. Gemini la dessine en grand (0,04 $), vous changez un choix, vous redessinez ou vous validez, puis WearAct la met (480p, a agrandir ensuite). Les dessins precedents restent a portee.

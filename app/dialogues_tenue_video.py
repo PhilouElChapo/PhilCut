@@ -42,8 +42,8 @@ class DialogueTenueVideo(QDialog):
         self.moteur.setAccessibleName(_("Fait par"))
         for k in ("wearact", "grok", "muse"):
             self.moteur.addItem(TV.MOTEURS[k], k)
-        self.moteur.setToolTip(_("WearAct : clips personnels oui, publicité ou vidéo d'une entreprise non ; tenues livrées avec PhilCut "
-                                 "ou composées. Grok : une tenue ou une pièce décrite par une phrase. Muse : aussi d'après une image."))
+        self.moteur.setToolTip(_("WearAct : clips personnels oui, publicité ou vidéo d'une entreprise non ; tenues livrées, composées, ou "
+                                 "photos vérifiées. Grok : une tenue ou une pièce décrite par une phrase. Muse : aussi d'après une image."))
         h.addWidget(self.moteur, 1)
         lay.addLayout(h)
         self.liste = QListWidget()
@@ -63,6 +63,11 @@ class DialogueTenueVideo(QDialog):
         self.b_composer.setToolTip(_("Des listes, une phrase ou une photo : vous voyez le dessin, vous le corrigez, vous validez. Pour WearAct, Muse et Grok"))
         self.b_composer.clicked.connect(lambda: self.composer())
         h.addWidget(self.b_composer)
+        self.b_photos = QPushButton(_("Photos des vêtements…"))
+        self.b_photos.setToolTip(_("Une ou plusieurs photos (la veste, le pantalon…) : votre IA vérifie que ce sont des vêtements, puis la "
+                                   "photo elle-même part chez WearAct. Moins d'un centime pour la vérification"))
+        self.b_photos.clicked.connect(lambda: self.photos())
+        h.addWidget(self.b_photos)
         self.b_libre = QPushButton(_("Tenue libre…"))
         self.b_libre.setToolTip(_("Une phrase ou une photo telle quelle, que vous voyez et corrigez avant. Pour Muse et Grok, au prix de ces services"))
         self.b_libre.clicked.connect(lambda: self.libre())
@@ -174,6 +179,49 @@ class DialogueTenueVideo(QDialog):
         d = DialogueComposer(self, (self.tenue() or {}).get("composition"))
         return self.ajouter(d.resultat) if d.exec() and d.resultat else None
 
+    def photos(self, chemins=None):
+        """1.4.211 : les photos telles quelles, vérifiées par l'IA de l'utilisateur, puis WearAct."""
+        from . import ia
+        from .widgets import ouvrir_fichiers
+        if self._en_calcul():
+            return None
+        chemins = chemins or ouvrir_fichiers(self, _("Photos des vêtements"), _("Images") + " (*.png *.jpg *.jpeg *.webp)", "image", self.params)
+        if not chemins:
+            return None
+        if not self._test_oui and not ia.confirmer_cout(self, self.params, 900, 1, _("Vérifier les vêtements")):
+            return None
+        params, piece = self.params, bool(self.quoi.currentData())
+        self.tache = Tache(lambda j: TV.verifier_photo(params, chemins, piece), _("Vérifier les vêtements"))
+        self.ed.taches.append(self.tache)
+        self.ed.encart.suivre(self.tache, _("Vérifier les vêtements"))
+        self.etat.setText(_("Votre IA regarde les vêtements…"))
+        self._maj()
+
+        def fin(r, e):
+            try:
+                self.tache = None
+                if e or not r:
+                    self._maj()
+                    self.etat.setText("✕ " + (texte_erreur(e)[:300] if e else _("rien n'a été fait")))
+                    return
+                t, ok = r
+                self.ajouter(t)
+                if ok:
+                    self.moteur.setCurrentIndex(self.moteur.findData("wearact"))
+                    note = _("✓ Vêtements vérifiés : la photo partira telle quelle chez WearAct.")
+                    if t.get("personne"):
+                        note += " " + _("Une personne les porte sur la photo : une photo des vêtements seuls donne un meilleur résultat.")
+                else:
+                    self.moteur.setCurrentIndex(self.moteur.findData("muse"))
+                    note = _("Lingerie, tissu transparent ou autre chose qu'un vêtement : cette photo passe par Muse, qui applique ses règles.")
+                self._maj()
+                self.etat.setText(note)
+            except RuntimeError:
+                pass
+        self.tache.fini.connect(fin, Qt.QueuedConnection)
+        self.tache.start()
+        return self.tache
+
     def libre(self):
         from .dialogues_tenue_composee import DialogueLibre
         d = DialogueLibre(self)
@@ -218,6 +266,7 @@ class DialogueTenueVideo(QDialog):
         self.b_go.setEnabled(not manque and libre and t is not None)
         self.b_garder.setVisible(bool(t) and t.get("source") == "essai")
         self.b_composer.setEnabled(libre)
+        self.b_photos.setEnabled(libre)
         self.b_libre.setEnabled(libre)
         reglable = t is not None and (t.get("source") == "essai" or bool(t.get("composition")))
         self.quoi.setEnabled(reglable)

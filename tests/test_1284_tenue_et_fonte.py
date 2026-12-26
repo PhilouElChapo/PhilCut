@@ -208,6 +208,19 @@ class Fenetres(unittest.TestCase):
         self.assertFalse([1 for i in range(autre.liste.count()) if autre.liste.item(i).data(0x0100)["id"].startswith("essai")])
         autre.close()
 
+        from app import tenue_composee as TC                            # 1.4.211 : photos vérifiées, puis WearAct
+        img = next(x["image"] for x in TV.tenues({}, "wearact"))
+        photo = dict(TV.essai("", img), photo=True, verifiee=True, categorie="nuit", empreinte=TC.empreinte(img), personne=True)
+        with mock.patch.object(TV, "verifier_photo", lambda p, c, piece: (photo, True)):
+            dl.photos([img, img])
+            self.assertTrue(dl.tache.wait(60000))
+            for _i in range(20):
+                app.processEvents()
+        self.assertEqual((dl.moteur.currentData(), dl.tenue()["id"]), ("wearact", photo["id"]))
+        self.assertIn("seuls", dl.etat.text())
+        self.assertTrue(dl.b_go.isEnabled())
+        self.assertEqual(debordements(dl), [])
+
         def faux(params, moteur_, chemin, debut, duree, tenue, sortie, *a, **k):
             return video(sortie, "832x480", 2)
         with mock.patch.object(TV, "fabriquer", faux):

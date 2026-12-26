@@ -14293,5 +14293,17 @@
  "Votre IA lit la phrase et règle les listes ; vous corrigez ensuite ce que vous voulez": "Su IA lee la frase y ajusta las listas; después corrige lo que quiera",
  "Votre IA lit les vêtements…": "Su IA lee la ropa…",
  "WearAct : clips personnels oui, publicité ou vidéo d'une entreprise non ; tenues livrées avec PhilCut ou composées. Grok : une tenue ou une pièce décrite par une phrase. Muse : aussi d'après une image.": "WearAct: clips personales sí, publicidad o vídeos de empresa no; conjuntos incluidos en PhilCut o compuestos. Grok: un conjunto o una prenda descritos con una frase. Muse: también a partir de una imagen.",
- "WearAct ne prend que les tenues livrées ou composées dans PhilCut ; pour celle-ci, choisissez Muse Video 2.": "WearAct solo acepta conjuntos incluidos o compuestos en PhilCut; para este, elija Muse Video 2."
+ "WearAct ne prend que les tenues livrées ou composées dans PhilCut ; pour celle-ci, choisissez Muse Video 2.": "WearAct solo acepta conjuntos incluidos o compuestos en PhilCut; para este, elija Muse Video 2.",
+ "Aucune photo.": "Ninguna foto.",
+ "D'après des photos…": "A partir de fotos…",
+ "Lingerie, tissu transparent ou autre chose qu'un vêtement : cette photo passe par Muse, qui applique ses règles.": "Lencería, tejido transparente o algo que no es ropa: esta foto pasa por Muse, que aplica sus propias reglas.",
+ "Photos des vêtements": "Fotos de la ropa",
+ "Photos des vêtements…": "Fotos de la ropa…",
+ "Photos…": "Fotos…",
+ "Une ou plusieurs photos (la veste, le pantalon…) : votre IA vérifie que ce sont des vêtements, puis la photo elle-même part chez WearAct. Moins d'un centime pour la vérification": "Una o varias fotos (la chaqueta, el pantalón…): su IA comprueba que son prendas y la foto misma va a WearAct. Menos de un céntimo por la comprobación",
+ "Une personne les porte sur la photo : une photo des vêtements seuls donne un meilleur résultat.": "Una persona los lleva en la foto: una foto de la ropa sola da mejor resultado.",
+ "Votre IA regarde les vêtements…": "Su IA mira la ropa…",
+ "Vérifier les vêtements": "Comprobar la ropa",
+ "WearAct : clips personnels oui, publicité ou vidéo d'une entreprise non ; tenues livrées, composées, ou photos vérifiées. Grok : une tenue ou une pièce décrite par une phrase. Muse : aussi d'après une image.": "WearAct: clips personales sí, publicidad o vídeos de empresa no; conjuntos incluidos, compuestos o fotos comprobadas. Grok: un conjunto o una prenda descritos con una frase. Muse: también a partir de una imagen.",
+ "✓ Vêtements vérifiés : la photo partira telle quelle chez WearAct.": "✓ Ropa comprobada: la foto irá tal cual a WearAct."
 }

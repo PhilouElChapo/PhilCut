@@ -14302,5 +14302,17 @@
  "Votre IA lit la phrase et règle les listes ; vous corrigez ensuite ce que vous voulez": "Your AI reads the sentence and sets the lists; you then correct whatever you like",
  "Votre IA lit les vêtements…": "Your AI is reading the clothes…",
  "WearAct : clips personnels oui, publicité ou vidéo d'une entreprise non ; tenues livrées avec PhilCut ou composées. Grok : une tenue ou une pièce décrite par une phrase. Muse : aussi d'après une image.": "WearAct: personal clips yes, advertising or company videos no; outfits shipped with PhilCut or composed. Grok: an outfit or an item described by a sentence. Muse: from an image too.",
- "WearAct ne prend que les tenues livrées ou composées dans PhilCut ; pour celle-ci, choisissez Muse Video 2.": "WearAct only takes outfits shipped with or composed in PhilCut; for this one, choose Muse Video 2."
+ "WearAct ne prend que les tenues livrées ou composées dans PhilCut ; pour celle-ci, choisissez Muse Video 2.": "WearAct only takes outfits shipped with or composed in PhilCut; for this one, choose Muse Video 2.",
+ "Aucune photo.": "No photo.",
+ "D'après des photos…": "From photos…",
+ "Lingerie, tissu transparent ou autre chose qu'un vêtement : cette photo passe par Muse, qui applique ses règles.": "Lingerie, see-through fabric or something other than clothing: this photo goes through Muse, which applies its own rules.",
+ "Photos des vêtements": "Photos of the clothes",
+ "Photos des vêtements…": "Photos of the clothes…",
+ "Photos…": "Photos…",
+ "Une ou plusieurs photos (la veste, le pantalon…) : votre IA vérifie que ce sont des vêtements, puis la photo elle-même part chez WearAct. Moins d'un centime pour la vérification": "One or more photos (the jacket, the trousers…): your AI checks that they are clothes, then the photo itself goes to WearAct. Less than a cent for the check",
+ "Une personne les porte sur la photo : une photo des vêtements seuls donne un meilleur résultat.": "Someone is wearing them in the photo: a photo of the clothes alone gives a better result.",
+ "Votre IA regarde les vêtements…": "Your AI is looking at the clothes…",
+ "Vérifier les vêtements": "Check the clothes",
+ "WearAct : clips personnels oui, publicité ou vidéo d'une entreprise non ; tenues livrées, composées, ou photos vérifiées. Grok : une tenue ou une pièce décrite par une phrase. Muse : aussi d'après une image.": "WearAct: personal clips yes, advertising or company videos no; shipped or composed outfits, or checked photos. Grok: an outfit or an item described by a sentence. Muse: from an image too.",
+ "✓ Vêtements vérifiés : la photo partira telle quelle chez WearAct.": "✓ Clothes checked: the photo will go to WearAct as it is."
 }

@@ -116,6 +116,53 @@ class WearAct(unittest.TestCase):
         B.supprimer(params, "tenue", e["id"]) if hasattr(B, "supprimer") else None
 
 
+class PhotosVerifiees(unittest.TestCase):
+    """1.4.211 : la photo elle-même part chez WearAct quand l'IA y voit des vêtements permis."""
+    def _verifier(self, categorie, n=2):
+        vu = {}
+
+        def faux(params, consignes, texte, images=None, json_attendu=False, max_jetons=0):
+            vu.update(images=images, consignes=consignes)
+            return {"categorie": categorie, "personne": False, "description_en": "cognac leather jacket and camel leather trousers",
+                    "nom": "Blouson et pantalon en cuir"}
+        with mock.patch.object(ia, "demander", faux):
+            t, ok = TV.verifier_photo({}, [png("#a9552b"), png("#a9825a")][:n])
+        return t, ok, vu
+
+    def test_permises_et_refusees(self):
+        for cat in ("courant", "nuit", "bain", "sport"):
+            t, ok, vu = self._verifier(cat)
+            self.assertTrue(ok and TV.photo_valide(t), cat)
+            self.assertEqual(TV.moteur_pour({}, t, "wearact"), "wearact")
+        self.assertIn("bikini", vu["consignes"])
+        for cat in ("lingerie", "transparent", "autre", "n'importe quoi"):
+            t, ok, _v = self._verifier(cat)
+            self.assertFalse(ok or TV.photo_valide(t), cat)
+            self.assertEqual(TV.moteur_pour({"clef_fal": "a:b"}, t, "wearact"), "muse")
+
+    def test_deux_photos_en_une(self):
+        t, ok, vu = self._verifier("courant")
+        im = QImage(t["image"])
+        self.assertGreater(im.width(), im.height())                     # côte à côte
+        self.assertEqual(vu["images"], [t["image"]])
+
+    def test_wearact_recoit_la_photo(self):
+        t, ok, _v = self._verifier("courant")
+        vu = WearAct._fabriquer(self, t)
+        self.assertEqual(vu["image"], t["image"])
+        self.assertIn("whole outfit", vu["consigne"])
+        self.assertIn("cognac leather jacket", vu["consigne"])
+        t["piece"] = True
+        self.assertIn("Keep all the other clothes", TV.consigne(t, "wearact"))
+        with open(t["image"], "ab") as f:                              # image changée après la vérification : refusée
+            f.write(b"x")
+        with self.assertRaises(ValueError):
+            WearAct._fabriquer(self, t)
+        t2, _ok, _v = self._verifier("lingerie")
+        with self.assertRaises(ValueError):
+            WearAct._fabriquer(self, t2)
+
+
 class Parent:
     pass
 
