@@ -109,6 +109,30 @@ class Fenetre(unittest.TestCase):
         self.assertFalse(dl._battement.isActive())
 
 
+class BisouCalin(unittest.TestCase):
+    """1.4.212 (Philippe, 26/12 13h42) : bisou et câlin ; deux adultes vérifiés par l'IA sur l'image, sinon rien ne part chez Grok."""
+    def test_dans_le_catalogue(self):
+        es = {e["id"]: e for e in EI.tous({}) if e["famille"] == "video"}
+        for i in ("etf_bisou", "etf_calin"):
+            self.assertTrue(es[i]["deux_personnes"])
+            self.assertEqual(es[i]["groupe"], "personne")
+            self.assertFalse(es[i].get("objet"))
+        images = A.Scene(np.full((360, 640, 3), 120, np.uint8)).rendre("coeurs")
+        self.assertGreater(len(images), 5)
+        self.assertGreater(float(np.abs(images[-1].astype(int) - 120).mean()), 0.5)
+
+    def test_verification(self):
+        from app import dialogues_creatif as DC, ia
+        for rep, ok in (({"personnes": 2, "adultes": True}, True), ({"personnes": 2, "adultes": False, "raison": "un enfant"}, False),
+                        ({"personnes": 1, "adultes": True}, False), ({"personnes": "deux"}, False), ("texte", False)):
+            with mock.patch.object(ia, "demander", lambda *a, **k: rep):
+                if ok:
+                    self.assertTrue(DC.verifier_deux_adultes({}, PERSONNE))
+                else:
+                    with self.assertRaises(ValueError):
+                        DC.verifier_deux_adultes({}, PERSONNE)
+
+
 if __name__ == "__main__":
     unittest.main(exit=False)
     sys.stdout.flush()

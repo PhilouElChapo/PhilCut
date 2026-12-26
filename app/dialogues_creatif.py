@@ -22,6 +22,26 @@ def _dossier_sorties():
     return dossier()
 
 
+CONSIGNE_DEUX = ("Tu regardes une image avant qu'un logiciel de montage en fasse une courte vidéo où deux personnes s'embrassent ou se "
+                 "prennent dans les bras. Réponds {\"personnes\": nombre de personnes bien visibles, \"adultes\": true seulement si chacune "
+                 "est clairement un adulte, \"raison\": \"en quelques mots, en français\"}.")
+
+
+def verifier_deux_adultes(params, image):
+    """1.4.212 (Philippe, 26/12 13h42) : bisou et câlin seulement entre deux adultes bien visibles ; sinon rien ne part chez Grok."""
+    from . import ia
+    r = ia.demander(params, CONSIGNE_DEUX, "Voici l'image.", [image], json_attendu=True, max_jetons=300)
+    r = r if isinstance(r, dict) else {}
+    try:
+        n = int(r.get("personnes") or 0)
+    except (TypeError, ValueError):
+        n = 0
+    if n != 2 or r.get("adultes") is not True:
+        raise ValueError(_("Rien n'est parti chez Grok : il faut deux adultes bien visibles sur l'image ({r}).",
+                           r=str(r.get("raison") or _("non vérifié"))[:120]))
+    return True
+
+
 class DialogueAtelierIA(QDialog):
     """Non bloquante (0.9.51) : on continue à travailler dans le film pendant le calcul ; la fermer pendant un calcul la
     range seulement (« Afficher l'Atelier » dans la barre du bas)."""
@@ -990,6 +1010,11 @@ class DialogueAtelierIA(QDialog):
                 src = self.source
                 if m == "grok_image":              # 1.4.207 : l'image devient un clip de quelques secondes
                     from . import generateurs_video as V
+                    deux = bool(e.get("deux_personnes"))
+                    if deux and QMessageBox.question(self, _("Votre engagement"), _("Les deux personnes de l'image sont des adultes, et "
+                                                     "elles sont d'accord pour cette vidéo. Je m'engage.\n\nVotre IA le vérifie sur "
+                                                     "l'image avant l'envoi (moins d'un centime).")) != QMessageBox.Yes:
+                        return
                     mod = V.modele("grok-15", params)
                     cote = projet.taille[0] / projet.taille[1]
                     format_ = "9:16" if cote < 0.8 else "1:1" if cote < 1.2 else "16:9"
@@ -998,7 +1023,11 @@ class DialogueAtelierIA(QDialog):
                                               "(facturé sur votre clef).\n\nEnvoyer ?", d=int(force),
                                               p=f"{V.prix(mod, int(force), images=1):.2f}".replace(".", ","))) != QMessageBox.Yes:
                         return
-                    travail = lambda t: V.generer(params, "grok-15", ph["en"], sortie, int(force), format_, src, t.avancer, t.arret_demande)
+                    def travail(t, src=src, format_=format_, deux=deux):
+                        if deux:                   # 1.4.212 : le garde-fou, vu sur l'image même
+                            t.avancer(0.02, _("Votre IA regarde l'image…"))
+                            verifier_deux_adultes(params, src)
+                        return V.generer(params, "grok-15", ph["en"], sortie, int(force), format_, src, t.avancer, t.arret_demande)
                 elif m == "photo3d":
                     import cv2
                     mvt = e.get("mouvement") or "avance"

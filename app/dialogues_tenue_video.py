@@ -209,11 +209,13 @@ class DialogueTenueVideo(QDialog):
                 if ok:
                     self.moteur.setCurrentIndex(self.moteur.findData("wearact"))
                     note = _("✓ Vêtements vérifiés : la photo partira telle quelle chez WearAct.")
+                    if t.get("categorie") in TV.ADULTE_VERIFIE:
+                        note += " " + _("Lingerie : avant l'envoi, votre IA vérifie sur le plan que la personne est adulte (moins d'un centime).")
                     if t.get("personne"):
                         note += " " + _("Une personne les porte sur la photo : une photo des vêtements seuls donne un meilleur résultat.")
                 else:
                     self.moteur.setCurrentIndex(self.moteur.findData("muse"))
-                    note = _("Lingerie, tissu transparent ou autre chose qu'un vêtement : cette photo passe par Muse, qui applique ses règles.")
+                    note = _("Tissu transparent ou autre chose qu'un vêtement : cette photo passe par Muse, qui applique ses règles.")
                 self._maj()
                 self.etat.setText(note)
             except RuntimeError:
@@ -317,6 +319,9 @@ class DialogueTenueVideo(QDialog):
         if not t or not self.accord.isChecked():
             return None
         chez = {"wearact": "Modal", "grok": "xAI", "muse": "fal.ai"}[k]
+        if k == "wearact" and t.get("categorie") in TV.ADULTE_VERIFIE and not self._demander(
+                _("Lingerie : la personne du plan est adulte et d'accord, et l'usage est légal. Je m'engage.")):
+            return None
         if not self._demander(_("Le passage ({d} s) part chez {c} pour porter la tenue « {t} ». Environ {p} $ (votre compte). Envoyer ?",
                                 d=f"{self.duree:.1f}".replace(".", ","), c=chez, t=t["nom"], p=_dollars(TV.prix(k, self.duree)))):
             return None

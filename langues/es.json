@@ -14305,5 +14305,14 @@
  "Votre IA regarde les vêtements…": "Su IA mira la ropa…",
  "Vérifier les vêtements": "Comprobar la ropa",
  "WearAct : clips personnels oui, publicité ou vidéo d'une entreprise non ; tenues livrées, composées, ou photos vérifiées. Grok : une tenue ou une pièce décrite par une phrase. Muse : aussi d'après une image.": "WearAct: clips personales sí, publicidad o vídeos de empresa no; conjuntos incluidos, compuestos o fotos comprobadas. Grok: un conjunto o una prenda descritos con una frase. Muse: también a partir de una imagen.",
- "✓ Vêtements vérifiés : la photo partira telle quelle chez WearAct.": "✓ Ropa comprobada: la foto irá tal cual a WearAct."
+ "✓ Vêtements vérifiés : la photo partira telle quelle chez WearAct.": "✓ Ropa comprobada: la foto irá tal cual a WearAct.",
+ "Les deux personnes de l'image sont des adultes, et elles sont d'accord pour cette vidéo. Je m'engage.\n\nVotre IA le vérifie sur l'image avant l'envoi (moins d'un centime).": "Las dos personas de la imagen son adultas y están de acuerdo con este vídeo. Me comprometo.\n\nSu IA lo comprueba en la imagen antes del envío (menos de un céntimo).",
+ "Rien n'est parti chez Grok : il faut deux adultes bien visibles sur l'image ({r}).": "No se ha enviado nada a Grok: hacen falta dos adultos bien visibles en la imagen ({r}).",
+ "Votre IA regarde l'image…": "Su IA mira la imagen…",
+ "Votre engagement": "Su compromiso",
+ "Lingerie : avant l'envoi, votre IA vérifie sur le plan que la personne est adulte (moins d'un centime).": "Lencería: antes del envío, su IA comprueba en el plano que la persona es adulta (menos de un céntimo).",
+ "Lingerie : la personne du plan est adulte et d'accord, et l'usage est légal. Je m'engage.": "Lencería: la persona del plano es adulta y está de acuerdo, y el uso es legal. Me comprometo.",
+ "Rien n'est parti chez WearAct : la personne du plan doit être clairement adulte ({r}).": "No se ha enviado nada a WearAct: la persona del plano debe ser claramente adulta ({r}).",
+ "Tissu transparent ou autre chose qu'un vêtement : cette photo passe par Muse, qui applique ses règles.": "Tejido transparente o algo que no es ropa: esta foto pasa por Muse, que aplica sus propias reglas.",
+ "Votre IA regarde la personne du plan…": "Su IA mira a la persona del plano…"
 }

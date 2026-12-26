@@ -93,13 +93,14 @@ def sortir(params, photo, texte=""):
 
 # 1.4.211 (Philippe, 26/12 13h35 : « fais vérifier l'image, c'est le garde-fou dont je te parlais ») : sa photo part telle quelle chez
 # WearAct quand son IA y voit des vêtements que l'on porte en public ou chez soi (pyjama, maillot, bikini compris). Lingerie et
-# vêtements transparents vont vers Muse, qui a ses propres règles.
-PERMISES = ("courant", "nuit", "sport", "bain", "chaussures", "accessoire")
+# vêtements transparents vont vers Muse, qui a ses propres règles. 1.4.212 : la lingerie aussi, quand l'IA voit un adulte sur le plan.
+PERMISES = ("courant", "nuit", "sport", "bain", "chaussures", "accessoire", "lingerie")
+ADULTE_VERIFIE = ("lingerie",)       # 1.4.212 (Philippe, 26/12 13h48) : avec sa coche, et l'âge de la personne vérifié sur le plan
 CONSIGNE_VERIFIER = (
     "Tu regardes la photo d'un ou de plusieurs vêtements, pour un logiciel de montage qui les mettra sur une personne filmée. Classe "
     "l'ensemble dans UNE catégorie : courant (vêtements de ville, de travail, de soirée, manteaux), nuit (pyjama, chemise de nuit, "
     "peignoir), sport, bain (maillot une pièce, bikini, short de bain), chaussures, accessoire, lingerie (sous-vêtements, nuisette, "
-    "porte-jarretelles), transparent (tissu qui laisse voir le corps), autre (ce n'est pas un vêtement). Quand plusieurs pièces sont "
+    "porte-jarretelles, nuisette), transparent (tissu qui laisse voir le corps), autre (ce n'est pas un vêtement). Quand plusieurs pièces sont "
     "montrées, prends la catégorie de la plus sensible. Réponds {\"categorie\": \"...\", \"personne\": true si une personne porte "
     "les vêtements sur la photo, \"description_en\": \"les vêtements en anglais, couleur, matière, coupe et détails, en une phrase\", "
     "\"nom\": \"les vêtements en français, en quelques mots\"}.")
@@ -150,6 +151,25 @@ def verifier_photo(params, chemins, piece=False):
          "source": "essai", "photo": True, "categorie": cat, "personne": bool(r.get("personne")), "verifiee": ok,
          "empreinte": TC.empreinte(image) if ok else "", "sans_texte": False}
     return t, ok
+
+
+CONSIGNE_ADULTE = ("Tu regardes une image d'une vidéo avant qu'un logiciel de montage change la tenue de la personne principale. Réponds "
+                   "{\"personnes\": nombre de personnes bien visibles, \"adulte\": true seulement si la personne principale est clairement "
+                   "un adulte, \"raison\": \"en quelques mots, en français\"}.")
+
+
+def verifier_adulte(params, video):
+    """L'image du milieu du passage, regardée par l'IA de l'utilisateur : la personne doit être clairement adulte."""
+    from . import ia, moteur as M
+    d = float((M.sonder(video) or {}).get("duree") or 1)
+    img = os.path.join(os.path.dirname(video), "milieu.jpg")
+    M.lancer(["-y", "-v", "error", "-ss", f"{d / 2:.2f}", "-i", video, "-frames:v", "1", "-q:v", "3", img])
+    r = ia.demander(params, CONSIGNE_ADULTE, "Voici l'image.", [img], json_attendu=True, max_jetons=300)
+    r = r if isinstance(r, dict) else {}
+    if r.get("adulte") is not True:
+        raise ValueError(_("Rien n'est parti chez WearAct : la personne du plan doit être clairement adulte ({r}).",
+                           r=str(r.get("raison") or _("non vérifié"))[:120]))
+    return True
 
 
 def photo_valide(t):
@@ -244,6 +264,9 @@ def fabriquer(params, moteur, chemin, debut, duree, tenue, sortie, progression=N
         video, son = extraire(chemin, debut, duree, d)
         if arret():
             raise InterruptedError()
+        if moteur == "wearact" and tenue.get("photo") and tenue.get("categorie") in ADULTE_VERIFIE:
+            prog(0.04, _("Votre IA regarde la personne du plan…"))
+            verifier_adulte(params, video)
         brut = os.path.join(d, "brut.mp4")
         if moteur == "wearact":
             from . import calcul_modal as CM

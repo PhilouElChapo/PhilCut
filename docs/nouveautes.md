@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.211 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.212 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.212 (bisou, calin, lingerie dans WearAct)
+- Changer la tenue : la lingerie vue sur vos photos part aussi chez WearAct. Avant l'envoi, vous vous engagez, et votre IA verifie sur une image du plan que la personne est adulte (moins d'un centime). Les tissus transparents passent par Muse.
+- Effets tout faits > Personnes : « Bisou » et « Calin », par Grok (environ 0,71 $ pour 5 s, prix demande avant).
+- Garde-fou : vous vous engagez (deux adultes d'accord), puis votre IA verifie sur l'image qu'on y voit deux adultes (moins d'un centime). Sinon, rien ne part chez Grok.
 
 ### 1.4.211 (vos photos de vetements dans WearAct)
 - Changer la tenue > « Photos des vetements... » : une ou plusieurs photos (la veste, le pantalon...), reunies sur ce poste. Votre IA verifie que ce sont des vetements (moins d'un centime), puis la photo elle-meme part chez WearAct, sans dessin.

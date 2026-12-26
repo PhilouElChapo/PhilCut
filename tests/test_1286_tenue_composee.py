@@ -135,7 +135,9 @@ class PhotosVerifiees(unittest.TestCase):
             self.assertTrue(ok and TV.photo_valide(t), cat)
             self.assertEqual(TV.moteur_pour({}, t, "wearact"), "wearact")
         self.assertIn("bikini", vu["consignes"])
-        for cat in ("lingerie", "transparent", "autre", "n'importe quoi"):
+        t, ok, _v = self._verifier("lingerie")
+        self.assertTrue(ok and TV.photo_valide(t))
+        for cat in ("transparent", "autre", "n'importe quoi"):
             t, ok, _v = self._verifier(cat)
             self.assertFalse(ok or TV.photo_valide(t), cat)
             self.assertEqual(TV.moteur_pour({"clef_fal": "a:b"}, t, "wearact"), "muse")
@@ -158,9 +160,22 @@ class PhotosVerifiees(unittest.TestCase):
             f.write(b"x")
         with self.assertRaises(ValueError):
             WearAct._fabriquer(self, t)
-        t2, _ok, _v = self._verifier("lingerie")
+        t2, _ok, _v = self._verifier("transparent")
         with self.assertRaises(ValueError):
             WearAct._fabriquer(self, t2)
+
+    def test_lingerie_adulte_verifie(self):
+        t, ok, _v = self._verifier("lingerie")
+        for rep, part in (({"personnes": 1, "adulte": True}, True), ({"personnes": 1, "adulte": False, "raison": "trop jeune"}, False),
+                          ("rien", False)):
+            vu = []
+            with mock.patch.object(ia, "demander", lambda *a, **k: (vu.append(a[3]), rep)[1]):
+                if part:
+                    self.assertTrue(WearAct._fabriquer(self, t))
+                else:
+                    with self.assertRaises(ValueError):
+                        WearAct._fabriquer(self, t)
+            self.assertEqual(len(vu), 1)                                 # une image du plan, regardée une fois
 
 
 class Parent:

@@ -1,6 +1,6 @@
 {
- "_commentaire": "Effets tout faits par IA (1.4.208). groupe : ambiance, camera, objet, personne, retouche, style, transition. apercu : dessin animé local (app/apercu_effets.py). objet : reserve aux objets, jamais une personne. Consignes en anglais, par l'affirmative.",
- "version": 1,
+ "_commentaire": "Effets tout faits par IA (1.4.208). groupe : ambiance, camera, objet, personne, retouche, style, transition. apercu : dessin animé local (app/apercu_effets.py). objet : reserve aux objets, jamais une personne. Consignes en anglais, par l'affirmative. deux_personnes : deux adultes d'accord, verifie par l'IA de l'utilisateur avant l'envoi (1.4.212).",
+ "version": 2,
  "effets": [
   {
    "id": "etf_gateau",
@@ -699,6 +699,54 @@
     "it": "La brina invade tutto lo scenario, si formano cristalli di ghiaccio, l'aria diventa fredda."
    },
    "force": 1.0
+  },
+  {
+   "id": "etf_bisou",
+   "famille": "video",
+   "groupe": "personne",
+   "moteur": "grok_image",
+   "apercu": "coeurs",
+   "deux_personnes": true,
+   "nom": {
+    "fr": "Bisou",
+    "en": "Kiss",
+    "de": "Kuss",
+    "es": "Beso",
+    "it": "Bacio"
+   },
+   "prompt": "The two people in the image turn toward each other, smile, and share a brief tender kiss, then look at each other with warm smiles. Natural movements, same faces, same clothes, same place, soft light, slow cinematic camera",
+   "phrase": {
+    "fr": "Les deux personnes se tournent l'une vers l'autre et s'embrassent tendrement.",
+    "en": "The two people turn toward each other and share a tender kiss.",
+    "de": "Die beiden Personen wenden sich einander zu und küssen sich zärtlich.",
+    "es": "Las dos personas se giran la una hacia la otra y se besan con ternura.",
+    "it": "Le due persone si girano l'una verso l'altra e si baciano teneramente."
+   },
+   "force": 5.0
+  },
+  {
+   "id": "etf_calin",
+   "famille": "video",
+   "groupe": "personne",
+   "moteur": "grok_image",
+   "apercu": "coeurs",
+   "deux_personnes": true,
+   "nom": {
+    "fr": "Câlin",
+    "en": "Hug",
+    "de": "Umarmung",
+    "es": "Abrazo",
+    "it": "Abbraccio"
+   },
+   "prompt": "The two people in the image step toward each other and share a warm friendly hug, then step back smiling. Natural movements, same faces, same clothes, same place, soft light, slow cinematic camera",
+   "phrase": {
+    "fr": "Les deux personnes se rapprochent et se prennent dans les bras.",
+    "en": "The two people come closer and hug.",
+    "de": "Die beiden Personen kommen sich näher und umarmen sich.",
+    "es": "Las dos personas se acercan y se abrazan.",
+    "it": "Le due persone si avvicinano e si abbracciano."
+   },
+   "force": 5.0
   }
  ]
 }

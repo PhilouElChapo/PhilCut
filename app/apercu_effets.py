@@ -571,6 +571,28 @@ class Scene:
             cv2.circle(out, (int(xx), int(yy)), max(1, int(2 * k[i])), (255, 225, 170), -1, cv2.LINE_AA)
         return out
 
+    def _coeurs(self, t, p=None):
+        """1.4.212 : bisou, câlin : des cœurs montent autour du sujet."""
+        import cv2
+        import numpy as np
+        if t is None:
+            return self._graines(12)
+        x, y, k, ph = p
+        o = self.img.copy()
+        calque = np.zeros_like(o)
+        for i in range(12):
+            u = (t * 0.9 + ph[i]) % 1
+            cx = int(self.cx + (x[i] - 0.5) * self.rx * 3.2)
+            cy = int(self.boite[1] + self.ry * (0.9 - 1.4 * u) + 20 * y[i])
+            r = int(5 + 7 * k[i])
+            c = (150, 90, 245) if i % 2 else (190, 140, 255)
+            for dx in (-r // 2, r // 2):
+                cv2.circle(calque, (cx + dx, cy), r // 2 + 1, c, -1, cv2.LINE_AA)
+            cv2.fillConvexPoly(calque, np.array([(cx - r, cy + 1), (cx + r, cy + 1), (cx, cy + r + 2)], np.int32), c, cv2.LINE_AA)
+        a = min(1.0, t * 3) * 0.85
+        masque = (calque.max(axis=2, keepdims=True) > 0) * a
+        return np.clip(o * (1 - masque) + calque * masque, 0, 255).astype(np.uint8)
+
     def _ailes(self, t, _p=None):
         import cv2
         import numpy as np

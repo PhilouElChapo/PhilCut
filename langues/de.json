@@ -14305,5 +14305,14 @@
  "Votre IA regarde les vêtements…": "Ihre KI schaut sich die Kleidung an…",
  "Vérifier les vêtements": "Kleidung prüfen",
  "WearAct : clips personnels oui, publicité ou vidéo d'une entreprise non ; tenues livrées, composées, ou photos vérifiées. Grok : une tenue ou une pièce décrite par une phrase. Muse : aussi d'après une image.": "WearAct: private Clips ja, Werbung oder Firmenvideos nein; gelieferte oder zusammengestellte Outfits oder geprüfte Fotos. Grok: ein Outfit oder Teil, per Satz beschrieben. Muse: auch nach einem Bild.",
- "✓ Vêtements vérifiés : la photo partira telle quelle chez WearAct.": "✓ Kleidung geprüft: Das Foto geht unverändert an WearAct."
+ "✓ Vêtements vérifiés : la photo partira telle quelle chez WearAct.": "✓ Kleidung geprüft: Das Foto geht unverändert an WearAct.",
+ "Les deux personnes de l'image sont des adultes, et elles sont d'accord pour cette vidéo. Je m'engage.\n\nVotre IA le vérifie sur l'image avant l'envoi (moins d'un centime).": "Beide Personen im Bild sind erwachsen und mit diesem Video einverstanden. Ich versichere es.\n\nIhre KI prüft das Bild vor dem Senden (weniger als ein Cent).",
+ "Rien n'est parti chez Grok : il faut deux adultes bien visibles sur l'image ({r}).": "Nichts wurde an Grok gesendet: Es braucht zwei gut sichtbare Erwachsene im Bild ({r}).",
+ "Votre IA regarde l'image…": "Ihre KI schaut sich das Bild an…",
+ "Votre engagement": "Ihre Zusicherung",
+ "Lingerie : avant l'envoi, votre IA vérifie sur le plan que la personne est adulte (moins d'un centime).": "Dessous: Vor dem Senden prüft Ihre KI am Plan, dass die Person erwachsen ist (weniger als ein Cent).",
+ "Lingerie : la personne du plan est adulte et d'accord, et l'usage est légal. Je m'engage.": "Dessous: Die Person im Plan ist erwachsen und einverstanden, und die Nutzung ist legal. Ich versichere es.",
+ "Rien n'est parti chez WearAct : la personne du plan doit être clairement adulte ({r}).": "Nichts wurde an WearAct gesendet: Die Person im Plan muss eindeutig erwachsen sein ({r}).",
+ "Tissu transparent ou autre chose qu'un vêtement : cette photo passe par Muse, qui applique ses règles.": "Durchsichtiger Stoff oder kein Kleidungsstück: Dieses Foto geht über Muse, das eigene Regeln anwendet.",
+ "Votre IA regarde la personne du plan…": "Ihre KI schaut sich die Person im Plan an…"
 }

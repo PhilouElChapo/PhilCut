@@ -14305,5 +14305,14 @@
  "Votre IA regarde les vêtements…": "La vostra IA guarda i vestiti…",
  "Vérifier les vêtements": "Verificare i vestiti",
  "WearAct : clips personnels oui, publicité ou vidéo d'une entreprise non ; tenues livrées, composées, ou photos vérifiées. Grok : une tenue ou une pièce décrite par une phrase. Muse : aussi d'après une image.": "WearAct: clip personali sì, pubblicità o video aziendali no; completi forniti, composti o foto verificate. Grok: un completo o un capo descritto da una frase. Muse: anche da un'immagine.",
- "✓ Vêtements vérifiés : la photo partira telle quelle chez WearAct.": "✓ Vestiti verificati: la foto andrà così com'è a WearAct."
+ "✓ Vêtements vérifiés : la photo partira telle quelle chez WearAct.": "✓ Vestiti verificati: la foto andrà così com'è a WearAct.",
+ "Les deux personnes de l'image sont des adultes, et elles sont d'accord pour cette vidéo. Je m'engage.\n\nVotre IA le vérifie sur l'image avant l'envoi (moins d'un centime).": "Le due persone dell'immagine sono adulte e d'accordo per questo video. Mi impegno.\n\nLa vostra IA lo verifica sull'immagine prima dell'invio (meno di un centesimo).",
+ "Rien n'est parti chez Grok : il faut deux adultes bien visibles sur l'image ({r}).": "Niente è stato inviato a Grok: servono due adulti ben visibili nell'immagine ({r}).",
+ "Votre IA regarde l'image…": "La vostra IA guarda l'immagine…",
+ "Votre engagement": "Il vostro impegno",
+ "Lingerie : avant l'envoi, votre IA vérifie sur le plan que la personne est adulte (moins d'un centime).": "Lingerie: prima dell'invio, la vostra IA verifica sull'inquadratura che la persona sia adulta (meno di un centesimo).",
+ "Lingerie : la personne du plan est adulte et d'accord, et l'usage est légal. Je m'engage.": "Lingerie: la persona nell'inquadratura è adulta e d'accordo, e l'uso è legale. Mi impegno.",
+ "Rien n'est parti chez WearAct : la personne du plan doit être clairement adulte ({r}).": "Niente è stato inviato a WearAct: la persona nell'inquadratura deve essere chiaramente adulta ({r}).",
+ "Tissu transparent ou autre chose qu'un vêtement : cette photo passe par Muse, qui applique ses règles.": "Tessuto trasparente o altro che non è un capo: questa foto passa da Muse, che applica le sue regole.",
+ "Votre IA regarde la personne du plan…": "La vostra IA guarda la persona nell'inquadratura…"
 }

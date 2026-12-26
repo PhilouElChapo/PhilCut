@@ -14314,5 +14314,14 @@
  "Votre IA regarde les vêtements…": "Your AI is looking at the clothes…",
  "Vérifier les vêtements": "Check the clothes",
  "WearAct : clips personnels oui, publicité ou vidéo d'une entreprise non ; tenues livrées, composées, ou photos vérifiées. Grok : une tenue ou une pièce décrite par une phrase. Muse : aussi d'après une image.": "WearAct: personal clips yes, advertising or company videos no; shipped or composed outfits, or checked photos. Grok: an outfit or an item described by a sentence. Muse: from an image too.",
- "✓ Vêtements vérifiés : la photo partira telle quelle chez WearAct.": "✓ Clothes checked: the photo will go to WearAct as it is."
+ "✓ Vêtements vérifiés : la photo partira telle quelle chez WearAct.": "✓ Clothes checked: the photo will go to WearAct as it is.",
+ "Les deux personnes de l'image sont des adultes, et elles sont d'accord pour cette vidéo. Je m'engage.\n\nVotre IA le vérifie sur l'image avant l'envoi (moins d'un centime).": "Both people in the image are adults, and they agree to this video. I commit to this.\n\nYour AI checks the image before sending (less than a cent).",
+ "Rien n'est parti chez Grok : il faut deux adultes bien visibles sur l'image ({r}).": "Nothing was sent to Grok: two clearly visible adults are needed in the image ({r}).",
+ "Votre IA regarde l'image…": "Your AI is looking at the image…",
+ "Votre engagement": "Your commitment",
+ "Lingerie : avant l'envoi, votre IA vérifie sur le plan que la personne est adulte (moins d'un centime).": "Lingerie: before sending, your AI checks on the shot that the person is an adult (less than a cent).",
+ "Lingerie : la personne du plan est adulte et d'accord, et l'usage est légal. Je m'engage.": "Lingerie: the person in the shot is an adult and agrees, and the use is lawful. I commit to this.",
+ "Rien n'est parti chez WearAct : la personne du plan doit être clairement adulte ({r}).": "Nothing was sent to WearAct: the person in the shot must clearly be an adult ({r}).",
+ "Tissu transparent ou autre chose qu'un vêtement : cette photo passe par Muse, qui applique ses règles.": "See-through fabric or something other than clothing: this photo goes through Muse, which applies its own rules.",
+ "Votre IA regarde la personne du plan…": "Your AI is looking at the person in the shot…"
 }
