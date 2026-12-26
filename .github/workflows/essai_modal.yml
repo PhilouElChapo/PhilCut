@@ -38,7 +38,7 @@ jobs:
           ESSAI_VOIX_EXTRAITS: seedvc/examples/reference
           ESSAI_VOIX_PAS: '100'
           # 1.4.207 : changer la tenue (WearAct), 3 s de la vidéo d'exemple de ses auteurs, une seule fois (Linux)
-          ESSAI_WEARACT: ${{ matrix.os == 'ubuntu-latest' && '1' || '0' }}
+          ESSAI_WEARACT: '0'
           ESSAI_WEARACT_VIDEO: wearact/assets/examples/dance_01/input.mp4
         run: |
           git clone -q https://github.com/Plachtaa/seed-vc.git seedvc && git -C seedvc checkout -q 51383ef

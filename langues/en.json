@@ -14030,7 +14030,6 @@
  "✓ Plan {i} : version {m} gardée ; l'ancienne reste dans les prises.": "✓ Shot {i}: {m} version kept; the old one stays in the takes.",
  "Presque rien sur cette piste": "Almost nothing on this track",
  "Pas de carte NVIDIA sur ce poste : comptez plusieurs heures de calcul pour une chanson. A faire plutôt sur un poste qui en a une.": "No NVIDIA card on this computer: expect several hours of computing for one song. Better done on a computer that has one.",
- "Modal démarre la carte graphique (la première fois, 15 à 20 minutes : le modèle s'installe)…": "Modal is starting the graphics card (15 to 20 minutes the first time: the model is being installed)…",
  "Agrandir": "Enlarge",
  "Agrandir le plan": "Enlarge the shot",
  "Changer la tenue": "Change the outfit",
@@ -14048,7 +14047,6 @@
  "L'objet principal est en cire de bougie de sa couleur et fond lentement : des gouttes translucides coulent et figent en couches, la forme penche et finit en flaque de cire. Caméra fixe, même décor": "The main object is made of candle wax in its own colour and slowly melts: translucent drips run and set in layers, the shape leans and ends as a pool of wax. Locked camera, same background",
  "L'objet principal est en crème glacée et fond lentement sous une lumière chaude : des coulures brillantes, il s'affaisse, ramollit et finit en flaque crémeuse de la même couleur. Caméra fixe, même décor": "The main object is made of ice cream and slowly melts under warm light: glossy drips, it sags, softens and ends as a creamy puddle of the same colour. Locked camera, same background",
  "La dernière image du plan qui part ramollit et coule, le plan suivant apparaît derrière. Sur ce poste, gratuit ; le clip est posé au-dessus du raccord le plus proche de la ligne rouge.": "The last picture of the outgoing shot softens and runs, and the next shot appears behind it. On this computer, free; the clip is placed above the cut nearest to the red line.",
- "La personne du passage ({d} s) garde son visage et ses gestes, et porte la tenue choisie. Une seule personne bien visible donne le meilleur résultat.": "The person in the passage ({d} s) keeps their face and gestures, and wears the chosen outfit. A single, clearly visible person gives the best result.",
  "Le passage ({d} s) part chez {c} pour porter la tenue « {t} ». Environ {p} $ (votre compte). Envoyer ?": "The passage ({d} s) goes to {c} to wear the outfit “{t}”. About ${p} (your account). Send?",
  "Le plan part chez Modal pour être agrandi ({c}). Envoyer ?": "The shot goes to Modal to be enlarged ({c}). Send?",
  "Muse Video 2, par fal.ai : 720p, toutes les tenues": "Muse Video 2, through fal.ai: 720p, all outfits",
@@ -14062,5 +14060,7 @@
  "« Créer » ouvre le choix des tenues en images, avec le prix. Passage : {o}.": "“Create” opens the choice of outfits in pictures, with the price. Passage: {o}.",
  "×2 sur ce poste (gratuit)": "×2 on this computer (free)",
  "✓ Posé au-dessus du film, à la même place ; l'original reste dessous.": "✓ Placed above the film, in the same spot; the original stays underneath.",
- "✓ Regardez ({l}×{h}) : si la tenue vous plaît, posez le plan, ou agrandissez-le d'abord.": "✓ Have a look ({l}×{h}): if you like the outfit, place the shot, or enlarge it first."
+ "✓ Regardez ({l}×{h}) : si la tenue vous plaît, posez le plan, ou agrandissez-le d'abord.": "✓ Have a look ({l}×{h}): if you like the outfit, place the shot, or enlarge it first.",
+ "Modal démarre la carte graphique (la première fois, environ 5 minutes : le modèle s'installe)…": "Modal is starting the graphics card (about 5 minutes the first time: the model is being installed)…",
+ "La personne du passage ({d} s) garde son visage et ses gestes, et porte la tenue choisie. Une seule personne bien visible donne le meilleur résultat ; un chapeau peut disparaître quand les bras passent devant.": "The person in the passage ({d} s) keeps their face and gestures, and wears the chosen outfit. A single, clearly visible person gives the best result; a hat may vanish when the arms pass in front."
 }

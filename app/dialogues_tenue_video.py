@@ -33,7 +33,7 @@ class DialogueTenueVideo(QDialog):
         self.resize(660, 620)
         lay = QVBoxLayout(self)
         aide = QLabel(_("La personne du passage ({d} s) garde son visage et ses gestes, et porte la tenue choisie. Une seule personne "
-                        "bien visible donne le meilleur résultat.", d=f"{self.duree:.1f}".replace(".", ",")))
+                        "bien visible donne le meilleur résultat ; un chapeau peut disparaître quand les bras passent devant.", d=f"{self.duree:.1f}".replace(".", ",")))
         aide.setWordWrap(True)
         lay.addWidget(aide)
         h = QHBoxLayout()

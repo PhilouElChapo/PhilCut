@@ -14021,7 +14021,6 @@
  "✓ Plan {i} : version {m} gardée ; l'ancienne reste dans les prises.": "✓ Plano {i}: versión {m} conservada; la anterior queda en las tomas.",
  "Presque rien sur cette piste": "Casi nada en esta pista",
  "Pas de carte NVIDIA sur ce poste : comptez plusieurs heures de calcul pour une chanson. A faire plutôt sur un poste qui en a une.": "Este equipo no tiene tarjeta NVIDIA: cuente con varias horas de cálculo para una canción. Mejor hacerlo en un equipo que tenga una.",
- "Modal démarre la carte graphique (la première fois, 15 à 20 minutes : le modèle s'installe)…": "Modal arranca la tarjeta gráfica (la primera vez, de 15 a 20 minutos: se instala el modelo)…",
  "Agrandir": "Ampliar",
  "Agrandir le plan": "Ampliar el plano",
  "Changer la tenue": "Cambiar el atuendo",
@@ -14039,7 +14038,6 @@
  "L'objet principal est en cire de bougie de sa couleur et fond lentement : des gouttes translucides coulent et figent en couches, la forme penche et finit en flaque de cire. Caméra fixe, même décor": "El objeto principal es de cera de vela de su color y se derrite despacio: gotas translúcidas caen y se solidifican en capas, la forma se inclina y acaba en un charco de cera. Cámara fija, mismo decorado",
  "L'objet principal est en crème glacée et fond lentement sous une lumière chaude : des coulures brillantes, il s'affaisse, ramollit et finit en flaque crémeuse de la même couleur. Caméra fixe, même décor": "El objeto principal es de helado y se derrite despacio bajo una luz cálida: gotas brillantes, se hunde, se ablanda y acaba en un charco cremoso del mismo color. Cámara fija, mismo decorado",
  "La dernière image du plan qui part ramollit et coule, le plan suivant apparaît derrière. Sur ce poste, gratuit ; le clip est posé au-dessus du raccord le plus proche de la ligne rouge.": "La última imagen del plano que sale se ablanda y se derrama, y detrás aparece el siguiente. En este equipo, gratis; el clip se coloca encima del corte más cercano a la línea roja.",
- "La personne du passage ({d} s) garde son visage et ses gestes, et porte la tenue choisie. Une seule personne bien visible donne le meilleur résultat.": "La persona del pasaje ({d} s) conserva su rostro y sus gestos, y lleva el atuendo elegido. Una sola persona bien visible da el mejor resultado.",
  "Le passage ({d} s) part chez {c} pour porter la tenue « {t} ». Environ {p} $ (votre compte). Envoyer ?": "El pasaje ({d} s) va a {c} para llevar el atuendo «{t}». Unos {p} $ (su cuenta). ¿Enviar?",
  "Le plan part chez Modal pour être agrandi ({c}). Envoyer ?": "El plano va a Modal para ampliarse ({c}). ¿Enviar?",
  "Muse Video 2, par fal.ai : 720p, toutes les tenues": "Muse Video 2, por fal.ai: 720p, todos los atuendos",
@@ -14053,5 +14051,7 @@
  "« Créer » ouvre le choix des tenues en images, avec le prix. Passage : {o}.": "«Crear» abre la elección de atuendos en imágenes, con el precio. Pasaje: {o}.",
  "×2 sur ce poste (gratuit)": "×2 en este equipo (gratis)",
  "✓ Posé au-dessus du film, à la même place ; l'original reste dessous.": "✓ Colocado encima de la película, en el mismo lugar; el original queda debajo.",
- "✓ Regardez ({l}×{h}) : si la tenue vous plaît, posez le plan, ou agrandissez-le d'abord.": "✓ Mire ({l}×{h}): si le gusta el atuendo, coloque el plano, o amplíelo antes."
+ "✓ Regardez ({l}×{h}) : si la tenue vous plaît, posez le plan, ou agrandissez-le d'abord.": "✓ Mire ({l}×{h}): si le gusta el atuendo, coloque el plano, o amplíelo antes.",
+ "Modal démarre la carte graphique (la première fois, environ 5 minutes : le modèle s'installe)…": "Modal arranca la tarjeta gráfica (la primera vez, unos 5 minutos: se instala el modelo)…",
+ "La personne du passage ({d} s) garde son visage et ses gestes, et porte la tenue choisie. Une seule personne bien visible donne le meilleur résultat ; un chapeau peut disparaître quand les bras passent devant.": "La persona del pasaje ({d} s) conserva su rostro y sus gestos, y lleva el atuendo elegido. Una sola persona bien visible da el mejor resultado; un sombrero puede desaparecer cuando los brazos pasan por delante."
 }

@@ -14021,7 +14021,6 @@
  "✓ Plan {i} : version {m} gardée ; l'ancienne reste dans les prises.": "✓ Einstellung {i}: {m}-Version behalten; die alte bleibt bei den Aufnahmen.",
  "Presque rien sur cette piste": "Fast nichts auf dieser Spur",
  "Pas de carte NVIDIA sur ce poste : comptez plusieurs heures de calcul pour une chanson. A faire plutôt sur un poste qui en a une.": "Keine NVIDIA-Karte auf diesem Rechner: Für ein Lied dauert die Berechnung mehrere Stunden. Besser auf einem Rechner mit einer solchen Karte.",
- "Modal démarre la carte graphique (la première fois, 15 à 20 minutes : le modèle s'installe)…": "Modal startet die Grafikkarte (beim ersten Mal 15 bis 20 Minuten: Das Modell wird installiert)…",
  "Agrandir": "Vergrößern",
  "Agrandir le plan": "Einstellung vergrößern",
  "Changer la tenue": "Outfit wechseln",
@@ -14039,7 +14038,6 @@
  "L'objet principal est en cire de bougie de sa couleur et fond lentement : des gouttes translucides coulent et figent en couches, la forme penche et finit en flaque de cire. Caméra fixe, même décor": "Das Hauptobjekt besteht aus Kerzenwachs in seiner Farbe und schmilzt langsam: Durchscheinende Tropfen laufen herab und erstarren in Schichten, die Form neigt sich und endet als Wachspfütze. Feste Kamera, gleicher Hintergrund",
  "L'objet principal est en crème glacée et fond lentement sous une lumière chaude : des coulures brillantes, il s'affaisse, ramollit et finit en flaque crémeuse de la même couleur. Caméra fixe, même décor": "Das Hauptobjekt besteht aus Speiseeis und schmilzt langsam in warmem Licht: glänzende Tropfen, es sackt zusammen, wird weich und endet als cremige Pfütze derselben Farbe. Feste Kamera, gleicher Hintergrund",
  "La dernière image du plan qui part ramollit et coule, le plan suivant apparaît derrière. Sur ce poste, gratuit ; le clip est posé au-dessus du raccord le plus proche de la ligne rouge.": "Das letzte Bild der ausgehenden Einstellung wird weich und zerfließt, dahinter erscheint die nächste. Auf diesem Rechner, kostenlos; der Clip wird über den Schnitt gelegt, der der roten Linie am nächsten ist.",
- "La personne du passage ({d} s) garde son visage et ses gestes, et porte la tenue choisie. Une seule personne bien visible donne le meilleur résultat.": "Die Person im Abschnitt ({d} s) behält Gesicht und Gesten und trägt das gewählte Outfit. Eine einzelne, gut sichtbare Person ergibt das beste Ergebnis.",
  "Le passage ({d} s) part chez {c} pour porter la tenue « {t} ». Environ {p} $ (votre compte). Envoyer ?": "Der Abschnitt ({d} s) geht an {c}, um das Outfit „{t}“ zu tragen. Etwa {p} $ (Ihr Konto). Senden?",
  "Le plan part chez Modal pour être agrandi ({c}). Envoyer ?": "Die Einstellung geht zum Vergrößern an Modal ({c}). Senden?",
  "Muse Video 2, par fal.ai : 720p, toutes les tenues": "Muse Video 2, über fal.ai: 720p, alle Outfits",
@@ -14053,5 +14051,7 @@
  "« Créer » ouvre le choix des tenues en images, avec le prix. Passage : {o}.": "„Erstellen“ öffnet die Outfit-Auswahl in Bildern, mit dem Preis. Abschnitt: {o}.",
  "×2 sur ce poste (gratuit)": "×2 auf diesem Rechner (kostenlos)",
  "✓ Posé au-dessus du film, à la même place ; l'original reste dessous.": "✓ An derselben Stelle über den Film gelegt; das Original bleibt darunter.",
- "✓ Regardez ({l}×{h}) : si la tenue vous plaît, posez le plan, ou agrandissez-le d'abord.": "✓ Sehen Sie es sich an ({l}×{h}): Gefällt das Outfit, legen Sie die Einstellung ab oder vergrößern Sie sie zuerst."
+ "✓ Regardez ({l}×{h}) : si la tenue vous plaît, posez le plan, ou agrandissez-le d'abord.": "✓ Sehen Sie es sich an ({l}×{h}): Gefällt das Outfit, legen Sie die Einstellung ab oder vergrößern Sie sie zuerst.",
+ "Modal démarre la carte graphique (la première fois, environ 5 minutes : le modèle s'installe)…": "Modal startet die Grafikkarte (beim ersten Mal etwa 5 Minuten: Das Modell wird installiert)…",
+ "La personne du passage ({d} s) garde son visage et ses gestes, et porte la tenue choisie. Une seule personne bien visible donne le meilleur résultat ; un chapeau peut disparaître quand les bras passent devant.": "Die Person im Abschnitt ({d} s) behält Gesicht und Gesten und trägt das gewählte Outfit. Eine einzelne, gut sichtbare Person ergibt das beste Ergebnis; ein Hut kann verschwinden, wenn die Arme davor vorbeigehen."
 }

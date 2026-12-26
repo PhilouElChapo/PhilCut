@@ -351,7 +351,7 @@ def entrainer_voix(params, extraits, sortie, pas, progression=None):
 WEARACT_DEPOT = "https://github.com/TaobaoTmall-AlgorithmProducts/wearact.git"
 WEARACT_VERSION = "a66095ecdbc322cd8526295cbc9ad4a220c0ad63"
 CARTE_WEARACT = "L40S"                 # 48 Go : le modèle (5 milliards), le lecteur de consigne et le décodeur ensemble
-PRIX_L40S_SECONDE = 0.000542           # $ par seconde de carte L40S chez Modal (indicatif, 12/2026)
+PRIX_L40S_SECONDE = 0.00065            # $ par seconde de carte L40S et de mémoire chez Modal (indicatif, 12/2026)
 
 
 def _app_wearact():
@@ -398,7 +398,8 @@ def _app_wearact():
 
 def prix_wearact(duree):
     """Coût indicatif chez Modal ($) : chargement du modèle, puis calcul selon la durée du plan."""
-    return round((150 + 6.0 * max(0.5, duree)) * PRIX_L40S_SECONDE, 2)
+    # essais réels du 26/12 : 78 s de carte pour 3 s de film, 108 s pour 10 s, plus le démarrage de la machine
+    return round((100 + 5.0 * max(0.5, duree)) * PRIX_L40S_SECONDE, 2)
 
 
 def wearact_video(params, video, image, consigne, progression=None):
@@ -410,7 +411,7 @@ def wearact_video(params, video, image, consigne, progression=None):
         octets = f.read()
     with open(image, "rb") as f:
         tenue = f.read()
-    prog(0.05, _("Modal démarre la carte graphique (la première fois, 15 à 20 minutes : le modèle s'installe)…"))
+    prog(0.05, _("Modal démarre la carte graphique (la première fois, environ 5 minutes : le modèle s'installe)…"))
     try:
         with app.run(client=client):
             return habiller.remote(octets, tenue, consigne)
