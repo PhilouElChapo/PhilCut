@@ -1400,7 +1400,7 @@ class DialogueBibliothequeCreations(QDialog):
         self.remplir() if hasattr(self, "remplir") else None
         return d
 
-    SONS_EXT = (".mp3", ".wav", ".flac", ".ogg", ".m4a", ".aac", ".opus")
+    SONS_EXT = (".mp3", ".wav", ".flac", ".ogg", ".m4a", ".aac", ".opus", ".mp4", ".mkv", ".webm", ".mov")
     NOMS_SONS = {"voix_seule": "La voix isolée (le timbre gardé)", "ecoute_origine": "La voix d'origine (le passage)",
                  "morceau": "Le morceau", "extrait": "L'extrait chanté (pré-écoute)"}
 
@@ -1469,7 +1469,20 @@ class DialogueBibliothequeCreations(QDialog):
                 except Exception:      # noqa: BLE001 : séparateur absent ou son illisible : l'essai se fait avec le son tel quel
                     etat["e"] = e
                 ref = self._reference_voix(etat["e"]) or ref
+                if os.path.basename(ref).startswith("extrait"):      # 1.4.213 : voix inventée (Archangel) : son extrait a un piano derrière
+                    try:
+                        seule = VE.isoler_son(e, params, ref, lambda f, x="": tache.avancer(0.3 * f, x or _("voix isolée de la musique")),
+                                              lambda: tache.arret)
+                        court = os.path.join(os.path.dirname(seule), "reference_" + e["id"] + ".wav")
+                        ref = court if VE.echantillon(seule, court) else ref
+                    except InterruptedError:
+                        raise
+                    except Exception:      # noqa: BLE001 : séparateur absent : l'extrait tel quel
+                        pass
             VX.lire_ma_voix(texte, sortie, params, ref, progression=tache.avancer, arret=lambda: tache.arret, convertir=False)
+            from . import voix_clone as VC
+            if not tache.arret and VC.muet(sortie):
+                raise ValueError(_("la voix dite est restée muette. Son extrait est chanté : ajoutez quelques secondes où elle parle."))
             fait = False
             if entrainee and not tache.arret:
                 tache.avancer(0.96, _("passage par la voix entraînée"))

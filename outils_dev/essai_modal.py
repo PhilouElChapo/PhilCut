@@ -75,6 +75,26 @@ if vrai and reussi and os.environ.get("ESSAI_SEEDVR2", "0") == "1":   # 1.4.99 :
         print(f"SeedVR2 chez Modal ({hauteur}) : {w}x{h}, {n} images, {calcul:.0f} s de calcul, {time.time() - t0:.0f} s en tout, "
               f"{len(octets) / 1e6:.1f} Mo")
         reussi = reussi and min(w, h) == hauteur and n >= 46
+if vrai and reussi and os.environ.get("ESSAI_RETOUR", "0") == "1":   # 1.4.213 : un fichier de 400 Mo du volume, lu en direct
+    import io, tempfile, time
+    import modal
+    vol = modal.Volume.from_name(CM.VOLUME, create_if_missing=True, client=CM._client({"clef_modal": vrai}))
+    try:
+        print("Dans le volume, voix :", [(x.path, round(x.size / 1e6)) for x in vol.listdir("voix")])
+    except Exception as e:      # noqa: BLE001
+        print("Dans le volume, voix : rien", str(e)[:80])
+    distant, octets = "essais/retour.bin", os.urandom(400_000_000)
+    t0 = time.time()
+    with vol.batch_upload(force=True) as lot:
+        lot.put_file(io.BytesIO(octets), distant)
+    t1 = time.time()
+    f = os.path.join(tempfile.mkdtemp(), "retour.bin")
+    CM._recevoir(vol, distant, f, CM._deja_la(vol, distant), lambda x, t="": None)
+    with open(f, "rb") as h:
+        bon = h.read() == octets
+    vol.remove_file(distant)
+    print(f"::notice title=Retour de Modal::400 Mo envoyés en {t1 - t0:.0f} s, revenus en {time.time() - t1:.0f} s, identiques : {bon}")
+    reussi = reussi and bon
 if vrai and reussi and os.environ.get("ESSAI_VOIX", "0") == "1":   # 1.4.146 : entraîner une voix (Seed-VC) chez Modal
     import glob, tempfile, time, zipfile
     ex = os.environ.get("ESSAI_VOIX_EXTRAITS", "")

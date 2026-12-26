@@ -234,6 +234,22 @@ def hauteur_mediane(chemin, secondes=90):
     return float(np.median(f)) if len(f) >= 20 else 0.0
 
 
+def sans_chant(voix, musique):
+    """La piste voix d'un morceau séparé ne contient-elle que des restes ? (très faible, ou 25 dB sous la musique) ; False si illisible."""
+    import numpy as np
+    from . import atelier_son as S
+
+    def fort(f):
+        y = np.abs(S.lire_tableau(f, 16000)).max(axis=1)
+        n = len(y) // 1600                                   # par dixièmes de seconde : un couplet suffit, même après une longue introduction
+        return 20 * np.log10(float(np.percentile(y[:n * 1600].reshape(n, 1600).max(axis=1), 90)) + 1e-9) if n else -180.0
+    try:
+        v, m = fort(voix), fort(musique)
+    except Exception:      # noqa: BLE001
+        return False
+    return v < -45 or v < m - 25
+
+
 def octave_pour(voix, reference):
     """1.4.197 (Philippe, 25/12 : voix de femme choisie, voix d'homme entendue) : un timbre de femme posé sur un chant d'homme, à la même
     hauteur, garde l'air d'un homme. L'octave (0, +12 ou -12 demi-tons) qui rapproche le chant de la voix choisie ; la mélodie ne change pas."""
@@ -259,6 +275,9 @@ def chanter_avec_ma_voix(morceau, reference, sortie, ressemblance=0.7, demi_tons
     av(0.01, _("Séparation de la voix et de la musique…"))
     pistes = (separer or S.separer)(morceau, tmp, params=params,
                                     progression=lambda f, t="": av(0.01 + 0.24 * f, _("Séparation : {t}", t=t)), arret=arret)
+    if sans_chant(pistes["voix"], pistes["musique"]):          # 1.4.213 : sinon la conversion rend un morceau sans voix, sans rien dire
+        raise RuntimeError(_("On n'entend aucun chant dans ce morceau : il n'y a pas de voix à remplacer. Choisissez un morceau chanté, ou un "
+                             "autre passage."))
     ref = os.path.join(tmp, "reference.wav")
     from . import voix_entrainement as VE
     try:                                   # 1.4.203 : 25 s où l'on entend vraiment la voix (avant : les 25 premières, souvent l'introduction)

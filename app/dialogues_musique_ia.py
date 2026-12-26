@@ -633,6 +633,14 @@ class DialogueFabriqueMusique(QDialog):
             return None
         return next((ch for e, ch, _s, _r in self._voix_enregistrees() if e["id"] == i and ch), None)
 
+    def _timbre_prevu(self):
+        """Avec quoi le chant sera refait après la création : la vraie voix choisie, sinon l'extrait d'une voix inventée ; "" : rien."""
+        from . import voix_familles as VF
+        r = self.ref_ma_voix()
+        if r or not self.voix_decrite:
+            return r or ""
+        return VF.timbre_cree(self.params, self.voix_choisie, (self.voix_decrite or {}).get("fichier") or "")
+
     def _rechanter(self, chemin, ref):
         """Le morceau créé, rechanté aussitôt avec ma voix ; l'original reste écoutable."""
         from . import labo_local as LL
@@ -648,10 +656,16 @@ class DialogueFabriqueMusique(QDialog):
         creee = ref == VF.timbre_cree(params, self.voix_choisie, (self.voix_decrite or {}).get("fichier") or "")
         seule = next((s for _e, ch, s, _r in self._voix_enregistrees() if ch == ref), not creee)      # un extrait créé a un piano derrière
         modele = VE.modele_de_reference(params, ref)
+        ch = self.voix_choisie or {}
+        reglee = next((e for e, c, _s, _r in self._voix_enregistrees() if c == ref and ch.get("entree") == e["id"] and ch.get("reglages")
+                       and VF.son_reel(e)), None)
 
         def faire(tache):
             voix = ref
-            if not seule:                                  # un enregistrement ajouté tel quel : sa voix d'abord isolée
+            if reglee is not None:                        # 1.4.213 : la variante choisie (chaude, grave…) de cette vraie voix
+                tache.avancer(0.02, _("La voix est réglée sur ce poste…"))
+                voix = VF.timbre_regle(params, reglee, None, ch["reglages"]) or ref
+            elif not seule:                                  # un enregistrement ajouté tel quel : sa voix d'abord isolée
                 from . import levres
                 voix = levres.isoler_voix(ref, params, lambda f, txt="": tache.avancer(0.1 * f, txt), lambda: tache.arret)
             return LL.chanter_avec_ma_voix(chemin, voix, sortie, 0.72, "auto", 0.0, params, tache.avancer, lambda: tache.arret, pas=30,
@@ -709,7 +723,7 @@ class DialogueFabriqueMusique(QDialog):
         if self.inspiration and self.partir.isChecked():
             f["source"] = {"chemin": self.inspiration.get("chemin"), "force": (105 - self.proximite.value()) / 100,
                            "fidele": self.fidele.isChecked(), "chant": self.chant_origine.currentData() or "",
-                           "rechante": bool(self.ma_voix.currentData())}       # 1.4.197 : à gauche « Proche » = 1 (était à l'envers)
+                           "rechante": not self.instrumental.isChecked() and bool(self._timbre_prevu())}       # 1.4.197 : à gauche « Proche » = 1 (était à l'envers)
         if self.reference:
             f["voix_reference"] = {"chemin": self.reference}
         if self.voix_decrite:
@@ -886,7 +900,16 @@ class DialogueFabriqueMusique(QDialog):
             self.reference = c["reference"]
             self.ref_info.setText(_("Couleur de voix prise de : {f}", f=c["nom"]))
             self.b_sans_ref.setVisible(True)
-        self.info.setText(_("✓ Voix « {n} ».", n=c["nom"]))
+        texte = _("✓ Voix « {n} ».", n=c["nom"])
+        # 1.4.213 (Philippe, 26/12 : « comme si les fichiers ne servaient à rien ») : une vraie voix choisie refait aussi le chant
+        self._remplir_ma_voix()
+        i = self.ma_voix.findData(c.get("entree") or "?") if c.get("reelle") else -1
+        if i > 0:
+            self.ma_voix.setCurrentIndex(i)
+            texte += " " + _("Le morceau créé sera ensuite rechanté avec son enregistrement.")
+        elif not c.get("reelle"):
+            self.ma_voix.setCurrentIndex(0)
+        self.info.setText(texte)
 
     def voix_de_la_phrase(self):
         """Une voix gardée nommée dans la phrase passe avant le catalogue : prise, puis retirée de la phrase (elle s'affiche sur la
@@ -1398,8 +1421,11 @@ class DialogueFabriqueMusique(QDialog):
         self._action(_("Chanter avec ma voix…"), self._chanter)            # 1.4.73 : vraie conversion, sur ce poste
         self._action(_("Recréer"), self.creer)
         self._proposer_timbre(fiche, c, chemin)
-        ref = self.ref_ma_voix()
-        if ref and not fiche.get("instrumental"):          # 1.4.122 : enchaîné tout seul
+        ref = self._timbre_prevu()
+        if c.get("sans_chant"):                            # 1.4.213 : dit tout de suite, au lieu d'un morceau muet « réussi »
+            self.info.setText(_("⚠ Le moteur a fait la musique, mais n'a pas chanté les paroles. « Recréer » refait un essai ; avec un morceau "
+                                "de départ, choisissez « Garder la mélodie chantée »."))
+        elif ref and not fiche.get("instrumental"):        # 1.4.122 : enchaîné tout seul
             self._rechanter(chemin, ref)
 
     def _proposer_timbre(self, fiche, c, chemin):

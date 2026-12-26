@@ -21,14 +21,14 @@ class DialogueChanter(QDialog):
         self.params = params or {}
         self.morceau, self.reference = morceau, reference
         self.utiliser = utiliser
+        self.nom_voix = ""                               # nom de la voix de la bibliothèque, plus clair que celui du fichier
         self.creee = ""                                  # nom d'une voix inventée par PhilCut : elle n'est à personne, aucun accord à donner
         self.taches, self.tache, self.resultat, self.lecteur = [], None, None, None
         self.setWindowTitle(_("Chanter avec ma voix"))
         self.setMinimumWidth(560)
         v = QVBoxLayout(self)
-        aide = QLabel(_("La mélodie et les paroles du morceau sont gardées ; la voix qui chante prend le timbre de votre "
-                        "enregistrement. Le résultat ressemble à votre voix, plus ou moins selon « Ressemblance » : ce n'est "
-                        "pas une copie parfaite. Calcul gratuit, sur ce poste ; rien n'est envoyé."))
+        aide = QLabel(_("1. Le morceau. 2. La voix. 3. « Essai sur 20 s ». Le chanteur d'origine est enlevé et remplacé par la voix "
+                        "choisie ; la mélodie, les paroles et la musique restent. Gratuit, sur ce poste ; rien n'est envoyé."))
         aide.setWordWrap(True)
         v.addWidget(aide)
         g = QGridLayout()
@@ -46,7 +46,7 @@ class DialogueChanter(QDialog):
         b.clicked.connect(lambda: self.choisir_morceau())
         hm.addWidget(b)
         g.addLayout(hm, 0, 2)
-        g.addWidget(QLabel(_("Votre voix")), 1, 0)
+        g.addWidget(QLabel(_("La voix")), 1, 0)
         self.l_ref = QLabel()
         self.l_ref.setWordWrap(True)
         g.addWidget(self.l_ref, 1, 1)
@@ -79,6 +79,19 @@ class DialogueChanter(QDialog):
         self.accord = QCheckBox(_("C'est ma voix, ou celle d'une personne qui a donné son accord"))
         self.accord.toggled.connect(self._maj)
         g.addWidget(self.accord, 3, 0, 1, 3)
+        # 1.4.213 (Philippe, 26/12 : « j'ai ma voix, pourquoi ces curseurs ? ») : rien à régler d'office ; le reste est replié
+        from PySide6.QtWidgets import QToolButton, QWidget
+        self.b_fins = QToolButton()
+        self.b_fins.setAutoRaise(True)
+        self.b_fins.setCheckable(True)
+        self.b_fins.setText(_("▸ Réglages fins"))
+        self.boite_fins = QWidget()
+        g_haut, g = g, QGridLayout(self.boite_fins)
+        g.setContentsMargins(12, 0, 0, 0)
+        g.setColumnStretch(1, 1)
+        self.boite_fins.hide()
+        self.b_fins.toggled.connect(lambda o: (self.boite_fins.setVisible(o), self.b_fins.setText(_("▾ Réglages fins") if o else _("▸ Réglages fins")),
+                                               self.adjustSize()))
         g.addWidget(QLabel(_("Ressemblance")), 4, 0)
         h = QHBoxLayout()
         h.addWidget(QLabel(_("plus libre")))
@@ -91,7 +104,7 @@ class DialogueChanter(QDialog):
         h.addWidget(self.ressemblance, 1)
         h.addWidget(QLabel(_("plus proche")))
         g.addLayout(h, 4, 1, 1, 2)
-        g.addWidget(QLabel(_("Voix d'origine")), 5, 0)
+        g.addWidget(QLabel(_("Laisser entendre l'ancienne voix")), 5, 0)
         h = QHBoxLayout()
         self.garder = QSlider(Qt.Horizontal)
         self.garder.setRange(0, 50)
@@ -119,7 +132,9 @@ class DialogueChanter(QDialog):
         self.qualite.setCurrentIndex(1)
         g.addWidget(self.qualite, 7, 1, 1, 2)
         g.addWidget(self.isoler, 8, 0, 1, 3)
-        v.addLayout(g)
+        v.addLayout(g_haut)
+        v.addWidget(self.b_fins)
+        v.addWidget(self.boite_fins)
         h = QHBoxLayout()
         h.addWidget(QLabel(_("Essai à partir de")))
         self.depart = QSpinBox()
@@ -208,6 +223,12 @@ class DialogueChanter(QDialog):
         if not e:
             return None
         from . import voix_familles as VF
+        if not entree and VF.variantes(e):               # 1.4.213 (Philippe : « on n'a plus les timbres chaud, doux ») : la variante se choisit ici
+            va = self._choisir_variante(e)
+            if va is None:
+                return None
+            if va:
+                return self._prendre_variante(e, va)
         ch, seule = next(((c, s) for x, c, s, _r in VF.voix_chantees(self.params) if x["id"] == e.get("id") and c), ("", True))
         if not ch:                                       # accord non coché : l'enregistrement est pris, la case reste à cocher
             fi = e.get("fichiers") or {}
@@ -220,12 +241,47 @@ class DialogueChanter(QDialog):
             return None
         if VF.creee(e, ch):
             return self.poser_creee(e["nom"], ch)
-        self.reference, self.creee = ch, ""
+        self.reference, self.creee, self.nom_voix = ch, "", VF.nom_affiche(e)
         accord = bool((e.get("donnees") or {}).get("accord") or e.get("accord"))
         self.accord.setChecked(accord)
         self.isoler.setChecked(not seule and self.isoler.isEnabled())      # une voix gardée est déjà seule, un fichier ajouté non
         self._maj()
         return ch
+
+    def _choisir_variante(self, e):
+        """Une variante de cette voix ; {} : la voix normale ; None : annulé."""
+        from PySide6.QtWidgets import QInputDialog
+        from . import voix_familles as VF
+        vs = VF.variantes(e)
+        if getattr(self, "_test_variante", None) is not None:
+            return self._test_variante(vs)
+        noms = [_("Normale")] + [x["nom"] for x in vs]
+        nom, ok = QInputDialog.getItem(self, VF.nom_affiche(e), _("Quelle variante de cette voix ?"), noms, 0, False)
+        return None if not ok else {} if nom == noms[0] else vs[noms.index(nom) - 1]
+
+    def _prendre_variante(self, e, va):
+        from . import voix_familles as VF
+        if not VF.son_reel(e):                           # voix inventée : l'extrait de cette variante, ou on propose de la faire chanter
+            ch = VF.extrait_de(e, va)
+            if ch and os.path.exists(ch):
+                return self.poser_creee(VF.nom_affiche(e) + " › " + va["nom"], ch)
+            self.proposer_extrait(e, va)
+            return None
+        params, nom = self.params, VF.nom_affiche(e) + " › " + va["nom"]
+
+        def fin(r, err):
+            self.barre.hide()
+            self.b_arreter.hide()
+            if err or not r:
+                self.etat.setText(_("✕ {e}", e=texte_erreur(err)[:400]) if err else _("Calcul arrêté."))
+            else:
+                self.reference, self.creee, self.nom_voix = r, "", nom
+                self.accord.setChecked(True)             # l'accord est dans la fiche
+                self.isoler.setChecked(False)
+                self.etat.setText(_("✓ « {n} » : écoutez-la, puis faites un essai sur 20 s.", n=nom))
+            self._maj()
+        self._demarrer(Tache(lambda t: VF.timbre_regle(params, e, va), _("Variante d'une voix")), fin)
+        return nom
 
     def poser_creee(self, nom, chemin):
         """1.4.200 (Philippe, 25/12 : « gardez ma voix, or je ne peux pas écouter ça ») : une voix inventée (Archangel) sert de timbre."""
@@ -266,14 +322,14 @@ class DialogueChanter(QDialog):
         from .widgets import ouvrir_fichier
         ch = ouvrir_fichier(self, _("Enregistrement de votre voix"), _("Sons") + SONS, "musique", self.params)
         if ch:
-            self.reference, self.creee = ch, ""
+            self.reference, self.creee, self.nom_voix = ch, "", ""
             self.accord.setChecked(False)          # l'accord se redonne pour chaque nouvelle voix
             self._maj()
 
     def _maj(self):
         self.l_morceau.setText(os.path.basename(self.morceau) if self.morceau else _("(aucun)"))
         self.l_ref.setText(_("{n} (voix créée par PhilCut)", n=self.creee) if self.creee else
-                           os.path.basename(self.reference) if self.reference else _("(aucune)"))
+                           self.nom_voix or os.path.basename(self.reference) if self.reference else _("(aucune)"))
         self.accord.setVisible(not self.creee)
         self.b_ec_morceau.setEnabled(bool(self.morceau))
         self.b_ec_voix.setEnabled(bool(self.reference))

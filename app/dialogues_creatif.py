@@ -1537,7 +1537,7 @@ class ApercuCreation(QWidget):
         self.fondu_e = QCheckBox(_("Fondu au début"))
         self.fondu_e.setChecked(True)
         h2.addWidget(self.fondu_e)
-        self.fondu_s = QCheckBox(_("Fondu à la fin"))
+        self.fondu_s = QCheckBox(_("Fondu à la fin (3 s)"))
         self.fondu_s.setChecked(True)
         h2.addWidget(self.fondu_s)
         h2.addStretch(1)

@@ -9,7 +9,7 @@ Une voix inventée : sa description suffit, écrite ou tirée de morceaux ; rien
 import os
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QRadioButton,
+from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QGridLayout, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QRadioButton,
                                QToolButton, QVBoxLayout, QWidget)
 
 from . import bibliotheque_creations as B
@@ -26,6 +26,21 @@ def vraie(e):
         return True
     # une fiche encore vide : on propose d'abord d'y mettre des sons ; décrite ou réglée, c'est une voix inventée
     return not (e.get("description") or d.get("voix_decrite") or d.get("variantes") or d.get("reglages") or e.get("fichiers"))
+
+
+class PhraseADire(QPlainTextEdit):
+    """1.4.213 (Philippe, 26/12 : « on ne voit pas le texte ») : la phrase entière, à la ligne quand il le faut."""
+
+    def __init__(self, texte):
+        super().__init__(texte)
+        self.setTabChangesFocus(True)
+        self.setFixedHeight(self.fontMetrics().lineSpacing() * 3 + 18)
+
+    def text(self):
+        return " ".join(self.toPlainText().split())
+
+    def setText(self, t):
+        self.setPlainText(t)
 
 
 def _duree(ch):
@@ -121,7 +136,9 @@ def _lignes_sons(dlg, e, v, sons, appris):
         grille.addWidget(_petit("✂", lambda role=role, ch=ch: garder_passage(dlg, role, ch),
                                 _("Ne garder qu'un passage : utile si quelqu'un d'autre chante aussi (duo, chœurs)")), k, 5)
         if not isolee:
-            grille.addWidget(_petit(_("▶ voix seule"), lambda ch=ch: ecouter_voix_seule(dlg, ch),
+            garde = VE.voix_seule_gardee(e, ch)
+            faite = bool(garde) and os.path.exists(garde)
+            grille.addWidget(_petit(_("▶ voix seule") if faite else _("isoler la voix"), lambda ch=ch: ecouter_voix_seule(dlg, ch),
                                     _("Ecouter ce que PhilCut retient : la voix sans la musique (calculée une fois, sur ce poste)")), k, 4)
         grille.addWidget(_petit("✕", lambda role=role: dlg.retirer_fichier(role), _("Retirer ce son de la fiche")), k, 6)
     v.addLayout(grille)
@@ -138,6 +155,8 @@ def _reelle(dlg, e, v):
     v.addWidget(_titre(_("1. Ses sons")))
     v.addWidget(_texte(_("Des morceaux ou des enregistrements où cette personne est seule à chanter ou à parler. La musique est retirée "
                          "toute seule. Visez 5 à 10 minutes de voix, 2 au moins.")))
+    v.addWidget(_texte(_("Rien d'autre à cliquer ici : la voix est isolée dès l'ajout, et toujours avant l'apprentissage. « ▶ voix seule » "
+                         "sert seulement à vérifier. Une vidéo (mp4) convient : seul son son est pris.")))
     c = QCheckBox(_("Accord de la personne dont c'est la voix (ou c'est ma voix)"))
     c.setToolTip(_("Obligatoire : sans cet accord, sa voix n'est ni apprise ni reprise."))
     c.setChecked(bool(d.get("accord")))
@@ -172,12 +191,12 @@ def _reelle(dlg, e, v):
 
     v.addWidget(_titre(_("3. Ecouter le résultat")))
     h = QHBoxLayout()
-    dlg.phrase_voix = QLineEdit(getattr(dlg, "_derniere_phrase", "") or _(dlg.PHRASE_ESSAI))
+    dlg.phrase_voix = PhraseADire(getattr(dlg, "_derniere_phrase", "") or _(dlg.PHRASE_ESSAI))
     dlg.phrase_voix.setToolTip(_("Ecrivez ce que la voix doit dire"))
     h.addWidget(dlg.phrase_voix, 1)
     dire = lambda: dlg.phrase_essai(texte=dlg.phrase_voix.text().strip() or _(dlg.PHRASE_ESSAI))
     dlg.b_dire = _bouton(_("▶ Lui faire dire"), dire, _("Sur ce poste, gratuit"), fort=apprise and not nouveaux)
-    h.addWidget(dlg.b_dire)
+    h.addWidget(dlg.b_dire, 0, Qt.AlignTop)
     v.addLayout(h)
     dlg.b_faire_chanter = _bouton(_("♪ Lui faire chanter un morceau…"), lambda: faire_chanter(dlg),
                                   _("Choisissez un morceau : sa mélodie et ses paroles restent, la voix devient celle-ci (essai de 20 s "
@@ -381,13 +400,21 @@ def garder_passage(dlg, role, ch):
     dlg.enregistrer({role: neuf}, {"noms_sons": noms})
 
 
-def faire_chanter(dlg):
-    from .dialogues_chant import DialogueChanter
+def faire_chanter(dlg, morceau=None):
+    """1.4.213 (Philippe, 26/12 : « aucun son ne sort ») : le morceau est demandé d'abord, l'accord déjà donné suit, il ne reste qu'à essayer."""
+    from .dialogues_chant import DialogueChanter, SONS
+    from .widgets import ouvrir_fichier
     if not dlg.extra["accord"].isChecked():
         dlg.etat.setText(_("Cochez d'abord l'accord de la personne (ou c'est vous)."))
         return None
     dlg._lacher_son()
-    d = DialogueChanter(dlg, dlg.params, None, dlg._reference_voix(dlg.courante))
+    if morceau is None and not getattr(dlg, "_test_chanter", None):
+        morceau = ouvrir_fichier(dlg, _("Le morceau que cette voix doit chanter"), _("Sons") + SONS, "musique", dlg.params)
+        if not morceau:
+            return None
+    e = dlg.courante
+    d = DialogueChanter(dlg, dlg.params, morceau)
+    d.choisir_voix_biblio(e)
     if getattr(dlg, "_test_chanter", None):
         return dlg._test_chanter(d)
     d.exec()

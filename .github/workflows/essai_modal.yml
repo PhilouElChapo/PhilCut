@@ -35,6 +35,8 @@ jobs:
           ESSAI_SEEDVR2_HAUTEURS: '1080,2160'
           # 1.4.146 : entraîner une voix (100 pas sur les exemples de Seed-VC), une seule fois (Linux)
           ESSAI_VOIX: '0'
+          # 1.4.213 : 400 Mo du volume relus en direct (stockage seulement, pas de carte graphique)
+          ESSAI_RETOUR: '1'
           ESSAI_VOIX_EXTRAITS: seedvc/examples/reference
           ESSAI_VOIX_PAS: '100'
           # 1.4.207 : changer la tenue (WearAct), 3 s de la vidéo d'exemple de ses auteurs, une seule fois (Linux)

@@ -206,6 +206,17 @@ def niveau(a):
     return float(np.sqrt(np.mean(parle ** 2))) if parle.size > TAUX // 10 else float(np.sqrt(np.mean(a ** 2)) + 1e-9)
 
 
+def muet(chemin):
+    """Ce fichier ne fait-il entendre presque rien ? (faux si on ne peut pas le lire)"""
+    import numpy as np
+    from . import moteur
+    try:
+        a = np.frombuffer(moteur.sortie(["-i", chemin, "-ac", "1", "-ar", "16000", "-f", "f32le", "pipe:1"], delai=300), dtype=np.float32)
+    except Exception:      # noqa: BLE001
+        return False
+    return a.size < 4800 or float(np.percentile(np.abs(a), 99)) < 0.01
+
+
 def ecrire(chemin, son, taux=TAUX):
     """WAV 16 bits mono, avec la mention qu'il est fait par IA (bloc LIST/INFO : ICMT et ISFT)."""
     import numpy as np
@@ -314,11 +325,26 @@ def decoder(s, jetons, emp):
     return np.squeeze(son, axis=0)
 
 
-def _morceau(s, m, langue, emp, expressivite, prog, arret):
+def _trop_court(jetons, texte):
+    """1.4.213 (Philippe, 26/12 : « il ne dit que Bonjour ») : le modèle s'est arrêté bien avant la fin de la phrase (25 jetons par
+    seconde ; personne ne dit plus de 40 caractères par seconde)."""
+    return len(texte) > 25 and jetons.shape[1] < 0.6 * len(texte)
+
+
+def _coupes(m):
+    """Un morceau en bouts plus courts : phrases, sinon virgules."""
+    for motif in (r"(?<=[.!?])\s+", r"(?<=[,;:])\s+"):
+        b = [normaliser(x) for x in re.split(motif, m) if x.strip(" .,")]
+        if len(b) > 1:
+            return b
+    return []
+
+
+def _morceau(s, m, langue, emp, expressivite, prog, arret, couper=True):
     """Un morceau dit ; 0.9.73 : si le modèle se perd (jusqu'au maximum de jetons) ou si un calcul échoue sur un mot (ex.
     « vidéo »), le morceau est refait une fois sans accents et un peu moins expressif, au lieu d'arrêter toute la voix."""
     essais = [(m, expressivite), (sans_accents(m), max(0.25, expressivite - 0.2))]
-    derniere = None
+    derniere, court = None, None
     for k, (texte, ex) in enumerate(essais):
         if k and texte == m and ex == expressivite:
             continue
@@ -329,12 +355,26 @@ def _morceau(s, m, langue, emp, expressivite, prog, arret):
             if j.shape[1] == 0 or (not infos.get("fini") and k == 0):
                 derniere = ErreurVoix(_("Le modèle s'est perdu sur « {t} ».", t=m[:60]))
                 continue
+            if _trop_court(j, texte):
+                court = j if k == 0 else court
+                if k == 0 and couper and _coupes(m):          # phrase par phrase : chaque bout est dit en entier
+                    import numpy as np
+                    sons = [_morceau(s, b, langue, emp, expressivite, prog, arret, len(b) > 60) for b in _coupes(m)]
+                    blanc = np.zeros(int(0.18 * TAUX), dtype=np.float32)
+                    return np.concatenate([x for b in sons for x in (b, blanc)][:-1])
+                if k == 0:
+                    derniere = ErreurVoix(_("Le modèle s'est arrêté avant la fin de « {t} ».", t=m[:60]))
+                    continue
+                if court is not None and court.shape[1] > j.shape[1]:
+                    j = court
             prog(0.6)
             return decoder(s, j, emp)
         except InterruptedError:
             raise
         except Exception as e:      # noqa: BLE001 : on réessaie autrement, puis on dit quelle phrase coince
             derniere = e
+    if court is not None:                                     # le second essai n'a rien donné : le premier vaut mieux que rien
+        return decoder(s, court, emp)
     if isinstance(derniere, ErreurVoix):
         raise derniere
     raise ErreurVoix(_("Le modèle n'arrive pas à dire « {t} » ({e}) : reformulez ce passage ou écrivez le mot autrement.",

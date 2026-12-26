@@ -177,6 +177,11 @@ class DialogueMesVoix(QDialog):
         self.b_ecouter.setEnabled(mienne or cat)
         self.boite_reglages.setVisible(mienne)
         self.b_modele.setVisible(mienne)
+        reelle = mienne and bool(VF.son_reel(e))
+        for k, c in self.curseurs.items():                  # 1.4.213 : une vraie voix garde son étendue, son souffle et son vibrato
+            ok = not reelle or k in VF.REGLABLES_REELLE
+            c.setEnabled(ok)
+            c.setToolTip("" if ok else _("Une vraie voix garde le sien : ce réglage ne sert qu'aux voix inventées."))
         self.b_variante.setEnabled(mienne)
         self.b_ajout.setEnabled(mienne)
         self.b_retirer.setEnabled(mienne)
@@ -186,7 +191,7 @@ class DialogueMesVoix(QDialog):
             self.titre.setText(VF.nom_affiche(e) + (" › " + va["nom"] if va else ""))
             vd = (va or {}).get("voix_decrite") or (e.get("donnees") or {}).get("voix_decrite") or {}
             vd = VF.avec_genre(vd, VF.genre_de(e, va), reg)
-            self.desc.setText(vd.get("fr") or VF.decrire(reg, VF.genre_de(e, va))[1])
+            self.desc.setText((_("Vraie voix, réglée sur ce poste :") + " " if reelle else "") + (vd.get("fr") or VF.decrire(reg, VF.genre_de(e, va))[1]))
         elif cat:
             self.titre.setText(e["nom"] + " " + _("(à la manière de)") + (" › " + va["nom"] if va else ""))
             self.desc.setText(_("Décrite au moteur, jamais copiée : {d}", d=(va or {}).get("en") or e["en"]))
@@ -220,6 +225,9 @@ class DialogueMesVoix(QDialog):
         quoi, e, va = self._courant()
         if quoi == "mienne":
             c = VF.choix(e, va)
+            if VF.son_reel(e):
+                c["reglages"] = self.reglages()
+                c["reelle"] = True
             if self._modifie:                         # pour ce morceau seulement : le modèle ne change pas
                 reg = self.reglages()
                 en, fr = VF.decrire(reg, VF.genre_de(e, va))
@@ -242,6 +250,8 @@ class DialogueMesVoix(QDialog):
         quoi, e, va = self._courant()
         if quoi not in ("mienne", "catalogue"):
             return
+        if quoi == "mienne" and VF.son_reel(e):                # 1.4.213 : la vraie voix elle-même, réglée ; plus une chanteuse inventée
+            return self._ecouter_reelle(e)
         if quoi == "mienne" and not self._modifie:
             ch = VF.extrait_de(e, va)
         elif quoi == "catalogue":
@@ -304,6 +314,25 @@ class DialogueMesVoix(QDialog):
         t.progression.connect(lambda f, x: self.info.setText(f"{int(f * 100)} % — {x}"), Qt.QueuedConnection)
         self._taches.append(t)
         t.start()
+
+    def _ecouter_reelle(self, e):
+        params, reg = self.params, self.reglages()
+
+        def fin(r, err):
+            try:
+                if err or not r:
+                    self.info.setText(_("✕ Pré-écoute non faite : {e}", e=texte_erreur(err)[:300] if err else "?"))
+                    return
+                self._jouer(r)
+                self.info.setText(_("▶ La vraie voix de « {n} », avec ces réglages (sur ce poste, gratuit).", n=e["nom"]))
+            except RuntimeError:
+                pass
+        self.info.setText(_("La voix est réglée sur ce poste…"))
+        t = Tache(lambda _t: VF.timbre_regle(params, e, None, reg), _("Pré-écoute d'une voix"))
+        t.fini.connect(fin, Qt.QueuedConnection)
+        self._taches.append(t)
+        t.start()
+        return t
 
     def _ou_calculer(self, timbre=False):
         if getattr(self, "_test_ou", None):

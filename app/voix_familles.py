@@ -470,6 +470,67 @@ def garder_parole(params, nom, chemin, accord, variante=""):
                     {"variantes": vs, "reel": True, "accord": True}, e["id"])
 
 
+# ------------------------------------------------------------------ 1.4.213 : les variantes d'une vraie voix
+# Philippe, 26/12 : « je pensais que variation créait une voix basée sur celle du modèle en faisant varier le timbre » ; il obtenait une
+# chanteuse inventée. Une variante d'une vraie voix est maintenant cette voix elle-même, réglée par filtres, sur ce poste.
+REGLABLES_REELLE = ("hauteur", "chaleur", "brillance", "debit")
+
+
+def son_reel(e):
+    """L'enregistrement de la vraie personne qui sert de base (avec son accord), sinon ""."""
+    f, d = e.get("fichiers") or {}, e.get("donnees") or {}
+    if not (d.get("accord") or e.get("accord")):
+        return ""
+    from . import voix_entrainement as VE
+    ch = f.get("voix_seule") or next((v for k, v in sorted(f.items()) if k == "parole" or k.startswith("parole_")), "")
+    if not ch:
+        ch = next((c for _r, c, _i in VE.vrais_sons(e)), "")
+    return ch if ch and os.path.exists(ch) else ""
+
+
+def filtre_reel(base, reglages):
+    """Les filtres FFmpeg qui mènent des réglages du modèle à ceux de la variante ("" : rien ne change)."""
+    from . import export as X
+    d = {k: dict(NEUTRES, **(reglages or {}))[k] - dict(NEUTRES, **(base or {}))[k] for k in REGLABLES_REELLE}
+    out = [X.filtre_transfo(d["hauteur"] * 0.14, 1.0 + d["hauteur"] * 0.002)]      # 22 points de curseur : 3 demi-tons
+    if d["chaleur"]:
+        out.append(f"bass=g={d['chaleur'] * 0.2:.1f}:f=250")
+    if d["brillance"]:
+        out.append(f"treble=g={d['brillance'] * 0.25:.1f}:f=4000")
+    if d["debit"]:
+        out.append(f"atempo={max(0.6, min(1.5, 1 + d['debit'] * 0.006)):.3f}")
+    return ",".join(x for x in out if x)
+
+
+def timbre_regle(params, e, variante=None, reglages=None):
+    """La vraie voix de la fiche, réglée comme la variante (ou les curseurs) : chemin WAV, 25 s où l'on entend bien la voix, sans blanc au
+    début ; "" s'il n'y a pas d'enregistrement. Calculé une fois, sur ce poste."""
+    import hashlib
+    from . import moteur, musique_ia as MI, voix_entrainement as VE
+    src = son_reel(e)
+    if not src:
+        return ""
+    f = e.get("fichiers") or {}
+    if src != f.get("voix_seule") and src not in [v for k, v in f.items() if k.startswith("parole")]:
+        garde = VE.voix_seule_gardee(e, src)                     # un morceau : sa voix isolée si elle est faite, sinon elle l'est ici
+        src = garde if garde and os.path.exists(garde) else VE.isoler_son(e, params, src)
+    filtre = filtre_reel(reglages_de(e), reglages or (variante or {}).get("reglages") or reglages_de(e))
+    i = os.stat(src)
+    cle = hashlib.sha1(f"{src}|{i.st_size}|{int(i.st_mtime)}|{filtre}".encode()).hexdigest()[:10]
+    sortie = os.path.join(dossier_extraits(), f"variante_{e['id']}_{cle}.wav")
+    if not os.path.exists(sortie):
+        court, tmp = sortie[:-4] + ".court.wav", sortie[:-4] + ".tmp.wav"
+        try:
+            base = court if VE.echantillon(src, court) else src
+            moteur.lancer(["-y", "-v", "error", "-i", base, "-t", "30"] + (["-af", filtre] if filtre else []) + ["-ar", "44100", "-ac", "2", tmp])
+            os.replace(tmp, sortie)
+        finally:
+            if os.path.exists(court):
+                os.remove(court)
+        MI.declarer(sortie, voix_accord=True, voix_de=e.get("nom", ""))
+    return sortie
+
+
 def extrait_de(e, variante=None):
     """L'extrait de pré-écoute déjà gardé (rien n'est recalculé), ou ''."""
     f = e.get("fichiers") or {}

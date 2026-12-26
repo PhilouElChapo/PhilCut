@@ -4,7 +4,15 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.212 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.213 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.213 (le chant et les vraies voix)
+- Musique reorchestree : les paroles sont de nouveau chantees. PhilCut ecoute ce qu'il a cree ; si le chant manque, il refait un essai guide par la melodie chantee, et le dit si cela ne suffit pas.
+- Une vraie voix choisie dans « Mes voix... » refait le chant avec ses enregistrements ; avant, seule sa description servait.
+- Variantes d'une vraie voix (chaude, grave, douce...) : c'est son enregistrement, regle sur ce poste, et non plus une voix inventee.
+- Apprendre une voix chez Modal : avancement reel, temps restant, et retour du modele qui reprend seul s'il se coupe. Il n'est efface chez Modal qu'une fois arrive entier.
+- Fiche d'une voix : phrase visible en entier et dite jusqu'au bout, videos (mp4) acceptees et affichees, « Lui faire chanter un morceau... » demande d'abord le morceau.
+- « Chanter avec ma voix » : trois etapes, les curseurs sont ranges dans « Reglages fins », et les variantes se choisissent aussi depuis la bibliotheque.
 
 ### 1.4.212 (bisou, calin, lingerie dans WearAct)
 - Changer la tenue : la lingerie vue sur vos photos part aussi chez WearAct. Avant l'envoi, vous vous engagez, et votre IA verifie sur une image du plan que la personne est adulte (moins d'un centime). Les tissus transparents passent par Muse.

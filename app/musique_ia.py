@@ -886,13 +886,22 @@ def creer(fiche, sortie, params=None, progression=None, arret=lambda: False, tra
         from . import musique_cloud as MC
         return MC.musique(c["caption"], sortie, float(f["duree"]), params, bool(f["instrumental"]), f.get("paroles") or "",
                           f.get("langue") or "fr", c["bpm"], c["keyscale"], progression, arret), c
-    r = C.musique(c["caption"], sortie, float(f["duree"]), params, bool(f["instrumental"]), f.get("paroles") or "", langue=f.get("langue") or "fr",
-                  bpm=c["bpm"], progression=progression, arret=arret, voix="", options=options)
-    c["genre_voulu"], c["genre_entendu"] = genre_voulu(f, params), ""
-    if c["genre_voulu"]:
+    def fabriquer():
+        return C.musique(c["caption"], sortie, float(f["duree"]), params, bool(f["instrumental"]), f.get("paroles") or "",
+                         langue=f.get("langue") or "fr", bpm=c["bpm"], progression=progression, arret=arret, voix="", options=options)
+    r = fabriquer()
+    c["genre_voulu"], c["genre_entendu"], c["sans_chant"] = genre_voulu(f, params), "", False
+    if not f["instrumental"] and (f.get("paroles") or "").strip():
+        # 1.4.213 (Philippe, 26/12 22h15 : « musique ok mais pas de voix, les versets ne sont plus lus ») : PhilCut écoute ce qu'il a fait
         if progression:
-            progression(0.99, _("PhilCut écoute si la voix est la bonne…"))
-        c["genre_entendu"] = genre_entendu(r, params, arret)
+            progression(0.98, _("PhilCut écoute si les paroles sont chantées…"))
+        c["genre_entendu"], c["sans_chant"] = ecouter_chant(r, params, arret)
+        if c["sans_chant"] and options.get("source") not in (None, src.get("chemin")) and src.get("chant") != "retirer":
+            options.update(source=src["chemin"], timbre_source=False)      # le chant d'origine sert de guide : les paroles reviennent
+            if progression:
+                progression(0.3, _("Les paroles manquaient : nouvel essai, guidé par la mélodie chantée…"))
+            r = fabriquer()
+            c["genre_entendu"], c["sans_chant"] = ecouter_chant(r, params, arret)
     return r, c
 
 
@@ -908,23 +917,31 @@ def genre_voulu(f, params=None):
     return VF.genre_du_texte(VF.completer(params, f["voix_decrite"], f.get("voix_choisie")).get("en"))
 
 
-def genre_entendu(chemin, params=None, arret=lambda: False):
-    """1.4.200 : le chant du morceau créé, isolé sur ce poste, semble d'un homme ou d'une femme (sa hauteur) ; "" si ce n'est pas net."""
+def ecouter_chant(chemin, params=None, arret=lambda: False):
+    """(« homme », « femme » ou "" si ce n'est pas net, True si on n'entend aucun chant), d'après la voix du morceau créé, isolée sur ce poste."""
     import shutil
     import tempfile
     from . import labo_local as LL, separation as S
     if S.manquant(params):
-        return ""
+        return "", False
     d = tempfile.mkdtemp(prefix="philcut-ecoute-")
     try:
-        f0 = LL.hauteur_mediane(S.separer(chemin, d, 0.0, 60.0, params, None, arret)["voix"], 60)
-        return "homme" if 0 < f0 < 175 else "femme" if f0 > 215 else ""
+        p = S.separer(chemin, d, 0.0, 90.0, params, None, arret)
+        if LL.sans_chant(p["voix"], p.get("musique", "")):
+            return "", True
+        f0 = LL.hauteur_mediane(p["voix"], 60)
+        return "homme" if 0 < f0 < 175 else "femme" if f0 > 215 else "", False
     except InterruptedError:
         raise
     except Exception:      # noqa: BLE001 : ce contrôle n'empêche jamais d'avoir son morceau
-        return ""
+        return "", False
     finally:
         shutil.rmtree(d, ignore_errors=True)
+
+
+def genre_entendu(chemin, params=None, arret=lambda: False):
+    """1.4.200 : le chant du morceau créé semble d'un homme ou d'une femme (sa hauteur) ; "" si ce n'est pas net."""
+    return ecouter_chant(chemin, params, arret)[0]
 
 
 def recette(fiche, c):

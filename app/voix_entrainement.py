@@ -13,6 +13,7 @@ démêler : trouver la voix ou trouver le chant ».
 5. Ensuite, sur ce poste et gratuitement : « Puis rechantée avec », voix off, doublage, sous-titres lus utilisent ce modèle.
 """
 import os
+import re
 import shutil
 import tempfile
 
@@ -20,7 +21,8 @@ import numpy as np
 
 from .langue import _
 
-AUDIO = (".wav", ".mp3", ".flac", ".ogg", ".m4a", ".opus", ".aac")
+AUDIO = (".wav", ".mp3", ".flac", ".ogg", ".m4a", ".opus", ".aac",
+         ".mp4", ".mkv", ".webm", ".mov")          # 1.4.213 : une vidéo choisie était rangée dans la fiche sans jamais apparaître
 TAUX = 44100
 MINI_S, MAXI_S, COUPE_S = 1.5, 20.0, 12.0
 FICHIER_MODELE = "modele_entraine"
@@ -157,6 +159,9 @@ def modele_de_reference(params, chemin):
     except Exception:      # noqa: BLE001
         return ""
     vise = os.path.abspath(chemin)
+    m = re.match(r"variante_(.+)_[0-9a-f]{10}\.wav$", os.path.basename(chemin))     # 1.4.213 : une variante réglée garde le modèle appris de sa voix
+    if m:
+        return next((modele(e) for e in entrees if str(e["id"]) == m.group(1)), "")
     for e in entrees:
         if any(os.path.abspath(c) == vise for c in (e.get("fichiers") or {}).values() if c):
             return modele(e)
