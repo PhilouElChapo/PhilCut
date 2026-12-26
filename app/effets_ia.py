@@ -61,6 +61,18 @@ EFFETS = [
      "prompt": "Make it a snowy winter day: snow falling, snow covering the ground and objects", "force": 1.0},
     {"id": "g_libre", "famille": "video", "moteur": "grok_video", "nom": _("Grok : mon effet, en une phrase (partie en jaune)"),
      "prompt": "", "force": 1.0},
+    # 1.4.207 (Philippe, 26/12 : « WearAct dans les modèles tout faits ; melt, pareil, ce sera rigolo ») : la tenue d'une personne
+    # (fenêtre à part), l'objet de l'image qui fond (Grok), et la fonte d'un plan dans l'autre (sur ce poste)
+    {"id": "v_tenue", "famille": "video", "moteur": "tenue", "nom": _("Changer la tenue d'une personne…"), "prompt": "", "force": 1.0},
+    {"id": "g_fond_glace", "famille": "video", "moteur": "grok_image", "nom": _("Grok : fondre comme une glace (à partir de l'image)"),
+     "prompt": "The main object is made of ice cream and slowly melts under warm light: glossy drips run down its sides, it sags, softens "
+               "and collapses into a smooth creamy puddle in the same colours. Locked camera, same background", "force": 5.0},
+    {"id": "g_fond_chocolat", "famille": "video", "moteur": "grok_image", "nom": _("Grok : fondre comme du chocolat (à partir de l'image)"),
+     "prompt": "The main object turns into glossy milk chocolate, then slowly melts: thick shiny chocolate flows down, the shape sags and "
+               "collapses into a smooth chocolate puddle. Locked camera, same background", "force": 5.0},
+    {"id": "g_fond_cire", "famille": "video", "moteur": "grok_image", "nom": _("Grok : fondre comme une bougie (à partir de l'image)"),
+     "prompt": "The main object is made of candle wax in its own colours and slowly melts: translucent wax drips run down and set in "
+               "layers, the shape leans and softens into a pool of wax. Locked camera, same background", "force": 5.0},
     {"id": "v_flou_fond", "famille": "video", "moteur": "profondeur", "nom": _("Flou d'arrière-plan (effet portrait)"), "prompt": "", "force": 12},
     {"id": "v_photo3d", "famille": "video", "moteur": "photo3d", "nom": _("Photo 3D à partir de l'image (3 s)"), "prompt": "", "force": 0.06},
     # 1.4.78 : relief 2,5D d'un geste (la profondeur fait bouger le proche plus que le lointain)
@@ -73,6 +85,8 @@ EFFETS = [
     {"id": "v_ralenti", "famille": "video", "moteur": "interpolation", "nom": _("Ralenti fluide ×4"), "prompt": "", "force": 4},
     {"id": "v_transition", "famille": "video", "moteur": "transition3d", "nom": _("Transition 3D entre deux plans (raccord le plus proche)"),
      "prompt": "", "force": 1.2},
+    {"id": "v_transition_fonte", "famille": "video", "moteur": "fonte", "nom": _("Transition fonte : un plan coule et découvre l'autre"),
+     "prompt": "", "force": 1.6},
     {"id": "v_animer", "famille": "video", "moteur": "video", "nom": _("Animer l'image (Wan, expérimental)"),
      "prompt": "slow cinematic camera push in, gentle natural motion", "force": 2.5},
 ]
@@ -120,6 +134,18 @@ def phrases():
             _("Transforme toute la vidéo en nuit cyberpunk avec néons, lueurs rose et cyan"),
         "Make it a snowy winter day: snow falling, snow covering the ground and objects":
             _("Fais-en un jour d'hiver enneigé : neige qui tombe, neige sur le sol et les objets"),
+        "The main object is made of ice cream and slowly melts under warm light: glossy drips run down its sides, it sags, softens "
+        "and collapses into a smooth creamy puddle in the same colours. Locked camera, same background":
+            _("L'objet principal est en crème glacée et fond lentement sous une lumière chaude : des coulures brillantes, il s'affaisse, "
+              "ramollit et finit en flaque crémeuse de la même couleur. Caméra fixe, même décor"),
+        "The main object turns into glossy milk chocolate, then slowly melts: thick shiny chocolate flows down, the shape sags and "
+        "collapses into a smooth chocolate puddle. Locked camera, same background":
+            _("L'objet principal devient du chocolat au lait brillant, puis fond lentement : le chocolat épais coule, la forme "
+              "s'affaisse et finit en flaque lisse. Caméra fixe, même décor"),
+        "The main object is made of candle wax in its own colours and slowly melts: translucent wax drips run down and set in "
+        "layers, the shape leans and softens into a pool of wax. Locked camera, same background":
+            _("L'objet principal est en cire de bougie de sa couleur et fond lentement : des gouttes translucides coulent et figent en "
+              "couches, la forme penche et finit en flaque de cire. Caméra fixe, même décor"),
         "slow cinematic camera push in, gentle natural motion": _("lente avancée de caméra cinématographique, mouvements doux et naturels"),
         "travel sketchbook illustration, loose ink lines, watercolor washes, paper texture, hand drawn":
             _("illustration de carnet de voyage, traits d'encre libres, lavis d'aquarelle, grain du papier, dessiné à la main"),
@@ -226,9 +252,13 @@ def disponible(effet, params=None):
     """(True, "") si l'effet peut tourner sur ce poste, sinon (False, ce qu'il manque)."""
     from . import packs_ia as P
     m = effet["moteur"]
-    if m in ("anime", "photo3d", "profondeur", "transition3d"):
+    if m in ("anime", "photo3d", "profondeur", "transition3d", "fonte"):
         return True, ""                                   # repli OpenCV / estimation sans modèle
-    if m == "grok_video":                                 # 1.4.82 : par le cloud, la clef xAI suffit
+    if m == "tenue":                                      # 1.4.207 : l'un des deux moteurs suffit
+        from . import tenue_video as TV
+        manques = [TV.manque(params or {}, k) for k in TV.MOTEURS]
+        return (True, "") if not all(manques) else (False, _("Il faut un jeton Modal ou une clef fal.ai : Préférences › IA › Connecter une IA."))
+    if m in ("grok_video", "grok_image"):                                 # 1.4.82 : par le cloud, la clef xAI suffit
         from . import generateurs_video as V
         return (True, "") if V.clef(params or {}, "xai") else (False, _("Il faut une clef xAI (Grok) : Préférences › IA › Connecter une IA."))
     genre = {"image": "image", "video": "video", "musique": "musique", "upscale": "upscale", "interpolation": "interpolation"}[m]

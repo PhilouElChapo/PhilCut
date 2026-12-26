@@ -9,7 +9,7 @@ import os
 from .langue import _
 
 MAX_DUREE = 20.0
-CIBLES = (("1080", 1080, _("Full HD (1080p)")), ("1440", 1440, _("2K (1440p)")), ("4k", 2160, _("4K (2160p)")))
+CIBLES = (("720", 720, _("HD (720p)")), ("1080", 1080, _("Full HD (1080p)")), ("1440", 1440, _("2K (1440p)")), ("4k", 2160, _("4K (2160p)")))
 
 
 class ErreurAgrandir(Exception):

@@ -487,7 +487,7 @@ def _guides_integres():
          ]},
         {"id": "effets_ia_style", "etat": "ok",
          "titre": _("Transformer une image ou un passage en dessin animé, aquarelle, 3D… par l'IA"),
-         "mots": "effet ia style dessin anime anime aquarelle crayon pate a modeler 3d cyberpunk neige grok gemini capcut transformer",
+         "mots": "effet ia style dessin anime anime aquarelle crayon pate a modeler 3d cyberpunk neige grok gemini capcut transformer tenue vetement habit fondre fonte glace chocolat",
          "intro": _("L'Atelier IA refait une image ou un passage dans un style. Une image : sur ce poste (gratuit), ou par Gemini ou "
                     "Grok (environ 0,04 $). Un passage vidéo : par Grok, le coût est affiché avant l'envoi. Rien ne part sans "
                     "votre accord."),

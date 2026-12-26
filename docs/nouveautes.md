@@ -7,7 +7,11 @@ Guide de test : docs/guideline-tests.md
 ## Nouveautes de 1.4.207 (comprend tout ce qui est sorti depuis la 0.4.4)
 
 ### 1.4.207 (tenue et fonte, dans les effets tout faits)
-- Changer la tenue d'une personne dans un plan.
+- Fabrique IA > Video > « Effet IA sur le film... », quatre nouveautes :
+- « Changer la tenue d'une personne... » : la partie en jaune, une tenue choisie en images. WearAct chez Modal (480p, usage non commercial, tenues livrees avec PhilCut) ou Muse par fal.ai (720p, toutes les tenues). Prix affiche avant ; puis agrandissement en 720p, 1080p ou plus si le resultat plait.
+- « Grok : fondre comme une glace, du chocolat, une bougie » : l'objet de l'image fond en quelques secondes. Prix affiche avant.
+- « Transition fonte » : un plan coule et decouvre le suivant. Sur ce poste, gratuit.
+- « Agrandir en haute definition » propose aussi 720p pour les plans plus petits.
 
 ### 1.4.206 (instruments : poste sans carte NVIDIA)
 - Separer ou reconnaitre les instruments sur un poste sans carte NVIDIA : PhilCut previent que le calcul dure des heures, et le clip ne le coche plus de lui-meme.

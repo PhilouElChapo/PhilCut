@@ -187,7 +187,7 @@ def prix_agrandir(duree, hauteur):
     """Coût indicatif chez Modal ($) : démarrage, puis temps de carte selon la taille visée et la durée du plan."""
     # essai réel du 11/12 (2 s de vidéo 480×270, H100) : 4K en 208 s de calcul, 1080p en 143 s (premier passage, modèle
     # compris) ; soit environ 100 s de carte par seconde de film en 4K, la moitié en 1080p
-    par_seconde_de_film = {1080: 55.0, 1440: 75.0, 2160: 105.0}.get(int(hauteur), 105.0)
+    par_seconde_de_film = {720: 40.0, 1080: 55.0, 1440: 75.0, 2160: 105.0}.get(int(hauteur), 105.0)
     return round((60 + par_seconde_de_film * max(0.5, duree)) * PRIX_SEEDVR2_SECONDE, 2)
 
 
@@ -356,10 +356,10 @@ PRIX_L40S_SECONDE = 0.000542           # $ par seconde de carte L40S chez Modal 
 
 def _app_wearact():
     import modal
-    image = (modal.Image.debian_slim(python_version="3.11").apt_install("git", "ffmpeg", "libgl1", "libglib2.0-0")
+    image = (modal.Image.debian_slim(python_version="3.12").apt_install("git", "ffmpeg", "libgl1", "libglib2.0-0")
              .pip_install("torch==2.6.0", "torchvision==0.21.0")
              .run_commands(f"git clone {WEARACT_DEPOT} /wearact && cd /wearact && git checkout {WEARACT_VERSION}",
-                           "pip install -r /wearact/requirements.txt")
+                           "pip install -r /wearact/requirements.txt 'transformers<5' 'diffusers<0.36' 'huggingface_hub<1'")
              .env({"HF_HOME": "/cache/hf"}))
     app = modal.App("philcut-wearact")
     vol = modal.Volume.from_name(VOLUME, create_if_missing=True)

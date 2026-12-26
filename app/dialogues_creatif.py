@@ -322,7 +322,7 @@ class DialogueAtelierIA(QDialog):
         ok, manque = self._disponible(e)
         self.etat_modele.setText(("✓ " + _("Prêt sur ce poste.")) if ok else ("⚠ " + manque))
         self.etat_modele.setStyleSheet("color:#7fd18b" if ok else "color:#ffb347")
-        avec_phrase = e["moteur"] in ("image", "video", "musique", "grok_video")
+        avec_phrase = e["moteur"] in ("image", "video", "musique", "grok_video", "grok_image")
         self.prompt.setVisible(avec_phrase)
         self.prompt_en.setVisible(avec_phrase and (e["famille"] in ("musique", "image", "logo") or e["moteur"] == "video"))
         self.lbl_prompt.setVisible(avec_phrase)
@@ -337,13 +337,13 @@ class DialogueAtelierIA(QDialog):
             self.b_styles.setToolTip(self._aide_styles)
             self.prompt.setPlaceholderText(self._exemple_phrase)
         self.boite_musique.setVisible(e["moteur"] == "musique")
-        self.boite_replique.setVisible(e["famille"] == "video")
-        reglable = e["moteur"] in ("image", "profondeur", "photo3d", "upscale", "interpolation", "video", "transition3d")
+        self.boite_replique.setVisible(e["famille"] == "video" and e["moteur"] not in ("tenue", "fonte"))
+        reglable = e["moteur"] in ("image", "profondeur", "photo3d", "upscale", "interpolation", "video", "transition3d", "fonte", "grok_image")
         for w in (self.force, self.lbl_force, self.val_force):
             w.setVisible(reglable)
         f = float(e.get("force", 0.5))
         self.force.blockSignals(True)
-        self.force.setValue(int({"profondeur": f / 30, "photo3d": f / 0.15, "upscale": f / 4, "interpolation": f / 8, "video": f / 5, "transition3d": f / 2}.get(e["moteur"], f) * 100))
+        self.force.setValue(int({"profondeur": f / 30, "photo3d": f / 0.15, "upscale": f / 4, "interpolation": f / 8, "video": f / 5, "transition3d": f / 2, "fonte": f / 3, "grok_image": f / 10}.get(e["moteur"], f) * 100))
         self.force.blockSignals(False)
         self._texte_force()
         self.img_source.setVisible(e["famille"] != "musique" and not e.get("sans_source"))
@@ -357,14 +357,16 @@ class DialogueAtelierIA(QDialog):
         x = self.force.value() / 100
         return {"profondeur": round(x * 30), "photo3d": round(x * 0.15, 3), "upscale": 4 if x > 0.75 else 2,
                 "interpolation": 8 if x > 0.75 else (4 if x > 0.35 else 2), "video": round(1 + x * 4, 1),
-                "transition3d": round(max(0.6, x * 2), 1)}.get(e.get("moteur"), round(x, 2))
+                "transition3d": round(max(0.6, x * 2), 1), "fonte": round(max(0.8, x * 3), 1),
+                "grok_image": max(3, round(x * 10))}.get(e.get("moteur"), round(x, 2))
 
     def _texte_force(self):
         e = self.effet() or {}
         v = self._valeur_force(e)
         self.val_force.setText({"image": _("{p} % de l'image refaite", p=int(v * 100)), "profondeur": _("flou {v}", v=v),
                                 "photo3d": _("mouvement {p} %", p=int(v * 100)), "upscale": f"×{v}", "interpolation": _("ralenti ×{v}", v=v),
-                                "video": _("{v} s", v=v), "transition3d": _("{v} s", v=v)}.get(e.get("moteur"), str(v)))
+                                "video": _("{v} s", v=v), "transition3d": _("{v} s", v=v), "fonte": _("{v} s", v=v),
+                                "grok_image": _("{v} s", v=v)}.get(e.get("moteur"), str(v)))
 
     def _explication(self, e):
         m = e["moteur"]
@@ -374,7 +376,12 @@ class DialogueAtelierIA(QDialog):
             if m == "transition3d":
                 return _("La caméra plonge dans la dernière image du plan qui part et ressort de la première du suivant ; le clip est posé "
                          "au-dessus du raccord le plus proche de la ligne rouge.")
-            if m in ("photo3d", "video"):
+            if m == "fonte":
+                return _("La dernière image du plan qui part ramollit et coule, le plan suivant apparaît derrière. Sur ce poste, gratuit ; "
+                         "le clip est posé au-dessus du raccord le plus proche de la ligne rouge.")
+            if m == "tenue":
+                return _("« Créer » ouvre le choix des tenues en images, avec le prix. Passage : {o}.", o=ou)
+            if m in ("photo3d", "video", "grok_image"):
                 return _("A partir de l'image à la ligne rouge ; le clip créé est posé au-dessus (piste Vidéo 2).")
             return _("Passage traité : {o}. Le résultat est posé au-dessus, sur la piste Vidéo 2 (supprimable, l'original reste).", o=ou)
         if e["famille"] == "musique":
@@ -750,6 +757,19 @@ class DialogueAtelierIA(QDialog):
                 False, _("Il faut une clef xAI (Grok) : Préférences › IA › Connecter une IA."))
         return EI.disponible(e, self.ed.params)
 
+    def _changer_tenue(self):
+        """1.4.207 : la tenue se choisit en images, dans sa fenêtre."""
+        z = self._partie()
+        c = self.ed.projet.clip_a(z[0] + 0.01, "video") if z else None
+        med = self.ed.projet.media(c["media"]) if c else None
+        if not med or med.get("genre") != "video":
+            self.info.setText(_("Choisissez une partie en jaune (ou placez la ligne rouge) sur un plan vidéo."))
+            return None
+        from .dialogues_tenue_video import DialogueTenueVideo
+        self.fen_tenue = DialogueTenueVideo(self.ed, c, max(z[0], c["debut"]), min(z[1], fin_clip(c)))
+        self.fen_tenue.show()
+        return self.fen_tenue
+
     def creer(self):
         e = self.effet()
         if not e:
@@ -763,6 +783,8 @@ class DialogueAtelierIA(QDialog):
         if not ok:
             self.info.setText("⚠ " + manque)
             return
+        if e["moteur"] == "tenue":
+            return self._changer_tenue()
         prompt, force, params = self.prompt.toPlainText().strip(), self._valeur_force(e), self.ed.params
         tr = self._transposition() if prompt else {"texte": "", "ajout": "", "styles": []}
         horo = time.strftime("%Y%m%d_%H%M%S")
@@ -796,20 +818,35 @@ class DialogueAtelierIA(QDialog):
                                             arret=t.arret_demande)
         else:
             sortie = os.path.join(_dossier_sorties(), f"{e['id']}_{horo}.mp4")
-            if m == "transition3d":
+            if m in ("transition3d", "fonte"):
                 r = self._raccord()
                 if not r:
                     self.info.setText(_("Placez la ligne rouge près d'un raccord entre deux plans de la piste Vidéo 1."))
                     return
                 img_a, img_b, coupe = r
-                travail = lambda t: C.transition_3d(img_a, img_b, sortie, force, projet.cadence, params, t.avancer)
+                if m == "fonte":
+                    from . import fonte as FO
+                    travail = lambda t: FO.transition(img_a, img_b, sortie, force, projet.cadence, t.avancer, t.arret_demande)
+                else:
+                    travail = lambda t: C.transition_3d(img_a, img_b, sortie, force, projet.cadence, params, t.avancer)
                 self._pose_tr = coupe - force / 2
-            elif m in ("photo3d", "video"):
+            elif m in ("photo3d", "video", "grok_image"):
                 if not self.source:
                     self.info.setText(_("Placez la ligne rouge sur une image du film."))
                     return
                 src = self.source
-                if m == "photo3d":
+                if m == "grok_image":              # 1.4.207 : l'image devient un clip de quelques secondes
+                    from . import generateurs_video as V
+                    mod = V.modele("grok-15", params)
+                    cote = projet.taille[0] / projet.taille[1]
+                    format_ = "9:16" if cote < 0.8 else "1:1" if cote < 1.2 else "16:9"
+                    if QMessageBox.question(self, _("Grok (payant)"),
+                                            _("L'image et la phrase partent chez xAI, qui en fait un clip de {d} s.\nCoût : environ {p} $ "
+                                              "(facturé sur votre clef).\n\nEnvoyer ?", d=int(force),
+                                              p=f"{V.prix(mod, int(force), images=1):.2f}".replace(".", ","))) != QMessageBox.Yes:
+                        return
+                    travail = lambda t: V.generer(params, "grok-15", ph["en"], sortie, int(force), format_, src, t.avancer, t.arret_demande)
+                elif m == "photo3d":
                     import cv2
                     mvt = e.get("mouvement") or "avance"
                     travail = lambda t: C.photo_3d(cv2.imread(src), sortie, 3.0, projet.cadence, mouvement=mvt, amplitude=force, params=params, progression=t.avancer)
@@ -850,11 +887,11 @@ class DialogueAtelierIA(QDialog):
                 else:
                     travail = lambda t: C.ralentir(chemin, sortie, int(force), debut, duree, ips, params, t.avancer, t.arret_demande)
                 self._pose = z[0]
-        if m == "transition3d":
+        if m in ("transition3d", "fonte"):
             self._pose = self._pose_tr
         else:
-            self._pose = getattr(self, "_pose", None) if e["famille"] == "video" and m not in ("photo3d", "video") else self.ed.timeline.position
-        a_traduire = bool(prompt) and (e["famille"] in ("musique", "image", "logo") or m in ("video", "grok_video"))
+            self._pose = getattr(self, "_pose", None) if e["famille"] == "video" and m not in ("photo3d", "video", "grok_image") else self.ed.timeline.position
+        a_traduire = bool(prompt) and (e["famille"] in ("musique", "image", "logo") or m in ("video", "grok_video", "grok_image"))
         base = travail
 
         en_main = self.prompt_en.texte() if (a_traduire and self.prompt_en.retouche()) else ""

@@ -103,6 +103,7 @@ class Agrandir(unittest.TestCase):
         self.assertEqual([c[1] for c in AH.cibles_utiles(1280, 720)], [1080, 1440, 2160])
         self.assertEqual([c[1] for c in AH.cibles_utiles(1920, 1080)], [1440, 2160])
         self.assertEqual(AH.cibles_utiles(3840, 2160), [])
+        self.assertEqual([c[1] for c in AH.cibles_utiles(832, 480)], [720, 1080, 1440, 2160])
         self.assertGreater(CM.prix_agrandir(10, 2160), CM.prix_agrandir(10, 1080))
         self.assertGreater(CM.prix_agrandir(10, 2160), CM.prix_agrandir(2, 2160))
 
