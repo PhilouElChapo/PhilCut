@@ -14020,5 +14020,6 @@
  "✓ On entend : {l}. Ecoutez, cochez, puis « {p} ».": "✓ Zu hören: {l}. Anhören, markieren, dann „{p}“.",
  "✓ Plan {i} : version {m} gardée ; l'ancienne reste dans les prises.": "✓ Einstellung {i}: {m}-Version behalten; die alte bleibt bei den Aufnahmen.",
  "Presque rien sur cette piste": "Fast nichts auf dieser Spur",
- "Pas de carte NVIDIA sur ce poste : comptez plusieurs heures de calcul pour une chanson. A faire plutôt sur un poste qui en a une.": "Keine NVIDIA-Karte auf diesem Rechner: Für ein Lied dauert die Berechnung mehrere Stunden. Besser auf einem Rechner mit einer solchen Karte."
+ "Pas de carte NVIDIA sur ce poste : comptez plusieurs heures de calcul pour une chanson. A faire plutôt sur un poste qui en a une.": "Keine NVIDIA-Karte auf diesem Rechner: Für ein Lied dauert die Berechnung mehrere Stunden. Besser auf einem Rechner mit einer solchen Karte.",
+ "Modal démarre la carte graphique (la première fois, 15 à 20 minutes : le modèle s'installe)…": "Modal startet die Grafikkarte (beim ersten Mal 15 bis 20 Minuten: Das Modell wird installiert)…"
 }

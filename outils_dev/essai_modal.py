@@ -90,5 +90,26 @@ if vrai and reussi and os.environ.get("ESSAI_VOIX", "0") == "1":   # 1.4.146 : e
     print(f"Voix entraînée chez Modal : {len(extraits)} extraits, {secondes:.0f} s de carte, {time.time() - t0:.0f} s en tout, "
           f"modèle {taille / 1e6:.0f} Mo, zip torch : {zipfile.is_zipfile(sortie) if taille else False}")
     reussi = reussi and taille > 50e6 and zipfile.is_zipfile(sortie)
+if vrai and reussi and os.environ.get("ESSAI_WEARACT", "0") == "1":   # 1.4.207 : changer la tenue (WearAct) chez Modal
+    import subprocess, time
+    import cv2
+    d = "essai_wearact"
+    os.makedirs(d, exist_ok=True)
+    court = os.path.join(d, "source.mp4")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", os.environ["ESSAI_WEARACT_VIDEO"], "-t", "3", "-an", court], check=True)
+    import modal
+    for tenue, consigne in (("t_smoking", "Replace the person's whole outfit with the outfit in [image1]: black tuxedo, white shirt, "
+                                          "bow tie, patent shoes. Keep the person's face, hairstyle, movements and the background."),):
+        t0 = time.time()
+        with modal.enable_output():
+            octets, calcul = CM.wearact_video({"clef_modal": vrai}, court, f"catalogue/exemples/{tenue}.jpg", consigne)
+        sortie = os.path.join(d, tenue + ".mp4")
+        with open(sortie, "wb") as f:
+            f.write(octets)
+        lu = cv2.VideoCapture(sortie)
+        w, h, n = (int(lu.get(k)) for k in (cv2.CAP_PROP_FRAME_WIDTH, cv2.CAP_PROP_FRAME_HEIGHT, cv2.CAP_PROP_FRAME_COUNT))
+        lu.release()
+        print(f"::notice title=WearAct chez Modal::{tenue} : {w}x{h}, {n} images, {calcul:.0f} s de carte, {time.time() - t0:.0f} s en tout")
+        reussi = reussi and min(w, h) == 480 and n >= 60
 print("RESULTAT:", "OK" if reussi else "ECHEC")
 sys.exit(0 if reussi else 1)

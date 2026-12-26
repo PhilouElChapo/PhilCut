@@ -14029,5 +14029,6 @@
  "✓ On entend : {l}. Ecoutez, cochez, puis « {p} ».": "✓ Heard: {l}. Listen, tick, then “{p}”.",
  "✓ Plan {i} : version {m} gardée ; l'ancienne reste dans les prises.": "✓ Shot {i}: {m} version kept; the old one stays in the takes.",
  "Presque rien sur cette piste": "Almost nothing on this track",
- "Pas de carte NVIDIA sur ce poste : comptez plusieurs heures de calcul pour une chanson. A faire plutôt sur un poste qui en a une.": "No NVIDIA card on this computer: expect several hours of computing for one song. Better done on a computer that has one."
+ "Pas de carte NVIDIA sur ce poste : comptez plusieurs heures de calcul pour une chanson. A faire plutôt sur un poste qui en a une.": "No NVIDIA card on this computer: expect several hours of computing for one song. Better done on a computer that has one.",
+ "Modal démarre la carte graphique (la première fois, 15 à 20 minutes : le modèle s'installe)…": "Modal is starting the graphics card (15 to 20 minutes the first time: the model is being installed)…"
 }

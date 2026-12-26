@@ -342,3 +342,80 @@ def entrainer_voix(params, extraits, sortie, pas, progression=None):
     os.replace(tmp, sortie)
     prog(1.0, _("Voix entraînée."))
     return sortie, secondes
+
+
+# ------------------------------------------------------------------ 1.4.207 : changer la tenue dans un plan (WearAct) chez Modal
+# Philippe, 26/12 : « WearAct dans les modèles tout faits : on sait qu'on sera en 480, puis après on passe en 720 voire plus par
+# notre outil ». WearAct (Taobao, décembre 2026) : CC BY-NC-ND 4.0, usage non commercial, ni modifié ni livré avec PhilCut ; son
+# programme tourne tel quel chez Modal, version figée. Il ne reçoit que les tenues livrées avec PhilCut (voir tenue_video.py).
+WEARACT_DEPOT = "https://github.com/TaobaoTmall-AlgorithmProducts/wearact.git"
+WEARACT_VERSION = "a66095ecdbc322cd8526295cbc9ad4a220c0ad63"
+CARTE_WEARACT = "L40S"                 # 48 Go : le modèle (5 milliards), le lecteur de consigne et le décodeur ensemble
+PRIX_L40S_SECONDE = 0.000542           # $ par seconde de carte L40S chez Modal (indicatif, 12/2026)
+
+
+def _app_wearact():
+    import modal
+    image = (modal.Image.debian_slim(python_version="3.11").apt_install("git", "ffmpeg", "libgl1", "libglib2.0-0")
+             .pip_install("torch==2.6.0", "torchvision==0.21.0")
+             .run_commands(f"git clone {WEARACT_DEPOT} /wearact && cd /wearact && git checkout {WEARACT_VERSION}",
+                           "pip install -r /wearact/requirements.txt")
+             .env({"HF_HOME": "/cache/hf"}))
+    app = modal.App("philcut-wearact")
+    vol = modal.Volume.from_name(VOLUME, create_if_missing=True)
+
+    @app.function(image=image, gpu=CARTE_WEARACT, timeout=3600, memory=49152, volumes={"/cache": vol}, serialized=True)
+    def habiller(video_octets, tenue_octets, consigne):
+        """Sur la carte graphique : la vidéo avec la tenue de l'image, 480p, sans le son ; renvoie (octets MP4, secondes)."""
+        import os
+        import subprocess
+        import tempfile
+        import time
+        d = tempfile.mkdtemp()
+        v, t, sortie = os.path.join(d, "entree.mp4"), os.path.join(d, "tenue.png"), os.path.join(d, "sortie.mp4")
+        for f, o in ((v, video_octets), (t, tenue_octets)):
+            with open(f, "wb") as h:
+                h.write(o)
+        t0 = time.time()
+
+        def lancer(cmd):
+            r = subprocess.run(cmd, cwd="/wearact", capture_output=True, text=True)
+            print((r.stdout or "")[-3000:], flush=True)
+            if r.returncode != 0:
+                raise RuntimeError("WearAct : " + (r.stderr or r.stdout)[-1500:])
+        poids = "/cache/wearact"
+        verif = ["python", "scripts/download_weights.py", "--output", poids]
+        if subprocess.run(verif + ["--verify-only"], cwd="/wearact", capture_output=True).returncode != 0:
+            lancer(verif)
+            vol.commit()                               # les poids restent pour la fois suivante
+        lancer(["python", "inference/main.py", "--model-path", poids + "/Wan2.2-TI2V-5B", "--checkpoint",
+                poids + "/WearAct-480p/model.safetensors", "--input-video", v, "--reference-image", t, "--prompt", consigne,
+                "--output-video", sortie])
+        with open(sortie, "rb") as f:
+            return f.read(), time.time() - t0
+    return app, habiller
+
+
+def prix_wearact(duree):
+    """Coût indicatif chez Modal ($) : chargement du modèle, puis calcul selon la durée du plan."""
+    return round((150 + 6.0 * max(0.5, duree)) * PRIX_L40S_SECONDE, 2)
+
+
+def wearact_video(params, video, image, consigne, progression=None):
+    """La vidéo avec la tenue de `image`, par WearAct chez Modal : (octets MP4 480p sans son, secondes de calcul)."""
+    prog = progression or (lambda f, t="": None)
+    client = _client(params)
+    app, habiller = _app_wearact()
+    with open(video, "rb") as f:
+        octets = f.read()
+    with open(image, "rb") as f:
+        tenue = f.read()
+    prog(0.05, _("Modal démarre la carte graphique (la première fois, 15 à 20 minutes : le modèle s'installe)…"))
+    try:
+        with app.run(client=client):
+            return habiller.remote(octets, tenue, consigne)
+    except Exception as e:       # noqa: BLE001
+        if "payment method" in str(e).lower():
+            raise ValueError(_("Modal demande d'enregistrer une carte bancaire avant d'utiliser ses cartes graphiques "
+                               "(modal.com › Settings › Usage and Billing). Les 30 $ offerts chaque mois restent gratuits.")) from e
+        raise

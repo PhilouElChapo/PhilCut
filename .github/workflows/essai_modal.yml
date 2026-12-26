@@ -24,6 +24,9 @@ jobs:
           python-version: "3.12"
       - name: Outils
         run: pip install -q modal pyinstaller numpy opencv-python-headless
+      - name: FFmpeg
+        if: matrix.os == 'ubuntu-latest'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: En Python
         env:
           MODAL_JETON: ${{ secrets.MODAL_JETON }}
@@ -31,13 +34,23 @@ jobs:
           ESSAI_SEEDVR2: '0'
           ESSAI_SEEDVR2_HAUTEURS: '1080,2160'
           # 1.4.146 : entraîner une voix (100 pas sur les exemples de Seed-VC), une seule fois (Linux)
-          ESSAI_VOIX: ${{ matrix.os == 'ubuntu-latest' && '1' || '0' }}
+          ESSAI_VOIX: '0'
           ESSAI_VOIX_EXTRAITS: seedvc/examples/reference
           ESSAI_VOIX_PAS: '100'
+          # 1.4.207 : changer la tenue (WearAct), 3 s de la vidéo d'exemple de ses auteurs, une seule fois (Linux)
+          ESSAI_WEARACT: ${{ matrix.os == 'ubuntu-latest' && '1' || '0' }}
+          ESSAI_WEARACT_VIDEO: wearact/assets/examples/dance_01/input.mp4
         run: |
           git clone -q https://github.com/Plachtaa/seed-vc.git seedvc && git -C seedvc checkout -q 51383ef
           ls seedvc/examples/reference | head
+          git clone -q --depth 1 https://github.com/TaobaoTmall-AlgorithmProducts/wearact.git wearact
           python outils_dev/essai_modal.py
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.os == 'ubuntu-latest'
+        with:
+          name: essai-wearact
+          path: essai_wearact/*
+          if-no-files-found: ignore
       - name: Exécutable PyInstaller
         shell: bash
         run: |

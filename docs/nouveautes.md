@@ -4,7 +4,10 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.206 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.207 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.207 (tenue et fonte, dans les effets tout faits)
+- Changer la tenue d'une personne dans un plan.
 
 ### 1.4.206 (instruments : poste sans carte NVIDIA)
 - Separer ou reconnaitre les instruments sur un poste sans carte NVIDIA : PhilCut previent que le calcul dure des heures, et le clip ne le coche plus de lui-meme.
