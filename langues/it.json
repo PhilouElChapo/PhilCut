@@ -14331,7 +14331,6 @@
  "Le modèle s'est arrêté avant la fin de « {t} ».": "Il modello si è fermato prima della fine di «{t}».",
  "Le morceau créé sera ensuite rechanté avec son enregistrement.": "Il brano creato sarà poi ricantato con la sua registrazione.",
  "Le morceau que cette voix doit chanter": "Il brano che questa voce deve cantare",
- "Les paroles manquaient : nouvel essai, guidé par la mélodie chantée…": "Mancava il testo: nuovo tentativo, guidato dalla melodia cantata…",
  "On n'entend aucun chant dans ce morceau : il n'y a pas de voix à remplacer. Choisissez un morceau chanté, ou un autre passage.": "In questo brano non si sente alcun canto: non c'è una voce da sostituire. Scegliete un brano cantato o un altro passaggio.",
  "PhilCut écoute si les paroles sont chantées…": "PhilCut ascolta se il testo è cantato…",
  "Quelle variante de cette voix ?": "Quale variante di questa voce?",
@@ -14345,5 +14344,8 @@
  "▸ Réglages fins": "▸ Regolazioni fini",
  "▾ Réglages fins": "▾ Regolazioni fini",
  "⚠ Le moteur a fait la musique, mais n'a pas chanté les paroles. « Recréer » refait un essai ; avec un morceau de départ, choisissez « Garder la mélodie chantée ».": "⚠ Il motore ha fatto la musica, ma non ha cantato il testo. «Ricreare» fa un altro tentativo; con un brano di partenza, scegliete «Mantenere la melodia cantata».",
- "✓ « {n} » : écoutez-la, puis faites un essai sur 20 s.": "✓ «{n}»: ascoltatela, poi fate una prova di 20 s."
+ "✓ « {n} » : écoutez-la, puis faites un essai sur 20 s.": "✓ «{n}»: ascoltatela, poi fate una prova di 20 s.",
+ "⚠ Sans le chanteur d'origine comme guide, le moteur oublie souvent les paroles : préférez « Automatique ».": "⚠ Senza il cantante originale come guida, il motore dimentica spesso il testo: preferite «Automatico».",
+ "Le chant d'origine guide la mélodie et les paroles ; le moteur chante avec la voix décrite.": "Il canto originale guida la melodia e il testo; il motore canta con la voce descritta.",
+ "Proximité remontée à {p} % pour garder les paroles.": "Vicinanza portata al {p}% per mantenere il testo."
 }

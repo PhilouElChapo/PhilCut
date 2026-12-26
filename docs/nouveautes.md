@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.213 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.214 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.214 (les paroles, avec une voix inventee aussi)
+- Musique reorchestree avec des paroles : le chant d'origine sert toujours de guide, et le moteur chante avec la voix decrite. Essai reel : 14 a 16 mots reconnus sur 23, contre 0 a 6 quand le chanteur etait retire.
+- La proximite ne descend plus sous 55 % quand il y a des paroles : plus bas, le moteur les perd.
 
 ### 1.4.213 (le chant et les vraies voix)
 - Musique reorchestree : les paroles sont de nouveau chantees. PhilCut ecoute ce qu'il a cree ; si le chant manque, il refait un essai guide par la melodie chantee, et le dit si cela ne suffit pas.

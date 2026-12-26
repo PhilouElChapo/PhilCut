@@ -14331,7 +14331,6 @@
  "Le modèle s'est arrêté avant la fin de « {t} ».": "Das Modell hörte vor dem Ende von „{t}“ auf.",
  "Le morceau créé sera ensuite rechanté avec son enregistrement.": "Das erstellte Stück wird danach mit ihrer Aufnahme neu gesungen.",
  "Le morceau que cette voix doit chanter": "Das Stück, das diese Stimme singen soll",
- "Les paroles manquaient : nouvel essai, guidé par la mélodie chantée…": "Der Text fehlte: neuer Versuch, geführt von der gesungenen Melodie…",
  "On n'entend aucun chant dans ce morceau : il n'y a pas de voix à remplacer. Choisissez un morceau chanté, ou un autre passage.": "In diesem Stück ist kein Gesang zu hören: Es gibt keine Stimme zu ersetzen. Wählen Sie ein gesungenes Stück oder eine andere Stelle.",
  "PhilCut écoute si les paroles sont chantées…": "PhilCut hört, ob der Text gesungen wird…",
  "Quelle variante de cette voix ?": "Welche Variante dieser Stimme?",
@@ -14345,5 +14344,8 @@
  "▸ Réglages fins": "▸ Feineinstellungen",
  "▾ Réglages fins": "▾ Feineinstellungen",
  "⚠ Le moteur a fait la musique, mais n'a pas chanté les paroles. « Recréer » refait un essai ; avec un morceau de départ, choisissez « Garder la mélodie chantée ».": "⚠ Der Motor hat die Musik gemacht, aber den Text nicht gesungen. „Neu erstellen“ versucht es erneut; mit einem Ausgangsstück „Gesungene Melodie behalten“ wählen.",
- "✓ « {n} » : écoutez-la, puis faites un essai sur 20 s.": "✓ „{n}“: anhören, dann einen Test über 20 s machen."
+ "✓ « {n} » : écoutez-la, puis faites un essai sur 20 s.": "✓ „{n}“: anhören, dann einen Test über 20 s machen.",
+ "⚠ Sans le chanteur d'origine comme guide, le moteur oublie souvent les paroles : préférez « Automatique ».": "⚠ Ohne den ursprünglichen Sänger als Vorlage vergisst der Motor oft den Text: besser „Automatisch“.",
+ "Le chant d'origine guide la mélodie et les paroles ; le moteur chante avec la voix décrite.": "Der ursprüngliche Gesang führt Melodie und Text; der Motor singt mit der beschriebenen Stimme.",
+ "Proximité remontée à {p} % pour garder les paroles.": "Nähe auf {p} % angehoben, um den Text zu behalten."
 }

@@ -38,7 +38,8 @@ class Musique(unittest.TestCase):
 
     def test_voix_de_femme_le_choeur_d_hommes_part(self):
         r = self._creer(source={"chemin": self.src, "force": 1.0, "fidele": True}, style="origine", **self.FEMME)
-        self.assertTrue(r["options"]["source"].endswith("sans.wav"))                 # le chanteur d'origine est retiré
+        self.assertFalse(r["options"]["source"].endswith("sans.wav"))                # 1.4.214 : il guide les paroles (essai réel du 26/12)
+        self.assertFalse(r["options"]["timbre_source"])                              # mais son timbre n'est pas le modèle
         self.assertNotIn("choir", r["style"])
         self.assertNotRegex(r["style"], r"(?<!fe)male")
         self.assertIn("female soprano", r["style"])

@@ -14340,7 +14340,6 @@
  "Le modèle s'est arrêté avant la fin de « {t} ».": "The model stopped before the end of “{t}”.",
  "Le morceau créé sera ensuite rechanté avec son enregistrement.": "The created song will then be re-sung with its recording.",
  "Le morceau que cette voix doit chanter": "The song this voice should sing",
- "Les paroles manquaient : nouvel essai, guidé par la mélodie chantée…": "The lyrics were missing: trying again, guided by the sung melody…",
  "On n'entend aucun chant dans ce morceau : il n'y a pas de voix à remplacer. Choisissez un morceau chanté, ou un autre passage.": "No singing is heard in this song: there is no voice to replace. Choose a sung piece, or another passage.",
  "PhilCut écoute si les paroles sont chantées…": "PhilCut listens whether the lyrics are sung…",
  "Quelle variante de cette voix ?": "Which variant of this voice?",
@@ -14354,5 +14353,8 @@
  "▸ Réglages fins": "▸ Fine settings",
  "▾ Réglages fins": "▾ Fine settings",
  "⚠ Le moteur a fait la musique, mais n'a pas chanté les paroles. « Recréer » refait un essai ; avec un morceau de départ, choisissez « Garder la mélodie chantée ».": "⚠ The engine made the music but did not sing the lyrics. “Recreate” tries again; with a starting song, choose “Keep the sung melody”.",
- "✓ « {n} » : écoutez-la, puis faites un essai sur 20 s.": "✓ “{n}”: listen to it, then do a 20 s test."
+ "✓ « {n} » : écoutez-la, puis faites un essai sur 20 s.": "✓ “{n}”: listen to it, then do a 20 s test.",
+ "⚠ Sans le chanteur d'origine comme guide, le moteur oublie souvent les paroles : préférez « Automatique ».": "⚠ Without the original singer as a guide, the engine often forgets the lyrics: prefer “Automatic”.",
+ "Le chant d'origine guide la mélodie et les paroles ; le moteur chante avec la voix décrite.": "The original singing guides the melody and the lyrics; the engine sings with the described voice.",
+ "Proximité remontée à {p} % pour garder les paroles.": "Closeness raised to {p}% to keep the lyrics."
 }

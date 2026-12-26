@@ -829,10 +829,16 @@ class DialogueFabriqueMusique(QDialog):
         if MI.chant_retire(f):
             m = S.manquant(self.params)
             t = _("Le chanteur d'origine sera retiré avant la création (sur ce poste, gratuit) ; la mélodie du chant sera nouvelle.")
+            if (f.get("paroles") or "").strip() and not f.get("instrumental"):
+                t = _("⚠ Sans le chanteur d'origine comme guide, le moteur oublie souvent les paroles : préférez « Automatique ».")
             if m:
                 t = _("⚠ Le chanteur d'origine ne peut pas être retiré : {m} Sans cela, sa voix peut s'entendre.", m=m)
         elif f["source"].get("rechante") and not f.get("instrumental"):
             t = _("La mélodie chantée est gardée ; le chant est ensuite refait avec la voix choisie.")
+        elif not f.get("instrumental") and MI.voix_voulue(f) and (f.get("paroles") or "").strip():
+            t = _("Le chant d'origine guide la mélodie et les paroles ; le moteur chante avec la voix décrite.")
+            if f["source"].get("force", 1) < MI.FORCE_CHANT:
+                t += " " + _("Proximité remontée à {p} % pour garder les paroles.", p=int(MI.FORCE_CHANT * 100))
         elif f.get("instrumental") or MI.voix_voulue(f):
             t = _("⚠ La voix d'origine peut s'entendre à la place de celle que vous avez choisie.")
         else:

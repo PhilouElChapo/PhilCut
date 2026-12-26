@@ -14331,7 +14331,6 @@
  "Le modèle s'est arrêté avant la fin de « {t} ».": "El modelo se ha detenido antes del final de «{t}».",
  "Le morceau créé sera ensuite rechanté avec son enregistrement.": "La canción creada se volverá a cantar después con su grabación.",
  "Le morceau que cette voix doit chanter": "La canción que debe cantar esta voz",
- "Les paroles manquaient : nouvel essai, guidé par la mélodie chantée…": "Faltaba la letra: nuevo intento, guiado por la melodía cantada…",
  "On n'entend aucun chant dans ce morceau : il n'y a pas de voix à remplacer. Choisissez un morceau chanté, ou un autre passage.": "No se oye ningún canto en esta canción: no hay voz que sustituir. Elija una canción cantada u otro pasaje.",
  "PhilCut écoute si les paroles sont chantées…": "PhilCut escucha si se canta la letra…",
  "Quelle variante de cette voix ?": "¿Qué variante de esta voz?",
@@ -14345,5 +14344,8 @@
  "▸ Réglages fins": "▸ Ajustes finos",
  "▾ Réglages fins": "▾ Ajustes finos",
  "⚠ Le moteur a fait la musique, mais n'a pas chanté les paroles. « Recréer » refait un essai ; avec un morceau de départ, choisissez « Garder la mélodie chantée ».": "⚠ El motor ha hecho la música, pero no ha cantado la letra. «Recrear» hace otro intento; con una canción de partida, elija «Conservar la melodía cantada».",
- "✓ « {n} » : écoutez-la, puis faites un essai sur 20 s.": "✓ «{n}»: escúchela y haga una prueba de 20 s."
+ "✓ « {n} » : écoutez-la, puis faites un essai sur 20 s.": "✓ «{n}»: escúchela y haga una prueba de 20 s.",
+ "⚠ Sans le chanteur d'origine comme guide, le moteur oublie souvent les paroles : préférez « Automatique ».": "⚠ Sin el cantante original como guía, el motor suele olvidar la letra: prefiera «Automático».",
+ "Le chant d'origine guide la mélodie et les paroles ; le moteur chante avec la voix décrite.": "El canto original guía la melodía y la letra; el motor canta con la voz descrita.",
+ "Proximité remontée à {p} % pour garder les paroles.": "Proximidad subida al {p} % para conservar la letra."
 }

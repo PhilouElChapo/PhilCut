@@ -280,14 +280,19 @@ def voix_voulue(fiche):
 
 def chant_retire(fiche):
     """Le chanteur du morceau d'origine est-il retiré avant la réorchestration ? source["chant"] : "retirer", "garder" ou "" (automatique :
-    retiré si une voix est demandée ou sans chant ; gardé si le chant est refait ensuite avec une voix enregistrée)."""
+    retiré seulement si le morceau voulu est sans paroles). 1.4.214 : essai réel du 26/12 (outils_dev/essai_reorchestration.py, 30 s, mots des
+    paroles reconnus) : chanteur retiré, 0 à 6 mots sur 23 ; gardé, 14 à 16, avec la voix de femme demandée. Le moteur suit un morceau sans
+    voix en laissant la voix de côté."""
     f = fiche or {}
     src = f.get("source") or {}
     if not src.get("chemin"):
         return False
     if src.get("chant") in ("retirer", "garder"):
         return src["chant"] == "retirer"
-    return not src.get("rechante") and (bool(f.get("instrumental")) or voix_voulue(f))
+    return not src.get("rechante") and (bool(f.get("instrumental")) or not (f.get("paroles") or "").strip() and voix_voulue(f))
+
+
+FORCE_CHANT = 0.55                     # en dessous, le moteur perd les paroles (3 mots sur 23 à 0,3 ; 14 à 0,55)
 
 
 # ------------------------------------------------------------------ 1.4.143 : voix d'homme ET de femme dans la consigne
@@ -859,6 +864,8 @@ def creer(fiche, sortie, params=None, progression=None, arret=lambda: False, tra
         if not peut_partir_de(src["chemin"]):
             raise RuntimeError(_("Ce morceau n'est pas déclaré libre de droits ou à vous : PhilCut peut seulement s'inspirer de son style."))
         options.update(source=src["chemin"], force_source=float(src.get("force", 0.5)), fidele=bool(src.get("fidele")))
+        if not f["instrumental"] and (f.get("paroles") or "").strip() and not chant_retire(f):
+            options["force_source"] = max(FORCE_CHANT, options["force_source"])
         if chant_retire(f):
             from . import separation as S
             manque = S.manquant(params)
@@ -886,22 +893,14 @@ def creer(fiche, sortie, params=None, progression=None, arret=lambda: False, tra
         from . import musique_cloud as MC
         return MC.musique(c["caption"], sortie, float(f["duree"]), params, bool(f["instrumental"]), f.get("paroles") or "",
                           f.get("langue") or "fr", c["bpm"], c["keyscale"], progression, arret), c
-    def fabriquer():
-        return C.musique(c["caption"], sortie, float(f["duree"]), params, bool(f["instrumental"]), f.get("paroles") or "",
-                         langue=f.get("langue") or "fr", bpm=c["bpm"], progression=progression, arret=arret, voix="", options=options)
-    r = fabriquer()
+    r = C.musique(c["caption"], sortie, float(f["duree"]), params, bool(f["instrumental"]), f.get("paroles") or "", langue=f.get("langue") or "fr",
+                  bpm=c["bpm"], progression=progression, arret=arret, voix="", options=options)
     c["genre_voulu"], c["genre_entendu"], c["sans_chant"] = genre_voulu(f, params), "", False
     if not f["instrumental"] and (f.get("paroles") or "").strip():
         # 1.4.213 (Philippe, 26/12 22h15 : « musique ok mais pas de voix, les versets ne sont plus lus ») : PhilCut écoute ce qu'il a fait
         if progression:
             progression(0.98, _("PhilCut écoute si les paroles sont chantées…"))
         c["genre_entendu"], c["sans_chant"] = ecouter_chant(r, params, arret)
-        if c["sans_chant"] and options.get("source") not in (None, src.get("chemin")) and src.get("chant") != "retirer":
-            options.update(source=src["chemin"], timbre_source=False)      # le chant d'origine sert de guide : les paroles reviennent
-            if progression:
-                progression(0.3, _("Les paroles manquaient : nouvel essai, guidé par la mélodie chantée…"))
-            r = fabriquer()
-            c["genre_entendu"], c["sans_chant"] = ecouter_chant(r, params, arret)
     return r, c
 
 

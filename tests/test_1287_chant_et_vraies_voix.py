@@ -46,13 +46,13 @@ class Paroles(Base):
             _r, c = MI.creer(f, self.f("s.mp3"), {})
         return vus, c["sans_chant"], src
 
-    def test_paroles_absentes_un_essai_guide(self):
-        vus, muet, src = self._creer([False, True])
-        self.assertEqual((vus, muet), (["sans_chanteur", src], False))
-
-    def test_paroles_la_un_seul_essai(self):
-        vus, muet, _s = self._creer([True])
-        self.assertEqual((vus, muet), (["sans_chanteur"], False))
+    def test_paroles_le_chant_guide(self):
+        """1.4.214 : essai réel du 26/12 : le chanteur retiré, les paroles se perdent."""
+        vus, muet, src = self._creer([True])
+        self.assertEqual((vus, muet), ([src], False))
+        f = dict(MI.fiche_vide(), instrumental=False, paroles="la la", voix_decrite={"en": "female vocals"}, source={"chemin": src})
+        self.assertFalse(MI.chant_retire(f))
+        self.assertTrue(MI.chant_retire(dict(f, instrumental=True)))
 
     def test_retirer_demande_reste_respecte(self):
         vus, muet, _s = self._creer([False], chant="retirer")
