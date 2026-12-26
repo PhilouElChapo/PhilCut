@@ -1,0 +1,704 @@
+{
+ "_commentaire": "Effets tout faits par IA (1.4.208). groupe : ambiance, camera, objet, personne, retouche, style, transition. apercu : dessin animé local (app/apercu_effets.py). objet : reserve aux objets, jamais une personne. Consignes en anglais, par l'affirmative.",
+ "version": 1,
+ "effets": [
+  {
+   "id": "etf_gateau",
+   "famille": "video",
+   "groupe": "objet",
+   "moteur": "grok_image",
+   "apercu": "gateau",
+   "nom": {
+    "fr": "Surprise, c'est un gâteau !",
+    "en": "Surprise, it's cake!",
+    "de": "Überraschung, es ist Kuchen!",
+    "es": "¡Sorpresa, es un pastel!",
+    "it": "Sorpresa, è una torta!"
+   },
+   "prompt": "A large kitchen knife comes down and slowly slices the main object in half; the two halves gently part and reveal that the inside is a real layered sponge cake with cream and soft crumbs, while the outside stays photorealistic. Locked camera, soft studio light, same background",
+   "phrase": {
+    "fr": "Un couteau coupe l'objet principal en deux : dedans, c'est un gâteau à étages avec de la crème.",
+    "en": "A knife cuts the main object in two: inside, it is a layered cream cake.",
+    "de": "Ein Messer schneidet das Hauptobjekt entzwei: Innen ist es eine Schichttorte mit Creme.",
+    "es": "Un cuchillo corta el objeto principal en dos: por dentro es un pastel de capas con crema.",
+    "it": "Un coltello taglia in due l'oggetto principale: dentro è una torta a strati con crema."
+   },
+   "force": 5.0,
+   "objet": true
+  },
+  {
+   "id": "etf_gonfle",
+   "famille": "video",
+   "groupe": "objet",
+   "moteur": "grok_image",
+   "apercu": "gonfle",
+   "nom": {
+    "fr": "Gonfler comme un ballon",
+    "en": "Inflate like a balloon",
+    "de": "Aufblasen wie ein Ballon",
+    "es": "Inflar como un globo",
+    "it": "Gonfiare come un palloncino"
+   },
+   "prompt": "The main object slowly inflates like a glossy balloon: its surface stretches, becomes round, puffy and shiny with soft highlights, keeps its colours and details, then gently lifts off and floats upward. Locked camera, same background",
+   "phrase": {
+    "fr": "L'objet principal gonfle, devient rond et brillant comme un ballon, puis s'envole doucement.",
+    "en": "The main object swells, turns round and shiny like a balloon, then gently floats up.",
+    "de": "Das Hauptobjekt bläht sich auf, wird rund und glänzend wie ein Ballon und schwebt dann sanft davon.",
+    "es": "El objeto principal se infla, se vuelve redondo y brillante como un globo y se eleva suavemente.",
+    "it": "L'oggetto principale si gonfia, diventa tondo e lucido come un palloncino, poi sale dolcemente."
+   },
+   "force": 5.0,
+   "objet": true
+  },
+  {
+   "id": "etf_degonfle",
+   "famille": "video",
+   "groupe": "objet",
+   "moteur": "grok_image",
+   "apercu": "degonfle",
+   "nom": {
+    "fr": "Se dégonfler",
+    "en": "Deflate",
+    "de": "Luft ablassen",
+    "es": "Desinflarse",
+    "it": "Sgonfiarsi"
+   },
+   "prompt": "The main object loses its air like an inflatable toy: it wrinkles, wobbles, folds softly on itself and ends up flat on the surface, keeping its colours. Locked camera, same background",
+   "phrase": {
+    "fr": "L'objet principal perd son air, se plisse et s'affaisse à plat.",
+    "en": "The main object loses its air, wrinkles and sags flat.",
+    "de": "Das Hauptobjekt verliert die Luft, wird faltig und sackt flach zusammen.",
+    "es": "El objeto principal pierde el aire, se arruga y se queda plano.",
+    "it": "L'oggetto principale perde aria, si raggrinzisce e si affloscia."
+   },
+   "force": 5.0,
+   "objet": true
+  },
+  {
+   "id": "etf_presse",
+   "famille": "video",
+   "groupe": "objet",
+   "moteur": "grok_image",
+   "apercu": "presse",
+   "nom": {
+    "fr": "Sous la presse",
+    "en": "Under the press",
+    "de": "Unter der Presse",
+    "es": "Bajo la prensa",
+    "it": "Sotto la pressa"
+   },
+   "prompt": "A heavy steel hydraulic press comes down from above and slowly flattens the main object: it bends, bulges and crumples with realistic, satisfying physics until it is flat. Locked camera, same background",
+   "phrase": {
+    "fr": "Une presse hydraulique descend et aplatit lentement l'objet principal.",
+    "en": "A hydraulic press comes down and slowly flattens the main object.",
+    "de": "Eine Hydraulikpresse senkt sich und drückt das Hauptobjekt langsam platt.",
+    "es": "Una prensa hidráulica baja y aplasta despacio el objeto principal.",
+    "it": "Una pressa idraulica scende e schiaccia lentamente l'oggetto principale."
+   },
+   "force": 5.0,
+   "objet": true
+  },
+  {
+   "id": "etf_pate",
+   "famille": "video",
+   "groupe": "objet",
+   "moteur": "grok_image",
+   "apercu": "pate",
+   "nom": {
+    "fr": "Balle anti-stress",
+    "en": "Squishy stress ball",
+    "de": "Knautschball",
+    "es": "Pelota antiestrés",
+    "it": "Pallina antistress"
+   },
+   "prompt": "Two hands enter the frame and squeeze the main object, which is soft and squishy like slow-rising foam: it compresses, bulges between the fingers, then slowly springs back to its original shape. Locked camera, same background",
+   "phrase": {
+    "fr": "Deux mains pressent l'objet principal, mou comme de la mousse, puis il reprend sa forme.",
+    "en": "Two hands squeeze the main object, soft as foam, then it springs back.",
+    "de": "Zwei Hände drücken das Hauptobjekt, weich wie Schaumstoff, dann nimmt es seine Form wieder an.",
+    "es": "Dos manos aprietan el objeto principal, blando como la espuma, y luego recupera su forma.",
+    "it": "Due mani stringono l'oggetto principale, morbido come gommapiuma, poi riprende la sua forma."
+   },
+   "force": 5.0,
+   "objet": true
+  },
+  {
+   "id": "etf_explose",
+   "famille": "video",
+   "groupe": "objet",
+   "moteur": "grok_image",
+   "apercu": "explose",
+   "nom": {
+    "fr": "Exploser en morceaux",
+    "en": "Burst into pieces",
+    "de": "In Stücke zerspringen",
+    "es": "Estallar en pedazos",
+    "it": "Esplodere in pezzi"
+   },
+   "prompt": "The main object trembles, then bursts apart in slow motion: hundreds of its own coloured fragments, dust and a few sparks fly outward in every direction with realistic physics. Locked camera, same background",
+   "phrase": {
+    "fr": "L'objet principal éclate au ralenti en morceaux qui volent dans tous les sens.",
+    "en": "The main object bursts in slow motion into pieces flying everywhere.",
+    "de": "Das Hauptobjekt zerspringt in Zeitlupe in Stücke, die in alle Richtungen fliegen.",
+    "es": "El objeto principal estalla a cámara lenta en pedazos que vuelan por todas partes.",
+    "it": "L'oggetto principale scoppia al rallentatore in pezzi che volano ovunque."
+   },
+   "force": 5.0,
+   "objet": true
+  },
+  {
+   "id": "etf_poussiere",
+   "famille": "video",
+   "groupe": "objet",
+   "moteur": "grok_image",
+   "apercu": "poussiere",
+   "nom": {
+    "fr": "Partir en poussière",
+    "en": "Turn to dust",
+    "de": "Zu Staub zerfallen",
+    "es": "Convertirse en polvo",
+    "it": "Diventare polvere"
+   },
+   "prompt": "The main object gradually disintegrates from one side to the other into fine particles of its own colours, carried away by a soft wind, until only the empty background remains. Locked camera, cinematic light",
+   "phrase": {
+    "fr": "L'objet principal se défait en fines particules emportées par le vent.",
+    "en": "The main object breaks into fine particles carried off by the wind.",
+    "de": "Das Hauptobjekt zerfällt in feine Partikel, die der Wind davonträgt.",
+    "es": "El objeto principal se deshace en finas partículas que se lleva el viento.",
+    "it": "L'oggetto principale si disfa in fini particelle portate via dal vento."
+   },
+   "force": 5.0,
+   "objet": true
+  },
+  {
+   "id": "etf_fumee",
+   "famille": "video",
+   "groupe": "objet",
+   "moteur": "grok_image",
+   "apercu": "fumee",
+   "nom": {
+    "fr": "S'évaporer en fumée",
+    "en": "Vanish into smoke",
+    "de": "In Rauch aufgehen",
+    "es": "Desvanecerse en humo",
+    "it": "Svanire in fumo"
+   },
+   "prompt": "The main object softly turns into dense smoke of its own colours: the shape swirls, stretches into curls and drifts away until the background is clear. Locked camera, soft backlight",
+   "phrase": {
+    "fr": "L'objet principal se change en fumée colorée qui tournoie et s'envole.",
+    "en": "The main object turns into coloured smoke that swirls away.",
+    "de": "Das Hauptobjekt wird zu farbigem Rauch, der wirbelnd davonzieht.",
+    "es": "El objeto principal se convierte en humo de colores que gira y se va.",
+    "it": "L'oggetto principale diventa fumo colorato che volteggia e si dissolve."
+   },
+   "force": 5.0,
+   "objet": true
+  },
+  {
+   "id": "etf_or",
+   "famille": "video",
+   "groupe": "objet",
+   "moteur": "grok_image",
+   "apercu": "or",
+   "nom": {
+    "fr": "Changer en or",
+    "en": "Turn to gold",
+    "de": "In Gold verwandeln",
+    "es": "Convertir en oro",
+    "it": "Trasformare in oro"
+   },
+   "prompt": "Liquid gold rises over the main subject from bottom to top and turns it into a polished solid gold statue with rich reflections, keeping every shape and detail. Slow cinematic push in, same background",
+   "phrase": {
+    "fr": "L'objet principal se couvre d'or poli, de bas en haut, avec des reflets.",
+    "en": "The main object is covered in polished gold from bottom to top, with reflections.",
+    "de": "Das Hauptobjekt überzieht sich von unten nach oben mit poliertem, spiegelndem Gold.",
+    "es": "El objeto principal se cubre de oro pulido, de abajo arriba, con reflejos.",
+    "it": "L'oggetto principale si copre d'oro lucido, dal basso verso l'alto, con riflessi."
+   },
+   "force": 5.0
+  },
+  {
+   "id": "etf_cristal",
+   "famille": "video",
+   "groupe": "objet",
+   "moteur": "grok_image",
+   "apercu": "cristal",
+   "nom": {
+    "fr": "Changer en cristal",
+    "en": "Turn to crystal",
+    "de": "In Kristall verwandeln",
+    "es": "Convertir en cristal",
+    "it": "Trasformare in cristallo"
+   },
+   "prompt": "The main subject progressively turns into clear faceted crystal: light refracts inside it, small rainbow glints sparkle on the edges, every shape and detail stays recognisable. Slow camera move, same background",
+   "phrase": {
+    "fr": "L'objet principal devient du cristal transparent qui scintille.",
+    "en": "The main object becomes sparkling transparent crystal.",
+    "de": "Das Hauptobjekt wird zu funkelndem, durchsichtigem Kristall.",
+    "es": "El objeto principal se vuelve cristal transparente que centellea.",
+    "it": "L'oggetto principale diventa cristallo trasparente che scintilla."
+   },
+   "force": 5.0
+  },
+  {
+   "id": "etf_briques",
+   "famille": "video",
+   "groupe": "objet",
+   "moteur": "grok_image",
+   "apercu": "briques",
+   "nom": {
+    "fr": "Construit en briques de jouet",
+    "en": "Built from toy bricks",
+    "de": "Aus Spielzeugsteinen gebaut",
+    "es": "Construido con bloques de juguete",
+    "it": "Costruito con mattoncini"
+   },
+   "prompt": "Small colourful plastic toy bricks fly in and assemble themselves, layer by layer from the bottom, into an exact model of the main subject in its own colours. Stop-motion feel, locked camera, same background",
+   "phrase": {
+    "fr": "L'objet principal se construit tout seul avec des petites briques en plastique.",
+    "en": "The main object builds itself out of small plastic bricks.",
+    "de": "Das Hauptobjekt baut sich von selbst aus kleinen Kunststoffsteinen auf.",
+    "es": "El objeto principal se construye solo con pequeños bloques de plástico.",
+    "it": "L'oggetto principale si costruisce da solo con piccoli mattoncini di plastica."
+   },
+   "force": 5.0
+  },
+  {
+   "id": "etf_levite",
+   "famille": "video",
+   "groupe": "personne",
+   "moteur": "grok_image",
+   "apercu": "levite",
+   "nom": {
+    "fr": "Léviter",
+    "en": "Levitate",
+    "de": "Schweben",
+    "es": "Levitar",
+    "it": "Levitare"
+   },
+   "prompt": "The main subject slowly rises off the ground and floats weightlessly, small dust and pebbles lift around it, clothes and hair drift gently, its shadow stays on the ground. Slow cinematic camera, same background",
+   "phrase": {
+    "fr": "Le sujet se soulève doucement du sol et flotte.",
+    "en": "The subject gently rises off the ground and floats.",
+    "de": "Das Motiv hebt sanft vom Boden ab und schwebt.",
+    "es": "El sujeto se eleva suavemente del suelo y flota.",
+    "it": "Il soggetto si solleva dolcemente da terra e fluttua."
+   },
+   "force": 5.0
+  },
+  {
+   "id": "etf_hologramme",
+   "famille": "video",
+   "groupe": "personne",
+   "moteur": "grok_image",
+   "apercu": "hologramme",
+   "nom": {
+    "fr": "Hologramme",
+    "en": "Hologram",
+    "de": "Hologramm",
+    "es": "Holograma",
+    "it": "Ologramma"
+   },
+   "prompt": "The main subject turns into a translucent glowing blue hologram projected from below, with fine scan lines, light flicker and small digital glitches; the surroundings get darker and catch the blue light. Slow camera move",
+   "phrase": {
+    "fr": "Le sujet devient un hologramme bleu lumineux, avec des lignes et de légers parasites.",
+    "en": "The subject becomes a glowing blue hologram with scan lines and slight glitches.",
+    "de": "Das Motiv wird zu einem leuchtend blauen Hologramm mit Linien und leichten Störungen.",
+    "es": "El sujeto se vuelve un holograma azul luminoso, con líneas y leves interferencias.",
+    "it": "Il soggetto diventa un ologramma blu luminoso, con linee e lievi disturbi."
+   },
+   "force": 5.0
+  },
+  {
+   "id": "etf_boite_jouet",
+   "famille": "video",
+   "groupe": "personne",
+   "moteur": "grok_image",
+   "apercu": "boite_jouet",
+   "nom": {
+    "fr": "Figurine dans sa boîte",
+    "en": "Boxed collectible figure",
+    "de": "Sammelfigur in der Box",
+    "es": "Figura en su caja",
+    "it": "Statuina nella sua scatola"
+   },
+   "prompt": "The main subject shrinks and becomes a detailed plastic collectible figure standing inside a colourful toy box with a clear window and small accessories beside it; the box closes and lands on a table. Playful, studio light",
+   "phrase": {
+    "fr": "Le sujet devient une figurine de collection dans sa boîte à fenêtre transparente.",
+    "en": "The subject becomes a collectible figure in its clear window box.",
+    "de": "Das Motiv wird zur Sammelfigur in ihrer Box mit Klarsichtfenster.",
+    "es": "El sujeto se vuelve una figura de colección en su caja con ventana transparente.",
+    "it": "Il soggetto diventa una statuina da collezione nella sua scatola con finestra trasparente."
+   },
+   "force": 5.0
+  },
+  {
+   "id": "etf_flashs",
+   "famille": "video",
+   "groupe": "personne",
+   "moteur": "grok_video",
+   "apercu": "flashs",
+   "nom": {
+    "fr": "Tapis rouge et photographes",
+    "en": "Red carpet and photographers",
+    "de": "Roter Teppich und Fotografen",
+    "es": "Alfombra roja y fotógrafos",
+    "it": "Tappeto rosso e fotografi"
+   },
+   "prompt": "Add a glamorous red carpet mood: many bright photographers' camera flashes popping in the background, soft lens flares, elegant evening light",
+   "phrase": {
+    "fr": "Des flashs de photographes crépitent autour du sujet, comme sur un tapis rouge.",
+    "en": "Photographers' flashes pop around the subject, as on a red carpet.",
+    "de": "Blitzlichter von Fotografen flackern um das Motiv, wie auf dem roten Teppich.",
+    "es": "Los flashes de los fotógrafos destellan alrededor del sujeto, como en una alfombra roja.",
+    "it": "I flash dei fotografi lampeggiano intorno al soggetto, come su un tappeto rosso."
+   },
+   "force": 1.0
+  },
+  {
+   "id": "etf_energie",
+   "famille": "video",
+   "groupe": "personne",
+   "moteur": "grok_video",
+   "apercu": "energie",
+   "nom": {
+    "fr": "Aura d'énergie",
+    "en": "Energy aura",
+    "de": "Energie-Aura",
+    "es": "Aura de energía",
+    "it": "Aura di energia"
+   },
+   "prompt": "Add a glowing electric blue energy aura flowing around the main subject, with small rising sparks and light arcs that follow its movements and light up the surroundings",
+   "phrase": {
+    "fr": "Une aura d'énergie bleue lumineuse entoure le sujet, avec des étincelles qui montent.",
+    "en": "A bright blue energy aura surrounds the subject, with rising sparks.",
+    "de": "Eine leuchtend blaue Energie-Aura umgibt das Motiv, Funken steigen auf.",
+    "es": "Un aura de energía azul luminosa rodea al sujeto, con chispas que suben.",
+    "it": "Un'aura di energia blu luminosa circonda il soggetto, con scintille che salgono."
+   },
+   "force": 1.0
+  },
+  {
+   "id": "etf_ailes",
+   "famille": "video",
+   "groupe": "personne",
+   "moteur": "grok_image",
+   "apercu": "ailes",
+   "nom": {
+    "fr": "Ailes d'ange",
+    "en": "Angel wings",
+    "de": "Engelsflügel",
+    "es": "Alas de ángel",
+    "it": "Ali d'angelo"
+   },
+   "prompt": "Two large white feathered wings slowly unfold from behind the main subject and open wide, a few feathers drift in the air, soft golden backlight. Slow cinematic push in, same background",
+   "phrase": {
+    "fr": "De grandes ailes blanches s'ouvrent dans le dos du sujet, des plumes volent.",
+    "en": "Large white wings open behind the subject, feathers drift.",
+    "de": "Große weiße Flügel öffnen sich hinter dem Motiv, Federn schweben.",
+    "es": "Unas grandes alas blancas se abren detrás del sujeto y vuelan plumas.",
+    "it": "Grandi ali bianche si aprono dietro il soggetto, volano piume."
+   },
+   "force": 5.0
+  },
+  {
+   "id": "etf_dezoom_terre",
+   "famille": "video",
+   "groupe": "camera",
+   "moteur": "grok_image",
+   "apercu": "dezoom_terre",
+   "nom": {
+    "fr": "Dézoom jusqu'à la Terre",
+    "en": "Zoom out to Earth",
+    "de": "Herauszoomen bis zur Erde",
+    "es": "Alejarse hasta la Tierra",
+    "it": "Zoom indietro fino alla Terra"
+   },
+   "prompt": "One continuous very fast aerial pull back: the camera rises straight up from the subject, through the neighbourhood, the city and the clouds, up to the whole Earth seen from space against the stars",
+   "phrase": {
+    "fr": "La caméra recule d'un seul trait : la rue, la ville, le pays, puis la Terre vue de l'espace.",
+    "en": "The camera pulls back in one move: street, city, country, then Earth from space.",
+    "de": "Die Kamera zieht in einem Zug zurück: Straße, Stadt, Land, dann die Erde aus dem All.",
+    "es": "La cámara retrocede de una vez: la calle, la ciudad, el país y la Tierra desde el espacio.",
+    "it": "La camera arretra in un solo movimento: la via, la città, il paese, poi la Terra dallo spazio."
+   },
+   "force": 5.0
+  },
+  {
+   "id": "etf_tour",
+   "famille": "video",
+   "groupe": "camera",
+   "moteur": "grok_image",
+   "apercu": "tour",
+   "nom": {
+    "fr": "Tourner autour du sujet",
+    "en": "Orbit around the subject",
+    "de": "Um das Motiv kreisen",
+    "es": "Girar alrededor del sujeto",
+    "it": "Ruotare attorno al soggetto"
+   },
+   "prompt": "Slow smooth cinematic orbit around the main subject, a quarter turn, real depth and parallax, the subject stays centred and still, same light and same place",
+   "phrase": {
+    "fr": "La caméra tourne lentement autour du sujet.",
+    "en": "The camera slowly circles the subject.",
+    "de": "Die Kamera umkreist langsam das Motiv.",
+    "es": "La cámara gira despacio alrededor del sujeto.",
+    "it": "La camera ruota lentamente attorno al soggetto."
+   },
+   "force": 5.0
+  },
+  {
+   "id": "etf_drone",
+   "famille": "video",
+   "groupe": "camera",
+   "moteur": "grok_image",
+   "apercu": "drone",
+   "nom": {
+    "fr": "S'élever comme un drone",
+    "en": "Rise like a drone",
+    "de": "Aufsteigen wie eine Drohne",
+    "es": "Elevarse como un dron",
+    "it": "Salire come un drone"
+   },
+   "prompt": "Smooth drone shot: the camera rises and flies backward from the main subject, revealing the wide surrounding landscape, natural continuation of the same place and light",
+   "phrase": {
+    "fr": "La caméra s'élève et recule comme un drone et découvre tout le paysage autour.",
+    "en": "The camera rises and pulls back like a drone, revealing the whole landscape.",
+    "de": "Die Kamera steigt auf und zieht zurück wie eine Drohne und zeigt die ganze Umgebung.",
+    "es": "La cámara sube y retrocede como un dron y descubre todo el paisaje.",
+    "it": "La camera sale e arretra come un drone e scopre tutto il paesaggio."
+   },
+   "force": 5.0
+  },
+  {
+   "id": "etf_billets",
+   "famille": "video",
+   "groupe": "ambiance",
+   "moteur": "grok_video",
+   "apercu": "billets",
+   "nom": {
+    "fr": "Pluie de billets",
+    "en": "Money rain",
+    "de": "Geldregen",
+    "es": "Lluvia de billetes",
+    "it": "Pioggia di banconote"
+   },
+   "prompt": "Add a festive rain of generic green paper banknotes fluttering down from above, some near the camera and out of focus, some landing on the ground",
+   "phrase": {
+    "fr": "Des billets tombent du ciel en tournoyant.",
+    "en": "Banknotes flutter down from the sky.",
+    "de": "Geldscheine flattern vom Himmel.",
+    "es": "Caen billetes del cielo dando vueltas.",
+    "it": "Banconote cadono dal cielo volteggiando."
+   },
+   "force": 1.0
+  },
+  {
+   "id": "etf_petales",
+   "famille": "video",
+   "groupe": "ambiance",
+   "moteur": "grok_video",
+   "apercu": "petales",
+   "nom": {
+    "fr": "Pétales de cerisier",
+    "en": "Cherry blossom petals",
+    "de": "Kirschblütenblätter",
+    "es": "Pétalos de cerezo",
+    "it": "Petali di ciliegio"
+   },
+   "prompt": "Add pink cherry blossom petals drifting slowly in the air, soft spring light, some petals close to the camera and out of focus",
+   "phrase": {
+    "fr": "Des pétales roses de cerisier volent dans une lumière douce de printemps.",
+    "en": "Pink cherry blossom petals drift in soft spring light.",
+    "de": "Rosa Kirschblütenblätter schweben in sanftem Frühlingslicht.",
+    "es": "Pétalos rosas de cerezo vuelan con una suave luz de primavera.",
+    "it": "Petali rosa di ciliegio volano in una dolce luce primaverile."
+   },
+   "force": 1.0
+  },
+  {
+   "id": "etf_confettis",
+   "famille": "video",
+   "groupe": "ambiance",
+   "moteur": "grok_video",
+   "apercu": "confettis",
+   "nom": {
+    "fr": "Confettis de fête",
+    "en": "Party confetti",
+    "de": "Partykonfetti",
+    "es": "Confeti de fiesta",
+    "it": "Coriandoli di festa"
+   },
+   "prompt": "Add a joyful burst of colourful paper confetti falling over the whole scene, glittering in the light, some pieces close to the camera",
+   "phrase": {
+    "fr": "Une pluie de confettis de toutes les couleurs tombe sur la scène.",
+    "en": "A shower of colourful confetti falls over the scene.",
+    "de": "Ein bunter Konfettiregen fällt über die Szene.",
+    "es": "Una lluvia de confeti de colores cae sobre la escena.",
+    "it": "Una pioggia di coriandoli colorati cade sulla scena."
+   },
+   "force": 1.0
+  },
+  {
+   "id": "etf_automne",
+   "famille": "video",
+   "groupe": "ambiance",
+   "moteur": "grok_video",
+   "apercu": "automne",
+   "nom": {
+    "fr": "Passer en automne",
+    "en": "Turn to autumn",
+    "de": "Herbst werden lassen",
+    "es": "Pasar a otoño",
+    "it": "Passare all'autunno"
+   },
+   "prompt": "Make it a warm autumn day: trees and plants in orange, red and gold, fallen leaves on the ground, a few leaves drifting down, low golden light",
+   "phrase": {
+    "fr": "La scène passe en automne : feuilles rousses, lumière dorée, feuilles qui tombent.",
+    "en": "The scene turns to autumn: russet foliage, golden light, falling leaves.",
+    "de": "Die Szene wird herbstlich: rotbraunes Laub, goldenes Licht, fallende Blätter.",
+    "es": "La escena pasa a otoño: hojas rojizas, luz dorada, hojas que caen.",
+    "it": "La scena passa all'autunno: foglie rossicce, luce dorata, foglie che cadono."
+   },
+   "force": 1.0
+  },
+  {
+   "id": "etf_orage",
+   "famille": "video",
+   "groupe": "ambiance",
+   "moteur": "grok_video",
+   "apercu": "orage",
+   "nom": {
+    "fr": "Orage et éclairs",
+    "en": "Thunderstorm",
+    "de": "Gewitter mit Blitzen",
+    "es": "Tormenta y relámpagos",
+    "it": "Temporale e fulmini"
+   },
+   "prompt": "Make it a dramatic thunderstorm: dark heavy clouds, strong rain, wet reflective ground, lightning flashes that light up the whole scene",
+   "phrase": {
+    "fr": "Le ciel devient sombre, il pleut fort, des éclairs illuminent la scène.",
+    "en": "The sky darkens, heavy rain falls, lightning lights up the scene.",
+    "de": "Der Himmel verdunkelt sich, starker Regen fällt, Blitze erhellen die Szene.",
+    "es": "El cielo se oscurece, llueve con fuerza y los relámpagos iluminan la escena.",
+    "it": "Il cielo si oscura, piove forte, i fulmini illuminano la scena."
+   },
+   "force": 1.0
+  },
+  {
+   "id": "etf_eau",
+   "famille": "video",
+   "groupe": "ambiance",
+   "moteur": "grok_video",
+   "apercu": "eau",
+   "nom": {
+    "fr": "Sous l'eau",
+    "en": "Underwater",
+    "de": "Unter Wasser",
+    "es": "Bajo el agua",
+    "it": "Sott'acqua"
+   },
+   "prompt": "Turn the scene into a clear blue underwater world: sun rays from the surface, moving light patterns, small rising bubbles, a few little fish passing by, slow floating motion",
+   "phrase": {
+    "fr": "Toute la scène se passe sous l'eau : rayons de lumière, bulles, petits poissons.",
+    "en": "The whole scene is underwater: light rays, bubbles, small fish.",
+    "de": "Die ganze Szene spielt unter Wasser: Lichtstrahlen, Blasen, kleine Fische.",
+    "es": "Toda la escena ocurre bajo el agua: rayos de luz, burbujas, pececitos.",
+    "it": "Tutta la scena è sott'acqua: raggi di luce, bolle, pesciolini."
+   },
+   "force": 1.0
+  },
+  {
+   "id": "etf_flammes",
+   "famille": "video",
+   "groupe": "ambiance",
+   "moteur": "grok_video",
+   "apercu": "flammes",
+   "nom": {
+    "fr": "Décor en flammes",
+    "en": "Fiery backdrop",
+    "de": "Hintergrund in Flammen",
+    "es": "Decorado en llamas",
+    "it": "Sfondo in fiamme"
+   },
+   "prompt": "Add tall cinematic stylised flames and floating embers in the far background only, warm orange light on the scene, the main subject stays safe and clean in the foreground",
+   "phrase": {
+    "fr": "De grandes flammes de cinéma montent à l'arrière-plan, loin derrière le sujet.",
+    "en": "Large movie-style flames rise in the background, far behind the subject.",
+    "de": "Große Filmflammen steigen im Hintergrund auf, weit hinter dem Motiv.",
+    "es": "Grandes llamas de cine suben al fondo, lejos detrás del sujeto.",
+    "it": "Grandi fiamme da film salgono sullo sfondo, lontano dietro il soggetto."
+   },
+   "force": 1.0
+  },
+  {
+   "id": "etf_aurore",
+   "famille": "video",
+   "groupe": "ambiance",
+   "moteur": "grok_video",
+   "apercu": "aurore",
+   "nom": {
+    "fr": "Nuit d'aurore boréale",
+    "en": "Northern lights night",
+    "de": "Nacht mit Nordlicht",
+    "es": "Noche de aurora boreal",
+    "it": "Notte di aurora boreale"
+   },
+   "prompt": "Make it a clear night with a starry sky and bright green and purple northern lights rippling overhead, their soft glow lighting the scene",
+   "phrase": {
+    "fr": "La nuit tombe, une aurore boréale verte et violette ondule dans le ciel étoilé.",
+    "en": "Night falls, green and purple northern lights ripple in the starry sky.",
+    "de": "Es wird Nacht, grün-violettes Nordlicht wogt am Sternenhimmel.",
+    "es": "Cae la noche y una aurora boreal verde y violeta ondula en el cielo estrellado.",
+    "it": "Scende la notte, un'aurora boreale verde e viola ondeggia nel cielo stellato."
+   },
+   "force": 1.0
+  },
+  {
+   "id": "etf_fleurs",
+   "famille": "video",
+   "groupe": "ambiance",
+   "moteur": "grok_video",
+   "apercu": "fleurs",
+   "nom": {
+    "fr": "Tout fleurit",
+    "en": "Everything blooms",
+    "de": "Alles blüht auf",
+    "es": "Todo florece",
+    "it": "Tutto fiorisce"
+   },
+   "prompt": "Colourful flowers and fresh grass quickly grow and bloom all over the ground and walls around the main subject, like an accelerated spring, soft sunny light",
+   "phrase": {
+    "fr": "Des fleurs de toutes les couleurs poussent et s'ouvrent partout autour du sujet.",
+    "en": "Flowers of every colour grow and open all around the subject.",
+    "de": "Blumen in allen Farben wachsen und öffnen sich rund um das Motiv.",
+    "es": "Flores de todos los colores crecen y se abren alrededor del sujeto.",
+    "it": "Fiori di tutti i colori crescono e si aprono tutt'intorno al soggetto."
+   },
+   "force": 1.0
+  },
+  {
+   "id": "etf_gel",
+   "famille": "video",
+   "groupe": "ambiance",
+   "moteur": "grok_video",
+   "apercu": "gel",
+   "nom": {
+    "fr": "Tout gèle",
+    "en": "Everything freezes",
+    "de": "Alles gefriert",
+    "es": "Todo se congela",
+    "it": "Tutto si congela"
+   },
+   "prompt": "Frost and ice crystals quickly spread over the whole background and the ground, icicles form, cold blue light, light mist in the air",
+   "phrase": {
+    "fr": "Le givre gagne tout le décor, des cristaux de glace se forment, l'air devient froid.",
+    "en": "Frost spreads over the whole set, ice crystals form, the air turns cold.",
+    "de": "Frost überzieht die ganze Kulisse, Eiskristalle bilden sich, die Luft wird kalt.",
+    "es": "La escarcha cubre todo el decorado, se forman cristales de hielo y el aire se enfría.",
+    "it": "La brina invade tutto lo scenario, si formano cristalli di ghiaccio, l'aria diventa fredda."
+   },
+   "force": 1.0
+  }
+ ]
+}

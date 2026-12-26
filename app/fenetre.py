@@ -1165,7 +1165,8 @@ class Fenetre(QMainWindow):
                       "chez Grok (votre clef xAI, prix annoncé). Pour essayer une idée et comparer les essais."),
                     self.labo_grok),
                 ent(None, _("Effet IA sur le film (dessin animé, ralenti, agrandir, photo 3D…)…"),
-                    _("A partir d'une image ou d'une partie du film, sur ce poste, gratuitement."), quand(lambda e: e.atelier_ia("video"))),
+                    _("Plus de cinquante effets tout faits, chacun montré en mouvement sur votre image : fondre, gonfler, changer la tenue, "
+                      "pluie, neige, dessin animé, ralenti… Gratuits sur ce poste, ou par l'IA cloud avec le prix avant."), quand(lambda e: e.atelier_ia("video"))),
                 ent(None, _("Histoire en plusieurs plans (Séquence IA)…"),
                     _("Plusieurs plans qui se suivent avec les mêmes personnages, leurs répliques et une musique. Reprend votre dernière "
                       "histoire ; « Nouvelle histoire » dans la fenêtre pour repartir de zéro."), quand(lambda e: e.sequence_ia())),
@@ -2456,7 +2457,7 @@ class Fenetre(QMainWindow):
         NV.integrer(reseau=False)
         if os.environ.get("PHILCUT_SANS_RESEAU") or not self.params.get("effets_en_ligne", True):
             return
-        fil = threading.Thread(target=lambda: [catalogue_ligne.telecharger(n, 8) for n in ("effets.json", "effets_gl.json", "effets_ia.json", NV.FICHIER, "elements.json", "guides.json", "aide.json", "styles.json", "ia.json", "prompts.json")] + [__import__("app.styles_ia", fromlist=["x"]).recharger_catalogue()],
+        fil = threading.Thread(target=lambda: [catalogue_ligne.telecharger(n, 8) for n in ("effets.json", "effets_gl.json", "effets_ia.json", "effets_tout_faits.json", NV.FICHIER, "elements.json", "guides.json", "aide.json", "styles.json", "ia.json", "prompts.json")] + [__import__("app.styles_ia", fromlist=["x"]).recharger_catalogue()],
                                daemon=True)
         fil.start()
 

@@ -8,8 +8,22 @@ import copy, json, os
 
 from .langue import _
 
-FAMILLES = {"image": _("Image du film retouchée"), "logo": _("Logo, intro, miniature"), "video": _("Effet sur la partie en jaune"),
+FAMILLES = {"image": _("Image du film retouchée"), "logo": _("Logo, intro, miniature"), "video": _("Effets tout faits sur le film"),
             "musique": _("Musique")}
+
+# 1.4.208 : les effets sur le film rangés par thème (façon CapCut), chacun avec son aperçu animé (apercu_effets.py)
+GROUPES = {"ambiance": _("Ambiance et météo"), "camera": _("Caméra et relief"), "objet": _("Objets transformés"),
+           "personne": _("Personnes"), "retouche": _("Retouches"), "style": _("Styles dessinés"), "transition": _("Transitions")}
+# effets d'avant la 1.4.208 : (thème, aperçu)
+RANGES = {"v_anime": ("style", "dessin"), "g_anime": ("style", "dessin"), "g_3d": ("style", "argile"), "g_argile": ("style", "argile"),
+          "g_crayon": ("style", "crayon"), "g_aquarelle": ("style", "aquarelle"), "g_cyberpunk": ("style", "neon"),
+          "g_hiver": ("ambiance", "neige"), "g_libre": ("style", ""), "v_tenue": ("personne", "tenue"),
+          "g_fond_glace": ("objet", "fonte"), "g_fond_chocolat": ("objet", "fonte"), "g_fond_cire": ("objet", "fonte"),
+          "v_flou_fond": ("retouche", "flou_fond"), "v_photo3d": ("camera", "drone"), "v_relief_travelling": ("camera", "tour"),
+          "v_relief_monte": ("camera", "drone"), "v_relief_recul": ("camera", "drone"), "v_relief_orbite": ("camera", "tour"),
+          "v_relief_vertigo": ("camera", "drone"), "v_agrandir": ("retouche", ""), "v_ralenti": ("retouche", ""),
+          "v_transition": ("transition", "fonte_plan"), "v_transition_fonte": ("transition", "fonte_plan"), "v_animer": ("camera", "tour")}
+POUR_OBJETS = ("g_fond_glace", "g_fond_chocolat", "g_fond_cire")          # jamais sur une personne
 
 # moteur : image (stable-diffusion.cpp), anime (ONNX ou OpenCV), profondeur, photo3d, upscale, interpolation, video (Wan), musique
 EFFETS = [
@@ -201,6 +215,12 @@ def tous(params=None):
         x["modifie"] = e["id"] in perso
         x["prompt_livre"] = x.get("prompt") == e.get("prompt")          # la phrase d'origine, gardée telle quelle
         x["phrase_montree"] = phrase(x)
+        if x["famille"] == "video":
+            g, a = RANGES.get(x["id"], ("style", ""))
+            x.setdefault("groupe", g)
+            x.setdefault("apercu", a)
+            if x["id"] in POUR_OBJETS:
+                x["objet"] = True
         out.append(x)
     for k, v in perso.items():
         if k not in vus and v.get("famille"):
@@ -238,11 +258,33 @@ def retablir(params, effet_id):
     params["effets_ia_perso"] = perso
 
 
+def nom_court(e):
+    """Le nom sur la vignette : sans le moteur ni « (partie en jaune) », dits à côté."""
+    import re
+    n = e["nom"]
+    if e["moteur"].startswith("grok"):
+        n = re.sub(r"\s*\([^()]*\)$", "", re.sub(r"^Grok\s*:\s*", "", n))
+    return n[:1].upper() + n[1:]
+
+
+def prix(e, params=None, duree=None):
+    """Le prix estimé en $ (0 : gratuit) ; duree : secondes du passage pour les effets qui refont la vidéo."""
+    from . import generateurs_video as V
+    if e["moteur"] == "grok_image":
+        return V.prix(V.modele("grok-15", params), int(e.get("force") or 5), images=1)
+    if e["moteur"] == "grok_video":
+        return V.prix_retouche(duree or 5)
+    if e["moteur"] == "tenue":
+        from . import tenue_video as TV
+        return min(TV.prix(k, duree or 5) for k in TV.MOTEURS)
+    return 0.0
+
+
 def _en_ligne():
     """Effets ajoutés par la veille : catalogue/effets_ia.json (copie à jour venue de GitHub, sinon celui livré)."""
     from .catalogue_ligne import charger, localise
     out = []
-    for e in charger("effets_ia.json").get("effets", []):
+    for e in charger("effets_ia.json").get("effets", []) + charger("effets_tout_faits.json").get("effets", []):
         if isinstance(e, dict) and e.get("id") and e.get("famille") in FAMILLES and e.get("moteur"):
             out.append(dict(e, nom=localise(e.get("nom")) or e["id"], en_ligne=True))
     return out

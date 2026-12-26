@@ -38,6 +38,7 @@ class DialogueAtelierIA(QDialog):
                         "gratuit MyMemory si elle n'est pas en anglais). Choisissez un effet, modifiez sa phrase si vous voulez (vos changements "
                         "sont gardés), puis « Créer ». Sans carte graphique, comptez plus longtemps."))
         aide.setWordWrap(True)
+        self.aide, self._aide_poste = aide, aide.text()
         v.addWidget(aide)
         sp = QSplitter(Qt.Horizontal)
         gauche = QWidget()
@@ -49,6 +50,13 @@ class DialogueAtelierIA(QDialog):
         self.famille.setCurrentIndex(max(0, self.famille.findData(famille)))
         self.famille.currentIndexChanged.connect(self._remplir)
         vg.addWidget(self.famille)
+        self.groupe = QComboBox()                     # 1.4.208 : les effets sur le film par thème
+        self.groupe.setAccessibleName(_("Thème"))
+        self.groupe.addItem(_("Tous les thèmes"), "")
+        for k, lib in EI.GROUPES.items():
+            self.groupe.addItem(lib, k)
+        self.groupe.currentIndexChanged.connect(self._remplir)
+        vg.addWidget(self.groupe)
         self.cherche = QLineEdit()
         self.cherche.setPlaceholderText(_("Chercher un effet…"))
         self.cherche.textChanged.connect(self._remplir)
@@ -60,6 +68,11 @@ class DialogueAtelierIA(QDialog):
         self.liste.setResizeMode(QListWidget.Adjust)
         self.liste.currentItemChanged.connect(self._choisi)
         vg.addWidget(self.liste, 1)
+        self._boucles, self._recus, self._dessin, self._position_vue = {}, [], None, None
+        self._battement = QTimer(self)                # les vignettes bougent, 8 images par seconde
+        self._battement.setInterval(125)
+        self._battement.timeout.connect(self._animer)
+        self._rang = 0
         sp.addWidget(gauche)
         droite = QWidget()
         vd = QVBoxLayout(droite)
@@ -208,6 +221,9 @@ class DialogueAtelierIA(QDialog):
         bascule(True)
         vd.addWidget(self.boite_musique)
         vd.addWidget(self.boite_paroles)
+        self.avec_replique = QCheckBox(_("Ajouter une réplique dite par une voix"))
+        self.avec_replique.toggled.connect(lambda oui: self.boite_replique.setVisible(oui))
+        vd.addWidget(self.avec_replique)
         self._construire_replique(vd)
         hi = QHBoxLayout()
         self.img_source = QLabel()
@@ -220,6 +236,11 @@ class DialogueAtelierIA(QDialog):
             hi.addWidget(lb)
         hi.addStretch(1)
         vd.addLayout(hi)
+        self.dit_apercu = QLabel("")
+        self.dit_apercu.setWordWrap(True)
+        self.dit_apercu.setStyleSheet("color:#9aa4b2;font-style:italic")
+        self.dit_apercu.hide()
+        vd.addWidget(self.dit_apercu)
         self.info = QLabel("")
         self.info.setWordWrap(True)
         self.info.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -277,7 +298,7 @@ class DialogueAtelierIA(QDialog):
         hp.addStretch(1)
         vd.addLayout(hp)
         sp.addWidget(droite)
-        sp.setSizes([290, 750])
+        self.partage = sp
         v.addWidget(sp, 1)
         self._remplir()
         self._charger_source()
@@ -285,27 +306,125 @@ class DialogueAtelierIA(QDialog):
     # ---- catalogue
     def _remplir(self, *_a):
         fam = self.famille.currentData()
+        film = fam == "video"
+        self._mode_vignettes(film)
+        th = self.groupe.currentData() if film else ""
         txt = self.cherche.text().strip().lower()
         self.liste.blockSignals(True)
         self.liste.clear()
         import unicodedata
 
         def cle(e):                                   # ordre alphabétique (accents ignorés), vos effets ★ d'abord
-            n = unicodedata.normalize("NFD", e["nom"]).encode("ascii", "ignore").decode().lower()
+            n = unicodedata.normalize("NFD", EI.nom_court(e) if film else e["nom"]).encode("ascii", "ignore").decode().lower()
             return (not e.get("perso"), n)
         for e in sorted(EI.tous(self.ed.params), key=cle):
             if e["famille"] != fam or (txt and txt not in e["nom"].lower() and txt not in e.get("prompt", "").lower()):
                 continue
+            if th and e.get("groupe") != th:
+                continue
             ok, _m = EI.disponible(e, self.ed.params)
-            it = QListWidgetItem(("★ " if e.get("perso") else "") + e["nom"] + ("" if ok else "  ⚠"))
+            it = QListWidgetItem(("★ " if e.get("perso") else "") + (EI.nom_court(e) if film else e["nom"]) + ("" if ok else "  ⚠"))
             it.setData(Qt.UserRole, e)
             if not ok:
                 it.setToolTip(_m)
+            if film:
+                it.setTextAlignment(Qt.AlignHCenter | Qt.AlignTop)
+                it.setToolTip("\n".join(x for x in (e.get("phrase_montree") or "", self._cout(e), "" if ok else _m) if x))
+                it.setIcon(self._icone(e["id"], 0))
             self.liste.addItem(it)
         self.liste.blockSignals(False)
         if self.liste.count():
             self.liste.setCurrentRow(0)
         self._choisi(self.liste.currentItem(), None)
+
+    # ---- 1.4.208 : les effets sur le film se voient en mouvement, sur l'image de la ligne rouge
+    def _mode_vignettes(self, oui):
+        from PySide6.QtCore import QSize
+        self.groupe.setVisible(oui)
+        self.aide.setText(_("Chaque effet bouge sur l'image de la ligne rouge : choisissez, modifiez la phrase si vous voulez, puis « Créer ». "
+                            "Gratuit sur ce poste, ou par l'IA cloud : le prix est écrit et demandé avant.") if oui else self._aide_poste)
+        self.liste.setViewMode(QListWidget.IconMode if oui else QListWidget.ListMode)
+        self.liste.setMovement(QListWidget.Static)
+        self.liste.setIconSize(QSize(154, 87) if oui else QSize())
+        self.liste.setGridSize(QSize(163, 128) if oui else QSize())
+        self.liste.setWordWrap(True)
+        self.partage.setSizes([385, 640] if oui else [290, 750])
+        if oui:
+            self._battement.start()
+        else:
+            self._battement.stop()
+
+    def _cout(self, e):
+        p = EI.prix(e, self.ed.params)
+        return _("Par l'IA cloud, environ {p} $ (prix demandé avant)", p=f"{p:.2f}".replace(".", ",")) if p else _("Gratuit, sur ce poste")
+
+    def _icone(self, ident, rang):
+        from PySide6.QtGui import QColor, QIcon
+        b = self._boucles.get(ident)
+        if b:
+            return b[1][rang % len(b[1])]
+        px = QPixmap(154, 87)
+        px.fill(QColor("#2a2f3a"))
+        return QIcon(px)
+
+    def _dessiner_apercus(self):
+        """Tous les aperçus, l'un après l'autre, en tâche de fond ; relancé quand la ligne rouge a changé de place."""
+        from . import apercu_effets as A
+        if self._dessin is not None:
+            self._dessin.arret = True
+        self._boucles, self._recus = {}, []
+        vus = [self.liste.item(i).data(Qt.UserRole) for i in range(self.liste.count())]
+        ids = {e["id"] for e in vus}
+        effets = vus + [e for e in EI.tous(self.ed.params) if e["famille"] == "video" and e["id"] not in ids]
+        source, recus = self.source, self._recus
+        self._position_vue = self.ed.timeline.position
+        self._dessin = Tache(lambda t: A.tout_dessiner(source, effets, lambda i, ims, quoi: recus.append((i, ims, quoi)), t.arret_demande),
+                             _("Aperçus des effets"))
+        self._dessin.lier(self)
+        self._dessin.start()
+
+    def _animer(self):
+        from PySide6.QtGui import QIcon, QImage
+        if not self.isVisible() or self.famille.currentData() != "video":
+            return
+        recus = self._recus
+        while recus:
+            i, ims, quoi = recus.pop(0)
+            grands = [QPixmap.fromImage(QImage(im.tobytes(), im.shape[1], im.shape[0], im.shape[1] * 3, QImage.Format_BGR888)) for im in ims]
+            petits = [QIcon(p.scaled(154, 87, Qt.KeepAspectRatio, Qt.SmoothTransformation)) for p in grands]
+            self._boucles[i] = (grands, petits, quoi)
+        self._rang += 1
+        vue = self.liste.viewport().rect()
+        for k in range(self.liste.count()):
+            it = self.liste.item(k)
+            b = self._boucles.get(it.data(Qt.UserRole)["id"])
+            if b and self.liste.visualItemRect(it).intersects(vue):
+                it.setIcon(b[1][self._rang % len(b[1])])
+        e = self.effet()
+        b = self._boucles.get((e or {}).get("id"))
+        if b and not self.resultat and not self.apercu_media.isVisible():
+            self.img_resultat.setPixmap(b[0][self._rang % len(b[0])].scaled(360, 203, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            self.dit_apercu.setText({"clip": _("Votre dernier clip avec cet effet."), "tenue": _("Quelques tenues."),
+                                     "exemple": _("Idée du mouvement, sur une image d'exemple. L'IA fait plus fin, et chaque fois différent.")}.get(
+                b[2], "" if (e.get("groupe") == "retouche" or not e.get("apercu")) else
+                _("Idée du mouvement, dessinée par PhilCut sur votre image. L'IA fait plus fin, et chaque fois différent.")
+                if e["moteur"].startswith("grok") else _("Idée du mouvement, dessinée par PhilCut sur votre image.")))
+        self.dit_apercu.setVisible(bool(b) and not self.resultat)
+
+    def changeEvent(self, ev):
+        from PySide6.QtCore import QEvent
+        super().changeEvent(ev)
+        if (ev.type() == QEvent.ActivationChange and self.isActiveWindow() and self.famille.currentData() == "video" and not self._en_calcul()
+                and self._position_vue is not None and abs(self._position_vue - self.ed.timeline.position) > 0.02):
+            self._charger_source()                    # on revient du film, la ligne rouge ailleurs : les vignettes suivent
+            self._dessiner_apercus()
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        if self.famille.currentData() == "video":
+            self._battement.start()
+        if self.famille.currentData() == "video" and self._dessin is None:
+            self._dessiner_apercus()
 
     def effet(self):
         it = self.liste.currentItem()
@@ -315,12 +434,17 @@ class DialogueAtelierIA(QDialog):
         e = it.data(Qt.UserRole) if it else None
         if not e:
             return
-        self.titre.setText(e["nom"])
+        self.titre.setText(EI.nom_court(e) if e["famille"] == "video" else e["nom"])
+        if e["famille"] == "video" and not self._en_calcul():
+            self.resultat = None                      # l'aperçu de l'effet choisi reprend la place du résultat d'avant
+            self.apercu_media.arreter()
+            self.apercu_media.hide()
+            self._vider_actions()
         cloud_possible = e["famille"] in ("image", "logo") and not e.get("sans_source") and e["moteur"] == "image"
         for w in (self.lbl_ou, self.ou):
             w.setVisible(cloud_possible)
         ok, manque = self._disponible(e)
-        self.etat_modele.setText(("✓ " + _("Prêt sur ce poste.")) if ok else ("⚠ " + manque))
+        self.etat_modele.setText(("✓ " + (self._cout(e) if e["famille"] == "video" else _("Prêt sur ce poste."))) if ok else ("⚠ " + manque))
         self.etat_modele.setStyleSheet("color:#7fd18b" if ok else "color:#ffb347")
         avec_phrase = e["moteur"] in ("image", "video", "musique", "grok_video", "grok_image")
         self.prompt.setVisible(avec_phrase)
@@ -337,7 +461,11 @@ class DialogueAtelierIA(QDialog):
             self.b_styles.setToolTip(self._aide_styles)
             self.prompt.setPlaceholderText(self._exemple_phrase)
         self.boite_musique.setVisible(e["moteur"] == "musique")
-        self.boite_replique.setVisible(e["famille"] == "video" and e["moteur"] not in ("tenue", "fonte"))
+        parlant = e["famille"] == "video" and e["moteur"] not in ("tenue", "fonte")
+        self.avec_replique.setVisible(parlant)            # 1.4.208 : repliée, l'effet se voit en entier
+        if self.replique.toPlainText().strip():
+            self.avec_replique.setChecked(True)
+        self.boite_replique.setVisible(parlant and self.avec_replique.isChecked())
         reglable = e["moteur"] in ("image", "profondeur", "photo3d", "upscale", "interpolation", "video", "transition3d", "fonte", "grok_image")
         for w in (self.force, self.lbl_force, self.val_force):
             w.setVisible(reglable)
@@ -346,7 +474,7 @@ class DialogueAtelierIA(QDialog):
         self.force.setValue(int({"profondeur": f / 30, "photo3d": f / 0.15, "upscale": f / 4, "interpolation": f / 8, "video": f / 5, "transition3d": f / 2, "fonte": f / 3, "grok_image": f / 10}.get(e["moteur"], f) * 100))
         self.force.blockSignals(False)
         self._texte_force()
-        self.img_source.setVisible(e["famille"] != "musique" and not e.get("sans_source"))
+        self.img_source.setVisible(e["famille"] not in ("musique", "video") and not e.get("sans_source"))
         self.img_resultat.setVisible(e["famille"] != "musique")
         self.b_garder.setEnabled(avec_phrase or reglable)
         self.b_retablir.setEnabled(bool(e.get("modifie")))
@@ -719,6 +847,11 @@ class DialogueAtelierIA(QDialog):
         t.start()
 
     # ---- création
+    def _arreter_apercus(self):
+        self._battement.stop()
+        if self._dessin is not None:
+            self._dessin.arret = True
+
     def _reafficher(self):
         self.show()
         self.raise_()
@@ -757,6 +890,16 @@ class DialogueAtelierIA(QDialog):
                 False, _("Il faut une clef xAI (Grok) : Préférences › IA › Connecter une IA."))
         return EI.disponible(e, self.ed.params)
 
+    def _personne_visible(self):
+        """Un visage bien visible sur l'image de départ : exploser, fondre ou couper sont pour les objets, pas pour les gens."""
+        import cv2
+        import numpy as np
+        from . import apercu_effets as A
+        if not self.source or not os.path.exists(self.source):
+            return False
+        img = cv2.imdecode(np.fromfile(self.source, np.uint8), cv2.IMREAD_COLOR)
+        return img is not None and A.visage_de(img) is not None
+
     def _changer_tenue(self):
         """1.4.207 : la tenue se choisit en images, dans sa fenêtre."""
         z = self._partie()
@@ -785,6 +928,9 @@ class DialogueAtelierIA(QDialog):
             return
         if e["moteur"] == "tenue":
             return self._changer_tenue()
+        if e.get("objet") and self._personne_visible():
+            self.info.setText("⚠ " + _("Cet effet est fait pour un objet. Placez la ligne rouge sur une image sans personne au premier plan."))
+            return
         prompt, force, params = self.prompt.toPlainText().strip(), self._valeur_force(e), self.ed.params
         tr = self._transposition() if prompt else {"texte": "", "ajout": "", "styles": []}
         horo = time.strftime("%Y%m%d_%H%M%S")
@@ -1108,6 +1254,11 @@ class DialogueAtelierIA(QDialog):
             self.img_resultat.setPixmap(px.scaled(360, 203, Qt.KeepAspectRatio, Qt.SmoothTransformation))
             self.info.setText(_("Clip créé. Regardez-le, gardez le morceau voulu, puis choisissez :"))
             self.apercu_media.charger(self.resultat, video=True)
+            try:                                          # 1.4.208 : le vrai résultat devient la vignette de l'effet
+                from . import apercu_effets as A
+                self._recus.append((e["id"], A.images_clip(self.resultat), "clip"))
+            except Exception:       # noqa: BLE001 : la vignette dessinée reste
+                pass
             self._action(_("Poser au-dessus du film"), self._poser_clip)
             self._action(_("Garder dans les médias (sans poser)"), lambda: (self.ed.importer([self.resultat]),
                                                                            self.info.setText(_("Ajouté aux médias du projet (à gauche), sans être posé."))))
@@ -1268,6 +1419,7 @@ class DialogueAtelierIA(QDialog):
             self.info.setText(_("Miniature enregistrée."))
 
     def done(self, r):
+        self._arreter_apercus()
         if hasattr(self, "apercu_media"):
             self.apercu_media.arreter()
         if self.tache is not None and self.tache.isRunning():

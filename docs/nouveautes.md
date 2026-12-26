@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.207 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.208 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.208 (55 effets tout faits, montres en mouvement)
+- Fabrique IA > Video > « Effet IA sur le film... » : chaque effet est une vignette qui bouge sur l'image de la ligne rouge ; choix par theme (ambiance, camera, objets, personnes, retouches, styles, transitions).
+- 30 nouveaux effets : gateau surprise, gonfler, presse, exploser, poussiere, or, cristal, briques, leviter, hologramme, figurine en boite, ailes, dezoom jusqu'a la Terre, pluie de billets, confettis, orage, sous l'eau, aurore boreale...
+- La vignette montre l'idee du mouvement, dessinee par PhilCut, gratuitement. Un clip vraiment cree avec un effet devient sa vignette.
+- Le prix est ecrit sur chaque effet. Les effets qui font fondre, exploser ou couper sont reserves aux objets.
 
 ### 1.4.207 (tenue et fonte, dans les effets tout faits)
 - Fabrique IA > Video > « Effet IA sur le film... », quatre nouveautes :

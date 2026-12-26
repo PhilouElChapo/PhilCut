@@ -124,6 +124,8 @@ class Test0920(unittest.TestCase):
         dl = DialogueAtelierIA(ed, "video")
         dl.show()
         dl.liste.setCurrentRow([dl.liste.item(i).data(0x0100)["id"] for i in range(dl.liste.count())].index("v_anime"))
+        self.assertFalse(dl.avec_replique.isHidden())           # 1.4.208 : repliée derrière sa case
+        dl.avec_replique.setChecked(True)
         self.assertFalse(dl.boite_replique.isHidden())
         dl.replique.setPlainText("Ici, c'est moi qui décide.")
         dl.diction.setCurrentIndex(dl.diction.findData("gouailleur"))
