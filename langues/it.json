@@ -14314,5 +14314,13 @@
  "Lingerie : la personne du plan est adulte et d'accord, et l'usage est légal. Je m'engage.": "Lingerie: la persona nell'inquadratura è adulta e d'accordo, e l'uso è legale. Mi impegno.",
  "Rien n'est parti chez WearAct : la personne du plan doit être clairement adulte ({r}).": "Niente è stato inviato a WearAct: la persona nell'inquadratura deve essere chiaramente adulta ({r}).",
  "Tissu transparent ou autre chose qu'un vêtement : cette photo passe par Muse, qui applique ses règles.": "Tessuto trasparente o altro che non è un capo: questa foto passa da Muse, che applica le sue regole.",
- "Votre IA regarde la personne du plan…": "La vostra IA guarda la persona nell'inquadratura…"
+ "Votre IA regarde la personne du plan…": "La vostra IA guarda la persona nell'inquadratura…",
+ "La voix est apprise, mais son fichier n'est pas arrivé ({e}). Il reste chez Modal : recliquez « Apprendre », PhilCut le reprend sans refaire ni repayer l'entraînement.": "La voce è appresa, ma il suo file non è arrivato ({e}). È ancora da Modal: cliccate di nuovo «Imparare», PhilCut lo recupera senza rifare né ripagare l'addestramento.",
+ "Le modèle de la voix revient : {a} Mo sur {b} ({v} Mo/s)": "Il modello della voce sta tornando: {a} MB su {b} ({v} MB/s)",
+ "Le retour s'est interrompu : nouvel essai ({k} sur {n})…": "Il trasferimento si è interrotto: nuovo tentativo ({k} di {n})…",
+ "PhilCut regarde si cette voix est déjà apprise chez Modal…": "PhilCut controlla se questa voce è già appresa da Modal…",
+ "Entraînement : {n} pas sur {t}": "Addestramento: {n} passi su {t}",
+ "reste environ {m} min": "restano circa {m} min",
+ "fichier incomplet": "file incompleto",
+ "plus rien ne vient de Modal": "da Modal non arriva più nulla"
 }

@@ -17,12 +17,18 @@ PARAMS = {"ia_poste_leger": False, "ia_gpu": False}
 DUREE = 30.0
 
 
+def _16k(f):
+    import numpy as np
+    from app import moteur
+    return np.frombuffer(moteur.sortie(["-i", f, "-ac", "1", "-ar", "16000", "-f", "f32le", "pipe:1"]), dtype=np.float32)
+
+
 def mesurer(f, ecouteur):
     import numpy as np
     p = S.separer(f, tempfile.mkdtemp(), 0.0, DUREE, PARAMS)
     v, m = S.lire(p["voix"]), S.lire(p["musique"])
     db = lambda x: 20 * np.log10(float(np.sqrt(np.mean(np.square(x)))) + 1e-9)
-    texte = " ".join(s.text for s in ecouteur.transcribe(p["voix"], language="en")[0])
+    texte = " ".join(s.text for s in ecouteur.transcribe(_16k(p["voix"]), language="en")[0])
     voulus = set(re.findall(r"[a-z']{4,}", PAROLES.lower())) - {"verse"}
     mots = voulus & set(re.findall(r"[a-z']{4,}", texte.lower()))
     return f"chant {db(v):6.1f} dB, musique {db(m):6.1f} dB, hauteur {LL.hauteur_mediane(p['voix'], 30):5.0f} Hz, mots {len(mots):2d}/{len(voulus)} : {texte[:90]}", p

@@ -4,7 +4,9 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.212 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.213 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.213 (essai)
 
 ### 1.4.212 (bisou, calin, lingerie dans WearAct)
 - Changer la tenue : la lingerie vue sur vos photos part aussi chez WearAct. Avant l'envoi, vous vous engagez, et votre IA verifie sur une image du plan que la personne est adulte (moins d'un centime). Les tissus transparents passent par Muse.

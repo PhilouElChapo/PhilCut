@@ -14323,5 +14323,13 @@
  "Lingerie : la personne du plan est adulte et d'accord, et l'usage est légal. Je m'engage.": "Lingerie: the person in the shot is an adult and agrees, and the use is lawful. I commit to this.",
  "Rien n'est parti chez WearAct : la personne du plan doit être clairement adulte ({r}).": "Nothing was sent to WearAct: the person in the shot must clearly be an adult ({r}).",
  "Tissu transparent ou autre chose qu'un vêtement : cette photo passe par Muse, qui applique ses règles.": "See-through fabric or something other than clothing: this photo goes through Muse, which applies its own rules.",
- "Votre IA regarde la personne du plan…": "Your AI is looking at the person in the shot…"
+ "Votre IA regarde la personne du plan…": "Your AI is looking at the person in the shot…",
+ "La voix est apprise, mais son fichier n'est pas arrivé ({e}). Il reste chez Modal : recliquez « Apprendre », PhilCut le reprend sans refaire ni repayer l'entraînement.": "The voice is learned, but its file did not arrive ({e}). It is still at Modal: click “Learn” again, PhilCut fetches it without redoing or repaying the training.",
+ "Le modèle de la voix revient : {a} Mo sur {b} ({v} Mo/s)": "The voice model is coming back: {a} MB of {b} ({v} MB/s)",
+ "Le retour s'est interrompu : nouvel essai ({k} sur {n})…": "The transfer was interrupted: trying again ({k} of {n})…",
+ "PhilCut regarde si cette voix est déjà apprise chez Modal…": "PhilCut checks whether this voice is already learned at Modal…",
+ "Entraînement : {n} pas sur {t}": "Training: {n} steps of {t}",
+ "reste environ {m} min": "about {m} min left",
+ "fichier incomplet": "incomplete file",
+ "plus rien ne vient de Modal": "nothing more comes from Modal"
 }

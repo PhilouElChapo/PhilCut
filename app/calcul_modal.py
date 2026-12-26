@@ -251,8 +251,10 @@ def _app_voix():
 
     @app.function(image=image, gpu=CARTE_VOIX, timeout=5400, volumes={"/cache": vol}, serialized=True)
     def entrainer(extraits, pas, nom):
-        """Sur la carte graphique : `extraits` [(nom, octets WAV)] ; renvoie (chemin du modèle dans le volume, secondes)."""
+        """Sur la carte graphique : `extraits` [(nom, octets WAV)] ; donne ("pas", n) au fil de l'eau, puis ("fini", secondes). Le modèle
+        reste dans le volume (voix/<nom>.pth) : PhilCut le rapatrie ensuite sans carte graphique."""
         import os
+        import re
         import shutil
         import subprocess
         import time
@@ -274,6 +276,7 @@ def _app_voix():
         if not torch.cuda.is_available():
             raise RuntimeError("Seed-VC : pas de carte graphique visible (CUDA)")
         print("carte :", torch.cuda.get_device_name(0), "| extraits :", len(extraits), "| pas :", pas, flush=True)
+        yield "pas", 0
         run = f"philcut_{nom}"
         p = subprocess.Popen(["python", "-u", "train.py", "--config", SEEDVC_CONFIG, "--pretrained-ckpt", depart,
                               "--dataset-dir", donnees, "--run-name", run, "--batch-size", "2", "--max-steps", str(int(pas)),
@@ -283,6 +286,9 @@ def _app_voix():
         for ligne in p.stdout:                          # le journal de l'entraînement, visible chez Modal
             print(ligne.rstrip()[:300], flush=True)
             fin_lignes = (fin_lignes + [ligne])[-40:]
+            m = re.search(r"\bstep\s+(\d+)", ligne)
+            if m:
+                yield "pas", int(m.group(1))
         p.wait()
         fin = f"/seedvc/runs/{run}/ft_model.pth"
         if p.returncode != 0 or not os.path.exists(fin):
@@ -293,53 +299,129 @@ def _app_voix():
         dest = f"/cache/voix/{nom}.pth"
         torch.save({"net": net}, dest)
         vol.commit()
-        return dest, time.time() - t0
+        yield "fini", time.time() - t0
+    return app, entrainer
 
-    @app.function(image=image, timeout=1800, volumes={"/cache": vol}, serialized=True)
-    def lire(chemin):
-        """Le modèle par morceaux de 32 Mo (rapatriement), puis effacé du volume."""
-        import os
-        with open(chemin, "rb") as f:
-            while True:
-                m = f.read(32 * 1024 * 1024)
-                if not m:
-                    break
-                yield m
-        os.remove(chemin)
-        vol.commit()
-    return app, entrainer, lire
+
+SILENCE_RETOUR = 90.0                  # secondes sans rien recevoir : le rapatriement est relancé
+ESSAIS_RETOUR = 4
+
+
+def _recevoir(vol, distant, sortie, taille, prog, silence=None, essais=None):
+    """1.4.213 (Philippe, 26/12 : « bloque à 90 % sur Modal après 2 h 50 ») : le fichier du volume, lu en direct (sans carte graphique, rien
+    à payer). Avant, un programme distant l'envoyait morceau par morceau et un envoi perdu laissait PhilCut attendre sans fin."""
+    import queue
+    import threading
+    import time
+    tmp, derniere = sortie + ".part", None
+    for k in range(essais or ESSAIS_RETOUR):
+        file, stop = queue.Queue(maxsize=8), threading.Event()
+
+        def lire(file=file, stop=stop):
+            try:
+                for m in vol.read_file(distant):
+                    while not stop.is_set():
+                        try:
+                            file.put(("m", m), timeout=1)
+                            break
+                        except queue.Full:
+                            continue
+                    if stop.is_set():
+                        return
+                file.put(("fin", None))
+            except Exception as e:       # noqa: BLE001 : rendu à celui qui attend
+                if not stop.is_set():
+                    file.put(("erreur", e))
+        threading.Thread(target=lire, daemon=True).start()
+        recu, t0 = 0, time.monotonic()
+        try:
+            with open(tmp, "wb") as f:
+                while True:
+                    quoi, m = file.get(timeout=silence or SILENCE_RETOUR)
+                    if quoi == "erreur":
+                        raise m
+                    if quoi == "fin":
+                        break
+                    f.write(m)
+                    recu += len(m)
+                    d = max(0.1, time.monotonic() - t0)
+                    prog(recu / max(taille, recu, 1), _("Le modèle de la voix revient : {a} Mo sur {b} ({v} Mo/s)", a=int(recu / 1e6),
+                                                        b=int(max(taille, recu) / 1e6), v=f"{recu / 1e6 / d:.1f}".replace(".", ",")))
+            if taille and recu != taille:
+                raise OSError(_("fichier incomplet"))
+            os.replace(tmp, sortie)
+            return sortie
+        except queue.Empty:
+            derniere = TimeoutError(_("plus rien ne vient de Modal"))
+        except Exception as e:       # noqa: BLE001
+            derniere = e
+        finally:
+            stop.set()
+        prog(0.0, _("Le retour s'est interrompu : nouvel essai ({k} sur {n})…", k=k + 2, n=essais or ESSAIS_RETOUR))
+    if os.path.exists(tmp):
+        os.remove(tmp)
+    raise ValueError(_("La voix est apprise, mais son fichier n'est pas arrivé ({e}). Il reste chez Modal : recliquez « Apprendre », PhilCut "
+                       "le reprend sans refaire ni repayer l'entraînement.", e=str(derniere)[:120]))
+
+
+def _deja_la(vol, distant):
+    """Taille du fichier s'il est déjà dans le volume, sinon 0."""
+    try:
+        return next((int(x.size) for x in vol.listdir(os.path.dirname(distant)) if x.path.strip("/") == distant), 0)
+    except Exception:       # noqa: BLE001 : dossier pas encore créé
+        return 0
+
+
+def nom_entrainement(paquets, pas):
+    import hashlib
+    return hashlib.sha1(b"".join(o[:4096] for _n, o in paquets) + str(pas).encode()).hexdigest()[:12]
 
 
 def entrainer_voix(params, extraits, sortie, pas, progression=None):
     """La voix entraînée chez Modal d'après `extraits` (chemins WAV, 1 à 30 s chacun) ; le modèle (≈ 400 Mo) est rapatrié
-    dans `sortie`. Renvoie (sortie, secondes de carte)."""
-    import hashlib
+    dans `sortie`. Un entraînement déjà fait avec les mêmes sons, dont le fichier n'était pas revenu, est seulement rapatrié.
+    Renvoie (sortie, secondes de carte)."""
+    import time
+    import modal
     prog = progression or (lambda f, t="": None)
     client = _client(params)
-    app, entrainer, lire = _app_voix()
     paquets = []
     for f in extraits:
         with open(f, "rb") as h:
             paquets.append((os.path.basename(f), h.read()))
-    nom = hashlib.sha1(b"".join(o[:4096] for _n, o in paquets) + str(pas).encode()).hexdigest()[:12]
-    prog(0.05, _("Modal démarre la carte graphique (la première fois, environ 10 minutes : la machine se prépare)…"))
-    tmp = sortie + ".part"
-    try:
-        with app.run(client=client):
-            prog(0.1, _("Entraînement de la voix ({n} pas, {e} extraits)…", n=int(pas), e=len(paquets)))
-            chemin, secondes = entrainer.remote(paquets, int(pas), nom)
-            prog(0.9, _("Rapatriement du modèle de la voix…"))
-            with open(tmp, "wb") as f:
-                for morceau in lire.remote_gen(chemin):
-                    f.write(morceau)
-    except Exception as e:       # noqa: BLE001
-        if os.path.exists(tmp):
-            os.remove(tmp)
-        if "payment method" in str(e).lower():
-            raise ValueError(_("Modal demande d'enregistrer une carte bancaire avant d'utiliser ses cartes graphiques "
-                               "(modal.com › Settings › Usage and Billing). Les 30 $ offerts chaque mois restent gratuits.")) from e
-        raise
-    os.replace(tmp, sortie)
+    pas = int(pas)
+    nom = nom_entrainement(paquets, pas)
+    distant = f"voix/{nom}.pth"
+    vol = modal.Volume.from_name(VOLUME, create_if_missing=True, client=client)
+    prog(0.02, _("PhilCut regarde si cette voix est déjà apprise chez Modal…"))
+    taille, secondes = _deja_la(vol, distant), 0.0
+    if not taille:
+        app, entrainer = _app_voix()
+        prog(0.05, _("Modal démarre la carte graphique (la première fois, environ 10 minutes : la machine se prépare)…"))
+        try:
+            with app.run(client=client):
+                t0 = None
+                for quoi, n in entrainer.remote_gen(paquets, pas, nom):
+                    if quoi == "fini":
+                        secondes = float(n)
+                        break
+                    if n and t0 is None:
+                        t0 = (time.monotonic(), n)
+                    reste = ""
+                    if t0 and n > t0[1]:
+                        reste = " — " + _("reste environ {m} min", m=max(1, round((time.monotonic() - t0[0]) / (n - t0[1]) * (pas - n) / 60)))
+                    prog(0.1 + 0.7 * min(1.0, n / pas), _("Entraînement : {n} pas sur {t}", n=min(n, pas), t=pas) + reste)
+        except Exception as e:       # noqa: BLE001
+            if "payment method" in str(e).lower():
+                raise ValueError(_("Modal demande d'enregistrer une carte bancaire avant d'utiliser ses cartes graphiques "
+                                   "(modal.com › Settings › Usage and Billing). Les 30 $ offerts chaque mois restent gratuits.")) from e
+            raise
+        taille = _deja_la(vol, distant)
+    _recevoir(vol, distant, sortie, taille, lambda f, t="": prog(0.8 + 0.19 * f, t))
+    try:                                          # il est arrivé entier : la place est rendue chez Modal
+        vol.remove_file(distant)
+    except Exception:       # noqa: BLE001
+        pass
     prog(1.0, _("Voix entraînée."))
     return sortie, secondes
 
