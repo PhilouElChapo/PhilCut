@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.208 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.209 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.209 (essayer une tenue sans la garder)
+- Changer la tenue : ecrivez une tenue ou une seule piece (« pantalon en tweed brun »), ou donnez une image. L'essai disparait avec la fenetre ; « Garder dans ma bibliotheque » seulement si vous le voulez.
+- Trois moteurs : WearAct (tenues livrees), Grok (d'apres une phrase, 0,05 $ la seconde), Muse (d'apres une phrase ou une image). Gemini peut dessiner la piece avant.
+- Les effets tout faits s'ouvrent aussi au clic droit sur un plan ; le menu s'appelle « Effets tout faits sur le film ».
 
 ### 1.4.208 (55 effets tout faits, montres en mouvement)
 - Fabrique IA > Video > « Effet IA sur le film... » : chaque effet est une vignette qui bouge sur l'image de la ligne rouge ; choix par theme (ambiance, camera, objets, personnes, retouches, styles, transitions).

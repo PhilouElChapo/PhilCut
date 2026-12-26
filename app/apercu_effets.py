@@ -727,12 +727,12 @@ def tenues_en_images():
     return out
 
 
-def images_clip(chemin):
+def images_clip(chemin, maxi=40):
     """La boucle d'un clip déjà créé."""
     import cv2
     import numpy as np
     from .catalogue_effets import images_film
-    im = [cv2.imdecode(np.frombuffer(b, np.uint8), cv2.IMREAD_COLOR) for b in images_film(chemin, L)[:40]]
+    im = [cv2.imdecode(np.frombuffer(b, np.uint8), cv2.IMREAD_COLOR) for b in images_film(chemin, L)[:maxi]]
     out = []
     for i in im:
         f = np.zeros((H, L, 3), np.uint8)
@@ -742,6 +742,33 @@ def images_clip(chemin):
         f[y:y + p.shape[0], x:x + p.shape[1]] = p
         out.append(f)
     return out
+
+
+COLONNES, LIGNES = 4, 4          # une planche de 16 images par vrai exemple
+
+
+def vrai_exemple(ident):
+    """1.4.209 (Philippe, 26/12 10h21 : « fait par Grok, c'est plus pro ») : la boucle d'un vrai résultat livré avec PhilCut
+    (catalogue/apercus/<effet>.jpg, une planche de 16 images), sinon []."""
+    import os
+    import cv2
+    import numpy as np
+    from .catalogue_ligne import _livre
+    ch = _livre(f"apercus/{ident}.jpg")
+    if not os.path.exists(ch):
+        return []
+    p = cv2.imdecode(np.fromfile(ch, np.uint8), cv2.IMREAD_COLOR)
+    if p is None or p.shape[:2] != (H * LIGNES, L * COLONNES):
+        return []
+    return [p[y * H:(y + 1) * H, x * L:(x + 1) * L].copy() for y in range(LIGNES) for x in range(COLONNES)]
+
+
+def planche(images):
+    """16 images prises tout au long d'un clip, en une seule planche."""
+    import numpy as np
+    n = COLONNES * LIGNES
+    choix = [images[round(i * (len(images) - 1) / (n - 1))] for i in range(n)]
+    return np.vstack([np.hstack(choix[k * COLONNES:(k + 1) * COLONNES]) for k in range(LIGNES)])
 
 
 def deja_crees():
@@ -774,8 +801,9 @@ def _exemple_objet():
     return cv2.imdecode(np.fromfile(_livre("exemples/moto.jpg"), np.uint8), cv2.IMREAD_COLOR)
 
 
-def tout_dessiner(source, effets, donner, arret=lambda: False):
-    """Pour chaque effet (dans l'ordre) : donner(identifiant, [images BGR], « clip » | « idee » | « exemple »)."""
+def tout_dessiner(source, effets, donner, arret=lambda: False, vrais=True):
+    """Pour chaque effet (dans l'ordre) : donner(identifiant, [images BGR], « clip » | « vrai » | « idee » | « exemple »).
+    vrais : montrer d'abord les vrais résultats livrés, quand il y en a."""
     import cv2
     import numpy as np
     img = cv2.imdecode(np.fromfile(source, np.uint8), cv2.IMREAD_COLOR) if source else None
@@ -793,6 +821,10 @@ def tout_dessiner(source, effets, donner, arret=lambda: False):
                 if ims:
                     donner(e["id"], ims, "clip")
                     continue
+            ims = vrai_exemple(e["id"]) if vrais else []
+            if ims:
+                donner(e["id"], ims, "vrai")
+                continue
             if genre == "tenue":
                 ims, quoi = tenues_en_images(), "tenue"
             elif visage and (e.get("objet") or genre == "levite"):   # pour les objets : jamais sur une personne ; léviter : un buste coupé

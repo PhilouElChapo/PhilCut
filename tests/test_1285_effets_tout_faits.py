@@ -41,7 +41,7 @@ class Apercus(unittest.TestCase):
         return out
 
     def test_chaque_effet_bouge(self):
-        with mock.patch.object(A, "deja_crees", dict):
+        with mock.patch.object(A, "deja_crees", dict), mock.patch.object(A, "vrai_exemple", lambda i: []):
             r = self._tout(OBJET)
         for e in (e for e in EI.tous({}) if e["famille"] == "video"):
             ims, _q = r[e["id"]]
@@ -50,7 +50,7 @@ class Apercus(unittest.TestCase):
                 self.assertGreater(max(np.abs(ims[0].astype(int) - i).mean() for i in ims[1:]), 0.4, e["id"])
 
     def test_objets_jamais_sur_une_personne(self):
-        with mock.patch.object(A, "deja_crees", dict):
+        with mock.patch.object(A, "deja_crees", dict), mock.patch.object(A, "vrai_exemple", lambda i: []):
             r = self._tout(PERSONNE)
         self.assertEqual(r["etf_explose"][1], "exemple")
         self.assertEqual(r["g_fond_cire"][1], "exemple")
@@ -63,6 +63,18 @@ class Apercus(unittest.TestCase):
             r = self._tout(OBJET)
         self.assertEqual(r["etf_or"][1], "clip")
         self.assertEqual(r["etf_or"][0][0].shape, (A.H, A.L, 3))
+
+
+    def test_vrais_exemples_livres(self):
+        images = [np.full((A.H, A.L, 3), 5 * i, np.uint8) for i in range(40)]
+        p = A.planche(images)
+        self.assertEqual(p.shape, (A.H * A.LIGNES, A.L * A.COLONNES, 3))
+        self.assertEqual((int(p[0, 0, 0]), int(p[-1, -1, 0])), (0, 195))
+        with mock.patch.object(A, "deja_crees", dict), mock.patch.object(A, "vrai_exemple", lambda i: images if i == "etf_or" else []):
+            self.assertEqual(self._tout(OBJET)["etf_or"][1], "vrai")
+        d = CL._livre("apercus")
+        for n in os.listdir(d) if os.path.isdir(d) else []:
+            self.assertEqual(len(A.vrai_exemple(n[:-4])), 16, n)
 
 
 class Fenetre(unittest.TestCase):

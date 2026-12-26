@@ -1,11 +1,15 @@
 """1.4.207 : changer la tenue d'une personne dans un plan (Philippe, 26/12 : « WearAct dans la proposition des modèles tout
 faits ; on sait qu'on sera en 480, puis après on passe en 720 voire plus par notre outil »).
 
-Deux moteurs, au choix, sur clic et prix annoncé :
+Moteurs au choix, sur clic et prix annoncé :
 - WearAct (Taobao), chez Modal avec le jeton de l'utilisateur : 480p, mouvements suivis de près ; usage non commercial. Le modèle
   n'a pas de filtre : il ne reçoit que des tenues livrées avec PhilCut, toutes habillées, jamais une image apportée.
+- Grok (xAI), avec la clef de l'utilisateur : la tenue ou la pièce décrite par une phrase, le moins cher des services.
 - Muse Video 2 (Meta), par fal.ai : 720p, toutes les tenues, celles de la bibliothèque comprises ; les règles du service
   s'appliquent.
+1.4.209 (Philippe, 26/12 10h21 : « mettre l'image d'une tenue, ou la décrire, pour essayer, sans que la bibliothèque la garde ;
+la bibliothèque, comme son nom l'indique, retient ce que l'on réutilisera ») : une tenue d'essai (« essai:… ») ne vit que dans la
+fenêtre. Elle passe par Grok ou Muse, dont le filtre est celui du service ; jamais par WearAct, qui n'en a pas.
 Puis, si l'on veut, le plan passe en 720p ou plus par « Agrandir en haute définition » (SeedVR2, Modal) ou ×2 sur ce poste.
 """
 import os
@@ -14,7 +18,8 @@ import tempfile
 
 from .langue import _
 
-MOTEURS = {"wearact": _("WearAct, chez Modal : 480p, usage non commercial"), "muse": _("Muse Video 2, par fal.ai : 720p, toutes les tenues")}
+MOTEURS = {"wearact": _("WearAct, chez Modal : 480p, usage non commercial"),
+           "grok": _("Grok, par xAI : une tenue décrite par une phrase"), "muse": _("Muse Video 2, par fal.ai : 720p, toutes les tenues")}
 MAX_DUREE = 20.0
 CADENCE = 24
 ECARTEES = ("cat:t_plage", "cat:t_robe_soiree")          # tenues légères : pas sur la vidéo d'une vraie personne
@@ -37,6 +42,8 @@ def manque(params, moteur):
     if moteur == "wearact":
         return "" if (params.get("clef_modal") or "").strip() else _("Mettez votre jeton Modal dans Préférences › IA (identifiant:secret).")
     from . import generateurs_video as V
+    if moteur == "grok":
+        return "" if V.clef(params, "xai") else _("Il faut une clef xAI (Grok) : Préférences › IA › Connecter une IA.")
     return "" if V.clef(params, "fal") else _("Il faut une clef fal.ai : Edition › Préférences › IA.")
 
 
@@ -45,7 +52,7 @@ def prix(moteur, duree):
         from . import calcul_modal as CM
         return CM.prix_wearact(duree)
     from . import generateurs_video as V
-    return V.prix_muse_retouche(duree)
+    return V.prix_retouche(duree) if moteur == "grok" else V.prix_muse_retouche(duree)
 
 
 def consigne(tenue, moteur):
@@ -54,7 +61,10 @@ def consigne(tenue, moteur):
     if moteur == "wearact":
         return (f"Replace the person's whole outfit with the outfit in [image1]: {d}. Keep the person's face, hairstyle, body, "
                 "movements and the background.")
-    return f"the main person now wears this outfit, for the whole shot: {d}. Same face, same hair, same body, same movements"
+    if tenue.get("piece"):                               # une pièce seulement : le reste des vêtements ne bouge pas
+        return (f"the main person now wears this item, for the whole shot: {d}. It takes the place of the matching garment; all the other "
+                "clothes stay the same. Same face, same hair, same body, same movements, same camera and background")
+    return f"the main person now wears this outfit, for the whole shot: {d}. Same face, same hair, same body, same movements, same camera and background"
 
 
 def extraire(chemin, debut, duree, dossier):
@@ -79,6 +89,27 @@ def _avec_son(video, son, sortie, duree):
     return sortie
 
 
+def essai(texte="", image="", piece=True):
+    """Une tenue d'essai : une phrase, une image, ou les deux ; rien n'est rangé."""
+    texte = " ".join((texte or "").split())
+    if not texte and not image:
+        raise ValueError(_("Décrivez la tenue, ou donnez une image."))
+    from uuid import uuid4
+    nom = texte.split(",")[0][:40] if texte else os.path.splitext(os.path.basename(image))[0][:40]
+    return {"id": "essai:" + uuid4().hex[:8], "nom": nom, "description": texte or nom, "image": image, "vue": image, "piece": bool(piece),
+            "source": "essai", "sans_texte": not texte}
+
+
+def moteur_pour(params, tenue, voulu):
+    """Le moteur qui sait faire cette tenue : une image demande Muse, une phrase va aussi avec Grok."""
+    if tenue["source"] != "essai":
+        return voulu
+    possibles = ["muse"] if tenue.get("sans_texte") else ["muse", "grok"] if tenue.get("image") else ["grok", "muse"]
+    if voulu in possibles:
+        return voulu
+    return next((k for k in possibles if not manque(params, k)), possibles[0])
+
+
 def fabriquer(params, moteur, chemin, debut, duree, tenue, sortie, progression=None, arret=lambda: False):
     """Le passage avec la nouvelle tenue, et son son d'origine."""
     prog = progression or (lambda f, t="": None)
@@ -88,6 +119,12 @@ def fabriquer(params, moteur, chemin, debut, duree, tenue, sortie, progression=N
     d = tempfile.mkdtemp(prefix="philcut_tenue_")
     try:
         prog(0.02, _("Préparation du passage…"))
+        if tenue.get("source") == "essai":
+            if tenue.get("sans_texte"):
+                tenue = dict(tenue, en="exactly the garment shown in the reference image")
+            elif not tenue.get("en"):
+                from . import sequence_ia as Q
+                tenue = dict(tenue, en=Q._anglais(tenue["description"], True))
         video, son = extraire(chemin, debut, duree, d)
         if arret():
             raise InterruptedError()
@@ -97,6 +134,10 @@ def fabriquer(params, moteur, chemin, debut, duree, tenue, sortie, progression=N
             octets, _s = CM.wearact_video(params, video, tenue["image"], consigne(tenue, moteur), lambda f, t="": prog(0.05 + 0.85 * f, t))
             with open(brut, "wb") as f:
                 f.write(octets)
+        elif moteur == "grok":
+            from . import generateurs_video as V
+            # la fin habituelle des retouches (« the same clothes ») dirait le contraire de ce qu'on demande
+            V.retoucher_xai(params, video, consigne(tenue, moteur), brut, lambda f, t="": prog(0.05 + 0.85 * f, t), arret, conserver=False)
         else:
             from . import generateurs_video as V
             refs = [(tenue["nom"], [tenue["image"]])] if tenue.get("image") and os.path.exists(tenue["image"]) else None

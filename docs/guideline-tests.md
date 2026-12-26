@@ -629,7 +629,7 @@ Il faut une clef fal.ai (Préférences › Assistant et IA, « Clef fal.ai ») a
 1. Menu Fabrique : trois sous-menus (Vidéo, Musique, Logo, intro et vignette), chacun avec une phrase d'explication en tête, puis « Créations à refaire ou à calculer… ». Menu Aide : plus de « Guide de test ».
 2. Fabrique › Vidéo › Plan vidéo à partir d'une phrase : le premier choix est « IA de ce poste » (coché si le modèle vidéo est installé), puis Gemini, puis Google Flow. Sujet, « Fabriquer » : la barre du bas suit le calcul ; à la fin, le plan s'affiche pour être regardé, puis inséré, gardé ou jeté.
 3. Fabrique › Vidéo › Histoire en plusieurs plans : texte plus grand, l'essentiel en gras ; « Vidéo » propose d'abord ce poste, Gemini, puis Flow en dernier ; « Nouvelle histoire… » en bas à gauche.
-4. Atelier IA (Effet IA sur le film) : liste de gauche par ordre alphabétique, noms longs à la ligne, pas de barre de défilement horizontale.
+4. Atelier IA (Effets tout faits sur le film) : liste de gauche par ordre alphabétique, noms longs à la ligne, pas de barre de défilement horizontale.
 5. Préférences › Comptes et emplacements › Ajouter › pCloud (WebDAV) : adresse déjà remplie (https://ewebdav.pcloud.com), adresse e-mail et mot de passe pCloud, « Tester la connexion ». Puis, dans Projets entre vos appareils, choisir ce compte pour les rushes et son dossier d'échange (T58, étapes 3 à 6).
 
 ## T58 — 0.9.42 : pCloud, kDrive et lieu d'échange des rushes

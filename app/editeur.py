@@ -2345,6 +2345,8 @@ class Editeur(QWidget):
             self.poser_decor(ident)
         elif quoi == "objet_video":
             self.changer_objet_video(ident)
+        elif quoi == "effets_faits":
+            self.atelier_ia("video")
         elif quoi == "agrandir_hd":
             self.agrandir_hd(ident)
         elif quoi == "tampon_raccord":

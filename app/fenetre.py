@@ -1164,7 +1164,7 @@ class Fenetre(QMainWindow):
                     _("Image de départ, instants clés, références nommées, consigne courte : vous voyez exactement ce qui part "
                       "chez Grok (votre clef xAI, prix annoncé). Pour essayer une idée et comparer les essais."),
                     self.labo_grok),
-                ent(None, _("Effet IA sur le film (dessin animé, ralenti, agrandir, photo 3D…)…"),
+                ent(None, _("Effets tout faits sur le film (en images)…"),
                     _("Plus de cinquante effets tout faits, chacun montré en mouvement sur votre image : fondre, gonfler, changer la tenue, "
                       "pluie, neige, dessin animé, ralenti… Gratuits sur ce poste, ou par l'IA cloud avec le prix avant."), quand(lambda e: e.atelier_ia("video"))),
                 ent(None, _("Histoire en plusieurs plans (Séquence IA)…"),

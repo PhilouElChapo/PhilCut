@@ -258,6 +258,13 @@ def retablir(params, effet_id):
     params["effets_ia_perso"] = perso
 
 
+def vrais_exemples():
+    """Des vrais résultats sont-ils livrés avec cette version (catalogue/apercus) ?"""
+    from .catalogue_ligne import _livre
+    d = _livre("apercus")
+    return os.path.isdir(d) and any(n.endswith(".jpg") for n in os.listdir(d))
+
+
 def nom_court(e):
     """Le nom sur la vignette : sans le moteur ni « (partie en jaune) », dits à côté."""
     import re

@@ -1,0 +1,46 @@
+# 1.4.209 : un vrai exemple de chaque effet de Grok pour les vignettes (outils_dev/apercus_grok.py). Lance a la main, ou en
+# changeant outils_dev/apercus_grok.declencher ; clef du secret XAI_API_KEY, jamais affichee ; 5 $ au plus par lancement ; sans
+# secret, rien n'est fait. Les planches vont dans catalogue/apercus et partent avec la version suivante de PhilCut.
+name: Exemples des effets Grok
+
+on:
+  push:
+    branches: [main]
+    paths: ["outils_dev/apercus_grok.declencher"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: exemples-effets-grok
+
+jobs:
+  exemples:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1 libpulse0
+          pip install -q -r requirements.txt
+      - name: Exemples
+        env:
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+        run: python outils_dev/apercus_grok.py
+      - name: Enregistrement
+        if: always()
+        run: |
+          [ -d catalogue/apercus ] || exit 0
+          git config user.name "PhilCut catalogue"
+          git config user.email "catalogue@users.noreply.github.com"
+          git add catalogue/apercus
+          git diff --cached --quiet && exit 0
+          git commit -m "Catalogue : vrais exemples des effets Grok"
+          git pull -q --rebase origin main
+          git push -q origin main

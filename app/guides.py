@@ -494,8 +494,8 @@ def _guides_integres():
          "etapes": [
              {"texte": _("Pour un passage : posez la partie jaune dessus (fanions [ et ] sur la règle). Pour une image : placez la "
                          "ligne rouge dessus.")},
-             {"texte": _("Fabrique IA › Vidéo › « Effet IA sur le film… »."),
-              "montrer": {"menu": [_("Fabrique IA"), _("Vidéo"), _("Effet IA sur le film (dessin animé, ralenti, agrandir, photo 3D…)…")]},
+             {"texte": _("Fabrique IA › Vidéo › « Effets tout faits sur le film… »."),
+              "montrer": {"menu": [_("Fabrique IA"), _("Vidéo"), _("Effets tout faits sur le film (en images)…")]},
               "fait": "fenetre:DialogueAtelierIA"},
              {"texte": _("Image : choisissez le style à gauche, puis « Fait par » : ce poste, Gemini ou Grok. Vidéo : choisissez un "
                          "effet « Grok : … » (anime, 3D, pâte à modeler, aquarelle, ou « mon effet » décrit en une phrase).")},
@@ -521,9 +521,9 @@ def _guides_integres():
              {"texte": _("Un sujet qui n'est pas une personne (avion, animal, objet), ou un détourage plus fin : dans l'Inspecteur, "
                          "« Préparer par l'IA cloud (environ … $)… » : le prix est demandé, la barre du bas suit, puis la méthode passe "
                          "seule à « IA cloud, tout sujet ».")},
-             {"texte": _("Ou seulement flouter le fond : ligne rouge sur le plan, puis Fabrique IA › Vidéo › Effet IA sur le film… › "
+             {"texte": _("Ou seulement flouter le fond : ligne rouge sur le plan, puis Fabrique IA › Vidéo › Effets tout faits sur le film… › "
                          "« Flou d'arrière-plan (effet portrait) » › Créer."),
-              "montrer": {"menu": [_("Fabrique IA"), _("Vidéo"), _("Effet IA sur le film (dessin animé, ralenti, agrandir, photo 3D…)…")]},
+              "montrer": {"menu": [_("Fabrique IA"), _("Vidéo"), _("Effets tout faits sur le film (en images)…")]},
               "fait": "fenetre:DialogueAtelierIA"},
          ]},
         {"id": "suite_voix", "etat": "ok",
@@ -1375,9 +1375,9 @@ def _guides_integres():
              {"texte": _("Placez la ligne rouge sur la dernière image du premier rush.")},
              {"texte": _("Arrêt sur image : clic droit sur le plan › « Figer l'image à cet endroit (cadre photo, légende)… »."),
               "montrer": {"clic_droit": [_("Figer l'image à cet endroit (cadre photo, légende)…")]}},
-             {"texte": _("Ou l'animer : Fabrique IA › Vidéo › Effet IA sur le film… › « Animer l'image » ou « Photo 3D à partir de "
+             {"texte": _("Ou l'animer : Fabrique IA › Vidéo › Effets tout faits sur le film… › « Animer l'image » ou « Photo 3D à partir de "
                          "l'image (3 s) » › Créer, regarder, Poser."),
-              "montrer": {"menu": [_("Fabrique IA"), _("Vidéo"), _("Effet IA sur le film (dessin animé, ralenti, agrandir, photo 3D…)…")]},
+              "montrer": {"menu": [_("Fabrique IA"), _("Vidéo"), _("Effets tout faits sur le film (en images)…")]},
               "fait": "fenetre:DialogueAtelierIA"},
              {"texte": _("Ou une transition : volet Effets, cherchez « transition », glissez-la sur le début du plan qui arrive. "
                          "Montage › Montage automatique › « Transitions automatiques… » en pose une à chaque coupe."),

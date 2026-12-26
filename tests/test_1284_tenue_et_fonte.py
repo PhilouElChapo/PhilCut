@@ -74,6 +74,30 @@ class Tenue(unittest.TestCase):
         self.assertEqual([p[0] for p in possibles if p[0] != "local"][:2], ["720", "1080"])
         self.assertEqual([p for p in TV.agrandissements({}, s) if p[0] != "local"], [])
 
+    def test_tenue_d_essai_sans_bibliotheque(self):
+        from app import bibliotheque_creations as B, sequence_ia as Q
+        vu = {}
+
+        def grok(params, v, consigne, sortie, progression=None, arret=None, conserver=True):
+            vu.update(consigne=consigne, conserver=conserver)
+            return video(sortie, "1280x720", 1)
+        t = TV.essai("pantalon en tweed brun", piece=True)
+        pa = {"clef_xai": "x", "clef_modal": "a:b", "clef_fal": "a:b"}
+        self.assertEqual(TV.moteur_pour(pa, t, "wearact"), "grok")          # jamais WearAct, qui n'a pas de filtre
+        with mock.patch.object(V, "retoucher_xai", grok), mock.patch.object(Q, "_anglais", lambda a, b: "brown tweed trousers"), \
+                mock.patch.object(B, "garder", lambda *a, **k: self.fail("rien ne doit être gardé")):
+            TV.fabriquer(pa, "grok", self.src, 0, 1.0, t, os.path.join(self.d, "g.mp4"))
+        self.assertIn("brown tweed trousers", vu["consigne"])
+        self.assertIn("all the other clothes stay the same", vu["consigne"])
+        self.assertFalse(vu["conserver"])
+        photo = TV.essai("", next(x["image"] for x in TV.tenues({}, "wearact")))
+        self.assertEqual(TV.moteur_pour(pa, photo, "grok"), "muse")
+        with mock.patch.object(CM, "wearact_video", lambda *a, **k: self.fail("ne doit pas partir")):
+            with self.assertRaises(ValueError):
+                TV.fabriquer(pa, "wearact", self.src, 0, 1, photo, os.path.join(self.d, "s.mp4"))
+        with self.assertRaises(ValueError):
+            TV.essai("  ")
+
     def test_muse_recoit_la_tenue(self):
         vu = {}
 
@@ -174,6 +198,17 @@ class Fenetres(unittest.TestCase):
         self.assertTrue(dl.b_go.isEnabled())
         self.assertEqual(debordements(dl), [])
 
+        self.ed.params["clef_xai"] = "x"                                  # une tenue d'essai : en tête de liste, oubliée ensuite
+        dl.phrase.setText("jupe en cachemire beige")
+        dl.essayer()
+        self.assertEqual(dl.moteur.currentData(), "grok")
+        self.assertEqual(dl.tenue()["source"], "essai")
+        self.assertFalse(dl.b_garder.isHidden())
+        self.assertEqual(debordements(dl), [])
+        autre = DialogueTenueVideo(self.ed, self.c, 0.0, 2.0)
+        self.assertFalse([1 for i in range(autre.liste.count()) if autre.liste.item(i).data(0x0100)["id"].startswith("essai")])
+        autre.close()
+
         def faux(params, moteur_, chemin, debut, duree, tenue, sortie, *a, **k):
             return video(sortie, "832x480", 2)
         with mock.patch.object(TV, "fabriquer", faux):
@@ -188,7 +223,7 @@ class Fenetres(unittest.TestCase):
         dl.poser()
         self.assertTrue(any((c.get("nom") or "").strip() and self.ed.projet.media(c["media"])["chemin"] == dl.resultat
                             for p in self.ed.projet.pistes_video()[1:] for c in self.ed.projet.clips_piste(p)), n)
-        self.ed.params["clef_modal"] = ""
+        self.ed.params["clef_modal"] = self.ed.params["clef_xai"] = ""
         dl.close()
 
 

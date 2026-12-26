@@ -68,6 +68,10 @@ class DialogueAtelierIA(QDialog):
         self.liste.setResizeMode(QListWidget.Adjust)
         self.liste.currentItemChanged.connect(self._choisi)
         vg.addWidget(self.liste, 1)
+        self.sur_mon_image = QCheckBox(_("Montrer le mouvement sur mon image"))
+        self.sur_mon_image.setToolTip(_("Sinon, les vignettes montrent de vrais résultats, sur des images d'exemple"))
+        self.sur_mon_image.toggled.connect(lambda _o: self._dessiner_apercus())
+        vg.addWidget(self.sur_mon_image)
         self._boucles, self._recus, self._dessin, self._position_vue = {}, [], None, None
         self._battement = QTimer(self)                # les vignettes bougent, 8 images par seconde
         self._battement.setInterval(125)
@@ -341,6 +345,7 @@ class DialogueAtelierIA(QDialog):
     def _mode_vignettes(self, oui):
         from PySide6.QtCore import QSize
         self.groupe.setVisible(oui)
+        self.sur_mon_image.setVisible(oui and EI.vrais_exemples())
         self.aide.setText(_("Chaque effet bouge sur l'image de la ligne rouge : choisissez, modifiez la phrase si vous voulez, puis « Créer ». "
                             "Gratuit sur ce poste, ou par l'IA cloud : le prix est écrit et demandé avant.") if oui else self._aide_poste)
         self.liste.setViewMode(QListWidget.IconMode if oui else QListWidget.ListMode)
@@ -376,9 +381,10 @@ class DialogueAtelierIA(QDialog):
         vus = [self.liste.item(i).data(Qt.UserRole) for i in range(self.liste.count())]
         ids = {e["id"] for e in vus}
         effets = vus + [e for e in EI.tous(self.ed.params) if e["famille"] == "video" and e["id"] not in ids]
-        source, recus = self.source, self._recus
+        source, recus, vrais = self.source, self._recus, not self.sur_mon_image.isChecked()
         self._position_vue = self.ed.timeline.position
-        self._dessin = Tache(lambda t: A.tout_dessiner(source, effets, lambda i, ims, quoi: recus.append((i, ims, quoi)), t.arret_demande),
+        self._dessin = Tache(lambda t: A.tout_dessiner(source, effets, lambda i, ims, quoi: recus.append((i, ims, quoi)), t.arret_demande,
+                                                       vrais),
                              _("Aperçus des effets"))
         self._dessin.lier(self)
         self._dessin.start()
@@ -404,7 +410,8 @@ class DialogueAtelierIA(QDialog):
         b = self._boucles.get((e or {}).get("id"))
         if b and not self.resultat and not self.apercu_media.isVisible():
             self.img_resultat.setPixmap(b[0][self._rang % len(b[0])].scaled(360, 203, Qt.KeepAspectRatio, Qt.SmoothTransformation))
-            self.dit_apercu.setText({"clip": _("Votre dernier clip avec cet effet."), "tenue": _("Quelques tenues."),
+            self.dit_apercu.setText({"clip": _("Votre dernier clip avec cet effet."),
+                                     "vrai": _("Un vrai résultat, fait par Grok sur une image d'exemple."), "tenue": _("Quelques tenues."),
                                      "exemple": _("Idée du mouvement, sur une image d'exemple. L'IA fait plus fin, et chaque fois différent.")}.get(
                 b[2], "" if (e.get("groupe") == "retouche" or not e.get("apercu")) else
                 _("Idée du mouvement, dessinée par PhilCut sur votre image. L'IA fait plus fin, et chaque fois différent.")
