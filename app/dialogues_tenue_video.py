@@ -5,7 +5,7 @@ import time
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QIcon
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMessageBox,
                                QProgressBar, QPushButton, QVBoxLayout)
 
 from . import tenue_video as TV
@@ -42,8 +42,8 @@ class DialogueTenueVideo(QDialog):
         self.moteur.setAccessibleName(_("Fait par"))
         for k in ("wearact", "grok", "muse"):
             self.moteur.addItem(TV.MOTEURS[k], k)
-        self.moteur.setToolTip(_("WearAct : clips personnels oui, publicité ou vidéo d'une entreprise non ; seulement les tenues livrées "
-                                 "avec PhilCut. Grok : une tenue ou une pièce décrite par une phrase. Muse : aussi d'après une image."))
+        self.moteur.setToolTip(_("WearAct : clips personnels oui, publicité ou vidéo d'une entreprise non ; tenues livrées avec PhilCut "
+                                 "ou composées. Grok : une tenue ou une pièce décrite par une phrase. Muse : aussi d'après une image."))
         h.addWidget(self.moteur, 1)
         lay.addLayout(h)
         self.liste = QListWidget()
@@ -56,39 +56,29 @@ class DialogueTenueVideo(QDialog):
         self.liste.setMinimumHeight(140)
         self.liste.setAccessibleName(_("Tenue"))
         lay.addWidget(self.liste, 1)
-        # 1.4.209 : une tenue pour essayer, qui n'entre pas dans la bibliothèque
+        # 1.4.210 : une tenue vue et validée avant d'être mise ; elle n'entre pas dans la bibliothèque sans un clic
         self.essais = []
         h = QHBoxLayout()
-        self.phrase = QLineEdit()
-        self.phrase.setAccessibleName(_("Une tenue ou une pièce à essayer"))
-        self.phrase.setPlaceholderText(_("Essayer, sans rien garder : pantalon en tweed brun, jupe en cachemire beige…"))
-        self.phrase.returnPressed.connect(lambda: self.essayer())
-        h.addWidget(self.phrase, 1)
+        self.b_composer = QPushButton(_("Composer une tenue…"))
+        self.b_composer.setToolTip(_("Des listes, une phrase ou une photo : vous voyez le dessin, vous le corrigez, vous validez. Pour WearAct, Muse et Grok"))
+        self.b_composer.clicked.connect(lambda: self.composer())
+        h.addWidget(self.b_composer)
+        self.b_libre = QPushButton(_("Tenue libre…"))
+        self.b_libre.setToolTip(_("Une phrase ou une photo telle quelle, que vous voyez et corrigez avant. Pour Muse et Grok, au prix de ces services"))
+        self.b_libre.clicked.connect(lambda: self.libre())
+        h.addWidget(self.b_libre)
+        h.addStretch(1)
         self.quoi = QComboBox()
         self.quoi.setAccessibleName(_("Ce qui change"))
-        self.quoi.addItem(_("Cette pièce seulement"), True)
+        self.quoi.addItem(_("Ces pièces seulement"), True)
         self.quoi.addItem(_("Toute la tenue"), False)
+        self.quoi.currentIndexChanged.connect(lambda _i: self._change_quoi())
         h.addWidget(self.quoi)
-        lay.addLayout(h)
-        h = QHBoxLayout()
-        self.b_essai = QPushButton(_("Essayer cette phrase"))
-        self.b_essai.clicked.connect(lambda: self.essayer())
-        h.addWidget(self.b_essai)
-        self.b_image = QPushButton(_("Essayer une image…"))
-        self.b_image.setToolTip(_("Une photo du vêtement seul, de préférence sans visage"))
-        self.b_image.clicked.connect(lambda: self.essayer_image())
-        h.addWidget(self.b_image)
-        from .dialogues_tenues import PRIX_IMAGE
-        self.b_dessin = QPushButton(_("La dessiner d'abord ({p} $)", p=_dollars(PRIX_IMAGE)))
-        self.b_dessin.setToolTip(_("Gemini dessine le vêtement d'après la phrase ; Muse le met ensuite sur la personne, pareil à l'image"))
-        self.b_dessin.clicked.connect(lambda: self.dessiner())
-        h.addWidget(self.b_dessin)
-        h.addStretch(1)
         lay.addLayout(h)
         self.b_garder = QPushButton(_("★ Garder dans ma bibliothèque"))
         self.b_garder.setToolTip(_("Seulement si vous voulez la réutiliser : sans ce clic, l'essai disparaît avec la fenêtre"))
         self.b_garder.clicked.connect(lambda: self.garder())
-        self.accord = QCheckBox(_("Personnage inventé, ou adulte qui est d'accord"))
+        self.accord = QCheckBox(_("Je m'engage : personnage inventé ou adulte d'accord, usage légal"))
         self.accord.setToolTip(_("Changer les vêtements d'une vraie personne sans son accord n'est pas permis, ni ceux d'un mineur."))
         h = QHBoxLayout()
         h.addWidget(self.accord, 1)
@@ -132,7 +122,6 @@ class DialogueTenueVideo(QDialog):
         self.moteur.currentIndexChanged.connect(lambda _i: self._remplir())
         self.accord.toggled.connect(lambda _b: self._maj())
         self.liste.currentItemChanged.connect(lambda *_a: self._choisie())
-        self.phrase.textChanged.connect(lambda _t: self._maj())
         libre = next((i for i in range(3) if not TV.manque(self.params, self.moteur.itemData(i))), 0)
         self.moteur.setCurrentIndex(libre)
         self._remplir()
@@ -173,30 +162,31 @@ class DialogueTenueVideo(QDialog):
                 return
         self._maj()
 
-    def _ajouter(self, texte="", image=""):
-        try:
-            t = TV.essai(texte, image, bool(self.quoi.currentData()))
-        except ValueError as e:
-            self.etat.setText("⚠ " + str(e))
-            return None
+    def ajouter(self, t):
+        """Une tenue validée : en tête de liste, choisie, et rien n'est gardé."""
         self.essais.append(t)
         self._remplir(t["id"])
         self.liste.scrollToTop()
         return t
 
-    def essayer(self):
-        return self._ajouter(self.phrase.text())
+    def composer(self):
+        from .dialogues_tenue_composee import DialogueComposer
+        d = DialogueComposer(self, (self.tenue() or {}).get("composition"))
+        return self.ajouter(d.resultat) if d.exec() and d.resultat else None
 
-    def essayer_image(self, chemin=None):
-        from .widgets import ouvrir_fichier
-        chemin = chemin or ouvrir_fichier(self, _("Image de la tenue"), _("Images") + " (*.png *.jpg *.jpeg *.webp)", "image", self.params)
-        return self._ajouter(self.phrase.text(), chemin) if chemin else None
+    def libre(self):
+        from .dialogues_tenue_composee import DialogueLibre
+        d = DialogueLibre(self)
+        return self.ajouter(d.resultat) if d.exec() and d.resultat else None
 
-    def dessiner(self):
-        from .dialogues_tenues import lancer_dessin
-        texte = self.phrase.text().strip()
-        if texte and not self._en_calcul():
-            lancer_dessin(self, "", texte, (self.b_dessin, self.b_go), self.etat, lambda png: (self._ajouter(texte, png), self._maj()))
+    def _change_quoi(self):
+        t = self.tenue()
+        if t is not None and "piece" in t:
+            t["piece"] = bool(self.quoi.currentData())
+            self.liste.currentItem().setData(Qt.UserRole, t)
+            for e in self.essais:
+                if e["id"] == t["id"]:
+                    e["piece"] = t["piece"]
 
     def garder(self):
         from . import bibliotheque_creations as B
@@ -204,11 +194,13 @@ class DialogueTenueVideo(QDialog):
         if not t or t.get("source") != "essai":
             return
         try:
-            B.garder(self.params, "tenue", t["nom"], t["description"], {"image_tenue": t["image"]} if t.get("image") else None, None)
+            B.garder(self.params, "tenue", t["nom"], t["description"], {"image_tenue": t["image"]} if t.get("image") else None,
+                     {"en": t.get("en", ""), "fr_origine": t["description"], "composition": t["composition"], "empreinte": t["empreinte"],
+                      "piece": t["piece"]} if t.get("composition") else None)
         except (OSError, ValueError) as e:
             self.etat.setText("✕ " + texte_erreur(e)[:300])
             return
-        self.essais.remove(t)
+        self.essais = [e for e in self.essais if e["id"] != t["id"]]
         self._remplir()
         self.etat.setText(_("✓ « {n} » est dans votre bibliothèque, rubrique Tenue.", n=t["nom"]))
 
@@ -220,14 +212,18 @@ class DialogueTenueVideo(QDialog):
         self.b_go.setText(_("Changer la tenue (environ {p} $)", p=_dollars(TV.prix(k, self.duree))))
         manque = TV.manque(self.params, k)
         if not manque and not self.accord.isChecked():
-            manque = _("Pour lancer : cochez la case ci-dessus (personnage inventé, ou adulte qui est d'accord).")
+            manque = _("Pour lancer : cochez votre engagement ci-dessus.")
         libre = not self._en_calcul()
         t = self.tenue()
         self.b_go.setEnabled(not manque and libre and t is not None)
         self.b_garder.setVisible(bool(t) and t.get("source") == "essai")
-        ecrit = bool(self.phrase.text().strip())
-        self.b_essai.setEnabled(ecrit)
-        self.b_dessin.setEnabled(ecrit and libre)
+        self.b_composer.setEnabled(libre)
+        self.b_libre.setEnabled(libre)
+        reglable = t is not None and (t.get("source") == "essai" or bool(t.get("composition")))
+        self.quoi.setEnabled(reglable)
+        self.quoi.blockSignals(True)
+        self.quoi.setCurrentIndex(0 if reglable and t.get("piece") else 1)
+        self.quoi.blockSignals(False)
         if libre and not self.resultat:
             self.etat.setText(manque)
         self.b_poser.setVisible(bool(self.resultat))

@@ -3,13 +3,14 @@ faits ; on sait qu'on sera en 480, puis après on passe en 720 voire plus par no
 
 Moteurs au choix, sur clic et prix annoncé :
 - WearAct (Taobao), chez Modal avec le jeton de l'utilisateur : 480p, mouvements suivis de près ; usage non commercial. Le modèle
-  n'a pas de filtre : il ne reçoit que des tenues livrées avec PhilCut, toutes habillées, jamais une image apportée.
+  n'a pas de filtre : il ne reçoit que des tenues livrées avec PhilCut, ou composées dans ses listes (tenue_composee.py, 1.4.210),
+  jamais une image ou une phrase apportée.
 - Grok (xAI), avec la clef de l'utilisateur : la tenue ou la pièce décrite par une phrase, le moins cher des services.
 - Muse Video 2 (Meta), par fal.ai : 720p, toutes les tenues, celles de la bibliothèque comprises ; les règles du service
   s'appliquent.
 1.4.209 (Philippe, 26/12 10h21 : « mettre l'image d'une tenue, ou la décrire, pour essayer, sans que la bibliothèque la garde ;
 la bibliothèque, comme son nom l'indique, retient ce que l'on réutilisera ») : une tenue d'essai (« essai:… ») ne vit que dans la
-fenêtre. Elle passe par Grok ou Muse, dont le filtre est celui du service ; jamais par WearAct, qui n'en a pas.
+fenêtre. Libre (phrase, photo), elle passe par Grok ou Muse, dont le filtre est celui du service ; composée, par les trois.
 Puis, si l'on veut, le plan passe en 720p ou plus par « Agrandir en haute définition » (SeedVR2, Modal) ou ×2 sur ce poste.
 """
 import os
@@ -26,13 +27,14 @@ ECARTEES = ("cat:t_plage", "cat:t_robe_soiree")          # tenues légères : pa
 
 
 def tenues(params, moteur):
-    """Les tenues que ce moteur accepte, par ordre alphabétique. WearAct : celles du catalogue livré, avec leur image."""
-    from . import tenues as T
+    """Les tenues que ce moteur accepte, par ordre alphabétique. WearAct : celles du catalogue livré, et les composées gardées."""
+    from . import tenue_composee as TC, tenues as T
     if moteur == "wearact":
         from . import catalogue_prompts as CP
         out = [{"id": "cat:" + e["id"], "nom": e["nom_affiche"], "description": e["description_affichee"], "en": e["en"],
                 "image": CP.image(e), "vue": CP.image(e)} for e in CP.entrees("tenue")]
         out = [t for t in out if t["id"] not in ECARTEES and t["image"] and os.path.exists(t["image"])]
+        out += [t for t in T.toutes(params) if t["source"] == "biblio" and TC.valide(t)]
     else:
         out = T.toutes(params)
     return sorted(out, key=lambda t: T._net(t["nom"]))
@@ -58,6 +60,9 @@ def prix(moteur, duree):
 def consigne(tenue, moteur):
     from . import tenues as T
     d = T.texte_anglais(tenue)
+    if moteur == "wearact" and tenue.get("composition"):
+        from . import tenue_composee as TC
+        return TC.consigne_wearact(tenue)
     if moteur == "wearact":
         return (f"Replace the person's whole outfit with the outfit in [image1]: {d}. Keep the person's face, hairstyle, body, "
                 "movements and the background.")
@@ -65,6 +70,40 @@ def consigne(tenue, moteur):
         return (f"the main person now wears this item, for the whole shot: {d}. It takes the place of the matching garment; all the other "
                 "clothes stay the same. Same face, same hair, same body, same movements, same camera and background")
     return f"the main person now wears this outfit, for the whole shot: {d}. Same face, same hair, same body, same movements, same camera and background"
+
+
+CONSIGNE_SORTIR = ("Fashion product photograph of the clothes worn or shown in the reference image, on their own: same cut, same material, same "
+                   "colours, same seams, buttons, zips and pockets. Each garment entirely visible, arranged as worn on an invisible mannequin, "
+                   "plain light grey background, front view, even studio light, photorealistic. The picture shows only the clothes")
+
+
+def sortir(params, photo, texte=""):
+    """La tenue d'une photo, seule, sans la personne, dessinée par Gemini : chemin PNG. Pour le chemin libre (Muse)."""
+    from . import ia, sequence_ia as Q
+    c = CONSIGNE_SORTIR + (". Keep this in mind: " + Q._anglais(texte, True) if texte.strip() else "")
+    return _png(ia.generer_image_refs(params, c, [photo], legendes=["the clothes to show on their own"]))
+
+
+def dessiner_libre(params, texte):
+    from . import ia, sequence_ia as Q
+    from .dialogues_tenues import CONSIGNE
+    return _png(ia.generer_image(params, CONSIGNE + Q._anglais(texte, True)))
+
+
+def corriger(params, png, phrase):
+    """Le dessin, corrigé par une phrase : un nouveau PNG ; l'ancien reste."""
+    from . import ia, sequence_ia as Q
+    with open(png, "rb") as f:
+        octets = f.read()
+    return _png(ia.retoucher_image(params, octets, "Change this picture of clothes as follows, and keep everything else the same: "
+                                   + Q._anglais(phrase, True)))
+
+
+def _png(octets):
+    f = os.path.join(tempfile.mkdtemp(prefix="philcut-tenue-"), "tenue.png")
+    with open(f, "wb") as fh:
+        fh.write(octets)
+    return f
 
 
 def extraire(chemin, debut, duree, dossier):
@@ -102,7 +141,7 @@ def essai(texte="", image="", piece=True):
 
 def moteur_pour(params, tenue, voulu):
     """Le moteur qui sait faire cette tenue : une image demande Muse, une phrase va aussi avec Grok."""
-    if tenue["source"] != "essai":
+    if tenue["source"] != "essai" or tenue.get("composition"):
         return voulu
     possibles = ["muse"] if tenue.get("sans_texte") else ["muse", "grok"] if tenue.get("image") else ["grok", "muse"]
     if voulu in possibles:
@@ -114,8 +153,10 @@ def fabriquer(params, moteur, chemin, debut, duree, tenue, sortie, progression=N
     """Le passage avec la nouvelle tenue, et son son d'origine."""
     prog = progression or (lambda f, t="": None)
     duree = min(float(duree), MAX_DUREE)
-    if moteur == "wearact" and tenue["id"] not in {t["id"] for t in tenues(params, moteur)}:
-        raise ValueError(_("WearAct ne prend que les tenues livrées avec PhilCut ; pour celle-ci, choisissez Muse Video 2."))
+    if moteur == "wearact":
+        from . import tenue_composee as TC
+        if not (TC.valide(tenue) if tenue.get("composition") else tenue["id"] in {t["id"] for t in tenues(params, moteur)}):
+            raise ValueError(_("WearAct ne prend que les tenues livrées ou composées dans PhilCut ; pour celle-ci, choisissez Muse Video 2."))
     d = tempfile.mkdtemp(prefix="philcut_tenue_")
     try:
         prog(0.02, _("Préparation du passage…"))

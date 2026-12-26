@@ -199,8 +199,7 @@ class Fenetres(unittest.TestCase):
         self.assertEqual(debordements(dl), [])
 
         self.ed.params["clef_xai"] = "x"                                  # une tenue d'essai : en tête de liste, oubliée ensuite
-        dl.phrase.setText("jupe en cachemire beige")
-        dl.essayer()
+        dl.ajouter(TV.essai("jupe en cachemire beige"))
         self.assertEqual(dl.moteur.currentData(), "grok")
         self.assertEqual(dl.tenue()["source"], "essai")
         self.assertFalse(dl.b_garder.isHidden())

@@ -4,7 +4,14 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.209 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.210 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.210 (composer sa tenue, la voir, la valider)
+- Changer la tenue > « Composer une tenue... » : femme ou homme, jusqu'a six pieces (vetements, chaussures, accessoires), coupe, longueur, matiere, couleur, motif, details. Gemini la dessine en grand (0,04 $), vous changez un choix, vous redessinez ou vous validez, puis WearAct la met (480p, a agrandir ensuite). Les dessins precedents restent a portee.
+- Une phrase ou une photo, meme d'une personne habillee, remplit les choix : votre IA lit seulement les vetements.
+- « Tenue libre... » : une phrase ou une photo telle quelle, corrigee par des phrases avant de valider, pour Muse et Grok. Gemini peut sortir la tenue de la photo, sans la personne.
+- « Garder dans ma bibliotheque » reste un choix ; une tenue composee et gardee resservira aussi avec WearAct.
+- Votre engagement (personnage invente ou adulte d'accord, usage legal) se coche avant l'envoi.
 
 ### 1.4.209 (essayer une tenue sans la garder)
 - Changer la tenue : ecrivez une tenue ou une seule piece (« pantalon en tweed brun »), ou donnez une image. L'essai disparait avec la fenetre ; « Garder dans ma bibliotheque » seulement si vous le voulez.

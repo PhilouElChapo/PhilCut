@@ -80,7 +80,8 @@ def toutes(params):
             out.append({"id": "biblio:" + e["id"], "nom": e["nom"], "description": e.get("description", ""),
                         "en": (e.get("donnees") or {}).get("en", ""), "image": (e.get("fichiers") or {}).get("image_tenue", ""),
                         "vue": B.apercu(e),          # 1.4.195 : ce qu'on montre (une photo rangée aussi) ; « image » seule part aux IA
-                        "source": "biblio"})
+                        "source": "biblio", "composition": (e.get("donnees") or {}).get("composition"),
+                        "empreinte": (e.get("donnees") or {}).get("empreinte", ""), "piece": (e.get("donnees") or {}).get("piece", False)})
     except Exception:          # noqa: BLE001 : sans bibliothèque, les tenues toutes faites restent
         pass
     for x in pretes():
