@@ -95,11 +95,12 @@ if vrai and reussi and os.environ.get("ESSAI_WEARACT", "0") == "1":   # 1.4.207 
     import cv2
     d = "essai_wearact"
     os.makedirs(d, exist_ok=True)
-    court = os.path.join(d, "source.mp4")
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", os.environ["ESSAI_WEARACT_VIDEO"], "-t", "3", "-an", court], check=True)
-    import modal
-    for tenue, consigne in (("t_smoking", "Replace the person's whole outfit with the outfit in [image1]: black tuxedo, white shirt, "
-                                          "bow tie, patent shoes. Keep the person's face, hairstyle, movements and the background."),):
+    import base64, modal
+    from app import catalogue_prompts as CP, tenue_video as TV
+    for tenue, duree in (("t_smoking", "3"), ("t_pilote_ligne", "10")):
+        court = os.path.join(d, f"source_{duree}.mp4")
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", os.environ["ESSAI_WEARACT_VIDEO"], "-t", duree, "-an", court], check=True)
+        consigne = TV.consigne({"en": next(e["en"] for e in CP.entrees("tenue") if e["id"] == tenue)}, "wearact")
         t0 = time.time()
         with modal.enable_output():
             octets, calcul = CM.wearact_video({"clef_modal": vrai}, court, f"catalogue/exemples/{tenue}.jpg", consigne)
@@ -111,5 +112,13 @@ if vrai and reussi and os.environ.get("ESSAI_WEARACT", "0") == "1":   # 1.4.207 
         lu.release()
         print(f"::notice title=WearAct chez Modal::{tenue} : {w}x{h}, {n} images, {calcul:.0f} s de carte, {time.time() - t0:.0f} s en tout")
         reussi = reussi and min(w, h) == 480 and n >= 60
+        planche = os.path.join(d, tenue + ".jpg")          # avant / après en vignettes, aussi dans le journal
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", court, "-i", sortie, "-filter_complex",
+                        f"[0:v]scale=240:416[a];[1:v]scale=240:416[b];[a][b]vstack,select='not(mod(n\\,{max(1, n // 5)}))',tile=5x1",
+                        "-frames:v", "1", "-q:v", "5", planche], check=True)
+        with open(planche, "rb") as f:
+            t64 = base64.b64encode(f.read()).decode()
+        for k in range(0, len(t64), 1000):
+            print(f"PLANCHE {tenue} {t64[k:k + 1000]}")
 print("RESULTAT:", "OK" if reussi else "ECHEC")
 sys.exit(0 if reussi else 1)
