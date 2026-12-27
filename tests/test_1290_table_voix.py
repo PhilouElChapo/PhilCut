@@ -154,6 +154,15 @@ class Fenetre(unittest.TestCase):
             self.assertLess(float(np.abs(y - avant)[2000:-2000].max()), 0.02, q)                  # même calage, même niveau
         d.done(0)
 
+    def test_restauree_jamais_saturee(self):
+        from app import renaissance as R
+        e, r = os.path.join(tempfile.mkdtemp(), "v.wav"), None
+        S.ecrire_wav(chant(3.0) * 1.2, e, T)
+        r = e[:-4] + "_r.flac"
+        pointes = lambda X: X + 0.9 * np.roll(X, 7, axis=2)                                     # un modèle qui ajoute des pointes  # noqa: E731
+        R.restaurer_fichier(e, r, executer=pointes)
+        self.assertLess(float(np.abs(S.lire_tableau(r, T)).max()), 0.97)
+
     def test_proposee_apres_un_essai(self):
         from app.dialogues_chant import DialogueChanter
         c = DialogueChanter(None, {}, self.sortie, self.sortie)

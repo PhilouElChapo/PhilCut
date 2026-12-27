@@ -102,6 +102,9 @@ def restaurer_fichier(entree, sortie, progression=None, arret=lambda: False, exe
     y = restaurer(x, progression, arret, executer)
     r0, r1 = float(np.sqrt(np.mean(x ** 2))), float(np.sqrt(np.mean(y ** 2)))
     y = y * (r0 / r1 if r1 > 1e-9 else 1.0)
+    haut = float(np.abs(y).max(initial=0))
+    if haut > 0.95:                                      # au même niveau moyen, les pointes dépassaient : saturation (vu sur la voix de Philippe)
+        y = y * (0.95 / haut)
     tmp = sortie + ".part.wav"
     S.ecrire_wav(np.stack([y, y], axis=1), tmp, TAUX)
     try:
