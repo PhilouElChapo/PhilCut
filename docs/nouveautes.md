@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.217 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.218 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.218 (qui est qui dans un plan)
+- La tenue choisie n'est plus coupee dans ce qui est dit au modele video.
+- Brouillon 3D : chaque personne a sa couleur, ecrite dans la fenetre (« directrice : vert »), et la consigne dit au modele video quelle couleur est quelle personne et quelle image donne son visage et sa tenue. Deux personnes ne sont plus echangees au hasard.
 
 ### 1.4.217 (la table de mixage de la voix)
 - « Chanter avec ma voix » et la Fabrique musique : bouton « Peaufiner... » une fois le chant fait. Voix, musique, adoucir, corps, mediums, aigu, souffle, vibrato, echo : chaque curseur s'entend tout de suite, pendant l'ecoute.

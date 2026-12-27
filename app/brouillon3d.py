@@ -227,6 +227,70 @@ def _deplier_oeuf(ob):
     return [racine, corps, nez]
 
 
+# 1.4.218 (Philippe, 27/12 : « secrétaire et directrice inverties ») : la couleur de chaque personne ne disait à personne qui elle était
+COULEURS_PERSONNES = (("#2f6fd0", "blue", _("bleu")), ("#d03a3a", "red", _("rouge")), ("#2f9e4f", "green", _("vert")), ("#e0b020", "yellow", _("jaune")),
+                      ("#8a45c8", "purple", _("violet")), ("#e07a20", "orange", _("orange")), ("#20b0b8", "cyan", _("turquoise")),
+                      ("#e070b0", "pink", _("rose")))
+
+
+def nom_couleur(c):
+    """(nom anglais, nom affiché) de la couleur de personne la plus proche ; None pour un gris, qui ne désigne personne."""
+    import colorsys
+    try:
+        h, _l, s = colorsys.rgb_to_hls(*(int(c[k:k + 2], 16) / 255 for k in (1, 3, 5)))
+    except (TypeError, ValueError, IndexError):
+        return None
+    if s < 0.18:
+        return None
+
+    def loin(x):
+        d = abs(colorsys.rgb_to_hls(*(int(x[k:k + 2], 16) / 255 for k in (1, 3, 5)))[0] - h)
+        return min(d, 1 - d)
+    p = min(COULEURS_PERSONNES, key=lambda x: loin(x[0]))
+    return p[1], p[2]
+
+
+def distinguer(brut):
+    """Une couleur bien à elle pour chaque personne d'une scène écrite par l'IA ; celles qui se distinguent déjà ne changent pas."""
+    if not isinstance(brut, dict):
+        return brut
+    qui = [o for o in brut.get("objets") or [] if isinstance(o, dict) and o.get("forme") in ("oeuf", "mannequin")]
+    pris, a_changer = set(), []
+    for o in qui:
+        n = nom_couleur(o.get("couleur"))
+        if n is None or n[0] in pris:
+            a_changer.append(o)
+        else:
+            pris.add(n[0])
+    libres = [c for c in COULEURS_PERSONNES if c[1] not in pris]
+    for o, c in zip(a_changer, libres):
+        o["couleur"] = c[0]
+    return brut
+
+
+def couleurs_personnes(scene):
+    """[(id, fiche, couleur en anglais, couleur affichée)] des personnes du brouillon."""
+    par_id = {o["id"]: o for o in scene.get("objets") or [] if o.get("id")}
+    out = []
+    for i, _f in personnes(scene):
+        n = nom_couleur(par_id[i].get("couleur"))
+        out.append((i, par_id[i].get("fiche") or i, n[0] if n else "", n[1] if n else ""))
+    return out
+
+
+def qui_est_qui(scene, legendes):
+    """Dit au modèle vidéo quelle silhouette de couleur est quelle personne, et quelle image lui donne son visage et sa tenue."""
+    lignes = []
+    for i, fiche, en, _aff in couleurs_personnes(scene):
+        n = next((k + 1 for k, l in enumerate(legendes) for nom in (fiche, i) if l.startswith((nom + ":", nom + " ("))), None)
+        if en and n:
+            lignes.append(f"the {en} figure in @Video1 is {fiche.replace('_', ' ')}, the person of @Image{n}")
+    if not lignes:
+        return ""
+    return ("WHO IS WHO: " + "; ".join(lignes) + ". Each person keeps this identity, place and path during the whole shot, with the face, hair and "
+            "complete outfit of her or his own image; the figure colour is only a label.\n\n")
+
+
 def personnes(scene):
     """1.4.169 : [(id, "oeuf" | "mannequin")] des personnes du brouillon, dans l'ordre."""
     return [(o["id"], "oeuf" if isinstance(o.get("oeuf"), dict) or o.get("forme") == "oeuf" else "mannequin")
@@ -414,7 +478,7 @@ def ecrire(params, description, taille=(1280, 720), duree=6.0, objets_glb=None, 
     r = _demander_scene(params_3d(params), _consigne(L, H, duree, bool(objets_glb)) + _bibliotheque(objets_glb) + _personnages(personnages)
                         + _dessins(dessins), description, {p["id"]: p.get("nom", p["id"]) for p in personnages or []},
                         images=[c for _i, c in images] or None)
-    neuve = valider(r, dossiers_glb)
+    neuve = valider(distinguer(r), dossiers_glb)
     if r.get("oublies"):
         neuve["oublies"] = r["oublies"]
     return neuve
@@ -433,7 +497,7 @@ def corriger(params, scene, remarque, objets_glb=None, dossiers_glb=(), personna
              + remarque)
     r = _demander_scene(params_3d(params, True), _consigne(L, H, scene["duree"], bool(objets_glb)) + _bibliotheque(objets_glb)
                         + _personnages(personnages), texte + "\n" + _dessins(dessins))
-    neuve = valider(r, dossiers_glb)
+    neuve = valider(distinguer(r), dossiers_glb)
     if scene.get("pieces_glb"):
         neuve["pieces_glb"] = scene["pieces_glb"]
         marquer_pieces(neuve, scene["pieces_glb"])
@@ -743,7 +807,7 @@ def relire(params, scene, video, description, n=4):
     defauts = [str(x)[:240] for x in (r.get("defauts") or []) if x][:8]
     if r.get("ok") or not isinstance(r.get("scene"), dict):
         return defauts, None
-    neuve = valider(r["scene"], dossiers)
+    neuve = valider(distinguer(r["scene"]), dossiers)
     if scene.get("pieces_glb"):
         neuve["pieces_glb"] = scene["pieces_glb"]
         marquer_pieces(neuve, scene["pieces_glb"])
@@ -842,7 +906,9 @@ def consigne_video(params, scene, description, legendes):
              "names the reference image that gives that person's face and clothes; an \"oeuf\" is a coloured egg standing for a "
              "real person: it gives only where that person is and where they go, describe natural human gestures for them):\n"
              + json.dumps(_pour_la_consigne(scene), ensure_ascii=False))
-    return ia.demander(params, CONSIGNE_VIDEO.replace("{images}", roles), texte, max_jetons=3000).strip()
+    qui = qui_est_qui(scene, legendes)
+    r = ia.demander(params, CONSIGNE_VIDEO.replace("{images}", roles), qui + texte, max_jetons=3000).strip()
+    return qui + r                                         # écrit par PhilCut, toujours en tête : l'IA pouvait l'oublier
 
 
 def exemple_montre():

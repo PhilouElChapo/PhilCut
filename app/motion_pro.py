@@ -859,7 +859,7 @@ def references_plan(plan, images, m, brouillon):
             continue
         if v.get("chemin"):
             chemins.append(v["chemin"])
-            legendes.append(f"{i}: {v.get('en', '')[:120]}")
+            legendes.append(f"{i}: {v.get('en', '')[:320]}")      # 1.4.218 : à 120 caractères, la tenue était coupée
     for i in plan.get("refs", []):                       # 1.4.89 : la fiche de la bibliothèque aussi, s'il reste de la place
         v = images.get(i) or {}
         if v.get("fiche") and v["fiche"] not in chemins and os.path.exists(v["fiche"]) and len(chemins) < m.get("max_images", 4):

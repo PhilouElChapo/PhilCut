@@ -275,9 +275,12 @@ class DialogueBrouillon3D(QDialog):
         self._choix = {}
         libelles = {"mannequin": _("modélisation précise de mouvement (pantin)"),
                     "oeuf": _("modélisation simple type œuf (déplacement)")}
+        couleurs = {i: c for i, _f, _en, c in B3.couleurs_personnes(self.brouillon["scene"])}
         for ident, forme in B3.personnes(self.brouillon["scene"])[:8]:
             h = QHBoxLayout()
-            h.addWidget(QLabel(_("{n} :", n=ident.replace("_", " "))))
+            lb = QLabel(_("{n} :", n=ident.replace("_", " ")) + (f" <b>{couleurs[ident]}</b>" if couleurs.get(ident) else ""))
+            lb.setToolTip(_("Sa couleur dans le brouillon : vérifiez que chacun est à sa place avant de payer"))
+            h.addWidget(lb)
             c = QComboBox()
             for k, _l in self.MODELISATIONS:
                 c.addItem(libelles[k], k)
