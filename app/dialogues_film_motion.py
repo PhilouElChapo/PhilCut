@@ -544,10 +544,16 @@ class DialogueFilmMotion(QDialog):
                 d.creer()
 
     def _fait(self, k, chemin):
+        court = F.duree_recue(self.film, k, chemin) if self.film["plans"][k]["genre"] == "filme" else None
         F.fait(self.film, k, chemin)
         self._remplir(k)
         self.etat.setText(_("✓ Plan {n} fabriqué : regardez-le, puis passez au suivant ou refaites-le.", n=k + 1))
         self._suivi_en_cours.maintenant()
+        if court:                                          # 1.4.220 : jamais un plan raccourci sans le dire ; la suite partirait de lui
+            self._suite_auto = False
+            self.etat.setText(_("⚠ Plan {n} : la vidéo reçue dure {a} s, vous en vouliez {b}. Gardez-la, ou refaites-la (payant).", n=k + 1,
+                                a=f"{court[0]:.1f}".replace(".", ","), b=f"{court[1]:g}".replace(".", ",")))
+            return
         s = F.suivant(self.film)
         if self._suite_auto and s is not None:
             self.faire(s)

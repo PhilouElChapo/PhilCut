@@ -293,7 +293,7 @@ class _Http(Emplacement):
             self.log(f"← {r.status} {r.reason}  {r.headers.get('Content-Type', '')}  {r.headers.get('Server', '')}")
             return r
         except urllib.error.HTTPError as e:
-            self.dernier_code = e.code
+            self.dernier_code, self.derniers_entetes = e.code, e.headers
             try:
                 corps = e.read(600).decode("utf-8", "replace")
             except Exception:
@@ -853,6 +853,43 @@ class GoogleDrive(_DriveOAuth):
         d = self._appel("POST", f"{DRIVE_ENVOI}/files?uploadType=multipart&fields=id", corps,
                         {"Content-Type": f"multipart/related; boundary={bord}"})
         self._ids["/" + "/".join(p for p in chemin.split("/") if p)] = d["id"]
+
+    # 1.4.220 : gros modèles, un morceau à la fois, repris là où on s'était arrêté (la session du Drive vit une semaine)
+    def session_morceaux(self, chemin, total):
+        dossier, nom = posixpath.split(chemin)
+        parent, i = self._id(dossier, creer=True), self._id(chemin)
+        meta = json.dumps({"name": nom} if i else {"name": nom, "parents": [parent]}).encode()
+        r = urllib.request.Request(f"{DRIVE_ENVOI}/files" + (f"/{i}" if i else "") + "?uploadType=resumable&fields=id", data=meta,
+                                   method="PATCH" if i else "POST")
+        for k, v in (("Authorization", "Bearer " + self._acces()), ("Content-Type", "application/json; charset=UTF-8"),
+                     ("X-Upload-Content-Type", "application/octet-stream"), ("X-Upload-Content-Length", str(total))):
+            r.add_header(k, v)
+        with self._ouvrir(r) as f:
+            session = f.headers.get("Location")
+        if not session:
+            raise ErreurDistant(_("Le Drive n'a pas ouvert d'envoi par morceaux."))
+        return session
+
+    def morceau(self, session, bout, debut, total):
+        """Envoie `bout` (vide : demande seulement où l'on en est). Renvoie le nombre d'octets que le Drive a reçus en tout."""
+        r = urllib.request.Request(session, data=bout, method="PUT")
+        r.add_header("Content-Range", f"bytes {debut}-{debut + len(bout) - 1}/{total}" if bout else f"bytes */{total}")
+        self.dernier_code = None
+        try:
+            with self._ouvrir(r) as f:
+                f.read()
+            return total
+        except ErreurDistant:
+            if self.dernier_code != 308:
+                raise
+        recu = (self.derniers_entetes.get("Range") or "") if self.derniers_entetes else ""
+        return int(recu.rsplit("-", 1)[1]) + 1 if "-" in recu else 0
+
+    def lire_morceau(self, chemin, debut, longueur):
+        i = self._id(chemin)
+        if i is None:
+            raise ErreurDistant(_("Fichier ou dossier introuvable sur le Drive : {chemin}", chemin=chemin))
+        return self._appel("GET", f"{DRIVE_API}/files/{i}?alt=media", brut=True, entetes={"Range": f"bytes={debut}-{debut + longueur - 1}"})
 
     def _envoyer_morceaux(self, contenu, chemin, nom, parent, i, type_mime):
         """Envoi « resumable » du Drive : une session, puis des morceaux de 2 Mo ; chacun a son propre délai."""

@@ -319,6 +319,12 @@ class DialogueBibliothequeCreations(QDialog):
 
     def _choisie(self, r):
         self.courante = self.entrees[r] if 0 <= r < len(self.entrees) else None
+        if self.courante is not None and self.courante["genre"] == "voix":      # 1.4.220 : un modèle arrivé mais pas rangé l'est ici
+            from . import voix_entrainement as VE
+            try:
+                self.courante = self.entrees[r] = VE.adopter(self.courante, self.params)
+            except OSError:
+                pass
         self.b_retirer.setEnabled(self.courante is not None)
         self._detail()
 

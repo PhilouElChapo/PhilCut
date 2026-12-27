@@ -103,7 +103,8 @@ def installer_suivi_http():
             r = origine(url, *a, **k)
         except Exception as e:
             code = getattr(e, "code", None)
-            ecrire(src, f"→ {methode} {court}  ✗ {code or type(e).__name__} {str(e)[:160]}")
+            ecrire(src, f"→ {methode} {court}  ← 308 (morceau reçu, la suite est attendue)" if code == 308 and methode == "PUT" else
+                   f"→ {methode} {court}  ✗ {code or type(e).__name__} {str(e)[:160]}")
             raise
         if noter:
             _derniers[court] = maintenant

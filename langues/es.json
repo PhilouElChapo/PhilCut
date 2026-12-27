@@ -14466,5 +14466,17 @@
  "La voix est restaurée sur ce poste…": "Se restaura la voz en este equipo…",
  "✓ Voix restaurée, dosée à 50 %. Ecoutez, puis bougez « Restaurer » : à gauche la vôtre, à droite la restaurée.": "✓ Voz restaurada, al 50 %. Escuche y mueva «Restaurar»: a la izquierda la suya, a la derecha la restaurada.",
  "Voix restaurée": "Voz restaurada",
- "Le modèle « Restaurer une voix chantée » n'est pas encore sur ce poste (environ 45 Mo, gratuit, licence MIT).": "El modelo «Restaurar una voz cantada» aún no está en este equipo (unos 45 MB, gratis, licencia MIT)."
+ "Le modèle « Restaurer une voix chantée » n'est pas encore sur ce poste (environ 45 Mo, gratuit, licence MIT).": "El modelo «Restaurar una voz cantada» aún no está en este equipo (unos 45 MB, gratis, licencia MIT).",
+ "Synchroniser aussi les modèles de voix appris (environ 400 Mo chacun)": "Sincronizar también los modelos de voz aprendidos (unos 400 MB cada uno)",
+ "Décochée : ils restent sur ce poste. Rien n'est jamais supprimé, ni ici ni là-bas.": "Sin marcar: se quedan en este equipo. Nunca se borra nada, ni aquí ni allí.",
+ "Seulement quand PhilCut ne fait rien": "Solo cuando PhilCut no hace nada",
+ "Aucun calcul, aucune lecture, souris immobile depuis une minute. Vers Google Drive, la copie part par morceaux et reprend où elle s'était arrêtée ; vers les autres lieux, d'un seul tenant.": "Sin cálculos, sin reproducción, ratón quieto desde hace un minuto. Hacia Google Drive, la copia va por partes y continúa donde se detuvo; hacia los demás lugares, de una sola vez.",
+ "Modèle de voix envoyé vers {l} : {a} Mo sur {b}": "Modelo de voz enviado a {l}: {a} MB de {b}",
+ "Modèle de voix reçu de {l} : {a} Mo sur {b}": "Modelo de voz recibido de {l}: {a} MB de {b}",
+ "Modèles de voix": "Modelos de voz",
+ "Modèles de voix avec {l}": "Modelos de voz con {l}",
+ "✓ Modèles de voix : {e} envoyé(s), {r} reçu(s).": "✓ Modelos de voz: {e} enviado(s), {r} recibido(s).",
+ "Le Drive n'avance plus : nouvel essai plus tard.": "El Drive ya no avanza: nuevo intento más tarde.",
+ "✓ Apprise le {d}.": "✓ Aprendida el {d}.",
+ "⚠ Plan {n} : la vidéo reçue dure {a} s, vous en vouliez {b}. Gardez-la, ou refaites-la (payant).": "⚠ Plano {n}: el vídeo recibido dura {a} s, usted quería {b}. Consérvelo o rehágalo (de pago)."
 }

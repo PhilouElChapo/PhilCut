@@ -279,6 +279,20 @@ def filmer(params, film, k, progression=None, arret=lambda: False):
     return GV.generer(params, m["id"], texte, sortie, p["duree"], format_de(film), dep or None, progression, arret, references=refs, **plus)
 
 
+def duree_recue(film, k, chemin):
+    """1.4.220 : (secondes reçues, secondes demandées) quand la vidéo est plus courte que demandé, sinon None ; noté au journal."""
+    from . import moteur
+    p = film["plans"][k]
+    b = (p.get("brouillon") or {}).get("b") or {}
+    voulue = float((b.get("scene") or {}).get("duree") or p["duree"]) if p.get("blender") else float(p["duree"])
+    try:
+        recue = float(moteur.sonder(chemin).get("duree") or 0)
+    except Exception:      # noqa: BLE001
+        return None
+    _noter(film, k, f"vidéo reçue : {recue:.1f} s ({voulue:g} s demandées)")
+    return (recue, voulue) if 0 < recue < voulue - 0.5 else None
+
+
 def _est_lieu(film, ident):
     return any(m["id"] == ident and m.get("decor") for m in film.get("mes_images") or [])
 
@@ -318,6 +332,10 @@ def brouillon(params, film, k, progression=None, arret=lambda: False):
     av(0.32, _("L'IA place la caméra et les personnes…"))
     plan, images = preparer_guide(params, film, k)
     scene = MP.scene_plan3d(params, plan, film["taille"], film["dossier"], images, habiller=False)
+    from . import brouillon3d as B3
+    if abs(float(scene.get("duree") or 0) - plan["duree"]) > 0.05 and not B3.est_eclate(plan.get("en", "")):
+        _noter(film, k, f"scène de {scene.get('duree')} s ramenée aux {plan['duree']} s choisies")
+        scene = B3.etirer(scene, plan["duree"])             # 1.4.220 (Philippe, 27/12 : « n'oublie pas le problème de durée ») : la mienne commande
     b = MP.brouillon_plan3d(params, plan, scene, film["dossier"], lambda f, t="": av(0.5 + 0.5 * f, t), arret)
     if film["plans"][k].get("suite"):
         b["depart"] = images["set"]["chemin"]

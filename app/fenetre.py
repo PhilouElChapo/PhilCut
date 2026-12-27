@@ -2748,7 +2748,7 @@ class Fenetre(QMainWindow):
             return r
         t = Tache(travail, _("Synchronisation"))
         t.reseau_discret = True                      # 1.4.163 : réseau absent : pas de ligne au journal des plantages
-        t.interruptible = True                       # copie de travail locale : rien n'est perdu si on quitte en route
+        t.interruptible = t.de_fond = True           # copie de travail locale : rien n'est perdu si on quitte en route
         self._tache_synchro = t
         self.taches.append(t)
         if not silencieux:
@@ -2800,9 +2800,56 @@ class Fenetre(QMainWindow):
             if compte is not None and self._synchro_permise():    # Drive en direct, NAS, FTP : les changements de ce poste partent
                 from . import miroir
                 self._synchroniser(compte, sens=set(miroir.ENVOIS), silencieux=True)
+                self.synchro_modeles(compte)
         except Exception as e:    # noqa: BLE001
             from .journal import ecrire
             ecrire("synchro", f"session non écrite : {e}")
+
+    def synchro_modeles(self, compte):
+        """1.4.220 : les modèles de voix (400 Mo), à part, si la case est cochée ; au repos seulement si l'autre l'est aussi."""
+        from . import synchro_modeles as SM
+        t = getattr(self, "_tache_modeles", None)
+        if not SM.voulu(self.params) or (t is not None and t.isRunning()):
+            return None
+        if not hasattr(self, "_repos"):
+            self._repos = SM.Repos(self)
+            self._regard = QTimer(self)
+            self._regard.timeout.connect(self._regarder_repos)
+        self._regard.start(3000)
+        self._au_repos = self._repos.regarder()
+        if self.params.get("synchro_modeles_repos", True) and not self._au_repos:
+            return None
+        from . import miroir
+        lieu = miroir.libelle_compte(compte)
+
+        def dire(sens, fait, total):
+            x = {"l": lieu, "a": int(fait / 1e6), "b": int(total / 1e6)}
+            t.avancer(fait / total if total else 0.0, _("Modèle de voix envoyé vers {l} : {a} Mo sur {b}", **x) if sens == "envoyer" else
+                      _("Modèle de voix reçu de {l} : {a} Mo sur {b}", **x))
+        t = Tache(lambda t: SM.avancer(self.params, compte, lambda: not t.arret and SM.voulu(self.params) and (
+            self._au_repos or not self.params.get("synchro_modeles_repos", True)), dire), _("Modèles de voix"))
+        t.reseau_discret = t.interruptible = t.de_fond = True
+        self._tache_modeles = t
+        self.taches.append(t)
+        try:
+            self.centre.suivre(t, _("Modèles de voix avec {l}", l=lieu))
+        except Exception:      # noqa: BLE001
+            pass
+
+        def fin(r, err):
+            if err is not None:
+                miroir.journal(f"modèles de voix : {err}")
+            elif r and (r[0] or r[1]):
+                self.statusBar().showMessage(_("✓ Modèles de voix : {e} envoyé(s), {r} reçu(s).", e=r[0], r=r[1]), 10000)
+        t.fini.connect(fin, Qt.QueuedConnection)
+        t.start()
+        return t
+
+    def _regarder_repos(self):
+        self._au_repos = self._repos.regarder()
+        t = getattr(self, "_tache_modeles", None)
+        if t is None or not t.isRunning():
+            self._regard.setInterval(10000)                # la minute de calme se compte même sans copie en route
 
     @staticmethod
     def erreur_reseau(err):

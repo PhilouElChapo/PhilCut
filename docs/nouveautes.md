@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.219 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.220 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.220 (voix apprise toujours rangee, gros envois au repos, durees)
+- Voix apprise : son fichier arrive maintenant hors du dossier synchronise. La synchronisation pouvait l'ouvrir pour l'envoyer au moment ou PhilCut le rangeait. Un fichier deja arrive mais pas range est retrouve a l'ouverture de la fiche, sans rien repayer.
+- Preferences, Comptes et synchro : « Synchroniser aussi les modeles de voix appris » (decochee au depart) et « Seulement quand PhilCut ne fait rien ». Vers Google Drive, la copie part par morceaux et reprend ou elle s'etait arretee, meme apres une fermeture.
+- La synchronisation de chaque minute ne relit plus ces gros fichiers.
+- Motion long : la duree choisie pour le plan commande toujours. Si la video recue est plus courte, PhilCut le dit et le note au journal.
 
 ### 1.4.219 (restaurer une voix chantee)
 - Table de mixage de la voix : « Restaurer la voix par l'IA » (Renaissance Small, licence MIT, gratuit, sur ce poste, environ 45 Mo a telecharger une fois). Un curseur dose ensuite entre votre voix et la voix restauree : vous jugez a l'ecoute, rien n'est remplace.

@@ -14466,5 +14466,17 @@
  "La voix est restaurée sur ce poste…": "Die Stimme wird auf diesem Rechner restauriert…",
  "✓ Voix restaurée, dosée à 50 %. Ecoutez, puis bougez « Restaurer » : à gauche la vôtre, à droite la restaurée.": "✓ Stimme restauriert, auf 50 % eingestellt. Hören Sie zu und bewegen Sie „Restaurieren“: links Ihre, rechts die restaurierte.",
  "Voix restaurée": "Restaurierte Stimme",
- "Le modèle « Restaurer une voix chantée » n'est pas encore sur ce poste (environ 45 Mo, gratuit, licence MIT).": "Das Modell „Eine Gesangsstimme restaurieren“ ist noch nicht auf diesem Rechner (etwa 45 MB, kostenlos, MIT-Lizenz)."
+ "Le modèle « Restaurer une voix chantée » n'est pas encore sur ce poste (environ 45 Mo, gratuit, licence MIT).": "Das Modell „Eine Gesangsstimme restaurieren“ ist noch nicht auf diesem Rechner (etwa 45 MB, kostenlos, MIT-Lizenz).",
+ "Synchroniser aussi les modèles de voix appris (environ 400 Mo chacun)": "Auch gelernte Stimmmodelle synchronisieren (je etwa 400 MB)",
+ "Décochée : ils restent sur ce poste. Rien n'est jamais supprimé, ni ici ni là-bas.": "Nicht angekreuzt: Sie bleiben auf diesem PC. Nichts wird je gelöscht, weder hier noch dort.",
+ "Seulement quand PhilCut ne fait rien": "Nur wenn PhilCut nichts tut",
+ "Aucun calcul, aucune lecture, souris immobile depuis une minute. Vers Google Drive, la copie part par morceaux et reprend où elle s'était arrêtée ; vers les autres lieux, d'un seul tenant.": "Keine Berechnung, keine Wiedergabe, Maus seit einer Minute still. Zu Google Drive geht die Kopie stückweise und setzt dort fort, wo sie aufgehört hat; zu anderen Orten in einem Stück.",
+ "Modèle de voix envoyé vers {l} : {a} Mo sur {b}": "Stimmmodell an {l} gesendet: {a} MB von {b}",
+ "Modèle de voix reçu de {l} : {a} Mo sur {b}": "Stimmmodell von {l} empfangen: {a} MB von {b}",
+ "Modèles de voix": "Stimmmodelle",
+ "Modèles de voix avec {l}": "Stimmmodelle mit {l}",
+ "✓ Modèles de voix : {e} envoyé(s), {r} reçu(s).": "✓ Stimmmodelle: {e} gesendet, {r} empfangen.",
+ "Le Drive n'avance plus : nouvel essai plus tard.": "Drive kommt nicht mehr voran: neuer Versuch später.",
+ "✓ Apprise le {d}.": "✓ Gelernt am {d}.",
+ "⚠ Plan {n} : la vidéo reçue dure {a} s, vous en vouliez {b}. Gardez-la, ou refaites-la (payant).": "⚠ Einstellung {n}: Das erhaltene Video dauert {a} s, gewünscht waren {b}. Behalten oder neu machen (kostenpflichtig)."
 }

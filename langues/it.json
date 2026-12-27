@@ -14466,5 +14466,17 @@
  "La voix est restaurée sur ce poste…": "Restauro della voce su questo computer…",
  "✓ Voix restaurée, dosée à 50 %. Ecoutez, puis bougez « Restaurer » : à gauche la vôtre, à droite la restaurée.": "✓ Voce restaurata, dosata al 50%. Ascoltate, poi muovete «Restaurare»: a sinistra la vostra, a destra quella restaurata.",
  "Voix restaurée": "Voce restaurata",
- "Le modèle « Restaurer une voix chantée » n'est pas encore sur ce poste (environ 45 Mo, gratuit, licence MIT).": "Il modello «Restaurare una voce cantata» non è ancora su questo computer (circa 45 MB, gratuito, licenza MIT)."
+ "Le modèle « Restaurer une voix chantée » n'est pas encore sur ce poste (environ 45 Mo, gratuit, licence MIT).": "Il modello «Restaurare una voce cantata» non è ancora su questo computer (circa 45 MB, gratuito, licenza MIT).",
+ "Synchroniser aussi les modèles de voix appris (environ 400 Mo chacun)": "Sincronizza anche i modelli vocali appresi (circa 400 MB ciascuno)",
+ "Décochée : ils restent sur ce poste. Rien n'est jamais supprimé, ni ici ni là-bas.": "Non spuntata: restano su questo computer. Nulla viene mai eliminato, né qui né là.",
+ "Seulement quand PhilCut ne fait rien": "Solo quando PhilCut non fa nulla",
+ "Aucun calcul, aucune lecture, souris immobile depuis une minute. Vers Google Drive, la copie part par morceaux et reprend où elle s'était arrêtée ; vers les autres lieux, d'un seul tenant.": "Nessun calcolo, nessuna riproduzione, mouse fermo da un minuto. Verso Google Drive la copia va a pezzi e riprende da dove si era fermata; verso gli altri luoghi, in un'unica volta.",
+ "Modèle de voix envoyé vers {l} : {a} Mo sur {b}": "Modello vocale inviato a {l}: {a} MB su {b}",
+ "Modèle de voix reçu de {l} : {a} Mo sur {b}": "Modello vocale ricevuto da {l}: {a} MB su {b}",
+ "Modèles de voix": "Modelli vocali",
+ "Modèles de voix avec {l}": "Modelli vocali con {l}",
+ "✓ Modèles de voix : {e} envoyé(s), {r} reçu(s).": "✓ Modelli vocali: {e} inviati, {r} ricevuti.",
+ "Le Drive n'avance plus : nouvel essai plus tard.": "Il Drive non avanza più: nuovo tentativo più tardi.",
+ "✓ Apprise le {d}.": "✓ Appresa il {d}.",
+ "⚠ Plan {n} : la vidéo reçue dure {a} s, vous en vouliez {b}. Gardez-la, ou refaites-la (payant).": "⚠ Inquadratura {n}: il video ricevuto dura {a} s, ne volevate {b}. Tenetelo o rifatelo (a pagamento)."
 }

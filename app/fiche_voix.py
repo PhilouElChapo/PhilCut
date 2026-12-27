@@ -236,6 +236,8 @@ def _reelle(dlg, e, v):
         etat = _texte(_("Pas encore apprise : pour l'instant, PhilCut ne fait qu'approcher son timbre."), "#f0a040")
     elif nouveaux:
         etat = _texte(_("⚠ {n} son(s) ajouté(s) depuis : apprenez-la de nouveau pour qu'ils comptent.", n=len(nouveaux)), "#f0a040")
+    elif not ent.get("chant_s") and not ent.get("parole_s"):          # 1.4.220 : modèle retrouvé, ses durées ne sont pas connues
+        etat = _texte(_("✓ Apprise le {d}.", d=ent.get("date", "?")), "#7fd18b")
     else:
         etat = _texte(_("✓ Apprise le {d}, sur {c} s de chant et {p} s de parole.", d=ent.get("date", "?"), c=int(ent.get("chant_s", 0)),
                         p=int(ent.get("parole_s", 0))), "#7fd18b")

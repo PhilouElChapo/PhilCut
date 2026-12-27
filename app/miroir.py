@@ -22,7 +22,8 @@ ENVOIS = {"envoyer", "fusionner:session.json", "fusionner:preferences.json"}
 RACINE_DISTANTE = "/PhilCut"
 
 
-TEMPORAIRES = (".distant", ".tmp", ".part")
+TEMPORAIRES = (".distant", ".tmp", ".part", ".part0", ".part1", ".part2", ".part3")      # 1.4.220 : .part0… partaient sur le Drive
+LOURDS = (".pth",)          # 1.4.220 : modèles de voix (400 Mo) : jamais ici, voir synchro_modeles (au choix, au repos, par morceaux)
 
 
 def journal(texte):
@@ -258,7 +259,7 @@ def _change_ici(local_racine, etat):
         return True
     for d, _sd, fichiers in os.walk(local_racine):
         for nom in fichiers:
-            if nom.endswith(TEMPORAIRES):
+            if nom.endswith(TEMPORAIRES + LOURDS):
                 continue
             ch = os.path.join(d, nom)
             rel = os.path.relpath(ch, local_racine).replace(os.sep, "/")
@@ -311,6 +312,10 @@ def _synchroniser_vrai(params, compte, emplacement, choix, sens, plan):
                 parcourir(rel)               # les dossiers manquants sur le Drive sont crees au premier envoi
                 continue
             avant = etat.get(rel, {})
+            if nom.endswith(LOURDS):
+                if avant:
+                    nouvel_etat[rel] = avant
+                continue
             l_mtime = os.path.getmtime(lp) if os.path.exists(lp) else None
             # l'heure seule ne suffit pas (horloge des fichiers grossiere sous Windows) : on compare aussi l'empreinte
             # l'empreinte decide : un fichier reecrit a l'identique (heure changee) n'est pas un changement

@@ -354,28 +354,65 @@ def recuperer(e, params, progression=None, arret=lambda: False, executer=None):
     """Le modèle déjà appris, resté chez Modal, ramené dans la fiche sans rien repayer."""
     from . import calcul_modal as CM
     a, sortie = attend_modal(e), _sortie_modele(e, params)
-    (executer or CM.recuperer_voix)(params, a["nom"], sortie, progression, arret)
+    if not (os.path.exists(sortie) and CM._sain(sortie)):      # 1.4.220 : arrivé la fois d'avant, mais pas rangé : Modal n'a plus rien à rendre
+        (executer or CM.recuperer_voix)(params, a["nom"], sortie, progression, arret)
     return _ranger_modele(e, params, sortie, a)
 
 
 def _sortie_modele(e, params):
+    """Où le modèle arrive : hors de la bibliothèque. 1.4.220 (Philippe, 27/12 : « Pop Suzanne toujours pas appris ») : il arrivait dans le
+    dossier synchronisé ; la synchronisation ouvrait aussitôt ses 400 Mo pour les envoyer, et Windows refusait alors de le ranger."""
+    from .config import dossier_donnees
+    d = os.path.join(dossier_donnees(), "voix_modal")
+    os.makedirs(d, exist_ok=True)
+    return os.path.join(d, re.sub(r"[^\w-]+", "_", str(e["id"])) + ".pth")
+
+
+def _poser(params, e, sortie):
+    """Le modèle arrivé entre dans le dossier de la fiche, même si l'ancien est en train d'être lu ailleurs."""
     from . import bibliotheque_creations as B
     d = B._dossier_entree(params, "voix", e["id"])
     os.makedirs(d, exist_ok=True)
-    return os.path.join(d, FICHIER_MODELE + ".pth")
+    cible = os.path.join(d, FICHIER_MODELE + ".pth")
+    try:
+        os.replace(sortie, cible)
+    except OSError:                                       # Windows : l'ancien est ouvert ; ou bibliothèque sur un autre disque
+        shutil.copyfile(sortie, cible)
+        os.remove(sortie)
+    return cible
+
+
+def adopter(e, params):
+    """La fiche dont le modèle est dans son dossier sans être inscrit (il était arrivé, le rangement avait échoué) : inscrite, sans rien
+    refaire ni repayer. Sinon la fiche telle quelle."""
+    import time
+    import zipfile
+    from . import bibliotheque_creations as B
+    ch = os.path.join(e.get("dossier") or "", FICHIER_MODELE + ".pth")
+    if e.get("genre") != "voix" or modele(e) or not os.path.exists(ch) or not zipfile.is_zipfile(ch):      # coupé : pas de fin d'archive
+        return e
+    a = attend_modal(e)
+    d = {"attend_modal": {"nom": ""}, "entrainee": dict({k: a[k] for k in ("pas", "chant_s", "parole_s", "sons") if k in a},
+                                                      date=time.strftime("%Y-%m-%d", time.localtime(os.path.getmtime(ch))))}
+    return B.garder(params, "voix", e["nom"], e.get("description", ""), {FICHIER_MODELE: ch}, d, e["id"])
 
 
 def _ranger_modele(e, params, sortie, a):
     """Le modèle arrivé et le timbre tiré des mêmes sons, dans la fiche."""
     import time
     from . import bibliotheque_creations as B
-    if a.get("timbre") and os.path.exists(a["timbre"]) and (
-            (e.get("donnees") or {}).get("timbre_auto") or not (e.get("fichiers") or {}).get("voix_seule")):
-        e = garder_reference(e, params, a["timbre"])
-    donnees = dict(e.get("donnees") or {}, attend_modal={})
+    donnees = {"attend_modal": {"nom": ""}}
     donnees["entrainee"] = {"date": time.strftime("%Y-%m-%d"), "pas": a["pas"], "chant_s": a["chant_s"], "parole_s": a["parole_s"],
                             "sons": a.get("sons") or []}
-    return B.garder(params, "voix", e["nom"], e.get("description", ""), {FICHIER_MODELE: sortie}, donnees, e["id"])
+    e = B.garder(params, "voix", e["nom"], e.get("description", ""), {FICHIER_MODELE: _poser(params, e, sortie)}, donnees, e["id"])
+    if a.get("timbre") and os.path.exists(a["timbre"]) and (
+            (e.get("donnees") or {}).get("timbre_auto") or not (e.get("fichiers") or {}).get("voix_seule")):
+        try:                                              # 1.4.220 : après le modèle, et sans pouvoir le faire perdre
+            e = garder_reference(e, params, a["timbre"])
+        except Exception as err:      # noqa: BLE001
+            from .journal import ecrire
+            ecrire("voix", f"timbre de « {e['nom']} » non rangé : {err}")
+    return e
 
 
 def prix(prep):

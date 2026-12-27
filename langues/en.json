@@ -14475,5 +14475,17 @@
  "La voix est restaurée sur ce poste…": "Restoring the voice on this computer…",
  "✓ Voix restaurée, dosée à 50 %. Ecoutez, puis bougez « Restaurer » : à gauche la vôtre, à droite la restaurée.": "✓ Voice restored, set to 50%. Listen, then move “Restore”: left is yours, right is the restored one.",
  "Voix restaurée": "Restored voice",
- "Le modèle « Restaurer une voix chantée » n'est pas encore sur ce poste (environ 45 Mo, gratuit, licence MIT).": "The “Restore a sung voice” model is not on this computer yet (about 45 MB, free, MIT licence)."
+ "Le modèle « Restaurer une voix chantée » n'est pas encore sur ce poste (environ 45 Mo, gratuit, licence MIT).": "The “Restore a sung voice” model is not on this computer yet (about 45 MB, free, MIT licence).",
+ "Synchroniser aussi les modèles de voix appris (environ 400 Mo chacun)": "Also sync learned voice models (about 400 MB each)",
+ "Décochée : ils restent sur ce poste. Rien n'est jamais supprimé, ni ici ni là-bas.": "Unticked: they stay on this computer. Nothing is ever deleted, here or there.",
+ "Seulement quand PhilCut ne fait rien": "Only when PhilCut is idle",
+ "Aucun calcul, aucune lecture, souris immobile depuis une minute. Vers Google Drive, la copie part par morceaux et reprend où elle s'était arrêtée ; vers les autres lieux, d'un seul tenant.": "No processing, no playback, mouse still for a minute. To Google Drive, the copy goes in pieces and resumes where it stopped; to other places, in one go.",
+ "Modèle de voix envoyé vers {l} : {a} Mo sur {b}": "Voice model sent to {l}: {a} MB of {b}",
+ "Modèle de voix reçu de {l} : {a} Mo sur {b}": "Voice model received from {l}: {a} MB of {b}",
+ "Modèles de voix": "Voice models",
+ "Modèles de voix avec {l}": "Voice models with {l}",
+ "✓ Modèles de voix : {e} envoyé(s), {r} reçu(s).": "✓ Voice models: {e} sent, {r} received.",
+ "Le Drive n'avance plus : nouvel essai plus tard.": "The Drive is no longer progressing: new try later.",
+ "✓ Apprise le {d}.": "✓ Learned on {d}.",
+ "⚠ Plan {n} : la vidéo reçue dure {a} s, vous en vouliez {b}. Gardez-la, ou refaites-la (payant).": "⚠ Shot {n}: the video received lasts {a} s, you wanted {b}. Keep it, or redo it (paid)."
 }
