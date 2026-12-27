@@ -178,10 +178,17 @@ def genre_du_texte(texte):
     return g.pop() if len(g) == 1 else ""
 
 
+# 1.4.216 (Philippe, 27/12 : « voix de femme, or c'est un homme » ; « A : tu choisis ») : le choix Chanteuse / Chanteur / Duo de la fiche
+# commande la description, les variantes et la consigne ; la hauteur mesurée dit seulement grave ou aigu.
+GENRE_DU_ROLE = {"chanteuse": "femme", "chanteur": "homme", "duo": "duo"}
+GENRES_CHOISIS = ("femme", "homme", "duo")
+DUO_EN = "male and female duet vocals"
+
+
 def genre_de(e, variante=None):
-    """Homme ou femme, pour une voix gardée et toutes ses variantes : ce que vous avez dit, sinon son nom, sa description, ses mesures."""
+    """Homme, femme ou duo, pour une voix gardée et toutes ses variantes : ce que vous avez choisi, sinon son nom, sa description, ses mesures."""
     d = e.get("donnees") or {}
-    if d.get("genre_voix") in ("femme", "homme"):
+    if d.get("genre_voix") in GENRES_CHOISIS:
         return d["genre_voix"]
     vd = d.get("voix_decrite") or {}
     for t in (e.get("nom"), (variante or {}).get("nom"), vd.get("en"), vd.get("fr"), e.get("description")):
@@ -189,20 +196,93 @@ def genre_de(e, variante=None):
         if g:
             return g
     f0 = float(((vd.get("mesures") or d.get("mesures") or {}).get("f0")) or 0)
-    return "femme" if f0 >= 210 else "homme" if 0 < f0 < 165 else ""
+    return "homme" if 0 < f0 < 165 else ""                # aigu ne veut pas dire femme : un chanteur de rock monte aussi haut
+
+
+def _niveau(en):
+    """Grave (0) à très aigu (4), lu dans une description anglaise ; None si rien ne le dit."""
+    for motif, n in ((r"very high|high female vocals, soprano", 4), (r"deep|contralto|\bbass range", 0),
+                     (r"low-mid|low female|male vocals, tenor|(?<!high )baritone", 1), (r"mid-range|mezzo range$|female vocals, mezzo|high baritone", 2),
+                     (r"alto to|\bhigh\b", 3)):
+        if re.search(motif, en or "", re.I):
+            return n
+    return None
+
+
+def _segments_de_hauteur():
+    """Les morceaux de description (dans la langue de PhilCut) qui parlent de la hauteur ou de la personne."""
+    t = [_("voix d'homme grave"), _("voix d'homme, registre de ténor"), _("voix médium, entre homme et femme"), _("voix de femme, registre d'alto"),
+         _("voix de femme aiguë, registre de soprano"), _("voix de femme"), _("voix d'homme"), _("voix grave"), _("voix médium grave"),
+         _("voix médium"), _("voix haute"), _("voix très aiguë"), _("duo homme / femme")]
+    return {x.strip().lower() for y in t for x in y.split(",")}
+
+
+def en_genre(vd, genre, niveau=None):
+    """La description {en, fr} dite pour un homme, une femme ou un duo : ce qui parlait de la personne et de sa hauteur est récrit, le reste
+    (timbre, vibrato, souffle…) ne change pas."""
+    from .musique_ia import _FEMME, _HOMME
+    vd = dict(vd or {})
+    en, fr = vd.get("en") or "", vd.get("fr") or ""
+    n = _niveau(en) if niveau is None else niveau
+    personne = re.compile(_HOMME + "|" + _FEMME + "|" + r"\bduet\b", re.I)
+    hauteur = re.compile(r"(?:^|[ -])(?:vocals|range)$", re.I)
+    sans_hauteur = {"wide range", "narrow range"}
+    en_s = [x for x in (y.strip() for y in en.split(",")) if x and not personne.search(x) and (x.lower() in sans_hauteur or not hauteur.search(x))]
+    aussi = _segments_de_hauteur()
+    fr_s = [x for x in (y.strip() for y in fr.split(",")) if x and not personne.search(x) and x.lower() not in aussi]
+    mots = (_("voix grave"), _("voix médium grave"), _("voix médium"), _("voix haute"), _("voix très aiguë"))
+    if genre == "duo":
+        en_s.insert(0, DUO_EN)
+        fr_s.insert(0, _("duo homme / femme"))
+    else:
+        en_s.insert(0, _HAUTEURS[genre][n] if n is not None else ("female" if genre == "femme" else "male") + " vocals")
+        fr_s[:0] = [_("voix de femme") if genre == "femme" else _("voix d'homme")] + ([mots[n]] if n is not None else [])
+    return dict(vd, en=", ".join(en_s), fr=", ".join(fr_s))
 
 
 def avec_genre(vd, genre, reglages=None):
-    """La description {en, fr}, qui dit toujours si c'est un homme ou une femme."""
+    """La description {en, fr}, qui dit toujours si c'est un homme, une femme ou un duo, sans jamais dire les deux à la fois."""
     vd = dict(vd or {})
-    if not genre or genre_du_texte(vd.get("en")) == genre:
+    if not genre or (DUO_EN in (vd.get("en") or "") if genre == "duo" else genre_du_texte(vd.get("en")) == genre):
         return vd
     if reglages and vd.get("en") == decrire(reglages)[0]:
         vd["en"], vd["fr"] = decrire(reglages, genre)
         return vd
-    vd["en"] = ("female" if genre == "femme" else "male") + " vocals, " + (vd.get("en") or "")
-    vd["fr"] = (_("voix de femme") if genre == "femme" else _("voix d'homme")) + ", " + (vd.get("fr") or "")
-    return vd
+    return en_genre(vd, genre)
+
+
+def choisir_genre(e, role, description=None):
+    """Ce que devient la fiche quand vous dites qui chante : (données à garder, description). Rien n'est écrit ici."""
+    d, g = e.get("donnees") or {}, GENRE_DU_ROLE.get(role, "")
+    description = e.get("description", "") if description is None else description
+    out = {"role": role, "genre_voix": g}
+    if not g:
+        return out, description
+    avant = d.get("voix_decrite") or {}
+    if avant.get("en"):
+        out["voix_decrite"] = avec_genre(avant, g)
+    if d.get("variantes"):
+        out["variantes"] = [dict(v, voix_decrite=avec_genre(v["voix_decrite"], g, v.get("reglages"))) if (v.get("voix_decrite") or {}).get("en") else v
+                            for v in d["variantes"]]
+    if avant.get("fr") and description.strip() == avant["fr"].strip():
+        return out, out["voix_decrite"]["fr"]                      # écrite par PhilCut : récrite en entier
+    f, h = _("voix de femme"), _("voix d'homme")                   # écrite par vous : seuls les mots faux changent
+    if g != "duo":
+        faux, juste = (h, f) if g == "femme" else (f, h)
+        description = re.sub(re.escape(faux), juste, description, flags=re.I)
+    elif description.strip() and not re.search(r"\bduo\b", description, re.I):
+        description = _("duo homme / femme") + ", " + re.sub(r"(?:%s|%s)\s*,?\s*" % (re.escape(f), re.escape(h)), "", description, flags=re.I)
+    return out, description
+
+
+def contradiction(e):
+    """« femme » ou « homme » quand la description dit le contraire du choix de la fiche (fiches d'avant la 1.4.216), sinon ""."""
+    d = e.get("donnees") or {}
+    voulu = GENRE_DU_ROLE.get(d.get("role") or "", "")
+    if d.get("genre_voix") or voulu not in ("femme", "homme"):
+        return ""
+    dit = genre_du_texte((d.get("voix_decrite") or {}).get("en")) or genre_du_texte(e.get("description"))
+    return dit if dit and dit != voulu else ""
 
 
 def entree_de(params, choisie=None, nom=""):
@@ -224,11 +304,13 @@ def entree_de(params, choisie=None, nom=""):
 def completer(params, vd, choisie=None):
     """La voix décrite d'une fiche, avec son genre retrouvé dans la bibliothèque (une fiche d'hier est donc réparée)."""
     vd = dict(vd or {})
-    if vd.get("genre") in ("femme", "homme"):
+    if vd.get("genre") in GENRES_CHOISIS:
         return avec_genre(vd, vd["genre"])
-    if genre_du_texte(vd.get("en")):
+    if DUO_EN in (vd.get("en") or ""):
         return vd
     e, va = entree_de(params, choisie, vd.get("fichier") or "")
+    if genre_du_texte(vd.get("en")) and not (e and (e.get("donnees") or {}).get("genre_voix")):
+        return vd
     return avec_genre(vd, genre_de(e, va) if e else genre_du_texte(vd.get("fr")) or genre_du_texte(vd.get("fichier")),
                       ((va or {}).get("reglages") or reglages_de(e)) if e else None)
 
@@ -265,6 +347,8 @@ def decrire(reglages, genre=""):
     if genre in _HAUTEURS:
         en[0] = _HAUTEURS[genre][min(4, int(h // 20))]
         fr.insert(0, _("voix de femme") if genre == "femme" else _("voix d'homme"))
+    elif genre == "duo":
+        en.insert(0, DUO_EN); fr.insert(0, _("duo homme / femme"))
     if g["etendue"] >= 65:
         en.append("wide range with big leaps"); fr.append(_("grande étendue"))
     elif g["etendue"] <= 25:
@@ -486,6 +570,15 @@ def son_reel(e):
     if not ch:
         ch = next((c for _r, c, _i in VE.vrais_sons(e)), "")
     return ch if ch and os.path.exists(ch) else ""
+
+
+def dire_reglages_reels(e, reglages):
+    """1.4.216 : pour une vraie voix, seulement ce qui agit vraiment ; « voix soufflée » d'après un curseur sans effet serait faux."""
+    d = {k: dict(NEUTRES, **(reglages or {}))[k] - reglages_de(e)[k] for k in REGLABLES_REELLE}
+    mots = {"hauteur": (_("plus grave"), _("plus aiguë")), "chaleur": (_("moins chaude"), _("plus chaude")),
+            "brillance": (_("moins brillante"), _("plus brillante")), "debit": (_("plus lente"), _("plus rapide"))}
+    out = [mots[k][x > 0] for k, x in d.items() if abs(x) >= 3]
+    return ", ".join(out) if out else _("telle quelle")
 
 
 def filtre_reel(base, reglages):

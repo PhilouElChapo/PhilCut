@@ -73,7 +73,8 @@ class Dessin(unittest.TestCase):
         self.assertEqual(r["scene"]["fichiers_dessins"], {"piper_plane": ch})
         self.assertNotIn("textures", r["scene"])
         # corrigé : les dessins restent (l'IA réécrit la scène sans eux)
-        with mock.patch("app.ia.demander", lambda *a, **k: {"duree": 3, "objets": [{"id": "fuselage", "dessin": "piper_plane"}]}):
+        with mock.patch("app.ia.demander", lambda *a, **k: {"duree": 3, "objets": [{"id": "fuselage", "dessin": "piper_plane"}],
+                                                              "camera": {"cles": [{"t": 0, "pos": [6, -8, 3]}]}}):
             neuve = B3.corriger({}, r["scene"], "plus lent")
         self.assertEqual(neuve["fichiers_dessins"], {"piper_plane": ch})
         with mock.patch.object(BL, "rendre", capture):

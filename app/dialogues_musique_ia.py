@@ -251,7 +251,7 @@ class DialogueFabriqueMusique(QDialog):
         hge = QHBoxLayout()
         hge.addWidget(QLabel(_("C'est une voix")))
         self.genre_voix = QComboBox()
-        for lib, k in ((_("non précisée"), ""), (_("de femme"), "femme"), (_("d'homme"), "homme")):
+        for lib, k in ((_("non précisée"), ""), (_("de femme"), "femme"), (_("d'homme"), "homme"), (_("de duo homme / femme"), "duo")):
             self.genre_voix.addItem(lib, k)
         self.genre_voix.setAccessibleName(_("C'est une voix"))
         self.genre_voix.activated.connect(lambda _i: self._genre_choisi())
@@ -1014,7 +1014,8 @@ class DialogueFabriqueMusique(QDialog):
                     self.info.setText(_("✕ Voix non décrite : {e}", e=texte_erreur(err)[:300]))
                 return
             self._poser_voix_decrite(r)
-            self.info.setText(_("✓ Voix décrite : relisez la description, la consigne en anglais suit."))
+            self.info.setText(_("✓ Voix décrite : relisez la description, la consigne en anglais suit.") if self.genre_voix.currentData() else
+                              _("✓ Voix décrite. Dites si c'est une voix de femme, d'homme ou un duo : la hauteur seule ne le dit pas."))
         self._lancer(travail, _("Voix décrite"), _("La voix de « {n} » est isolée puis décrite sur ce poste", n=os.path.basename(ch)),
                      _("D'une à plusieurs minutes : la voix est d'abord séparée de la musique."), fin)
 
@@ -1022,7 +1023,7 @@ class DialogueFabriqueMusique(QDialog):
         from . import voix_familles as VF
         r = VF.completer(self.params, r, self.voix_choisie)
         self.voix_decrite = {k: r[k] for k in ("en", "fr", "fichier", "genre") if k in r}
-        self.genre_voix.setCurrentIndex(max(0, self.genre_voix.findData(VF.genre_du_texte(r.get("en")))))
+        self.genre_voix.setCurrentIndex(max(0, self.genre_voix.findData("duo" if VF.DUO_EN in (r.get("en") or "") else VF.genre_du_texte(r.get("en")))))
         self.instrumental.setChecked(False)
         self.voix.setEnabled(False)
         self.voix_decrite_info.setText(_("🎤 Voix « {f} » : {d}. Le moteur chante de cette manière.", f=r.get("fichier", ""), d=r.get("fr", "")))
@@ -1037,11 +1038,16 @@ class DialogueFabriqueMusique(QDialog):
             return
         e, va = VF.entree_de(self.params, self.voix_choisie, self.voix_decrite.get("fichier") or "")
         if e is not None:
-            e = B.garder(self.params, "voix", e["nom"], e.get("description", ""), None, {"genre_voix": g}, e["id"]) or e
+            role = next(r for r, x in VF.GENRE_DU_ROLE.items() if x == g)
+            donnees, texte = VF.choisir_genre(e, role)       # la fiche de la bibliothèque dit la même chose qu'ici
+            if (e.get("donnees") or {}).get("role") in ("narration", "autre"):
+                donnees.pop("role")
+            e = B.garder(self.params, "voix", e["nom"], texte, None, donnees, e["id"]) or e
+            va = next((x for x in VF.variantes(e) if va and x["id"] == va["id"]), va)
             vd = VF.choix(e, va)["voix_decrite"] if not (self.voix_choisie or {}).get("modifiee") else \
                 dict(zip(("en", "fr"), VF.decrire(self.voix_choisie.get("reglages"), g)))
         else:
-            vd = VF.avec_genre({k: MI.re.sub(MI._HOMME + "|" + MI._FEMME, "", self.voix_decrite.get(k) or "", flags=MI.re.I) for k in ("en", "fr")}, g)
+            vd = VF.avec_genre({k: self.voix_decrite.get(k) or "" for k in ("en", "fr")}, g)
         self._poser_voix_decrite(dict(vd, genre=g, fichier=self.voix_decrite.get("fichier", "")))
 
     def _sans_voix_decrite(self):

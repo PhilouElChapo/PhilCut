@@ -5653,7 +5653,8 @@ class DialogueAssistant(QDialog):
                 MI.declarer(voix, voix_accord=True)
                 return {"voix_seule": voix}
             r = MI.decrire_voix(voix, lambda f, x="": t.avancer(0.8 + 0.2 * f, x), t.arret_demande)
-            return {"voix_decrite": {k: r[k] for k in ("en", "fr") if k in r}}
+            from . import voix_familles as VF
+            return {"voix_decrite": VF.avec_genre({k: r[k] for k in ("en", "fr") if k in r}, VF.GENRE_DU_ROLE.get(e.get("role") or "", ""))}
 
         def fin(r, err):
             if err or not r:

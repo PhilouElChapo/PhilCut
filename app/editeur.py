@@ -1342,14 +1342,20 @@ class Editeur(QWidget):
         en_cours = self.__dict__.setdefault("_medias_en_cours", set())
         essayes = self.__dict__.setdefault("_medias_essayes", set())
         for m in list(self.projet.medias):
-            if m.get("genre") != "video" or m.get("vignettes") or m["id"] in en_cours or m["id"] in essayes:
+            # 1.4.216 (Philippe, 27/12 : « on ne voit plus la forme d'onde » après « Garder ») : un son créé reçoit aussi son onde
+            audio = m.get("genre") == "audio"
+            if not (audio and not m.get("onde") or m.get("genre") == "video" and not m.get("vignettes")) \
+                    or m["id"] in en_cours or m["id"] in essayes:
                 continue
             chemin = m.get("chemin") or ""
             if not os.path.exists(chemin):
                 continue
             en_cours.add(m["id"])
             essayes.add(m["id"])                             # un seul essai par média et par session : jamais de boucle
-            t = Tache(lambda tache, chemin=chemin: importer_media(tache, chemin, self.params), _("Images de la timeline"))
+            if audio:
+                t = Tache(lambda _t, chemin=chemin: {"onde": moteur.forme_onde(chemin)}, _("Images de la timeline"))
+            else:
+                t = Tache(lambda tache, chemin=chemin: importer_media(tache, chemin, self.params), _("Images de la timeline"))
             t.interruptible = True                           # un confort : jamais une raison de retenir la fermeture
             self.taches.append(t)
 

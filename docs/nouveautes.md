@@ -4,7 +4,17 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.215 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.216 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.216 (qui chante, a quoi sert chaque son, voix embellie)
+- Fiche d'une voix : le choix Chanteuse, Chanteur ou « Duo homme / femme » commande la description, les variantes et ce qui est demande au moteur. Une voix aigue n'est plus prise pour une femme.
+- Vos fiches ne changent pas toutes seules : si le choix et la description se contredisent, la fiche propose « Corriger la description » ou « C'est un duo ».
+- Chaque son dit s'il « sert maintenant » ou « servira apres l'apprentissage » ; la duree de voix reelle, sans la musique, est affichee.
+- « Lui faire dire » : PhilCut se reecoute (modele de transcription de ce poste, gratuit) et redit seulement le bout oublie. S'il n'y arrive pas, il montre ce qui manque.
+- « Mes voix... » : les curseurs sans effet sur une vraie voix sont gris, et la description ne dit plus que ce qui agit.
+- Brouillon 3D : les personnes et le mouvement de camera ne disparaissent plus. Une reponse de l'IA coupee en route passait pour complete ; elle est maintenant redemandee, et une personne oubliee est signalee avant de payer.
+- Atelier son > Nettoyer : « Embellir la voix » et « Reparer un mp3 compresse ».
+- Timeline : l'onde s'affiche aussi pour un son garde depuis l'Atelier son, y compris dans les anciens projets.
 
 ### 1.4.215 (recuperer une voix apprise, garder un essai de chant)
 - Voix apprise chez Modal : le fichier revient aussi sur une ligne lente. Avant, PhilCut n'attendait que 90 secondes et repartait de zero.

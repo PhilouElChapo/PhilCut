@@ -1036,6 +1036,9 @@ class DialogueAtelierSon(QDialog):
                                   "nettoyé d'après lui."),
                 "coupe_bande": _("Indiquez la fréquence, ou laissez « Voir le spectre… » la trouver."),
                 "bruit_ia": _("Pour une voix : le bruit qui change (rue, clavier, vent) est retiré sans passage de bruit seul."),
+                "embellir": _("Baisse ce qui est dur, nasillard ou métallique seulement quand ça dépasse, puis redonne de la clarté. "
+                              "Mieux sur la voix seule que sur tout le morceau."),
+                "mp3": _("Refait l'aigu coupé par la compression, d'après ce qui reste. Sans effet si rien n'est coupé."),
                 "dereverb": _("Pour une voix prise dans une pièce qui résonne ; essayez d'abord à mi-force.")}.get(nom, "")
         self.l_aide_nettoyer.setText(aide)
         self.l_aide_nettoyer.setVisible(bool(aide))

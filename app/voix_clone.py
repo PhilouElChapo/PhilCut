@@ -328,7 +328,88 @@ def decoder(s, jetons, emp):
 def _trop_court(jetons, texte):
     """1.4.213 (Philippe, 26/12 : « il ne dit que Bonjour ») : le modèle s'est arrêté bien avant la fin de la phrase (25 jetons par
     seconde ; personne ne dit plus de 40 caractères par seconde)."""
-    return len(texte) > 25 and jetons.shape[1] < 0.6 * len(texte)
+    return len(texte) > 25 and jetons.shape[1] < 1.0 * len(texte)          # 1.4.216 : 25 caractères par seconde ; à 40, une moitié perdue passait
+
+
+# 1.4.216 (Philippe, 27/12 : « parfois toute la phrase n'est pas dite » ; « ok pour réécoute ») : PhilCut transcrit ce qu'il vient de dire et
+# le compare au texte. Tolérant : une voix garde l'accent de la personne, un mot mal transcrit n'est pas un mot oublié.
+def _mots(t):
+    t = re.sub(r"[^\w\s]", " ", sans_accents((t or "").lower()).replace("œ", "oe"))
+    return [x for x in t.split() if x]
+
+
+def manque_a_la_fin(texte, entendu):
+    """Nombre de mots de la fin du texte que l'on n'entend pas (0 : rien ne manque, ou trop peu pour en être sûr)."""
+    import difflib
+    a, b = _mots(texte), _mots(entendu)
+    if len(a) < 4:
+        return 0
+    if not b:
+        return len(a)
+    n, m = len(a), len(b)
+    pareil = [[1.0 if x == y else difflib.SequenceMatcher(None, x, y).ratio() for y in b] for x in a]
+    # alignement dans l'ordre ; un mot voisin d'un autre (accent) compte pour ce qu'il lui ressemble
+    s = [[0.0] * (m + 1) for _i in range(n + 1)]
+    for i in range(n):
+        for j in range(m):
+            g = pareil[i][j] if pareil[i][j] >= 0.5 else 0.0
+            s[i + 1][j + 1] = max(s[i][j + 1], s[i + 1][j], s[i][j] + g)
+    i, j, dernier = n, m, -1
+    while i and j:
+        g = pareil[i - 1][j - 1] if pareil[i - 1][j - 1] >= 0.5 else 0.0
+        if g and abs(s[i][j] - (s[i - 1][j - 1] + g)) < 1e-9:
+            dernier = i - 1
+            break
+        if s[i - 1][j] >= s[i][j - 1]:
+            i -= 1
+        else:
+            j -= 1
+    fin = n - 1 - dernier
+    apres = m - j                                          # des mots entendus après le dernier reconnu : la fin est dite, mal transcrite
+    fin -= apres
+    return fin if fin >= 2 and fin >= 0.12 * n else 0
+
+
+def _ecouter(son, langue, params):
+    """Le texte entendu dans ce son (transcription de ce poste, gratuite), None si l'on ne peut pas écouter."""
+    import tempfile
+    from . import moteur, sous_titres as ST
+    if not ST.disponible():
+        return None
+    d = tempfile.mkdtemp(prefix="philcut-reecoute-")
+    try:
+        brut, f = os.path.join(d, "a.wav"), os.path.join(d, "b.wav")
+        ecrire(brut, son)
+        moteur.lancer(["-y", "-v", "error", "-i", brut, "-ac", "1", "-ar", "16000", f])
+        return " ".join(x[2] for x in ST.transcrire_fichier(f, langue=langue, params=params))
+    except Exception:      # noqa: BLE001 : la réécoute aide, elle n'empêche jamais d'avoir la phrase
+        return None
+    finally:
+        import shutil
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def _en_entier(son, m, ecouter, redire, arret=lambda: False, tours=2):
+    """(son, ce qui manque encore) : seul le bout manquant est redit, avec la même voix ; rien d'autre n'est refait."""
+    import numpy as np
+    reste, bout = m, son
+    for tour in range(tours + 1):
+        entendu = ecouter(bout)
+        k = manque_a_la_fin(reste, entendu) if entendu is not None else 0
+        if not k:
+            return son, ""
+        mots, i = reste.split(), len(reste.split())
+        while i and k > 0:                                # « m'utilisez » s'écrit en un mot et s'entend en deux
+            i -= 1
+            k -= len(_mots(mots[i]))
+        reste = " ".join(mots[i:])
+        if tour == tours or arret():
+            break
+        bout = redire(normaliser(reste))
+        if bout is None:
+            break
+        son = np.concatenate([son, np.zeros(int(0.12 * TAUX), dtype=np.float32), bout])
+    return son, reste
 
 
 def _coupes(m):
@@ -382,8 +463,8 @@ def _morceau(s, m, langue, emp, expressivite, prog, arret, couper=True):
 
 
 def dire(texte, reference, sortie, langue="fr", expressivite=0.5, params=None, progression=None, arret=lambda: False,
-         chemins=None, s=None):
-    """Dit le texte avec la voix de l'extrait (tableau mono 24 kHz) ; écrit un WAV 24 kHz et renvoie (chemin, durée)."""
+         chemins=None, s=None, reecouter=True, manques=None):
+    """`manques` : liste où sont ajoutés les bouts de phrase que l'on n'entend toujours pas. Dit le texte avec la voix de l'extrait (tableau mono 24 kHz) ; écrit un WAV 24 kHz et renvoie (chemin, durée)."""
     import numpy as np
     morceaux = phrases(texte)
     if not morceaux:
@@ -401,6 +482,13 @@ def dire(texte, reference, sortie, langue="fr", expressivite=0.5, params=None, p
         son_m = _morceau(s, m, langue, emp, expressivite, prog, arret)
         if son_m is None:
             continue
+        if reecouter and len(m) > 25 and not arret():
+            if progression:
+                progression(0.03 + 0.92 * (k + 0.8) / n, _("PhilCut se réécoute…"))
+            son_m, oubli = _en_entier(son_m, m, lambda x: _ecouter(x, langue, params),
+                                      lambda t: _morceau(s, t, langue, emp, expressivite, lambda f: None, arret), arret)
+            if oubli and manques is not None:
+                manques.append(oubli)
         sons += [son_m, blanc]
     if not sons:
         raise ErreurVoix(_("Le modèle n'a rien prononcé : reformulez le texte."))

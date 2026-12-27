@@ -199,6 +199,8 @@ QSlider::sub-page:horizontal { background: %(accent)s; border-radius: 2px; }
 QSlider::handle:horizontal {
     background: %(surface)s; border: 5px solid %(accent)s; width: 10px; height: 10px; margin: -8px 0; border-radius: 10px;
 }
+QSlider::sub-page:horizontal:disabled { background: %(glissiere)s; }
+QSlider::handle:horizontal:disabled { border-color: %(glissiere)s; }
 QProgressBar { border: none; background: %(bord_leger)s; border-radius: 3px; height: 6px; text-align: center; color: transparent; }
 QProgressBar::chunk { background: %(accent)s; border-radius: 3px; }
 QSplitter::handle { background: %(bord_leger)s; }

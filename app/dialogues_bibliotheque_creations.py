@@ -436,14 +436,19 @@ class DialogueBibliothequeCreations(QDialog):
             h = QHBoxLayout()
             h.addWidget(QLabel(_("C'est une voix de")))
             cr = QComboBox()
+            if not d.get("role"):                     # 1.4.216 : rien n'est choisi à votre place (« Chanteuse » l'était d'office)
+                cr.addItem(_("A choisir…"), "")
             for k, lib in B.ROLES_VOIX:
                 cr.addItem(lib, k)
             cr.setCurrentIndex(max(0, cr.findData(d.get("role") or "")))
+            cr.setToolTip(_("Ce choix commande la description, les variantes et ce qui est demandé au moteur de musique"))
+            cr.activated.connect(lambda _i: QTimer.singleShot(0, self, lambda: self.choisir_genre(cr.currentData())))
             self.extra["role"] = cr
             h.addWidget(cr)
             h.addStretch(1)
             self.v_detail.addLayout(h)
             from . import fiche_voix
+            fiche_voix.dire_contradiction(self, e, self.v_detail)
             fiche_voix.construire(self, e, self.v_detail)        # 1.4.203 : ses sons, l'apprendre, l'écouter
         if e["genre"] in ("personnage", "musicien"):
             self.extra["accord"] = QCheckBox(_("Accord de la personne des photos (ou c'est moi)"))
@@ -691,6 +696,15 @@ class DialogueBibliothequeCreations(QDialog):
                           "image": t.get("image", "")} if t else None
         return d
 
+    def choisir_genre(self, role):
+        """1.4.216 : qui chante (chanteuse, chanteur, duo) : la description et les variantes suivent."""
+        from . import voix_familles as VF
+        if self.courante is None or not role:
+            return
+        donnees, texte = VF.choisir_genre(self.courante, role, self.desc.texte())
+        self.desc.mettre(texte)
+        self.enregistrer(None, donnees)
+
     def enregistrer(self, fichiers=None, donnees=None):
         e = self.courante
         if e is None:
@@ -702,8 +716,14 @@ class DialogueBibliothequeCreations(QDialog):
                                 "personne (ou que c'est vous)."))
             return
         d.update(donnees or {})
+        texte = self.desc.texte()
+        if e["genre"] == "voix" and d.get("genre_voix") and (d.get("voix_decrite") or {}).get("en"):
+            from . import voix_familles as VF                  # une description mesurée respecte ce que vous avez choisi
+            avant, d["voix_decrite"] = d["voix_decrite"], VF.avec_genre(d["voix_decrite"], d["genre_voix"])
+            if texte.strip() == (avant.get("fr") or "").strip():
+                texte = d["voix_decrite"].get("fr", "")
         try:
-            x = B.garder(self.params, e["genre"], self.nom.text(), self.desc.texte(), fichiers, d, e["id"])
+            x = B.garder(self.params, e["genre"], self.nom.text(), texte, fichiers, d, e["id"])
         except ValueError as err:
             self.etat.setText("✕ " + texte_erreur(err))
             return
@@ -1481,7 +1501,8 @@ class DialogueBibliothequeCreations(QDialog):
                         raise
                     except Exception:      # noqa: BLE001 : séparateur absent : l'extrait tel quel
                         pass
-            VX.lire_ma_voix(texte, sortie, params, ref, progression=tache.avancer, arret=lambda: tache.arret, convertir=False)
+            VX.lire_ma_voix(texte, sortie, params, ref, progression=tache.avancer, arret=lambda: tache.arret, convertir=False,
+                            manques=etat.setdefault("manques", []))
             from . import voix_clone as VC
             if not tache.arret and VC.muet(sortie):
                 raise ValueError(_("la voix dite est restée muette. Son extrait est chanté : ajoutez quelques secondes où elle parle."))
@@ -1533,6 +1554,9 @@ class DialogueBibliothequeCreations(QDialog):
                 else:
                     self.etat.setText(_("▶ La voix de « {n} », telle que PhilCut l'utilise{v} ({s} s).", n=nom,
                                         v=_(" (voix entraînée)") if fait else "", s=int(time.monotonic() - etat["t0"])))
+                if etat.get("manques"):              # 1.4.216 : redit deux fois, toujours pas entendu : on le montre
+                    self.etat.setText(self.etat.text() + " " + _("⚠ Il manque encore : « {t} ». Ecrivez ce bout autrement, ou coupez la phrase par "
+                                                                "un point.", t=" … ".join(etat["manques"])[:160]))
             except RuntimeError:
                 pass
         t.fini.connect(fini, Qt.QueuedConnection)

@@ -87,7 +87,7 @@ def lire(texte, sortie, params, moteur_voix="local", voix=None, vitesse=1.0, lan
 
 
 def lire_ma_voix(texte, sortie, params, reference, vitesse=1.0, langue=None, progression=None, arret=lambda: False,
-                 convertir=True):
+                 convertir=True, manques=None):
     """1.3.13 : le texte dit avec une voix gardée (5 à 30 s de la personne), par « Continuer avec ma voix », sur ce poste.
     1.4.146 : si la voix a été entraînée (fiche de la bibliothèque), le texte dit passe ensuite par son modèle : c'est
     alors vraiment sa voix."""
@@ -99,7 +99,7 @@ def lire_ma_voix(texte, sortie, params, reference, vitesse=1.0, langue=None, pro
         raise ErreurVoix(_("L'extrait de cette voix n'est plus dans la bibliothèque."))
     brut = sortie if abs(vitesse - 1.0) < 0.03 else os.path.splitext(sortie)[0] + "_brut.wav"
     VC.dire(texte, VC.lire_reference(reference, 0.0, None), brut, langue or VC.langue_defaut(params), 0.5, params,
-            progression=progression, arret=arret)
+            progression=progression, arret=arret, manques=manques)
     if brut != sortie:
         from . import moteur
         moteur.lancer(["-y", "-v", "error", "-i", brut, "-filter:a", f"atempo={max(0.5, min(2.0, vitesse)):.3f}", sortie])

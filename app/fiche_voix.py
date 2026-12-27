@@ -117,11 +117,58 @@ def construire(dlg, e, v):
     _plus(dlg, e, v)
 
 
+def dire_contradiction(dlg, e, v):
+    """1.4.216 : une fiche d'avant dit « Chanteur » et décrit une femme (ou l'inverse) : elle le signale, vous décidez ; rien ne change sans clic."""
+    from . import voix_familles as VF
+    dit = VF.contradiction(e)
+    if not dit:
+        return
+    role = (e.get("donnees") or {}).get("role")
+    v.addWidget(_texte(_("⚠ Vous avez choisi « Chanteur », mais la description dit « voix de femme ».") if dit == "femme" else
+                       _("⚠ Vous avez choisi « Chanteuse », mais la description dit « voix d'homme »."), "#f0a040"))
+    dlg.b_corriger_genre = _bouton(_("Corriger la description"), lambda: dlg.choisir_genre(role), _("La description et les variantes suivent "
+                                   "votre choix"), fort=True)
+    dlg.b_c_est_un_duo = _bouton(_("C'est un duo"), lambda: dlg.choisir_genre("duo"), _("Un homme et une femme chantent ensemble"))
+    v.addLayout(_rangee(dlg.b_corriger_genre, dlg.b_c_est_un_duo))
+
+
+def _dire_duree_voix(dlg, e, sons, lb):
+    """La durée de voix réelle, sans la musique ni les silences : lue en fond, puis retenue."""
+    from .taches import Tache
+
+    def ecrire(r):
+        s, reste = r
+        t = _("Voix réelle, sans la musique : {t}.", t=_mn(s))
+        if reste:
+            t += " " + _("{n} son(s) pas encore isolé(s), non compté(s).", n=reste)
+        elif s < 120:
+            t += " " + _("Pour l'apprendre, il en faut au moins 2 minutes ; 5, c'est mieux.")
+        lb.setText(t)
+    r = VE.duree_voix(e, sons, calculer=False)
+    if r is not None:
+        return ecrire(r)
+    lb.setText(_("Voix réelle, sans la musique : calcul…"))
+    t = Tache(lambda _t: VE.duree_voix(e, sons), _("Durée de la voix"))
+
+    def fini(r, err):
+        try:
+            ecrire(r) if r is not None and not err else lb.setText("")
+        except RuntimeError:                              # la fiche a changé entre-temps
+            pass
+    t.fini.connect(fini, Qt.QueuedConnection)
+    if not hasattr(dlg, "_taches_duree"):
+        dlg._taches_duree = []
+    dlg._taches_duree = [x for x in dlg._taches_duree if x.isRunning()] + [t]
+    t.start()
+
+
 def _lignes_sons(dlg, e, v, sons, appris):
     grille = QGridLayout()
+    sert = os.path.abspath(dlg._reference_voix(e) or "")          # ce son donne le timbre dès maintenant, sans rien apprendre
     grille.setColumnStretch(1, 1)
     total = 0.0
     for k, (role, ch, isolee) in enumerate(sons):
+        k *= 2                                            # deux lignes par son : son nom en entier, puis à quoi il sert
         s = _duree(ch)
         total += s
         grille.addWidget(_petit("▶", lambda ch=ch: dlg.ecouter(ch), _("Ecouter ce son")), k, 0)
@@ -132,7 +179,13 @@ def _lignes_sons(dlg, e, v, sons, appris):
         grille.addWidget(QLabel(_mn(s) if s else ""), k, 2)
         if appris is not None:
             su = VE.marque(ch) in appris
-            grille.addWidget(_texte(_("✓ a servi") if su else _("pas encore appris"), "#7fd18b" if su else "#f0a040"), k, 3)
+            grille.addWidget(_texte(_("✓ a servi") if su else _("pas encore appris"), "#7fd18b" if su else "#f0a040"), k + 1, 1, 1, 6)
+        else:                                             # 1.4.216 (Philippe, 27/12) : à quoi sert chaque son
+            ici = os.path.abspath(ch) == sert
+            lb = _texte(_("✓ sert maintenant") if ici else _("servira après l'apprentissage"), "#7fd18b" if ici else "#9aa0b4")
+            lb.setToolTip(_("PhilCut prend le timbre de ce son pour chanter, parler et faire les variantes") if ici else
+                          _("Ce son ne compte que pour « Apprendre sa voix… ». Pour qu'il serve dès maintenant, gardez-en un passage avec ✂"))
+            grille.addWidget(lb, k + 1, 1, 1, 6)
         grille.addWidget(_petit("✂", lambda role=role, ch=ch: garder_passage(dlg, role, ch),
                                 _("Ne garder qu'un passage : utile si quelqu'un d'autre chante aussi (duo, chœurs)")), k, 5)
         if not isolee:
@@ -166,6 +219,11 @@ def _reelle(dlg, e, v):
     if sons:
         total = _lignes_sons(dlg, e, v, sons, appris)
         v.addWidget(_texte(_("{n} son(s), {t} en tout, musique comprise.", n=len(sons), t=_mn(total))))
+        dlg.l_duree_voix = _texte("")
+        v.addWidget(dlg.l_duree_voix)
+        _dire_duree_voix(dlg, e, sons, dlg.l_duree_voix)
+    else:
+        v.addWidget(_texte(_("Le premier son sert tout de suite pour le timbre ; les suivants serviront à l'apprentissage.")))
     dlg.b_ajouter_sons = _bouton(_("+ Ajouter des sons…"), dlg.ajouter_fichier, _("Plusieurs fichiers à la fois si vous voulez"), fort=not sons)
     v.addLayout(_rangee(dlg.b_ajouter_sons, _bouton(_("Chercher en ligne…"), lambda: dlg.chercher_en_ligne("timbre"),
                                                    _("Le morceau téléchargé s'ajoute aux sons de cette personne"))))

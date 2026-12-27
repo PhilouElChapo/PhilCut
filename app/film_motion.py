@@ -336,7 +336,7 @@ def garder_brouillon(film, k, plan, b):
     """1.4.196 (Philippe, 25/12 : « je ne peux pas revenir sur la fenêtre précédente ») : le brouillon reste avec son plan ; un refus de
     l'IA vidéo y ramène, sans rien recalculer ni repayer."""
     film["plans"][k]["brouillon"] = {"cle": _empreinte(film, k), "en": plan["en"], "b": {c: b[c] for c in ("video", "scene", "positions", "depart",
-                                     "modele_guide", "decor_reel", "consigne") if b.get(c) is not None}}
+                                     "modele_guide", "decor_reel", "consigne", "oublies") if b.get(c) is not None}}
 
 
 def brouillon_garde(params, film, k):
@@ -345,6 +345,9 @@ def brouillon_garde(params, film, k):
     b = dict(g.get("b") or {})
     if g.get("cle") != _empreinte(film, k) or not os.path.isfile(b.get("video") or ""):
         return None
+    from . import brouillon3d as B3
+    if qui(params, film["plans"][k]) and not B3.personnes(b.get("scene") or {}):
+        return None                                          # 1.4.216 : brouillon d'avant, coupé en route : personne dedans, il est refait
     plan, images = preparer_guide(params, film, k)          # les fiches d'aujourd'hui : un personnage refait est pris en compte
     plan["en"] = g.get("en") or plan["en"]
     b.setdefault("positions", {})

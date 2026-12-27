@@ -36,6 +36,7 @@ class DialogueBrouillon3D(QDialog):
         self.l_avis.setStyleSheet("color:#e0a030")
         self.l_avis.hide()
         v.addWidget(self.l_avis)
+        self._dire_oublies()
         v.addWidget(QLabel(_("Le plan, tel que l'IA l'a compris")))
         from .consigne_bilingue import ConsigneBilingue           # 1.4.196 (Philippe, 25/12 : « devrait aussi être traduit »)
         self.texte = ConsigneBilingue(58)
@@ -325,6 +326,8 @@ class DialogueBrouillon3D(QDialog):
             if self.brouillon.get(k):
                 r[k] = self.brouillon[k]
         r.pop("consigne", None)
+        if self.brouillon.get("oublies") and not r.get("oublies"):
+            self.l_avis.hide()
         self.brouillon = r
 
     def _personne_changee(self, r, err):
@@ -506,6 +509,14 @@ class DialogueBrouillon3D(QDialog):
             self.apercu.charger(self.brouillon["video"], video=True)
         except Exception as e:      # noqa: BLE001 : l'aperçu ne doit pas empêcher de valider
             self.etat.setText(_("✕ {e}", e=texte_erreur(e)[:200]))
+
+    def _dire_oublies(self):
+        """1.4.216 : une personne nommée dans le plan et absente du brouillon se lit ici, avant de payer le plan."""
+        noms = self.brouillon.get("oublies") or []
+        if noms:
+            self.l_avis.setText(_("⚠ Pas dans ce brouillon : {l}. Ecrivez dans « Corriger » où cette personne se trouve et ce qu'elle fait.",
+                                  l=", ".join(noms)))
+            self.l_avis.show()
 
     def corriger(self):
         remarque = self.remarque.text().strip()

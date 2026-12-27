@@ -238,6 +238,8 @@ def consigne(fiche, params=None, traduire=None):
     cap = _propre(", ".join(p for p in parties if p))
     if f.get("voix_force") and not f.get("instrumental"):     # 1.4.143 : homme, femme ou duo choisi par l'utilisateur
         cap = forcer_voix(cap, f["voix_force"])
+    elif not f.get("instrumental") and VF.DUO_EN in vd:       # 1.4.216 : « Duo homme / femme » choisi dans la fiche de la voix
+        cap = forcer_voix(cap, "duo")
     elif not f.get("instrumental") and (f.get("voix_decrite") or {}).get("en") and not re.search(_DUO, vd.lower()):
         g = VF.genre_du_texte(vd)                             # 1.4.200 : dit d'abord et à la fin, la description du morceau est longue
         if g:
@@ -799,11 +801,16 @@ def mesurer_voix(x, sr):
             "souffle": round(souffle, 3), "nettete": round(float(np.median(force[voisees])), 2)}
 
 
-def decrire_voix_mesures(m):
-    """Mesures → (description anglaise pour le moteur, résumé dans la langue de PhilCut)."""
+def decrire_voix_mesures(m, deviner=True):
+    """Mesures → (description anglaise pour le moteur, résumé dans la langue de PhilCut). deviner=False : la hauteur dit seulement grave ou
+    aigu, jamais homme ou femme (1.4.216, Philippe : « en rock un chanteur peut chanter haut »)."""
     en, fr = [], []
     f0 = m["f0"]
-    if f0 < 130:
+    if not deviner:
+        from . import voix_familles as VF
+        x, y = VF.decrire({"hauteur": VF.reglages_depuis_mesures({"f0": f0})["hauteur"]})
+        en.append(x[:x.index("vocals") + 6] + (", alto to tenor range" if "alto to tenor" in x else "")); fr.append(y.split(",")[0])
+    elif f0 < 130:
         en.append("deep low male vocals"); fr.append(_("voix d'homme grave"))
     elif f0 < 175:
         en.append("male vocals, tenor range"); fr.append(_("voix d'homme, registre de ténor"))
@@ -846,7 +853,7 @@ def decrire_voix(chemin_voix, progression=None, arret=lambda: False):
     if progression:
         progression(0.4, _("Mesure de la hauteur, de l'étendue, du vibrato et du timbre…"))
     m = mesurer_voix(x, sr)
-    en, fr = decrire_voix_mesures(m)
+    en, fr = decrire_voix_mesures(m, deviner=False)
     if progression:
         progression(1.0, _("Voix décrite."))
     return {"en": en, "fr": fr, "mesures": m}

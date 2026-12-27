@@ -89,6 +89,29 @@ def isoler_son(e, params, ch, progression=None, arret=lambda: False, separer=Non
     return garde
 
 
+_DUREES = {}
+
+
+def duree_voix(e, sons=None, calculer=True):
+    """(secondes de voix réelle, silences et musique ôtés ; nombre de sons pas encore isolés). None si calculer=False et qu'il faut lire."""
+    from . import atelier_son as S
+    total, reste = 0.0, 0
+    for _role, ch, isolee in (vrais_sons(e) if sons is None else sons):
+        voix = ch if isolee else voix_seule_gardee(e, ch)
+        if not voix or not os.path.exists(voix):
+            reste += 1
+            continue
+        i = os.stat(voix)
+        cle = (voix, i.st_size, int(i.st_mtime))
+        if cle not in _DUREES:
+            if not calculer:
+                return None
+            y = S.lire_tableau(voix, TAUX)
+            _DUREES[cle] = float(sum(b - a for a, b in morceaux(y.mean(axis=1) if y.ndim == 2 else y)))
+        total += _DUREES[cle]
+    return total, reste
+
+
 REFERENCE_S = 25.0                # secondes de voix données au moteur comme timbre de référence
 
 

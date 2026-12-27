@@ -71,7 +71,7 @@ MODES = (("reel", _("Réel"), _("D'après vos photos (plusieurs : face, profil, 
                                                  "description (âge, coiffure, allure).")),
          ("invente", _("Inventé"), _("Seulement d'après la description, aucune personne réelle. « ✨ Améliorer » aide "
                                       "à la préciser.")))
-ROLES_VOIX = (("chanteuse", _("Chanteuse")), ("chanteur", _("Chanteur")), ("narration", _("Narration")), ("autre", _("Autre")))
+ROLES_VOIX = (("chanteuse", _("Chanteuse")), ("chanteur", _("Chanteur")), ("duo", _("Duo homme / femme")), ("narration", _("Narration")), ("autre", _("Autre")))
 
 
 def _alpha(t):

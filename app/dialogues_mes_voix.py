@@ -61,6 +61,11 @@ class DialogueMesVoix(QDialog):
             s.valueChanged.connect(self._reglage_change)
             self.curseurs[k] = s
             f.addRow(lib, s)
+        self.l_reelle = QLabel(_("En gris : l'étendue, le souffle et le vibrato restent ceux de la vraie personne."))
+        self.l_reelle.setWordWrap(True)
+        self.l_reelle.setStyleSheet("color:#9aa0b4")
+        self.l_reelle.hide()
+        f.addRow(self.l_reelle)
         self.boite_reglages = QWidget()
         self.boite_reglages.setLayout(f)
         v.addWidget(self.boite_reglages)
@@ -182,6 +187,10 @@ class DialogueMesVoix(QDialog):
             ok = not reelle or k in VF.REGLABLES_REELLE
             c.setEnabled(ok)
             c.setToolTip("" if ok else _("Une vraie voix garde le sien : ce réglage ne sert qu'aux voix inventées."))
+            lb = self.boite_reglages.layout().labelForField(c)
+            if lb is not None:
+                lb.setEnabled(ok)
+        self.l_reelle.setVisible(reelle)
         self.b_variante.setEnabled(mienne)
         self.b_ajout.setEnabled(mienne)
         self.b_retirer.setEnabled(mienne)
@@ -191,7 +200,8 @@ class DialogueMesVoix(QDialog):
             self.titre.setText(VF.nom_affiche(e) + (" › " + va["nom"] if va else ""))
             vd = (va or {}).get("voix_decrite") or (e.get("donnees") or {}).get("voix_decrite") or {}
             vd = VF.avec_genre(vd, VF.genre_de(e, va), reg)
-            self.desc.setText((_("Vraie voix, réglée sur ce poste :") + " " if reelle else "") + (vd.get("fr") or VF.decrire(reg, VF.genre_de(e, va))[1]))
+            self.desc.setText(_("Vraie voix, réglée sur ce poste :") + " " + VF.dire_reglages_reels(e, reg) if reelle else
+                              vd.get("fr") or VF.decrire(reg, VF.genre_de(e, va))[1])
         elif cat:
             self.titre.setText(e["nom"] + " " + _("(à la manière de)") + (" › " + va["nom"] if va else ""))
             self.desc.setText(_("Décrite au moteur, jamais copiée : {d}", d=(va or {}).get("en") or e["en"]))
@@ -215,7 +225,10 @@ class DialogueMesVoix(QDialog):
 
     def _reglage_change(self, *_a):
         self._modifie = True
-        self.desc.setText(VF.decrire(self.reglages(), self._genre())[1] + "  " + _("(changée pour ce morceau)"))
+        _q, e, _va = self._courant()
+        reelle = _q == "mienne" and bool(VF.son_reel(e))
+        self.desc.setText((_("Vraie voix, réglée sur ce poste :") + " " + VF.dire_reglages_reels(e, self.reglages()) if reelle else
+                           VF.decrire(self.reglages(), self._genre())[1]) + "  " + _("(changée pour ce morceau)"))
 
     def _revenir(self):
         self._selection()
@@ -292,7 +305,7 @@ class DialogueMesVoix(QDialog):
                 return dire_essai(en, sortie, params, langue, ou, ref, lambda f, x="": t.avancer(f, x))
             if ref and os.path.exists(ref) and not connue:   # 1.4.11 : timbre gardé avant la 1.4.11 : homme ou femme, grave…
                 from . import musique_ia as MI
-                en = MI.decrire_voix(ref)["en"] + ", " + en
+                en = VF.avec_genre({"en": MI.decrire_voix(ref)["en"]}, VF.genre_de(e, va))["en"] + ", " + en
             return VF.preecoute(en, paroles, sortie, params, langue, ou, ref, 10, lambda f, x="": t.avancer(f, x), lambda: t.arret)
 
         def fin(r, err):

@@ -255,7 +255,9 @@ def changer_modelisation(scene, ident, forme):
 
 # ------------------------------------------------------------------ l'IA écrit et corrige la scène
 CONSIGNE_SCENE = """You build a rough 3D DRAFT ("brouillon") of one video shot in simple shapes, to lock the camera move and the
-gestures before a video AI renders it for real. Answer with ONE JSON object only (no code, no comments):
+gestures before a video AI renders it for real. Answer with ONE JSON object only (no code, no comments), written in this order:
+"duree", "camera", "principal", then "objets" with the PEOPLE FIRST, the moving subjects next and the set last (at most 25 simple volumes for
+the set). Every person of the shot is in the scene, even one who enters later (outside the frame until then):
 {"duree": seconds (1 to 15), "cadence": 24, "taille": [W, H], "fond": "#hex", "sol": true|false, "couleur_sol": "#hex",
  "principal": "id of the main object",
  "objets": [{"id": "short_snake_case", "forme": "cube"|"cylindre"|"sphere"|"cone"|"tore"|"plan"|"fuseau"|"aile"|"helice"|"roue"|"capot"{glb},
@@ -364,28 +366,62 @@ def params_3d(params, correction=False):
     return dict(params, ia_modele_claude=REG.modele("texte_claude_3d" if correction else "texte_claude_fort"))
 
 
+def _oublies(r, attendus):
+    """Les personnes attendues ({id: nom}) que la scène écrite par l'IA ne contient pas."""
+    objets = [o for o in (r.get("objets") or []) if isinstance(o, dict)] if isinstance(r, dict) else []
+    vus = {_slug(o[k]) for o in objets for k in ("id", "fiche") if o.get(k)}
+    return [nom for i, nom in (attendus or {}).items() if _slug(i) not in vus and _slug(nom) not in vus]
+
+
+def _sans_camera(r):
+    return not isinstance(r, dict) or not [c for c in ((r.get("camera") or {}).get("cles") or []) if isinstance(c, dict)]
+
+
+def _demander_scene(params, consigne, texte, attendus=None, **k):
+    """La scène entière, ou une erreur claire. 1.4.216 (Philippe, 27/12 : « le Blender ne met plus les personnages ») : une longue scène était
+    coupée à 6 000 jetons ; le début, seul, passait pour bon : des murs, plus personne, et la caméra d'office de PhilCut, immobile."""
+    from . import ia
+    rappel = ""
+    for place in (16000, 32000):
+        ia.dernier["coupe"] = False
+        r = ia.demander(params, consigne, texte + rappel, json_attendu=True, max_jetons=place, **k)
+        coupe, manque = bool(ia.dernier.get("coupe")), _oublies(r, attendus)
+        ia.dernier["coupe"] = False
+        if not (coupe or _sans_camera(r) or manque):
+            return r
+        from .journal import ecrire as noter
+        noter("Brouillon 3D", f"scène incomplète (coupée : {coupe}, sans caméra : {_sans_camera(r)}, oubliés : {', '.join(manque) or '-'}) : redemandée")
+        rappel = ("\n\nYOUR PREVIOUS ANSWER WAS INCOMPLETE" + (f": these people were missing: {', '.join(manque)}" if manque else "")
+                  + ". Write the camera first, then every person, then at most 15 volumes for the set, with few keys each.")
+    if coupe or _sans_camera(r):
+        raise ErreurScene(_("L'IA n'a pas pu écrire le brouillon en entier (sa réponse a été coupée deux fois). Raccourcissez la description du "
+                            "plan, ou filmez-le sans brouillon."))
+    r["oublies"] = manque                                     # montré dans la fenêtre du brouillon : à vous de juger
+    return r
+
+
 def ecrire(params, description, taille=(1280, 720), duree=6.0, objets_glb=None, dossiers_glb=(), personnages=None,
            dessins=None, images=None):
     """La scène écrite par l'IA de texte d'après la description (vérifiée). dessins : [(id, description anglaise)].
     images (1.4.187) : [(id, chemin)] montrées à l'IA : dans la méthode suivie, l'IA construit le brouillon « de CETTE montre » ;
     PhilCut ne lui montrait pas le Piper, elle inventait un avion à aile basse."""
-    from . import ia
     L, H = taille
     images = [(i, c) for i, c in images or [] if c and os.path.isfile(c)][:3]
     if images:
         description += ("\n\nREFERENCE PICTURES attached, in order: " + ", ".join(i for i, _c in images) + ". LOOK at them and give the "
                         "volumes of each subject the same silhouette and proportions as its picture: place of the wings (high or low), "
                         "struts, tail, wheels, number of parts, and the same side facing the camera at t = 0. Volumes only, no detail.")
-    r = ia.demander(params_3d(params), _consigne(L, H, duree, bool(objets_glb)) + _bibliotheque(objets_glb) + _personnages(personnages)
-                    + _dessins(dessins),
-                    description, images=[c for _i, c in images] or None,
-                    json_attendu=True, max_jetons=6000)
-    return valider(r, dossiers_glb)
+    r = _demander_scene(params_3d(params), _consigne(L, H, duree, bool(objets_glb)) + _bibliotheque(objets_glb) + _personnages(personnages)
+                        + _dessins(dessins), description, {p["id"]: p.get("nom", p["id"]) for p in personnages or []},
+                        images=[c for _i, c in images] or None)
+    neuve = valider(r, dossiers_glb)
+    if r.get("oublies"):
+        neuve["oublies"] = r["oublies"]
+    return neuve
 
 
 def corriger(params, scene, remarque, objets_glb=None, dossiers_glb=(), personnages=None, dessins=None):
     """La scène corrigée d'après une remarque en clair (« la caméra sort par le hublot »). Les dessins projetés restent."""
-    from . import ia
     L, H = scene["taille"]
     if dessins is None and scene.get("dessins_ref"):
         dessins = [tuple(x) for x in scene["dessins_ref"]]
@@ -395,9 +431,8 @@ def corriger(params, scene, remarque, objets_glb=None, dossiers_glb=(), personna
                                                           if isinstance(v, dict)})
     texte = ("CURRENT SCENE:\n" + json.dumps(replier(scene), ensure_ascii=False) + "\n\nCHANGE ASKED BY THE USER (keep everything else):\n"
              + remarque)
-    r = ia.demander(params_3d(params, True), _consigne(L, H, scene["duree"], bool(objets_glb)) + _bibliotheque(objets_glb) + _personnages(personnages),
-                    texte + "\n" + _dessins(dessins),
-                    json_attendu=True, max_jetons=6000)
+    r = _demander_scene(params_3d(params, True), _consigne(L, H, scene["duree"], bool(objets_glb)) + _bibliotheque(objets_glb)
+                        + _personnages(personnages), texte + "\n" + _dessins(dessins))
     neuve = valider(r, dossiers_glb)
     if scene.get("pieces_glb"):
         neuve["pieces_glb"] = scene["pieces_glb"]
@@ -632,7 +667,7 @@ def fabriquer(scene, sortie, params=None, progression=None, arret=lambda: False,
         json.dump(scene, f, ensure_ascii=False)
     shutil.rmtree(d, ignore_errors=True)
     return {"video": sortie, "positions": pos, "premiere": base + "_premiere.png", "derniere": base + "_derniere.png",
-            "scene": scene}
+            "scene": scene, **({"oublies": brut["oublies"]} if brut.get("oublies") else {})}
 
 
 CONSIGNE_RELECTURE = """You check a rough 3D DRAFT of one video shot. You receive the description of the shot, the scene (JSON)
@@ -695,9 +730,12 @@ def relire(params, scene, video, description, n=4):
         L, H = scene["taille"]
         consigne = (CONSIGNE_RELECTURE.replace("{n}", str(len(vues))).replace("{instants}", ", ".join(f"{t:g}" for t, _c in vues))
                     + "\n\nSCENE FORMAT:\n" + _consigne(L, H, scene["duree"], bool(objets_glb)) + _bibliotheque(objets_glb))
+        ia.dernier["coupe"] = False
         r = ia.demander(params_3d(params, True), consigne, "DESCRIPTION:\n" + description + "\n\nSCENE:\n"
                         + json.dumps(replier(scene), ensure_ascii=False), images=[c for _t, c in vues], json_attendu=True,
-                        max_jetons=7000)
+                        max_jetons=20000)
+        if isinstance(r, dict) and isinstance(r.get("scene"), dict) and (ia.dernier.get("coupe") or _sans_camera(r["scene"])):
+            r["scene"] = None                                 # correction coupée en route : le brouillon d'avant est gardé
     finally:
         shutil.rmtree(d, ignore_errors=True)
     if not isinstance(r, dict):

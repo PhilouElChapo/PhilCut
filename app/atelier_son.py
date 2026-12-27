@@ -42,6 +42,9 @@ EFFETS = {
     "distorsion": (_("Distorsion"), "effet", 0.0),
     "graves": (_("Graves (moins ← → plus)"), "effet", 0.0),
     "aigus": (_("Aigus (moins ← → plus)"), "effet", 0.0),
+    # 1.4.216 (Philippe, 27/12 : « une fonction pour embellir la voix et réparer du mp3 compressé ») : voir embellir.py
+    "embellir": (_("Embellir la voix (moins dure, plus claire, sans métallique)"), "nettoyer", 0.0),
+    "mp3": (_("Réparer un mp3 compressé (aigu refait)"), "nettoyer", 0.0),
     "declic": (_("Enlever les clics et craquements"), "nettoyer", 0.0),
     "souffle": (_("Enlever le souffle"), "nettoyer", 0.0),
     "saturation": (_("Réparer la saturation"), "nettoyer", 0.0),
@@ -63,7 +66,7 @@ EFFETS = {
     "porte": (_("Porte de bruit (silence entre les phrases)"), "nettoyer", 0.0),
 }
 FILTRE_REQUIS = {"deesser": "deesser", "porte": "agate", "multibande": "mcompand", "limiteur": "alimiter", "bourdonnement": "bandreject", "coupe_bande": "bandreject"}
-CALCULES = ("dereverb", "bruit_profil")              # calculés par PhilCut (numpy), pas par FFmpeg
+CALCULES = ("dereverb", "bruit_profil", "embellir", "mp3")              # calculés par PhilCut (numpy), pas par FFmpeg
 
 
 def effet_disponible(nom):
@@ -495,6 +498,9 @@ def appliquer_effet(x, nom, force=0.5, a=None, b=None, taux=TAUX, freq=None, pro
         n, z = _reverb(morceau, traine, force, taux)
     elif nom == "dereverb":
         n, z = morceau.shape[0], dereverberer(morceau, force, taux)
+    elif nom in ("embellir", "mp3"):
+        from . import embellir as EM
+        n, z = morceau.shape[0], EM.sans_plafond((EM.embellir if nom == "embellir" else EM.reparer_mp3)(morceau, taux, force))
     elif nom == "wahwah":
         n, z = morceau.shape[0], wahwah(morceau, force, taux)
     elif nom == "ia_cloud":                               # 1.4.134 : le passage rendu par l'IA cloud (fichier gardé à côté)
