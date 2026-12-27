@@ -393,7 +393,9 @@ class DialogueFilmMotion(QDialog):
         garde = filme and p.get("blender") and F.brouillon_garde(self.params, self.film, k) is not None
         self.b_neuf.setVisible(bool(garde))
         self.b_neuf.setEnabled(not occupe)
-        self.b_refus.setVisible(filme and bool(p.get("refus")))
+        from . import refus_images
+        self.b_refus.setVisible(filme and (bool(p.get("refus")) or refus_images.changees(p)))
+        self.b_refus.setText(_("Refusé : voir les images envoyées…") if p.get("refus") else _("Images changées pour ce film…"))
         self.b_refus.setEnabled(not occupe)
         self._montrer_envois(k, p)
         self.credits.regler(["fal", "google", "anthropic"] if not filme or p.get("blender") else

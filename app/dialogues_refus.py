@@ -47,6 +47,12 @@ class DialogueRefus(QDialog):
         if not self.gens:
             self.v.addWidget(_texte(_("Aucune personne de votre bibliothèque dans ce plan : c'est le texte ou le lieu qu'il faut changer.")))
         self.v.addStretch(1)
+        self.partout = QCheckBox(_("Visage inventé : le même dans tous les plans de ce film"))
+        self.partout.setToolTip(_("Décochée : ce plan seulement ; la personne changerait de visage d'un plan à l'autre"))
+        self.partout.setChecked(True)
+        self.partout.setVisible(bool(self.gens))
+        v.addWidget(self.partout)
+        v.addWidget(_texte(_("Votre bibliothèque n'est pas touchée : les changements restent dans ce film."), "#7fd18b"))
         self.barre = QProgressBar()
         self.barre.setRange(0, 1000)
         self.barre.hide()
@@ -64,6 +70,11 @@ class DialogueRefus(QDialog):
                                     "les garder"))
         self.b_invente.clicked.connect(self.inventer)
         h.addWidget(self.b_invente)
+        self.b_revenir = QPushButton(_("Reprendre ma bibliothèque"))
+        self.b_revenir.setToolTip(_("Ce plan enverra de nouveau vos images d'origine"))
+        self.b_revenir.clicked.connect(self.revenir)
+        self.b_revenir.setVisible(R.changees(p))
+        h.addWidget(self.b_revenir)
         h.addStretch(1)
         self.b_fermer = QPushButton(_("Fermer"))
         self.b_fermer.clicked.connect(self.reject)
@@ -109,6 +120,8 @@ class DialogueRefus(QDialog):
         self.v.addWidget(a)
 
     def _description(self, b):
+        if b.get("invente"):
+            return b.get("description") or ""
         from . import bibliotheque_creations as B
         e = B.lire(self.params, b["genre"], b["entree"]) or {}
         return e.get("description") or b.get("description") or ""
@@ -130,6 +143,11 @@ class DialogueRefus(QDialog):
 
     def sans_gros_plans(self):
         R.sans_gros_plans(self.film, self.k, self.gens, self.coches())
+        self.change = True
+        self.accept()
+
+    def revenir(self):
+        R.revenir(self.film, self.k)
         self.change = True
         self.accept()
 
@@ -196,8 +214,8 @@ class DialogueRefus(QDialog):
             return
         b, texte, fiche, gros = self.neufs.pop(i)
         try:
-            R.garder(self.params, self.film, self.k, b, texte, fiche, gros)
-        except (OSError, ValueError) as e:
+            R.garder(self.film, self.k, b, texte, fiche, gros, self.partout.isChecked())
+        except OSError as e:
             self.neufs[i] = (b, texte, fiche, gros)
             self.etat.setText("✕ " + texte_erreur(e))
             return

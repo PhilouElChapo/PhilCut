@@ -14482,7 +14482,6 @@
  "Ecrivez d'abord une description de « {n} ».": "Schreiben Sie zuerst eine Beschreibung von „{n}“.",
  "Gemini dessine une nouvelle fiche de « {n} »…": "Gemini zeichnet ein neues Blatt von „{n}“…",
  "Gemini dessine son gros plan, d'après la nouvelle fiche…": "Gemini zeichnet die Nahaufnahme nach dem neuen Blatt…",
- "« {n} » n'est plus dans votre bibliothèque.": "„{n}“ ist nicht mehr in Ihrer Bibliothek.",
  "Plan {n} refusé : images envoyées": "Einstellung {n} abgelehnt: gesendete Bilder",
  "Le service ne dit pas quelle image l'a gêné. Souvent, c'est un visage qui ressemble à celui d'une vraie personne. Cochez les images des personnes à changer ; le lieu et les tenues ne bougent pas.": "Der Dienst sagt nicht, welches Bild gestört hat. Oft ist es ein Gesicht, das dem einer echten Person ähnelt. Kreuzen Sie die Bilder der zu ändernden Personen an; Ort und Kleidung bleiben gleich.",
  "Aucune personne de votre bibliothèque dans ce plan : c'est le texte ou le lieu qu'il faut changer.": "Keine Person aus Ihrer Bibliothek in dieser Einstellung: Ändern Sie den Text oder den Ort.",
@@ -14501,5 +14500,11 @@
  "✓ Gardé": "✓ Behalten",
  "✓ Images changées pour le plan {n}. Vérifiez-les ci-dessus, puis relancez-le.": "✓ Bilder für Einstellung {n} geändert. Oben prüfen, dann neu starten.",
  "Refusé : voir les images envoyées…": "Abgelehnt: gesendete Bilder ansehen…",
- "Pour changer celles qui ont pu gêner le contrôle de contenu": "Um die zu ändern, die die Inhaltsprüfung gestört haben könnten"
+ "Pour changer celles qui ont pu gêner le contrôle de contenu": "Um die zu ändern, die die Inhaltsprüfung gestört haben könnten",
+ "Visage inventé : le même dans tous les plans de ce film": "Erfundenes Gesicht: dasselbe in allen Einstellungen dieses Films",
+ "Décochée : ce plan seulement ; la personne changerait de visage d'un plan à l'autre": "Nicht angekreuzt: nur diese Einstellung; die Person würde von Einstellung zu Einstellung das Gesicht wechseln",
+ "Votre bibliothèque n'est pas touchée : les changements restent dans ce film.": "Ihre Bibliothek bleibt unberührt: Die Änderungen bleiben in diesem Film.",
+ "Reprendre ma bibliothèque": "Wieder meine Bibliothek",
+ "Ce plan enverra de nouveau vos images d'origine": "Diese Einstellung sendet wieder Ihre ursprünglichen Bilder",
+ "Images changées pour ce film…": "Bilder für diesen Film geändert…"
 }

@@ -61,14 +61,21 @@ class Refus(unittest.TestCase):
         miennes = set(self.e["fichiers"].values())
         self.assertFalse(miennes & {i for _c, im in recu for i in im})                                    # ni photo, ni ancienne fiche, ni gros plan
         self.assertEqual(recu[1][1], [fiche])
-        self.plan()["sans"] = [b["gros_plans"][0]]
-        R.garder(self.p, self.film, 0, b, "Femme inventée", fiche, gros)
-        e = B.lire(self.p, "personnage", self.e["id"])
-        self.assertEqual((e["donnees"]["mode"], e["description"], sorted(e["fichiers"])), ("invente", "Femme inventée", ["gros_plan1", "photo1", "planche"]))
-        self.assertEqual(open(e["fichiers"]["planche"], "rb").read(), png(180))
-        self.assertEqual(F.qui(self.p, self.plan())[0]["gros_plans"], [e["fichiers"]["gros_plan1"]])      # le nouveau part bien
-        corbeille = [n for _d, _s, n in os.walk(os.path.join(self.d, "b", "_corbeille"))]
-        self.assertEqual(sum(len(n) for n in corbeille), 3)                                               # rien n'est perdu
+        avant = {n: open(c, "rb").read() for n, c in self.e["fichiers"].items()}
+        self.film["plans"].append(dict(self.plan(), titre="B"))
+        R.garder(self.film, 0, b, "Femme inventée", fiche, gros, partout=False)
+        x = F.qui(self.p, self.plan())[0]
+        self.assertEqual((open(x["fiche"], "rb").read(), len(x["gros_plans"]), x["description"]), (png(180), 1, "Femme inventée"))
+        self.assertFalse(miennes & {c for _n, c in F.envois(self.p, self.film, 0)})
+        self.assertEqual(F.qui(self.p, self.film["plans"][1])[0]["fiche"], self.e["fichiers"]["planche"])       # décochée : ce plan seulement
+        R.garder(self.film, 0, b, "Femme inventée", fiche, gros)
+        self.assertEqual(F.qui(self.p, self.film["plans"][1])[0]["description"], "Femme inventée")
+        e = B.lire(self.p, "personnage", self.e["id"])                                                    # « la bibliothèque n'est pas touchée »
+        self.assertEqual({n: open(c, "rb").read() for n, c in e["fichiers"].items()}, avant)
+        self.assertEqual((e["description"], e["donnees"], e["modifie"]), (self.e["description"], self.e["donnees"], self.e["modifie"]))
+        self.assertFalse(os.path.exists(os.path.join(self.d, "b", "_corbeille")))
+        R.revenir(self.film, 0)
+        self.assertEqual(F.qui(self.p, self.plan())[0]["fiche"], self.e["fichiers"]["planche"])
 
     def test_fenetre(self):
         d = DialogueRefus(None, self.p, self.film, 0)
@@ -123,6 +130,9 @@ class Refus(unittest.TestCase):
         self.assertEqual(len(film["plans"][0]["sans"]), 1)
         with mock.patch.object(F, "duree_recue", return_value=None):
             d._fait(0, "")
+        self.assertIn("changées", d.b_refus.text())                                                         # accepté : on peut encore revenir
+        d._test_refus = lambda x: x.revenir()
+        d.images_refusees()
         self.assertTrue(d.b_refus.isHidden())
 
 

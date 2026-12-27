@@ -3,10 +3,12 @@ on teste d'abord avec la fiche de Gemini, et si vraiment ça rebloque, on fait i
 1. Sans les gros plans cochés : le visage vient de la fiche seule (gratuit, pour ce plan seulement).
 2. Un visage inventé : fiche et gros plan refaits d'après la description et la tenue. Les photos ne partent pas : le but n'est jamais de refaire
    passer le visage d'une vraie personne.
-Rien n'est effacé : l'ancienne fiche et les anciens gros plans vont dans la corbeille de la bibliothèque."""
+1.4.222 (Philippe : « la bibliothèque n'est pas touchée, on laisse tel quel ») : tout reste dans le film ; un autre modèle vidéo, ou un autre
+film, reçoit toujours les images de la bibliothèque."""
 import os
-import re
+import shutil
 import tempfile
+import time
 
 from .langue import _
 
@@ -24,18 +26,37 @@ def oublier(film, k):
 
 
 def appliquer(gens, plan):
-    """Les personnes du plan, sans les gros plans écartés après un refus, et avec le visage pris dans leur fiche s'il est net."""
-    sans, visages = set(plan.get("sans") or []), plan.get("visages") or {}
-    if not sans:
+    """Les personnes du plan telles qu'elles partent : la personne inventée pour ce film si elle existe ; sinon celle de la bibliothèque, sans
+    les gros plans écartés après un refus, et avec le visage pris dans sa fiche s'il est net."""
+    sans, visages, neuves = set(plan.get("sans") or []), plan.get("visages") or {}, plan.get("inventes") or {}
+    if not sans and not neuves:
         return gens
     out = []
     for b in gens:
+        i = str(b.get("entree"))
+        n = neuves.get(i) or {}
+        if n and os.path.isfile(n.get("fiche") or ""):
+            out.append(dict(b, fiche=n["fiche"], gros_plans=[g for g in [n.get("gros") or ""] if os.path.isfile(g)], faite=True,
+                            description=(n.get("description") or "")[:300], invente=True))
+            continue
         restent = [g for g in b.get("gros_plans") or [] if g not in sans]
-        v = visages.get(str(b.get("entree")))
+        v = visages.get(i)
         if len(restent) < len(b.get("gros_plans") or []) and v and v[0] == b["fiche"] and os.path.isfile(v[1]):
             restent.append(v[1])
         out.append(dict(b, gros_plans=restent))
     return out
+
+
+def changees(plan):
+    """Ce plan envoie-t-il autre chose que ma bibliothèque ?"""
+    return bool(plan.get("sans") or plan.get("inventes"))
+
+
+def revenir(film, k):
+    """Les images de ma bibliothèque repartent pour ce plan."""
+    for c in ("sans", "visages", "inventes"):
+        film["plans"][k].pop(c, None)
+    relire_consigne(film, k)
 
 
 def visage_de_la_fiche(fiche, dossier):
@@ -109,23 +130,20 @@ def inventer(params, b, description, progression=None, arret=lambda: False):
     return fiche, gros
 
 
-def garder(params, film, k, b, description, fiche, gros):
-    """La nouvelle personne entre dans sa fiche de bibliothèque ; l'ancienne fiche et ses gros plans vont à la corbeille ; les photos restent
-    dans la fiche mais ne servent plus (mode « Inventé »)."""
-    from . import bibliotheque_creations as B
-    e = B.lire(params, b["genre"], b["entree"])
-    if e is None:
-        raise ValueError(_("« {n} » n'est plus dans votre bibliothèque.", n=b["nom"]))
-    for role in [r for r in e.get("_fichiers") or {} if r == "planche" or re.match(r"gros_plan\d*$", r)]:
-        e = B.retirer_fichier(params, e, role)
-    e = B.garder(params, e["genre"], e["nom"], description, {"planche": fiche, "gros_plan1": gros}, {"mode": "invente", "en": "", "fr_origine": ""},
-                 e["id"])
-    for n, p in enumerate(film["plans"]):
-        (p.get("visages") or {}).pop(str(b["entree"]), None)
-        relire_consigne(film, n)
-    ici = set(e["fichiers"].values())                      # même nom de fichier qu'avant : il ne doit pas rester écarté
-    film["plans"][k]["sans"] = [x for x in film["plans"][k].get("sans") or [] if x not in ici]
-    return e
+def garder(film, k, b, description, fiche, gros, partout=True):
+    """La personne inventée sert dans ce plan, et dans les autres plans filmés de ce film si `partout` (même visage d'un plan à l'autre).
+    Ma bibliothèque n'est pas touchée."""
+    i, d = str(b["entree"]), os.path.join(film["dossier"], "inventes")
+    os.makedirs(d, exist_ok=True)
+    base = os.path.join(d, f"{i}_{int(time.time() * 1000)}")
+    n = {"fiche": base + "_fiche.png", "gros": base + "_gros_plan.png", "description": description}
+    shutil.copyfile(fiche, n["fiche"])
+    shutil.copyfile(gros, n["gros"])
+    for m, p in enumerate(film["plans"]):
+        if m == k or (partout and p["genre"] == "filme"):
+            p.setdefault("inventes", {})[i] = dict(n)
+            relire_consigne(film, m)
+    return n
 
 
 def deja_filmes(params, film, b):

@@ -14482,7 +14482,6 @@
  "Ecrivez d'abord une description de « {n} ».": "Scrivete prima una descrizione di «{n}».",
  "Gemini dessine une nouvelle fiche de « {n} »…": "Gemini disegna una nuova scheda di «{n}»…",
  "Gemini dessine son gros plan, d'après la nouvelle fiche…": "Gemini disegna il primo piano, dalla nuova scheda…",
- "« {n} » n'est plus dans votre bibliothèque.": "«{n}» non è più nella vostra libreria.",
  "Plan {n} refusé : images envoyées": "Inquadratura {n} rifiutata: immagini inviate",
  "Le service ne dit pas quelle image l'a gêné. Souvent, c'est un visage qui ressemble à celui d'une vraie personne. Cochez les images des personnes à changer ; le lieu et les tenues ne bougent pas.": "Il servizio non dice quale immagine lo ha disturbato. Spesso è un volto che somiglia a quello di una persona reale. Spuntate le immagini delle persone da cambiare; il luogo e gli abiti restano uguali.",
  "Aucune personne de votre bibliothèque dans ce plan : c'est le texte ou le lieu qu'il faut changer.": "Nessuna persona della vostra libreria in questa inquadratura: bisogna cambiare il testo o il luogo.",
@@ -14501,5 +14500,11 @@
  "✓ Gardé": "✓ Tenuto",
  "✓ Images changées pour le plan {n}. Vérifiez-les ci-dessus, puis relancez-le.": "✓ Immagini cambiate per l'inquadratura {n}. Controllatele qui sopra, poi rilanciatela.",
  "Refusé : voir les images envoyées…": "Rifiutato: vedere le immagini inviate…",
- "Pour changer celles qui ont pu gêner le contrôle de contenu": "Per cambiare quelle che possono aver disturbato il controllo dei contenuti"
+ "Pour changer celles qui ont pu gêner le contrôle de contenu": "Per cambiare quelle che possono aver disturbato il controllo dei contenuti",
+ "Visage inventé : le même dans tous les plans de ce film": "Volto inventato: lo stesso in tutte le inquadrature di questo film",
+ "Décochée : ce plan seulement ; la personne changerait de visage d'un plan à l'autre": "Non spuntata: solo questa inquadratura; la persona cambierebbe volto da un'inquadratura all'altra",
+ "Votre bibliothèque n'est pas touchée : les changements restent dans ce film.": "La vostra libreria non viene toccata: le modifiche restano in questo film.",
+ "Reprendre ma bibliothèque": "Riprendere la mia libreria",
+ "Ce plan enverra de nouveau vos images d'origine": "Questa inquadratura invierà di nuovo le vostre immagini originali",
+ "Images changées pour ce film…": "Immagini cambiate per questo film…"
 }

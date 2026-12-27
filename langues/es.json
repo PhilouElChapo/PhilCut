@@ -14482,7 +14482,6 @@
  "Ecrivez d'abord une description de « {n} ».": "Escriba primero una descripción de «{n}».",
  "Gemini dessine une nouvelle fiche de « {n} »…": "Gemini dibuja una nueva ficha de «{n}»…",
  "Gemini dessine son gros plan, d'après la nouvelle fiche…": "Gemini dibuja su primer plano, según la nueva ficha…",
- "« {n} » n'est plus dans votre bibliothèque.": "«{n}» ya no está en su biblioteca.",
  "Plan {n} refusé : images envoyées": "Plano {n} rechazado: imágenes enviadas",
  "Le service ne dit pas quelle image l'a gêné. Souvent, c'est un visage qui ressemble à celui d'une vraie personne. Cochez les images des personnes à changer ; le lieu et les tenues ne bougent pas.": "El servicio no dice qué imagen le molestó. A menudo es un rostro que se parece al de una persona real. Marque las imágenes de las personas que cambiar; el lugar y la ropa no cambian.",
  "Aucune personne de votre bibliothèque dans ce plan : c'est le texte ou le lieu qu'il faut changer.": "Ninguna persona de su biblioteca en este plano: hay que cambiar el texto o el lugar.",
@@ -14501,5 +14500,11 @@
  "✓ Gardé": "✓ Conservado",
  "✓ Images changées pour le plan {n}. Vérifiez-les ci-dessus, puis relancez-le.": "✓ Imágenes cambiadas para el plano {n}. Compruébelas arriba y vuelva a lanzarlo.",
  "Refusé : voir les images envoyées…": "Rechazado: ver las imágenes enviadas…",
- "Pour changer celles qui ont pu gêner le contrôle de contenu": "Para cambiar las que hayan podido molestar al control de contenido"
+ "Pour changer celles qui ont pu gêner le contrôle de contenu": "Para cambiar las que hayan podido molestar al control de contenido",
+ "Visage inventé : le même dans tous les plans de ce film": "Rostro inventado: el mismo en todos los planos de esta película",
+ "Décochée : ce plan seulement ; la personne changerait de visage d'un plan à l'autre": "Sin marcar: solo este plano; la persona cambiaría de rostro de un plano a otro",
+ "Votre bibliothèque n'est pas touchée : les changements restent dans ce film.": "Su biblioteca no se toca: los cambios se quedan en esta película.",
+ "Reprendre ma bibliothèque": "Volver a mi biblioteca",
+ "Ce plan enverra de nouveau vos images d'origine": "Este plano volverá a enviar sus imágenes originales",
+ "Images changées pour ce film…": "Imágenes cambiadas para esta película…"
 }

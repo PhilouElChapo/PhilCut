@@ -14491,7 +14491,6 @@
  "Ecrivez d'abord une description de « {n} ».": "First write a description of “{n}”.",
  "Gemini dessine une nouvelle fiche de « {n} »…": "Gemini is drawing a new sheet of “{n}”…",
  "Gemini dessine son gros plan, d'après la nouvelle fiche…": "Gemini is drawing the close-up, from the new sheet…",
- "« {n} » n'est plus dans votre bibliothèque.": "“{n}” is no longer in your library.",
  "Plan {n} refusé : images envoyées": "Shot {n} refused: images sent",
  "Le service ne dit pas quelle image l'a gêné. Souvent, c'est un visage qui ressemble à celui d'une vraie personne. Cochez les images des personnes à changer ; le lieu et les tenues ne bougent pas.": "The service does not say which image was the problem. Often it is a face that looks like a real person's. Tick the images of the people to change; the place and the outfits stay the same.",
  "Aucune personne de votre bibliothèque dans ce plan : c'est le texte ou le lieu qu'il faut changer.": "No person from your library in this shot: change the text or the place.",
@@ -14510,5 +14509,11 @@
  "✓ Gardé": "✓ Kept",
  "✓ Images changées pour le plan {n}. Vérifiez-les ci-dessus, puis relancez-le.": "✓ Images changed for shot {n}. Check them above, then run it again.",
  "Refusé : voir les images envoyées…": "Refused: see the images sent…",
- "Pour changer celles qui ont pu gêner le contrôle de contenu": "To change those that may have bothered the content check"
+ "Pour changer celles qui ont pu gêner le contrôle de contenu": "To change those that may have bothered the content check",
+ "Visage inventé : le même dans tous les plans de ce film": "Invented face: the same in all shots of this film",
+ "Décochée : ce plan seulement ; la personne changerait de visage d'un plan à l'autre": "Unticked: this shot only; the person's face would change from one shot to the next",
+ "Votre bibliothèque n'est pas touchée : les changements restent dans ce film.": "Your library is not touched: the changes stay in this film.",
+ "Reprendre ma bibliothèque": "Use my library again",
+ "Ce plan enverra de nouveau vos images d'origine": "This shot will send your original images again",
+ "Images changées pour ce film…": "Images changed for this film…"
 }
