@@ -309,17 +309,49 @@ def entrainer(e, params, prep, progression=None, executer=None):
         raise ValueError(_("Pas assez de voix ({s} s) : il en faut au moins {m} s. Ajoutez des extraits à la fiche.",
                            s=int(total), m=int(MINI_TOTAL)))
     pas = CM.pas_conseilles(total)
+    attente = {"pas": pas, "chant_s": prep["chant"], "parole_s": prep["parole"], "sons": prep.get("sons") or [], "timbre": prep.get("timbre") or ""}
+
+    def noter(nom):                                       # 1.4.215 : la fiche retient ce qui l'attend chez Modal
+        B.garder(params, "voix", e["nom"], e.get("description", ""), None, {"attend_modal": dict(attente, nom=nom)}, e["id"])
+    sortie = _sortie_modele(e, params)
+    if executer:
+        executer(params, prep["extraits"], sortie, pas, progression)
+    else:
+        CM.entrainer_voix(params, prep["extraits"], sortie, pas, progression, noter)
+    return _ranger_modele(e, params, sortie, attente)
+
+
+def attend_modal(e):
+    """Ce que la fiche sait d'un modèle appris mais pas encore revenu de Modal, sinon {}."""
+    a = (e.get("donnees") or {}).get("attend_modal") or {}
+    return a if a.get("nom") else {}
+
+
+def recuperer(e, params, progression=None, arret=lambda: False, executer=None):
+    """Le modèle déjà appris, resté chez Modal, ramené dans la fiche sans rien repayer."""
+    from . import calcul_modal as CM
+    a, sortie = attend_modal(e), _sortie_modele(e, params)
+    (executer or CM.recuperer_voix)(params, a["nom"], sortie, progression, arret)
+    return _ranger_modele(e, params, sortie, a)
+
+
+def _sortie_modele(e, params):
+    from . import bibliotheque_creations as B
     d = B._dossier_entree(params, "voix", e["id"])
     os.makedirs(d, exist_ok=True)
-    sortie = os.path.join(d, FICHIER_MODELE + ".pth")
-    (executer or CM.entrainer_voix)(params, prep["extraits"], sortie, pas, progression)
-    if prep.get("timbre") and os.path.exists(prep["timbre"]) and (
-            (e.get("donnees") or {}).get("timbre_auto") or not (e.get("fichiers") or {}).get("voix_seule")):
-        e = garder_reference(e, params, prep["timbre"])
-    donnees = dict(e.get("donnees") or {})
+    return os.path.join(d, FICHIER_MODELE + ".pth")
+
+
+def _ranger_modele(e, params, sortie, a):
+    """Le modèle arrivé et le timbre tiré des mêmes sons, dans la fiche."""
     import time
-    donnees["entrainee"] = {"date": time.strftime("%Y-%m-%d"), "pas": pas, "chant_s": prep["chant"], "parole_s": prep["parole"],
-                            "sons": prep.get("sons") or []}
+    from . import bibliotheque_creations as B
+    if a.get("timbre") and os.path.exists(a["timbre"]) and (
+            (e.get("donnees") or {}).get("timbre_auto") or not (e.get("fichiers") or {}).get("voix_seule")):
+        e = garder_reference(e, params, a["timbre"])
+    donnees = dict(e.get("donnees") or {}, attend_modal={})
+    donnees["entrainee"] = {"date": time.strftime("%Y-%m-%d"), "pas": a["pas"], "chant_s": a["chant_s"], "parole_s": a["parole_s"],
+                            "sons": a.get("sons") or []}
     return B.garder(params, "voix", e["nom"], e.get("description", ""), {FICHIER_MODELE: sortie}, donnees, e["id"])
 
 

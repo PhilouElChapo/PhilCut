@@ -167,24 +167,128 @@ class Fiche(Base):
 
 
 class Modal(Base):
-    def test_retour_relance_puis_gardé(self):
+    @staticmethod
+    def pth():
+        import io
+        import zipfile
+        f = io.BytesIO()
+        with zipfile.ZipFile(f, "w") as z:
+            z.writestr("voix/data.pkl", os.urandom(4000))
+            z.writestr("voix/data/0", os.urandom(4000))
+        return f.getvalue()
+
+    def test_ligne_lente_jamais_coupee(self):
+        """Philippe, 27/12 : « plus rien ne vient de Modal » alors que les octets arrivaient, bloc incomplet."""
+        o = self.pth()
+
+        class Lent:
+            essais = 0
+
+            def read_file_into_fileobj(self, _p, f, progress_cb=None):
+                Lent.essais += 1
+                for i in range(0, len(o), 1000):                    # 1,2 s en tout, plus que la patience, mais jamais muet
+                    f.seek(i)
+                    f.write(o[i:i + 1000])
+                    time.sleep(0.12)
+        f, dits = self.f("m.pth"), []
+        CM._recevoir(Lent(), "voix/x.pth", f, len(o), lambda x, t="": dits.append(t), silence=0.6)
+        self.assertEqual(open(f, "rb").read(), o)
+        self.assertEqual(Lent.essais, 1)
+        self.assertEqual([n for n in os.listdir(self.d) if ".part" in n], [])
+
+    def test_trou_de_zeros_refuse_et_muet_relance(self):
+        o = self.pth()
+
         class Vol:
             essais = 0
 
-            def read_file(self, _p):
+            def read_file_into_fileobj(self, _p, f, progress_cb=None):
                 Vol.essais += 1
-                yield b"a" * 10
                 if Vol.essais == 1:
-                    time.sleep(3)                                    # plus rien ne vient
-                yield b"b" * 10
-        f, dits = self.f("m.pth"), []
-        CM._recevoir(Vol(), "voix/x.pth", f, 20, lambda x, t="": dits.append(t), silence=0.5)
-        self.assertEqual(open(f, "rb").read(), b"a" * 10 + b"b" * 10)
-        self.assertEqual(Vol.essais, 2)
+                    f.write(o[:3000] + bytes(1000) + o[4000:])       # bonne taille, un trou au milieu
+                elif Vol.essais == 2:
+                    f.write(o[:100])
+                    time.sleep(1.5)                                  # muet
+                else:
+                    f.write(o)
+        CM._recevoir(Vol(), "voix/x.pth", self.f("m.pth"), len(o), lambda x, t="": None, silence=0.5)
+        self.assertEqual(open(self.f("m.pth"), "rb").read(), o)
+        self.assertEqual(Vol.essais, 3)
         with self.assertRaises(ValueError) as e:                     # incomplet : jamais pris pour bon, et rien à repayer
             CM._recevoir(Vol(), "voix/x.pth", self.f("n.pth"), 99, lambda x, t="": None, essais=2)
         self.assertIn("sans refaire ni repayer", str(e.exception))
         self.assertFalse(os.path.exists(self.f("n.pth")))
+
+    def test_ancien_module_et_arret(self):
+        o = self.pth()
+
+        class Vol:
+            def read_file(self, _p):
+                yield o[:500]
+                yield o[500:]
+        CM._recevoir(Vol(), "voix/x.pth", self.f("m.pth"), len(o), lambda x, t="": None, silence=2)
+        self.assertEqual(open(self.f("m.pth"), "rb").read(), o)
+
+        class Muet:
+            def read_file(self, _p):
+                time.sleep(2)
+                yield o
+        with self.assertRaises(InterruptedError):
+            CM._recevoir(Muet(), "voix/x.pth", self.f("z.pth"), len(o), lambda x, t="": None, silence=2, arret=lambda: True)
+
+    def test_panne_de_reseau_n_est_pas_une_absence(self):
+        class Vol:
+            def __init__(self, e):
+                self.e = e
+
+            def listdir(self, _d):
+                raise self.e
+        self.assertEqual(CM._deja_la(Vol(FileNotFoundError("x")), "voix/x.pth"), 0)
+        with self.assertRaises(ConnectionError):                     # sinon l'entraînement serait refait et repayé
+            CM._deja_la(Vol(ConnectionError("coupé")), "voix/x.pth")
+
+    def test_recuperer_plus_tard(self):
+        e = self.fiche_voix(role="chanteur")
+        self.addCleanup(lambda: B.retirer(self.params, B.lire(self.params, "voix", e["id"])))
+        prep = {"parole": 0.0, "chant": 60.0, "extraits": [], "sons": ["a"], "timbre": ""}
+
+        def coupe(params, extraits, sortie, pas, prog, noter):
+            noter("abc123")
+            raise ValueError("coupé")
+        with mock.patch.object(CM, "entrainer_voix", coupe), self.assertRaises(ValueError):
+            VE.entrainer(e, self.params, prep)
+        e = B.lire(self.params, "voix", e["id"])
+        self.assertEqual(VE.attend_modal(e)["nom"], "abc123")
+
+        def ramene(params, nom, sortie, prog, arret):
+            with open(sortie, "wb") as f:
+                f.write(nom.encode())
+        x = VE.recuperer(e, self.params, executer=ramene)
+        self.assertEqual(open(VE.modele(x), "rb").read(), b"abc123")
+        self.assertEqual(VE.attend_modal(x), {})
+        self.assertEqual(x["donnees"]["entrainee"]["chant_s"], 60.0)
+
+
+class FenetreChant(Base):
+    def test_rien_ne_se_chevauche_apres_un_essai(self):
+        from app import labo_local as LL
+        from app.dialogues_chant import DialogueChanter
+        r = son(self.f("essai.wav"), 300, 2)
+        c = DialogueChanter(None, self.params, son(self.f("03. Un morceau au nom vraiment tres long pour une fenetre.wav"), 200, 2), r)
+        c._test_ecoute = lambda ch: None
+        c.show()
+        app.processEvents()
+        with mock.patch.object(LL, "pistes_de", lambda s: {"voix": r, "musique": r}):
+            c._fini(r, None, True)
+            for _i in range(5):
+                app.processEvents()
+            textes = [c.actions.itemAt(i).widget().text() for i in range(c.actions.count())]
+        self.assertIn("Enregistrer sous…", textes)
+        self.assertIn("Enregistrer la voix seule…", textes)
+        self.assertGreaterEqual(c.height(), c.layout().totalHeightForWidth(c.width()))
+        self.assertFalse(c.b_ec_morceau.geometry().intersects(c.b_ec_voix.geometry()))
+        c.grab().save("/tmp/philcut_chanter2.png") if os.environ.get("VOIR") else None
+        c.close()
 
 
 if __name__ == "__main__":

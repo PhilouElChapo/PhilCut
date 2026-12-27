@@ -14356,5 +14356,17 @@
  "✓ « {n} » : écoutez-la, puis faites un essai sur 20 s.": "✓ “{n}”: listen to it, then do a 20 s test.",
  "⚠ Sans le chanteur d'origine comme guide, le moteur oublie souvent les paroles : préférez « Automatique ».": "⚠ Without the original singer as a guide, the engine often forgets the lyrics: prefer “Automatic”.",
  "Le chant d'origine guide la mélodie et les paroles ; le moteur chante avec la voix décrite.": "The original singing guides the melody and the lyrics; the engine sings with the described voice.",
- "Proximité remontée à {p} % pour garder les paroles.": "Closeness raised to {p}% to keep the lyrics."
+ "Proximité remontée à {p} % pour garder les paroles.": "Closeness raised to {p}% to keep the lyrics.",
+ "Le fichier reçu est vérifié…": "Checking the received file…",
+ "fichier abîmé pendant le trajet": "file damaged on the way",
+ "La voix est apprise, mais son fichier n'est pas arrivé ({e}). Il reste chez Modal : « Récupérer la voix » le reprend sans refaire ni repayer l'entraînement.": "The voice is learned, but its file did not arrive ({e}). It is still at Modal: “Get the voice back” fetches it without redoing or repaying the training.",
+ "Cette voix n'est plus chez Modal : il faut l'apprendre de nouveau.": "This voice is no longer at Modal: it has to be learned again.",
+ "Cette voix est déjà apprise chez Modal : PhilCut ramène son fichier, sans rien repayer.": "This voice is already learned at Modal: PhilCut fetches its file, nothing more to pay.",
+ "Retour de la voix de « {n} »": "Fetching the voice of “{n}”",
+ "✓ « {n} » : voix récupérée et vérifiée.": "✓ “{n}”: voice fetched and checked.",
+ "⚠ Une voix apprise vous attend chez Modal : récupérez-la, c'est déjà payé.": "⚠ A learned voice is waiting for you at Modal: get it back, it is already paid for.",
+ "Récupérer la voix": "Get the voice back",
+ "Ramène son fichier (environ 400 Mo) et le vérifie. Gratuit": "Fetches its file (about 400 MB) and checks it. Free",
+ "Enregistrer la voix seule…": "Save the voice alone…",
+ "La voix refaite, sans la musique": "The new voice, without the music"
 }

@@ -187,7 +187,11 @@ def _reelle(dlg, e, v):
                               _("Chez Modal, une fois ; la durée de voix trouvée et le prix sont montrés avant, rien ne part sans votre "
                                 "accord. Ensuite, la voix sert sur ce poste, gratuitement"), fort=bool(sons) and (not apprise or bool(nouveaux)))
     dlg.b_apprendre.setEnabled(bool(sons))
-    v.addLayout(_rangee(dlg.b_apprendre))
+    boutons = [dlg.b_apprendre]
+    if VE.attend_modal(e):                                # 1.4.215 : apprise, mais son fichier n'est pas revenu
+        v.addWidget(_texte(_("⚠ Une voix apprise vous attend chez Modal : récupérez-la, c'est déjà payé."), "#f0a040"))
+        boutons.insert(0, _bouton(_("Récupérer la voix"), dlg.recuperer_voix, _("Ramène son fichier (environ 400 Mo) et le vérifie. Gratuit"), fort=True))
+    v.addLayout(_rangee(*boutons))
 
     v.addWidget(_titre(_("3. Ecouter le résultat")))
     h = QHBoxLayout()

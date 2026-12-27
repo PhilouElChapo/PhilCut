@@ -14347,5 +14347,17 @@
  "✓ « {n} » : écoutez-la, puis faites un essai sur 20 s.": "✓ «{n}»: escúchela y haga una prueba de 20 s.",
  "⚠ Sans le chanteur d'origine comme guide, le moteur oublie souvent les paroles : préférez « Automatique ».": "⚠ Sin el cantante original como guía, el motor suele olvidar la letra: prefiera «Automático».",
  "Le chant d'origine guide la mélodie et les paroles ; le moteur chante avec la voix décrite.": "El canto original guía la melodía y la letra; el motor canta con la voz descrita.",
- "Proximité remontée à {p} % pour garder les paroles.": "Proximidad subida al {p} % para conservar la letra."
+ "Proximité remontée à {p} % pour garder les paroles.": "Proximidad subida al {p} % para conservar la letra.",
+ "Le fichier reçu est vérifié…": "Se comprueba el archivo recibido…",
+ "fichier abîmé pendant le trajet": "archivo dañado durante el trayecto",
+ "La voix est apprise, mais son fichier n'est pas arrivé ({e}). Il reste chez Modal : « Récupérer la voix » le reprend sans refaire ni repayer l'entraînement.": "La voz está aprendida, pero su archivo no ha llegado ({e}). Sigue en Modal: «Recuperar la voz» lo trae sin rehacer ni volver a pagar el entrenamiento.",
+ "Cette voix n'est plus chez Modal : il faut l'apprendre de nouveau.": "Esta voz ya no está en Modal: hay que aprenderla de nuevo.",
+ "Cette voix est déjà apprise chez Modal : PhilCut ramène son fichier, sans rien repayer.": "Esta voz ya está aprendida en Modal: PhilCut trae su archivo, sin volver a pagar.",
+ "Retour de la voix de « {n} »": "Regreso de la voz de «{n}»",
+ "✓ « {n} » : voix récupérée et vérifiée.": "✓ «{n}»: voz recuperada y comprobada.",
+ "⚠ Une voix apprise vous attend chez Modal : récupérez-la, c'est déjà payé.": "⚠ Una voz aprendida le espera en Modal: recupérela, ya está pagada.",
+ "Récupérer la voix": "Recuperar la voz",
+ "Ramène son fichier (environ 400 Mo) et le vérifie. Gratuit": "Trae su archivo (unos 400 MB) y lo comprueba. Gratis",
+ "Enregistrer la voix seule…": "Guardar solo la voz…",
+ "La voix refaite, sans la musique": "La voz rehecha, sin la música"
 }

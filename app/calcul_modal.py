@@ -303,73 +303,160 @@ def _app_voix():
     return app, entrainer
 
 
-SILENCE_RETOUR = 90.0                  # secondes sans rien recevoir : le rapatriement est relancé
+SILENCE_RETOUR = 300.0                 # secondes sans recevoir UN SEUL octet : le rapatriement est relancé
+SILENCE_BLOCS = 1800.0                 # ancien module de Modal, qui ne montre que des blocs entiers : une ligne lente en met plusieurs minutes
 ESSAIS_RETOUR = 4
 
 
-def _recevoir(vol, distant, sortie, taille, prog, silence=None, essais=None):
-    """1.4.213 (Philippe, 26/12 : « bloque à 90 % sur Modal après 2 h 50 ») : le fichier du volume, lu en direct (sans carte graphique, rien
-    à payer). Avant, un programme distant l'envoyait morceau par morceau et un envoi perdu laissait PhilCut attendre sans fin."""
-    import queue
+class _Suivi:
+    """Le fichier où Modal écrit ses morceaux ; chaque écriture prouve que la ligne vit, et l'arrêt demandé la coupe."""
+
+    def __init__(self, f, stop, vu):
+        self.f, self.stop, self.vu = f, stop, vu
+
+    def write(self, b):
+        if self.stop.is_set():
+            raise InterruptedError()
+        n = self.f.write(b)
+        self.vu(len(b))
+        return n
+
+    def __getattr__(self, nom):
+        return getattr(self.f, nom)
+
+
+def _sain(chemin):
+    """Le modèle reçu est-il lisible en entier ? Un .pth est une archive : chaque partie porte sa somme de contrôle. Le module de Modal peut
+    remplacer un bloc coupé par des zéros sans rien dire (modal-client, ticket 4157) : la taille seule ne le montre pas."""
+    import zipfile
+    try:
+        with zipfile.ZipFile(chemin) as z:
+            return z.testzip() is None
+    except (zipfile.BadZipFile, EOFError, OSError, NotImplementedError):
+        return False
+
+
+def _recevoir(vol, distant, sortie, taille, prog, silence=None, essais=None, arret=lambda: False):
+    """Le fichier du volume, lu en direct (sans carte graphique, rien à payer).
+    1.4.215 (Philippe, 27/12 : « plus rien ne vient de Modal ») : le module de Modal demande autant de blocs de 8 Mo à la fois qu'il y a de
+    coeurs et n'en rend un que complet. Sur une ligne lente, le premier arrivait après les 90 s de patience de la 1.4.213, et tout repartait
+    de zéro. On suit maintenant les octets eux-mêmes, et le contenu est vérifié avant que Modal n'efface le sien."""
     import threading
     import time
     tmp, derniere = sortie + ".part", None
-    for k in range(essais or ESSAIS_RETOUR):
-        file, stop = queue.Queue(maxsize=8), threading.Event()
+    direct = hasattr(vol, "read_file_into_fileobj")
+    patience = silence or (SILENCE_RETOUR if direct else SILENCE_BLOCS)
+    n_essais = essais or ESSAIS_RETOUR
+    for k in range(n_essais):
+        stop, fini = threading.Event(), threading.Event()
+        etat = {"recu": 0, "vu": time.monotonic(), "erreur": None}
+        part = f"{tmp}{k}"                                # un essai abandonné ne peut pas écrire dans le suivant
 
-        def lire(file=file, stop=stop):
+        def vu(n, etat=etat):
+            etat["recu"] += n
+            etat["vu"] = time.monotonic()
+
+        def lire(stop=stop, fini=fini, etat=etat, vu=vu, part=part):
             try:
-                for m in vol.read_file(distant):
-                    while not stop.is_set():
-                        try:
-                            file.put(("m", m), timeout=1)
-                            break
-                        except queue.Full:
-                            continue
-                    if stop.is_set():
-                        return
-                file.put(("fin", None))
-            except Exception as e:       # noqa: BLE001 : rendu à celui qui attend
-                if not stop.is_set():
-                    file.put(("erreur", e))
+                with open(part, "wb") as f:
+                    g = _Suivi(f, stop, vu)
+                    if direct:
+                        vol.read_file_into_fileobj(distant, g)
+                    else:
+                        for m in vol.read_file(distant):
+                            g.write(m)
+            except BaseException as e:       # noqa: BLE001 : rendu à celui qui attend
+                etat["erreur"] = e
+            finally:
+                fini.set()
+        t0 = time.monotonic()
         threading.Thread(target=lire, daemon=True).start()
-        recu, t0 = 0, time.monotonic()
         try:
-            with open(tmp, "wb") as f:
-                while True:
-                    quoi, m = file.get(timeout=silence or SILENCE_RETOUR)
-                    if quoi == "erreur":
-                        raise m
-                    if quoi == "fin":
-                        break
-                    f.write(m)
-                    recu += len(m)
-                    d = max(0.1, time.monotonic() - t0)
-                    prog(recu / max(taille, recu, 1), _("Le modèle de la voix revient : {a} Mo sur {b} ({v} Mo/s)", a=int(recu / 1e6),
-                                                        b=int(max(taille, recu) / 1e6), v=f"{recu / 1e6 / d:.1f}".replace(".", ",")))
-            if taille and recu != taille:
+            while not fini.wait(0.5 if patience > 5 else 0.05):
+                if arret():
+                    raise InterruptedError()
+                if time.monotonic() - etat["vu"] > patience:
+                    raise TimeoutError(_("plus rien ne vient de Modal"))
+                recu, d = etat["recu"], max(0.1, time.monotonic() - t0)
+                v = recu / d
+                reste = " — " + _("reste environ {m} min", m=max(1, round((taille - recu) / v / 60))) if taille > recu > 0 and d > 5 else ""
+                prog(min(1.0, recu / max(taille, recu, 1)), _("Le modèle de la voix revient : {a} Mo sur {b} ({v} Mo/s)", a=int(recu / 1e6),
+                     b=int(max(taille, recu) / 1e6), v=f"{v / 1e6:.1f}".replace(".", ",")) + reste)
+            if etat["erreur"] is not None:
+                raise etat["erreur"]
+            if taille and os.path.getsize(part) != taille:
                 raise OSError(_("fichier incomplet"))
-            os.replace(tmp, sortie)
+            if distant.endswith(".pth"):
+                prog(1.0, _("Le fichier reçu est vérifié…"))
+                if not _sain(part):
+                    raise OSError(_("fichier abîmé pendant le trajet"))
+            os.replace(part, sortie)
             return sortie
-        except queue.Empty:
-            derniere = TimeoutError(_("plus rien ne vient de Modal"))
+        except InterruptedError:
+            raise
         except Exception as e:       # noqa: BLE001
             derniere = e
         finally:
             stop.set()
-        prog(0.0, _("Le retour s'est interrompu : nouvel essai ({k} sur {n})…", k=k + 2, n=essais or ESSAIS_RETOUR))
-    if os.path.exists(tmp):
-        os.remove(tmp)
-    raise ValueError(_("La voix est apprise, mais son fichier n'est pas arrivé ({e}). Il reste chez Modal : recliquez « Apprendre », PhilCut "
-                       "le reprend sans refaire ni repayer l'entraînement.", e=str(derniere)[:120]))
+            fini.wait(2)
+            try:
+                if os.path.exists(part):
+                    os.remove(part)
+            except OSError:                               # Windows : encore ouvert par l'essai abandonné, il ne gêne pas
+                pass
+        if k + 1 < n_essais:
+            prog(0.0, _("Le retour s'est interrompu : nouvel essai ({k} sur {n})…", k=k + 2, n=n_essais))
+    from .taches import texte_erreur
+    raise ValueError(_("La voix est apprise, mais son fichier n'est pas arrivé ({e}). Il reste chez Modal : « Récupérer la voix » le reprend "
+                       "sans refaire ni repayer l'entraînement.", e=texte_erreur(derniere)[:120]))
 
 
 def _deja_la(vol, distant):
-    """Taille du fichier s'il est déjà dans le volume, sinon 0."""
+    """Taille du fichier s'il est déjà dans le volume, sinon 0. Une panne de réseau n'est pas une absence : elle est dite, sinon
+    l'entraînement serait refait et repayé."""
     try:
         return next((int(x.size) for x in vol.listdir(os.path.dirname(distant)) if x.path.strip("/") == distant), 0)
-    except Exception:       # noqa: BLE001 : dossier pas encore créé
-        return 0
+    except Exception as e:       # noqa: BLE001
+        if isinstance(e, FileNotFoundError) or type(e).__name__ == "NotFoundError" or "no such file" in str(e).lower():
+            return 0                                      # dossier pas encore créé
+        raise
+
+
+def deja_apprise(params, extraits, pas):
+    """(nom du modèle, taille) de ces mêmes sons déjà appris et restés chez Modal ; ("", 0) sinon, ou si l'on ne peut pas regarder."""
+    try:
+        import modal
+        paquets = []
+        for f in extraits:
+            with open(f, "rb") as h:
+                paquets.append((os.path.basename(f), h.read(4096)))
+        nom = nom_entrainement(paquets, int(pas))
+        taille = _deja_la(modal.Volume.from_name(VOLUME, create_if_missing=True, client=_client(params)), f"voix/{nom}.pth")
+        return (nom, taille) if taille else ("", 0)
+    except Exception:       # noqa: BLE001 : la question du prix sera posée, comme avant
+        return "", 0
+
+
+def recuperer_voix(params, nom, sortie, progression=None, arret=lambda: False):
+    """Le modèle `nom` déjà appris, resté chez Modal : rapatrié sans carte graphique, donc sans rien payer."""
+    import modal
+    prog = progression or (lambda f, t="": None)
+    vol = modal.Volume.from_name(VOLUME, create_if_missing=True, client=_client(params))
+    distant = f"voix/{nom}.pth"
+    prog(0.02, _("PhilCut regarde si cette voix est déjà apprise chez Modal…"))
+    taille = _deja_la(vol, distant)
+    if not taille:
+        raise ValueError(_("Cette voix n'est plus chez Modal : il faut l'apprendre de nouveau."))
+    _recevoir(vol, distant, sortie, taille, lambda f, t="": prog(0.05 + 0.93 * f, t), arret=arret)
+    _effacer_distant(vol, distant)
+    return sortie
+
+
+def _effacer_distant(vol, distant):
+    try:                                          # il est arrivé entier et vérifié : la place est rendue chez Modal
+        vol.remove_file(distant)
+    except Exception:       # noqa: BLE001
+        pass
 
 
 def nom_entrainement(paquets, pas):
@@ -377,9 +464,9 @@ def nom_entrainement(paquets, pas):
     return hashlib.sha1(b"".join(o[:4096] for _n, o in paquets) + str(pas).encode()).hexdigest()[:12]
 
 
-def entrainer_voix(params, extraits, sortie, pas, progression=None):
+def entrainer_voix(params, extraits, sortie, pas, progression=None, noter=None):
     """La voix entraînée chez Modal d'après `extraits` (chemins WAV, 1 à 30 s chacun) ; le modèle (≈ 400 Mo) est rapatrié
-    dans `sortie`. Un entraînement déjà fait avec les mêmes sons, dont le fichier n'était pas revenu, est seulement rapatrié.
+    dans `sortie`. `noter(nom)` : appelé dès que le modèle existe chez Modal. Un entraînement déjà fait avec les mêmes sons, dont le fichier n'était pas revenu, est seulement rapatrié.
     Renvoie (sortie, secondes de carte)."""
     import time
     import modal
@@ -416,12 +503,13 @@ def entrainer_voix(params, extraits, sortie, pas, progression=None):
                 raise ValueError(_("Modal demande d'enregistrer une carte bancaire avant d'utiliser ses cartes graphiques "
                                    "(modal.com › Settings › Usage and Billing). Les 30 $ offerts chaque mois restent gratuits.")) from e
             raise
+        if noter:
+            noter(nom)                            # avant toute chose : même PhilCut fermé ici, la voix se récupère sans repayer
         taille = _deja_la(vol, distant)
+    elif noter:
+        noter(nom)
     _recevoir(vol, distant, sortie, taille, lambda f, t="": prog(0.8 + 0.19 * f, t))
-    try:                                          # il est arrivé entier : la place est rendue chez Modal
-        vol.remove_file(distant)
-    except Exception:       # noqa: BLE001
-        pass
+    _effacer_distant(vol, distant)
     prog(1.0, _("Voix entraînée."))
     return sortie, secondes
 

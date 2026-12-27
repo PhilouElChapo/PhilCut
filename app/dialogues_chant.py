@@ -33,6 +33,7 @@ class DialogueChanter(QDialog):
         v.addWidget(aide)
         g = QGridLayout()
         g.setColumnStretch(1, 1)
+        g.setVerticalSpacing(8)
         g.addWidget(QLabel(_("Morceau")), 0, 0)
         self.l_morceau = QLabel()
         self.l_morceau.setWordWrap(True)
@@ -91,7 +92,7 @@ class DialogueChanter(QDialog):
         g.setColumnStretch(1, 1)
         self.boite_fins.hide()
         self.b_fins.toggled.connect(lambda o: (self.boite_fins.setVisible(o), self.b_fins.setText(_("▾ Réglages fins") if o else _("▸ Réglages fins")),
-                                               self.adjustSize()))
+                                               self.adjustSize(), self._ajuster()))
         g.addWidget(QLabel(_("Ressemblance")), 4, 0)
         h = QHBoxLayout()
         h.addWidget(QLabel(_("plus libre")))
@@ -182,6 +183,28 @@ class DialogueChanter(QDialog):
         self.libelle_utiliser = libelle_utiliser or _("Utiliser ce morceau")
         self.garder.valueChanged.emit(0)
         self._maj()
+
+    def _ajuster(self):
+        """1.4.215 (Philippe, 27/12 : boutons l'un sur l'autre après un essai) : un message ou un bouton de plus agrandit la fenêtre au lieu
+        de tasser les lignes ; elle ne dépasse jamais l'écran."""
+        from PySide6.QtCore import QTimer
+
+        def faire():
+            try:
+                self.layout().activate()
+                h = max(self.layout().totalHeightForWidth(self.width()), self.layout().totalMinimumSize().height())
+                ecran = self.screen()
+                if ecran is not None:
+                    h = min(h, ecran.availableGeometry().height() - 60)
+                if h > self.height():
+                    self.resize(self.width(), h)
+            except RuntimeError:                         # fenêtre fermée entre-temps
+                pass
+        QTimer.singleShot(0, self, faire)
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        self._ajuster()
 
     # ------------------------------------------------------------------ choix
     def choisir_morceau(self, ch=None):
@@ -351,6 +374,7 @@ class DialogueChanter(QDialog):
         ok = libre and not LL.manque("voixchant") and bool(self.morceau and self.reference and permis)
         self.b_essai.setEnabled(ok)
         self.b_tout.setEnabled(ok)
+        self._ajuster()
 
     def _preferences(self):
         f = self.parent().window() if self.parent() else None
@@ -399,6 +423,7 @@ class DialogueChanter(QDialog):
         self.b_arreter.show()
         self._vider_actions()
         self.etat.setText(_("Préparation…"))
+        self._ajuster()
         self.tache.start()
         self._maj()
 
@@ -427,10 +452,13 @@ class DialogueChanter(QDialog):
         self.etat.setText(_("Essai prêt : écoutez-le, changez les réglages si besoin, puis « Fabriquer tout le morceau ».")
                           if essai else _("Morceau prêt avec votre voix. Ecoutez-le, puis choisissez :"))
         self._action("▶ " + _("Écouter"), lambda: self.ecouter())
-        if not essai:
-            if self.utiliser:
-                self._action(self.libelle_utiliser, self._utiliser)
-            self._action(_("Enregistrer sous…"), self._enregistrer)
+        if not essai and self.utiliser:
+            self._action(self.libelle_utiliser, self._utiliser)
+        # 1.4.215 (Philippe, 27/12 : « comment récupérer de cette fenêtre de test ») : un essai aussi s'enregistre, et la voix sans la musique
+        self._action(_("Enregistrer sous…"), lambda: self._enregistrer())
+        if os.path.exists(LL.pistes_de(r)["voix"]):
+            b = self._action(_("Enregistrer la voix seule…"), lambda: self._enregistrer(LL.pistes_de(self.resultat)["voix"]))
+            b.setToolTip(_("La voix refaite, sans la musique"))
         self.ecouter()
 
     def _vider_actions(self):
@@ -443,6 +471,7 @@ class DialogueChanter(QDialog):
         b = QPushButton(texte)
         b.clicked.connect(fn)
         self.actions.addWidget(b)
+        self._ajuster()
         return b
 
     def ecouter(self, chemin=None):
@@ -470,9 +499,9 @@ class DialogueChanter(QDialog):
         self.utiliser(self.resultat)
         self.etat.setText(_("✓ Morceau avec votre voix utilisé (Annuler pour revenir à l'ancien)."))
 
-    def _enregistrer(self):
+    def _enregistrer(self, chemin=None):
         from .dialogues_creatif import enregistrer_copie
-        c = enregistrer_copie(self, self.resultat, self.params)
+        c = enregistrer_copie(self, chemin or self.resultat, self.params)
         if c:
             self.etat.setText(_("✓ Copie enregistrée : {f}", f=c))
 

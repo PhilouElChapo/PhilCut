@@ -4,7 +4,14 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.214 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.215 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.215 (recuperer une voix apprise, garder un essai de chant)
+- Voix apprise chez Modal : le fichier revient aussi sur une ligne lente. Avant, PhilCut n'attendait que 90 secondes et repartait de zero.
+- Le contenu du fichier est verifie avant que la copie de Modal soit effacee.
+- Une voix deja apprise avec les memes sons est reconnue avant la question du prix : rien n'est repaye. La fiche montre « Recuperer la voix » quand un fichier attend chez Modal.
+- « Chanter avec ma voix » : un essai de 20 s s'enregistre aussi, et la voix seule, sans la musique, a son bouton.
+- Cette fenetre s'agrandit quand un message ou un bouton s'ajoute : plus de lignes l'une sur l'autre.
 
 ### 1.4.214 (les paroles, avec une voix inventee aussi)
 - Musique reorchestree avec des paroles : le chant d'origine sert toujours de guide, et le moteur chante avec la voix decrite. Essai reel : 14 a 16 mots reconnus sur 23, contre 0 a 6 quand le chanteur etait retire.

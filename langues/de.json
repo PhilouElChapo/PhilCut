@@ -14347,5 +14347,17 @@
  "✓ « {n} » : écoutez-la, puis faites un essai sur 20 s.": "✓ „{n}“: anhören, dann einen Test über 20 s machen.",
  "⚠ Sans le chanteur d'origine comme guide, le moteur oublie souvent les paroles : préférez « Automatique ».": "⚠ Ohne den ursprünglichen Sänger als Vorlage vergisst der Motor oft den Text: besser „Automatisch“.",
  "Le chant d'origine guide la mélodie et les paroles ; le moteur chante avec la voix décrite.": "Der ursprüngliche Gesang führt Melodie und Text; der Motor singt mit der beschriebenen Stimme.",
- "Proximité remontée à {p} % pour garder les paroles.": "Nähe auf {p} % angehoben, um den Text zu behalten."
+ "Proximité remontée à {p} % pour garder les paroles.": "Nähe auf {p} % angehoben, um den Text zu behalten.",
+ "Le fichier reçu est vérifié…": "Die empfangene Datei wird geprüft…",
+ "fichier abîmé pendant le trajet": "Datei unterwegs beschädigt",
+ "La voix est apprise, mais son fichier n'est pas arrivé ({e}). Il reste chez Modal : « Récupérer la voix » le reprend sans refaire ni repayer l'entraînement.": "Die Stimme ist gelernt, aber ihre Datei ist nicht angekommen ({e}). Sie liegt noch bei Modal: „Stimme abholen“ holt sie, ohne das Training zu wiederholen oder erneut zu bezahlen.",
+ "Cette voix n'est plus chez Modal : il faut l'apprendre de nouveau.": "Diese Stimme liegt nicht mehr bei Modal: Sie muss neu gelernt werden.",
+ "Cette voix est déjà apprise chez Modal : PhilCut ramène son fichier, sans rien repayer.": "Diese Stimme ist bei Modal schon gelernt: PhilCut holt ihre Datei, ohne neue Kosten.",
+ "Retour de la voix de « {n} »": "Die Stimme von „{n}“ wird geholt",
+ "✓ « {n} » : voix récupérée et vérifiée.": "✓ „{n}“: Stimme abgeholt und geprüft.",
+ "⚠ Une voix apprise vous attend chez Modal : récupérez-la, c'est déjà payé.": "⚠ Eine gelernte Stimme wartet bei Modal: Holen Sie sie ab, sie ist schon bezahlt.",
+ "Récupérer la voix": "Stimme abholen",
+ "Ramène son fichier (environ 400 Mo) et le vérifie. Gratuit": "Holt ihre Datei (etwa 400 MB) und prüft sie. Kostenlos",
+ "Enregistrer la voix seule…": "Nur die Stimme speichern…",
+ "La voix refaite, sans la musique": "Die neue Stimme, ohne die Musik"
 }

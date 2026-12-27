@@ -7,7 +7,7 @@
 Les modèles s'installent dans Préférences › IA locale (dossier commun à tous les logiciels PhilFactory) ; seul le petit
 moteur Labo (quelques Mo) se met à jour au clic qui lance un calcul. Un calcul n'est jamais lancé tout seul.
 """
-import os, subprocess, sys, tempfile
+import os, shutil, subprocess, sys, tempfile
 
 from .langue import _
 
@@ -264,6 +264,12 @@ def octave_pour(voix, reference):
     return 12 if ecart > 7 else -12 if ecart < -7 else 0
 
 
+def pistes_de(sortie):
+    """Où sont gardées, à part, la voix refaite et la musique d'un morceau chanté : {"voix": …, "musique": …} (chemins, présents ou non)."""
+    d = os.path.join(dossier_sorties(), "pistes", os.path.splitext(os.path.basename(sortie))[0])
+    return {"voix": os.path.join(d, "voix.flac"), "musique": os.path.join(d, "musique.flac")}
+
+
 def chanter_avec_ma_voix(morceau, reference, sortie, ressemblance=0.7, demi_tons=0, garder=0.0, params=None,
                          progression=None, arret=lambda: False, separer=None, pas=30, modele=None):
     """Le morceau `morceau` chanté avec la voix de `reference` : voix séparée (Demucs), convertie (Seed-VC), remise sur la
@@ -305,6 +311,11 @@ def chanter_avec_ma_voix(morceau, reference, sortie, ressemblance=0.7, demi_tons
     # les « bruits » séparés (souffle, réverbération de l'ancienne voix) ne sont pas remis : la nouvelle voix reste nette
     moteur.lancer(["-y", "-v", "error"] + entrees + ["-filter_complex", filtre + ";[m]alimiter=limit=0.95[s]", "-map", "[s]",
                                                      "-ar", "44100", "-ac", "2", sortie])
+    p = pistes_de(sortie)                      # 1.4.215 : la voix seule et la musique restent, pour les enregistrer ou les reprendre
+    os.makedirs(os.path.dirname(p["voix"]), exist_ok=True)
+    for src, cible in ((nouvelle, p["voix"]), (pistes["musique"], p["musique"])):
+        moteur.lancer(["-y", "-v", "error", "-i", src, "-ar", "44100", cible])
+    shutil.rmtree(tmp, ignore_errors=True)
     av(1.0, _("Terminé"))
     return sortie
 

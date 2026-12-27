@@ -1321,7 +1321,7 @@ class DialogueBibliothequeCreations(QDialog):
         self._lancer(travail, _("Description de la voix (sur ce poste)"), fin)
 
     # ------------------------------------------------------------------ travaux (suivis, non bloquants)
-    def _lancer(self, travail, texte, fin):
+    def _lancer(self, travail, texte, fin, echec=None):
         t = Tache(travail, _("Ma bibliothèque de créations"))
         self.tache = t
         suivre_en_fond(self, t, texte)
@@ -1333,6 +1333,8 @@ class DialogueBibliothequeCreations(QDialog):
             try:
                 self.b_reduire.hide()
                 if err:
+                    if echec:
+                        echec()
                     self.etat.setText("✕ " + texte_erreur(err)[:300])
                     return
                 fin(r)
@@ -1751,7 +1753,9 @@ class DialogueBibliothequeCreations(QDialog):
                                     s=int(total), m=int(VE.MINI_TOTAL)) + " " + VE.resume(prep))
                 return
             prix = VE.prix(prep)
-            if not getattr(self, "_test_oui", False) and QMessageBox.question(
+            if prep.get("deja_modal"):                    # 1.4.215 : ces mêmes sons sont déjà appris : rien à demander, rien à payer
+                self.etat.setText(_("Cette voix est déjà apprise chez Modal : PhilCut ramène son fichier, sans rien repayer."))
+            elif not getattr(self, "_test_oui", False) and QMessageBox.question(
                     self, _("Entraîner cette voix"),
                     VE.resume(prep) + "\n\n" + (VE.conseil(prep) + "\n\n" if VE.conseil(prep) else "") + _("Entraînement chez Modal : environ {p} $ (pris sur les 30 $ offerts chaque mois), "
                                                  "10 à 30 minutes ; la première fois, Modal prépare aussi la machine (environ "
@@ -1763,10 +1767,31 @@ class DialogueBibliothequeCreations(QDialog):
                          _("Entraînement de « {n} » chez Modal", n=e["nom"]),
                          lambda x: (self.remplir(x["id"]), self.etat.setText(
                              _("✓ « {n} » : voix entraînée. Elle sert maintenant à « Puis rechantée avec », à la voix off, au doublage "
-                               "et aux sous-titres lus.", n=x["nom"]))))
-        self._lancer(lambda t: VE.preparer(e, params, dossier, progression=lambda f, x="": t.avancer(f, x),
-                                           arret=lambda: t.arret),
-                     _("Préparation des extraits de « {n} »", n=e["nom"]), fini)
+                               "et aux sous-titres lus.", n=x["nom"]))),
+                         lambda: (self.courante or {}).get("id") == e["id"] and self.remplir(e["id"]))      # « Récupérer la voix » apparaît
+
+        def preparer(t):
+            prep = VE.preparer(e, params, dossier, progression=lambda f, x="": t.avancer(f, x), arret=lambda: t.arret)
+            total = prep["parole"] + prep["chant"]
+            if total >= VE.MINI_TOTAL and not t.arret:
+                t.avancer(0.95, _("PhilCut regarde si cette voix est déjà apprise chez Modal…"))
+                prep["deja_modal"] = bool(CM.deja_apprise(params, prep["extraits"], CM.pas_conseilles(total))[1])
+            return prep
+        self._lancer(preparer, _("Préparation des extraits de « {n} »", n=e["nom"]), fini)
+
+    def recuperer_voix(self):
+        """1.4.215 (Philippe, 27/12 : « le fichier n'est pas récupéré ») : le modèle déjà appris, ramené de Modal sans rien repayer."""
+        from . import calcul_modal as CM, voix_entrainement as VE
+        e = self.courante
+        if e is None or self._en_calcul() or not VE.attend_modal(e):
+            return
+        if not CM.jeton(self.params.get("clef_modal", "")):
+            self.etat.setText(_("Il faut un jeton Modal : Préférences › IA (Modal offre 30 $ de calcul par mois)."))
+            return
+        params = self.params
+        self._lancer(lambda t: VE.recuperer(e, params, lambda f, x="": t.avancer(f, x), t.arret_demande),
+                     _("Retour de la voix de « {n} »", n=e["nom"]),
+                     lambda x: (self.remplir(x["id"]), self.etat.setText(_("✓ « {n} » : voix récupérée et vérifiée.", n=x["nom"]))))
 
     def voix_depuis_morceau(self, timbre, ch=None):
         from . import creatif

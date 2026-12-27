@@ -14347,5 +14347,17 @@
  "✓ « {n} » : écoutez-la, puis faites un essai sur 20 s.": "✓ «{n}»: ascoltatela, poi fate una prova di 20 s.",
  "⚠ Sans le chanteur d'origine comme guide, le moteur oublie souvent les paroles : préférez « Automatique ».": "⚠ Senza il cantante originale come guida, il motore dimentica spesso il testo: preferite «Automatico».",
  "Le chant d'origine guide la mélodie et les paroles ; le moteur chante avec la voix décrite.": "Il canto originale guida la melodia e il testo; il motore canta con la voce descritta.",
- "Proximité remontée à {p} % pour garder les paroles.": "Vicinanza portata al {p}% per mantenere il testo."
+ "Proximité remontée à {p} % pour garder les paroles.": "Vicinanza portata al {p}% per mantenere il testo.",
+ "Le fichier reçu est vérifié…": "Verifica del file ricevuto…",
+ "fichier abîmé pendant le trajet": "file danneggiato durante il tragitto",
+ "La voix est apprise, mais son fichier n'est pas arrivé ({e}). Il reste chez Modal : « Récupérer la voix » le reprend sans refaire ni repayer l'entraînement.": "La voce è stata appresa, ma il suo file non è arrivato ({e}). È ancora su Modal: «Recupera la voce» lo riprende senza rifare né ripagare l'addestramento.",
+ "Cette voix n'est plus chez Modal : il faut l'apprendre de nouveau.": "Questa voce non è più su Modal: va appresa di nuovo.",
+ "Cette voix est déjà apprise chez Modal : PhilCut ramène son fichier, sans rien repayer.": "Questa voce è già appresa su Modal: PhilCut riporta il suo file, senza ripagare.",
+ "Retour de la voix de « {n} »": "Ritorno della voce di «{n}»",
+ "✓ « {n} » : voix récupérée et vérifiée.": "✓ «{n}»: voce recuperata e verificata.",
+ "⚠ Une voix apprise vous attend chez Modal : récupérez-la, c'est déjà payé.": "⚠ Una voce appresa vi aspetta su Modal: recuperatela, è già pagata.",
+ "Récupérer la voix": "Recupera la voce",
+ "Ramène son fichier (environ 400 Mo) et le vérifie. Gratuit": "Riporta il suo file (circa 400 MB) e lo verifica. Gratuito",
+ "Enregistrer la voix seule…": "Salva solo la voce…",
+ "La voix refaite, sans la musique": "La voce rifatta, senza la musica"
 }
