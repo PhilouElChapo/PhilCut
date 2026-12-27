@@ -93,8 +93,18 @@ class DialogueTable(QDialog):
             g.addWidget(s, k, 1)
             g.addWidget(val, k, 2)
             self.curseurs[cle], self.valeurs[cle] = s, val
+            if cle == "restaurer":                        # 1.4.219 : montré une fois la voix restaurée
+                self._ligne_restaurer = (lb, s, val)
             val.setText(self._valeur(d, unite))
         v.addLayout(g)
+        h = QHBoxLayout()
+        self.b_restaurer = QPushButton(_("Restaurer la voix par l'IA (gratuit, sur ce poste)"))
+        self.b_restaurer.setToolTip(_("Renaissance Small : bruit, écho, son étouffé, saturation. Un curseur « Restaurer » apparaît ensuite : vous dosez "
+                                      "et vous jugez à l'écoute. Votre voix n'est pas remplacée"))
+        self.b_restaurer.clicked.connect(lambda: self.restaurer())
+        h.addWidget(self.b_restaurer)
+        h.addStretch(1)
+        v.addLayout(h)
         self.c_variante = QCheckBox(_("Ajouter les réglages de la variante « {n} » au chant", n=nom_variante))
         self.c_variante.setToolTip(_("Cochez et décochez pendant l'écoute pour entendre la différence"))
         self.c_variante.toggled.connect(lambda _o: self._change())
@@ -204,9 +214,11 @@ class DialogueTable(QDialog):
 
     # ------------------------------------------------------------------ calculs
     def _actif(self, oui):
-        for b in (self.b_lire, self.b_original, self.position, self.b_debut, self.b_fin, self.b_refaire, self.b_revenir, self.b_morceau, self.b_voix,
+        for b in (self.b_restaurer, self.b_lire, self.b_original, self.position, self.b_debut, self.b_fin, self.b_refaire, self.b_revenir, self.b_morceau, self.b_voix,
                   self.b_utiliser):
             b.setEnabled(oui)
+        if oui:
+            self._montrer_passage()
 
     def _lancer(self, travail, titre, fin):
         t = Tache(travail, titre)
@@ -235,6 +247,9 @@ class DialogueTable(QDialog):
         def fin(table):
             self.table = table
             self._actif(True)
+            for w in self._ligne_restaurer:
+                w.setVisible(table.restauree)
+            self.b_restaurer.setVisible(not table.restauree)
             self.etat.setText(message or _("Prêt : lancez l'écoute, puis réglez."))
             self._montrer_passage()
         return self._lancer(lambda t: TV.ouvrir(sortie, t.avancer), _("Table de mixage de la voix"), fin)
@@ -330,6 +345,31 @@ class DialogueTable(QDialog):
             self.position.setValue(int(1000 * max(0, a - 1) * TV.TAUX / self.table.n))
             self.preparer(_("✓ Passage refait. Ecoutez-le ; « Reprendre l'ancienne prise » revient en arrière."))
         self._lancer(lambda t: TV.refaire_passage(sortie, a, b, params, 50, t.avancer, t.arret_demande), _("Un passage rechanté"), fin)
+
+    def restaurer(self):
+        """1.4.219 : la voix passe par Renaissance ; le modèle est téléchargé une fois, après accord."""
+        from . import packs_ia as P, renaissance as R
+        if R.manquant(self.params):
+            if not P.modeles().get(R.CLE):
+                self.etat.setText(_("✕ Le modèle de restauration n'est pas disponible (pas de réseau ?)."))
+                return
+            from PySide6.QtWidgets import QMessageBox
+            if getattr(self, "_test_oui", None) is None and QMessageBox.question(
+                    self, _("Restaurer la voix"), _("Télécharger le modèle « Restaurer une voix chantée » (environ 45 Mo, gratuit, licence MIT) ? "
+                                                    "Il reste ensuite sur ce poste.")) != QMessageBox.Yes:
+                return
+        sortie = self.sortie
+
+        def travail(t):
+            if R.manquant(self.params):
+                P.installer(R.CLE, lambda f, x="": t.avancer(0.3 * f, x), t.arret_demande)
+            return TV.restaurer(sortie, lambda f: t.avancer(0.3 + 0.7 * f, _("La voix est restaurée sur ce poste…")), t.arret_demande)
+
+        def fin(_r):
+            self.curseurs["restaurer"].setValue(50)
+            self.preparer(_("✓ Voix restaurée, dosée à 50 %. Ecoutez, puis bougez « Restaurer » : à gauche la vôtre, à droite la restaurée."))
+        self.arreter()
+        self._lancer(travail, _("Voix restaurée"), fin)
 
     def revenir(self):
         if TV.revenir(self.sortie):

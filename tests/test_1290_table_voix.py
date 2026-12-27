@@ -136,6 +136,24 @@ class Fenetre(unittest.TestCase):
         self.assertTrue(TV.revenir(self.sortie))
         self.assertLess(float(np.abs(S.lire_tableau(self.p["voix"], T) - avant).max()), 0.001)
 
+    def test_restaurer_dose_sans_remplacer(self):
+        from app import packs_ia as P, renaissance as R
+        vrai = R.restaurer_fichier
+        d = self.fenetre()
+        self.assertTrue(d.curseurs["restaurer"].isHidden())
+        avant = d.table.mixer(0, d.table.n, TV.borner(TV.ORIGINAL), musique=False)
+        with mock.patch.object(R, "manquant", lambda p=None: None), mock.patch.object(P, "modeles", lambda: {}), \
+                mock.patch.object(R, "restaurer_fichier", lambda e, s, p, a, x: vrai(e, s, p, a, lambda X: X)):          # modèle neutre : il rend ce qu'il reçoit
+            d.restaurer()
+            self.attendre(d)
+        self.assertFalse(d.curseurs["restaurer"].isHidden())
+        self.assertTrue(d.table.restauree)
+        self.assertEqual(d.reglages()["restaurer"], 50)
+        for q in (0, 50, 100):
+            y = d.table.mixer(0, d.table.n, TV.borner(dict(TV.ORIGINAL, restaurer=q)), musique=False)
+            self.assertLess(float(np.abs(y - avant)[2000:-2000].max()), 0.02, q)                  # même calage, même niveau
+        d.done(0)
+
     def test_proposee_apres_un_essai(self):
         from app.dialogues_chant import DialogueChanter
         c = DialogueChanter(None, {}, self.sortie, self.sortie)

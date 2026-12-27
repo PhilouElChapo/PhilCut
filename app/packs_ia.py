@@ -38,7 +38,8 @@ GENRES = {"vision": _("Vision (idées de montage)"), "whisper": _("Voix (sous-ti
           "bouches": _("Bouches des personnages animés (synchro sur la voix)"),
           "visages": _("Visages : plus nets, retouche beauté (personnages)"),
           "objet3d": _("Atelier image : tourner un objet en 3D (sur ce poste)"),
-          "voix_zonos": _("Voix ZONOS3 : dire un texte avec ma voix (sur ce poste, 43 langues)")}
+          "voix_zonos": _("Voix ZONOS3 : dire un texte avec ma voix (sur ce poste, 43 langues)"),
+          "restaurer_voix": _("Restaurer une voix chantée (table de mixage de la voix)")}
 DEFAUT = {"vision": "vision_leger", "whisper": "whisper_leger", "detourage": "detourage_leger", "voix": "voix_fr_femme"}
 MOTEURS_GENRE = ("vision", "whisper", "voix")          # genres qui ont un programme à télécharger
 UA = {"User-Agent": "PhilCut"}

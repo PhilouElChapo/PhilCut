@@ -14454,5 +14454,17 @@
  "jaune": "giallo",
  "violet": "viola",
  "rose": "rosa",
- "Sa couleur dans le brouillon : vérifiez que chacun est à sa place avant de payer": "Il suo colore nella bozza: verificate che ognuno sia al suo posto prima di pagare"
+ "Sa couleur dans le brouillon : vérifiez que chacun est à sa place avant de payer": "Il suo colore nella bozza: verificate che ognuno sia al suo posto prima di pagare",
+ "Restaurer une voix chantée (table de mixage de la voix)": "Restaurare una voce cantata (mixer della voce)",
+ "Restaurer": "Restaurare",
+ "Le dosage de la voix restaurée par l'IA (Renaissance) : à gauche la vôtre, à droite la restaurée": "Il dosaggio della voce restaurata dall'IA (Renaissance): a sinistra la vostra, a destra quella restaurata",
+ "Restaurer la voix par l'IA (gratuit, sur ce poste)": "Restaurare la voce con l'IA (gratuito, su questo computer)",
+ "Renaissance Small : bruit, écho, son étouffé, saturation. Un curseur « Restaurer » apparaît ensuite : vous dosez et vous jugez à l'écoute. Votre voix n'est pas remplacée": "Renaissance Small: rumore, eco, suono ovattato, saturazione. Appare poi un cursore «Restaurare»: dosate e giudicate a orecchio. La vostra voce non viene sostituita",
+ "✕ Le modèle de restauration n'est pas disponible (pas de réseau ?).": "✕ Il modello di restauro non è disponibile (niente rete?).",
+ "Restaurer la voix": "Restaurare la voce",
+ "Télécharger le modèle « Restaurer une voix chantée » (environ 45 Mo, gratuit, licence MIT) ? Il reste ensuite sur ce poste.": "Scaricare il modello «Restaurare una voce cantata» (circa 45 MB, gratuito, licenza MIT)? Resta poi su questo computer.",
+ "La voix est restaurée sur ce poste…": "Restauro della voce su questo computer…",
+ "✓ Voix restaurée, dosée à 50 %. Ecoutez, puis bougez « Restaurer » : à gauche la vôtre, à droite la restaurée.": "✓ Voce restaurata, dosata al 50%. Ascoltate, poi muovete «Restaurare»: a sinistra la vostra, a destra quella restaurata.",
+ "Voix restaurée": "Voce restaurata",
+ "Le modèle « Restaurer une voix chantée » n'est pas encore sur ce poste (environ 45 Mo, gratuit, licence MIT).": "Il modello «Restaurare una voce cantata» non è ancora su questo computer (circa 45 MB, gratuito, licenza MIT)."
 }

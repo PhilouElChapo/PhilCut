@@ -19,6 +19,7 @@ CURSEURS = (
     ("aigu", _("Aigu"), -12, 12, -4, "dB", _("La brillance : à baisser si la voix perce, à monter si elle est étouffée")),
     ("souffle", _("Souffle"), 0, 100, 0, "%", _("Un peu d'air mêlé à la voix, qui suit ce qu'elle chante")),
     ("vibrato", _("Vibrato"), 0, 100, 0, "%", _("La note ondule légèrement ; au-delà de la moitié, cela s'entend beaucoup")),
+    ("restaurer", _("Restaurer"), 0, 100, 0, "%", _("Le dosage de la voix restaurée par l'IA (Renaissance) : à gauche la vôtre, à droite la restaurée")),
     ("echo", _("Echo"), 0, 100, 12, "%", _("Une petite salle autour de la voix, pour la fondre dans la musique")),
 )
 DEPART = {c[0]: c[4] for c in CURSEURS}                # « bien plus chaude », choisie par Philippe à l'écoute
@@ -101,8 +102,8 @@ def _par_blocs(f, m, progression=None, bloc=40, joint=0.5):
 class Table:
     """Les couches d'un morceau et leur mélange. mixer(i, n, reglages) donne n échantillons stéréo à partir de l'échantillon i."""
 
-    def __init__(self, voix, musique, progression=None):
-        """voix, musique : tableaux (n, 2) à 44,1 kHz."""
+    def __init__(self, voix, musique, progression=None, restauree=None):
+        """voix, musique, restauree (la voix passée par renaissance.py, ou None) : tableaux (n, 2) à 44,1 kHz."""
         from . import atelier_son as S, embellir as E
         av = progression or (lambda f, t="": None)
         n = max(len(voix), len(musique))
@@ -117,7 +118,12 @@ class Table:
             r0, r1 = float(np.sqrt(np.mean(x ** 2))), float(np.sqrt(np.mean(doux ** 2)))
             doux = doux * (r0 / r1 if r1 > 1e-9 else 1.0)
             return _bandes(x) + _bandes(doux) + [_souffle(x)]
-        self.c = _par_blocs(couches, m, lambda f: av(0.75 * f, _("Les couches de la voix sont préparées…")))
+        self.c = _par_blocs(couches, m, lambda f: av((0.75 if restauree is None else 0.5) * f, _("Les couches de la voix sont préparées…")))
+        self.restauree = restauree is not None
+        if self.restauree:
+            x = np.zeros(n, np.float32)
+            x[:min(n, len(restauree))] = restauree[:n].mean(axis=1)
+            self.c += _par_blocs(_bandes, x, lambda f: av(0.5 + 0.25 * f, _("Les couches de la voix sont préparées…")))
         av(0.8, _("L'écho est préparé…"))
         k, z = S._reverb(np.stack([m, m], axis=1), 1.1, 1.0, TAUX)
         z = z[:n] - (1 - 0.7 * 0.5) * np.stack([m, m], axis=1)[:n]          # la salle seule, sans la voix directe
@@ -132,13 +138,16 @@ class Table:
         if j <= i:
             return y
         d = r["durete"] / 100.0
+        q = r["restaurer"] / 100.0 if self.restauree else 0.0
         gains = [10 ** (r[k] / 20) for k in ("corps", "mediums", "aigu")]
         s = y[i - a:j - a]
         for b in range(3):
-            if d < 1:
-                s += self.c[b][i:j] * np.float32(gains[b] * (1 - d))
-            if d > 0:
-                s += self.c[3 + b][i:j] * np.float32(gains[b] * d)
+            if d < 1 and q < 1:
+                s += self.c[b][i:j] * np.float32(gains[b] * (1 - d) * (1 - q))
+            if d > 0 and q < 1:
+                s += self.c[3 + b][i:j] * np.float32(gains[b] * d * (1 - q))
+            if q > 0:
+                s += self.c[7 + b][i:j] * np.float32(gains[b] * q)
         if r["souffle"] > 0:
             s += self.c[6][i:j] * np.float32(2.2 * r["souffle"] / 100.0)
         return y
@@ -201,8 +210,23 @@ def possible(sortie):
 
 def ouvrir(sortie, progression=None):
     from . import atelier_son as S, labo_local as LL
-    p = LL.pistes_de(sortie)
-    return Table(S.lire_tableau(p["voix"], TAUX), S.lire_tableau(p["musique"], TAUX), progression)
+    p, f = LL.pistes_de(sortie), restauree_de(sortie)
+    r = S.lire_tableau(f, TAUX) if os.path.exists(f) and os.path.getmtime(f) >= os.path.getmtime(p["voix"]) else None      # voix refaite depuis
+    return Table(S.lire_tableau(p["voix"], TAUX), S.lire_tableau(p["musique"], TAUX), progression, r)
+
+
+def restauree_de(sortie):
+    from . import labo_local as LL
+    return os.path.join(os.path.dirname(LL.pistes_de(sortie)["voix"]), "restauree.flac")
+
+
+def restaurer(sortie, progression=None, arret=lambda: False, executer=None):
+    """La voix de ce chant passée par Renaissance, gardée à côté ; la voix d'origine ne change pas."""
+    from . import labo_local as LL, renaissance as R
+    f = restauree_de(sortie)
+    R.restaurer_fichier(LL.pistes_de(sortie)["voix"], f + ".part.flac", progression, arret, executer)
+    os.replace(f + ".part.flac", f)
+    return f
 
 
 def refaire_passage(sortie, a, b, params=None, pas=50, progression=None, arret=lambda: False, convertir=None):
@@ -263,6 +287,7 @@ def revenir(sortie):
     os.replace(v, t)
     os.replace(avant, v)
     os.replace(t, avant)
+    os.utime(v)                                          # la voix restaurée était celle de l'autre prise
     return True
 
 

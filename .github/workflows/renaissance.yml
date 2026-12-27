@@ -1,0 +1,58 @@
+# 1.4.219 : Smule Renaissance Small (MIT) converti en ONNX, contrôlé, puis publié pour PhilCut (Préférences › IA locale, table de mixage).
+name: Renaissance (voix restauree)
+
+on:
+  push:
+    branches: [essai-renaissance]          # une seule conversion : pas une seconde fois à l arrivée sur main
+    paths:
+      - .github/workflows/renaissance.yml
+      - outils_dev/renaissance_onnx.py
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  convertir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Outils
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libegl1 libgl1
+          pip install -q torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q numpy onnx onnxruntime PySide6
+      - name: Conversion et essai
+        run: |
+          git clone -q https://github.com/smulelabs/smule-renaissance ren && git -C ren checkout -q b80e3a69c347f1290e62dddcb8e069654825aa7b
+          curl -sSfL -o ren/poids.pt https://huggingface.co/smulelabs/Smule-Renaissance-Small/resolve/main/smule-renaissance-small.pt
+          git clone -q --depth 1 https://github.com/Plachtaa/seed-vc.git seedvc
+          mkdir -p essais dist && find seedvc/examples -name "*.wav" | sort | head -4 | while read f; do cp "$f" essais/; done
+          python -u outils_dev/renaissance_onnx.py ren ren/poids.pt dist/renaissance-small.onnx essais
+          cp ren/LICENSE dist/renaissance-LICENSE.txt
+      - name: Publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download moteurs-ia -p moteurs-creatifs.json -D dist
+          python - <<'P'
+          import hashlib, json, os, time
+          p, f = "dist/moteurs-creatifs.json", "dist/renaissance-small.onnx"
+          m = json.load(open(p, encoding="utf-8"))
+          t, h = os.path.getsize(f), hashlib.sha256(open(f, "rb").read()).hexdigest()
+          m["modeles"]["restaurer_voix"] = {
+              "genre": "restaurer_voix", "nom": "Restaurer une voix chantée (Renaissance Small)", "source": "Smule Labs (MIT)", "qualite": 4,
+              "essai": False, "memoire_go": 2, "taille": t,
+              "note": "Curseur « Restaurer » de la table de mixage de la voix : bruit, écho, son étouffé, saturation ; sur le processeur "
+                      "(licence MIT). Environ %d Mo." % round(t / 1e6),
+              "fichiers": [{"nom": "renaissance-small.onnx", "role": "modele", "taille": t, "sha256": h,
+                            "url": "https://github.com/PhilouElChapo/PhilCut/releases/download/moteurs-ia/renaissance-small.onnx"}]}
+          m["date"] = time.strftime("%Y-%m-%d")
+          json.dump(m, open(p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+          P
+          python outils_dev/moteurs_creatifs.py controler dist
+          gh release upload moteurs-ia dist/renaissance-small.onnx dist/renaissance-LICENSE.txt dist/moteurs-creatifs.json --clobber

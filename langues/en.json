@@ -14463,5 +14463,17 @@
  "jaune": "yellow",
  "violet": "purple",
  "rose": "pink",
- "Sa couleur dans le brouillon : vérifiez que chacun est à sa place avant de payer": "Their colour in the draft: check that everyone is in the right place before paying"
+ "Sa couleur dans le brouillon : vérifiez que chacun est à sa place avant de payer": "Their colour in the draft: check that everyone is in the right place before paying",
+ "Restaurer une voix chantée (table de mixage de la voix)": "Restore a sung voice (mixing desk for the voice)",
+ "Restaurer": "Restore",
+ "Le dosage de la voix restaurée par l'IA (Renaissance) : à gauche la vôtre, à droite la restaurée": "How much of the AI-restored voice (Renaissance): left is yours, right is the restored one",
+ "Restaurer la voix par l'IA (gratuit, sur ce poste)": "Restore the voice with AI (free, on this computer)",
+ "Renaissance Small : bruit, écho, son étouffé, saturation. Un curseur « Restaurer » apparaît ensuite : vous dosez et vous jugez à l'écoute. Votre voix n'est pas remplacée": "Renaissance Small: noise, echo, muffled sound, saturation. A “Restore” slider then appears: you set the amount and judge by ear. Your voice is not replaced",
+ "✕ Le modèle de restauration n'est pas disponible (pas de réseau ?).": "✕ The restoration model is not available (no network?).",
+ "Restaurer la voix": "Restore the voice",
+ "Télécharger le modèle « Restaurer une voix chantée » (environ 45 Mo, gratuit, licence MIT) ? Il reste ensuite sur ce poste.": "Download the “Restore a sung voice” model (about 45 MB, free, MIT licence)? It then stays on this computer.",
+ "La voix est restaurée sur ce poste…": "Restoring the voice on this computer…",
+ "✓ Voix restaurée, dosée à 50 %. Ecoutez, puis bougez « Restaurer » : à gauche la vôtre, à droite la restaurée.": "✓ Voice restored, set to 50%. Listen, then move “Restore”: left is yours, right is the restored one.",
+ "Voix restaurée": "Restored voice",
+ "Le modèle « Restaurer une voix chantée » n'est pas encore sur ce poste (environ 45 Mo, gratuit, licence MIT).": "The “Restore a sung voice” model is not on this computer yet (about 45 MB, free, MIT licence)."
 }

@@ -14454,5 +14454,17 @@
  "jaune": "gelb",
  "violet": "violett",
  "rose": "rosa",
- "Sa couleur dans le brouillon : vérifiez que chacun est à sa place avant de payer": "Ihre Farbe im Entwurf: Prüfen Sie vor dem Bezahlen, ob alle am richtigen Platz sind"
+ "Sa couleur dans le brouillon : vérifiez que chacun est à sa place avant de payer": "Ihre Farbe im Entwurf: Prüfen Sie vor dem Bezahlen, ob alle am richtigen Platz sind",
+ "Restaurer une voix chantée (table de mixage de la voix)": "Eine Gesangsstimme restaurieren (Mischpult für die Stimme)",
+ "Restaurer": "Restaurieren",
+ "Le dosage de la voix restaurée par l'IA (Renaissance) : à gauche la vôtre, à droite la restaurée": "Anteil der von der KI restaurierten Stimme (Renaissance): links Ihre, rechts die restaurierte",
+ "Restaurer la voix par l'IA (gratuit, sur ce poste)": "Stimme mit KI restaurieren (kostenlos, auf diesem Rechner)",
+ "Renaissance Small : bruit, écho, son étouffé, saturation. Un curseur « Restaurer » apparaît ensuite : vous dosez et vous jugez à l'écoute. Votre voix n'est pas remplacée": "Renaissance Small: Rauschen, Echo, dumpfer Klang, Übersteuerung. Danach erscheint ein Regler „Restaurieren“: Sie dosieren und urteilen nach Gehör. Ihre Stimme wird nicht ersetzt",
+ "✕ Le modèle de restauration n'est pas disponible (pas de réseau ?).": "✕ Das Restaurierungsmodell ist nicht verfügbar (kein Netz?).",
+ "Restaurer la voix": "Stimme restaurieren",
+ "Télécharger le modèle « Restaurer une voix chantée » (environ 45 Mo, gratuit, licence MIT) ? Il reste ensuite sur ce poste.": "Das Modell „Eine Gesangsstimme restaurieren“ herunterladen (etwa 45 MB, kostenlos, MIT-Lizenz)? Es bleibt danach auf diesem Rechner.",
+ "La voix est restaurée sur ce poste…": "Die Stimme wird auf diesem Rechner restauriert…",
+ "✓ Voix restaurée, dosée à 50 %. Ecoutez, puis bougez « Restaurer » : à gauche la vôtre, à droite la restaurée.": "✓ Stimme restauriert, auf 50 % eingestellt. Hören Sie zu und bewegen Sie „Restaurieren“: links Ihre, rechts die restaurierte.",
+ "Voix restaurée": "Restaurierte Stimme",
+ "Le modèle « Restaurer une voix chantée » n'est pas encore sur ce poste (environ 45 Mo, gratuit, licence MIT).": "Das Modell „Eine Gesangsstimme restaurieren“ ist noch nicht auf diesem Rechner (etwa 45 MB, kostenlos, MIT-Lizenz)."
 }
