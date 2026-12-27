@@ -73,6 +73,11 @@ class DialogueFilmMotion(QDialog):
         self.zone_envois = QWidget()                     # 1.4.196 (Philippe : « qu'est-ce qui a été envoyé ») : montré avant de payer
         self.v_envois = FluxLayout(self.zone_envois, marge=0, espace=8)
         vd.addWidget(self.zone_envois)
+        self.b_refus = QPushButton(_("Refusé : voir les images envoyées…"))
+        self.b_refus.setToolTip(_("Pour changer celles qui ont pu gêner le contrôle de contenu"))
+        self.b_refus.clicked.connect(lambda: self.images_refusees())
+        self.b_refus.hide()
+        vd.addWidget(self.b_refus, 0, Qt.AlignLeft)
         self.l_alerte = QLabel("")
         self.l_alerte.setWordWrap(True)
         self.l_alerte.setStyleSheet("color:#e0a030")
@@ -284,6 +289,19 @@ class DialogueFilmMotion(QDialog):
         self.l_alerte.setText("\n".join("⚠ " + a for a in alertes))
         self.l_alerte.setVisible(bool(alertes))
 
+    def images_refusees(self):
+        """1.4.221 (Philippe, 27/12 : « erreur de génération, on clique sur ce bouton, ça met les photos envoyées ») : rien ne part d'ici."""
+        from .dialogues_refus import DialogueRefus
+        k = self.rang()
+        if self.tache is not None or self.plan() is None:
+            return
+        d = DialogueRefus(self, self.params, self.film, k)
+        self._test_refus(d) if hasattr(self, "_test_refus") else d.exec()
+        if d.change:
+            self._suivi_en_cours.maintenant()
+            self._remplir(k)
+            self.etat.setText(_("✓ Images changées pour le plan {n}. Vérifiez-les ci-dessus, puis relancez-le.", n=k + 1))
+
     def _brouillon_neuf(self):
         p = self.plan()
         if p is not None and self.tache is None:
@@ -375,6 +393,8 @@ class DialogueFilmMotion(QDialog):
         garde = filme and p.get("blender") and F.brouillon_garde(self.params, self.film, k) is not None
         self.b_neuf.setVisible(bool(garde))
         self.b_neuf.setEnabled(not occupe)
+        self.b_refus.setVisible(filme and bool(p.get("refus")))
+        self.b_refus.setEnabled(not occupe)
         self._montrer_envois(k, p)
         self.credits.regler(["fal", "google", "anthropic"] if not filme or p.get("blender") else
                             [(F.modele_de(self.params, p) or {}).get("fournisseur"), "anthropic"])
@@ -426,6 +446,7 @@ class DialogueFilmMotion(QDialog):
     def _lancer(self, travail, titre, fin):
         from .journal import noter_motion
         noter_motion("── " + titre)
+        k = getattr(self, "_plan_filme", None)
         self.tache = Tache(travail, titre)
         self.taches.append(self.tache)
         self.ed.encart.suivre(self.tache, titre)
@@ -440,6 +461,11 @@ class DialogueFilmMotion(QDialog):
                 self.tache = None
                 if e or r is None:
                     self._suite_auto = False
+                    from .generateurs_video import ContenuRefuse
+                    if isinstance(e, ContenuRefuse) and k is not None and k < len(self.film["plans"]):      # 1.4.221 : seulement après un refus
+                        from . import refus_images
+                        refus_images.noter_refus(self.film, k)
+                        self._suivi_en_cours.maintenant()
                     self._maj()
                     self.etat.setText("✕ " + (texte_erreur(e)[:500] if e else _("Arrêté.")))
                     return
@@ -490,6 +516,7 @@ class DialogueFilmMotion(QDialog):
             self._plan_direct(k)
 
     def _plan_direct(self, k):
+        self._plan_filme = k
         self._lancer(lambda t: F.filmer(self.params, self.film, k, lambda f, x="": t.avancer(f, _("Plan {n} : {t}", n=k + 1, t=x) if x else ""),
                                         t.arret_demande), _("Film, plan {n} : l'IA vidéo filme", n=k + 1), lambda ch: self._fait(k, ch))
 
@@ -515,6 +542,7 @@ class DialogueFilmMotion(QDialog):
             plan["en"] = d.description()
             F.garder_brouillon(self.film, k, plan, d.brouillon)       # corrigé dans sa fenêtre : c'est celui-là qui revient en cas de refus
             self._suivi_en_cours.maintenant()
+            self._plan_filme = k
             self._lancer(lambda t: F.filmer_guide(self.params, self.film, k, plan, images, d.brouillon, t.avancer, t.arret_demande),
                          _("Film, plan {n} : l'IA vidéo suit le brouillon", n=k + 1), lambda ch: self._fait(k, ch))
         garde = F.brouillon_garde(self.params, self.film, k)
@@ -546,6 +574,8 @@ class DialogueFilmMotion(QDialog):
     def _fait(self, k, chemin):
         court = F.duree_recue(self.film, k, chemin) if self.film["plans"][k]["genre"] == "filme" else None
         F.fait(self.film, k, chemin)
+        from . import refus_images
+        refus_images.oublier(self.film, k)
         self._remplir(k)
         self.etat.setText(_("✓ Plan {n} fabriqué : regardez-le, puis passez au suivant ou refaites-le.", n=k + 1))
         self._suivi_en_cours.maintenant()

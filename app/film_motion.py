@@ -127,8 +127,8 @@ def format_de(film):
 
 def qui(params, plan):
     """Les fiches de ma bibliothèque nommées dans le texte du plan (le texte modifié compte aussitôt)."""
-    from . import motion_pro as MP
-    return MP.bibliotheque_citee(params, plan.get("texte", ""))
+    from . import motion_pro as MP, refus_images
+    return refus_images.appliquer(MP.bibliotheque_citee(params, plan.get("texte", "")), plan)
 
 
 def habit(b):

@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.220 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.221 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.221 (apres un refus du controle de contenu)
+- Motion long : quand l'IA video refuse un plan, un bouton « Refuse : voir les images envoyees... » apparait. Cochez les images des personnes qui ont pu gener.
+- D'abord, gratuit : sans les gros plans coches, le visage vient de la fiche. Pour ce plan seulement.
+- Si ca bloque encore : un visage invente. Fiche et gros plan sont refaits d'apres la description et la tenue, sans aucune photo. Vous les regardez avant de les garder ; les anciens vont dans la corbeille de la bibliotheque.
 
 ### 1.4.220 (voix apprise toujours rangee, gros envois au repos, durees)
 - Voix apprise : son fichier arrive maintenant hors du dossier synchronise. La synchronisation pouvait l'ouvrir pour l'envoyer au moment ou PhilCut le rangeait. Un fichier deja arrive mais pas range est retrouve a l'ouverture de la fiche, sans rien repayer.
