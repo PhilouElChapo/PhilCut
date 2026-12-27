@@ -124,7 +124,7 @@ class Fenetre(Base):
         self.assertIn("1 son(s) pas encore isolé", self.dlg.l_duree_voix.text())
         self.dlg.grab().save("/tmp/philcut_sons.png") if os.environ.get("VOIR") else None
 
-    def test_curseurs_gris(self):
+    def test_curseurs_d_une_vraie_voix(self):
         from app.dialogues_mes_voix import DialogueMesVoix
         e = self.fiche("Z1288 Vraie", "", {"voix_seule": son(os.path.join(self.d, "w.wav"), 8)}, accord=True, reel=True, vraie=True)
         VF.ajouter_variante(self.params, e, "Douce", VF.appliquer(VF.reglages_de(e), {"chaleur": 12, "souffle": 30}))
@@ -133,10 +133,12 @@ class Fenetre(Base):
         d.show()
         d.arbre.setCurrentItem(d.arbre.topLevelItem(0).child(1))
         app.processEvents()
-        self.assertFalse(d.curseurs["souffle"].isEnabled())
+        self.assertTrue(d.curseurs["etendue"].isHidden())
+        self.assertFalse(d.curseurs["souffle"].isHidden())
         self.assertTrue(d.l_reelle.isVisible())
         self.assertIn("plus chaude", d.desc.text())
         self.assertNotIn("soufflée", d.desc.text())
+        self.assertIn("du souffle dans « Peaufiner »", d.desc.text())
         d.grab().save("/tmp/philcut_curseurs.png") if os.environ.get("VOIR") else None
         d.close()
 

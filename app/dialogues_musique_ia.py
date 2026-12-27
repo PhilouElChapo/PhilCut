@@ -697,6 +697,17 @@ class DialogueFabriqueMusique(QDialog):
                 self.apercu.charger(r, video=False)
                 self.info.setText(_("✓ Morceau chanté avec votre voix. Écoutez-le, puis choisissez :"))
                 self._action(_("Écouter avec la voix du moteur"), lambda: self.apercu.charger(self._original, video=False))
+                from . import dialogues_table_voix as DT, table_voix as TV
+                if TV.possible(r):
+
+                    def peaufiner():
+                        self.apercu.arreter()
+                        f = DT.ouvrir(self, self.params, r, ecarts=VF.ecarts(reglee, {"reglages": ch["reglages"]}) if reglee else None,
+                                      nom_variante=ch.get("nom", ""), utiliser=lambda f: None, libelle_utiliser=_("Garder ce mélange"))
+                        if f:
+                            self.resultat = f
+                            self.apercu.charger(f, video=False)
+                    self._action(_("🎚 Peaufiner…"), peaufiner)
             except RuntimeError:
                 pass
         t.fini.connect(fini, Qt.QueuedConnection)

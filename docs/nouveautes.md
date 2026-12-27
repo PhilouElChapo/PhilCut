@@ -4,7 +4,14 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.216 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.217 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.217 (la table de mixage de la voix)
+- « Chanter avec ma voix » et la Fabrique musique : bouton « Peaufiner... » une fois le chant fait. Voix, musique, adoucir, corps, mediums, aigu, souffle, vibrato, echo : chaque curseur s'entend tout de suite, pendant l'ecoute.
+- « Original » passe de la voix du moteur a la votre sans couper la lecture. L'essai d'origine n'est jamais remplace.
+- Des paroles mal comprises : marquez le passage, il est refait seul, gratuitement ; « Reprendre l'ancienne prise » revient en arriere.
+- Les reglages d'une variante (Douce, Chaude...) peuvent s'ajouter au chant fini, avec une case pour comparer. Le souffle et le vibrato y agissent enfin sur une vraie voix.
+- Le depart est plus chaud et moins aigu, comme choisi a l'ecoute ; « Garder ces reglages » en fait un autre.
 
 ### 1.4.216 (qui chante, a quoi sert chaque son, voix embellie)
 - Fiche d'une voix : le choix Chanteuse, Chanteur ou « Duo homme / femme » commande la description, les variantes et ce qui est demande au moteur. Une voix aigue n'est plus prise pour une femme.

@@ -22,6 +22,7 @@ class DialogueChanter(QDialog):
         self.morceau, self.reference = morceau, reference
         self.utiliser = utiliser
         self.nom_voix = ""                               # nom de la voix de la bibliothèque, plus clair que celui du fichier
+        self.ecarts, self.nom_variante = {}, ""          # 1.4.217 : ce que la variante choisie change, pour la table de mixage
         self.creee = ""                                  # nom d'une voix inventée par PhilCut : elle n'est à personne, aucun accord à donner
         self.taches, self.tache, self.resultat, self.lecteur = [], None, None, None
         self.setWindowTitle(_("Chanter avec ma voix"))
@@ -264,7 +265,7 @@ class DialogueChanter(QDialog):
             return None
         if VF.creee(e, ch):
             return self.poser_creee(e["nom"], ch)
-        self.reference, self.creee, self.nom_voix = ch, "", VF.nom_affiche(e)
+        self.reference, self.creee, self.nom_voix, self.ecarts = ch, "", VF.nom_affiche(e), {}
         accord = bool((e.get("donnees") or {}).get("accord") or e.get("accord"))
         self.accord.setChecked(accord)
         self.isoler.setChecked(not seule and self.isoler.isEnabled())      # une voix gardée est déjà seule, un fichier ajouté non
@@ -291,6 +292,7 @@ class DialogueChanter(QDialog):
             self.proposer_extrait(e, va)
             return None
         params, nom = self.params, VF.nom_affiche(e) + " › " + va["nom"]
+        ecarts = VF.ecarts(e, va)
 
         def fin(r, err):
             self.barre.hide()
@@ -299,6 +301,7 @@ class DialogueChanter(QDialog):
                 self.etat.setText(_("✕ {e}", e=texte_erreur(err)[:400]) if err else _("Calcul arrêté."))
             else:
                 self.reference, self.creee, self.nom_voix = r, "", nom
+                self.ecarts, self.nom_variante = ecarts, va["nom"]
                 self.accord.setChecked(True)             # l'accord est dans la fiche
                 self.isoler.setChecked(False)
                 self.etat.setText(_("✓ « {n} » : écoutez-la, puis faites un essai sur 20 s.", n=nom))
@@ -308,7 +311,7 @@ class DialogueChanter(QDialog):
 
     def poser_creee(self, nom, chemin):
         """1.4.200 (Philippe, 25/12 : « gardez ma voix, or je ne peux pas écouter ça ») : une voix inventée (Archangel) sert de timbre."""
-        self.reference, self.creee = chemin, nom
+        self.reference, self.creee, self.ecarts = chemin, nom, {}
         self.isoler.setChecked(self.isoler.isEnabled())      # son extrait a un piano derrière
         self._vider_actions()
         self._maj()
@@ -345,7 +348,7 @@ class DialogueChanter(QDialog):
         from .widgets import ouvrir_fichier
         ch = ouvrir_fichier(self, _("Enregistrement de votre voix"), _("Sons") + SONS, "musique", self.params)
         if ch:
-            self.reference, self.creee, self.nom_voix = ch, "", ""
+            self.reference, self.creee, self.nom_voix, self.ecarts = ch, "", "", {}
             self.accord.setChecked(False)          # l'accord se redonne pour chaque nouvelle voix
             self._maj()
 
@@ -452,6 +455,10 @@ class DialogueChanter(QDialog):
         self.etat.setText(_("Essai prêt : écoutez-le, changez les réglages si besoin, puis « Fabriquer tout le morceau ».")
                           if essai else _("Morceau prêt avec votre voix. Ecoutez-le, puis choisissez :"))
         self._action("▶ " + _("Écouter"), lambda: self.ecouter())
+        from . import table_voix as TV
+        if TV.possible(r):                                 # 1.4.217 (Philippe, 27/12) : la voix se peaufine avant d'être gardée
+            b = self._action(_("🎚 Peaufiner…"), lambda: self.peaufiner())
+            b.setToolTip(_("Une table de mixage : voix, musique, corps, aigu, écho… en direct pendant l'écoute"))
         if not essai and self.utiliser:
             self._action(self.libelle_utiliser, self._utiliser)
         # 1.4.215 (Philippe, 27/12 : « comment récupérer de cette fenêtre de test ») : un essai aussi s'enregistre, et la voix sans la musique
@@ -492,6 +499,14 @@ class DialogueChanter(QDialog):
         if self.lecteur.source() != QUrl.fromLocalFile(chemin):
             self.lecteur.setSource(QUrl.fromLocalFile(chemin))
         self.lecteur.play()
+
+    def peaufiner(self):
+        if self.lecteur is not None:
+            self.lecteur.stop()
+        from . import dialogues_table_voix as DT
+        essai = " essai ma voix " in os.path.basename(self.resultat)
+        DT.ouvrir(self, self.params, self.resultat, ecarts=self.ecarts, nom_variante=self.nom_variante,
+                  utiliser=None if essai or not self.utiliser else self.utiliser, libelle_utiliser=self.libelle_utiliser)
 
     def _utiliser(self):
         if self.lecteur is not None:

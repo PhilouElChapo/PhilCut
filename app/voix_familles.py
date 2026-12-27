@@ -558,6 +558,7 @@ def garder_parole(params, nom, chemin, accord, variante=""):
 # Philippe, 26/12 : « je pensais que variation créait une voix basée sur celle du modèle en faisant varier le timbre » ; il obtenait une
 # chanteuse inventée. Une variante d'une vraie voix est maintenant cette voix elle-même, réglée par filtres, sur ce poste.
 REGLABLES_REELLE = ("hauteur", "chaleur", "brillance", "debit")
+REGLABLES_CHANT = ("souffle", "vibrato")         # 1.4.217 : ajoutés au chant fini, dans la table de mixage (« Peaufiner »)
 
 
 def son_reel(e):
@@ -572,12 +573,22 @@ def son_reel(e):
     return ch if ch and os.path.exists(ch) else ""
 
 
+def ecarts(e, variante):
+    """Ce que la variante change par rapport au modèle, curseur par curseur : la table de mixage l'applique au chant fini, si on le demande."""
+    base, r = reglages_de(e), dict(NEUTRES, **((variante or {}).get("reglages") or reglages_de(e)))
+    return {k: r[k] - base[k] for k in NEUTRES if r[k] != base[k]}
+
+
 def dire_reglages_reels(e, reglages):
     """1.4.216 : pour une vraie voix, seulement ce qui agit vraiment ; « voix soufflée » d'après un curseur sans effet serait faux."""
     d = {k: dict(NEUTRES, **(reglages or {}))[k] - reglages_de(e)[k] for k in REGLABLES_REELLE}
     mots = {"hauteur": (_("plus grave"), _("plus aiguë")), "chaleur": (_("moins chaude"), _("plus chaude")),
             "brillance": (_("moins brillante"), _("plus brillante")), "debit": (_("plus lente"), _("plus rapide"))}
     out = [mots[k][x > 0] for k, x in d.items() if abs(x) >= 3]
+    base, r = reglages_de(e), dict(NEUTRES, **(reglages or {}))
+    chant = [lib for k, lib in (("souffle", _("du souffle")), ("vibrato", _("du vibrato"))) if r[k] - base[k] >= 3]
+    if chant:
+        out.append(_("et {l} dans « Peaufiner »", l=", ".join(chant)))
     return ", ".join(out) if out else _("telle quelle")
 
 

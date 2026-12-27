@@ -313,8 +313,12 @@ def chanter_avec_ma_voix(morceau, reference, sortie, ressemblance=0.7, demi_tons
                                                      "-ar", "44100", "-ac", "2", sortie])
     p = pistes_de(sortie)                      # 1.4.215 : la voix seule et la musique restent, pour les enregistrer ou les reprendre
     os.makedirs(os.path.dirname(p["voix"]), exist_ok=True)
-    for src, cible in ((nouvelle, p["voix"]), (pistes["musique"], p["musique"])):
+    d = os.path.dirname(p["voix"])
+    for src, cible in ((nouvelle, p["voix"]), (pistes["musique"], p["musique"]), (pistes["voix"], os.path.join(d, "origine.flac")),
+                       (ref, os.path.join(d, "reference.wav"))):       # 1.4.217 : de quoi refaire un seul passage (table_voix)
         moteur.lancer(["-y", "-v", "error", "-i", src, "-ar", "44100", cible])
+    from . import table_voix as TV
+    TV.ecrire_recette(sortie, ressemblance=float(ressemblance), demi_tons=int(demi_tons), modele=modele or "")
     shutil.rmtree(tmp, ignore_errors=True)
     av(1.0, _("Terminé"))
     return sortie

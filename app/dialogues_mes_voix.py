@@ -61,7 +61,7 @@ class DialogueMesVoix(QDialog):
             s.valueChanged.connect(self._reglage_change)
             self.curseurs[k] = s
             f.addRow(lib, s)
-        self.l_reelle = QLabel(_("En gris : l'étendue, le souffle et le vibrato restent ceux de la vraie personne."))
+        self.l_reelle = QLabel(_("Vraie voix : son étendue reste la sienne. Le souffle et le vibrato s'ajoutent au chant fini, dans « Peaufiner »."))
         self.l_reelle.setWordWrap(True)
         self.l_reelle.setStyleSheet("color:#9aa0b4")
         self.l_reelle.hide()
@@ -184,12 +184,9 @@ class DialogueMesVoix(QDialog):
         self.b_modele.setVisible(mienne)
         reelle = mienne and bool(VF.son_reel(e))
         for k, c in self.curseurs.items():                  # 1.4.213 : une vraie voix garde son étendue, son souffle et son vibrato
-            ok = not reelle or k in VF.REGLABLES_REELLE
-            c.setEnabled(ok)
-            c.setToolTip("" if ok else _("Une vraie voix garde le sien : ce réglage ne sert qu'aux voix inventées."))
-            lb = self.boite_reglages.layout().labelForField(c)
-            if lb is not None:
-                lb.setEnabled(ok)
+            ok = not reelle or k in VF.REGLABLES_REELLE + VF.REGLABLES_CHANT
+            c.setToolTip(_("S'entend sur le chant fini, dans « Peaufiner » ; pas dans cette pré-écoute.") if reelle and k in VF.REGLABLES_CHANT else "")
+            self.boite_reglages.layout().setRowVisible(c, ok)
         self.l_reelle.setVisible(reelle)
         self.b_variante.setEnabled(mienne)
         self.b_ajout.setEnabled(mienne)

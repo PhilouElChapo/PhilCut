@@ -103,7 +103,7 @@ class VraieVoix(Base):
         joue = []
         d._jouer = joue.append
         d.arbre.setCurrentItem(d.arbre.topLevelItem(0).child(1))
-        self.assertFalse(d.curseurs["vibrato"].isEnabled())
+        self.assertTrue(d.curseurs["etendue"].isHidden())
         self.assertTrue(d.curseurs["hauteur"].isEnabled())
         t = d._ecouter()
         self.assertTrue(t.wait(60000))
