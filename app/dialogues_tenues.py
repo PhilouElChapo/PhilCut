@@ -5,7 +5,7 @@ import tempfile
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
                                QPushButton, QSplitter, QVBoxLayout, QWidget)
 
 from . import bibliotheque_creations as B, tenues as T
@@ -274,7 +274,7 @@ class DialogueTenues(QDialog):
 
     def done(self, r):
         if self.tache is not None:                               # l'image est payée : on l'attend
-            self.etat.setText(_("L'image arrive : un instant…"))
+            self.etat.setText(_("Un instant : le calcul se termine…"))
             return
         super().done(r)
 
@@ -312,6 +312,38 @@ def lancer_dessin(d, en, fr, boutons, etat, fini):
     d.tache.start()
 
 
+def ameliorer(d, champ, boutons, etat):
+    """« ✨ Améliorer » d'une description de tenue : comme dans la bibliothèque, les deux textes côte à côte, vous choisissez."""
+    from . import assistant_idee as I
+    from .cartes_assistant import choisir_proposition
+    texte, params = champ.texte(), d.params
+    if d.tache is not None:
+        return
+    if not texte:
+        etat.setText(_("Ecrivez d'abord quelques mots."))
+        return
+    d.tache = Tache(lambda t: I.ameliorer_texte(params, texte, "tenue", "", params.get("musique_ia_ecrire") or "claude"), _("L'IA améliore le texte"))
+    for b in boutons:
+        b.setEnabled(False)
+    etat.setText(_("L'IA améliore le texte") + "…")
+
+    def fin(r, e):
+        d.tache = None
+        try:
+            for b in boutons:
+                b.setEnabled(True)
+            etat.setText("✕ " + texte_erreur(e)[:300] if e else "")
+            if r:
+                neuf = getattr(d, "_test_proposition", choisir_proposition)(d, texte, r[0], r[1])
+                if neuf is not None:
+                    champ.mettre(neuf)
+            d._maj()
+        except RuntimeError:                           # fenêtre fermée pendant le calcul
+            pass
+    d.tache.fini.connect(fin, Qt.QueuedConnection)
+    d.tache.start()
+
+
 CONSIGNE = ("Fashion reference image of ONE outfit, on an invisible mannequin, plain light grey background, front view, even studio light, "
             "photorealistic, no person, no face, no text, no logo: ")
 
@@ -334,12 +366,14 @@ class DialogueNouvelleTenue(QDialog):
         self.nom = QLineEdit()
         self.nom.setPlaceholderText(_("ex. : Uniforme d'accueil"))
         f.addRow(_("Nom"), self.nom)
-        self.desc = QPlainTextEdit()
+        from .cartes_assistant import ChampAmeliorable          # 1.4.226 (Philippe, 28/12 : « je pouvais améliorer par IA »)
+        self.champ = ChampAmeliorable("", "tenue", 0, lambda c: ameliorer(self, c, (self.b_dessin, self.b_garder, c.b), self.etat))
+        self.desc = self.champ.t
         self.desc.setAccessibleName(_("Description de la tenue"))
         self.desc.setPlaceholderText(_("ex. : veste cintrée verte, pantalon crème, foulard à pois, ballerines"))
         self.desc.setMinimumHeight(90)
         self.desc.textChanged.connect(self._maj)
-        f.addRow(_("Description"), self.desc)
+        f.addRow(_("Description"), self.champ)
         h.addLayout(f, 1)
         v.addLayout(h, 1)
         hb = QHBoxLayout()
@@ -426,6 +460,6 @@ class DialogueNouvelleTenue(QDialog):
 
     def done(self, r):
         if self.tache is not None:
-            self.etat.setText(_("L'image arrive : un instant…"))
+            self.etat.setText(_("Un instant : le calcul se termine…"))
             return
         super().done(r)

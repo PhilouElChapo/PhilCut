@@ -416,11 +416,14 @@ class DialogueLibre(_Fenetre):
         a.setWordWrap(True)
         lay.addWidget(a)
         h = QHBoxLayout()
-        self.phrase = QLineEdit()
+        from .cartes_assistant import ChampAmeliorable          # 1.4.226 : le même bouton « ✨ Améliorer » que dans la bibliothèque
+        from .dialogues_tenues import ameliorer
+        self.champ = ChampAmeliorable("", "tenue", 1, lambda c: ameliorer(self, c, (), self.etat))
+        self.phrase = self.champ.t
         self.phrase.setAccessibleName(_("Décrire la tenue"))
         self.phrase.textChanged.connect(lambda _t: self._maj())
         self.phrase.returnPressed.connect(lambda: self.dessiner())
-        h.addWidget(self.phrase, 1)
+        h.addWidget(self.champ, 1)
         self.b_dessin = QPushButton("")
         self.b_dessin.clicked.connect(lambda: self.dessiner())
         h.addWidget(self.b_dessin)
@@ -481,6 +484,8 @@ class DialogueLibre(_Fenetre):
                                        _("Décrivez la tenue ou la pièce…"))
         self.b_dessin.setText(_("Corriger ({p} $)", p=_prix()) if image else _("Dessiner ({p} $)", p=_prix()))
         self.b_dessin.setEnabled(libre and ecrit)
+        self.champ.b.setEnabled(libre)
+        self.champ.b.setVisible(not image)                     # une correction (« col plus haut ») part telle quelle
         self.b_photo.setEnabled(libre)
         self.b_sortir.setEnabled(libre and bool(self.photo))
         self.b_valider.setEnabled(libre and bool(image))

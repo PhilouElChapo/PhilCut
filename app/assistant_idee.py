@@ -456,7 +456,8 @@ def resume(etat):
 
 # ------------------------------------------------------------------ améliorer un texte (Philippe, 17/11 : « ce qui est
 # proposé peut être amélioré en phrasé par l'IA aussi ; l'IA crée parfois mieux les choses par le sens donné »)
-QUOI = {"idee": "l'idée de départ d'une création (vidéo ou musique)", "personne": "la description physique d'une personne à dessiner",
+QUOI = {"tenue": "la description d'une tenue à dessiner : chaque pièce citée est gardée (vêtements, collants, chaussures, bijoux, lunettes, accessoires), avec sa coupe, sa matière et sa couleur ; la personne n'est pas décrite",
+        "idee": "l'idée de départ d'une création (vidéo ou musique)", "personne": "la description physique d'une personne à dessiner",
         "objet": "la description d'un objet à dessiner", "plan": "l'action d'un plan vidéo (une seule action simple, physiquement possible)",
         "style": "la description d'un style musical", "voix": "la description d'une voix chantée", "partie": "ce qu'on entend dans une partie d'un morceau",
         "paroles": "les paroles d'une chanson (garde les balises [verse], [chorus], [bridge])", "theme": "le thème d'une chanson",

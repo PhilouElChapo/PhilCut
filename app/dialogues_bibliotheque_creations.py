@@ -365,7 +365,7 @@ class DialogueBibliothequeCreations(QDialog):
         if not desc0 and e["genre"] == "voix" and (d.get("voix_decrite") or {}).get("fr"):
             desc0 = d["voix_decrite"]["fr"]          # 1.4.154 (Philippe, 16/12) : une voix gardée a aussi sa description
         self.desc = ChampAmeliorable(desc0, {"personnage": "personne", "musicien": "personne", "objet": "objet",
-                                                               "voix": "voix", "style_musical": "style"}.get(e["genre"], "idee"),
+                                                               "voix": "voix", "style_musical": "style", "tenue": "tenue"}.get(e["genre"], "idee"),
                                      3, self._ameliorer, _("Description"))
         self.v_detail.addWidget(self.desc)
         self.extra = {}
