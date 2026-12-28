@@ -13,6 +13,7 @@ from .langue import _
 
 MAX_PIECES = 10                      # 1.4.223 : les bijoux comptent aussi
 MAX_DETAILS = 4
+SANS_MOTIF = ("bijou", "lunettes")
 POUR = (("f", _("Femme"), "women's"), ("h", _("Homme"), "men's"))
 
 # identifiant : (nom, anglais, famille, pour qui)
@@ -37,6 +38,7 @@ PIECES = {
     "chapeau": (_("Chapeau"), "felt hat", "accessoire", "m"), "casquette": (_("Casquette"), "cap", "accessoire", "m"),
     "bonnet": (_("Bonnet"), "knitted beanie", "accessoire", "m"), "echarpe": (_("Echarpe"), "scarf", "accessoire", "m"),
     "cravate": (_("Cravate"), "necktie", "accessoire", "m"), "ceinture": (_("Ceinture"), "belt", "accessoire", "m"),
+    "lunettes_soleil": (_("Lunettes de soleil"), "sunglasses", "lunettes", "m"), "lunettes_vue": (_("Lunettes de vue"), "eyeglasses", "lunettes", "m"),
     # 1.4.223 (Philippe, 28/12 : « on a oublié bijou »)
     "bague": (_("Bague"), "ring", "bijou", "m"), "boucles_pendantes": (_("Boucles d'oreilles pendantes"), "long drop earrings", "bijou", "m"),
     "boucles_puces": (_("Boucles d'oreilles puces"), "stud earrings", "bijou", "m"), "creoles": (_("Créoles"), "hoop earrings", "bijou", "m"),
@@ -47,7 +49,7 @@ PIECES = {
 }
 FAMILLES = (("haut", _("Hauts")), ("bas", _("Pantalons")), ("jupe", _("Jupes")), ("robe", _("Robes et combinaisons")),
             ("veste", _("Vestes et manteaux")), ("chaussures", _("Chaussures")), ("accessoire", _("Accessoires")),
-            ("bijou", _("Bijoux")))
+            ("bijou", _("Bijoux")), ("lunettes", _("Lunettes")))
 # pour chaque choix : identifiant : (nom, anglais, familles)
 COUPES = {
     "droite": (_("Droite"), "straight-cut", "bas jupe robe veste haut"), "ajustee": (_("Ajustée"), "fitted", "bas jupe robe veste haut"),
@@ -73,6 +75,8 @@ MATIERES = {
     "maille": (_("Grosse maille"), "chunky knit", TISSUS), "satin": (_("Satin"), "satin", TISSUS), "soie": (_("Soie"), "silk", TISSUS),
     "toile": (_("Toile"), "canvas", TISSUS + " chaussures"), "tweed": (_("Tweed"), "tweed", TISSUS),
     "velours": (_("Velours"), "velvet", TISSUS + " chaussures"), "velours_cotele": (_("Velours côtelé"), "corduroy", TISSUS),
+    "ecaille": (_("Ecaille"), "tortoiseshell", "lunettes"), "monture_fine": (_("Fine monture en métal"), "thin metal frame", "lunettes"),
+    "sans_monture": (_("Sans monture"), "rimless", "lunettes"), "monture_epaisse": (_("Monture épaisse"), "thick acetate frame", "lunettes"),
     "or": (_("Or"), "gold", "bijou"), "or_rose": (_("Or rose"), "rose gold", "bijou"), "argent_metal": (_("Argent"), "silver", "bijou"),
     "acier": (_("Acier"), "polished steel", "bijou"), "perles": (_("Perles"), "pearl", "bijou"), "diamants": (_("Diamants"), "diamond", "bijou"),
     "cristal": (_("Cristal"), "sparkling crystal", "bijou"), "bois": (_("Bois"), "wooden bead", "bijou"),
@@ -116,6 +120,10 @@ DETAILS = {
     "boucle": (_("Boucle"), "metal buckle", "chaussures accessoire"), "bout_pointu": (_("Bout pointu"), "pointed toe", "chaussures"),
     "bout_rond": (_("Bout rond"), "round toe", "chaussures"), "semelle_epaisse": (_("Semelle épaisse"), "thick sole", "chaussures"),
     "semelle_blanche": (_("Semelle blanche"), "white sole", "chaussures"),
+    "forme_aviateur": (_("Forme aviateur"), "aviator shape", "lunettes"), "forme_carree": (_("Forme carrée"), "square shape", "lunettes"),
+    "forme_oeil_de_chat": (_("Forme œil-de-chat"), "cat-eye shape", "lunettes"), "forme_ovale": (_("Forme ovale"), "oval shape", "lunettes"),
+    "lunettes_rondes": (_("Forme ronde"), "round shape", "lunettes"), "verres_miroir": (_("Verres miroir"), "mirrored lenses", "lunettes"),
+    "sur_la_tete": (_("Posées sur la tête"), "worn on top of the head", "lunettes"),
     "forme_coeur": (_("Forme de cœur"), "heart shape", "bijou"), "forme_croix": (_("Forme de croix"), "cross shape", "bijou"),
     "forme_goutte": (_("Forme de goutte"), "teardrop shape", "bijou"), "forme_ronde": (_("Forme ronde"), "round shape", "bijou"),
     "gros_maillons": (_("Gros maillons"), "chunky links", "bijou"), "tres_fin": (_("Très fin"), "very thin and delicate", "bijou"),
@@ -124,7 +132,7 @@ DETAILS = {
 }
 CHOIX = {"coupe": COUPES, "longueur": LONGUEURS, "matiere": MATIERES}
 LIMITES_WEARACT = {"haut": "top", "bas": "bottom garment", "jupe": "bottom garment", "robe": "whole outfit", "veste": "top", "chaussures": "shoes",
-                   "accessoire": "accessory", "bijou": "jewellery"}
+                   "accessoire": "accessory", "bijou": "jewellery", "lunettes": "glasses"}
 
 
 def _tri(d):
@@ -158,7 +166,7 @@ def nettoyer(compo):
             ok = [k for k, _n in possibles(c, fam)]
             q[c] = p.get(c) if p.get(c) in ok else ""
         q["couleur"] = p.get("couleur") if p.get("couleur") in list(COULEURS) else ""
-        q["motif"] = p.get("motif") if p.get("motif") in list(MOTIFS) and fam != "bijou" else "uni"
+        q["motif"] = p.get("motif") if p.get("motif") in list(MOTIFS) and fam not in SANS_MOTIF else "uni"
         q["couleur2"] = p.get("couleur2") if q["motif"] != "uni" and p.get("couleur2") in list(COULEURS) else ""
         ok = [k for k, _n in possibles("details", fam)]
         voulus = p.get("details") if isinstance(p.get("details"), list) else []
@@ -176,7 +184,7 @@ def _phrase_en(p, pour):
         avant = [avant[2], "with " + avant[1] + " stones"]
         t = f"{avant[0]} {piece} {avant[1]}"
     else:
-        t = " ".join(([] if bijou else [dict((k, e) for k, _l, e in POUR)[pour]]) + [x for x in avant if x] + [piece])
+        t = " ".join(([] if PIECES[p["piece"]][2] in SANS_MOTIF else [dict((k, e) for k, _l, e in POUR)[pour]]) + [x for x in avant if x] + [piece])
     suite = [LONGUEURS[p["longueur"]][1]] if p["longueur"] else []
     if p["motif"] != "uni":
         suite.append(MOTIFS[p["motif"]][1] + (f" in {COULEURS[p['couleur2']][1]}" if p["couleur2"] else ""))
@@ -244,7 +252,7 @@ CONSIGNE_DESSIN = ("Fashion product photograph, plain light grey background, fro
                    "texture. The picture shows only these clothes, each one entirely visible, arranged as worn on an invisible mannequin: ")
 
 
-BIJOUX_VISIBLES = ". Every piece of jewellery is worn at its natural place, sharp and clearly visible"
+BIJOUX_VISIBLES = ". The jewellery and the glasses are worn at their natural place, sharp and clearly visible"
 
 
 def dessiner(params, compo):
@@ -253,7 +261,7 @@ def dessiner(params, compo):
     en = anglais(compo)
     if not en:
         raise ValueError(_("Ajoutez au moins une pièce."))
-    bijoux = any(PIECES[p["piece"]][2] == "bijou" for p in nettoyer(compo)["pieces"])
+    bijoux = any(PIECES[p["piece"]][2] in SANS_MOTIF for p in nettoyer(compo)["pieces"])
     octets = ia.generer_image(params, CONSIGNE_DESSIN + en + (BIJOUX_VISIBLES if bijoux else ""))
     f = os.path.join(tempfile.mkdtemp(prefix="philcut-tenue-"), "tenue.png")
     with open(f, "wb") as fh:

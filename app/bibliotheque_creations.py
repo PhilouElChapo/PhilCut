@@ -370,8 +370,8 @@ def vers_carte(entree, e):
         e["planche"] = f.get("planche", "")
         e["images"] = [p for r, p in sorted(f.items()) if r not in ("planche", "image_tenue") and not r.startswith("gros_plan")
                        and p.lower().endswith((".png", ".jpg", ".jpeg", ".webp"))]
-        e["gros_plans"] = [p for r, p in sorted(f.items()) if r.startswith("gros_plan")
-                           and p.lower().endswith((".png", ".jpg", ".jpeg", ".webp"))]      # 1.4.34 : visage, détail
+        from . import harmoniser
+        e["gros_plans"] = harmoniser.gros_plans(f)          # 1.4.34 : visage, détail ; 1.4.224 : les vues harmonisées d'abord
         e["style"] = d.get("style", "")
         e["accord"] = bool(d.get("accord"))
         e["mode"] = d.get("mode", "")

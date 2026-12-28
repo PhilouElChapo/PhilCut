@@ -310,13 +310,18 @@ def preparer_guide(params, film, k):
     for b in qui(params, p):
         images[b["id"]] = {"chemin": b["fiche"], "fiche": b["fiche"], "nom_biblio": b["nom"], "genre_biblio": b["genre"],
                            "en": f"{b['nom']}" + (f", wearing {habit(b)}" if habit(b) else "") + f": {b['description']}"}
-        for n, g in enumerate(b.get("gros_plans") or []):
-            images[f"{b['id']}_face{n + 1}"] = {"chemin": g, "telle": True, "en": f"the face of {b['nom']}, close-up"}
     for i in p.get("images") or []:
         if i != p.get("lieu") and image(film, i) and not _est_lieu(film, i) and i not in images:
             images[i] = {"chemin": image(film, i), "telle": True, "en": f"the object {i}"}
     if arrivee(film, k):
         images["end"] = {"chemin": arrivee(film, k), "telle": True, "en": "how the shot ENDS: the last second reaches this frame"}
+    # 1.4.224 : les fiches de tous d'abord, puis un gros plan de chacun à tour de rôle : un modèle qui prend peu d'images n'oublie personne
+    gens = qui(params, p)
+    for n in range(max([len(b.get("gros_plans") or []) for b in gens], default=0)):
+        for b in gens:
+            if n < len(b.get("gros_plans") or []):
+                quoi = "the face of" if b["genre"] in ("personnage", "musicien") else "a detail of"
+                images[f"{b['id']}_face{n + 1}"] = {"chemin": b["gros_plans"][n], "telle": True, "en": f"{quoi} {b['nom']}, close-up"}
     plan = {"id": f"plan{k + 1:02d}", "en": consigne_en(params, p), "duree": p["duree"], "refs": [i for i in images if i != "set"]}
     if p.get("suite"):
         plan["en"] += "\nThe set picture is the exact first frame: place the people and the camera as they are in it."
@@ -339,7 +344,7 @@ def brouillon(params, film, k, progression=None, arret=lambda: False):
     b = MP.brouillon_plan3d(params, plan, scene, film["dossier"], lambda f, t="": av(0.5 + 0.5 * f, t), arret)
     if film["plans"][k].get("suite"):
         b["depart"] = images["set"]["chemin"]
-    garder_brouillon(film, k, plan, b)
+    garder_brouillon(film, k, plan, b, images)
     b["modele_guide"] = GUIDE                      # des personnes réelles : le modèle qui a tenu les visages du tarmac
     return plan, images, b
 
@@ -350,10 +355,10 @@ def _empreinte(film, k):
     return [p["texte"], p["duree"], p.get("lieu") or "", bool(p.get("suite")), avant or "", bool(p.get("vers_suivant"))]
 
 
-def garder_brouillon(film, k, plan, b):
+def garder_brouillon(film, k, plan, b, images=None):
     """1.4.196 (Philippe, 25/12 : « je ne peux pas revenir sur la fenêtre précédente ») : le brouillon reste avec son plan ; un refus de
     l'IA vidéo y ramène, sans rien recalculer ni repayer."""
-    film["plans"][k]["brouillon"] = {"cle": _empreinte(film, k), "en": plan["en"], "b": {c: b[c] for c in ("video", "scene", "positions", "depart",
+    film["plans"][k]["brouillon"] = {"cle": _empreinte(film, k), "images": [images[i]["chemin"] for i in plan.get("refs") or [] if i in (images or {})], "en": plan["en"], "b": {c: b[c] for c in ("video", "scene", "positions", "depart",
                                      "modele_guide", "decor_reel", "consigne", "oublies") if b.get(c) is not None}}
 
 
@@ -366,9 +371,12 @@ def brouillon_garde(params, film, k):
     from . import brouillon3d as B3
     if qui(params, film["plans"][k]) and not B3.personnes(b.get("scene") or {}):
         return None                                          # 1.4.216 : brouillon d'avant, coupé en route : personne dedans, il est refait
+    b0 = g.get("images")
     plan, images = preparer_guide(params, film, k)          # les fiches d'aujourd'hui : un personnage refait est pris en compte
     plan["en"] = g.get("en") or plan["en"]
     b.setdefault("positions", {})
+    if b0 != [images[i]["chemin"] for i in plan["refs"]]:      # 1.4.224 : la consigne cite les images par numéro ; elles ont changé
+        b.pop("consigne", None)
     return plan, images, b
 
 

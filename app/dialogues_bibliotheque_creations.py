@@ -586,7 +586,7 @@ class DialogueBibliothequeCreations(QDialog):
             h.addWidget(b)
         if e["genre"] == "tenue":
             bc = QPushButton(_("Composer…"))
-            bc.setToolTip(_("Pièce par pièce : haut, bas ou robe, veste, chaussures, chapeau, accessoire, bijoux, matière"))
+            bc.setToolTip(_("Pièce par pièce : haut, bas ou robe, veste, chaussures, chapeau, accessoire, bijoux, lunettes, matière"))
             bc.clicked.connect(self.composer_tenue)
             h.addWidget(bc)
             b = QPushButton(_("Faire son image (Gemini)…"))
@@ -816,6 +816,7 @@ class DialogueBibliothequeCreations(QDialog):
         les gros plans sont les images précises que les IA reçoivent en premier pour ne rien changer : le visage d'une
         personne, le détail d'un objet ou d'une tenue (collier, chaussures), le point particulier d'un lieu."""
         gp = self._gros_plans(e)
+        self._ligne_harmoniser(e)
         quoi = {"personnage": _("le visage, de près"), "musicien": _("le visage, de près"), "objet": _("l'objet ou son détail, de près"),
                 "tenue": _("un détail : bijou, chaussures, ceinture"), "lieu": _("un point particulier : un meuble, un arbre")}[e["genre"]]
         lb = QLabel(_("Gros plans ({n}) : {q}. Les IA les reçoivent en premier pour le garder identique.", n=len(gp), q=quoi))
@@ -830,6 +831,11 @@ class DialogueBibliothequeCreations(QDialog):
                 im.setToolTip(os.path.basename(p))
                 avec_image(im, p)
                 col.addWidget(im)
+                if role.startswith("gros_plan_video"):
+                    lv = QLabel(_("vidéo"))
+                    lv.setStyleSheet("color:#7fd18b")
+                    lv.setAlignment(Qt.AlignCenter)
+                    col.addWidget(lv)
                 bx = QToolButton()
                 bx.setText("✕")
                 bx.setToolTip(_("Retirer ce gros plan"))
@@ -877,6 +883,57 @@ class DialogueBibliothequeCreations(QDialog):
                 b.clicked.connect(self.gros_plans_angles)
                 g.addWidget(b, 2, 0)
         self.v_detail.addLayout(g)
+
+    def _ligne_harmoniser(self, e):
+        """1.4.224 (Philippe, 28/12 : « quelque chose d'efficace réunissant tout et suivant où on en est ») : les étapes, et la suivante."""
+        from . import harmoniser as H
+        if e["genre"] not in H.GENRES:
+            return
+        ou, f = H.etat(e), e.get("fichiers") or {}
+        if ou == "inutile":
+            return
+        oui = lambda x: "✓" if x else "○"      # noqa: E731
+        fiche = f.get("planche") or f.get("image_tenue")
+        lb = QLabel(_("{a} Photos  ›  {b} Fiche  ›  {c} Vues pour la vidéo", a=oui(H.sources(e)), b=oui(fiche), c=oui(ou == "faite")))
+        lb.setStyleSheet("font-weight:600")
+        lb.setWordWrap(True)
+        self.v_detail.addWidget(lb)
+        dit = QLabel({"faite": _("Ces trois vues partent à la place de vos autres gros plans, qui restent ici."),
+                      "ancienne": _("⚠ La fiche ou la tenue a changé depuis : refaites les vues."),
+                      "a_faire": _("Vos photos viennent de jours différents ? Harmonisez-les : même coiffure, même tenue, face, trois quarts, profil.")
+                      if H.sorte(e["genre"]) == "personne" else _("Harmonisez vos images : mêmes couleurs, mêmes matières, mêmes détails.")}[ou])
+        dit.setWordWrap(True)
+        dit.setStyleSheet("color:#e0a030" if ou == "ancienne" else "color:#9aa0b4")
+        self.v_detail.addWidget(dit)
+        h = QHBoxLayout()
+        b = QPushButton(_("Harmoniser pour la vidéo…") if ou != "faite" else _("Revoir les vues pour la vidéo…"))
+        b.setToolTip(_("Vous choisissez l'image principale et l'ordre ; Gemini dessine trois vues, environ {p} $", p="0,12"))
+        b.setStyleSheet("" if ou == "faite" else "font-weight:600")
+        b.clicked.connect(self.harmoniser)
+        h.addWidget(b)
+        if ou != "a_faire":
+            b = QPushButton(_("Reprendre mes gros plans"))
+            b.setToolTip(_("Les trois vues vont à la corbeille de la bibliothèque ; vos gros plans repartent"))
+            b.clicked.connect(self.sans_harmonie)
+            h.addWidget(b)
+        h.addStretch(1)
+        self.v_detail.addLayout(h)
+
+    def harmoniser(self):
+        from .dialogues_harmoniser import DialogueHarmoniser
+        self.enregistrer()                                 # l'accord, la tenue et la description à l'écran comptent
+        if self.courante is None:
+            return
+        d = DialogueHarmoniser(self, self.params, self.courante)
+        self._test_harmonie(d) if hasattr(self, "_test_harmonie") else d.exec()
+        if d.entree:
+            self.remplir(d.entree["id"])
+            self.etat.setText(_("✓ Trois vues gardées : les vidéos les recevront avec sa fiche."))
+
+    def sans_harmonie(self):
+        from . import harmoniser as H
+        e = H.retirer(self.params, self.courante)
+        self.remplir(e["id"])
 
     def _garder_gros_plan(self, image):
         e = self.courante

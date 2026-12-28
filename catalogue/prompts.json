@@ -86,6 +86,13 @@
     "en": "Rings"
    }
   },
+  "lunettes": {
+   "genre": "piece",
+   "nom": {
+    "fr": "Lunettes",
+    "en": "Glasses"
+   }
+  },
   "matiere": {
    "genre": "piece",
    "nom": {
@@ -1125,34 +1132,6 @@
    "en": "pilot uniform cap"
   },
   {
-   "id": "lunettes_soleil",
-   "rubrique": "accessoire",
-   "pour": "m",
-   "nom": {
-    "fr": "Lunettes de soleil",
-    "en": "Sunglasses"
-   },
-   "description": {
-    "fr": "lunettes de soleil aviateur",
-    "en": "aviator sunglasses"
-   },
-   "en": "aviator sunglasses"
-  },
-  {
-   "id": "lunettes_vue",
-   "rubrique": "accessoire",
-   "pour": "m",
-   "nom": {
-    "fr": "Lunettes de vue",
-    "en": "Glasses"
-   },
-   "description": {
-    "fr": "lunettes de vue à monture fine",
-    "en": "thin-framed glasses"
-   },
-   "en": "thin-framed glasses"
-  },
-  {
    "id": "cravate",
    "rubrique": "accessoire",
    "pour": "h",
@@ -1641,6 +1620,118 @@
     "en": "braided leather bracelet"
    },
    "en": "braided leather bracelet"
+  },
+  {
+   "id": "lunettes_soleil",
+   "rubrique": "lunettes",
+   "pour": "m",
+   "nom": {
+    "fr": "De soleil, aviateur",
+    "en": "Aviator sunglasses"
+   },
+   "description": {
+    "fr": "lunettes de soleil aviateur",
+    "en": "aviator sunglasses"
+   },
+   "en": "aviator sunglasses"
+  },
+  {
+   "id": "lunettes_soleil_noires",
+   "rubrique": "lunettes",
+   "pour": "m",
+   "nom": {
+    "fr": "De soleil, noires",
+    "en": "Black sunglasses"
+   },
+   "description": {
+    "fr": "lunettes de soleil noires à monture épaisse",
+    "en": "black sunglasses with a thick frame"
+   },
+   "en": "black sunglasses with a thick frame"
+  },
+  {
+   "id": "lunettes_soleil_chat",
+   "rubrique": "lunettes",
+   "pour": "f",
+   "nom": {
+    "fr": "De soleil, œil-de-chat",
+    "en": "Cat-eye sunglasses"
+   },
+   "description": {
+    "fr": "lunettes de soleil œil-de-chat",
+    "en": "cat-eye sunglasses"
+   },
+   "en": "cat-eye sunglasses"
+  },
+  {
+   "id": "lunettes_soleil_ecaille",
+   "rubrique": "lunettes",
+   "pour": "m",
+   "nom": {
+    "fr": "De soleil, écaille",
+    "en": "Tortoiseshell sunglasses"
+   },
+   "description": {
+    "fr": "lunettes de soleil en écaille",
+    "en": "tortoiseshell sunglasses"
+   },
+   "en": "tortoiseshell sunglasses"
+  },
+  {
+   "id": "lunettes_vue",
+   "rubrique": "lunettes",
+   "pour": "m",
+   "nom": {
+    "fr": "De vue, monture fine",
+    "en": "Thin glasses"
+   },
+   "description": {
+    "fr": "lunettes de vue à monture fine",
+    "en": "thin-framed glasses"
+   },
+   "en": "thin-framed glasses"
+  },
+  {
+   "id": "lunettes_vue_epaisses",
+   "rubrique": "lunettes",
+   "pour": "m",
+   "nom": {
+    "fr": "De vue, monture épaisse",
+    "en": "Thick glasses"
+   },
+   "description": {
+    "fr": "lunettes de vue à monture épaisse noire",
+    "en": "thick black-framed glasses"
+   },
+   "en": "thick black-framed glasses"
+  },
+  {
+   "id": "lunettes_vue_rondes",
+   "rubrique": "lunettes",
+   "pour": "m",
+   "nom": {
+    "fr": "De vue, rondes",
+    "en": "Round glasses"
+   },
+   "description": {
+    "fr": "lunettes de vue rondes en métal",
+    "en": "round metal glasses"
+   },
+   "en": "round metal glasses"
+  },
+  {
+   "id": "lunettes_sans_monture",
+   "rubrique": "lunettes",
+   "pour": "m",
+   "nom": {
+    "fr": "De vue, sans monture",
+    "en": "Rimless glasses"
+   },
+   "description": {
+    "fr": "lunettes de vue sans monture",
+    "en": "rimless glasses"
+   },
+   "en": "rimless glasses"
   },
   {
    "id": "bague_alliance",

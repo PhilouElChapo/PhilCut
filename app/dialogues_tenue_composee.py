@@ -263,7 +263,7 @@ class DialogueComposer(_Fenetre):
                 for i, n in TC.possibles(k, fam):
                     c.addItem(n, i)
             c.setCurrentIndex(max(0, c.findData(p[k] if p else "")))
-            c.setEnabled(bool(p) and c.count() > 1 and not (k == "motif" and fam == "bijou"))
+            c.setEnabled(bool(p) and c.count() > 1 and not (k == "motif" and fam in TC.SANS_MOTIF))
         self.combos["couleur2"].setEnabled(bool(p) and p["motif"] != "uni")
         self.details.clear()
         for i, n in TC.possibles("details", fam) if fam else []:

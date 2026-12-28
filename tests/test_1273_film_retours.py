@@ -169,7 +169,7 @@ class Film(unittest.TestCase):
             plan, images = F.preparer_guide(params, film, k)
             b = {"video": video(os.path.join(self.d, "b.mp4"), 2), "scene": {"duree": 8, "objets": [{"id": "directrice", "forme": "oeuf"}],
                                                                                 "camera": {"cles": []}}, "positions": {}}
-            F.garder_brouillon(film, k, plan, b)
+            F.garder_brouillon(film, k, plan, b, images)
             return plan, images, dict(b, modele_guide=F.GUIDE)
 
         def lancer(travail, titre, fin):

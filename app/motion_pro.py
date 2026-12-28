@@ -291,6 +291,7 @@ def bibliotheque_citee(params, description):
         entrees = BC.lister(params, GENRES_BIBLIO)
     except OSError:
         return []
+    from . import harmoniser as H
     exacts = {_net_nom(n) for e in entrees for n in noms_de(e)}
     cles = []
     for rang, e in enumerate(entrees):
@@ -318,7 +319,8 @@ def bibliotheque_citee(params, description):
         vus.add(i)
         d, fichiers = e.get("donnees") or {}, e.get("fichiers") or {}
         out.append({"id": i, "nom": e["nom"], "genre": e["genre"], "description": (e.get("description") or "")[:300], "fiche": fiche,
-                    "gros_plans": [p for r, p in sorted(fichiers.items()) if r.startswith("gros_plan") and os.path.isfile(p)][:2],
+                    "gros_plans": [p for p in H.gros_plans(fichiers) if os.path.isfile(p)][:3 if H.harmonisees(fichiers) else 2],
+                    "video": H.etat(e) if e["genre"] in H.GENRES else "inutile",
                     "tenue": d.get("tenue") or None, "faite": bool(fichiers.get("planche")), "entree": e.get("id"),
                     "alias": list(d.get("alias") or []), "mots": cites[rang]})
     return out[:10]

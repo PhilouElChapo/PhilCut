@@ -1335,7 +1335,8 @@ def change_dans_bibliotheque(params, p):
         out.append(_("description"))
     if f.get("planche") and os.path.exists(f["planche"]) and f["planche"] != p.get("planche"):
         out.append(_("fiche"))
-    gp = sorted(v for k, v in f.items() if k.startswith("gros_plan") and os.path.exists(v))
+    from . import harmoniser
+    gp = sorted(v for v in harmoniser.gros_plans(f) if os.path.exists(v))
     if gp and gp != sorted(x for x in (p.get("gros_plans") or []) if x):
         out.append(_("gros plans"))
     return out

@@ -344,7 +344,7 @@ class DialogueNouvelleTenue(QDialog):
         v.addLayout(h, 1)
         hb = QHBoxLayout()
         b = QPushButton(_("Composer…"))
-        b.setToolTip(_("Pièce par pièce : haut, bas ou robe, veste, chaussures, chapeau, accessoire, bijoux, matière"))
+        b.setToolTip(_("Pièce par pièce : haut, bas ou robe, veste, chaussures, chapeau, accessoire, bijoux, lunettes, matière"))
         b.clicked.connect(lambda: self.composer())
         hb.addWidget(b)
         b = QPushButton(_("Une image à moi…"))

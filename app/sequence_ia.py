@@ -1052,9 +1052,11 @@ def planche_personnage(seq, p, params):
     t_img = tenue.get("image") if tenue.get("image") and os.path.exists(tenue.get("image")) else ""
     if t_en:
         d = "; ".join(x for x in (d, "OUTFIT to wear (replaces the clothes of the photos): " + t_en +
-                                  (", exactly as in the last reference image" if t_img else "")) if x)
+                                  (", exactly as in the last reference images (outfit, jewellery, shoes)" if t_img else "")) if x)
     if t_img:
-        refs = refs[:3] + [t_img]
+        from .harmoniser import _details_tenue
+        plus = _details_tenue(params, tenue)[1:]            # 1.4.224 : bijoux, chaussures et lunettes de près, si la tenue a été harmonisée
+        refs = refs[:3] + [t_img] + plus
     if mode == "inspire" and refs and p.get("genre") != "objet":
         d = ("A person who LOOKS LIKE the person in the reference photos (same face and features, recognisable), adapted as "
              "described: " + d) if d else "A person who looks like the person in the reference photos"
@@ -1272,8 +1274,12 @@ def gros_plans(p):
         d = os.path.dirname(ref or "")
         if d and os.path.isfile(os.path.join(d, "fiche.json")):
             try:
-                out += [os.path.join(d, n) for n in sorted(os.listdir(d))
-                        if n.startswith("gros_plan") and n.lower().endswith(IMAGES_EXT)]
+                ici = [n for n in sorted(os.listdir(d)) if n.startswith("gros_plan") and n.lower().endswith(IMAGES_EXT)]
+                from .harmoniser import ROLE
+                video = [n for n in ici if n.startswith(ROLE)]      # 1.4.224 : harmonisées, elles partent à la place des autres
+                if video:
+                    out = [x for x in out if os.path.dirname(x) != d]
+                out += [os.path.join(d, n) for n in video or ici]
             except OSError:
                 pass
             break

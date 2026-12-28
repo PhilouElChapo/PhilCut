@@ -18,6 +18,7 @@ RUBRIQUES = {
     # 1.4.223 (Philippe, 28/12 : « on a oublié bijou, type collier, bagues, pendentif, bracelets, boucles d'oreille ») : un choix par bijou
     "collier": ("piece", "Colliers", "Necklaces"), "pendentif": ("piece", "Pendentifs", "Pendants"),
     "boucles": ("piece", "Boucles d'oreilles", "Earrings"), "bracelet": ("piece", "Bracelets", "Bracelets"), "bague": ("piece", "Bagues", "Rings"),
+    "lunettes": ("piece", "Lunettes", "Glasses"),
     "matiere": ("piece", "Matières et finitions", "Materials and finish"),
     "tenue": ("tenue", "Tenues complètes", "Complete outfits"), "lieu": ("lieu", "Lieux", "Places"),
     "vehicule": ("objet", "Véhicules", "Vehicles"), "air": ("objet", "Avions et autres transports", "Aircraft and other transport"),
@@ -130,8 +131,6 @@ for i, p, fr, en, dfr, den in (
     a("chapeau", p, i, fr, en, dfr, den)
 # ---------------------------------------------------------------- accessoires
 for i, p, fr, en, dfr, den in (
-    ("lunettes_soleil", "m", "Lunettes de soleil", "Sunglasses", "lunettes de soleil aviateur", "aviator sunglasses"),
-    ("lunettes_vue", "m", "Lunettes de vue", "Glasses", "lunettes de vue à monture fine", "thin-framed glasses"),
     ("cravate", "h", "Cravate", "Tie", "cravate en soie unie", "plain silk tie"),
     ("noeud_pap", "h", "Nœud papillon", "Bow tie", "nœud papillon noir", "black bow tie"),
     ("echarpe", "m", "Écharpe", "Scarf", "écharpe en laine", "wool scarf"),
@@ -171,6 +170,14 @@ for r, i, p, fr, en, dfr, den in (
     ("bracelet", "bracelet_diamants", "f", "Rivière de diamants", "Tennis bracelet", "bracelet fin en diamants", "thin diamond tennis bracelet"),
     ("bracelet", "bracelet_perles", "m", "Perles de bois", "Wooden beads", "bracelet de perles en bois", "wooden bead bracelet"),
     ("bracelet", "bracelet_cuir", "m", "Bracelet en cuir", "Leather bracelet", "bracelet en cuir tressé", "braided leather bracelet"),
+    ("lunettes", "lunettes_soleil", "m", "De soleil, aviateur", "Aviator sunglasses", "lunettes de soleil aviateur", "aviator sunglasses"),
+    ("lunettes", "lunettes_soleil_noires", "m", "De soleil, noires", "Black sunglasses", "lunettes de soleil noires à monture épaisse", "black sunglasses with a thick frame"),
+    ("lunettes", "lunettes_soleil_chat", "f", "De soleil, œil-de-chat", "Cat-eye sunglasses", "lunettes de soleil œil-de-chat", "cat-eye sunglasses"),
+    ("lunettes", "lunettes_soleil_ecaille", "m", "De soleil, écaille", "Tortoiseshell sunglasses", "lunettes de soleil en écaille", "tortoiseshell sunglasses"),
+    ("lunettes", "lunettes_vue", "m", "De vue, monture fine", "Thin glasses", "lunettes de vue à monture fine", "thin-framed glasses"),
+    ("lunettes", "lunettes_vue_epaisses", "m", "De vue, monture épaisse", "Thick glasses", "lunettes de vue à monture épaisse noire", "thick black-framed glasses"),
+    ("lunettes", "lunettes_vue_rondes", "m", "De vue, rondes", "Round glasses", "lunettes de vue rondes en métal", "round metal glasses"),
+    ("lunettes", "lunettes_sans_monture", "m", "De vue, sans monture", "Rimless glasses", "lunettes de vue sans monture", "rimless glasses"),
     ("bague", "bague_alliance", "m", "Alliance", "Wedding ring", "alliance en or", "plain gold wedding ring"),
     ("bague", "bague_solitaire", "f", "Solitaire", "Solitaire ring", "bague solitaire en diamant", "diamond solitaire ring"),
     ("bague", "bague_chevaliere", "m", "Chevalière", "Signet ring", "chevalière en or", "gold signet ring"),

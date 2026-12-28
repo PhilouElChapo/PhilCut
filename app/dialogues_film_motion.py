@@ -276,6 +276,14 @@ class DialogueFilmMotion(QDialog):
             vc.addWidget(lb)
             self.v_envois.addWidget(c)
         gens = F.qui(self.params, p)
+        for b in gens:                                    # 1.4.224 (Philippe, 28/12) : on harmonise ici, là où il le faut, sans changer de fenêtre
+            if b.get("video") in ("a_faire", "ancienne") and len(b.get("gros_plans") or []) != 0 and not b.get("invente") and not p.get("sans"):
+                bt = QPushButton(_("Harmoniser « {n} »…", n=b["nom"]) if b["video"] == "a_faire" else _("« {n} » a changé : harmoniser…", n=b["nom"]))
+                bt.setToolTip(_("Ses gros plans viennent de photos différentes : trois vues qui vont ensemble gardent mieux son visage"))
+                bt.setAutoDefault(False)
+                bt.setEnabled(self.tache is None)
+                bt.clicked.connect(lambda _c=False, x=b: self.harmoniser(x))
+                self.v_envois.addWidget(bt)
         images = [m for m in self.film.get("mes_images") or []]
         _cites, sans = self.surligneur.regler([list(b.get("mots") or [b["nom"]]) for b in gens]
                                               + [[SB.plat(m["id"]).replace("_", " ")] + list(m.get("alias") or []) for m in images])
@@ -288,6 +296,18 @@ class DialogueFilmMotion(QDialog):
                                  "sa fiche ».", n=b["nom"]))
         self.l_alerte.setText("\n".join("⚠ " + a for a in alertes))
         self.l_alerte.setVisible(bool(alertes))
+
+    def harmoniser(self, b):
+        from . import bibliotheque_creations as B
+        from .dialogues_harmoniser import DialogueHarmoniser
+        e = B.lire(self.params, b["genre"], b["entree"])
+        if e is None or self.tache is not None:
+            return
+        d = DialogueHarmoniser(self, self.params, e)
+        self._test_harmonie(d) if hasattr(self, "_test_harmonie") else d.exec()
+        if d.entree:
+            self._remplir(self.rang())
+            self.etat.setText(_("✓ « {n} » : les trois vues partiront avec sa fiche.", n=b["nom"]))
 
     def images_refusees(self):
         """1.4.221 (Philippe, 27/12 : « erreur de génération, on clique sur ce bouton, ça met les photos envoyées ») : rien ne part d'ici."""
@@ -542,7 +562,7 @@ class DialogueFilmMotion(QDialog):
                 self.etat.setText(_("Brouillon laissé de côté : rien n'a été filmé."))
                 return
             plan["en"] = d.description()
-            F.garder_brouillon(self.film, k, plan, d.brouillon)       # corrigé dans sa fenêtre : c'est celui-là qui revient en cas de refus
+            F.garder_brouillon(self.film, k, plan, d.brouillon, images)       # corrigé dans sa fenêtre : c'est celui-là qui revient en cas de refus
             self._suivi_en_cours.maintenant()
             self._plan_filme = k
             self._lancer(lambda t: F.filmer_guide(self.params, self.film, k, plan, images, d.brouillon, t.avancer, t.arret_demande),

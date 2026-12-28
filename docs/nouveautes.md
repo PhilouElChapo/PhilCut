@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.223 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.224 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.224 (harmoniser pour la video)
+- Fiche d'une personne, d'un objet ou d'une tenue : « Harmoniser pour la video ». La premiere image est la principale (cheveux, allure, couleurs), les autres sont secondaires ; vous choisissez l'ordre et vous pouvez peaufiner par une phrase. Gemini dessine trois vues qui vont ensemble : face, trois quarts, profil (pour une tenue : face, trois quarts, details). Environ 0,12 $.
+- Ces trois vues partent aux videos a la place des autres gros plans, qui restent dans la bibliotheque. La fiche dit ou vous en etes et previent quand la tenue a change.
+- Motion long : le bouton est aussi la, sous les images envoyees. Les fiches de tout le monde partent d'abord, puis les gros plans a tour de role.
+- Tenues : les lunettes, de soleil et de vue.
 
 ### 1.4.223 (bijoux, et tenue pour cette fois)
 - Composer une tenue : colliers, pendentifs, boucles d'oreilles, bracelets et bagues, chacun avec son choix. Dans « Changer la tenue », une famille Bijoux avec le metal, la pierre et la forme.
