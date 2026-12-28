@@ -148,7 +148,7 @@ class Composer(Base):
         """22h42, sa capture : « ça c'est super, mais non modifiable ni améliorable par IA »."""
         from app import assistant_idee as I
         d = DialogueComposer(self.parent, None, True)
-        self.assertEqual((d.onglets.currentIndex(), len(d.rangs)), (0, 15))
+        self.assertEqual((d.onglets.currentIndex(), len(d.rangs)), (0, 16))
 
         def prendre(k, modele):
             c = d.rangs[k]
@@ -203,6 +203,24 @@ class Composer(Base):
         d2.reprendre_choix()
         self.assertFalse(d2.champ.texte().startswith("Une silhouette"))
         self.assertTrue(d2.b_listes.isHidden())
+
+    def test_gants_et_lunettes_sur_la_tete(self):
+        """29/12 : « on a oublié les gants ; que Gemini puisse générer le gant et les lunettes sur la tête »."""
+        d = DialogueComposer(self.parent, None, True)
+        c = d.rangs["gants"]
+        self.assertGreater(c.count(), 2)
+        c.activated.emit(1)
+        self.assertEqual(d.compo["pieces"][0]["piece"], "gants")
+        self.assertTrue(V.photo(d.compo["pieces"][0]))
+        lunettes = une(piece="lunettes_soleil", details=["sur_la_tete"])
+        compo = {"pour": "f", "pieces": [une(piece="gants", matiere="cuir", couleur="noir", details=["gants_longs"]), lunettes]}
+        vu = []
+        with mock.patch.object(ia, "generer_image", lambda p, c, **k: (vu.append(c), open(png(), "rb").read())[1]):
+            TC.dessiner({}, compo)
+            TC.dessiner({}, {"pour": "f", "pieces": compo["pieces"][:1]})
+        for t in ("leather pair of gloves", "up to the elbow", "worn on top of the head", "pair of gloves and pair of glasses"):
+            self.assertIn(t, vu[0])
+        self.assertIn(TC.BIJOUX_VISIBLES, vu[1])
 
     def test_ma_piece_depuis_la_vue(self):
         d = DialogueComposer(self.parent, None, True)

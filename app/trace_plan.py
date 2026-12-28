@@ -30,7 +30,10 @@ GESTES = (("", _("Aucun")), ("salut", _("Salue de la main")), ("salut_militaire"
           ("prend", _("Prend quelque chose")), ("montre", _("Montre du doigt")), ("presente", _("Présente")), ("parle", _("Parle")),
           ("telephone", _("Téléphone")), ("regarde_gauche", _("Regarde à gauche")), ("regarde_droite", _("Regarde à droite")),
           ("bras_croises", _("Croise les bras")), ("mains_hanches", _("Mains sur les hanches")), ("assis", _("S'assoit")),
-          ("incline", _("S'incline")), ("applaudit", _("Applaudit")), ("bras_leves", _("Lève les bras")))
+          ("assis_jambe", _("S'assoit, une jambe étirée")),
+          ("incline", _("S'incline")), ("applaudit", _("Applaudit")), ("leve_bras", _("Lève un bras")), ("bras_leves", _("Lève les bras")),
+          ("etire_jambe", _("Etire une jambe")), ("enfile_gant", _("Enfile un gant")))
+ASSIS = ("assis", "assis_jambe")
 EXPRESSIONS = (("", _("Aucune"), ""), ("sourit", _("Sourit"), "smiles naturally"), ("rit", _("Rit"), "laughs"),
                ("serieux", _("Sérieux"), "serious, focused face"), ("etonne", _("Etonné"), "looks surprised"),
                ("inquiet", _("Inquiet"), "looks worried"), ("emu", _("Emu"), "looks moved, touched"))
@@ -223,7 +226,7 @@ def horaires(sujet, duree):
     longueurs = [_long(m) for m in courbe(pts)]
     allure = MARCHE if sujet["genre"] != "objet" else 2.0
     if not any(p.get("t") is not None for p in pts[1:]):
-        fini = 1.6 if pts[-1].get("geste") == "assis" else 0.3                 # s'asseoir se voit : le temps de le faire
+        fini = 1.6 if pts[-1].get("geste") in ASSIS else 0.3                 # s'asseoir se voit : le temps de le faire
         reste = duree - sum(float(p.get("pause") or 0) for p in pts) - (fini if len(pts) > 1 else 0)
         allure = max(allure, sum(longueurs) / max(0.3, reste))
     out, t = [], 0.0
@@ -352,7 +355,7 @@ def scene(trace, taille):
             forme = s.get("forme") or ("mannequin" if pantins < 4 else "oeuf")
             pantins += forme == "mannequin"
             o.update(forme=forme, taille=s["taille"], gestes=gestes(s, d), fiche=s["id"])
-            siege = next((p for p in s["points"] if p.get("geste") == "assis"), None)
+            siege = next((p for p in s["points"] if p.get("geste") in ASSIS), None)
             if siege:                                      # 1.4.229 (Philippe, 29/12 : « qu'il sache s'asseoir sur un meuble »)
                 objets.append({"id": f"siege_{s['id']}"[:30], "couleur": "#8a8f98", "forme": "cube", "dims": SIEGE,
                                "cles": [{"t": 0.0, "pos": [siege["x"], siege["y"], round(siege.get("z", 0.0) + SIEGE[2] / 2, 3)], "rot": [0, 0, 0]}]})
@@ -427,6 +430,7 @@ def en_mots(trace, taille):
     exp = {k: en for k, _l, en in EXPRESSIONS}
     MG = dict(MG, assis="sits down on the seat of the set that stands there (the small grey cube of the draft is that real chair, armchair or sofa) and "
                         "stays seated, back upright, feet on the floor")
+    MG["assis_jambe"] = MG["assis"].replace("feet on the floor", "one leg stretched straight out in front")
     for s in trace["sujets"]:
         h, P = horaires(s, d), s["points"]
         t = [f"{s['nom']} starts {_ou_en(cam, P[0]['x'], P[0]['y'])}"]

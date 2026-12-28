@@ -38,7 +38,7 @@ PIECES = {
     "escarpins": (_("Escarpins"), "pumps", "chaussures", "f"), "ballerines": (_("Ballerines"), "ballet flats", "chaussures", "f"),
     "chapeau": (_("Chapeau"), "felt hat", "accessoire", "m"), "casquette": (_("Casquette"), "cap", "accessoire", "m"),
     "bonnet": (_("Bonnet"), "knitted beanie", "accessoire", "m"), "echarpe": (_("Echarpe"), "scarf", "accessoire", "m"),
-    "cravate": (_("Cravate"), "necktie", "accessoire", "m"), "ceinture": (_("Ceinture"), "belt", "accessoire", "m"),
+    "cravate": (_("Cravate"), "necktie", "accessoire", "m"), "gants": (_("Gants"), "pair of gloves", "accessoire", "m"), "ceinture": (_("Ceinture"), "belt", "accessoire", "m"),
     "collants": (_("Collants"), "tights covering the legs and feet", "collants", "f"), "bas_autofixants": (_("Bas"), "thigh-high stockings", "collants", "f"),
     "mi_bas": (_("Mi-bas"), "knee-high socks", "collants", "m"), "chaussettes": (_("Chaussettes"), "ankle socks", "collants", "m"),
     "lunettes_soleil": (_("Lunettes de soleil"), "sunglasses", "lunettes", "m"), "lunettes_vue": (_("Lunettes de vue"), "eyeglasses", "lunettes", "m"),
@@ -126,6 +126,7 @@ DETAILS = {
     "bout_rond": (_("Bout rond"), "round toe", "chaussures"), "semelle_epaisse": (_("Semelle épaisse"), "thick sole", "chaussures"),
     "semelle_blanche": (_("Semelle blanche"), "white sole", "chaussures"),
     "couture_arriere": (_("Couture à l'arrière"), "straight seam up the back of the leg", "collants"),
+    "gants_longs": (_("Gants longs"), "long gloves up to the elbow", "accessoire"), "gants_mitaines": (_("Mitaines (doigts nus)"), "fingerless gloves", "accessoire"),
     "forme_aviateur": (_("Forme aviateur"), "aviator shape", "lunettes"), "forme_carree": (_("Forme carrée"), "square shape", "lunettes"),
     "forme_oeil_de_chat": (_("Forme œil-de-chat"), "cat-eye shape", "lunettes"), "forme_ovale": (_("Forme ovale"), "oval shape", "lunettes"),
     "lunettes_rondes": (_("Forme ronde"), "round shape", "lunettes"), "verres_miroir": (_("Verres miroir"), "mirrored lenses", "lunettes"),
@@ -211,7 +212,7 @@ def finition(ident):
 
 
 # les rubriques de la vue d'ensemble (Philippe, 28/12 22h42 : « ça c'est super ») : celle où se range une pièce
-_RANGS = {"jupe": "bas", "bijou": "accessoire", "chapeau": "chapeau", "casquette": "chapeau", "bonnet": "chapeau", "collier": "collier", "ras_de_cou": "collier",
+_RANGS = {"gants": "gants", "jupe": "bas", "bijou": "accessoire", "chapeau": "chapeau", "casquette": "chapeau", "bonnet": "chapeau", "collier": "collier", "ras_de_cou": "collier",
           "sautoir": "collier", "pendentif": "pendentif", "boucles_pendantes": "boucles", "boucles_puces": "boucles", "creoles": "boucles",
           "bracelet": "bracelet", "jonc": "bracelet", "bague": "bague"}
 
@@ -314,9 +315,9 @@ CONSIGNE_DESSIN = ("Fashion product photograph, plain light grey background, fro
 # 1.4.227 (Philippe, 28/12 22h45 : « les bracelets et bagues n'y sont pas, car on n'a pas les mains ») : un mannequin invisible n'a ni doigts, ni
 # poignets, ni oreilles : ces pièces sont posées à côté, en grand.
 BIJOUX_VISIBLES = (". Layout: the clothes on the invisible mannequin fill the left two thirds of the picture; the right third is a neat column of large "
-                   "close-up product shots, one for each small item: every necklace, pendant, pair of earrings, bracelet, ring, watch and pair of glasses "
+                   "close-up product shots, one for each small item: every necklace, pendant, pair of earrings, bracelet, ring, watch, pair of gloves and pair of glasses "
                    "named above, each shown complete, enlarged, sharp, resting on the same light grey background. Every item named above appears once")
-SI_BIJOUX = ". When jewellery, a watch or glasses are named above" + BIJOUX_VISIBLES[1:].replace(" Layout:", ", use this layout:", 1)
+SI_BIJOUX = ". When jewellery, a watch, gloves or glasses are named above" + BIJOUX_VISIBLES[1:].replace(" Layout:", ", use this layout:", 1)
 
 
 def traduire(compo):
@@ -341,7 +342,7 @@ def dessiner(params, compo):
     en = anglais(compo)
     if not en:
         raise ValueError(_("Ajoutez au moins une pièce."))
-    bijoux = any(famille(p) in SANS_MOTIF for p in nettoyer(compo)["pieces"])
+    bijoux = any(famille(p) in SANS_MOTIF or p["piece"] == "gants" for p in nettoyer(compo)["pieces"])
     texte = CONSIGNE_DESSIN + en + (SI_BIJOUX if nettoyer(compo).get("texte") else BIJOUX_VISIBLES if bijoux else "")
     photos = [p for p in nettoyer(compo)["pieces"] if p.get("image") and os.path.isfile(p["image"])][:7]
     if photos:
@@ -456,10 +457,10 @@ MODELES = {
     "talons_bas": _m("escarpins", coupe="talon_bas"), "escarpins_moyens": _m("escarpins", coupe="talon_moyen"), "bottes_hautes": _m("bottes", matiere="cuir"),
     "mocassins": _m("mocassins", matiere="cuir"), "richelieus": _m("richelieus", matiere="cuir", couleur="noir"), "sandales": _m("sandales", matiere="cuir"),
     "baskets_blanches": _m("baskets", matiere="cuir", couleur="blanc"), "casquette": _m("casquette"), "bonnet": _m("bonnet", matiere="laine"),
-    "borsalino": _m("chapeau"), "ceinture": _m("ceinture", matiere="cuir"), "echarpe": _m("echarpe", matiere="laine"), "cravate": _m("cravate", matiere="soie"),
+    "borsalino": _m("chapeau"), "gants_cuir": _m("gants", matiere="cuir"), "ceinture": _m("ceinture", matiere="cuir"), "echarpe": _m("echarpe", matiere="laine"), "cravate": _m("cravate", matiere="soie"),
 }
 # la photo d'une pièce de base, quand aucun modèle n'a été choisi
-PHOTOS = {"pantalon": "pantalon_costume", "jean": "jean_droit", "bermuda": "short", "jupe": "jupe_crayon", "robe": "petite_robe_noire", "chemise": "chemise_blanche",
+PHOTOS = {"gants": "gants_cuir", "pantalon": "pantalon_costume", "jean": "jean_droit", "bermuda": "short", "jupe": "jupe_crayon", "robe": "petite_robe_noire", "chemise": "chemise_blanche",
           "chemisier": "chemisier_soie", "pull": "pull_cachemire", "sweat": "sweat_capuche", "gilet": "gilet_costume", "veste": "veste_jean", "blouson": "blouson_aviateur",
           "manteau": "manteau_laine", "baskets": "baskets_blanches", "bottes": "bottes_hautes", "escarpins": "escarpins_moyens", "chapeau": "borsalino",
           **{k: k for k in ("jogging", "combinaison", "tshirt", "polo", "blazer", "trench", "doudoune", "parka", "mocassins", "derbies", "richelieus", "bottines",

@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.229 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.230 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.230 (gants, et quatre gestes du pantin)
+- Composer une tenue : une ligne « Gants » (matiere, couleur, longs, mitaines) ; Gemini les dessine a cote de la tenue, comme les bijoux.
+- Trace : le pantin leve un bras, etire une jambe, s'assoit une jambe etiree, enfile un gant.
 
 ### 1.4.229 (s'asseoir, et la tenue ecrite)
 - Trace : le pantin s'assoit sur un siege gris pose a l'arrivee. Quand la phrase du plan dit « s'assoit », le geste est propose tout seul.

@@ -301,6 +301,7 @@ class DialogueComposer(_Fenetre):
         rubriques = [(k, n) for k, n, _g in CP.rubriques("piece")]
         ou = next((i for i, (k, _n) in enumerate(rubriques) if k == "chaussures"), 0)
         rubriques.insert(ou, ("collants", dict(TC.FAMILLES)["collants"]))
+        rubriques.insert(next((i for i, (k, _n) in enumerate(rubriques) if k == "collier"), 0), ("gants", _("Gants")))
         for k, nom in rubriques:
             c = QComboBox()
             c.setAccessibleName(nom)
@@ -380,7 +381,7 @@ class DialogueComposer(_Fenetre):
             return
         ici = self._du_rang(k)
         if x == "neuve":
-            fam = {"chapeau": "accessoire", "collier": "bijou", "pendentif": "bijou", "boucles": "bijou", "bracelet": "bijou", "bague": "bijou"}.get(k, k)
+            fam = {"gants": "accessoire", "chapeau": "accessoire", "collier": "bijou", "pendentif": "bijou", "boucles": "bijou", "bracelet": "bijou", "bague": "bijou"}.get(k, k)
             d = MaPiece(self, self.params, fam)
             ok = self._test_piece(d) if hasattr(self, "_test_piece") else d.exec() == QDialog.Accepted
             x = d.piece if ok else None

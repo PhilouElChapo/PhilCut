@@ -16,6 +16,10 @@ GESTES = {
     "salut": "waving hello with the right hand",
     "salut_militaire": "a crisp salute, right hand to the forehead (pilots, crew)",
     "bras_leves": "both arms raised, victory",
+    "leve_bras": "raising one arm straight up, the other stays down",
+    "etire_jambe": "stretching one leg straight out in front, the other foot on the floor",
+    "assis_jambe": "sitting, one leg stretched straight out in front",
+    "enfile_gant": "both hands in front of the chest, one hand pulling a glove onto the other",
     "bras_croises": "arms crossed",
     "mains_hanches": "hands on hips",
     "applaudit": "clapping",
@@ -56,6 +60,16 @@ def _pose(geste, phase=0):
     elif geste == "bras_leves":
         p["ep_g"], p["ep_d"] = [0, -160, 0], [0, 160, 0]
         p["cou_g"], p["cou_d"] = [0, -10, 0], [0, 10, 0]
+    elif geste == "leve_bras":                             # 1.4.230 (Philippe, 29/12 : « lever bras, étirer jambe, mettre un gant »)
+        p["ep_d"], p["cou_d"] = [0, 165, 0], [0, 5, 0]
+        p["tete"] = [-8, 0, 0]
+    elif geste == "etire_jambe":
+        p["han_d"], p["gen_d"] = [-60, 0, 0], [0, 0, 0]
+        p["ep_g"], p["ep_d"] = [-10, -35, 0], [-10, 35, 0]
+    elif geste == "enfile_gant":
+        p["ep_g"], p["ep_d"] = [-40, 8, 0], [-35, 0, 0]
+        p["cou_g"], p["cou_d"] = [-85, 0, -35], [-75, 0, 45]
+        p["tete"] = [22, 0, 0]
     elif geste == "bras_croises":
         p["ep_g"], p["ep_d"] = [-35, 15, 0], [-35, -15, 0]
         p["cou_g"], p["cou_d"] = [-95, 0, -55], [-95, 0, 55]
@@ -104,16 +118,16 @@ def _pose(geste, phase=0):
         p["tete"] = [0, 6, 0]
     elif geste in ("regarde_gauche", "regarde_droite"):
         p["tete"] = [0, 0, 55 if geste == "regarde_gauche" else -55]
-    elif geste == "assis":
+    elif geste in ("assis", "assis_jambe"):
         p["han_g"], p["han_d"] = [-90, 0, 0], [-90, 0, 0]
-        p["gen_g"], p["gen_d"] = [90, 0, 0], [90, 0, 0]
+        p["gen_g"], p["gen_d"] = [90, 0, 0], [90 if geste == "assis" else 8, 0, 0]
         p["ep_g"], p["ep_d"] = [-30, -5, 0], [-30, 5, 0]
         p["cou_g"], p["cou_d"] = [-40, 0, 0], [-40, 0, 0]
     return p
 
 
 def _bassin_z(geste, s):
-    return 0.95 * s - (0.45 * s if geste == "assis" else 0.0)
+    return 0.95 * s - (0.45 * s if geste in ("assis", "assis_jambe") else 0.0)
 
 
 def gestes_valides(gestes, duree):
