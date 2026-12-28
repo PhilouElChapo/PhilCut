@@ -235,7 +235,8 @@ def essai(texte="", image="", piece=True):
 
 def moteur_pour(params, tenue, voulu):
     """Le moteur qui sait faire cette tenue : une image demande Muse, une phrase va aussi avec Grok."""
-    if tenue["source"] != "essai" or tenue.get("composition") or photo_valide(tenue):
+    from . import tenue_composee as TC
+    if tenue["source"] != "essai" or (tenue.get("composition") and TC.valide(tenue)) or photo_valide(tenue):
         return voulu
     possibles = ["muse"] if tenue.get("sans_texte") else ["muse", "grok"] if tenue.get("image") else ["grok", "muse"]
     if voulu in possibles:

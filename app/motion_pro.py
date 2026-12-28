@@ -321,7 +321,7 @@ def bibliotheque_citee(params, description):
         out.append({"id": i, "nom": e["nom"], "genre": e["genre"], "description": (e.get("description") or "")[:300], "fiche": fiche,
                     "gros_plans": [p for p in H.gros_plans(fichiers) if os.path.isfile(p)][:3 if H.harmonisees(fichiers) else 2],
                     "video": H.etat(e) if e["genre"] in H.GENRES else "inutile",
-                    "tenue": d.get("tenue") or None, "faite": bool(fichiers.get("planche")), "entree": e.get("id"),
+                    "tenue": d.get("tenue") or None, "tenue_image": _tenue_a_envoyer(d), "faite": bool(fichiers.get("planche")), "entree": e.get("id"),
                     "alias": list(d.get("alias") or []), "mots": cites[rang]})
     return out[:10]
 
@@ -847,6 +847,14 @@ def decor_du_plan(plan, images):
     if plan.get("jonction") or plan.get("sans_decor"):
         return None
     return next((i for i, v in (images or {}).items() if v.get("decor") and os.path.isfile(v.get("chemin") or "")), None)
+
+
+def _tenue_a_envoyer(d):
+    """1.4.227 (Philippe, 28/12 22h47 : « pourquoi refaire la fiche, puisqu'on envoie la tenue en théorie ») : l'image de sa tenue part avec sa
+    fiche, sauf si la fiche a déjà été dessinée avec elle."""
+    from . import tenues as T
+    t = d.get("tenue") or {}
+    return t["image"] if t.get("image") and os.path.isfile(t["image"]) and d.get("planche_tenue") != T.marque(t) else ""
 
 
 def references_plan(plan, images, m, brouillon):

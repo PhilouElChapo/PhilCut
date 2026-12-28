@@ -29,16 +29,12 @@ class Bijoux(unittest.TestCase):
             TC.dessiner({}, {"pour": "f", "pieces": [PANTALON]})
         self.assertIn(TC.BIJOUX_VISIBLES, vu[0])
         self.assertNotIn(TC.BIJOUX_VISIBLES, vu[1])
+        self.assertIn("each small item", TC.SI_BIJOUX)                      # 28/12 22h45 : pas de mains sur un mannequin invisible
 
     def test_dans_le_catalogue(self):
-        from app.dialogues_catalogue_prompts import ComposerTenue
-        d = ComposerTenue(None)
         for r in ("collier", "pendentif", "boucles", "bracelet", "bague"):
-            self.assertGreaterEqual(d.combos[r].count(), 5, r)
-        d.combos["collier"].setCurrentIndex(d.combos["collier"].findData("collier_perles"))
-        d.combos["bague"].setCurrentIndex(d.combos["bague"].findData("bague_alliance"))
-        self.assertEqual(d.resultat[1], "pearl necklace, plain gold wedding ring")
-        self.assertLess(d.sizeHint().height(), 700)
+            self.assertGreaterEqual(len(CP.entrees(r)), 5, r)
+        self.assertEqual(CP.composer(["collier_perles", "bague_alliance"])[1], "pearl necklace, plain gold wedding ring")
         self.assertTrue(CP.image(CP.entree("collier_perles")))
 
 

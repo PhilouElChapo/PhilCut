@@ -94,6 +94,10 @@ class ChoixTenue(QWidget):
         self.b_neuve = QPushButton(_("Nouvelle tenue…"))
         self.b_neuve.clicked.connect(lambda: self.neuve())
         hb.addWidget(self.b_neuve)
+        self.b_retoucher = QPushButton(_("Retoucher…"))
+        self.b_retoucher.setToolTip(_("Changer ses pièces, bijoux et lunettes pour cette fois ; celle de la bibliothèque ne bouge pas"))
+        self.b_retoucher.clicked.connect(lambda: self.retoucher())
+        hb.addWidget(self.b_retoucher)
         hb.addStretch(1)
         v.addLayout(hb)
         h.addLayout(v, 1)
@@ -116,6 +120,7 @@ class ChoixTenue(QWidget):
         t = T.trouver(self.params, self.currentData())
         self.image.setVisible(t is not None)
         self.dit.setVisible(t is not None)
+        self.b_retoucher.setVisible(bool(t and t.get("composition")))
         if t:
             self.image.setPixmap(etiquette(t, 84, 105))
             self.image.setToolTip(_("Clic : voir toutes les tenues"))
@@ -137,6 +142,16 @@ class ChoixTenue(QWidget):
             self.mettre(d.choisie)
         else:
             self.mettre(self.currentData())                      # une image a pu être dessinée
+
+    def retoucher(self):
+        """1.4.227 (Philippe, 28/12 : « on a un personnage et on compose son aspect », « temporaire ») : une tenue composée, changée pour cette fois."""
+        from .dialogues_tenue_composee import DialogueComposer
+        t = T.trouver(self.params, self.currentData()) or {}
+        d = DialogueComposer(self, t.get("composition"), True)
+        ok = self._test_composer(d) if hasattr(self, "_test_composer") else d.exec() == QDialog.Accepted
+        if ok and d.resultat:
+            r = d.resultat
+            self.mettre(T.du_moment(t.get("nom") or r["nom"], r["description"], r["en"], r["image"], r["composition"], r["empreinte"]))
 
     def neuve(self):
         d = DialogueNouvelleTenue(self, self.params)
@@ -282,11 +297,12 @@ class DialogueTenues(QDialog):
 def lancer_dessin(d, en, fr, boutons, etat, fini):
     """L'image d'une tenue par Gemini, en tâche ; fini(chemin png) à l'arrivée."""
     from . import ia, sequence_ia as Q
+    from .tenue_composee import SI_BIJOUX
     params = d.params
 
     def travail(t):
         t.avancer(0.1, _("dessin de la tenue"))
-        png = ia.generer_image(params, CONSIGNE + (en or Q._anglais(fr, True)))
+        png = ia.generer_image(params, CONSIGNE + (en or Q._anglais(fr, True)) + SI_BIJOUX)
         f = os.path.join(tempfile.mkdtemp(prefix="philcut-tenue-"), "tenue.png")
         with open(f, "wb") as fh:
             fh.write(png)
@@ -312,7 +328,7 @@ def lancer_dessin(d, en, fr, boutons, etat, fini):
     d.tache.start()
 
 
-def ameliorer(d, champ, boutons, etat):
+def ameliorer(d, champ, boutons, etat, contexte=""):
     """« ✨ Améliorer » d'une description de tenue : comme dans la bibliothèque, les deux textes côte à côte, vous choisissez."""
     from . import assistant_idee as I
     from .cartes_assistant import choisir_proposition
@@ -322,7 +338,7 @@ def ameliorer(d, champ, boutons, etat):
     if not texte:
         etat.setText(_("Ecrivez d'abord quelques mots."))
         return
-    d.tache = Tache(lambda t: I.ameliorer_texte(params, texte, "tenue", "", params.get("musique_ia_ecrire") or "claude"), _("L'IA améliore le texte"))
+    d.tache = Tache(lambda t: I.ameliorer_texte(params, texte, "tenue", contexte, params.get("musique_ia_ecrire") or "claude"), _("L'IA améliore le texte"))
     for b in boutons:
         b.setEnabled(False)
     etat.setText(_("L'IA améliore le texte") + "…")
@@ -354,7 +370,7 @@ class DialogueNouvelleTenue(QDialog):
     def __init__(self, parent, params):
         super().__init__(parent)
         self.params, self.tenue, self.tache = params, "", None
-        self._en, self._fr, self._image = "", "", ""
+        self._en, self._fr, self._image, self._compo = "", "", "", None
         self.setWindowTitle(_("Nouvelle tenue"))
         v = QVBoxLayout(self)
         h = QHBoxLayout()
@@ -422,11 +438,22 @@ class DialogueNouvelleTenue(QDialog):
         return self._en if self._en and self.desc.toPlainText().strip() == self._fr else ""
 
     def composer(self):
-        from .dialogues_catalogue_prompts import ComposerTenue
-        d = ComposerTenue(self)
-        if d.exec() == QDialog.Accepted and d.resultat and d.resultat[0]:
-            self._fr, self._en = d.resultat
+        from .dialogues_tenue_composee import DialogueComposer
+        texte = self.desc.toPlainText().strip()
+        d = DialogueComposer(self, self._compo if texte == self._fr else None, True, texte)
+        ok = self._test_composer(d) if hasattr(self, "_test_composer") else d.exec() == QDialog.Accepted
+        if ok and d.resultat:
+            r = d.resultat
+            self._fr, self._en, self._compo = r["description"], r["en"], r["composition"]
+            self._image = r["image"]
             self.desc.setPlainText(self._fr)
+
+    def _composition(self):
+        """La composition, tant que la description et l'image sont les siennes : la tenue se rouvre avec ses choix."""
+        from . import tenue_composee as TC
+        if not self._compo or self.desc.toPlainText().strip() != self._fr:
+            return {}
+        return {"composition": self._compo, "empreinte": TC.empreinte(self._image) if self._image else ""}
 
     def choisir_image(self, ch=None):
         from .widgets import ouvrir_fichier
@@ -447,11 +474,11 @@ class DialogueNouvelleTenue(QDialog):
         en = self._anglais()
         try:
             if not self.ranger.isChecked():
-                self.tenue = T.du_moment(nom, texte, en, self._image)
+                self.tenue = T.du_moment(nom, texte, en, self._image, **self._composition())
                 self.accept()
                 return
             e = B.garder(self.params, "tenue", nom, texte, {"image_tenue": self._image} if self._image else None,
-                         {"en": en, "fr_origine": texte} if en else None)
+                         dict({"en": en, "fr_origine": texte}, **self._composition()) if en or self._composition() else None)
         except (OSError, ValueError) as x:
             self.etat.setText("✕ " + str(x)[:300])
             return

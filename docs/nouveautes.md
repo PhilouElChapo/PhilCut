@@ -4,7 +4,17 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.226 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.227 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.227 (composer une tenue en images)
+- Une seule fenetre « Composer une tenue », partout. « Vue d'ensemble » : une liste par rubrique, chaque piece avec son image ; « Regler… » ouvre sa matiere, sa couleur, sa coupe, ses details, et l'image suit pour les bijoux, les lunettes et les collants.
+- « + Ma piece… » : votre collier, votre sac, avec une photo, une phrase ou les deux ; gardee dans la bibliotheque, ou pour cette tenue seulement.
+- Collants, bas, mi-bas et chaussettes.
+- La description se corrige a la main et par « ✨ Ameliorer » ; vos choix restent, et la fenetre se rouvre avec eux.
+- « Retoucher… » a cote de la tenue d'un personnage : ses pieces changent pour cette fois, la bibliotheque ne bouge pas.
+- Bagues, bracelets, boucles d'oreilles et lunettes sont dessines a cote de la tenue, en grand : le mannequin invisible n'a pas de mains.
+- Motion long : l'image de la tenue choisie part avec la fiche du personnage. Refaire sa fiche apres un changement de tenue n'est plus obligatoire.
+- Les mots que Gemini ecrit sous les vues d'une fiche (FRONT VIEW…) sont effaces tout seuls ; bouton gratuit pour les fiches deja faites.
 
 ### 1.4.226 (ameliorer la description d'une tenue)
 - « ✨ Ameliorer » est aussi dans « Nouvelle tenue… » et « Tenue libre… », comme dans la fiche de la bibliotheque : les deux textes cote a cote, vous choisissez. L'IA sait qu'il s'agit d'une tenue : elle garde chaque piece et precise coupe, matiere, couleur.

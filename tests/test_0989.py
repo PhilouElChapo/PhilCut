@@ -45,19 +45,17 @@ class TestCatalogue(unittest.TestCase):
         self.assertTrue(any(t["id"] == "cat:t_western" for t in T.toutes(params)))
 
     def test_fenetres(self):
-        from app.dialogues_catalogue_prompts import DialogueCatalogue, ComposerTenue
+        from app.dialogues_catalogue_prompts import DialogueCatalogue
         d = DialogueCatalogue(None, {}, ("lieu",))
         self.assertTrue(all(e["rubrique"] == "lieu" for e in d.items))
         d.cherche.setText("piscine")
         d.ajouter()
         self.assertEqual(d.ajoutees[0]["nom"], "Piscine")
         self.assertLessEqual(d.minimumSizeHint().width(), 1024)
-        c = ComposerTenue(None)
-        c.pour.setCurrentIndex(c.pour.findData("f"))
-        c.combos["chaussures"].setCurrentIndex(c.combos["chaussures"].findData("bottes_hautes"))
-        c.combos["matiere"].setCurrentIndex(c.combos["matiere"].findData("cuir"))
-        self.assertIn("bottes", c.resultat[0])
-        self.assertIn("leather", c.resultat[1])
+        from app import catalogue_prompts as CP
+        fr, en = CP.composer(["bottes_hautes"], "cuir")
+        self.assertIn("bottes", fr)
+        self.assertIn("leather", en)
 
 
 if __name__ == "__main__":

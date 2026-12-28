@@ -11,9 +11,10 @@ import tempfile
 
 from .langue import _
 
-MAX_PIECES = 10                      # 1.4.223 : les bijoux comptent aussi
+MAX_PIECES = 16                      # 1.4.227 : une par rubrique, bijoux et collants compris, et un peu de marge
 MAX_DETAILS = 4
 SANS_MOTIF = ("bijou", "lunettes")
+PERSO = "perso"                      # une pièce à soi (photo, phrase), ou un modèle du catalogue que les listes ne savent pas dire
 POUR = (("f", _("Femme"), "women's"), ("h", _("Homme"), "men's"))
 
 # identifiant : (nom, anglais, famille, pour qui)
@@ -38,6 +39,8 @@ PIECES = {
     "chapeau": (_("Chapeau"), "felt hat", "accessoire", "m"), "casquette": (_("Casquette"), "cap", "accessoire", "m"),
     "bonnet": (_("Bonnet"), "knitted beanie", "accessoire", "m"), "echarpe": (_("Echarpe"), "scarf", "accessoire", "m"),
     "cravate": (_("Cravate"), "necktie", "accessoire", "m"), "ceinture": (_("Ceinture"), "belt", "accessoire", "m"),
+    "collants": (_("Collants"), "tights covering the legs and feet", "collants", "f"), "bas_autofixants": (_("Bas"), "thigh-high stockings", "collants", "f"),
+    "mi_bas": (_("Mi-bas"), "knee-high socks", "collants", "m"), "chaussettes": (_("Chaussettes"), "ankle socks", "collants", "m"),
     "lunettes_soleil": (_("Lunettes de soleil"), "sunglasses", "lunettes", "m"), "lunettes_vue": (_("Lunettes de vue"), "eyeglasses", "lunettes", "m"),
     # 1.4.223 (Philippe, 28/12 : « on a oublié bijou »)
     "bague": (_("Bague"), "ring", "bijou", "m"), "boucles_pendantes": (_("Boucles d'oreilles pendantes"), "long drop earrings", "bijou", "m"),
@@ -48,7 +51,7 @@ PIECES = {
     "pendentif": (_("Pendentif"), "pendant on a thin chain", "bijou", "m"), "montre": (_("Montre"), "wristwatch", "bijou", "m"),
 }
 FAMILLES = (("haut", _("Hauts")), ("bas", _("Pantalons")), ("jupe", _("Jupes")), ("robe", _("Robes et combinaisons")),
-            ("veste", _("Vestes et manteaux")), ("chaussures", _("Chaussures")), ("accessoire", _("Accessoires")),
+            ("veste", _("Vestes et manteaux")), ("collants", _("Collants et chaussettes")), ("chaussures", _("Chaussures")), ("accessoire", _("Accessoires")),
             ("bijou", _("Bijoux")), ("lunettes", _("Lunettes")))
 # pour chaque choix : identifiant : (nom, anglais, familles)
 COUPES = {
@@ -75,6 +78,8 @@ MATIERES = {
     "maille": (_("Grosse maille"), "chunky knit", TISSUS), "satin": (_("Satin"), "satin", TISSUS), "soie": (_("Soie"), "silk", TISSUS),
     "toile": (_("Toile"), "canvas", TISSUS + " chaussures"), "tweed": (_("Tweed"), "tweed", TISSUS),
     "velours": (_("Velours"), "velvet", TISSUS + " chaussures"), "velours_cotele": (_("Velours côtelé"), "corduroy", TISSUS),
+    "opaque": (_("Opaque"), "opaque matte", "collants"), "voile": (_("Voile"), "sheer", "collants"), "resille": (_("Résille"), "fishnet", "collants"),
+    "satine": (_("Satiné"), "satin-sheen", "collants"), "laine_fine": (_("Maille de laine"), "fine wool knit", "collants"),
     "ecaille": (_("Ecaille"), "tortoiseshell", "lunettes"), "monture_fine": (_("Fine monture en métal"), "thin metal frame", "lunettes"),
     "sans_monture": (_("Sans monture"), "rimless", "lunettes"), "monture_epaisse": (_("Monture épaisse"), "thick acetate frame", "lunettes"),
     "or": (_("Or"), "gold", "bijou"), "or_rose": (_("Or rose"), "rose gold", "bijou"), "argent_metal": (_("Argent"), "silver", "bijou"),
@@ -120,6 +125,7 @@ DETAILS = {
     "boucle": (_("Boucle"), "metal buckle", "chaussures accessoire"), "bout_pointu": (_("Bout pointu"), "pointed toe", "chaussures"),
     "bout_rond": (_("Bout rond"), "round toe", "chaussures"), "semelle_epaisse": (_("Semelle épaisse"), "thick sole", "chaussures"),
     "semelle_blanche": (_("Semelle blanche"), "white sole", "chaussures"),
+    "couture_arriere": (_("Couture à l'arrière"), "straight seam up the back of the leg", "collants"),
     "forme_aviateur": (_("Forme aviateur"), "aviator shape", "lunettes"), "forme_carree": (_("Forme carrée"), "square shape", "lunettes"),
     "forme_oeil_de_chat": (_("Forme œil-de-chat"), "cat-eye shape", "lunettes"), "forme_ovale": (_("Forme ovale"), "oval shape", "lunettes"),
     "lunettes_rondes": (_("Forme ronde"), "round shape", "lunettes"), "verres_miroir": (_("Verres miroir"), "mirrored lenses", "lunettes"),
@@ -132,7 +138,7 @@ DETAILS = {
 }
 CHOIX = {"coupe": COUPES, "longueur": LONGUEURS, "matiere": MATIERES}
 LIMITES_WEARACT = {"haut": "top", "bas": "bottom garment", "jupe": "bottom garment", "robe": "whole outfit", "veste": "top", "chaussures": "shoes",
-                   "accessoire": "accessory", "bijou": "jewellery", "lunettes": "glasses"}
+                   "accessoire": "accessory", "collants": "legwear", "bijou": "jewellery", "lunettes": "glasses"}
 
 
 def _tri(d):
@@ -151,17 +157,33 @@ def possibles(quoi, famille):
     return [(k, d[k][0]) for k in _tri(d) if famille in d[k][2].split()]
 
 
+def famille(p):
+    return p["fam"] if p["piece"] == PERSO else PIECES[p["piece"]][2]
+
+
+def _perso(p):
+    """Les textes et la photo d'une pièce à soi, ou None si elle n'est pas lisible."""
+    fam, nom_ = p.get("fam"), " ".join(str(p.get("nom") or "").split())[:60]
+    if fam not in dict(FAMILLES) or not nom_:
+        return None
+    return dict({k: " ".join(str(p.get(k) or "").split())[:300] for k in ("fr", "en")}, fam=fam, nom=nom_, image=str(p.get("image") or ""),
+                cat=str(p.get("cat") or "")[:60], entree=str(p.get("entree") or "")[:60])
+
+
 def nettoyer(compo):
-    """Seulement ce qui est dans les listes ; le reste disparaît."""
+    """Seulement ce qui est dans les listes, et les pièces à soi ; le reste disparaît."""
     compo = compo if isinstance(compo, dict) else {}
     pour = compo.get("pour") if compo.get("pour") in ("f", "h") else "f"
     out = []
     for p in compo.get("pieces") if isinstance(compo.get("pieces"), list) else []:
         nom = p.get("piece") if isinstance(p, dict) else None
-        if not isinstance(nom, str) or nom not in PIECES or PIECES[nom][3] not in ("m", pour):
+        a_soi = _perso(p) if nom == PERSO else None
+        if a_soi is None and (not isinstance(nom, str) or nom not in PIECES or PIECES[nom][3] not in ("m", pour)):
             continue
-        fam = PIECES[nom][2]
-        q = {"piece": nom}
+        fam = a_soi["fam"] if a_soi else PIECES[nom][2]
+        q = dict(a_soi or {}, piece=nom)
+        if isinstance(p.get("modele"), str) and p["modele"] in MODELES:
+            q["modele"] = p["modele"]                      # sa photo, tant que ses réglages n'ont pas changé
         for c in CHOIX:
             ok = [k for k, _n in possibles(c, fam)]
             q[c] = p.get(c) if p.get(c) in ok else ""
@@ -172,19 +194,47 @@ def nettoyer(compo):
         voulus = p.get("details") if isinstance(p.get("details"), list) else []
         q["details"] = [k for k in ok if k in voulus][:MAX_DETAILS]
         out.append(q)
-    return {"pour": pour, "pieces": out[:MAX_PIECES]}
+    r = {"pour": pour, "pieces": out[:MAX_PIECES]}
+    if compo.get("finition") and finition(compo["finition"]):      # « à paillettes » : pour toute la tenue
+        r["finition"] = compo["finition"]
+    for k in ("texte", "texte_en"):                       # la description corrigée à la main ou améliorée par l'IA : elle part à la place des listes
+        t = " ".join(str(compo.get(k) or "").split())[:2500]
+        if t and (k == "texte" or "texte" in r):
+            r[k] = t
+    return r
+
+
+def finition(ident):
+    from . import catalogue_prompts as CP
+    e = CP.entree(ident) if isinstance(ident, str) and ident else None
+    return e if e and e["rubrique"] == "matiere" else None
+
+
+# les rubriques de la vue d'ensemble (Philippe, 28/12 22h42 : « ça c'est super ») : celle où se range une pièce
+_RANGS = {"jupe": "bas", "bijou": "accessoire", "chapeau": "chapeau", "casquette": "chapeau", "bonnet": "chapeau", "collier": "collier", "ras_de_cou": "collier",
+          "sautoir": "collier", "pendentif": "pendentif", "boucles_pendantes": "boucles", "boucles_puces": "boucles", "creoles": "boucles",
+          "bracelet": "bracelet", "jonc": "bracelet", "bague": "bague"}
+
+
+def rang(p):
+    if p["piece"] == PERSO:
+        from . import catalogue_prompts as CP
+        from .vignettes_tenue import _base
+        e = CP.entree(p["cat"]) if p["cat"] else None
+        return e["rubrique"] if e else _RANGS.get(_base(p)) or _RANGS.get(p["fam"], p["fam"])
+    return _RANGS.get(p["piece"]) or _RANGS.get(PIECES[p["piece"]][2], PIECES[p["piece"]][2])
 
 
 def _phrase_en(p, pour):
-    piece = PIECES[p["piece"]][1]
+    piece = (p["en"] or p["fr"] or p["nom"]) if p["piece"] == PERSO else PIECES[p["piece"]][1]
     avant = [COUPES[p["coupe"]][1] if p["coupe"] else "", COULEURS[p["couleur"]][1] if p["couleur"] else "",
              MATIERES[p["matiere"]][1] if p["matiere"] else ""]
-    bijou = PIECES[p["piece"]][2] == "bijou"
+    bijou = famille(p) == "bijou"
     if bijou and avant[1] and avant[2]:                    # un bijou : le métal d'abord, la couleur est celle de la pierre
         avant = [avant[2], "with " + avant[1] + " stones"]
         t = f"{avant[0]} {piece} {avant[1]}"
     else:
-        t = " ".join(([] if PIECES[p["piece"]][2] in SANS_MOTIF else [dict((k, e) for k, _l, e in POUR)[pour]]) + [x for x in avant if x] + [piece])
+        t = " ".join(([] if famille(p) in SANS_MOTIF or p["piece"] == PERSO else [dict((k, e) for k, _l, e in POUR)[pour]]) + [x for x in avant if x] + [piece])
     suite = [LONGUEURS[p["longueur"]][1]] if p["longueur"] else []
     if p["motif"] != "uni":
         suite.append(MOTIFS[p["motif"]][1] + (f" in {COULEURS[p['couleur2']][1]}" if p["couleur2"] else ""))
@@ -194,25 +244,32 @@ def _phrase_en(p, pour):
 
 def anglais(compo):
     c = nettoyer(compo)
-    return "; ".join(_phrase_en(p, c["pour"]) for p in c["pieces"])
+    if c.get("texte"):
+        return c.get("texte_en") or c["texte"]
+    f = finition(c.get("finition"))
+    return "; ".join([_phrase_en(p, c["pour"]) for p in c["pieces"]] + ([f["en"]] if f else []))
 
 
 def nom_piece(p):
-    return " ".join([PIECES[p["piece"]][0]] + [d[p[k]][0].lower() for k, d in (("matiere", MATIERES), ("couleur", COULEURS)) if p.get(k)])
+    return " ".join([p["nom"] if p["piece"] == PERSO else PIECES[p["piece"]][0]] + [d[p[k]][0].lower() for k, d in (("matiere", MATIERES), ("couleur", COULEURS)) if p.get(k)])
 
 
 def nom(compo):
     return ", ".join(nom_piece(p) for p in nettoyer(compo)["pieces"])
 
 
-def description(compo):
-    out = []
-    for p in nettoyer(compo)["pieces"]:
-        t = [nom_piece(p)] + [d[p[k]][0].lower() for k, d in (("coupe", COUPES), ("longueur", LONGUEURS)) if p[k]]
+def description(compo, listes=False):
+    """Ce que dit la tenue ; `listes` : ce que disent les choix, même quand un texte a été écrit à la main."""
+    c, out = nettoyer(compo), []
+    if c.get("texte") and not listes:
+        return c["texte"]
+    for p in c["pieces"]:
+        t = [p["fr"][0].upper() + p["fr"][1:]] if p["piece"] == PERSO and p["nom"].lower() in p["fr"].lower() else [nom_piece(p)] + ([p["fr"]] if p["piece"] == PERSO and p["fr"] and p["fr"].lower() != p["nom"].lower() else []) + [d[p[k]][0].lower() for k, d in (("coupe", COUPES), ("longueur", LONGUEURS)) if p[k]]
         if p["motif"] != "uni":
             t.append(MOTIFS[p["motif"]][0].lower() + (" " + COULEURS[p["couleur2"]][0].lower() if p["couleur2"] else ""))
         out.append(", ".join(t + [DETAILS[k][0].lower() for k in p["details"]]))
-    return " ; ".join(out)
+    f = finition(c.get("finition"))
+    return " ; ".join(out + ([f["description_affichee"]] if f else []))
 
 
 # ------------------------------------------------------------------ une phrase ou une photo remplit les listes
@@ -230,7 +287,7 @@ CONSIGNE_LIRE = (
     "Réponds {\"pour\": \"f\" ou \"h\", \"pieces\": [{\"piece\", \"coupe\", \"longueur\", \"matiere\", \"couleur\", \"couleur2\", \"motif\", "
     "\"details\": []}], \"hors_listes\": [\"...\"]}. Utilise uniquement les identifiants des listes ; \"\" quand rien ne convient. "
     "Prends le plus proche pour une couleur ou une matière. Mets dans hors_listes, en quelques mots, les vêtements et les traits "
-    "importants que les listes ne savent pas dire. Dix pièces au plus, bijoux compris, quatre détails par pièce, les plus visibles.\n\nLISTES\n")
+    "importants que les listes ne savent pas dire. Seize pièces au plus, bijoux compris, quatre détails par pièce, les plus visibles.\n\nLISTES\n")
 
 
 def lire(params, texte="", image="", actuelle=None):
@@ -244,6 +301,8 @@ def lire(params, texte="", image="", actuelle=None):
     r = ia.demander(params, CONSIGNE_LIRE + _listes(), "\n".join(t), [image] if image else None, json_attendu=True, max_jetons=2500)
     r = r if isinstance(r, dict) else {}
     hors = r.get("hors_listes") if isinstance(r.get("hors_listes"), list) else []
+    if actuelle:                                           # l'IA répond par les listes : mes pièces à moi restent
+        r["pieces"] = (r["pieces"] if isinstance(r.get("pieces"), list) else []) + [p for p in nettoyer(actuelle)["pieces"] if p["piece"] == PERSO]
     return nettoyer(r), [str(x)[:60] for x in hors if x][:6]
 
 
@@ -252,17 +311,44 @@ CONSIGNE_DESSIN = ("Fashion product photograph, plain light grey background, fro
                    "texture. The picture shows only these clothes, each one entirely visible, arranged as worn on an invisible mannequin: ")
 
 
-BIJOUX_VISIBLES = ". The jewellery and the glasses are worn at their natural place, sharp and clearly visible"
+# 1.4.227 (Philippe, 28/12 22h45 : « les bracelets et bagues n'y sont pas, car on n'a pas les mains ») : un mannequin invisible n'a ni doigts, ni
+# poignets, ni oreilles : ces pièces sont posées à côté, en grand.
+BIJOUX_VISIBLES = (". Layout: the clothes on the invisible mannequin fill the left two thirds of the picture; the right third is a neat column of large "
+                   "close-up product shots, one for each small item: every necklace, pendant, pair of earrings, bracelet, ring, watch and pair of glasses "
+                   "named above, each shown complete, enlarged, sharp, resting on the same light grey background. Every item named above appears once")
+SI_BIJOUX = ". When jewellery, a watch or glasses are named above" + BIJOUX_VISIBLES[1:].replace(" Layout:", ", use this layout:", 1)
+
+
+def traduire(compo):
+    """Les pièces à soi écrites en français reçoivent leur texte anglais, une fois."""
+    from . import sequence_ia as Q
+    c = nettoyer(compo)
+    for p in c["pieces"]:
+        if p["piece"] == PERSO and not p["en"]:
+            p["en"] = " ".join((Q._anglais(p["fr"] or p["nom"], True) or "").split())[:300]
+    if c.get("texte") and not c.get("texte_en"):
+        c["texte_en"] = " ".join((Q._anglais(c["texte"], True) or "").split())[:2500]
+    return c
+
+
+def a_traduire(c):
+    return not c.get("texte_en") if c.get("texte") else any(p["piece"] == PERSO and not p["en"] for p in c["pieces"])
 
 
 def dessiner(params, compo):
-    """Le dessin de la composition par Gemini : chemin d'un PNG. Seul le texte des listes part."""
+    """Le dessin de la composition par Gemini : chemin d'un PNG. Le texte des listes part, et les photos des pièces à soi."""
     from . import ia
     en = anglais(compo)
     if not en:
         raise ValueError(_("Ajoutez au moins une pièce."))
-    bijoux = any(PIECES[p["piece"]][2] in SANS_MOTIF for p in nettoyer(compo)["pieces"])
-    octets = ia.generer_image(params, CONSIGNE_DESSIN + en + (BIJOUX_VISIBLES if bijoux else ""))
+    bijoux = any(famille(p) in SANS_MOTIF for p in nettoyer(compo)["pieces"])
+    texte = CONSIGNE_DESSIN + en + (SI_BIJOUX if nettoyer(compo).get("texte") else BIJOUX_VISIBLES if bijoux else "")
+    photos = [p for p in nettoyer(compo)["pieces"] if p.get("image") and os.path.isfile(p["image"])][:7]
+    if photos:
+        octets = ia.generer_image_refs(params, texte + ". The reference images show the exact items to use: only the item itself, same shape, materials "
+                                       "and colours.", [p["image"] for p in photos], format_="1:1", legendes=["the exact " + (p["en"] or p["nom"])[:120] for p in photos])
+    else:
+        octets = ia.generer_image(params, texte)
     f = os.path.join(tempfile.mkdtemp(prefix="philcut-tenue-"), "tenue.png")
     with open(f, "wb") as fh:
         fh.write(octets)
@@ -281,28 +367,38 @@ def en_tenue(compo, image, seulement=True):
     """La tenue validée, prête pour tous les moteurs."""
     from uuid import uuid4
     c = nettoyer(compo)
-    return {"id": "essai:" + uuid4().hex[:8], "nom": nom(c)[:60], "description": description(c), "en": anglais(c), "image": image, "vue": image,
+    return {"id": "essai:" + uuid4().hex[:8], "nom": nom(c)[:60], "description": description(c), "image": image, "vue": image,
+            "en": "" if a_traduire(c) else anglais(c),
             "piece": bool(seulement), "source": "essai", "composition": c, "empreinte": empreinte(image)}
+
+
+def _des_listes(p):
+    """Une pièce des listes, ou un modèle livré dont le texte n'a pas été changé ; une pièce à soi passe par les services qui ont leur filtre."""
+    if p["piece"] != PERSO:
+        return True
+    from . import catalogue_prompts as CP
+    e = CP.entree(p["cat"]) if p["cat"] and not p["image"] else None
+    return bool(e) and e["en"] == p["en"]
 
 
 def valide(t):
     """Vrai si cette tenue vient bien des listes : composition entièrement connue, et le dessin fait pour elle."""
     c = t.get("composition")
-    if not c or not t.get("image"):
+    if not c or not t.get("image") or c.get("texte") or not all(_des_listes(p) for p in nettoyer(c)["pieces"]):
         return False
     return nettoyer(c) == c and bool(c["pieces"]) and bool(t.get("empreinte")) and empreinte(t["image"]) == t["empreinte"]
 
 
 def complete(compo):
     """Une tenue entière : une robe, ou un haut et un bas. Sinon, seules ces pièces changent : personne ne se retrouve à moitié habillé."""
-    f = {PIECES[p["piece"]][2] for p in nettoyer(compo)["pieces"]}
+    f = {famille(p) for p in nettoyer(compo)["pieces"]}
     return "robe" in f or ("haut" in f and bool(f & {"bas", "jupe"}))
 
 
 def consigne_wearact(t):
     """Sur le modèle des exemples des auteurs : « Replace the person's top with the … in [image1], keeping … »."""
     c = nettoyer(t["composition"])
-    fams = [PIECES[p["piece"]][2] for p in c["pieces"]]
+    fams = [famille(p) for p in c["pieces"]]
     garde = "the person's face, hairstyle, body, movements and the background unchanged"
     if "robe" in fams or (not t.get("piece") and complete(c)):
         return f"Replace the person's whole outfit with the outfit in [image1]: {anglais(c)}. Keep {garde}."
@@ -313,3 +409,84 @@ def consigne_wearact(t):
     return (f"Replace the person's {' and '.join(remplace)} with the ones in [image1]: {anglais(c)}. "
             + ("The new garment is worn over a plain top. " if "veste" in fams and "haut" not in fams else "")
             + f"Keep all the other clothes, {garde}.")
+
+
+# ------------------------------------------------------------------ les modèles du catalogue, réglables (1.4.227)
+# Philippe, 28/12 22h35 : « on n'a pas les images, ni la possibilité de modifier ou d'ajouter » : une photo du catalogue donne des réglages.
+def _m(piece, **k):
+    return dict(k, piece=piece)
+
+
+MODELES = {
+    "collier_perles": _m("collier", matiere="perles"), "collier_chaine_or": _m("collier", matiere="or", details=["tres_fin"]),
+    "collier_chaine_argent": _m("collier", matiere="argent_metal", details=["tres_fin"]), "collier_ras_de_cou": _m("ras_de_cou", couleur="noir"),
+    "collier_maillons": _m("collier", matiere="or", details=["gros_maillons"]), "collier_cristal": _m("collier", matiere="cristal"),
+    "collier_cuir": _m("collier", matiere="cuir_bijou"), "collier_sautoir": _m("sautoir", matiere="or"),
+    "pendentif_croix": _m("pendentif", matiere="argent_metal", details=["forme_croix"]), "pendentif_coeur": _m("pendentif", matiere="or", details=["forme_coeur", "tres_fin"]),
+    "pendentif_medaille": _m("pendentif", matiere="or", details=["forme_ronde"]),
+    "pendentif_goutte": _m("pendentif", matiere="argent_metal", couleur="bleu_roi", details=["forme_goutte", "tres_fin"]),
+    "boucles_pendantes": _m("boucles_pendantes", matiere="argent_metal"), "boucles_emeraude": _m("boucles_pendantes", matiere="or", couleur="vert"),
+    "boucles_creoles": _m("creoles", matiere="or"), "boucles_perles": _m("boucles_puces", matiere="perles"),
+    "boucles_petites_creoles": _m("creoles", matiere="argent_metal", details=["tres_fin"]), "boucles_puces": _m("boucles_puces", matiere="diamants"),
+    "bracelet_jonc": _m("jonc", matiere="or"), "bracelet_gourmette": _m("bracelet", matiere="argent_metal", details=["gros_maillons"]),
+    "bracelet_cuir": _m("bracelet", matiere="cuir_bijou"), "bracelet_joncs": _m("jonc", matiere="or", details=["plusieurs"]),
+    "bracelet_diamants": _m("bracelet", matiere="diamants", details=["tres_fin"]), "bracelet_perles": _m("bracelet", matiere="bois"),
+    "bague_pierre": _m("bague", couleur="bleu_roi", matiere="or", details=["grande_pierre"]), "bague_solitaire": _m("bague", matiere="diamants"),
+    "bague_multiples": _m("bague", matiere="or", details=["plusieurs", "tres_fin"]), "bague_alliance": _m("bague", matiere="or"),
+    "montre": _m("montre", details=["bracelet_cuir"]),
+    "lunettes_soleil": _m("lunettes_soleil", matiere="monture_fine", couleur="dore", details=["forme_aviateur"]),
+    "lunettes_soleil_noires": _m("lunettes_soleil", matiere="monture_epaisse", couleur="noir"),
+    "lunettes_soleil_chat": _m("lunettes_soleil", details=["forme_oeil_de_chat"]), "lunettes_soleil_ecaille": _m("lunettes_soleil", matiere="ecaille"),
+    "lunettes_vue": _m("lunettes_vue", matiere="monture_fine"), "lunettes_vue_epaisses": _m("lunettes_vue", matiere="monture_epaisse", couleur="noir"),
+    "lunettes_vue_rondes": _m("lunettes_vue", matiere="monture_fine", details=["lunettes_rondes"]), "lunettes_sans_monture": _m("lunettes_vue", matiere="sans_monture"),
+    "pull_cachemire": _m("pull", matiere="cachemire", details=["col_rond"]), "sweat_capuche": _m("sweat", details=["capuche"]), "chemise_lin": _m("chemise", matiere="lin"),
+    "polo": _m("polo", matiere="coton"), "gilet_costume": _m("gilet", details=["boutons"]), "tshirt": _m("tshirt", details=["col_rond"]),
+    "col_roule": _m("pull", matiere="laine", details=["col_roule"]), "chemise_blanche": _m("chemise", matiere="coton", couleur="blanc", details=["col_chemise"]),
+    "chino": _m("pantalon", matiere="coton", couleur="beige"), "jogging": _m("jogging"), "pantalon_cuir": _m("pantalon", matiere="cuir", couleur="noir", coupe="ajustee"),
+    "jupe_crayon": _m("jupe", coupe="crayon", longueur="genou"), "minijupe": _m("jupe", coupe="evasee", longueur="courte"),
+    "jupe_plissee": _m("jupe", coupe="plissee", longueur="mi_longue"), "short": _m("bermuda", matiere="toile"), "jean_slim": _m("jean", coupe="ajustee", matiere="denim"),
+    "jean_droit": _m("jean", coupe="droite", couleur="bleu_jean"), "pantalon_costume": _m("pantalon", details=["pli"]), "combinaison": _m("combinaison"),
+    "petite_robe_noire": _m("robe", coupe="droite", longueur="genou", couleur="noir"), "robe_longue": _m("robe", longueur="longue"),
+    "robe_ete": _m("robe", motif="fleurs"), "robe_chemise": _m("robe", details=["col_chemise", "ceinture_nouee"]),
+    "blazer": _m("blazer"), "blouson_aviateur": _m("blouson", matiere="cuir"), "parka": _m("parka", couleur="kaki", details=["capuche"]), "doudoune": _m("doudoune"),
+    "trench": _m("trench", couleur="beige", details=["ceinture_nouee"]), "manteau_laine": _m("manteau", matiere="laine", couleur="camel", longueur="longue"),
+    "manteau_cachemire": _m("manteau", matiere="cachemire", couleur="gris", longueur="longue"), "veste_jean": _m("veste", matiere="denim"),
+    "bottines": _m("bottines", matiere="cuir"), "ballerines": _m("ballerines", coupe="plate"), "santiags": _m("santiags", matiere="cuir"),
+    "derbies": _m("derbies", matiere="cuir", couleur="marron"), "sandales_talons": _m("sandales", coupe="talon_haut"), "escarpins_hauts": _m("escarpins", coupe="talon_haut"),
+    "talons_bas": _m("escarpins", coupe="talon_bas"), "escarpins_moyens": _m("escarpins", coupe="talon_moyen"), "bottes_hautes": _m("bottes", matiere="cuir"),
+    "mocassins": _m("mocassins", matiere="cuir"), "richelieus": _m("richelieus", matiere="cuir", couleur="noir"), "sandales": _m("sandales", matiere="cuir"),
+    "baskets_blanches": _m("baskets", matiere="cuir", couleur="blanc"), "casquette": _m("casquette"), "bonnet": _m("bonnet", matiere="laine"),
+    "borsalino": _m("chapeau"), "ceinture": _m("ceinture", matiere="cuir"), "echarpe": _m("echarpe", matiere="laine"), "cravate": _m("cravate", matiere="soie"),
+}
+# la photo d'une pièce de base, quand aucun modèle n'a été choisi
+PHOTOS = {"pantalon": "pantalon_costume", "jean": "jean_droit", "bermuda": "short", "jupe": "jupe_crayon", "robe": "petite_robe_noire", "chemise": "chemise_blanche",
+          "chemisier": "chemisier_soie", "pull": "pull_cachemire", "sweat": "sweat_capuche", "gilet": "gilet_costume", "veste": "veste_jean", "blouson": "blouson_aviateur",
+          "manteau": "manteau_laine", "baskets": "baskets_blanches", "bottes": "bottes_hautes", "escarpins": "escarpins_moyens", "chapeau": "borsalino",
+          **{k: k for k in ("jogging", "combinaison", "tshirt", "polo", "blazer", "trench", "doudoune", "parka", "mocassins", "derbies", "richelieus", "bottines",
+                            "santiags", "sandales", "ballerines", "casquette", "bonnet", "echarpe", "cravate", "ceinture")}}
+RUBRIQUES = {"haut": ("haut",), "bas": ("bas",), "jupe": ("bas",), "robe": ("robe",), "veste": ("veste",), "chaussures": ("chaussures",), "collants": (),
+             "accessoire": ("chapeau", "accessoire"), "bijou": ("collier", "pendentif", "boucles", "bracelet", "bague", "accessoire"), "lunettes": ("lunettes",)}
+
+
+def regle(modele):
+    """La pièce réglable que donne un modèle du catalogue, ou None."""
+    r = nettoyer({"pour": "f", "pieces": [dict(MODELES[modele], modele=modele)]})["pieces"] if modele in MODELES else []
+    r = r or (nettoyer({"pour": "h", "pieces": [dict(MODELES[modele], modele=modele)]})["pieces"] if modele in MODELES else [])
+    return r[0] if r else None
+
+
+def modeles(pour, fam):
+    """Les modèles du catalogue de cette famille : [(nom, pièce)], réglables dans les listes, sinon gardés avec leur texte."""
+    from . import catalogue_prompts as CP
+    out = []
+    for e in CP.entrees(RUBRIQUES[fam], pour) if RUBRIQUES[fam] else []:
+        p = regle(e["id"])
+        if p is None:
+            jupe = "skirt" in e["en"]
+            sienne = "jupe" if jupe else "bijou" if e["rubrique"] in RUBRIQUES["bijou"][:5] else next(
+                k for k, r in RUBRIQUES.items() if e["rubrique"] in r)
+            p = nettoyer({"pour": pour, "pieces": [{"piece": PERSO, "fam": sienne, "nom": e["nom_affiche"], "fr": e["description_affichee"], "en": e["en"],
+                                                    "cat": e["id"]}]})["pieces"][0]
+        if famille(p) == fam:
+            out.append((e["nom_affiche"], p))
+    return out

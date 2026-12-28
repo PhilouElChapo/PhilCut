@@ -1,9 +1,8 @@
 """Fenêtres de la bibliothèque toute faite (0.9.89) : choisir une entrée du catalogue (tenue, lieu, véhicule, avion, personnage
-type) pour la ranger dans « Ma bibliothèque », et composer une tenue pièce par pièce (haut, bas, chaussures, chapeau,
-matière…)."""
+type) pour la ranger dans « Ma bibliothèque ». Composer une tenue pièce par pièce : dialogues_tenue_composee (1.4.227)."""
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+from PySide6.QtWidgets import (QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QPushButton, QVBoxLayout)
 
 from . import catalogue_prompts as CP
@@ -118,54 +117,3 @@ class DialogueCatalogue(QDialog):
             return
         self.ajoutees.append(x)
         self.etat.setText(_("✓ « {n} » est dans votre bibliothèque.", n=x["nom"]))
-
-
-class ComposerTenue(QDialog):
-    """Une tenue pièce par pièce : femme ou homme, haut, bas (ou robe, ensemble), veste, chaussures, chapeau, accessoire,
-    matière ; la description française et anglaise se forme au fil des choix."""
-
-    def __init__(self, parent):
-        super().__init__(parent)
-        self.setWindowTitle(_("Composer une tenue"))
-        self.resultat = None
-        v = QVBoxLayout(self)
-        v.addWidget(aide(_("Choisissez pièce par pièce ; laissez « — » pour ne rien imposer.")))
-        f = QFormLayout()
-        self.pour = QComboBox()
-        for k, lib in CP.POUR:
-            self.pour.addItem(lib, k)
-        self.pour.currentIndexChanged.connect(lambda _i: self._remplir())
-        f.addRow(_("Pour"), self.pour)
-        self.combos = {}
-        for k, nom, _g in CP.rubriques("piece"):
-            c = QComboBox()
-            self.combos[k] = c
-            c.currentIndexChanged.connect(lambda _i: self._maj())
-            f.addRow(nom, c)
-        v.addLayout(f)
-        self.apercu = QLabel("")
-        self.apercu.setWordWrap(True)
-        v.addWidget(self.apercu)
-        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        bb.accepted.connect(self.accept)
-        bb.rejected.connect(self.reject)
-        v.addWidget(bb)
-        self._remplir()
-
-    def _remplir(self):
-        for k, c in self.combos.items():
-            garde = c.currentData()
-            c.blockSignals(True)
-            c.clear()
-            c.addItem("—", "")
-            for e in CP.entrees(k, self.pour.currentData()):
-                c.addItem(e["nom_affiche"], e["id"])
-            c.setCurrentIndex(max(0, c.findData(garde)))
-            c.blockSignals(False)
-        self._maj()
-
-    def _maj(self):
-        pieces = [c.currentData() for k, c in self.combos.items() if k != "matiere"]
-        m = self.combos.get("matiere")
-        self.resultat = CP.composer(pieces, m.currentData() if m else None)
-        self.apercu.setText(_("Tenue : {t}", t=self.resultat[0] or "—"))

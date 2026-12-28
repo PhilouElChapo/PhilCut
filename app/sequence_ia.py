@@ -1035,6 +1035,9 @@ def planche_lieu(seq, li, params):
     return sortie
 
 
+SOUS_LES_PIEDS = " A purely photographic, wordless picture: below the feet, only the bare plain floor continues to the edge."
+
+
 def planche_personnage(seq, p, params):
     """Fiche du personnage (0.9.72) : une planche face, trois quarts, profil, en pied, d'après ses images (Gemini). Une image
     se contrôle bien mieux qu'une vidéo : c'est elle que le moteur « Référence » garde ensuite à l'identique."""
@@ -1085,7 +1088,7 @@ def planche_personnage(seq, p, params):
         png = ia.generer_image_refs(params, "Only the object described, as seen in the reference image. " + consigne_objet, refs) \
             if refs else ia.generer_image(params, consigne_objet)
     elif refs:
-        consigne = CONSIGNE_PLANCHE.format(d=("Description: " + d) if d else "")
+        consigne = CONSIGNE_PLANCHE.format(d=("Description: " + d) if d else "") + SOUS_LES_PIEDS
         try:
             png = ia.generer_image_refs(params, consigne, refs)
         except ia.ErreurIA as e:
@@ -1098,10 +1101,15 @@ def planche_personnage(seq, p, params):
     else:                                   # 0.9.77 : personnage inventé (le chauffeur) : sa fiche le fixe pour tous les plans
         png = ia.generer_image(params, "Character model sheet of an INVENTED person (a new, unknown face): " + d +
                                ". Four views side by side on a plain light grey background: front view, three-quarter view, side "
-                               "profile, full body standing. Even soft studio light, photorealistic, sharp, clean plain picture.")
+                               "profile, full body standing. Even soft studio light, photorealistic, sharp, clean plain picture." + SOUS_LES_PIEDS)
     sortie = os.path.join(dossier(seq), "planche_" + re.sub(r"[^\w-]+", "_", p.get("nom") or "perso")[:30] + ".png")
     with open(sortie, "wb") as f:
         f.write(png)
+    try:                                                    # 1.4.227 : « FRONT VIEW », « BACK VIEW » écrits sous les vues
+        from .mots_fiche import effacer
+        effacer(sortie)
+    except Exception:      # noqa: BLE001 : la fiche est payée, elle reste telle quelle
+        pass
     p["planche"] = sortie
     p["planche_tenue"] = tenue.get("id", "")           # 0.9.88 : une autre tenue demandera une nouvelle fiche
     p["planche_format"] = "muse" if muse else ""

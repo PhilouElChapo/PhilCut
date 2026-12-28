@@ -5,13 +5,15 @@ import os
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QColor, QIcon, QPixmap
-from PySide6.QtWidgets import (QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu,
-                               QMessageBox, QPushButton, QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+                               QMessageBox, QPushButton, QScrollArea, QTabWidget, QToolButton, QVBoxLayout, QWidget)
 
-from . import tenue_composee as TC, tenue_video as TV
-from .grand_apercu import avec_image
+from . import pieces_a_moi as PM, tenue_composee as TC, tenue_video as TV
+from .dialogues_pieces import ChoisirPiece, MaPiece, _alpha, en_images
+from .grand_apercu import avec_image, donnee_image
 from .langue import _
 from .taches import Tache, texte_erreur
+from .vignettes_tenue import photo, vignette
 
 IMAGES = " (*.png *.jpg *.jpeg *.webp)"
 
@@ -27,12 +29,13 @@ class Dessins(QWidget):
     def __init__(self, change, texte):
         super().__init__()
         self.liste, self.rang, self.change = [], -1, change       # [(image, ce qui a servi à la faire)]
+        self.texte, self.piece_vue = texte, None
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
         self.vue = QLabel(texte)
         self.vue.setAlignment(Qt.AlignCenter)
         self.vue.setWordWrap(True)
-        self.vue.setMinimumSize(330, 400)
+        self.vue.setMinimumSize(330, 330)
         self.vue.setStyleSheet("border:1px solid palette(mid);border-radius:6px;padding:4px")
         v.addWidget(self.vue, 1)
         h = QHBoxLayout()
@@ -43,7 +46,11 @@ class Dessins(QWidget):
             b.setAccessibleName(nom)
             b.clicked.connect(lambda _c=False, p=pas: self.aller(self.rang + p))
         h.addStretch(1)
-        for w in (self.avant, self.nb, self.apres):
+        self.b_dessin = QPushButton(_("Revenir au dessin"))
+        self.b_dessin.setToolTip(_("Le dernier dessin de la tenue, avec ses choix"))
+        self.b_dessin.clicked.connect(lambda: self.aller(self.rang))
+        self.b_dessin.hide()
+        for w in (self.avant, self.nb, self.apres, self.b_dessin):
             h.addWidget(w)
         h.addStretch(1)
         v.addLayout(h)
@@ -62,6 +69,17 @@ class Dessins(QWidget):
     def image(self):
         return self.liste[self.rang][0] if self.liste else ""
 
+    def montrer_piece(self, px):
+        """La pièce choisie en grand, tant que la tenue n'est pas dessinée à ses réglages ; None : revenir au dessin."""
+        self.piece_vue = px
+        if px is not None:
+            self.vue.setPixmap(px)
+        elif self.liste:
+            self._maj()
+        else:
+            self.vue.setText(self.texte)
+        self.b_dessin.setVisible(px is not None and bool(self.liste))
+
     def donnees(self):
         return self.liste[self.rang][1] if self.liste else None
 
@@ -72,7 +90,7 @@ class Dessins(QWidget):
         self.avant.setEnabled(self.rang > 0)
         self.apres.setEnabled(self.rang < n - 1)
         self.nb.setText(f"{self.rang + 1} / {n}")
-        if n:
+        if n and self.piece_vue is None:
             px = QPixmap(self.image())
             if not px.isNull():
                 self.vue.setPixmap(px.scaled(self.vue.size() - QSize(12, 12), Qt.KeepAspectRatio, Qt.SmoothTransformation))
@@ -88,7 +106,8 @@ class _Fenetre(QDialog):
     """Ce que les deux fenêtres partagent : une tâche à la fois, la ligne d'état, la fermeture."""
 
     def _debut(self, parent, titre):
-        self.ed, self.params, self.tache, self.resultat, self._test_oui = parent.ed, parent.params, None, None, False
+        self.ed, self.params, self.tache, self.resultat, self._test_oui = getattr(parent, "ed", None), parent.params, None, None, False
+        self._gardees = []
         self.setWindowTitle(titre)
 
     def _etat(self):
@@ -103,8 +122,10 @@ class _Fenetre(QDialog):
 
     def _lancer(self, fonction, titre, attente, fini):
         self.tache = Tache(lambda t: fonction(), titre)
-        self.ed.taches.append(self.tache)
-        self.ed.encart.suivre(self.tache, titre)
+        self._gardees.append(self.tache)
+        if getattr(self.ed, "encart", None) is not None and hasattr(self.ed, "taches"):       # depuis la bibliothèque, il n'y a pas toujours de timeline
+            self.ed.taches.append(self.tache)
+            self.ed.encart.suivre(self.tache, titre)
         self.etat.setText(attente)
 
         def fin(r, e):
@@ -151,12 +172,14 @@ class _Fenetre(QDialog):
 class DialogueComposer(_Fenetre):
     """La tenue dans les listes : on choisit, on dessine, on voit, on change, on valide."""
 
-    def __init__(self, parent, compo=None):
+    def __init__(self, parent, compo=None, sans_dessin=False, phrase=""):
+        """`sans_dessin` : la tenue peut être validée sans image (fiche de tenue, personnage). `phrase` : un texte déjà écrit, à lire si l'on veut."""
         super().__init__(parent)
         self._debut(parent, _("Composer une tenue"))
-        self.resize(860, 600)
+        self.sans_dessin = sans_dessin
+        self.resize(900, 660)
         self.compo = TC.nettoyer(compo or {"pour": "f"})
-        self._muet = False
+        self._muet, self._note = False, ""
         lay = QVBoxLayout(self)
         h = QHBoxLayout()
         self.phrase = QLineEdit()
@@ -176,6 +199,7 @@ class DialogueComposer(_Fenetre):
         lay.addLayout(h)
         corps = QHBoxLayout()
         g = QVBoxLayout()
+        corps.addLayout(g, 1)
         h = QHBoxLayout()
         self.pour = QComboBox()
         self.pour.setAccessibleName(_("Pour"))
@@ -184,17 +208,32 @@ class DialogueComposer(_Fenetre):
         self.pour.currentIndexChanged.connect(lambda _i: self._change_pour())
         h.addWidget(self.pour)
         self.b_plus = QPushButton(_("+ Ajouter une pièce"))
-        self.menu = QMenu(self)
-        self.menu.aboutToShow.connect(self._menu)
-        self.b_plus.setMenu(self.menu)
+        self.b_plus.setToolTip(_("Vêtements, chaussures, collants, bijoux, lunettes, en images ; et les vôtres"))
+        self.b_plus.setStyleSheet("font-weight:600")
+        self.b_plus.clicked.connect(lambda: self.choisir_piece())
         h.addWidget(self.b_plus, 1)
+        g.addLayout(h)
+        self.onglets = QTabWidget()
+        g.addWidget(self.onglets, 1)
+        self.onglets.addTab(self._ensemble(), _("Vue d'ensemble"))
+        page = QWidget()
+        g = QVBoxLayout(page)
+        g.setContentsMargins(4, 4, 4, 4)
+        self.onglets.addTab(page, _("Régler une pièce"))
+        h = QHBoxLayout()
+        self.b_mienne = QPushButton(_("Modifier…"))
+        self.b_mienne.setToolTip(_("Son nom, sa description, sa photo"))
+        self.b_mienne.clicked.connect(lambda: self.modifier_piece())
+        h.addWidget(self.b_mienne)
         self.b_moins = QPushButton(_("Retirer"))
         self.b_moins.clicked.connect(lambda: self.retirer())
         h.addWidget(self.b_moins)
+        h.addStretch(1)
         g.addLayout(h)
         self.liste = QListWidget()
         self.liste.setAccessibleName(_("Pièces de la tenue"))
-        self.liste.setFixedHeight(112)
+        en_images(self.liste, 64, 92, 104)
+        self.liste.setFixedHeight(116)
         self.liste.currentRowChanged.connect(lambda _r: self._montrer())
         g.addWidget(self.liste)
         f = QFormLayout()
@@ -213,7 +252,6 @@ class DialogueComposer(_Fenetre):
         self.details.itemChanged.connect(lambda _i: self._regler_details())
         g.addWidget(QLabel(_("Détails (quatre au plus)")))
         g.addWidget(self.details, 1)
-        corps.addLayout(g, 1)
         d = QVBoxLayout()
         self.dessins = Dessins(self._revenir, _("La tenue dessinée apparaîtra ici, en grand."))
         d.addWidget(self.dessins, 1)
@@ -222,9 +260,20 @@ class DialogueComposer(_Fenetre):
         d.addWidget(self.b_dessin)
         corps.addLayout(d, 1)
         lay.addLayout(corps, 1)
+        from .cartes_assistant import ChampAmeliorable
+        self.champ = ChampAmeliorable("", "tenue", 3, lambda _c: self.ameliorer(), _("La description de la tenue s'écrit ici au fil de vos choix ; vous pouvez la corriger."))
+        self.champ.t.setAccessibleName(_("Description de la tenue"))
+        self.champ.change.connect(self._ecrit)
+        lay.addWidget(self.champ)
+        self.b_listes = QPushButton(_("Reprendre le texte de mes choix"))
+        self.b_listes.setToolTip(_("Abandonne le texte corrigé ; les pièces ne changent pas"))
+        self.b_listes.clicked.connect(lambda: self.reprendre_choix())
         lay.addWidget(self._etat())
         self._boutons(lay)
+        lay.itemAt(lay.count() - 1).layout().insertWidget(0, self.b_listes)
         self._tout()
+        if phrase and not self.compo["pieces"]:
+            self.phrase.setText(phrase)
 
     # ---- les listes
     def _tout(self, rang=0):
@@ -232,10 +281,162 @@ class DialogueComposer(_Fenetre):
         self.pour.setCurrentIndex(self.pour.findData(self.compo["pour"]))
         self.liste.clear()
         for p in self.compo["pieces"]:
-            self.liste.addItem(TC.nom_piece(p))
+            self.liste.addItem(QListWidgetItem(QIcon(vignette(p, 64, 64)), TC.nom_piece(p)))
         self.liste.setCurrentRow(min(rang, self.liste.count() - 1))
+        for k in self.rangs:
+            self._remplir_rang(k)
         self._muet = False
         self._montrer()
+
+    # ---- la vue d'ensemble : une liste par rubrique (Philippe, 28/12 22h42 : « ça c'est super, mais non modifiable ni améliorable »)
+    def _ensemble(self):
+        from . import catalogue_prompts as CP
+        zone = QScrollArea()
+        zone.setWidgetResizable(True)
+        zone.setFrameShape(QScrollArea.NoFrame)
+        w = QWidget()
+        f = QFormLayout(w)
+        f.setContentsMargins(4, 4, 4, 4)
+        self.rangs, self.reglages = {}, {}
+        rubriques = [(k, n) for k, n, _g in CP.rubriques("piece")]
+        ou = next((i for i, (k, _n) in enumerate(rubriques) if k == "chaussures"), 0)
+        rubriques.insert(ou, ("collants", dict(TC.FAMILLES)["collants"]))
+        for k, nom in rubriques:
+            c = QComboBox()
+            c.setAccessibleName(nom)
+            c.setIconSize(QSize(26, 26))
+            c.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            c.setMinimumContentsLength(12)
+            c.activated.connect(lambda i, r=k: self._choisi(r, i))
+            self.rangs[k] = c
+            h = QHBoxLayout()
+            h.addWidget(c, 1)
+            if k != "matiere":
+                b = QToolButton()
+                b.setText(_("Régler…"))
+                b.setToolTip(_("Matière, couleur, coupe, détails de cette pièce"))
+                b.clicked.connect(lambda _c=False, r=k: self.regler_rang(r))
+                self.reglages[k] = b
+                h.addWidget(b)
+            f.addRow(nom, h)
+        zone.setWidget(w)
+        zone.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        zone.setMinimumWidth(w.minimumSizeHint().width() + zone.verticalScrollBar().sizeHint().width() + 4)
+        return zone
+
+    def _du_rang(self, k):
+        """Où sont les pièces de cette rubrique dans la tenue."""
+        return [i for i, p in enumerate(self.compo["pieces"]) if TC.rang(p) == k]
+
+    def _remplir_rang(self, k):
+        from . import catalogue_prompts as CP
+        c = self.rangs[k]
+        c.clear()
+        c.addItem("—", None)
+        if k == "matiere":
+            for e in CP.entrees("matiere"):
+                c.addItem(e["nom_affiche"], e["id"])
+            c.setCurrentIndex(max(0, c.findData(self.compo.get("finition") or "")))
+            return
+        ici = self._du_rang(k)
+        p = self.compo["pieces"][ici[0]] if ici else None
+        choix = self._choix(k)
+        rang = next((i for i, (_n, x) in enumerate(choix) if x == p), None) if p else None
+        if p and rang is None:                             # réglée : elle a son nom et son image à elle
+            choix, rang = [(TC.nom_piece(p), p)] + choix, 0
+        for i, (n, x) in enumerate(choix):
+            c.addItem(QIcon(vignette(x, 30, 30)), n + (f" (+{len(ici) - 1})" if i == rang and len(ici) > 1 else ""), x)
+            donnee_image(c, c.count() - 1, photo(x))
+        c.addItem(_("+ Ma pièce…"), "neuve")
+        c.setCurrentIndex(0 if rang is None else rang + 1)
+        self.reglages[k].setEnabled(bool(p))
+
+    def _choix(self, k):
+        """Les miennes, puis les modèles, puis les pièces de base qui n'ont pas de modèle : [(nom, pièce)]. Gardé : seize listes à remplir."""
+        pour = self.compo["pour"]
+        if getattr(self, "_menus", ("",))[0] != pour:
+            self._menus = (pour, {})
+            for fam, _n in TC.FAMILLES:
+                prets = TC.modeles(pour, fam)
+                faites = {p["piece"] for _x, p in prets}
+                base = [(n, TC.nettoyer({"pour": pour, "pieces": [{"piece": i}]})["pieces"][0]) for i, n in TC.pieces(pour, fam) if i not in faites or fam == "collants"]
+                for n, p in prets + base:
+                    self._menus[1].setdefault(TC.rang(p), []).append((n, p))
+            for r in self._menus[1].values():
+                r.sort(key=lambda x: _alpha(x[0]))
+            try:
+                siennes = PM.toutes(self.params)
+            except OSError:
+                siennes = []
+            for p in reversed(siennes):
+                self._menus[1].setdefault(TC.rang(p), []).insert(0, ("★ " + p["nom"], p))
+        return self._menus[1].get(k, [])
+
+    def _choisi(self, k, i):
+        x = self.rangs[k].itemData(i)
+        if k == "matiere":
+            self.compo = TC.nettoyer(dict(self.compo, finition=x or ""))
+            self._change()
+            return
+        ici = self._du_rang(k)
+        if x == "neuve":
+            fam = {"chapeau": "accessoire", "collier": "bijou", "pendentif": "bijou", "boucles": "bijou", "bracelet": "bijou", "bague": "bijou"}.get(k, k)
+            d = MaPiece(self, self.params, fam)
+            ok = self._test_piece(d) if hasattr(self, "_test_piece") else d.exec() == QDialog.Accepted
+            x = d.piece if ok else None
+            self._menus = ("",)
+            if x is None:
+                self._remplir_rang(k)
+                return
+        pieces = list(self.compo["pieces"])
+        if x is None:
+            if ici:
+                del pieces[ici[0]]
+        elif ici:
+            pieces[ici[0]] = x
+        else:
+            pieces.append(x)
+        self.compo = TC.nettoyer(dict(self.compo, pieces=pieces))
+        n = next((j for j, p in enumerate(self.compo["pieces"]) if x and p == x), 0)
+        self._change(n)
+
+    def _change(self, rang=None):
+        """Un choix a changé : les listes suivent, et un texte écrit à la main est gardé, en le disant."""
+        self._tout(max(0, self.liste.currentRow()) if rang is None else rang)
+
+    def regler_rang(self, k):
+        ici = self._du_rang(k)
+        if ici:
+            self.liste.setCurrentRow(ici[0])
+            self.onglets.setCurrentIndex(1)
+
+    # ---- le texte : il suit les choix, se corrige, s'améliore
+    def _ecrit(self):
+        if self._muet or getattr(self, "_texte_muet", False):
+            return
+        t = " ".join(self.champ.texte().split())
+        c = {k: v for k, v in self.compo.items() if k not in ("texte", "texte_en")}
+        if t and t != TC.description(c, True):
+            c["texte"] = t
+        self.compo = TC.nettoyer(c)
+        self._maj()
+
+    def _montrer_texte(self):
+        t = TC.description(self.compo)
+        if " ".join(self.champ.texte().split()) != t:
+            self._texte_muet = True
+            self.champ.mettre(t)
+            self._texte_muet = False
+
+    def ameliorer(self):
+        from .dialogues_tenues import ameliorer
+        choix = TC.description(self.compo, True)
+        ameliorer(self, self.champ, (self.b_valider, self.b_dessin), self.etat,
+                  _("les pièces choisies, à garder toutes et à décrire dans le texte : {t}", t=choix) if self.compo.get("texte") and choix else "")
+
+    def reprendre_choix(self):
+        self.compo = TC.nettoyer({k: v for k, v in self.compo.items() if k not in ("texte", "texte_en")})
+        self._maj()
 
     def piece(self):
         r = self.liste.currentRow()
@@ -246,7 +447,7 @@ class DialogueComposer(_Fenetre):
             return
         self._muet = True
         p = self.piece()
-        fam = TC.PIECES[p["piece"]][2] if p else ""
+        fam = TC.famille(p) if p else ""
         for k, c in self.combos.items():
             c.clear()
             if k != "motif":
@@ -287,7 +488,7 @@ class DialogueComposer(_Fenetre):
             self.combos["couleur2"].setEnabled(p["motif"] != "uni")
             self.combos["couleur2"].setCurrentIndex(max(0, self.combos["couleur2"].findData(p["couleur2"])))
             self._muet = False
-        self.liste.currentItem().setText(TC.nom_piece(p))
+        self._repeindre()
         self._maj()
 
     def _regler_details(self):
@@ -305,7 +506,16 @@ class DialogueComposer(_Fenetre):
             self.etat.setText(_("Quatre détails au plus par pièce : décochez-en un d'abord."))
             return
         p["details"] = coches
+        self._repeindre()
         self._maj()
+
+    def _repeindre(self):
+        """L'image de la pièce suit ses réglages."""
+        it, p = self.liste.currentItem(), self.piece()
+        if it is not None and p is not None:
+            it.setText(TC.nom_piece(p))
+            it.setIcon(QIcon(vignette(p, 64, 64)))
+            self._remplir_rang(TC.rang(p))
 
     def _change_pour(self):
         if self._muet:
@@ -316,21 +526,32 @@ class DialogueComposer(_Fenetre):
         if len(self.compo["pieces"]) < avant:
             self.etat.setText(_("Les pièces qui n'existent pas dans cette liste ont été retirées."))
 
-    def _menu(self):
-        self.menu.clear()
-        for fam, lib in TC.FAMILLES:
-            choix = TC.pieces(self.compo["pour"], fam)
-            if choix:
-                m = self.menu.addMenu(lib)
-                for i, n in choix:
-                    m.addAction(n, lambda k=i: self.ajouter(k))
+    def choisir_piece(self):
+        d = ChoisirPiece(self, self.params, self.compo["pour"], self.ajouter)
+        self._test_choisir(d) if hasattr(self, "_test_choisir") else d.exec()
+        self._menus = ("",)                                # une pièce à moi a pu être ajoutée
+        self._change()
 
-    def ajouter(self, ident):
+    def ajouter(self, piece):
+        """Un identifiant des listes, ou une pièce déjà réglée. Renvoie ce qui s'est passé, en une phrase."""
         if len(self.compo["pieces"]) >= TC.MAX_PIECES:
-            self.etat.setText(_("Dix pièces au plus, bijoux compris."))
-            return
-        self.compo = TC.nettoyer({"pour": self.compo["pour"], "pieces": self.compo["pieces"] + [{"piece": ident}]})
+            t = _("{n} pièces au plus, bijoux compris.", n=TC.MAX_PIECES)
+            self.etat.setText(t)
+            return t
+        self.compo = TC.nettoyer({**self.compo, "pieces": self.compo["pieces"] + [piece if isinstance(piece, dict) else {"piece": piece}]})
         self._tout(len(self.compo["pieces"]) - 1)
+        return _("✓ {p} : dans la tenue ({n} sur {m}).", p=TC.nom_piece(self.compo["pieces"][-1]), n=len(self.compo["pieces"]), m=TC.MAX_PIECES)
+
+    def modifier_piece(self):
+        p, r = self.piece(), self.liste.currentRow()
+        if p is None or p["piece"] != TC.PERSO:
+            return
+        d = MaPiece(self, self.params, p["fam"], p)
+        ok = self._test_piece(d) if hasattr(self, "_test_piece") else d.exec() == QDialog.Accepted
+        if ok and d.piece:
+            self.compo["pieces"][r] = d.piece
+            self._menus = ("",)
+            self._tout(r)
 
     def retirer(self):
         r = self.liste.currentRow()
@@ -369,13 +590,16 @@ class DialogueComposer(_Fenetre):
         if self.en_calcul() or not self.compo["pieces"]:
             return None
         params, compo = self.params, TC.nettoyer(self.compo)
-        return self._lancer(lambda: TC.dessiner(params, compo), _("Dessin de la tenue"), _("Gemini dessine la tenue (dix à trente secondes)…"),
-                            lambda png: self.dessins.ajouter(png, compo))
+
+        def travail():
+            c = TC.traduire(compo)
+            return TC.dessiner(params, c), c
+        return self._lancer(travail, _("Dessin de la tenue"), _("Gemini dessine la tenue (dix à trente secondes)…"), lambda r: self.dessins.ajouter(*r))
 
     def _revenir(self):
         """Un dessin précédent remet ses choix."""
         self.compo = TC.nettoyer(self.dessins.donnees())
-        self._tout()
+        self._tout(max(0, self.liste.currentRow()))
 
     def _maj(self):
         libre, a = not self.en_calcul(), bool(self.compo["pieces"])
@@ -384,21 +608,32 @@ class DialogueComposer(_Fenetre):
         self.b_phrase.setEnabled(libre and bool(self.phrase.text().strip()))
         self.b_photo.setEnabled(libre)
         self.b_moins.setEnabled(libre and a)
+        self._montrer_texte()
+        a_la_main = bool(self.compo.get("texte"))
+        self.b_listes.setVisible(a_la_main)
+        self.champ.b.setEnabled(libre and bool(self.champ.texte()))
+        p = self.piece()
+        self.b_mienne.setVisible(bool(p) and p["piece"] == TC.PERSO)
+        self.b_mienne.setEnabled(libre)
+        self.dessins.montrer_piece(vignette(p, 300, 300) if p and not a_jour else None)
         self.b_plus.setEnabled(libre)
         self.pour.setEnabled(libre)
         self.b_dessin.setEnabled(libre and a)
         self.b_dessin.setText(_("Redessiner ({p} $)", p=_prix()) if image else _("Dessiner la tenue ({p} $)", p=_prix()))
-        self.b_valider.setEnabled(libre and a_jour)
+        self.b_valider.setEnabled(libre and (a_jour or (self.sans_dessin and a)))
         if libre and not self.etat.text().startswith("✕"):
-            note, self._note = getattr(self, "_note", ""), ""
+            note, self._note = self._note, ""
+            if not note and a_la_main and not a_jour:
+                note = _("Votre texte part à la place des choix. Une pièce changée depuis ? « ✨ Améliorer » la remet dans le texte.")
             self.etat.setText(note or (_("Ajoutez une pièce, écrivez une phrase ou donnez une photo.") if not a else
                                        "" if not image else _("Elle vous plaît ? Validez. Sinon, changez un choix et redessinez.") if a_jour else
-                                       _("Vos choix ont changé depuis ce dessin : redessinez, ou revenez au dessin avec ◀ ▶.")))
+                                       _("Vos choix ont changé depuis ce dessin : redessinez, ou revenez au dessin.")))
 
     def valider(self):
         if not self.b_valider.isEnabled():
             return
-        self.resultat = TC.en_tenue(self.dessins.donnees(), self.dessins.image())
+        c = TC.nettoyer(self.compo)
+        self.resultat = TC.en_tenue(c, self.dessins.image() if self.dessins.donnees() == c else "")
         self.accept()
 
 

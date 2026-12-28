@@ -351,6 +351,13 @@ class DialogueBibliothequeCreations(QDialog):
             im.setPixmap(QPixmap(ap).scaled(420, 220, Qt.KeepAspectRatio, Qt.SmoothTransformation))
             avec_image(im, ap)
             self.v_detail.addWidget(im)
+        if planche and e["genre"] in ("personnage", "musicien"):
+            from .mots_fiche import a_des_mots
+            if a_des_mots(planche):
+                bm = QPushButton(_("Effacer les mots sous les vues (gratuit)"))
+                bm.setToolTip(_("Fait sur ce poste ; la fiche avec ses mots reste à côté, cachée dans son dossier"))
+                bm.clicked.connect(self.effacer_mots)
+                self.v_detail.addWidget(bm, 0, Qt.AlignLeft)
         if e["genre"] in ("personnage", "musicien", "objet"):
             self.v_detail.addWidget(aide(_("✓ Fiche faite : c'est elle que les moteurs vidéo reçoivent pour garder le même visage (ou "
                                            "le même objet) d'un plan à l'autre.") if planche else
@@ -698,9 +705,7 @@ class DialogueBibliothequeCreations(QDialog):
             d["famille"] = self.extra["famille"].currentData()
         if "tenue" in self.extra:
             from . import tenues as T
-            t = T.trouver(self.params, self.extra["tenue"].currentData())
-            d["tenue"] = {"id": t["id"], "nom": t["nom"], "description": t["description"], "en": t.get("en", ""),
-                          "image": t.get("image", "")} if t else None
+            d["tenue"] = T.portee(T.trouver(self.params, self.extra["tenue"].currentData()))
         return d
 
     def choisir_genre(self, role):
@@ -1280,18 +1285,60 @@ class DialogueBibliothequeCreations(QDialog):
             self.remplir(d.ajoutees[-1]["id"])
 
     def composer_tenue(self):
-        from .dialogues_catalogue_prompts import ComposerTenue
-        d = ComposerTenue(self)
-        if d.exec() == QDialog.Accepted and d.resultat and d.resultat[0]:
-            fr, en = d.resultat
-            self.desc.mettre(fr)
-            self.enregistrer(donnees={"en": en, "fr_origine": fr})
+        """1.4.227 : la même fenêtre partout ; une tenue composée se rouvre avec ses choix, un texte écrit à la main n'est jamais perdu."""
+        from .dialogues_tenue_composee import DialogueComposer
+        e, texte = self.courante, self.desc.texte().strip()
+        do = e.get("donnees") or {}
+        a_elle = bool(do.get("composition")) and texte == (do.get("fr_origine") or "").strip()
+        d = DialogueComposer(self, do["composition"] if a_elle else None, True, texte)
+        ok = self._test_composer(d) if hasattr(self, "_test_composer") else d.exec() == QDialog.Accepted
+        if not ok or not d.resultat:
+            return
+        r = d.resultat
+        fr, neuf = r["description"], {"en": r["en"], "fr_origine": r["description"], "composition": r["composition"], "empreinte": r["empreinte"]}
+        if texte and not a_elle and texte != fr:
+            quoi = self._texte_ecrit(texte)
+            if quoi == "annuler":
+                return
+            if quoi == "ajouter":                          # le texte dit plus que les listes : la composition ne suffit plus à le refaire
+                fr = texte + " ; " + fr
+                neuf = {"en": "", "fr_origine": "", "composition": None, "empreinte": ""}
+        self.desc.mettre(fr)
+        self.enregistrer({"image_tenue": r["image"]} if r["image"] else None, neuf)
+        if not r["image"] and (e.get("fichiers") or {}).get("image_tenue"):
+            self.etat.setText(_("✓ Tenue composée. Son image est celle d'avant : « Faire son image (Gemini)… » pour la refaire."))
+
+    def _texte_ecrit(self, texte):
+        if hasattr(self, "_test_texte"):
+            return self._test_texte
+        m = QMessageBox(self)
+        m.setWindowTitle(_("Composer une tenue"))
+        m.setText(_("Cette fiche a déjà une description :\n« {t} »", t=texte[:300]))
+        remplacer = m.addButton(_("La remplacer"), QMessageBox.AcceptRole)
+        ajouter = m.addButton(_("Ajouter à la suite"), QMessageBox.AcceptRole)
+        m.addButton(_("Annuler"), QMessageBox.RejectRole)
+        m.exec()
+        return "remplacer" if m.clickedButton() is remplacer else "ajouter" if m.clickedButton() is ajouter else "annuler"
 
     def ajouter_tenue_prete(self, x):
         t = B.garder(self.params, "tenue", x["nom"], x["description"], None, {"famille": x["famille"], "en": x["en"]})
         self.filtre.setCurrentIndex(0)
         self.remplir(t["id"])
         self.etat.setText(_("✓ Tenue « {n} » ajoutée : modifiez-la si vous voulez, puis mettez-la à vos personnages.", n=x["nom"]))
+
+    def effacer_mots(self):
+        import shutil
+        import tempfile
+        from .mots_fiche import effacer
+        p = self.courante["fichiers"]["planche"]
+        d, nom = os.path.split(p)
+        try:
+            shutil.copyfile(p, os.path.join(d, "." + nom + ".avec_mots"))
+            neuve = shutil.copyfile(p, os.path.join(tempfile.mkdtemp(prefix="philcut-fiche-"), nom))
+            if effacer(neuve):
+                self.enregistrer({"planche": neuve})
+        except OSError as x:
+            self.etat.setText("✕ " + texte_erreur(x))
 
     def faire_planche_lieu(self):
         from . import sequence_ia as Q
@@ -1314,6 +1361,14 @@ class DialogueBibliothequeCreations(QDialog):
         if getattr(self, "_test_oui", None) is None and QMessageBox.question(
                 self, _("Faire son image"), _("L'image est dessinée par Gemini (votre clef), environ 0,04 $. Continuer ?")) != QMessageBox.Yes:
             return
+        do = e.get("donnees") or {}
+        if do.get("composition") and self.desc.texte().strip() == (do.get("fr_origine") or "").strip():      # 1.4.227 : avec mes pièces en photo
+            from . import tenue_composee as TC
+            params, compo = self.params, do["composition"]
+            self._lancer(lambda t: TC.dessiner(params, TC.traduire(compo)), _("Image de « {n} »", n=self.nom.text()),
+                         lambda r: r and self.enregistrer({"image_tenue": r}, {"empreinte": TC.empreinte(r)}))
+            return
+        from .tenue_composee import SI_BIJOUX
         texte = self._anglais_pret(e) or Q._anglais(self.desc.texte(), True)
         params, dossier = self.params, e["dossier"]
 
@@ -1321,7 +1376,7 @@ class DialogueBibliothequeCreations(QDialog):
             t.avancer(0.1, _("dessin de la tenue"))
             png = ia.generer_image(params, "Fashion reference image of ONE outfit, on an invisible mannequin, plain light grey "
                                            "background, front view, even studio light, photorealistic, no person, no face, no text, no "
-                                           "logo: " + texte)
+                                           "logo: " + texte + SI_BIJOUX)
             sortie = os.path.join(dossier, "_tenue_tmp.png")
             with open(sortie, "wb") as f:
                 f.write(png)
@@ -1446,6 +1501,7 @@ class DialogueBibliothequeCreations(QDialog):
 
     def faire_fiche(self):
         from . import sequence_ia as Q
+        from .tenues import marque
         e = copy.deepcopy(self.courante)
         images = [p for _r, p in self._photos(e)]
         if getattr(self, "_test_oui", None) is None and QMessageBox.question(
@@ -1468,7 +1524,7 @@ class DialogueBibliothequeCreations(QDialog):
             t.avancer(0.1, _("dessin de la fiche"))
             r = Q.planche_personnage(seq, p, params)
             return p.get("planche") or (r if isinstance(r, str) else "")
-        self._lancer(travail, _("Fiche de « {n} »", n=p["nom"]), lambda r: r and self.enregistrer({"planche": r}))
+        self._lancer(travail, _("Fiche de « {n} »", n=p["nom"]), lambda r: r and self.enregistrer({"planche": r}, {"planche_tenue": marque(d.get("tenue"))}))
 
     def variantes_voix(self, e):
         from .dialogues_mes_voix import DialogueMesVoix

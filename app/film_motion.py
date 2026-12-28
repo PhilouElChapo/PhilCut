@@ -169,6 +169,8 @@ def envois(params, film, k):
         out.append((_("lieu") if p.get("suite") else _("départ"), lieu))
     for b in qui(params, p):
         out.append((b["nom"], b["fiche"]))
+        if b.get("tenue_image"):
+            out.append((_("{n}, sa tenue", n=b["nom"]), b["tenue_image"]))
         out += [(_("{n}, de près", n=b["nom"]), g) for g in b.get("gros_plans") or []]
     out += [(i, image(film, i)) for i in p.get("images") or [] if i != p.get("lieu") and image(film, i) and not _est_lieu(film, i)]
     if arrivee(film, k):
@@ -268,6 +270,7 @@ def filmer(params, film, k, progression=None, arret=lambda: False):
     dep = depart(film, k)
     gens = qui(params, p)
     refs = [(b["nom"], [b["fiche"]] + list(b.get("gros_plans") or [])) for b in gens]
+    refs += [(f"{TENUE_EXACTE} {b['nom']}", [b["tenue_image"]]) for b in gens if b.get("tenue_image")]
     lieu = image(film, p.get("lieu"))
     if lieu and lieu != dep:                       # plan qui suit : la photo du lieu garde le lieu juste
         refs.append(("The place", [lieu]))
@@ -297,6 +300,9 @@ def _est_lieu(film, ident):
     return any(m["id"] == ident and m.get("decor") for m in film.get("mes_images") or [])
 
 
+TENUE_EXACTE = "the EXACT CLOTHES, shoes and jewellery worn in this shot, in place of the clothes seen on the sheet, by"
+
+
 def preparer_guide(params, film, k):
     """(plan 3D, images) d'un plan filmé avec brouillon : les fiches sans redessin, le lieu (ou la dernière image) comme décor."""
     p = film["plans"][k]
@@ -310,6 +316,9 @@ def preparer_guide(params, film, k):
     for b in qui(params, p):
         images[b["id"]] = {"chemin": b["fiche"], "fiche": b["fiche"], "nom_biblio": b["nom"], "genre_biblio": b["genre"],
                            "en": f"{b['nom']}" + (f", wearing {habit(b)}" if habit(b) else "") + f": {b['description']}"}
+    for b in qui(params, p):
+        if b.get("tenue_image"):
+            images[f"{b['id']}_tenue"] = {"chemin": b["tenue_image"], "telle": True, "en": f"{TENUE_EXACTE} {b['nom']}"}
     for i in p.get("images") or []:
         if i != p.get("lieu") and image(film, i) and not _est_lieu(film, i) and i not in images:
             images[i] = {"chemin": image(film, i), "telle": True, "en": f"the object {i}"}

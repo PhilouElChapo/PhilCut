@@ -77,6 +77,8 @@ def toutes(params):
     out = []
     try:
         for e in B.lister(params, ["tenue"]):
+            if (e.get("donnees") or {}).get("piece_de"):       # 1.4.227 : un collier, une bague à soi : une pièce, pas une tenue
+                continue
             out.append({"id": "biblio:" + e["id"], "nom": e["nom"], "description": e.get("description", ""),
                         "en": (e.get("donnees") or {}).get("en", ""), "image": (e.get("fichiers") or {}).get("image_tenue", ""),
                         "vue": B.apercu(e),          # 1.4.195 : ce qu'on montre (une photo rangée aussi) ; « image » seule part aux IA
@@ -103,7 +105,7 @@ def toutes(params):
 _DU_MOMENT = {}
 
 
-def du_moment(nom, description, en="", image=""):
+def du_moment(nom, description, en="", image="", composition=None, empreinte=""):
     """Une tenue pour cette fois ; son image est copiée à l'abri du ménage des fichiers temporaires."""
     import os
     import shutil
@@ -116,7 +118,8 @@ def du_moment(nom, description, en="", image=""):
         cible = os.path.join(d, i + os.path.splitext(image)[1].lower())
         shutil.copyfile(image, cible)
         image = cible
-    return connaitre({"id": "moment:" + i, "nom": nom, "description": description, "en": en, "image": image})
+    return connaitre({"id": "moment:" + i, "nom": nom, "description": description, "en": en, "image": image,
+                      "composition": composition, "empreinte": empreinte})
 
 
 def connaitre(t):
@@ -124,6 +127,23 @@ def connaitre(t):
     if t and str(t.get("id", "")).startswith("moment:"):
         _DU_MOMENT[t["id"]] = dict(t, vue=t.get("image", ""), source="moment")
     return (t or {}).get("id", "")
+
+
+def portee(t):
+    """Ce qu'un personnage ou une scène garde de sa tenue, ses choix compris, pour la rouvrir et la retoucher."""
+    if not t:
+        return None
+    out = {"id": t["id"], "nom": t["nom"], "description": t["description"], "en": t.get("en", ""), "image": t.get("image", "")}
+    if t.get("composition"):
+        out.update(composition=t["composition"], empreinte=t.get("empreinte", ""))
+    return out
+
+
+def marque(t):
+    """Ce qui dit si une fiche a été dessinée avec cette tenue, telle qu'elle est aujourd'hui."""
+    import os
+    t = t or {}
+    return f"{t.get('id', '')}|{os.path.getsize(t['image']) if t.get('image') and os.path.isfile(t['image']) else 0}"
 
 
 def trouver(params, ident):

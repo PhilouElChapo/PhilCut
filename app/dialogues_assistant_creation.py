@@ -1333,9 +1333,7 @@ class DialogueAssistant(QDialog):
         ht = QHBoxLayout()
         ht.addWidget(QLabel(_("Tenue dans cette scène")))
         def tenue(ident, carte=carte):
-            t = T.trouver(self.params, ident)
-            carte.e["tenue"] = {"id": t["id"], "nom": t["nom"], "description": t["description"], "en": t.get("en", ""),
-                                "image": t.get("image", "")} if t else None
+            carte.e["tenue"] = T.portee(T.trouver(self.params, ident))
         from .dialogues_tenues import ChoixTenue               # 1.4.195 : la tenue se voit, et se crée ici
         ct = ChoixTenue(self.params, T.connaitre(e.get("tenue")), _("Celle de sa fiche") if biblio else
                         _("Celle de l'image ou de la description"),
