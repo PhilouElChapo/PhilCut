@@ -1,4 +1,4 @@
-# Lecture seule : ce qui est gardé chez Modal (volume philcut-modeles). Ne lance aucun calcul, n'efface rien.
+# Essai à part, sans lien avec PhilCut : temps mis par Piper chez Modal pour dire une phrase. Rien n'est gardé, rien n'est effacé.
 name: Liste Modal
 
 on:
@@ -11,36 +11,83 @@ permissions:
   contents: read
 
 jobs:
-  liste:
+  delai:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 20
     steps:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -q modal
-      - name: Liste
+      - run: pip install -q modal requests
+      - name: Mesure
         env:
           MODAL_JETON: ${{ secrets.MODAL_JETON }}
         run: |
-          python - <<'PY'
-          import datetime, os
+          cat > optimus_delai.py <<'PY'
+          import time
+          T_IMPORT = time.time()
           import modal
-          i, s = os.environ["MODAL_JETON"].strip().replace(" ", "").split(":", 1)
-          client = modal.Client.from_credentials(i, s)
-          vol = modal.Volume.from_name("philcut-modeles", client=client)
-          def liste(chemin):
-              try:
-                  return list(vol.listdir(chemin))
-              except Exception as e:
-                  print("  illisible :", type(e).__name__, str(e)[:120])
-                  return []
-          print("RACINE")
-          for f in liste("/"):
-              print("  ", f.path, f.type.name)
-          print("VOIX")
-          voix = liste("/voix")
-          for f in voix:
-              print("  ", f.path, round(f.size / 1e6, 1), "Mo", datetime.datetime.fromtimestamp(f.mtime).isoformat())
-          print("total voix :", len(voix))
+
+          image = (modal.Image.debian_slim(python_version="3.12")
+                   .pip_install("piper-tts", "lameenc", "fastapi[standard]")
+                   .run_commands("mkdir -p /voix && cd /voix && python -m piper.download_voices fr_FR-siwis-medium fr_FR-tom-medium"))
+          app = modal.App("optimus-essai-delai")
+
+          @app.cls(image=image, cpu=2, memory=1024, scaledown_window=5, max_containers=1, timeout=120)
+          class Voix:
+              @modal.enter()
+              def charger(self):
+                  import uuid
+                  t = time.time()
+                  from piper import PiperVoice
+                  self.v = PiperVoice.load("/voix/fr_FR-tom-medium.onnx")
+                  self.id = uuid.uuid4().hex[:6]
+                  self.charge = time.time() - t
+
+              @modal.fastapi_endpoint(method="GET")
+              def dire(self, t: str):
+                  import lameenc
+                  from fastapi import Response
+                  a = time.time()
+                  pcm, taux = b"", 22050
+                  for m in self.v.synthesize(t[:600]):
+                      pcm += m.audio_int16_bytes
+                      taux = m.sample_rate
+                  b = time.time()
+                  e = lameenc.Encoder()
+                  e.set_bit_rate(48); e.set_in_sample_rate(taux); e.set_channels(1); e.set_quality(5)
+                  mp3 = bytes(e.encode(pcm) + e.flush())
+                  return Response(mp3, media_type="audio/mpeg", headers={
+                      "x-id": self.id, "x-charge": f"{self.charge:.2f}", "x-voix": f"{b-a:.2f}",
+                      "x-mp3": f"{time.time()-b:.2f}", "x-son": f"{len(pcm)/2/taux:.1f}"})
+
+          @app.local_entrypoint()
+          def main():
+              import base64, requests
+              url = Voix().dire.get_web_url()
+              court = "Il fait neuf degrés au salon."
+              long = ("Il fait neuf degrés au salon, neuf virgule un à la lingerie et neuf et demi au bureau. "
+                      "Dehors, il fait huit degrés. Veux-tu que j'allume le radiateur du salon ?")
+              vus = set()
+              def appel(nom, texte):
+                  t = time.time()
+                  r = requests.get(url, params={"t": texte}, timeout=120)
+                  d = time.time() - t
+                  h = r.headers
+                  neuf = h.get("x-id") not in vus
+                  vus.add(h.get("x-id"))
+                  print(f"{nom:8} total {d:5.2f} s | {'ENDORMI' if neuf else 'reveille'} | http {r.status_code} | chargement {h.get('x-charge')} | "
+                        f"voix {h.get('x-voix')} | mp3 {h.get('x-mp3')} | son {h.get('x-son')} s | {len(r.content)} o", flush=True)
+                  return r.content
+              for tour in range(6):
+                  appel("court", court)
+                  s1 = appel("court", court)
+                  s2 = appel("long", long)
+                  if tour < 5:
+                      time.sleep(40)
+              print("SON " + base64.b64encode(s2).decode())
           PY
+          export MODAL_TOKEN_ID="${MODAL_JETON%%:*}" MODAL_TOKEN_SECRET="${MODAL_JETON#*:}"
+          echo "::add-mask::$MODAL_TOKEN_ID"; echo "::add-mask::$MODAL_TOKEN_SECRET"
+          modal run -q optimus_delai.py 2>&1 | sed -E 's#https://[^ ]*modal\.run[^ ]*#(adresse)#g'
+          exit ${PIPESTATUS[0]}
