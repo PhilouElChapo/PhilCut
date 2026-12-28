@@ -398,6 +398,15 @@ MINI_FAL = 512        # fal refuse une image de référence de moins de 300 px d
 RAPPORT_MIN, RAPPORT_MAX = 0.4, 2.5        # rapport largeur / hauteur accepté par fal pour les images de référence
 
 
+def _hors_bibliotheque(chemin):
+    """1.4.225 : la copie d'envoi d'une image de la bibliothèque va dans un dossier temporaire (« gros_plan2_512.png » s'y était rangé)."""
+    d = os.path.dirname(os.path.abspath(chemin))
+    if not os.path.isfile(os.path.join(d, "fiche.json")):
+        return chemin
+    import tempfile
+    return os.path.join(tempfile.mkdtemp(prefix="philcut-envoi-"), os.path.basename(chemin))
+
+
 def assez_grande(chemin, mini=MINI_FAL):
     """L'image si ses deux côtés font au moins `mini` px, sinon une copie agrandie (côté court = mini, bords nets,
     PNG à côté). 0.9.86 : les découpes de personnes partaient trop petites (« image_too_small »)."""
@@ -420,13 +429,13 @@ def assez_grande(chemin, mini=MINI_FAL):
         pe.drawImage((L - img.width()) // 2, (H - img.height()) // 2, img)
         pe.end()
         img = fond
-        chemin = os.path.splitext(chemin)[0] + "_cadre.png"
+        chemin = os.path.splitext(_hors_bibliotheque(chemin))[0] + "_cadre.png"
         img.save(chemin)
     if min(img.width(), img.height()) >= mini:
         return chemin
     k = mini / max(1, min(img.width(), img.height()))
     grande = img.scaled(round(img.width() * k), round(img.height() * k), Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
-    sortie = os.path.splitext(chemin)[0] + f"_{mini}.png"
+    sortie = os.path.splitext(_hors_bibliotheque(chemin))[0] + f"_{mini}.png"
     grande.save(sortie)
     return sortie
 

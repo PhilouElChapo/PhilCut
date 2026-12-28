@@ -63,7 +63,7 @@ class DialogueHarmoniser(QDialog):
         v.addLayout(h)
         self.phrase = QLineEdit((e.get("donnees") or {}).get("video_peaufinage", ""))
         self.phrase.setAccessibleName(_("Peaufiner"))
-        self.phrase.setPlaceholderText(_("Peaufiner, si besoin : cheveux châtains ondulés, lunettes retirées…"))
+        self.phrase.setPlaceholderText(_("Peaufiner, si besoin : cheveux châtains ondulés, léger sourire…"))
         v.addWidget(self.phrase)
         h = QHBoxLayout()
         self.l_vues, self.b_vues = [], []
@@ -96,6 +96,10 @@ class DialogueHarmoniser(QDialog):
         self.b_tout = QPushButton("")
         self.b_tout.clicked.connect(lambda: self.dessiner())
         h.addWidget(self.b_tout)
+        self.b_telles = QPushButton(_("Prendre les images cochées telles quelles (gratuit)"))
+        self.b_telles.setToolTip(_("Elles vont déjà ensemble (face, trois quarts, profil déjà dessinés) : trois au plus, dans cet ordre"))
+        self.b_telles.clicked.connect(self.telles_quelles)
+        h.addWidget(self.b_telles)
         self.b_garder = QPushButton(_("Garder pour la vidéo"))
         self.b_garder.clicked.connect(self.garder)
         h.addWidget(self.b_garder)
@@ -154,7 +158,8 @@ class DialogueHarmoniser(QDialog):
         for k, b in enumerate(self.b_vues):
             b.setVisible(bool(self.images[k]))
             b.setEnabled(ok and (k == 0 or bool(self.images[0])))
-        self.b_garder.setEnabled(libre and pret and self.neuf)
+        self.b_telles.setEnabled(libre and accord and 0 < rang <= H.TELLES)
+        self.b_garder.setEnabled(libre and self.neuf and bool(self.images[0]))
         self.b_tout.setStyleSheet("" if self.neuf else "font-weight:600")
         self.b_garder.setStyleSheet("font-weight:600" if self.neuf else "")
         if libre and not self.etat.text().startswith("✕"):
@@ -164,6 +169,18 @@ class DialogueHarmoniser(QDialog):
                               _("Elles vous plaisent ? Gardez-les. Sinon, refaites celle qui ne va pas.") if self.neuf else "")
 
     # ---- les vues
+    def telles_quelles(self):
+        """1.4.225 (Philippe, 28/12 : « tu avais déjà généré les plans, c'est gros plan 3 et 4 ») : rien à redessiner, rien à payer."""
+        choix = self.choix()[:H.TELLES]
+        self.images = [None, None, None]
+        for k, im in enumerate(self.l_vues):
+            im.clear()
+            im.setText("" if k >= len(choix) else self.vues[k][1])
+        for k, p in enumerate(choix):
+            self._poser(k, p)
+        self.neuf = True
+        self._maj()
+
     def _poser(self, k, p):
         self.images[k] = p
         self.l_vues[k].setPixmap(QPixmap(p).scaled(146, 146, Qt.KeepAspectRatio, Qt.SmoothTransformation))
@@ -214,7 +231,7 @@ class DialogueHarmoniser(QDialog):
             import shutil
             import tempfile
             d = tempfile.mkdtemp(prefix="philcut-harmonie-")
-            images = [shutil.copyfile(p, os.path.join(d, f"{H.ROLE}{k + 1}.png")) for k, p in enumerate(images)]
+            images = [shutil.copyfile(p, os.path.join(d, f"{H.ROLE}{k + 1}{os.path.splitext(p)[1].lower()}")) for k, p in enumerate(images)]
             self.entree = H.garder(self.params, self.e, images, roles, " ".join(self.phrase.text().split()))
         except (OSError, ValueError) as x:
             self.etat.setText("✕ " + texte_erreur(x))

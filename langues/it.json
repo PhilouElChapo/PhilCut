@@ -14553,7 +14553,6 @@
  "Images à harmoniser": "Immagini da armonizzare",
  "En faire la principale": "Renderla la principale",
  "Peaufiner": "Rifinire",
- "Peaufiner, si besoin : cheveux châtains ondulés, lunettes retirées…": "Rifinire, se serve: capelli castani mossi, senza occhiali…",
  "Refaire ({p} $)": "Rifare ({p} $)",
  "Garder pour la vidéo": "Tenere per il video",
  "{n} : principale": "{n}: principale",
@@ -14592,5 +14591,8 @@
  "Forme œil-de-chat": "Forma a occhio di gatto",
  "Forme ovale": "Forma ovale",
  "Verres miroir": "Lenti a specchio",
- "Posées sur la tête": "Portati sulla testa"
+ "Posées sur la tête": "Portati sulla testa",
+ "Peaufiner, si besoin : cheveux châtains ondulés, léger sourire…": "Rifinire, se serve: capelli castani mossi, lieve sorriso…",
+ "Prendre les images cochées telles quelles (gratuit)": "Usare le immagini spuntate così come sono (gratis)",
+ "Elles vont déjà ensemble (face, trois quarts, profil déjà dessinés) : trois au plus, dans cet ordre": "Vanno già insieme (fronte, tre quarti e profilo già disegnati): tre al massimo, in quest'ordine"
 }

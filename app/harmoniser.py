@@ -13,6 +13,7 @@ from .langue import _
 ROLE = "gros_plan_video"
 IMAGES = (".png", ".jpg", ".jpeg", ".webp")
 GENRES = ("personnage", "musicien", "objet", "tenue")
+TELLES = 3                            # images gardées telles quelles : gratuit
 MAXI = 4                              # images choisies : au-delà, un modèle ancien ne les lit plus toutes
 PRIX = 0.04
 VUES = {"personne": (("front", _("De face")), ("three-quarter", _("Trois quarts")), ("profile", _("Profil"))),
@@ -115,7 +116,7 @@ def consigne(genre, vue, description="", plusieurs=False, peaufinage="", habits=
     else:
         t = consigne_angle(vue, s == "objet")
     if peaufinage.strip():
-        t += " ADJUSTMENT asked by the author, it wins over every image: " + peaufinage.strip().rstrip(".") + "."
+        t += " ADJUSTMENT asked by the author, it wins over every image and every other sentence (hair, make-up, expression): " + peaufinage.strip().rstrip(".") + "."
     return t
 
 

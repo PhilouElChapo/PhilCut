@@ -1274,7 +1274,8 @@ def gros_plans(p):
         d = os.path.dirname(ref or "")
         if d and os.path.isfile(os.path.join(d, "fiche.json")):
             try:
-                ici = [n for n in sorted(os.listdir(d)) if n.startswith("gros_plan") and n.lower().endswith(IMAGES_EXT)]
+                ici = [n for n in sorted(os.listdir(d)) if n.startswith("gros_plan") and n.lower().endswith(IMAGES_EXT)
+                       and not n.endswith(("_512.png", "_cadre.png"))]      # 1.4.225 : copies d'envoi laissées là par les versions d'avant
                 from .harmoniser import ROLE
                 video = [n for n in ici if n.startswith(ROLE)]      # 1.4.224 : harmonisées, elles partent à la place des autres
                 if video:

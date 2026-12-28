@@ -124,6 +124,30 @@ class Fenetres(Base):
         self.assertTrue(all(d.images))
         self.assertEqual(d.choix()[0], d.e["fichiers"]["gros_plan3"])
 
+    def test_deja_dessinees_gratuit(self):
+        """1.4.225 (Philippe, 28/12) : la Directrice avait déjà son trio (1, 3, 4) ; la brune, deuxième, partait à leur place."""
+        d = DialogueHarmoniser(None, self.p, self.e)
+        self.assertFalse(d.b_telles.isEnabled())                 # quatre cochées
+        from PySide6.QtCore import Qt
+        for k in (1, 3):
+            d.liste.item(k).setCheckState(Qt.Unchecked)
+        self.assertTrue(d.b_telles.isEnabled())
+        with mock.patch.object(ia, "generer_image_refs", side_effect=AssertionError("payant")):
+            d.b_telles.click()
+            d.b_garder.click()
+        f = d.entree["fichiers"]
+        self.assertEqual([open(p, "rb").read() for p in H.gros_plans(f)], [open(f[r], "rb").read() for r in ("gros_plan1", "gros_plan3")])
+
+    def test_copie_d_envoi_hors_bibliotheque(self):
+        from app import generateurs_video as GV
+        p = self.e["fichiers"]["gros_plan2"]
+        c = GV.assez_grande(p, 5000)
+        self.assertTrue(c.endswith("_5000.png") or c != p)
+        self.assertNotEqual(os.path.dirname(c), os.path.dirname(p))
+        with open(p[:-4] + "_512.png", "wb") as g:
+            g.write(png(200))
+        self.assertNotIn(p[:-4] + "_512.png", Q.gros_plans({"planche": self.e["fichiers"]["planche"]}))
+
     def test_la_fiche_dit_ou_on_en_est(self):
         from app.dialogues_bibliotheque_creations import DialogueBibliothequeCreations
         from PySide6.QtWidgets import QWidget

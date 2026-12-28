@@ -14553,7 +14553,6 @@
  "Images à harmoniser": "Zu harmonisierende Bilder",
  "En faire la principale": "Zum Hauptbild machen",
  "Peaufiner": "Verfeinern",
- "Peaufiner, si besoin : cheveux châtains ondulés, lunettes retirées…": "Bei Bedarf verfeinern: gewelltes kastanienbraunes Haar, ohne Brille…",
  "Refaire ({p} $)": "Neu machen ({p} $)",
  "Garder pour la vidéo": "Für das Video behalten",
  "{n} : principale": "{n}: Hauptbild",
@@ -14592,5 +14591,8 @@
  "Forme œil-de-chat": "Katzenaugenform",
  "Forme ovale": "Ovale Form",
  "Verres miroir": "Verspiegelte Gläser",
- "Posées sur la tête": "Auf dem Kopf getragen"
+ "Posées sur la tête": "Auf dem Kopf getragen",
+ "Peaufiner, si besoin : cheveux châtains ondulés, léger sourire…": "Bei Bedarf verfeinern: gewelltes kastanienbraunes Haar, leichtes Lächeln…",
+ "Prendre les images cochées telles quelles (gratuit)": "Angekreuzte Bilder unverändert nehmen (kostenlos)",
+ "Elles vont déjà ensemble (face, trois quarts, profil déjà dessinés) : trois au plus, dans cet ordre": "Sie passen schon zusammen (Vorder-, Dreiviertel- und Profilansicht bereits gezeichnet): höchstens drei, in dieser Reihenfolge"
 }

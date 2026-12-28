@@ -14562,7 +14562,6 @@
  "Images à harmoniser": "Images to harmonise",
  "En faire la principale": "Make it the main one",
  "Peaufiner": "Fine-tune",
- "Peaufiner, si besoin : cheveux châtains ondulés, lunettes retirées…": "Fine-tune, if needed: wavy chestnut hair, glasses off…",
  "Refaire ({p} $)": "Redo (${p})",
  "Garder pour la vidéo": "Keep for the video",
  "{n} : principale": "{n}: main",
@@ -14601,5 +14600,8 @@
  "Forme œil-de-chat": "Cat-eye shape",
  "Forme ovale": "Oval shape",
  "Verres miroir": "Mirrored lenses",
- "Posées sur la tête": "Worn on top of the head"
+ "Posées sur la tête": "Worn on top of the head",
+ "Peaufiner, si besoin : cheveux châtains ondulés, léger sourire…": "Fine-tune, if needed: wavy chestnut hair, slight smile…",
+ "Prendre les images cochées telles quelles (gratuit)": "Use the ticked images as they are (free)",
+ "Elles vont déjà ensemble (face, trois quarts, profil déjà dessinés) : trois au plus, dans cet ordre": "They already match (front, three-quarter and profile already drawn): three at most, in this order"
 }
