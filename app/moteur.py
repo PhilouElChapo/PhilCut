@@ -108,6 +108,12 @@ def version_majeure():
     return 99 if v.startswith("N-") else 0
 
 
+def args_images_telles():
+    """Chaque image du fichier, ni doublée ni sautée. 1.4.228 : « -vsync 0 » n'existe plus dans FFmpeg 8 ; la fin d'un plan ne proposait plus
+    qu'une seule image au lieu de quatre."""
+    return ["-fps_mode", "passthrough"] if version_majeure() >= 5 else ["-vsync", "0"]
+
+
 def args_cadence_fixe():
     """Cadence de sortie constante : « -fps_mode cfr » depuis FFmpeg 5.1, « -vsync cfr » avant (retire dans FFmpeg 8)."""
     return ["-fps_mode", "cfr"] if version_majeure() >= 5 else ["-vsync", "cfr"]

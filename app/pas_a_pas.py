@@ -71,6 +71,11 @@ def regler(seq):
     plans = seq.get("plans") or []
     for i, pl in enumerate(plans):
         _regler(seq, i, pl)
+    # 1.4.228 (Philippe, 28/12 23h33 : « il reste à fabriquer le plan 1 alors que le 2 a été fait ? ») : un plan dont la suite est déjà filmée
+    # est gardé de fait ; avant, la vidéo du plan 2, faite d'après un tracé, repartait dans ses prises
+    for i, pl in enumerate(plans[:-1]):
+        if _fait(pl) and not pl.get("garde") and _fait(plans[i + 1]) and plans[i + 1].get("suit_plan_avant"):
+            pl["garde"] = True
     # la chaîne reste entière : après le premier plan à faire ou à regarder, rien n'est fait ni préparé
     k = next((i for i, pl in enumerate(plans) if not (_fait(pl) and pl.get("garde"))), len(plans))
     if k < len(plans) and any(_fait(pl) or pl.get("image") or pl.get("garde") for pl in plans[k + 1:]):
@@ -142,7 +147,7 @@ def dernieres_images(video, dossier, prefixe, n=N_IMAGES, fenetre=FENETRE):
     os.makedirs(tmp, exist_ok=True)
     f = min(fenetre, duree)
     try:
-        moteur.lancer(["-sseof", f"-{f:.3f}", "-i", video, "-vsync", "0", "-q:v", "2", os.path.join(tmp, "i_%04d.png")])
+        moteur.lancer(["-sseof", f"-{f:.3f}", "-i", video, *moteur.args_images_telles(), "-q:v", "2", os.path.join(tmp, "i_%04d.png")])
     except Exception:                                # noqa: BLE001
         pass
     images = sorted(x for x in os.listdir(tmp) if x.endswith(".png"))
@@ -374,6 +379,20 @@ def garder(seq, i, candidate=None, debut=0.0):
     return s
 
 
+def garder_ceux_d_avant(seq, i):
+    """Le plan i va être fait : ceux d'avant, déjà fabriqués et regardés, sont gardés sur leur toute dernière image (gratuit). Rend leurs
+    numéros. S'arrête au premier plan qui n'est pas fabriqué."""
+    faits = []
+    for k in range(i):
+        pl = seq["plans"][k]
+        if not _fait(pl):
+            break
+        if not pl.get("garde"):
+            garder(seq, k)
+            faits.append(k)
+    return faits
+
+
 def ranger(pl):
     """La vidéo du plan passe dans ses prises (l'entière si elle a été coupée) et le plan redevient à fabriquer."""
     f = pl.get("entier") if pl.get("entier") and os.path.exists(pl["entier"]) else pl.get("fichier")
@@ -381,6 +400,7 @@ def ranger(pl):
         pl["prises"] = [x for x in pl.get("prises") or [] if x != pl.get("fichier")] + [f]
     pl["fichier"], pl["verdict"] = "", None
     pl.pop("entier", None)
+    pl.pop("suit_plan_avant", None)
     for k in ("levres", "video_brute", "parole_wav"):    # 1.4.37 : la parole était posée sur l'ancienne vidéo ; le texte reste
         pl.pop(k, None)
     if (pl.get("dit") or {}).pop("voix_dessus_ok", None):  # 1.4.46 : la voix calée l'était sur l'ancienne prise
@@ -503,6 +523,8 @@ def _recomposer(seq, i, params, tete, noms=None):
             gros.append((label, gp[0]))
     li = Q.lieu_du_plan(seq, pl)
     lieux = [x for x in ([li.get("planche")] if li else []) + list((li or {}).get("images") or []) if x and os.path.exists(x)]
+    if not lieux and plans[0].get("image") and os.path.exists(plans[0]["image"]):      # 1.4.228 : sans photo du lieu, le début du film le montre
+        lieux = [plans[0]["image"]]
     vues = {}                                            # image → légende ; la base d'abord, le lieu toujours
     vues[base] = "the LAST FRAME of the previous shot: the base of the new image (same place, people, outfits, objects, instant)."
     for label, x in fiches[:2]:

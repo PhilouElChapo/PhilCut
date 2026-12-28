@@ -14645,5 +14645,16 @@
  "Couture à l'arrière": "Cucitura posteriore",
  "{n}, sa tenue": "{n}, il suo abito",
  "Effacer les mots sous les vues (gratuit)": "Cancellare le parole sotto le viste (gratis)",
- "Fait sur ce poste ; la fiche avec ses mots reste à côté, cachée dans son dossier": "Fatto su questo computer; la scheda con le parole resta nascosta nella sua cartella"
+ "Fait sur ce poste ; la fiche avec ses mots reste à côté, cachée dans son dossier": "Fatto su questo computer; la scheda con le parole resta nascosta nella sua cartella",
+ "Plan {n} gardé : ce plan part de sa dernière image.": "Inquadratura {n} tenuta: questa parte dalla sua ultima immagine.",
+ "Reprendre une prise déjà faite (gratuit)…": "Riprendere una ripresa già fatta (gratis)…",
+ "Images envoyées avec le brouillon : gardez cochées celles qui doivent rester identiques (visages, tenues, lieu).": "Immagini inviate con la bozza: lasciate spuntate quelle che devono restare identiche (volti, abiti, luogo).",
+ "+ Une vue du lieu…": "+ Una vista del luogo…",
+ "Une vue du lieu": "Una vista del luogo",
+ "Une photo ou une image du décor, sans personne si possible : ce que la caméra découvre lui ressemblera": "Una foto o immagine della scena, senza persone se possibile: ciò che la camera scopre le somiglierà",
+ "départ du plan": "inizio dell'inquadratura",
+ "lieu {n}": "luogo {n}",
+ "« Recule jusqu'au plan large » : environ 0,5 m par seconde, 4 m au plus, pour découvrir la pièce. Le plan doit déjà commencer large ? Fermez, puis « Cadrage du départ… ».": "«Arretra fino al campo largo»: circa 0,5 m al secondo, 4 m al massimo, per scoprire la stanza. Deve già iniziare largo? Chiudete, poi «Inquadratura della partenza…».",
+ "Recule jusqu'au plan large": "Arretra fino al campo largo",
+ "Le lieu, vu au plan {n}": "Il luogo, visto nell'inquadratura {n}"
 }

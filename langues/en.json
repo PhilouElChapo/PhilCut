@@ -14654,5 +14654,16 @@
  "Couture à l'arrière": "Back seam",
  "{n}, sa tenue": "{n}, outfit",
  "Effacer les mots sous les vues (gratuit)": "Erase the words under the views (free)",
- "Fait sur ce poste ; la fiche avec ses mots reste à côté, cachée dans son dossier": "Done on this computer; the sheet with its words stays alongside, hidden in its folder"
+ "Fait sur ce poste ; la fiche avec ses mots reste à côté, cachée dans son dossier": "Done on this computer; the sheet with its words stays alongside, hidden in its folder",
+ "Plan {n} gardé : ce plan part de sa dernière image.": "Shot {n} kept: this shot starts from its last frame.",
+ "Reprendre une prise déjà faite (gratuit)…": "Use a take already made (free)…",
+ "Images envoyées avec le brouillon : gardez cochées celles qui doivent rester identiques (visages, tenues, lieu).": "Images sent with the draft: keep ticked those that must stay identical (faces, outfits, place).",
+ "+ Une vue du lieu…": "+ A view of the place…",
+ "Une vue du lieu": "A view of the place",
+ "Une photo ou une image du décor, sans personne si possible : ce que la caméra découvre lui ressemblera": "A photo or picture of the set, without people if possible: what the camera reveals will look like it",
+ "départ du plan": "start of the shot",
+ "lieu {n}": "place {n}",
+ "« Recule jusqu'au plan large » : environ 0,5 m par seconde, 4 m au plus, pour découvrir la pièce. Le plan doit déjà commencer large ? Fermez, puis « Cadrage du départ… ».": "“Pull back to a wide shot”: about 0.5 m per second, 4 m at most, to reveal the room. Should the shot already start wide? Close, then “Framing of the start…”.",
+ "Recule jusqu'au plan large": "Pull back to a wide shot",
+ "Le lieu, vu au plan {n}": "The place, seen in shot {n}"
 }

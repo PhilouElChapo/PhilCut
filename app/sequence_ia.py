@@ -1342,6 +1342,16 @@ def references_proposees(seq, pl, avec_image=True):
         for rang, image in enumerate(dict.fromkeys(gros_plans(li) + vues)):
             out.append({"carte": li["nom"], "label": "The place", "role": "lieu", "image": image, "objet": True,
                         "propose": False})
+    # 1.4.228 (Philippe, 28/12 : « le bureau a changé, j'aurais pu imposer le bureau ») : sans photo du lieu, le début du plan 1 le montre
+    plans = seq.get("plans") or []
+    k = next((n for n, x in enumerate(plans) if x is pl), 0)
+    deja = {x["image"] for x in out} | {pl.get("image")}
+    for av in plans[:k]:
+        im = av.get("image")
+        if im and im not in deja and os.path.exists(im) and (lieu_du_plan(seq, av) or {}).get("nom") == (li or {}).get("nom"):
+            out.append({"carte": (li or {}).get("nom") or _("Le lieu, vu au plan {n}", n=plans.index(av) + 1), "label": "The place", "role": "lieu",
+                        "image": im, "objet": True, "propose": False})
+            break
     return out
 
 

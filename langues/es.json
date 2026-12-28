@@ -14645,5 +14645,16 @@
  "Couture à l'arrière": "Costura trasera",
  "{n}, sa tenue": "{n}, su ropa",
  "Effacer les mots sous les vues (gratuit)": "Borrar las palabras bajo las vistas (gratis)",
- "Fait sur ce poste ; la fiche avec ses mots reste à côté, cachée dans son dossier": "Se hace en este equipo; la ficha con sus palabras queda oculta en su carpeta"
+ "Fait sur ce poste ; la fiche avec ses mots reste à côté, cachée dans son dossier": "Se hace en este equipo; la ficha con sus palabras queda oculta en su carpeta",
+ "Plan {n} gardé : ce plan part de sa dernière image.": "Plano {n} guardado: este plano parte de su última imagen.",
+ "Reprendre une prise déjà faite (gratuit)…": "Usar una toma ya hecha (gratis)…",
+ "Images envoyées avec le brouillon : gardez cochées celles qui doivent rester identiques (visages, tenues, lieu).": "Imágenes enviadas con el borrador: deje marcadas las que deben quedar idénticas (rostros, ropa, lugar).",
+ "+ Une vue du lieu…": "+ Una vista del lugar…",
+ "Une vue du lieu": "Una vista del lugar",
+ "Une photo ou une image du décor, sans personne si possible : ce que la caméra découvre lui ressemblera": "Una foto o imagen del decorado, sin personas si es posible: lo que descubre la cámara se le parecerá",
+ "départ du plan": "inicio del plano",
+ "lieu {n}": "lugar {n}",
+ "« Recule jusqu'au plan large » : environ 0,5 m par seconde, 4 m au plus, pour découvrir la pièce. Le plan doit déjà commencer large ? Fermez, puis « Cadrage du départ… ».": "«Retrocede hasta el plano general»: unos 0,5 m por segundo, 4 m como máximo, para descubrir la sala. ¿El plano debe empezar ya abierto? Cierre y use «Encuadre del inicio…».",
+ "Recule jusqu'au plan large": "Retrocede hasta el plano general",
+ "Le lieu, vu au plan {n}": "El lugar, visto en el plano {n}"
 }

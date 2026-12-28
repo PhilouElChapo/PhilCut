@@ -416,6 +416,8 @@ class DialogueTracePlan(QDialog):
         for s in self.trace["sujets"]:
             self.c_cam.addItem(_("Suit {n}", n=s["nom"]), "suit:" + s["id"])
         self.c_cam.setCurrentIndex(max(0, self.c_cam.findData(self.trace.get("camera"))))
+        self.c_cam.setToolTip(_("« Recule jusqu'au plan large » : environ 0,5 m par seconde, 4 m au plus, pour découvrir la pièce. Le plan doit déjà "
+                                "commencer large ? Fermez, puis « Cadrage du départ… »."))
         hc.addWidget(self.c_cam)
         hc.addWidget(QLabel(_("Durée du plan")))
         self.duree = self._nombre(4, 15, " s")

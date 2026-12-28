@@ -4052,6 +4052,11 @@ class DialogueAssistant(QDialog):
         i = self._plan_a_tracer() if i is None else i
         if i < 0 or self._en_calcul():
             return
+        gardes = PAP.garder_ceux_d_avant(self.seq, i) if PAP.actif(self.seq) else []      # tracer la suite d'un plan, c'est le garder
+        if gardes:
+            Q.enregistrer(self.seq)
+            self._remplir_video()
+            self.l_plans.setCurrentRow(i)
         depart = Q.depart_prevu(self.seq, i) or (self.image if i == 0 and self._suite() else "")
         if not depart or not os.path.exists(depart):
             self.etat.setText(_("Plan {n} : il faut d'abord son image de départ (étape « 4. Les images », ou garder le plan d'avant).", n=i + 1))
@@ -4070,6 +4075,8 @@ class DialogueAssistant(QDialog):
         if a_placer and not pl.get("trace"):
             d.deplacer_depart.setChecked(True)
             d.annoncer(_("Placez d'abord chacun sur l'image (tirez-le), puis décochez « Déplacer sa place de départ » pour tracer."))
+        elif gardes:
+            d.annoncer(_("Plan {n} gardé : ce plan part de sa dernière image.", n=gardes[-1] + 1))
         ok = self._test_trace(d) if hasattr(self, "_test_trace") else d.exec() == QDialog.Accepted
         pl["trace"] = d.trace
         Q.enregistrer(self.seq)
@@ -4086,13 +4093,14 @@ class DialogueAssistant(QDialog):
                 return
             from . import generateurs_video as GV
             from .dialogues_brouillon3d import DialogueBrouillon3D
-            plan, images = TP.preparer(self.seq, i, trace, depart, taille)
+            plan, images = TP.preparer(self.seq, i, trace, depart, taille, b.get("action_en", ""))
             m = GV.guide(b["modele_guide"])
             d = DialogueBrouillon3D(self, params, b, plan["en"], m, plan["duree"], dossier)
             d.b_sans.setText(_("‹ Revenir au tracé"))
             avis = [] if any(x["id"] == m["id"] for x in GV.guides(params)) else [
                 _("Aucune clef pour « {m} » : le brouillon reste gratuit, mais le plan final demande une clef fal.ai.", m=m["nom"].split(" :")[0])]
             d.regler(plan, images, avis)
+            d.montrer_images()
             ok = self._test_gris(d) if hasattr(self, "_test_gris") else d.exec() == QDialog.Accepted
             if not ok:
                 if d.sans:
@@ -4105,7 +4113,8 @@ class DialogueAssistant(QDialog):
             plan["en"] = d.description()
             plan["duree"] = float((d.brouillon.get("scene") or {}).get("duree") or plan["duree"])
             self._filmer_trace(i, plan, images, d.brouillon, GV.prix_guide(d.modele or m, plan["duree"]))
-        self._lancer(lambda t: TP.brouillon(params, trace, taille, dossier, i, depart, t.avancer, lambda: t.arret),
+        action = self.seq["plans"][i].get("action") or ""
+        self._lancer(lambda t: TP.brouillon(params, trace, taille, dossier, i, depart, t.avancer, lambda: t.arret, action),
                      _("Plan {n} : le tracé rendu en gris par Blender", n=i + 1), fin)
 
     def _filmer_trace(self, i, plan, images, b, prix):
@@ -4127,7 +4136,7 @@ class DialogueAssistant(QDialog):
             pl["prises"] = [x for x in dict.fromkeys(prises + (pl.get("prises") or [])) if os.path.exists(x)]
             if PAP.actif(self.seq):
                 PAP.defaire_apres(self.seq, i)
-            pl.update(fichier=ch, trace=garde, verdict=None, duree=int(round(plan["duree"])))
+            pl.update(fichier=ch, trace=garde, verdict=None, duree=int(round(plan["duree"])), suit_plan_avant=i > 0)
             A.depenser(self.seq, _("Plan {i}", i=i + 1), prix)
             Q.enregistrer(self.seq)
             self._remplir_video()
@@ -4154,16 +4163,22 @@ class DialogueAssistant(QDialog):
                 if PAP.actif(self.seq) and saut and not pl.get("garde"):      # 1.4.30 : le début qui saute est déjà écarté
                     import math
                     self.apercu.debut.setValue(min(math.ceil(saut * 10) / 10.0, max(0.0, self.apercu.duree - 0.6)))
+            else:                                          # 1.4.228 (Philippe, 28/12 : « il remontre toujours la même vidéo ») : ce plan n'en a pas
+                self.apercu.vider()
             if hasattr(self, "c_prise"):
                 prises = self._prises(pl)
                 self.c_prise.blockSignals(True)
                 self.c_prise.clear()
+                a_faire = not (f and os.path.exists(f))
+                if a_faire and prises:                     # sa vidéo est rangée dans ses prises : elle se reprend, sans repayer
+                    self.c_prise.addItem(_("Reprendre une prise déjà faite (gratuit)…"), None)
                 for k, x in enumerate(prises):
                     self.c_prise.addItem(_("Prise {n}", n=k + 1), x)
-                self.c_prise.setCurrentIndex(max(0, self.c_prise.findData(f)))
+                self.c_prise.setCurrentIndex(0 if a_faire else max(0, self.c_prise.findData(f)))
                 self.c_prise.blockSignals(False)
-                self.c_prise.setVisible(len(prises) > 1)
-                self.l_prise.setVisible(len(prises) > 1)
+                voir = len(prises) > 1 or (a_faire and bool(prises))
+                self.c_prise.setVisible(voir)
+                self.l_prise.setVisible(voir)
         self._maj()
 
     def _choisir_prise(self, k):
@@ -4181,7 +4196,9 @@ class DialogueAssistant(QDialog):
                 pr = [x for x in pr if x != pl.get("fichier")] + ([ent] if ent not in pr else [])
             pl["prises"] = pr
             pl.pop("entier", None)
+            PAP.garder_ceux_d_avant(self.seq, r)          # 1.4.228 : la prise du plan 2 garde le plan 1, dont elle est la suite
             PAP.defaire_apres(self.seq, r)
+            pl["suit_plan_avant"] = r > 0
         pl["prises"] = self._prises(pl)
         pl["fichier"], pl["verdict"] = f, None
         Q.enregistrer(self.seq)
@@ -4189,7 +4206,8 @@ class DialogueAssistant(QDialog):
             self._remplir_video()
         self.apercu.charger(f, video=True)
         self.apercu.show()
-        self.etat.setText(_("Plan {i} : prise {n} choisie ; c'est elle qui sera posée dans le film.", i=r + 1, n=k + 1))
+        self._voir_plan(r)
+        self.etat.setText(_("Plan {i} : prise {n} choisie ; c'est elle qui sera posée dans le film.", i=r + 1, n=self._prises(pl).index(f) + 1))
 
     # ------------------------------------------------------------------ 1.4.26 : construction pas à pas
     def _defaire_d_accord(self, i, titre, prix=None):

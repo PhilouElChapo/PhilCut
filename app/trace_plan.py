@@ -21,9 +21,10 @@ FOCALE = 35.0
 MARCHE, COURSE = 1.2, 2.4                       # m/s : pas naturel ; au-delà de COURSE, la personne court
 LOIN = 60.0
 MAX_POINTS = 10
-CAMERAS = (("fixe", _("Fixe")), ("avance", _("Avance lentement")), ("recule", _("Recule lentement")), ("gauche", _("Glisse à gauche")),
+CAMERAS = (("fixe", _("Fixe")), ("avance", _("Avance lentement")), ("recule", _("Recule lentement")), ("recule_large", _("Recule jusqu'au plan large")), ("gauche", _("Glisse à gauche")),
            ("droite", _("Glisse à droite")), ("monte", _("Monte")))
 CAMERAS_EN = {"fixe": "locked-off camera, it does not move", "avance": "slow push in", "recule": "slow pull back",
+              "recule_large": "steady pull back that ends on a WIDE SHOT of the whole room; what enters the frame is the room of the reference pictures",
               "gauche": "slow tracking to the left", "droite": "slow tracking to the right", "monte": "slow crane up"}
 GESTES = (("", _("Aucun")), ("salut", _("Salue de la main")), ("salut_militaire", _("Salut militaire")), ("tend_main", _("Tend la main")),
           ("prend", _("Prend quelque chose")), ("montre", _("Montre du doigt")), ("presente", _("Présente")), ("parle", _("Parle")),
@@ -79,7 +80,8 @@ class Camera:
             t0, x0, y0 = suivi[0]
             d = max(1.0, math.hypot(x0, y0))
             return [cle(t, pos, (vise[0] + (x - x0) * 10 / d, vise[1], vise[2])) for t, x, _y in suivi]
-        pas = {"avance": (0, 0.16 * duree, 0), "recule": (0, -0.16 * duree, 0), "gauche": (-0.2 * duree, 0, 0),
+        pas = {"avance": (0, 0.16 * duree, 0), "recule": (0, -0.16 * duree, 0),
+               "recule_large": (0, -min(4.0, 0.5 * duree), 0), "gauche": (-0.2 * duree, 0, 0),
                "droite": (0.2 * duree, 0, 0), "monte": (0, 0, 0.18 * duree)}.get(mouvement, (0, 0, 0))
         fin = tuple(a + b for a, b in zip(pos, pas))
         bout = vise if mouvement == "monte" else tuple(a + b for a, b in zip(vise, pas))
@@ -416,12 +418,12 @@ def en_mots(trace, taille):
             if i:
                 haut = p.get("z", 0) - P[i - 1].get("z", 0)
                 t.append(f"{'moves' if s['genre'] == 'objet' else 'climbs' if haut > 0.15 else 'goes down' if haut < -0.15 else 'walks'} to the "
-                         f"{_ou_en(cam, p['x'], p['y'], p.get('z', 0))}, arriving at {h[i][0]:.1f}s")
+                         f"{_ou_en(cam, p['x'], p['y'], p.get('z', 0))}, arriving at {h[i][0]:.1f} seconds")
             faits = [x for x in (MG.get(p.get("geste") or "", ""), exp.get(p.get("expression") or "", "")) if x]
             if faits and s["genre"] != "objet":
                 t.append(f"there: {' ; '.join(faits)}")
             if p.get("pause") and i < len(P) - 1:
-                t.append(f"waits until {h[i][1]:.1f}s")
+                t.append(f"waits until {h[i][1]:.1f} seconds")
         if len(P) < 2:
             t.append("stays in place")
         out.append(", ".join(t) + ".")
@@ -475,7 +477,24 @@ def sujets_du_plan(seq, i, depart, image_cartes=""):
     return out, bool(a_placer)
 
 
-def preparer(seq, i, trace, depart, taille):
+def decors(seq, i, depart):
+    """Les images qui montrent le lieu de ce plan : ses photos ou sa planche, puis le début des plans d'avant dans le même lieu."""
+    import os
+    from . import sequence_ia as Q
+    pl = seq["plans"][i]
+    li = Q.lieu_du_plan(seq, pl) or {}
+    out = [li.get("planche")] + list(li.get("images") or [])
+    for av in seq["plans"][:i]:
+        if (Q.lieu_du_plan(seq, av) or {}).get("nom") == li.get("nom"):
+            out.append(av.get("image"))
+    return [c for c in dict.fromkeys(out) if c and c != depart and os.path.isfile(c)][:3]
+
+
+LEGENDE_DECOR = ("THE ROOM of the shot, seen from another side or a moment earlier: the same furniture, walls, windows, view and objects stay exactly "
+                 "these, wherever the camera shows them; only the room counts here")
+
+
+def preparer(seq, i, trace, depart, taille, action_en=""):
     """(plan guidé, images envoyées) : l'image de départ comme lieu et première image, les fiches de chacun, le tracé en mots."""
     import os
     la = lambda c: bool(c and os.path.isfile(c))
@@ -490,12 +509,14 @@ def preparer(seq, i, trace, depart, taille):
             images[s["id"]] = {"chemin": fiches[0], "telle": True, "en": f"{s['nom']}: {(p.get('description') or '')[:90]}"}
             for n, g in enumerate([c for c in p.get("gros_plans") or [] if la(c)][:2]):
                 images[f"{s['id']}_gp{n + 1}"] = {"chemin": g, "telle": True, "en": f"{s['nom']}, close-up"}
-    en = (pl.get("action") or "").strip() + "\n\nEXACT BLOCKING (what the draft shows, it prevails over the sentence above):\n" + en_mots(trace, taille) + \
+    for n, c in enumerate(decors(seq, i, depart)):        # 1.4.228 (Philippe, 28/12 : « le bureau a changé, j'aurais pu imposer le bureau »)
+        images[f"decor{n + 1}"] = {"chemin": c, "telle": True, "en": LEGENDE_DECOR}
+    en = (action_en or pl.get("action") or "").strip() + "\n\nEXACT BLOCKING (what the draft shows, it prevails over the sentence above):\n" + en_mots(trace, taille) + \
         "\nThe set picture is the exact first frame: place the people and the camera as they are in it."
     return {"id": f"plan{i + 1:02d}", "en": en, "duree": float(trace["duree"]), "refs": [k for k in images if k != "set"]}, images
 
 
-def brouillon(params, trace, taille, dossier, i, depart, progression=None, arret=lambda: False):
+def brouillon(params, trace, taille, dossier, i, depart, progression=None, arret=lambda: False, action=""):
     """Le tracé rendu en gris par Blender (gratuit, aucune IA) ; Blender est pris sur blender.org la première fois."""
     import os
     from . import blender, brouillon3d as B3
@@ -503,5 +524,8 @@ def brouillon(params, trace, taille, dossier, i, depart, progression=None, arret
     if not blender.trouver(params):
         blender.installer(lambda f, t="": av(0.5 * f, t), arret)
     b = B3.fabriquer(scene(trace, taille), os.path.join(dossier, f"trace_{i + 1:02d}.mp4"), params, lambda f, t="": av(0.5 + 0.5 * f, t), arret)
+    if action:
+        from . import sequence_ia as Q
+        b["action_en"] = Q._anglais(action, True)              # la phrase partait en français au milieu de l'anglais
     b["depart"], b["modele_guide"] = depart, "muse-guide"          # le modèle qui a tenu les visages du tarmac
     return b

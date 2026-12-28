@@ -4,7 +4,17 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.227 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.228 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.228 (assistant video, plan par plan)
+- Un plan filme d'apres son trace garde le plan d'avant : sa video ne repart plus dans les prises et le plan suivant s'ouvre.
+- Une video deja payee, rangee dans « Prise », se reprend gratuitement, meme seule.
+- L'apercu suit le plan choisi ; un plan sans video ne montre plus celle d'un autre.
+- Brouillon 3D d'un trace : les images envoyees se voient et se decochent ; le debut des plans d'avant dans le meme lieu part aussi, et « + Une vue du lieu… » en ajoute, pour que le decor reste le meme.
+- « Images jointes… » : le lieu, tel qu'il se voyait au debut du film, peut etre coche meme sans photo du lieu.
+- Camera du trace : « Recule jusqu'au plan large ».
+- « Garder ce plan… » propose de nouveau quatre images de fin (une seule avec le FFmpeg recent).
+- Les heures du trace se lisent bien (1,9 seconde, et non 1 min 9 s) ; la phrase du plan part en anglais.
 
 ### 1.4.227 (composer une tenue en images)
 - Une seule fenetre « Composer une tenue », partout. « Vue d'ensemble » : une liste par rubrique, chaque piece avec son image ; « Regler… » ouvre sa matiere, sa couleur, sa coupe, ses details, et l'image suit pour les bijoux, les lunettes et les collants.

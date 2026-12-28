@@ -42,6 +42,11 @@ class DialogueBrouillon3D(QDialog):
         self.texte = ConsigneBilingue(58)
         self.texte.setPlainText(description)
         v.addWidget(self.texte)
+        self.z_images = QWidget()                              # 1.4.228 : ce qui part avec le brouillon, à corriger avant de payer
+        self.v_images = QVBoxLayout(self.z_images)
+        self.v_images.setContentsMargins(0, 0, 0, 0)
+        self.z_images.hide()
+        v.addWidget(self.z_images)
         h = QHBoxLayout()
         self.remarque = QLineEdit()
         self.remarque.setPlaceholderText(_("ex. : les ailes s'écartent davantage ; la caméra tourne plus lentement"))
@@ -192,6 +197,68 @@ class DialogueBrouillon3D(QDialog):
         self.b_decor.setVisible(not joint)                       # le décor peint de l'animation est déjà là
         self.l_decor.setVisible(not joint)
         self._finitions()
+
+    def montrer_images(self):
+        """1.4.228 (Philippe, 28/12 : « j'aurais pu imposer le bureau ») : chaque image envoyée se voit, se décoche ; on ajoute une vue du lieu."""
+        from PySide6.QtWidgets import QScrollArea
+        from .grand_apercu import avec_image
+        while self.v_images.count():
+            w = self.v_images.takeAt(0).widget()
+            if w is not None:
+                w.deleteLater()
+        t = QLabel(_("Images envoyées avec le brouillon : gardez cochées celles qui doivent rester identiques (visages, tenues, lieu)."))
+        t.setWordWrap(True)
+        self.v_images.addWidget(t)
+        zone, w = QScrollArea(), QWidget()
+        zone.setWidgetResizable(True)
+        zone.setFixedHeight(142)
+        h = QHBoxLayout(w)
+        h.setContentsMargins(0, 0, 0, 0)
+        self.c_images = {}
+        noms = {}
+        for i, x in self.images.items():
+            col = QVBoxLayout()
+            im = QLabel()
+            im.setPixmap(QPixmap(x["chemin"]).scaled(130, 84, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            avec_image(im, x["chemin"])
+            col.addWidget(im, 0, Qt.AlignHCenter)
+            if i == "set":
+                col.addWidget(QLabel(_("départ du plan")), 0, Qt.AlignHCenter)
+            else:
+                lieu = i.startswith("decor")
+                noms[lieu] = noms.get(lieu, 0) + 1
+                c = QCheckBox(_("lieu {n}", n=noms[lieu]) if lieu else str(x.get("en") or i).split(":")[0].split(",")[0][:22])
+                c.setChecked(i in self.plan["refs"])
+                c.toggled.connect(lambda on, k=i: self._image_cochee(k, on))
+                self.c_images[i] = c
+                col.addWidget(c, 0, Qt.AlignHCenter)
+            h.addLayout(col)
+        b = QPushButton(_("+ Une vue du lieu…"))
+        b.setToolTip(_("Une photo ou une image du décor, sans personne si possible : ce que la caméra découvre lui ressemblera"))
+        b.setAutoDefault(False)
+        b.clicked.connect(lambda: self.ajouter_decor())
+        h.addWidget(b)
+        h.addStretch(1)
+        zone.setWidget(w)
+        self.v_images.addWidget(zone)
+        self.z_images.show()
+
+    def _image_cochee(self, i, on):
+        self.plan["refs"] = [k for k in self.images if k != "set" and (on if k == i else k in self.plan["refs"])]
+        self.brouillon.pop("consigne", None)                  # elle cite les images par numéro
+
+    def ajouter_decor(self, ch=None):
+        from .trace_plan import LEGENDE_DECOR
+        from .widgets import ouvrir_fichier
+        ch = ch or ouvrir_fichier(self, _("Une vue du lieu"), _("Images") + " (*.png *.jpg *.jpeg *.webp)", "image", self.params)
+        if not ch:
+            return
+        n = 1
+        while f"decor{n}" in self.images:
+            n += 1
+        self.images[f"decor{n}"] = {"chemin": ch, "telle": True, "en": LEGENDE_DECOR}
+        self._image_cochee(f"decor{n}", True)
+        self.montrer_images()
 
     def choisir_modele(self, ident):
         from . import generateurs_video as GV

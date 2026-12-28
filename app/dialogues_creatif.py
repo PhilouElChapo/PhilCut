@@ -1587,6 +1587,16 @@ class ApercuCreation(QWidget):
         self.lecteur.setVideoOutput(self.video if video else None)
         self.lecteur.setSource(QUrl.fromLocalFile(chemin))
 
+    def vider(self):
+        """Plus rien à montrer : la vidéo d'avant ne reste pas sous un autre plan."""
+        self._tic.stop()
+        if self.lecteur is not None:
+            from PySide6.QtCore import QUrl
+            self.lecteur.stop()
+            self.lecteur.setSource(QUrl())
+        self.chemin, self.duree = None, 0.0
+        self.hide()
+
     def position(self):
         return round((self.lecteur.position() / 1000.0) if self.lecteur is not None else self.curseur.value() * self.duree / 1000.0, 1)
 

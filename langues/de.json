@@ -14645,5 +14645,16 @@
  "Couture à l'arrière": "Naht hinten",
  "{n}, sa tenue": "{n}, Kleidung",
  "Effacer les mots sous les vues (gratuit)": "Wörter unter den Ansichten entfernen (kostenlos)",
- "Fait sur ce poste ; la fiche avec ses mots reste à côté, cachée dans son dossier": "Auf diesem Rechner; das Blatt mit den Wörtern bleibt verborgen im Ordner"
+ "Fait sur ce poste ; la fiche avec ses mots reste à côté, cachée dans son dossier": "Auf diesem Rechner; das Blatt mit den Wörtern bleibt verborgen im Ordner",
+ "Plan {n} gardé : ce plan part de sa dernière image.": "Einstellung {n} behalten: Diese beginnt mit deren letztem Bild.",
+ "Reprendre une prise déjà faite (gratuit)…": "Vorhandene Aufnahme verwenden (kostenlos)…",
+ "Images envoyées avec le brouillon : gardez cochées celles qui doivent rester identiques (visages, tenues, lieu).": "Mit dem Entwurf gesendete Bilder: Lassen Sie die angekreuzt, die gleich bleiben müssen (Gesichter, Kleidung, Ort).",
+ "+ Une vue du lieu…": "+ Eine Ansicht des Ortes…",
+ "Une vue du lieu": "Eine Ansicht des Ortes",
+ "Une photo ou une image du décor, sans personne si possible : ce que la caméra découvre lui ressemblera": "Ein Foto oder Bild der Kulisse, möglichst ohne Personen: Was die Kamera zeigt, wird ihm ähneln",
+ "départ du plan": "Beginn der Einstellung",
+ "lieu {n}": "Ort {n}",
+ "« Recule jusqu'au plan large » : environ 0,5 m par seconde, 4 m au plus, pour découvrir la pièce. Le plan doit déjà commencer large ? Fermez, puis « Cadrage du départ… ».": "„Zurück bis zur Totale“: etwa 0,5 m pro Sekunde, höchstens 4 m, um den Raum zu zeigen. Soll die Einstellung schon weit beginnen? Schließen, dann „Einstellung des Starts…“.",
+ "Recule jusqu'au plan large": "Zurück bis zur Totale",
+ "Le lieu, vu au plan {n}": "Der Ort, gesehen in Einstellung {n}"
 }
