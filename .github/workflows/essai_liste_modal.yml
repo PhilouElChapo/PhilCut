@@ -1,0 +1,46 @@
+# Lecture seule : ce qui est gardé chez Modal (volume philcut-modeles). Ne lance aucun calcul, n'efface rien.
+name: Liste Modal
+
+on:
+  push:
+    branches: [essai-liste-modal]
+    paths:
+      - .github/workflows/essai_liste_modal.yml
+
+permissions:
+  contents: read
+
+jobs:
+  liste:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q modal
+      - name: Liste
+        env:
+          MODAL_JETON: ${{ secrets.MODAL_JETON }}
+        run: |
+          python - <<'PY'
+          import datetime, os
+          import modal
+          i, s = os.environ["MODAL_JETON"].strip().replace(" ", "").split(":", 1)
+          client = modal.Client.from_credentials(i, s)
+          vol = modal.Volume.from_name("philcut-modeles", client=client)
+          def liste(chemin):
+              try:
+                  return list(vol.listdir(chemin))
+              except Exception as e:
+                  print("  illisible :", type(e).__name__, str(e)[:120])
+                  return []
+          print("RACINE")
+          for f in liste("/"):
+              print("  ", f.path, f.type.name)
+          print("VOIX")
+          voix = liste("/voix")
+          for f in voix:
+              print("  ", f.path, round(f.size / 1e6, 1), "Mo", datetime.datetime.fromtimestamp(f.mtime).isoformat())
+          print("total voix :", len(voix))
+          PY
