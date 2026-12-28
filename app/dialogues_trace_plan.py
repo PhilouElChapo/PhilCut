@@ -332,7 +332,7 @@ class DialogueTracePlan(QDialog):
     def __init__(self, parent, titre, image, sujets, duree=6.0, trace=None, note=""):
         super().__init__(parent)
         self.setWindowTitle(titre)
-        self.image = image
+        self.image, self.assoit = image, False
         px = QPixmap(image)
         self.taille = (max(1, px.width()), max(1, px.height()))
         self.trace = T.accorder(copy.deepcopy(trace), sujets, self.taille) if trace else T.nouveau(sujets, self.taille, max(4.0, min(15.0, float(duree))))
@@ -502,6 +502,9 @@ class DialogueTracePlan(QDialog):
             return
         s["points"] = [s["points"][0]] + [T.point(x, y) for x, y in places[1:]]
         self.p = len(s["points"]) - 1
+        if self.assoit and sum(x["genre"] != "objet" for x in self.trace["sujets"]) == 1 and s["genre"] != "objet":
+            s["points"][-1]["geste"] = "assis"               # la phrase le dit : proposé à l'arrivée, à changer dans « Geste »
+            self.annoncer(_("{n} s'assoit à l'arrivée, comme dans la phrase du plan : finissez le trait sur le siège.", n=s["nom"]))
         self.maj()
 
     def ajouter(self, place):

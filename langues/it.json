@@ -14656,5 +14656,6 @@
  "lieu {n}": "luogo {n}",
  "« Recule jusqu'au plan large » : environ 0,5 m par seconde, 4 m au plus, pour découvrir la pièce. Le plan doit déjà commencer large ? Fermez, puis « Cadrage du départ… ».": "«Arretra fino al campo largo»: circa 0,5 m al secondo, 4 m al massimo, per scoprire la stanza. Deve già iniziare largo? Chiudete, poi «Inquadratura della partenza…».",
  "Recule jusqu'au plan large": "Arretra fino al campo largo",
- "Le lieu, vu au plan {n}": "Il luogo, visto nell'inquadratura {n}"
+ "Le lieu, vu au plan {n}": "Il luogo, visto nell'inquadratura {n}",
+ "{n} s'assoit à l'arrivée, comme dans la phrase du plan : finissez le trait sur le siège.": "{n} si siede all'arrivo, come dice la frase: finite il tratto sulla sedia."
 }

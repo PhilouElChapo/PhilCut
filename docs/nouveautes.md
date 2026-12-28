@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.228 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.229 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.229 (s'asseoir, et la tenue ecrite)
+- Trace : le pantin s'assoit sur un siege gris pose a l'arrivee. Quand la phrase du plan dit « s'assoit », le geste est propose tout seul.
+- Plan filme d'apres un trace : la tenue du personnage est ecrite dans la consigne, matieres comprises (cuir, lin, soie), et son image part si la fiche montre encore l'ancienne.
 
 ### 1.4.228 (assistant video, plan par plan)
 - Un plan filme d'apres son trace garde le plan d'avant : sa video ne repart plus dans les prises et le plan suivant s'ouvre.

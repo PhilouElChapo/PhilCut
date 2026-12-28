@@ -14665,5 +14665,6 @@
  "lieu {n}": "place {n}",
  "« Recule jusqu'au plan large » : environ 0,5 m par seconde, 4 m au plus, pour découvrir la pièce. Le plan doit déjà commencer large ? Fermez, puis « Cadrage du départ… ».": "“Pull back to a wide shot”: about 0.5 m per second, 4 m at most, to reveal the room. Should the shot already start wide? Close, then “Framing of the start…”.",
  "Recule jusqu'au plan large": "Pull back to a wide shot",
- "Le lieu, vu au plan {n}": "The place, seen in shot {n}"
+ "Le lieu, vu au plan {n}": "The place, seen in shot {n}",
+ "{n} s'assoit à l'arrivée, comme dans la phrase du plan : finissez le trait sur le siège.": "{n} sits down on arrival, as the shot's sentence says: end the line on the seat."
 }

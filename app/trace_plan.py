@@ -43,6 +43,15 @@ def ident(nom):
     return re.sub(r"[^a-z0-9]+", "_", t).strip("_")[:24] or "sujet"
 
 
+ASSOIT = re.compile(r"s.assoi|s.assied|s.asseoi|prend(?:re)? place|\bassise?s?\b|\bsits?\b|\bsitting\b", re.I)
+SIEGE = [0.5, 0.5, 0.46]                        # m : le siège gris sous qui s'assoit
+
+
+def sassoit(action):
+    """La phrase du plan fait-elle asseoir quelqu'un ?"""
+    return bool(ASSOIT.search(action or ""))
+
+
 class Camera:
     """La caméra qui voit le sol comme l'image : passe d'un point de l'image (fractions) au sol, et retour."""
 
@@ -214,7 +223,8 @@ def horaires(sujet, duree):
     longueurs = [_long(m) for m in courbe(pts)]
     allure = MARCHE if sujet["genre"] != "objet" else 2.0
     if not any(p.get("t") is not None for p in pts[1:]):
-        reste = duree - sum(float(p.get("pause") or 0) for p in pts) - (0.3 if len(pts) > 1 else 0)
+        fini = 1.6 if pts[-1].get("geste") == "assis" else 0.3                 # s'asseoir se voit : le temps de le faire
+        reste = duree - sum(float(p.get("pause") or 0) for p in pts) - (fini if len(pts) > 1 else 0)
         allure = max(allure, sum(longueurs) / max(0.3, reste))
     out, t = [], 0.0
     for i, p in enumerate(pts):
@@ -342,6 +352,10 @@ def scene(trace, taille):
             forme = s.get("forme") or ("mannequin" if pantins < 4 else "oeuf")
             pantins += forme == "mannequin"
             o.update(forme=forme, taille=s["taille"], gestes=gestes(s, d), fiche=s["id"])
+            siege = next((p for p in s["points"] if p.get("geste") == "assis"), None)
+            if siege:                                      # 1.4.229 (Philippe, 29/12 : « qu'il sache s'asseoir sur un meuble »)
+                objets.append({"id": f"siege_{s['id']}"[:30], "couleur": "#8a8f98", "forme": "cube", "dims": SIEGE,
+                               "cles": [{"t": 0.0, "pos": [siege["x"], siege["y"], round(siege.get("z", 0.0) + SIEGE[2] / 2, 3)], "rot": [0, 0, 0]}]})
         objets.append(o)
     suivi = None
     if str(trace.get("camera") or "").startswith("suit:"):
@@ -351,7 +365,7 @@ def scene(trace, taille):
     L, H = taille
     q = 1280 / max(L, H)
     return {"duree": d, "cadence": 24, "taille": [int(L * q), int(H * q)], "sol": True, "camera_exacte": True, "objets": objets,
-            "camera": {"cles": cam.cles(trace.get("camera"), d, suivi)}, "principal": objets[0]["id"] if objets else ""}
+            "camera": {"cles": cam.cles(trace.get("camera"), d, suivi)}, "principal": next((o["id"] for o in objets if not o["id"].startswith("siege_")), "")}
 
 
 # ------------------------------------------------------------------ ce que l'on vérifie, et ce que l'on dit
@@ -411,6 +425,8 @@ def en_mots(trace, taille):
     from .mannequin import GESTES as MG
     d, cam, out = float(trace["duree"]), camera(trace, taille), []
     exp = {k: en for k, _l, en in EXPRESSIONS}
+    MG = dict(MG, assis="sits down on the seat of the set that stands there (the small grey cube of the draft is that real chair, armchair or sofa) and "
+                        "stays seated, back upright, feet on the floor")
     for s in trace["sujets"]:
         h, P = horaires(s, d), s["points"]
         t = [f"{s['nom']} starts {_ou_en(cam, P[0]['x'], P[0]['y'])}"]
@@ -494,7 +510,19 @@ LEGENDE_DECOR = ("THE ROOM of the shot, seen from another side or a moment earli
                  "these, wherever the camera shows them; only the room counts here")
 
 
-def preparer(seq, i, trace, depart, taille, action_en=""):
+def tenues_ecrites(seq, i):
+    """{nom: sa tenue en anglais} pour ce plan : vêtements, matières, couleurs. Peut traduire : à lancer hors de l'interface."""
+    from . import sequence_ia as Q
+    out = {}
+    for p in seq.get("personnages") or []:
+        t = p.get("tenue") or {}
+        en = t.get("en") or (Q._anglais(t["description"], True) if t.get("description") else "")
+        if en:
+            out[p["nom"].lower()] = " ".join(en.split())
+    return out
+
+
+def preparer(seq, i, trace, depart, taille, action_en="", tenues_en=None):
     """(plan guidé, images envoyées) : l'image de départ comme lieu et première image, les fiches de chacun, le tracé en mots."""
     import os
     la = lambda c: bool(c and os.path.isfile(c))
@@ -502,11 +530,20 @@ def preparer(seq, i, trace, depart, taille, action_en=""):
     images = {"set": {"chemin": depart, "decor": True, "en": "the set of the shot",
                       "legende": "the EXACT FIRST FRAME of the shot: same place, same people at the same places, same light"}}
     par_nom = {p["nom"].lower(): p for p in seq.get("personnages") or []}
+    from .film_motion import TENUE_EXACTE
+    if tenues_en is None:
+        tenues_en = {n: (p.get("tenue") or {}).get("en") or "" for n, p in par_nom.items()}
     for s in trace["sujets"]:
         p = par_nom.get(s["nom"].lower()) or {}
         fiches = [c for c in [p.get("planche"), p.get("decoupe"), p.get("photo")] + list(p.get("images") or []) if la(c) and c != depart]
         if fiches:
-            images[s["id"]] = {"chemin": fiches[0], "telle": True, "en": f"{s['nom']}: {(p.get('description') or '')[:90]}"}
+            # 1.4.229 (Philippe, 29/12 : « cuir ou lin, comment le moteur vidéo le sait ? ») : sa tenue, matières comprises, est écrite
+            habit = tenues_en.get(p.get("nom", "").lower(), "")
+            images[s["id"]] = {"chemin": fiches[0], "telle": True,
+                               "en": f"{s['nom']}: " + "; ".join(x for x in ("wearing " + habit if habit else "", (p.get("description") or "")[:90]) if x)}
+            image_tenue = (p.get("tenue") or {}).get("image") or ""
+            if la(image_tenue) and p.get("planche_tenue") != (p.get("tenue") or {}).get("id"):      # la fiche montre encore l'ancienne tenue
+                images[f"{s['id']}_tenue"] = {"chemin": image_tenue, "telle": True, "en": f"{TENUE_EXACTE} {s['nom']}"}
             for n, g in enumerate([c for c in p.get("gros_plans") or [] if la(c)][:2]):
                 images[f"{s['id']}_gp{n + 1}"] = {"chemin": g, "telle": True, "en": f"{s['nom']}, close-up"}
     for n, c in enumerate(decors(seq, i, depart)):        # 1.4.228 (Philippe, 28/12 : « le bureau a changé, j'aurais pu imposer le bureau »)

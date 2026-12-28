@@ -5,7 +5,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import commun
 app = commun.application()
-from app import moteur, motion_pro as MP, pas_a_pas as PAP, sequence_ia as Q, trace_plan as T
+from app import brouillon3d as B3, generateurs_video as GV, moteur, motion_pro as MP, pas_a_pas as PAP, sequence_ia as Q, trace_plan as T
 from test_1276_trace_deplacements import image
 
 TMP = tempfile.mkdtemp(prefix="philcut-t1299-")
@@ -128,6 +128,34 @@ class Histoire(unittest.TestCase):
         PAP.regler(dl.seq)
         self.assertEqual(p[1]["fichier"], v)
         self.assertEqual(PAP.etape(dl.seq), {"plan": 1, "quoi": "regarder"})
+
+
+    def test_la_tenue_est_ecrite(self):
+        """29/12 : « cuir ou lin, comment le moteur vidéo le sait ? »"""
+        tenue = image()
+        self.dl.seq["personnages"][0]["tenue"] = {"id": "biblio:x", "description": "pantalon en cuir crème", "image": tenue}
+        vu = self.filmer()
+        self.assertIn("wearing EN pantalon en cuir crème", vu["images"]["secretaire"]["en"])
+        chemins, legendes = MP.references_plan(vu["plan"], vu["images"], GV.guide("muse-guide"), vu["b"])
+        self.assertTrue(any("cuir crème" in x for x in legendes))
+        self.assertIn(tenue, chemins)
+        self.dl.seq["personnages"][0]["planche_tenue"] = "biblio:x"            # fiche faite avec elle : elle suffit
+        self.assertNotIn("secretaire_tenue", T.preparer(self.dl.seq, 1, self.dl.seq["plans"][1]["trace"], self.depart, (1280, 720))[1])
+
+    def test_elle_s_assoit(self):
+        """29/12 : « il aurait été bien qu'il sache s'asseoir » : la phrase le dit, le tracé l'oubliait et passait devant elle."""
+        vu = self.filmer()
+        tr = self.dl.seq["plans"][1]["trace"]
+        self.assertEqual(tr["sujets"][0]["points"][-1]["geste"], "assis")
+        self.assertIn("sits down on the seat", vu["plan"]["en"])
+        sc = B3.valider(T.scene(tr, (1280, 720)))
+        siege = next(o for o in sc["objets"] if o["id"].startswith("siege_"))
+        fin = tr["sujets"][0]["points"][-1]
+        self.assertEqual(siege["cles"][0]["pos"][:2], [fin["x"], fin["y"]])
+        self.assertEqual(sc["principal"], "secretaire")
+        self.assertLess(T.horaires(tr["sujets"][0], tr["duree"])[-1][0], tr["duree"] - 1.4)      # le temps de s'asseoir
+        self.assertTrue(T.sassoit("Elle prend place derrière le bureau"))
+        self.assertFalse(T.sassoit("Elle traverse la terrasse"))
 
 
 class Camera(unittest.TestCase):

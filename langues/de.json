@@ -14656,5 +14656,6 @@
  "lieu {n}": "Ort {n}",
  "« Recule jusqu'au plan large » : environ 0,5 m par seconde, 4 m au plus, pour découvrir la pièce. Le plan doit déjà commencer large ? Fermez, puis « Cadrage du départ… ».": "„Zurück bis zur Totale“: etwa 0,5 m pro Sekunde, höchstens 4 m, um den Raum zu zeigen. Soll die Einstellung schon weit beginnen? Schließen, dann „Einstellung des Starts…“.",
  "Recule jusqu'au plan large": "Zurück bis zur Totale",
- "Le lieu, vu au plan {n}": "Der Ort, gesehen in Einstellung {n}"
+ "Le lieu, vu au plan {n}": "Der Ort, gesehen in Einstellung {n}",
+ "{n} s'assoit à l'arrivée, comme dans la phrase du plan : finissez le trait sur le siège.": "{n} setzt sich bei der Ankunft, wie im Satz: Beenden Sie die Linie auf dem Sitz."
 }

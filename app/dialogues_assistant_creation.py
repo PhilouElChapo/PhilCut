@@ -4072,6 +4072,7 @@ class DialogueAssistant(QDialog):
             note += "\n" + _("Blender sera téléchargé une fois depuis blender.org (environ {t} Mo).", t=blender.TAILLE_MO)
         d = DialogueTracePlan(self, _("Plan {n} : régler les déplacements", n=i + 1), depart, sujets, pl.get("duree") or Q.DUREE_PLAN,
                               pl.get("trace"), note)
+        d.assoit = TP.sassoit(pl.get("action"))
         if a_placer and not pl.get("trace"):
             d.deplacer_depart.setChecked(True)
             d.annoncer(_("Placez d'abord chacun sur l'image (tirez-le), puis décochez « Déplacer sa place de départ » pour tracer."))
@@ -4093,7 +4094,7 @@ class DialogueAssistant(QDialog):
                 return
             from . import generateurs_video as GV
             from .dialogues_brouillon3d import DialogueBrouillon3D
-            plan, images = TP.preparer(self.seq, i, trace, depart, taille, b.get("action_en", ""))
+            plan, images = TP.preparer(self.seq, i, trace, depart, taille, b.get("action_en", ""), b.get("tenues_en"))
             m = GV.guide(b["modele_guide"])
             d = DialogueBrouillon3D(self, params, b, plan["en"], m, plan["duree"], dossier)
             d.b_sans.setText(_("‹ Revenir au tracé"))
@@ -4113,8 +4114,9 @@ class DialogueAssistant(QDialog):
             plan["en"] = d.description()
             plan["duree"] = float((d.brouillon.get("scene") or {}).get("duree") or plan["duree"])
             self._filmer_trace(i, plan, images, d.brouillon, GV.prix_guide(d.modele or m, plan["duree"]))
-        action = self.seq["plans"][i].get("action") or ""
-        self._lancer(lambda t: TP.brouillon(params, trace, taille, dossier, i, depart, t.avancer, lambda: t.arret, action),
+        action, seq = self.seq["plans"][i].get("action") or "", copy.deepcopy(self.seq)
+        self._lancer(lambda t: dict(TP.brouillon(params, trace, taille, dossier, i, depart, t.avancer, lambda: t.arret, action),
+                                    tenues_en=TP.tenues_ecrites(seq, i)),
                      _("Plan {n} : le tracé rendu en gris par Blender", n=i + 1), fin)
 
     def _filmer_trace(self, i, plan, images, b, prix):
