@@ -263,7 +263,7 @@ class DialogueComposer(_Fenetre):
                 for i, n in TC.possibles(k, fam):
                     c.addItem(n, i)
             c.setCurrentIndex(max(0, c.findData(p[k] if p else "")))
-            c.setEnabled(bool(p) and c.count() > 1)
+            c.setEnabled(bool(p) and c.count() > 1 and not (k == "motif" and fam == "bijou"))
         self.combos["couleur2"].setEnabled(bool(p) and p["motif"] != "uni")
         self.details.clear()
         for i, n in TC.possibles("details", fam) if fam else []:
@@ -327,7 +327,7 @@ class DialogueComposer(_Fenetre):
 
     def ajouter(self, ident):
         if len(self.compo["pieces"]) >= TC.MAX_PIECES:
-            self.etat.setText(_("Six pièces au plus."))
+            self.etat.setText(_("Dix pièces au plus, bijoux compris."))
             return
         self.compo = TC.nettoyer({"pour": self.compo["pour"], "pieces": self.compo["pieces"] + [{"piece": ident}]})
         self._tout(len(self.compo["pieces"]) - 1)

@@ -1337,7 +1337,7 @@ class DialogueAssistant(QDialog):
             carte.e["tenue"] = {"id": t["id"], "nom": t["nom"], "description": t["description"], "en": t.get("en", ""),
                                 "image": t.get("image", "")} if t else None
         from .dialogues_tenues import ChoixTenue               # 1.4.195 : la tenue se voit, et se crée ici
-        ct = ChoixTenue(self.params, (e.get("tenue") or {}).get("id", ""), _("Celle de sa fiche") if biblio else
+        ct = ChoixTenue(self.params, T.connaitre(e.get("tenue")), _("Celle de sa fiche") if biblio else
                         _("Celle de l'image ou de la description"),
                         _("★ = votre bibliothèque. Sa fiche est dessinée avec cette tenue, et chaque plan la rappelle.") +
                         ("\n" + _("Une autre tenue que celle de sa fiche : la fiche est refaite pour cette création (environ 0,04 $) ; "

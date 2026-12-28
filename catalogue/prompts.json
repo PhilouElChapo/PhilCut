@@ -51,6 +51,41 @@
     "en": "Accessories"
    }
   },
+  "collier": {
+   "genre": "piece",
+   "nom": {
+    "fr": "Colliers",
+    "en": "Necklaces"
+   }
+  },
+  "pendentif": {
+   "genre": "piece",
+   "nom": {
+    "fr": "Pendentifs",
+    "en": "Pendants"
+   }
+  },
+  "boucles": {
+   "genre": "piece",
+   "nom": {
+    "fr": "Boucles d'oreilles",
+    "en": "Earrings"
+   }
+  },
+  "bracelet": {
+   "genre": "piece",
+   "nom": {
+    "fr": "Bracelets",
+    "en": "Bracelets"
+   }
+  },
+  "bague": {
+   "genre": "piece",
+   "nom": {
+    "fr": "Bagues",
+    "en": "Rings"
+   }
+  },
   "matiere": {
    "genre": "piece",
    "nom": {
@@ -1216,20 +1251,6 @@
    "en": "classic leather-strap watch"
   },
   {
-   "id": "collier_perles",
-   "rubrique": "accessoire",
-   "pour": "f",
-   "nom": {
-    "fr": "Collier de perles",
-    "en": "Pearl necklace"
-   },
-   "description": {
-    "fr": "collier de perles",
-    "en": "pearl necklace"
-   },
-   "en": "pearl necklace"
-  },
-  {
    "id": "gants_cuir",
    "rubrique": "accessoire",
    "pour": "m",
@@ -1256,6 +1277,440 @@
     "en": "leather belt"
    },
    "en": "leather belt"
+  },
+  {
+   "id": "collier_perles",
+   "rubrique": "collier",
+   "pour": "f",
+   "nom": {
+    "fr": "Collier de perles",
+    "en": "Pearl necklace"
+   },
+   "description": {
+    "fr": "collier de perles",
+    "en": "pearl necklace"
+   },
+   "en": "pearl necklace"
+  },
+  {
+   "id": "collier_chaine_or",
+   "rubrique": "collier",
+   "pour": "m",
+   "nom": {
+    "fr": "Chaîne en or",
+    "en": "Gold chain"
+   },
+   "description": {
+    "fr": "fine chaîne en or au cou",
+    "en": "thin gold chain necklace"
+   },
+   "en": "thin gold chain necklace"
+  },
+  {
+   "id": "collier_chaine_argent",
+   "rubrique": "collier",
+   "pour": "m",
+   "nom": {
+    "fr": "Chaîne en argent",
+    "en": "Silver chain"
+   },
+   "description": {
+    "fr": "fine chaîne en argent au cou",
+    "en": "thin silver chain necklace"
+   },
+   "en": "thin silver chain necklace"
+  },
+  {
+   "id": "collier_maillons",
+   "rubrique": "collier",
+   "pour": "m",
+   "nom": {
+    "fr": "Chaîne à gros maillons",
+    "en": "Chunky chain"
+   },
+   "description": {
+    "fr": "collier doré à gros maillons",
+    "en": "chunky gold link necklace"
+   },
+   "en": "chunky gold link necklace"
+  },
+  {
+   "id": "collier_ras_de_cou",
+   "rubrique": "collier",
+   "pour": "f",
+   "nom": {
+    "fr": "Ras de cou",
+    "en": "Choker"
+   },
+   "description": {
+    "fr": "collier ras de cou noir",
+    "en": "black choker necklace"
+   },
+   "en": "black choker necklace"
+  },
+  {
+   "id": "collier_sautoir",
+   "rubrique": "collier",
+   "pour": "f",
+   "nom": {
+    "fr": "Sautoir",
+    "en": "Long necklace"
+   },
+   "description": {
+    "fr": "long sautoir doré",
+    "en": "long gold sautoir necklace"
+   },
+   "en": "long gold sautoir necklace"
+  },
+  {
+   "id": "collier_cristal",
+   "rubrique": "collier",
+   "pour": "f",
+   "nom": {
+    "fr": "Collier de soirée",
+    "en": "Evening necklace"
+   },
+   "description": {
+    "fr": "collier de soirée en cristal",
+    "en": "sparkling crystal evening necklace"
+   },
+   "en": "sparkling crystal evening necklace"
+  },
+  {
+   "id": "collier_cuir",
+   "rubrique": "collier",
+   "pour": "m",
+   "nom": {
+    "fr": "Cordon en cuir",
+    "en": "Leather cord"
+   },
+   "description": {
+    "fr": "cordon en cuir au cou",
+    "en": "leather cord necklace"
+   },
+   "en": "leather cord necklace"
+  },
+  {
+   "id": "pendentif_coeur",
+   "rubrique": "pendentif",
+   "pour": "f",
+   "nom": {
+    "fr": "Pendentif cœur",
+    "en": "Heart pendant"
+   },
+   "description": {
+    "fr": "pendentif cœur en or sur une fine chaîne",
+    "en": "small gold heart pendant on a thin chain"
+   },
+   "en": "small gold heart pendant on a thin chain"
+  },
+  {
+   "id": "pendentif_goutte",
+   "rubrique": "pendentif",
+   "pour": "f",
+   "nom": {
+    "fr": "Pendentif goutte",
+    "en": "Teardrop pendant"
+   },
+   "description": {
+    "fr": "pendentif goutte bleu saphir sur une fine chaîne",
+    "en": "sapphire blue teardrop pendant on a thin chain"
+   },
+   "en": "sapphire blue teardrop pendant on a thin chain"
+  },
+  {
+   "id": "pendentif_medaille",
+   "rubrique": "pendentif",
+   "pour": "m",
+   "nom": {
+    "fr": "Médaille",
+    "en": "Medal pendant"
+   },
+   "description": {
+    "fr": "médaille ronde en or sur une chaîne",
+    "en": "round gold medal pendant on a chain"
+   },
+   "en": "round gold medal pendant on a chain"
+  },
+  {
+   "id": "pendentif_croix",
+   "rubrique": "pendentif",
+   "pour": "m",
+   "nom": {
+    "fr": "Croix",
+    "en": "Cross pendant"
+   },
+   "description": {
+    "fr": "petite croix en argent sur une chaîne",
+    "en": "small silver cross pendant on a chain"
+   },
+   "en": "small silver cross pendant on a chain"
+  },
+  {
+   "id": "pendentif_medaillon",
+   "rubrique": "pendentif",
+   "pour": "f",
+   "nom": {
+    "fr": "Médaillon ancien",
+    "en": "Vintage locket"
+   },
+   "description": {
+    "fr": "médaillon ancien ovale en or",
+    "en": "vintage oval gold locket"
+   },
+   "en": "vintage oval gold locket"
+  },
+  {
+   "id": "pendentif_avion",
+   "rubrique": "pendentif",
+   "pour": "m",
+   "nom": {
+    "fr": "Avion",
+    "en": "Aeroplane pendant"
+   },
+   "description": {
+    "fr": "petit pendentif avion en argent sur une chaîne",
+    "en": "small silver aeroplane pendant on a chain"
+   },
+   "en": "small silver aeroplane pendant on a chain"
+  },
+  {
+   "id": "boucles_puces",
+   "rubrique": "boucles",
+   "pour": "m",
+   "nom": {
+    "fr": "Puces",
+    "en": "Stud earrings"
+   },
+   "description": {
+    "fr": "puces d'oreilles en diamant",
+    "en": "diamond stud earrings"
+   },
+   "en": "diamond stud earrings"
+  },
+  {
+   "id": "boucles_perles",
+   "rubrique": "boucles",
+   "pour": "f",
+   "nom": {
+    "fr": "Perles",
+    "en": "Pearl earrings"
+   },
+   "description": {
+    "fr": "boucles d'oreilles en perles",
+    "en": "pearl earrings"
+   },
+   "en": "pearl earrings"
+  },
+  {
+   "id": "boucles_creoles",
+   "rubrique": "boucles",
+   "pour": "f",
+   "nom": {
+    "fr": "Créoles",
+    "en": "Hoop earrings"
+   },
+   "description": {
+    "fr": "créoles dorées",
+    "en": "gold hoop earrings"
+   },
+   "en": "gold hoop earrings"
+  },
+  {
+   "id": "boucles_petites_creoles",
+   "rubrique": "boucles",
+   "pour": "m",
+   "nom": {
+    "fr": "Petites créoles",
+    "en": "Small hoops"
+   },
+   "description": {
+    "fr": "petites créoles en argent",
+    "en": "small silver hoop earrings"
+   },
+   "en": "small silver hoop earrings"
+  },
+  {
+   "id": "boucles_pendantes",
+   "rubrique": "boucles",
+   "pour": "f",
+   "nom": {
+    "fr": "Pendantes",
+    "en": "Drop earrings"
+   },
+   "description": {
+    "fr": "longues boucles d'oreilles pendantes en argent",
+    "en": "long silver drop earrings"
+   },
+   "en": "long silver drop earrings"
+  },
+  {
+   "id": "boucles_emeraude",
+   "rubrique": "boucles",
+   "pour": "f",
+   "nom": {
+    "fr": "Pendantes émeraude",
+    "en": "Emerald drops"
+   },
+   "description": {
+    "fr": "boucles d'oreilles pendantes vert émeraude",
+    "en": "emerald green drop earrings"
+   },
+   "en": "emerald green drop earrings"
+  },
+  {
+   "id": "bracelet_jonc",
+   "rubrique": "bracelet",
+   "pour": "f",
+   "nom": {
+    "fr": "Jonc",
+    "en": "Bangle"
+   },
+   "description": {
+    "fr": "jonc doré au poignet",
+    "en": "gold bangle bracelet"
+   },
+   "en": "gold bangle bracelet"
+  },
+  {
+   "id": "bracelet_joncs",
+   "rubrique": "bracelet",
+   "pour": "f",
+   "nom": {
+    "fr": "Joncs multiples",
+    "en": "Stacked bangles"
+   },
+   "description": {
+    "fr": "plusieurs joncs dorés au poignet",
+    "en": "several stacked gold bangles"
+   },
+   "en": "several stacked gold bangles"
+  },
+  {
+   "id": "bracelet_gourmette",
+   "rubrique": "bracelet",
+   "pour": "m",
+   "nom": {
+    "fr": "Gourmette",
+    "en": "Curb bracelet"
+   },
+   "description": {
+    "fr": "gourmette en argent",
+    "en": "silver curb chain bracelet"
+   },
+   "en": "silver curb chain bracelet"
+  },
+  {
+   "id": "bracelet_diamants",
+   "rubrique": "bracelet",
+   "pour": "f",
+   "nom": {
+    "fr": "Rivière de diamants",
+    "en": "Tennis bracelet"
+   },
+   "description": {
+    "fr": "bracelet fin en diamants",
+    "en": "thin diamond tennis bracelet"
+   },
+   "en": "thin diamond tennis bracelet"
+  },
+  {
+   "id": "bracelet_perles",
+   "rubrique": "bracelet",
+   "pour": "m",
+   "nom": {
+    "fr": "Perles de bois",
+    "en": "Wooden beads"
+   },
+   "description": {
+    "fr": "bracelet de perles en bois",
+    "en": "wooden bead bracelet"
+   },
+   "en": "wooden bead bracelet"
+  },
+  {
+   "id": "bracelet_cuir",
+   "rubrique": "bracelet",
+   "pour": "m",
+   "nom": {
+    "fr": "Bracelet en cuir",
+    "en": "Leather bracelet"
+   },
+   "description": {
+    "fr": "bracelet en cuir tressé",
+    "en": "braided leather bracelet"
+   },
+   "en": "braided leather bracelet"
+  },
+  {
+   "id": "bague_alliance",
+   "rubrique": "bague",
+   "pour": "m",
+   "nom": {
+    "fr": "Alliance",
+    "en": "Wedding ring"
+   },
+   "description": {
+    "fr": "alliance en or",
+    "en": "plain gold wedding ring"
+   },
+   "en": "plain gold wedding ring"
+  },
+  {
+   "id": "bague_solitaire",
+   "rubrique": "bague",
+   "pour": "f",
+   "nom": {
+    "fr": "Solitaire",
+    "en": "Solitaire ring"
+   },
+   "description": {
+    "fr": "bague solitaire en diamant",
+    "en": "diamond solitaire ring"
+   },
+   "en": "diamond solitaire ring"
+  },
+  {
+   "id": "bague_chevaliere",
+   "rubrique": "bague",
+   "pour": "m",
+   "nom": {
+    "fr": "Chevalière",
+    "en": "Signet ring"
+   },
+   "description": {
+    "fr": "chevalière en or",
+    "en": "gold signet ring"
+   },
+   "en": "gold signet ring"
+  },
+  {
+   "id": "bague_pierre",
+   "rubrique": "bague",
+   "pour": "f",
+   "nom": {
+    "fr": "Bague à pierre",
+    "en": "Gemstone ring"
+   },
+   "description": {
+    "fr": "bague avec une grande pierre de couleur",
+    "en": "ring with a large coloured gemstone"
+   },
+   "en": "ring with a large coloured gemstone"
+  },
+  {
+   "id": "bague_multiples",
+   "rubrique": "bague",
+   "pour": "f",
+   "nom": {
+    "fr": "Bagues fines",
+    "en": "Stacked rings"
+   },
+   "description": {
+    "fr": "plusieurs bagues fines dorées",
+    "en": "several thin stacked gold rings"
+   },
+   "en": "several thin stacked gold rings"
   },
   {
    "id": "luxe",

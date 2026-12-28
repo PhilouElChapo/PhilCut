@@ -11,7 +11,7 @@ from .langue import _
 
 FICHIER = "prompts.json"
 POUR = (("", _("Tous")), ("f", _("Femme")), ("h", _("Homme")))
-PIECES = ("haut", "bas", "robe", "veste", "chaussures", "chapeau", "accessoire")
+PIECES = ("haut", "bas", "robe", "veste", "chaussures", "chapeau", "accessoire", "collier", "pendentif", "boucles", "bracelet", "bague")
 
 
 def _net(t):

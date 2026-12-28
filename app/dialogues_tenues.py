@@ -5,7 +5,7 @@ import tempfile
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap
-from PySide6.QtWidgets import (QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit,
                                QPushButton, QSplitter, QVBoxLayout, QWidget)
 
 from . import bibliotheque_creations as B, tenues as T
@@ -53,6 +53,12 @@ def remplir_combo(combo, params, choisi, vide):
         combo.addItem(QIcon(etiquette(x, 30, 38)), ("★ " if x["source"] == "biblio" else "") + x["nom"], x["id"])
         combo.setItemData(combo.count() - 1, x["description"], Qt.ToolTipRole)
         donnee_image(combo, combo.count() - 1, x.get("vue"))
+    if str(choisi or "").startswith("moment:"):                 # 1.4.223 : pour cette fois, hors bibliothèque
+        x = T.trouver(params, choisi)
+        if x:
+            combo.insertItem(1, QIcon(etiquette(x, 30, 38)), _("{n} (cette fois)", n=x["nom"]), x["id"])
+            combo.setItemData(1, x["description"], Qt.ToolTipRole)
+            donnee_image(combo, 1, x.get("vue"))
     combo.setCurrentIndex(max(0, combo.findData(choisi or "")))
     combo.blockSignals(False)
 
@@ -244,6 +250,10 @@ class DialogueTenues(QDialog):
     def neuve(self):
         d = DialogueNouvelleTenue(self, self.params)
         if d.exec() == QDialog.Accepted and d.tenue:
+            if d.tenue.startswith("moment:"):                     # pour cette fois : mise tout de suite, absente de la liste
+                self.choisie = d.tenue
+                self.accept()
+                return
             self.cherche.clear()
             self._remplir(d.tenue)
 
@@ -334,7 +344,7 @@ class DialogueNouvelleTenue(QDialog):
         v.addLayout(h, 1)
         hb = QHBoxLayout()
         b = QPushButton(_("Composer…"))
-        b.setToolTip(_("Pièce par pièce : haut, bas ou robe, veste, chaussures, chapeau, accessoire, matière"))
+        b.setToolTip(_("Pièce par pièce : haut, bas ou robe, veste, chaussures, chapeau, accessoire, bijoux, matière"))
         b.clicked.connect(lambda: self.composer())
         hb.addWidget(b)
         b = QPushButton(_("Une image à moi…"))
@@ -346,6 +356,11 @@ class DialogueNouvelleTenue(QDialog):
         hb.addWidget(self.b_dessin)
         hb.addStretch(1)
         v.addLayout(hb)
+        self.ranger = QCheckBox(_("La ranger dans ma bibliothèque"))
+        self.ranger.setToolTip(_("Décochée : cette tenue sert seulement ici, pour cette fois"))
+        self.ranger.setChecked(True)
+        self.ranger.toggled.connect(lambda on: self.b_garder.setText(_("Garder et mettre") if on else _("Mettre pour cette fois")))
+        v.addWidget(self.ranger)
         self.etat = QLabel("")
         self.etat.setWordWrap(True)
         v.addWidget(self.etat)
@@ -397,6 +412,10 @@ class DialogueNouvelleTenue(QDialog):
         nom = self.nom.text().strip() or texte.split(",")[0][:40]
         en = self._anglais()
         try:
+            if not self.ranger.isChecked():
+                self.tenue = T.du_moment(nom, texte, en, self._image)
+                self.accept()
+                return
             e = B.garder(self.params, "tenue", nom, texte, {"image_tenue": self._image} if self._image else None,
                          {"en": en, "fr_origine": texte} if en else None)
         except (OSError, ValueError) as x:

@@ -98,7 +98,37 @@ def toutes(params):
     return out
 
 
+# 1.4.223 (Philippe, 28/12 : « si je veux de l'éphémère, on a prévu ? ») : une tenue du moment sert à ce personnage ou à cette scène, qui la
+# garde dans ses propres données ; elle n'entre pas dans la bibliothèque et n'apparaît pas dans la liste des tenues.
+_DU_MOMENT = {}
+
+
+def du_moment(nom, description, en="", image=""):
+    """Une tenue pour cette fois ; son image est copiée à l'abri du ménage des fichiers temporaires."""
+    import os
+    import shutil
+    from uuid import uuid4
+    from .config import dossier_donnees
+    i = uuid4().hex[:10]
+    if image:
+        d = os.path.join(dossier_donnees(), "tenues_du_moment")
+        os.makedirs(d, exist_ok=True)
+        cible = os.path.join(d, i + os.path.splitext(image)[1].lower())
+        shutil.copyfile(image, cible)
+        image = cible
+    return connaitre({"id": "moment:" + i, "nom": nom, "description": description, "en": en, "image": image})
+
+
+def connaitre(t):
+    """Une tenue du moment relue dans la fiche ou la scène qui la porte. Renvoie son identifiant."""
+    if t and str(t.get("id", "")).startswith("moment:"):
+        _DU_MOMENT[t["id"]] = dict(t, vue=t.get("image", ""), source="moment")
+    return (t or {}).get("id", "")
+
+
 def trouver(params, ident):
+    if ident in _DU_MOMENT:
+        return _DU_MOMENT[ident]
     return next((x for x in toutes(params) if x["id"] == ident), None)
 
 

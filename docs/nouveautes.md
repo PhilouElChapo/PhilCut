@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.222 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.223 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.223 (bijoux, et tenue pour cette fois)
+- Composer une tenue : colliers, pendentifs, boucles d'oreilles, bracelets et bagues, chacun avec son choix. Dans « Changer la tenue », une famille Bijoux avec le metal, la pierre et la forme.
+- Nouvelle tenue : decochez « La ranger dans ma bibliotheque » pour une tenue qui sert seulement a ce personnage ou a cette scene.
 
 ### 1.4.222 (la bibliotheque n'est jamais touchee)
 - Apres un refus, un visage invente reste dans le film : la bibliotheque garde ses fiches, ses gros plans et ses photos. Les autres films et les autres modeles video les recoivent comme avant.

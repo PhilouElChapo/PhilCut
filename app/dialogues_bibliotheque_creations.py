@@ -389,10 +389,11 @@ class DialogueBibliothequeCreations(QDialog):
         if e["genre"] in GENRES_GROS_PLAN:
             self._bande_gros_plans(e)
         if e["genre"] == "personnage":
+            from . import tenues as T
             from .dialogues_tenues import ChoixTenue           # 1.4.195 : la tenue se voit, et se crée ici
             h = QHBoxLayout()
             h.addWidget(QLabel(_("Tenue")), 0, Qt.AlignTop)
-            ct = ChoixTenue(self.params, (d.get("tenue") or {}).get("id", ""), _("Celle des photos (ou de la description)"),
+            ct = ChoixTenue(self.params, T.connaitre(d.get("tenue")), _("Celle des photos (ou de la description)"),
                             _("La fiche est dessinée avec cette tenue ; dans l'assistant, chaque scène peut en choisir une autre"))
             self.extra["tenue"] = ct
             h.addWidget(ct, 1)
@@ -585,7 +586,7 @@ class DialogueBibliothequeCreations(QDialog):
             h.addWidget(b)
         if e["genre"] == "tenue":
             bc = QPushButton(_("Composer…"))
-            bc.setToolTip(_("Pièce par pièce : haut, bas ou robe, veste, chaussures, chapeau, accessoire, matière"))
+            bc.setToolTip(_("Pièce par pièce : haut, bas ou robe, veste, chaussures, chapeau, accessoire, bijoux, matière"))
             bc.clicked.connect(self.composer_tenue)
             h.addWidget(bc)
             b = QPushButton(_("Faire son image (Gemini)…"))
