@@ -81,7 +81,7 @@ MODELES = [
     # vraie clef.
     {"id": "grok-15-ref", "fournisseur": "xai", "nom": "Grok Imagine 1.5 Référence : jusqu'à 14 images (xAI)",
      "modele": REG.modele("video_grok"), "role": "video_grok", "references": True, "ref_images": True, "image_fin": True, "max_images": 14,
-     "duree_entiere": True, "resolution": "720p", "prix_s": 0.14, "prix_image": 0.01, "durees": list(range(1, 16)),
+     "duree_entiere": True, "resolution": "720p", "prix_s": 0.14, "prix_petit": {"480p": 0.08}, "prix_image": 0.01, "durees": list(range(1, 16)),
      "son_param": "generate_audio", "niveau": "simple",
      "note": _("nouveau : gros plans, fiches, objets et lieu ensemble (14 images), départ et fin imposés, jusqu'à 15 s, 720p ; pas "
                "encore essayé avec une vraie clef")},
@@ -271,7 +271,7 @@ def progression_souple(progression):
 
 
 def generer(params, ident, consigne, sortie, duree=5, format_="16:9", image=None, progression=None, arret=lambda: False, son=False,
-            references=None, image_fin=None, multi=None, instants=None, voix=None):
+            references=None, image_fin=None, multi=None, instants=None, voix=None, resolution=None):
     """son : le moteur fabrique aussi le son et fait parler (un seul réglage, « Répliques » de la Séquence IA) ; sinon, chez
     les moteurs qui le permettent, aucun son n'est fabriqué (PhilCut pose le sien ; Omni en fabrique toujours un, coupé au
     montage).
@@ -282,6 +282,8 @@ def generer(params, ident, consigne, sortie, duree=5, format_="16:9", image=None
     m = modele(ident, params)
     if not m:
         raise ErreurGenerateur(_("Modèle inconnu : {m}", m=ident))
+    if resolution:                                    # 1.4.234 : l'essai rapide du semi pro, dans une plus petite définition
+        m = dict(m, resolution=resolution)
     consigne = positiver(consigne)                    # 1.4.161 : tous les moteurs vidéo, sans négation
     if multi:
         multi = [(positiver(c), d) for c, d in multi]
@@ -1636,13 +1638,16 @@ _generer_sans_compte = generer
 
 
 def generer(params, ident, consigne, sortie, duree=5, format_="16:9", image=None, progression=None, arret=lambda: False,
-            son=False, references=None, image_fin=None, multi=None, instants=None, voix=None):
+            son=False, references=None, image_fin=None, multi=None, instants=None, voix=None, resolution=None):
     """voix (1.4.157, Muse Video 2) : [(nom de la personne, fichier de sa voix gardée)] : le moteur la fait parler avec."""
     noter_envoi(ident, consigne, duree, image, references, image_fin, voix)
     r = _generer_sans_compte(params, ident, consigne, sortie, duree, format_, image, progression, arret, son=son,
-                             references=references, image_fin=image_fin, multi=multi, instants=instants, voix=voix)
+                             references=references, image_fin=image_fin, multi=multi, instants=instants, voix=voix,
+                             **({"resolution": resolution} if resolution else {}))
     try:
         m = modele(ident, params)
+        if m and resolution in (m.get("prix_petit") or {}):
+            m = dict(m, prix_s=m["prix_petit"][resolution])
         if m and m.get("fournisseur") in POUR_VIDEO:
             from .credit_ia import noter_depense
             noter_depense(m["fournisseur"], prix(m, duree, son) + (0.0 if not image_fin else 0.0))
@@ -1673,7 +1678,7 @@ GUIDES = [
     # 1.4.187 (Philippe, 23/12 : « regarde ce que nous avons mal fait ») : le modèle de la méthode vue en vidéo, jamais branché sur
     # le brouillon ; prix relevé le 23/12/2026 : 0,19 $ la seconde en 720p avec une vidéo jointe, secondes envoyées ET fabriquées
     {"id": "seedance-guide", "fournisseur": "fal", "seedance": True, "nom": "Seedance 2.5 Flash : brouillon et images (fal)",
-     "modele": REG.modele("video_guide_seedance"), "prix_s": 0.38, "durees": list(range(4, 31)), "max_images": 9, "max_consigne": 2500,
+     "modele": REG.modele("video_guide_seedance"), "prix_s": 0.38, "prix_petit": {"480p": 0.17}, "durees": list(range(4, 31)), "max_images": 9, "max_consigne": 2500,
      "formats": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
      "note": _("la méthode des vidéos Blender : le brouillon donne la caméra et les places, vos images donnent l'aspect ; 720p")},
     # 1.4.162 (Philippe, 19/12 : « Muse pour les scènes complexes ») : le brouillon devient @Video1, 19 images de référence, et
@@ -1736,12 +1741,12 @@ def sur_fond_uni(chemin):
     return sortie if out.save(sortie) else chemin
 
 
-def guider_seedance(cle, m, brouillon, images, consigne, sortie, duree, format_, progression=None, arret=lambda: False):
+def guider_seedance(cle, m, brouillon, images, consigne, sortie, duree, format_, progression=None, arret=lambda: False, resolution=None):
     """1.4.187 : la méthode de la vidéo suivie par Philippe (10/12) : le brouillon en @Video1 (caméra, places, minutage) et les
     images en @Image1… (l'aspect). Doc fal relevée le 23/12/2026."""
     av = progression_souple(progression)
     av and av(0.02, _("Envoi du brouillon à fal.ai…"))
-    corps = {"prompt": consigne, "video_urls": [televerser(cle, brouillon)], "resolution": "720p", "generate_audio": False,
+    corps = {"prompt": consigne, "video_urls": [televerser(cle, brouillon)], "resolution": resolution or "720p", "generate_audio": False,
              "duration": str(int(max(m["durees"][0], min(m["durees"][-1], round(float(duree))))))}
     if format_ in (m.get("formats") or []):
         corps["aspect_ratio"] = format_
@@ -1757,7 +1762,7 @@ def guider_seedance(cle, m, brouillon, images, consigne, sortie, duree, format_,
 
 
 def generer_guide(params, ident, brouillon, images, consigne, sortie, duree, format_="16:9", progression=None,
-                  arret=lambda: False, depart=None, dessine=False):
+                  arret=lambda: False, depart=None, dessine=False, resolution=None):
     """Le plan final : il suit le brouillon (caméra, gestes) avec l'aspect des images de référence."""
     m = guide(ident)
     if m is None:
@@ -1771,7 +1776,8 @@ def generer_guide(params, ident, brouillon, images, consigne, sortie, duree, for
         # vidéo d'origine », faite pour les retouches, partait aussi avec le brouillon : on demandait de GARDER les formes grises
         return retoucher_xai(params, brouillon, consigne, sortie, progression, arret, conserver=False)
     if m.get("seedance"):
-        return guider_seedance(cle, m, brouillon, images, consigne, sortie, duree, format_, progression, arret)
+        return guider_seedance(cle, m, brouillon, images, consigne, sortie, duree, format_, progression, arret,
+                               **({"resolution": resolution} if resolution else {}))
     if m.get("muse"):
         # les rôles des images sont déjà écrits dans la consigne (brouillon3d.consigne_video), dans le même ordre
         return restyler_muse(params, brouillon, consigne, sortie, [("", ch) for ch in images or []], depart, progression,

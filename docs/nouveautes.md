@@ -4,7 +4,15 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.233 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.234 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.234 (semi pro)
+- Assistant video, etape des plans : bouton « Semi pro… ». Un outil en plus : le reste de l'assistant ne change pas, et le plan ne change que si l'on garde une video.
+- Trois mises en scene en gris par Blender, cote a cote et gratuites : reveler le lieu, accompagner (ou tourner autour), finir sur le visage. On corrige le trajet, la camera ou la phrase.
+- Avant de payer, PhilCut dit quelles images partent et ce qui manque (gros plan, lieu, etat des objets).
+- Un modele est conseille selon le plan. Il fait un essai rapide en 480p (Grok, Seedance) puis le rendu final en 720p, avec la meme consigne. Muse et Kling n'ont pas de petite definition : leur essai est deja en 720p.
+- « Elle me va, je la garde » pose la video sur le plan ; l'ancienne prise reste.
+- « Regler les deplacements » : deux cameras de plus, « Tourne autour » et « Finit pres du visage ».
 
 ### 1.4.233 (laisser faire l'IA)
 - « Laisser faire l'IA : une video en une fois… » (premiere page de l'assistant, et Fabrique IA > Video) : une phrase, l'IA choisit la camera, la lumiere et les gestes. Aucun decoupage.

@@ -22,10 +22,13 @@ MARCHE, COURSE = 1.2, 2.4                       # m/s : pas naturel ; au-delà d
 LOIN = 60.0
 MAX_POINTS = 10
 CAMERAS = (("fixe", _("Fixe")), ("avance", _("Avance lentement")), ("recule", _("Recule lentement")), ("recule_large", _("Recule jusqu'au plan large")), ("gauche", _("Glisse à gauche")),
-           ("droite", _("Glisse à droite")), ("monte", _("Monte")))
+           ("droite", _("Glisse à droite")), ("monte", _("Monte")), ("arc", _("Tourne autour")), ("vers_visage", _("Finit près du visage")))
 CAMERAS_EN = {"fixe": "locked-off camera, it does not move", "avance": "slow push in", "recule": "slow pull back",
               "recule_large": "steady pull back that ends on a WIDE SHOT of the whole room; what enters the frame is the room of the reference pictures",
-              "gauche": "slow tracking to the left", "droite": "slow tracking to the right", "monte": "slow crane up"}
+              "gauche": "slow tracking to the left", "droite": "slow tracking to the right", "monte": "slow crane up",
+              "arc": "slow smooth arc around the main subject, which stays centred while the background slides behind",
+              "vers_visage": "one continuous graceful move towards the main person that ends on a MEDIUM CLOSE-UP, the face clearly visible"}
+VISEES = ("arc", "vers_visage")                 # 1.4.234 : ces mouvements visent quelqu'un
 GESTES = (("", _("Aucun")), ("salut", _("Salue de la main")), ("salut_militaire", _("Salut militaire")), ("tend_main", _("Tend la main")),
           ("prend", _("Prend quelque chose")), ("montre", _("Montre du doigt")), ("presente", _("Présente")), ("parle", _("Parle")),
           ("telephone", _("Téléphone")), ("regarde_gauche", _("Regarde à gauche")), ("regarde_droite", _("Regarde à droite")),
@@ -82,8 +85,9 @@ class Camera:
             return 0.5, 2.0, p
         return 0.5 + x / p * self.f / self.L, 0.5 + (-y * self.s - dz * self.c) / p * self.f / self.H, p
 
-    def cles(self, mouvement, duree, suivi=None):
-        """Les clefs de la caméra : elle part toujours du cadre exact de l'image ; suivi : [(t, x, y)] de la personne à suivre."""
+    def cles(self, mouvement, duree, suivi=None, cible=None):
+        """Les clefs de la caméra : elle part toujours du cadre exact de l'image ; suivi : [(t, x, y)] de la personne à suivre ;
+        cible : (x, y, z) de ce que visent « arc » et « vers_visage » à la fin du plan."""
         def cle(t, pos, vise):
             return {"t": round(t, 3), "pos": [round(a, 4) for a in pos], "vise": [round(a, 4) for a in vise], "focale": self.focale}
         pos, avant = (0.0, 0.0, self.h), (0.0, self.c, -self.s)
@@ -92,12 +96,32 @@ class Camera:
             t0, x0, y0 = suivi[0]
             d = max(1.0, math.hypot(x0, y0))
             return [cle(t, pos, (vise[0] + (x - x0) * 10 / d, vise[1], vise[2])) for t, x, _y in suivi]
+        if cible and mouvement in VISEES:
+            return self._vers(mouvement, duree, pos, vise, cible, cle)
         pas = {"avance": (0, 0.16 * duree, 0), "recule": (0, -0.16 * duree, 0),
                "recule_large": (0, -min(4.0, 0.5 * duree), 0), "gauche": (-0.2 * duree, 0, 0),
                "droite": (0.2 * duree, 0, 0), "monte": (0, 0, 0.18 * duree)}.get(mouvement, (0, 0, 0))
         fin = tuple(a + b for a, b in zip(pos, pas))
         bout = vise if mouvement == "monte" else tuple(a + b for a, b in zip(vise, pas))
         return [cle(0, pos, vise)] + ([cle(duree, fin, bout)] if any(pas) else [])
+
+
+    def _vers(self, mouvement, duree, pos, vise, cible, cle):
+        """1.4.234 : un arc autour de la cible, ou une approche qui finit à 1,6 m de son visage ; départ et arrivée en douceur."""
+        x, y, z = cible
+        d0 = max(0.5, math.hypot(x, y))
+        a0 = math.atan2(-x, -y)                                  # d'où la caméra regarde la cible, au départ
+        out = []
+        for k in range(9):
+            f = k / 8
+            s = f * f * (3 - 2 * f)
+            if mouvement == "arc":
+                a, d, h = a0 + math.radians(28) * s * (1 if x <= 0 else -1), d0, pos[2]
+            else:
+                a, d, h = a0, d0 + (max(1.6, min(d0, 1.6)) - d0) * s, pos[2] + (z - pos[2]) * s
+            ici = (x + math.sin(a) * d, y + math.cos(a) * d, h)
+            out.append(cle(f * duree, ici, tuple(v + (c - v) * s for v, c in zip(vise, cible))))
+        return out
 
 
 def deviner_camera(boites, taille=1.72):
@@ -367,8 +391,15 @@ def scene(trace, taille):
             suivi = [(c["t"], c["pos"][0], c["pos"][1]) for c in cles(s, d)]
     L, H = taille
     q = 1280 / max(L, H)
+    cible = None
+    if trace.get("camera") in VISEES:
+        s = next((x for x in trace["sujets"] if x["genre"] != "objet"), None) or (trace["sujets"] or [None])[0]
+        if s:
+            x, y, z, _c = ou(s, d, d)
+            fin = s["points"][-1].get("geste")
+            cible = (x, y, z + (s["dims"][2] / 2 if s["genre"] == "objet" else s["taille"] * (0.68 if fin in ASSIS else 0.92)))
     return {"duree": d, "cadence": 24, "taille": [int(L * q), int(H * q)], "sol": True, "camera_exacte": True, "objets": objets,
-            "camera": {"cles": cam.cles(trace.get("camera"), d, suivi)}, "principal": next((o["id"] for o in objets if not o["id"].startswith("siege_")), "")}
+            "camera": {"cles": cam.cles(trace.get("camera"), d, suivi, cible)}, "principal": next((o["id"] for o in objets if not o["id"].startswith("siege_")), "")}
 
 
 # ------------------------------------------------------------------ ce que l'on vérifie, et ce que l'on dit

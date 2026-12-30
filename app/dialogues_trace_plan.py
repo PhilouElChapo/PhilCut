@@ -241,11 +241,11 @@ class VueImage(Vue):
             p.drawPolygon(QPolygonF([q - v * 20 + n * 5, q + n * 5, q + n * 12, q + v * 18, q - n * 12, q - n * 5, q - v * 20 - n * 5]))
         if sens:
             fleche(QPointF(c.center().x(), c.bottom() - 18) if sens[0] else QPointF(c.left() + 20, c.center().y()), *sens)
-        elif m in ("avance", "recule"):
+        elif m in ("avance", "recule", "vers_visage"):
             for x, y in ((c.left(), c.top()), (c.right(), c.top()), (c.left(), c.bottom()), (c.right(), c.bottom())):
                 v = QPointF(c.center().x() - x, c.center().y() - y)
                 v = v / math.hypot(v.x(), v.y())
-                k = 1 if m == "avance" else -1
+                k = -1 if m == "recule" else 1
                 fleche(QPointF(x, y) + v * 34, v.x() * k, v.y() * k)
 
 

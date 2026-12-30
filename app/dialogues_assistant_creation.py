@@ -26,7 +26,7 @@ from .langue import _
 from .surbrillance import plat as SB_plat
 from .widgets import choisir_element
 from .taches import Tache, texte_erreur
-from .widgets import garder_calcul, suivre_en_fond
+from .widgets import garder_calcul, reafficher, suivre_en_fond
 
 P_IDEE, P_QUI, P_PLANS, P_IMAGES, P_VIDEO, P_M_ELEM, P_M_DEROULE, P_M_PAROLES, P_M_CREER, P_I_ELEM, P_I_TEXTE, P_I_CREER = range(12)
 ETAPES = {"video": ((P_IDEE, _("1. Votre idée")), (P_QUI, _("2. Qui et quoi")), (P_PLANS, _("3. Les plans")), (P_IMAGES, _("4. Les images")),
@@ -2280,6 +2280,11 @@ class DialogueAssistant(QDialog):
                                    "(gratuit, sur ce poste), puis l'IA vidéo le suit avec vos fiches. La prise actuelle est gardée."))
         self.b_tracer.clicked.connect(lambda: self.regler_deplacements())
         htr.addWidget(self.b_tracer)
+        self.b_semi = QPushButton(_("Semi pro…"))            # 1.4.234 (Philippe, 30/12) : un outil EN PLUS, le reste ne change pas
+        self.b_semi.setToolTip(_("Trois mises en scène en gris (gratuit), un essai rapide, puis le rendu final par le même modèle. Rien ne change sur "
+                                 "ce plan tant que vous ne gardez pas une vidéo."))
+        self.b_semi.clicked.connect(lambda: self.semi_pro())
+        htr.addWidget(self.b_semi)
         self.l_tracer = QLabel("")
         self.l_tracer.setWordWrap(True)
         self.l_tracer.setStyleSheet("color:#c98a00")
@@ -4107,6 +4112,7 @@ class DialogueAssistant(QDialog):
         """Proposé, jamais imposé : la raison à côté du bouton, seulement quand le plan est complexe."""
         i = self._plan_a_tracer()
         self.b_tracer.setEnabled(i >= 0 and not self._en_calcul())
+        self.b_semi.setEnabled(i >= 0 and not self._en_calcul())
         if i < 0:
             self.l_tracer.setText("")
             return
@@ -4156,6 +4162,28 @@ class DialogueAssistant(QDialog):
         if ok:
             self._tracer_en_gris(i, d.trace, d.taille, depart)
 
+    def semi_pro(self, i=None):
+        """1.4.234 : mise en scène grise → essai rapide → final par le même modèle (dialogues_semi_pro.py)."""
+        from .dialogues_semi_pro import DialogueSemiPro
+        i = self._plan_a_tracer() if i is None else i
+        if i < 0 or self._en_calcul():
+            return None
+        ancienne = getattr(self, "_semi", None)
+        if ancienne is not None and ancienne.tache is not None:          # un essai en cours : on la montre, on n'en ouvre pas une autre
+            reafficher(ancienne)
+            return ancienne
+        if PAP.actif(self.seq) and PAP.garder_ceux_d_avant(self.seq, i):          # comme « Régler les déplacements » : la suite part de leur fin
+            Q.enregistrer(self.seq)
+            self._remplir_video()
+            self.l_plans.setCurrentRow(i)
+        depart = Q.depart_prevu(self.seq, i) or (self.image if i == 0 and self._suite() else "")
+        if not depart or not os.path.exists(depart):
+            self.etat.setText(_("Plan {n} : il faut d'abord son image de départ (étape « 4. Les images », ou garder le plan d'avant).", n=i + 1))
+            return None
+        self._semi = DialogueSemiPro(self, i, depart)
+        self._semi.open()
+        return self._semi
+
     def _tracer_en_gris(self, i, trace, taille, depart):
         from . import trace_plan as TP
         params, dossier = self.params, Q.dossier(self.seq)
@@ -4201,23 +4229,28 @@ class DialogueAssistant(QDialog):
             return sortie
 
         def fin(ch, _e):
-            if not ch:
-                return
-            pl = self.seq["plans"][i]
-            garde, prises = pl.get("trace"), self._prises(pl)
-            PAP.ranger(pl)
-            pl["prises"] = [x for x in dict.fromkeys(prises + (pl.get("prises") or [])) if os.path.exists(x)]
-            if PAP.actif(self.seq):
-                PAP.defaire_apres(self.seq, i)
-            pl.update(fichier=ch, trace=garde, verdict=None, duree=int(round(plan["duree"])), suit_plan_avant=i > 0)
-            A.depenser(self.seq, _("Plan {i}", i=i + 1), prix)
-            Q.enregistrer(self.seq)
-            self._remplir_video()
-            self.l_plans.setCurrentRow(i)
-            self._voir_plan(i)
-            self._maj()
-            self.etat.setText(_("✓ Plan {n} fait d'après votre tracé : regardez-le. L'ancienne prise reste dans « Prise ».", n=i + 1))
+            if ch:
+                self._poser_prise_tracee(i, ch, plan["duree"], self.seq["plans"][i].get("trace"), prix,
+                                         _("✓ Plan {n} fait d'après votre tracé : regardez-le. L'ancienne prise reste dans « Prise ».", n=i + 1))
         self._lancer(travail, _("Plan {n} : l'IA vidéo suit votre tracé", n=i + 1), fin)
+
+    def _poser_prise_tracee(self, i, ch, duree, trace, prix, message):
+        """Une vidéo faite d'après un tracé devient la prise du plan i ; les autres prises restent. prix : 0 si déjà compté."""
+        pl = self.seq["plans"][i]
+        prises = self._prises(pl)
+        PAP.ranger(pl)
+        pl["prises"] = [x for x in dict.fromkeys(prises + (pl.get("prises") or [])) if os.path.exists(x)]
+        if PAP.actif(self.seq):
+            PAP.defaire_apres(self.seq, i)
+        pl.update(fichier=ch, trace=trace, verdict=None, duree=int(round(duree)), suit_plan_avant=i > 0)
+        if prix:
+            A.depenser(self.seq, _("Plan {i}", i=i + 1), prix)
+        Q.enregistrer(self.seq)
+        self._remplir_video()
+        self.l_plans.setCurrentRow(i)
+        self._voir_plan(i)
+        self._maj()
+        self.etat.setText(message)
 
     def _voir_plan(self, r):
         if hasattr(self, "b_tracer"):
