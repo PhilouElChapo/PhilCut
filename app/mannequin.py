@@ -171,6 +171,28 @@ def chronologie(gestes, duree):
     return out[:240]
 
 
+PAS_TETE, VITESSE_TETE = 0.125, 200.0          # s ; degrés par seconde : une tête tourne vite, sans sauter
+
+
+def cles_tete(chrono, regards, duree):
+    """1.4.235 (Philippe, 30/12) : [(t, rot)] de la tête. regards : [{"t", "rot"}] là où l'on a choisi ce qu'elle regarde ; ailleurs, la pose
+    du geste, comme avant. chrono : [(t, rot)] de la tête d'après les gestes."""
+    choisi = {round(r["t"] / PAS_TETE): r["rot"] for r in regards}
+
+    def base(t):
+        avant = next((c for c in reversed(chrono) if c[0] <= t), chrono[0] if chrono else (0, [0, 0, 0]))
+        apres = next((c for c in chrono if c[0] > t), avant)
+        k = (t - avant[0]) / (apres[0] - avant[0]) if apres[0] > avant[0] else 0.0
+        return [a + (b - a) * k for a, b in zip(avant[1], apres[1])]
+    out, ici, maxi = [], None, VITESSE_TETE * PAS_TETE
+    for n in range(int(round(float(duree) / PAS_TETE)) + 1):
+        t = min(float(duree), n * PAS_TETE)
+        vise = choisi.get(n) or base(t)
+        ici = list(vise) if ici is None else [a + max(-maxi, min(maxi, b - a)) for a, b in zip(ici, vise)]
+        out.append((round(t, 3), [round(a, 1) for a in ici]))
+    return out
+
+
 def deplier(o, duree):
     """Le mannequin (objet validé : id, taille, couleur, gestes, cles) en pièces : liste d'objets du brouillon. La racine
     (forme « pivot ») garde l'id et les clefs de l'objet : le principal et les positions à l'écran restent les siens."""
@@ -186,7 +208,7 @@ def deplier(o, duree):
                 "parent": f"{r}_{parent}" if parent else o["id"], "cles": [{"t": 0.0, "pos": [round(v * s, 4) for v in pos]}],
                 "partie_de": o["id"]}
 
-    racine = {k: v for k, v in o.items() if k not in ("gestes", "taille", "couleur_bas")}
+    racine = {k: v for k, v in o.items() if k not in ("gestes", "taille", "couleur_bas", "regards")}
     racine.update(forme="pivot", dims=[1, 1, 1], mannequin={"taille": round(s * 1.75, 3), "gestes": [{"t": t, "geste": g}
                                                                                                    for t, g in gestes]})
     out = [racine,
@@ -213,6 +235,11 @@ def deplier(o, duree):
         p = par_id[f"{r}_{nom}"]
         pos = p["cles"][0]["pos"]
         p["cles"] = [{"t": t, "pos": pos, "rot": pose[nom]} for t, pose, _g in chrono] or p["cles"]
+    if o.get("regards"):
+        racine["mannequin"]["regards"] = o["regards"]
+        tete = par_id[f"{r}_tete"]
+        tete["cles"] = [{"t": t, "pos": tete["cles"][0]["pos"], "rot": rot}
+                        for t, rot in cles_tete([(t, pose["tete"]) for t, pose, _g in chrono], o["regards"], duree)]
     b = par_id[f"{r}_bassin"]                                # assis : le bassin descend ; marche : léger rebond
     b["cles"] = [{"t": t, "pos": [0, 0, round(_bassin_z(g, s) + (0.02 * s if g in ("marche", "court", "monte") and k % 2 else 0), 4)]}
                  for k, (t, _p, g) in enumerate(chrono)] or b["cles"]

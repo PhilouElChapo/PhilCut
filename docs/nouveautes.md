@@ -4,7 +4,14 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.234 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.235 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.235 (regards, camera d'arrivee, oeuf ou pantin)
+- « Regler les deplacements » : « Regarde » a chaque point du trajet : la camera, une personne, un objet, en haut, en bas, droit devant. Sans choix, rien ne change.
+- Camera : tirez-la dans la vue de dessus pour choisir ou elle arrive ; « Elle finit sur » dit qui elle regarde.
+- « Personne en » : oeuf (l'IA invente la demarche) ou pantin (gestes precis), pour chacun.
+- « Plus de reglages », replie : tourner, lever, pencher la tete ; hauteur et zoom de la camera a l'arrivee.
+- Corrige : avec une pause sur le trajet, le pantin partait trop vite et finissait en courant sur place.
 
 ### 1.4.234 (semi pro)
 - Assistant video, etape des plans : bouton « Semi pro… ». Un outil en plus : le reste de l'assistant ne change pas, et le plan ne change que si l'on garde une video.

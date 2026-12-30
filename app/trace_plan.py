@@ -22,12 +22,17 @@ MARCHE, COURSE = 1.2, 2.4                       # m/s : pas naturel ; au-delà d
 LOIN = 60.0
 MAX_POINTS = 10
 CAMERAS = (("fixe", _("Fixe")), ("avance", _("Avance lentement")), ("recule", _("Recule lentement")), ("recule_large", _("Recule jusqu'au plan large")), ("gauche", _("Glisse à gauche")),
-           ("droite", _("Glisse à droite")), ("monte", _("Monte")), ("arc", _("Tourne autour")), ("vers_visage", _("Finit près du visage")))
+           ("droite", _("Glisse à droite")), ("monte", _("Monte")), ("arc", _("Tourne autour")), ("vers_visage", _("Finit près du visage")),
+           ("libre", _("Arrivée placée à la main")))
 CAMERAS_EN = {"fixe": "locked-off camera, it does not move", "avance": "slow push in", "recule": "slow pull back",
               "recule_large": "steady pull back that ends on a WIDE SHOT of the whole room; what enters the frame is the room of the reference pictures",
               "gauche": "slow tracking to the left", "droite": "slow tracking to the right", "monte": "slow crane up",
               "arc": "slow smooth arc around the main subject, which stays centred while the background slides behind",
               "vers_visage": "one continuous graceful move towards the main person that ends on a MEDIUM CLOSE-UP, the face clearly visible"}
+# 1.4.235 (Philippe, 30/12) : ce que chacun regarde, de ce point du trajet jusqu'au suivant ; "" = comme avant, la machine décide
+VOIT = (("", _("Automatique")), ("camera", _("La caméra")), ("haut", _("En haut")), ("bas", _("En bas")), ("devant", _("Droit devant")))
+FORMES = (("", _("Automatique")), ("oeuf", _("Œuf : l'IA invente la démarche")), ("mannequin", _("Pantin : gestes précis")))
+TETE_MAX = 80.0                                 # degrés : au-delà, c'est le corps qui doit tourner
 VISEES = ("arc", "vers_visage")                 # 1.4.234 : ces mouvements visent quelqu'un
 GESTES = (("", _("Aucun")), ("salut", _("Salue de la main")), ("salut_militaire", _("Salut militaire")), ("tend_main", _("Tend la main")),
           ("prend", _("Prend quelque chose")), ("montre", _("Montre du doigt")), ("presente", _("Présente")), ("parle", _("Parle")),
@@ -84,6 +89,21 @@ class Camera:
         if p <= 0.05:
             return 0.5, 2.0, p
         return 0.5 + x / p * self.f / self.L, 0.5 + (-y * self.s - dz * self.c) / p * self.f / self.H, p
+
+    def vers_arrivee(self, duree, arrivee, cible):
+        """1.4.235 : du cadre de l'image à la caméra d'arrivée placée à la main. arrivee : {"x", "y", "h", "focale"} ; cible : (x, y, z) ou None
+        (elle garde sa direction)."""
+        pos, avant = (0.0, 0.0, self.h), (0.0, self.c, -self.s)
+        vise = tuple(p + 10 * a for p, a in zip(pos, avant))
+        fin = (float(arrivee.get("x", 0.0)), float(arrivee.get("y", 1.0)), float(arrivee.get("h") or self.h))
+        bout, zoom = cible or tuple(p + 10 * a for p, a in zip(fin, avant)), float(arrivee.get("focale") or self.focale)
+        out = []
+        for k in range(9):
+            f = k / 8
+            s = f * f * (3 - 2 * f)
+            out.append({"t": round(f * duree, 3), "pos": [round(a + (b - a) * s, 4) for a, b in zip(pos, fin)],
+                        "vise": [round(a + (b - a) * s, 4) for a, b in zip(vise, bout)], "focale": round(self.focale + (zoom - self.focale) * s, 2)})
+        return out
 
     def cles(self, mouvement, duree, suivi=None, cible=None):
         """Les clefs de la caméra : elle part toujours du cadre exact de l'image ; suivi : [(t, x, y)] de la personne à suivre ;
@@ -262,6 +282,7 @@ def horaires(sujet, duree):
         t = min(t, float(duree))
         dep = min(float(duree), t + float(p.get("pause") or 0))
         out.append((round(t, 3), round(dep, 3)))
+        t = dep                          # 1.4.235 : la pause ne comptait pas ; on arrivait avant d'être parti, en courant sur place
     # des points sans heure avant une heure fixée : répartis selon la distance
     i = 1
     while i < len(pts):
@@ -338,6 +359,96 @@ def cles(sujet, duree):
     return out[:40]
 
 
+# ------------------------------------------------------------------ 1.4.235 : où chacun regarde, et la caméra d'arrivée
+def _entre(cles_, t, champ):
+    """La valeur d'une suite de clefs à l'instant t."""
+    a = next((c for c in reversed(cles_) if c["t"] <= t), cles_[0])
+    b = next((c for c in cles_ if c["t"] > t), a)
+    k = (t - a["t"]) / (b["t"] - a["t"]) if b["t"] > a["t"] else 0.0
+    return [p + (q - p) * k for p, q in zip(a[champ], b[champ])]
+
+
+def yeux(sujet, fini=False):
+    """La hauteur du visage (ou du milieu d'un objet) au-dessus de ses pieds."""
+    if sujet["genre"] == "objet":
+        return sujet["dims"][2] / 2
+    return sujet["taille"] * (0.68 if fini and sujet["points"][-1].get("geste") in ASSIS else 0.92)
+
+
+def _choix(p):
+    return bool(p.get("voit") or any(p.get("tete") or ()))
+
+
+def regards(trace, sujet, cles_camera):
+    """[{"t", "rot": [baisser, pencher, tourner]}] de la tête, là où l'on a choisi ; [] si tout est resté automatique."""
+    from .mannequin import PAS_TETE
+    d = float(trace["duree"])
+    if sujet["genre"] == "objet" or not any(_choix(p) for p in sujet["points"]):
+        return []
+    h, corps = horaires(sujet, d), cles(sujet, d)
+    garde = (h, courbe(sujet["points"]))
+    autres = {s["id"]: (s, (horaires(s, d), courbe(s["points"]))) for s in trace["sujets"]}
+    out = []
+    for n in range(int(round(d / PAS_TETE)) + 1):
+        t = min(d, n * PAS_TETE)
+        i = max(k for k in range(len(h)) if k == 0 or h[k][0] <= t + 1e-6)
+        p = sujet["points"][i]
+        if not _choix(p):
+            continue
+        v, plus = p.get("voit") or "", list(p.get("tete") or (0, 0, 0))
+        x, y, z, _c = ou(sujet, t, d, garde)
+        ici = (x, y, z + yeux(sujet, t >= h[-1][0]))
+        cible = None
+        if v == "camera":
+            cible = _entre(cles_camera, t, "pos")
+        elif v.startswith("s:") and v[2:] in autres and v[2:] != sujet["id"]:
+            s, g = autres[v[2:]]
+            a = ou(s, t, d, g)
+            cible = (a[0], a[1], a[2] + yeux(s, t >= g[0][-1][0]))
+        tourne, baisse = 0.0, {"haut": -30.0, "bas": 32.0}.get(v, 0.0)
+        if cible:
+            dx, dy = cible[0] - ici[0], cible[1] - ici[1]
+            tourne = _tourne(math.degrees(math.atan2(dx, -dy)) - _entre(corps, t, "rot")[2], 0.0)
+            baisse = math.degrees(math.atan2(ici[2] - cible[2], max(0.2, math.hypot(dx, dy))))
+        out.append({"t": round(t, 3), "rot": [round(max(-50.0, min(50.0, baisse - plus[1])), 1), round(max(-40.0, min(40.0, plus[2])), 1),
+                                              round(max(-TETE_MAX, min(TETE_MAX, tourne + plus[0])), 1)], "loin": abs(tourne) > TETE_MAX + 25})
+    return out
+
+
+def principal(trace):
+    return next((s for s in trace["sujets"] if s["genre"] != "objet"), None) or (trace["sujets"] or [None])[0]
+
+
+def visee(trace):
+    """(x, y, z) de ce que la caméra regarde à l'arrivée : la personne choisie, sinon la première ; None si elle garde sa direction."""
+    v = (trace.get("arrivee") or {}).get("vise") or "" if trace.get("camera") == "libre" else ""
+    if v == "devant":
+        return None
+    s = next((x for x in trace["sujets"] if x["id"] == v), None) or principal(trace)
+    if s is None:
+        return None
+    x, y, z, _c = ou(s, float(trace["duree"]), float(trace["duree"]))
+    return x, y, z + yeux(s, True)
+
+
+def arrivee_proposee(trace):
+    """La caméra d'arrivée avant qu'on la tire : à mi-chemin de la personne principale."""
+    v = visee(trace) or (0.0, 5.0, 1.5)
+    return {"x": round(v[0] * 0.5, 2), "y": round(max(0.3, v[1] * 0.5), 2), "h": None, "focale": None, "vise": ""}
+
+
+def camera_en(trace, cam):
+    """Le trajet de la caméra d'arrivée, en mots."""
+    a = dict(arrivee_proposee(trace), **(trace.get("arrivee") or {}))
+    dits = [f"{abs(v):.1f} m {plus if v > 0 else moins}" for v, plus, moins in
+            ((a["y"], "forward", "backward"), (a["x"], "to the right", "to the left"), ((a.get("h") or cam.h) - cam.h, "up", "down")) if abs(v) >= 0.15]
+    s = next((x for x in trace["sujets"] if x["id"] == a.get("vise")), None) or principal(trace)
+    zoom = (a.get("focale") or cam.focale) / cam.focale
+    return ("one continuous smooth move" + (", " + ", ".join(dits) if dits else ", on the spot") +
+            (", slowly zooming in" if zoom > 1.08 else ", slowly zooming out" if zoom < 0.92 else "") +
+            (f", ending framed on {s['nom']}" if s and a.get("vise") != "devant" else ", keeping its direction"))
+
+
 def gestes(sujet, duree):
     """Ce que fait le pantin : il marche (court, monte) entre les points, et fait son geste à chaque arrêt."""
     h, m = horaires(sujet, duree), courbe(sujet["points"])
@@ -366,7 +477,7 @@ def scene(trace, taille):
     """La scène de brouillon3d : aucun mot d'IA, seulement le tracé."""
     d = float(trace["duree"])
     cam = camera(trace, taille)
-    objets, pantins = [], 0
+    objets, pantins, a_regarder = [], 0, []
     for s in trace["sujets"]:
         o = {"id": s["id"], "couleur": s["couleur"], "cles": cles(s, d)}
         if s["genre"] == "objet":
@@ -379,6 +490,8 @@ def scene(trace, taille):
             forme = s.get("forme") or ("mannequin" if pantins < 4 else "oeuf")
             pantins += forme == "mannequin"
             o.update(forme=forme, taille=s["taille"], gestes=gestes(s, d), fiche=s["id"])
+            if any(_choix(p) for p in s["points"]):
+                a_regarder.append((o, s))
             siege = next((p for p in s["points"] if p.get("geste") in ASSIS), None)
             if siege:                                      # 1.4.229 (Philippe, 29/12 : « qu'il sache s'asseoir sur un meuble »)
                 objets.append({"id": f"siege_{s['id']}"[:30], "couleur": "#8a8f98", "forme": "cube", "dims": SIEGE,
@@ -393,13 +506,19 @@ def scene(trace, taille):
     q = 1280 / max(L, H)
     cible = None
     if trace.get("camera") in VISEES:
-        s = next((x for x in trace["sujets"] if x["genre"] != "objet"), None) or (trace["sujets"] or [None])[0]
-        if s:
-            x, y, z, _c = ou(s, d, d)
-            fin = s["points"][-1].get("geste")
-            cible = (x, y, z + (s["dims"][2] / 2 if s["genre"] == "objet" else s["taille"] * (0.68 if fin in ASSIS else 0.92)))
+        cible = visee(trace)
+    cles_cam = cam.vers_arrivee(d, dict(arrivee_proposee(trace), **(trace.get("arrivee") or {})), visee(trace)) if trace.get("camera") == "libre" else \
+        cam.cles(trace.get("camera"), d, suivi, cible)
+    for o, s in a_regarder:
+        o["regards"] = [{"t": r["t"], "rot": r["rot"]} for r in regards(trace, s, cles_cam)]
     return {"duree": d, "cadence": 24, "taille": [int(L * q), int(H * q)], "sol": True, "camera_exacte": True, "objets": objets,
-            "camera": {"cles": cam.cles(trace.get("camera"), d, suivi, cible)}, "principal": next((o["id"] for o in objets if not o["id"].startswith("siege_")), "")}
+            "camera": {"cles": cles_cam}, "principal": next((o["id"] for o in objets if not o["id"].startswith("siege_")), "")}
+
+
+def scene_camera(trace, taille):
+    """Les clefs de la caméra seules (pour dessiner et vérifier les regards)."""
+    return scene(dict(trace, sujets=[dict(s, points=[{k: v for k, v in p.items() if k not in ("voit", "tete")} for p in s["points"]])
+                                     for s in trace["sujets"]]), taille)["camera"]["cles"]
 
 
 # ------------------------------------------------------------------ ce que l'on vérifie, et ce que l'on dit
@@ -414,8 +533,20 @@ def alertes(trace, taille):
             v = max([_long(b) / max(0.05, h[i + 1][0] - h[i][1]) for i, b in enumerate(m)] or [0])
             if v > COURSE:
                 out.append(_("{n} court ({v} km/h) : raccourcissez le trait ou allongez le plan.", n=s["nom"], v=round(v * 3.6)))
+            if s.get("forme") == "oeuf" and any(p.get("geste") for p in s["points"]):
+                out.append(_("{n} est un œuf : il ne fait pas de geste et ne s'assoit pas dans le gris (c'est dit en mots à l'IA). Pour un geste "
+                             "précis, choisissez le pantin.", n=s["nom"]))
+            if any(r["loin"] for r in regards(trace, s, scene_camera(trace, taille))):
+                out.append(_("{n} : trop de côté pour la tête seule ; tournez aussi le corps (« Finit tourné »).", n=s["nom"]))
         if h[-1][1] >= d and any(p.get("t") is not None and p["t"] > d for p in s["points"]):
             out.append(_("{n} : une heure est après la fin du plan.", n=s["nom"]))
+    if trace.get("camera") == "libre":
+        a = dict(arrivee_proposee(trace), **(trace.get("arrivee") or {}))
+        for s in trace["sujets"]:
+            x, y, _z, _c = ou(s, d, d, garde[s["id"]])
+            pres = math.hypot(x - a["x"], y - a["y"]) - (max(s["dims"][:2]) / 2 if s["genre"] == "objet" else 0.25)
+            if pres < 0.5:
+                out.append(_("La caméra arrive sur {n} : éloignez-la un peu.", n=s["nom"]))
     n = int(d * 5)
     lieux = {s["id"]: [ou(s, k / 5, d, garde[s["id"]]) for k in range(n + 1)] for s in trace["sujets"]}
     S = trace["sujets"]
@@ -454,6 +585,16 @@ def _ou_en(cam, x, y, z=0.0):
     return ("left" if u < 0.36 else "right" if u > 0.64 else "centre") + (", foreground" if y < 3.5 else ", background" if y > 9 else "")
 
 
+def _voit_en(p, trace):
+    """Où regarde la personne à partir de ce point, en anglais ; "" si automatique."""
+    v, t = p.get("voit") or "", list(p.get("tete") or (0, 0, 0))
+    nom = next((s["nom"] for s in trace["sujets"] if v == "s:" + s["id"]), "")
+    dits = [{"camera": "looks straight at the camera", "haut": "looks up", "bas": "looks down", "devant": "looks straight ahead"}.get(v, f"looks at {nom}" if nom else "")]
+    dits += [f"head {mot}" for x, mot in ((t[0], "turned a little more to " + ("the left" if t[0] > 0 else "the right")),
+                                          (t[1], "raised" if t[1] > 0 else "lowered"), (t[2], "tilted to one side")) if abs(x) >= 8]
+    return ", ".join(x for x in dits if x)
+
+
 def en_mots(trace, taille):
     """Le tracé en anglais pour l'IA vidéo : qui va où et quand, les gestes et les expressions (le pantin n'a pas de visage)."""
     from .mannequin import GESTES as MG
@@ -470,7 +611,8 @@ def en_mots(trace, taille):
                 haut = p.get("z", 0) - P[i - 1].get("z", 0)
                 t.append(f"{'moves' if s['genre'] == 'objet' else 'climbs' if haut > 0.15 else 'goes down' if haut < -0.15 else 'walks'} to the "
                          f"{_ou_en(cam, p['x'], p['y'], p.get('z', 0))}, arriving at {h[i][0]:.1f} seconds")
-            faits = [x for x in (MG.get(p.get("geste") or "", ""), exp.get(p.get("expression") or "", "")) if x]
+            geste = "" if p.get("voit") and str(p.get("geste")).startswith("regarde_") else p.get("geste") or ""      # « Regarde » décide
+            faits = [x for x in (MG.get(geste, ""), exp.get(p.get("expression") or "", ""), _voit_en(p, trace)) if x]
             if faits and s["genre"] != "objet":
                 t.append(f"there: {' ; '.join(faits)}")
             if p.get("pause") and i < len(P) - 1:
@@ -480,7 +622,7 @@ def en_mots(trace, taille):
         out.append(", ".join(t) + ".")
     c = str(trace.get("camera") or "fixe")
     suivi = next((s["nom"] for s in trace["sujets"] if c == "suit:" + s["id"]), "")
-    out.append("Camera: " + (f"it pans to follow {suivi}" if suivi else CAMERAS_EN.get(c, CAMERAS_EN["fixe"])) + ".")
+    out.append("Camera: " + (camera_en(trace, cam) if c == "libre" else f"it pans to follow {suivi}" if suivi else CAMERAS_EN.get(c, CAMERAS_EN["fixe"])) + ".")
     return "\n".join(out)
 
 

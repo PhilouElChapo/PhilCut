@@ -87,6 +87,8 @@ def valider(scene, dossiers_glb=()):
               "cles": []}
         if o.get("partie_de"):
             ob["partie_de"] = _slug(o["partie_de"])
+        if forme in ("oeuf", "mannequin") and o.get("regards"):          # 1.4.235 : où regarde la tête, à chaque instant choisi
+            ob["regards"] = _regards(o["regards"], duree)
         if o.get("dessin"):                                 # 1.4.106 : pièce habillée par ce dessin de référence
             ob["dessin"] = _slug(o["dessin"])
         if forme == "oeuf":                                 # 1.4.169 : une personne en œuf (déplié plus bas : corps et nez)
@@ -104,6 +106,8 @@ def valider(scene, dossiers_glb=()):
                                      for g in (m.get("gestes") or [])[:30] if isinstance(g, dict)]}
             if m.get("couleur_bas"):
                 ob["oeuf"]["couleur_bas"] = _hex(m.get("couleur_bas"), "#3c4452")
+            if m.get("regards"):
+                ob["oeuf"]["regards"] = _regards(m["regards"], duree)
             if o.get("fiche"):
                 ob["fiche"] = _slug(o["fiche"])
         if forme == "mannequin":                            # une personne : dépliée plus bas en pièces articulées
@@ -118,6 +122,8 @@ def valider(scene, dossiers_glb=()):
             ob["mannequin"] = {"taille": _nombre(m.get("taille"), 0.8, 2.3, 1.75),
                                "gestes": [{"t": _nombre(g.get("t"), 0, duree, 0), "geste": str(g.get("geste"))[:20]}
                                           for g in (m.get("gestes") or [])[:30] if isinstance(g, dict)]}
+            if m.get("regards"):
+                ob["mannequin"]["regards"] = _regards(m["regards"], duree)
             if o.get("fiche"):
                 ob["fiche"] = _slug(o["fiche"])
         if forme == "glb":
@@ -156,7 +162,7 @@ def valider(scene, dossiers_glb=()):
     objets, n_mq = [], 0
     for ob in out["objets"]:
         if ob["forme"] == "oeuf":
-            pieces = _deplier_oeuf(ob)
+            pieces = _deplier_oeuf(ob, duree)
             objets += pieces
             vus.update(x["id"] for x in pieces)
         elif ob["forme"] != "mannequin":
@@ -209,7 +215,19 @@ def valider(scene, dossiers_glb=()):
     return out
 
 
-def _deplier_oeuf(ob):
+def _regards(liste, duree):
+    return [{"t": round(_nombre(r.get("t"), 0, duree, 0), 3), "rot": _vec(r.get("rot"), [0, 0, 0], 180)}
+            for r in liste[:MAX_CLES_PIECE] if isinstance(r, dict)] if isinstance(liste, list) else []
+
+
+def _nez_oeuf(h, rot):
+    """La place du nez sur la coquille quand la personne regarde là : rot = [baisser, pencher, tourner] en degrés."""
+    z = min(0.92, max(0.55, 0.74 - 0.12 * rot[0] / 30))
+    r, a = 0.25 * math.sqrt(1 - ((z - 0.5) / 0.5) ** 2), math.radians(rot[2])
+    return [round(r * h * math.sin(a), 3), round(-r * h * math.cos(a), 3), round(z * h, 3)]
+
+
+def _deplier_oeuf(ob, duree=DUREE_MAX):
     """1.4.169 : la personne en œuf : un repère (son id, ses clefs), un corps ovale posé au sol et un nez clair qui dit où
     elle regarde (vers -y à rot 0, comme le pantin)."""
     h, i, r = float(ob.get("taille") or 1.75), ob["id"], ob["id"][:15]
@@ -220,10 +238,15 @@ def _deplier_oeuf(ob):
               "cles": ob["cles"], "oeuf": garde}
     if ob.get("fiche"):
         racine["fiche"] = ob["fiche"]
+    if ob.get("regards"):
+        garde["regards"] = ob["regards"]
     corps = {"id": f"{r}_corps", "forme": "sphere", "dims": [round(0.5 * h, 3), round(0.5 * h, 3), round(h, 3)],
              "couleur": ob["couleur"], "parent": i, "partie_de": i, "cles": [{"t": 0.0, "pos": [0, 0, round(h / 2, 3)]}]}
     nez = {"id": f"{r}_nez", "forme": "sphere", "dims": [round(0.11 * h, 3)] * 3, "couleur": "#f4f4f4", "parent": i,
            "partie_de": i, "cles": [{"t": 0.0, "pos": [0, round(-0.22 * h, 3), round(0.74 * h, 3)]}]}
+    if ob.get("regards"):                                   # 1.4.235 : l'œuf n'a pas de tête, c'est son nez qui dit où il regarde
+        from .mannequin import cles_tete
+        nez["cles"] = [{"t": t, "pos": _nez_oeuf(h, rot)} for t, rot in cles_tete([], ob["regards"], duree)]
     return [racine, corps, nez]
 
 
@@ -559,11 +582,13 @@ def replier(scene):
         if o.get("partie_de"):
             continue
         if isinstance(o.get("mannequin"), dict):
-            o = dict(o, forme="mannequin", taille=o["mannequin"].get("taille", 1.75), gestes=o["mannequin"].get("gestes") or [])
+            o = dict(o, forme="mannequin", taille=o["mannequin"].get("taille", 1.75), gestes=o["mannequin"].get("gestes") or [],
+                     **({"regards": o["mannequin"]["regards"]} if o["mannequin"].get("regards") else {}))
             o.pop("mannequin", None)
             o.pop("dims", None)
         elif isinstance(o.get("oeuf"), dict):               # 1.4.169
-            o = dict(o, forme="oeuf", taille=o["oeuf"].get("taille", 1.75), gestes=o["oeuf"].get("gestes") or [])
+            o = dict(o, forme="oeuf", taille=o["oeuf"].get("taille", 1.75), gestes=o["oeuf"].get("gestes") or [],
+                     **({"regards": o["oeuf"]["regards"]} if o["oeuf"].get("regards") else {}))
             if o["oeuf"].get("couleur_bas"):
                 o["couleur_bas"] = o["oeuf"]["couleur_bas"]
             o.pop("oeuf", None)
@@ -600,6 +625,7 @@ def _au_temps(scene, f, duree):
         for g in ("mannequin", "oeuf"):
             if isinstance(o.get(g), dict):
                 temps(o[g].get("gestes"))
+                temps(o[g].get("regards"))
     temps((out.get("camera") or {}).get("cles"))
     out["duree"] = round(duree, 3)
     return out
@@ -892,6 +918,7 @@ def _pour_la_consigne(scene):
     for o in s.get("objets") or []:
         if o.get("forme") not in ("oeuf", "mannequin"):
             o = {k: v for k, v in o.items() if k not in ("forme", "dims", "couleur", "fichier", "dessin", "textures")}
+        o = {k: v for k, v in o.items() if k != "regards"}      # dit en mots dans la description, pas en 120 lignes de degrés
         objets.append(o)
     return {k: v for k, v in dict(s, objets=objets).items()
             if k not in ("fond", "couleur_sol", "pieces_glb", "fichiers_dessins", "dessins_ref")}
