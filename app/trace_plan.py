@@ -526,9 +526,10 @@ def tenues_ecrites(seq, i):
     return out
 
 
-def preparer(seq, i, trace, depart, taille, action_en="", tenues_en=None):
+def preparer(seq, i, trace, depart, taille, action_en="", tenues_en=None, continuite_en=""):
     """(plan guidé, images envoyées) : l'image de départ comme lieu et première image, les fiches de chacun, le tracé en mots."""
     import os
+    from . import images_fiche, sequence_ia as Q
     la = lambda c: bool(c and os.path.isfile(c))
     pl = seq["plans"][i]
     images = {"set": {"chemin": depart, "decor": True, "en": "the set of the shot",
@@ -539,7 +540,8 @@ def preparer(seq, i, trace, depart, taille, action_en="", tenues_en=None):
         tenues_en = {n: (p.get("tenue") or {}).get("en") or "" for n, p in par_nom.items()}
     for s in trace["sujets"]:
         p = par_nom.get(s["nom"].lower()) or {}
-        fiches = [c for c in [p.get("planche"), p.get("decoupe"), p.get("photo")] + list(p.get("images") or []) if la(c) and c != depart]
+        fiches = [c for c in [p.get("planche")] + ([] if images_fiche.mode(p) == "invente" and p.get("genre") != "objet" else [p.get("decoupe"), p.get("photo")]) +
+                  images_fiche.photos(p) if la(c) and c != depart]
         if fiches:
             # 1.4.229 (Philippe, 29/12 : « cuir ou lin, comment le moteur vidéo le sait ? ») : sa tenue, matières comprises, est écrite
             habit = tenues_en.get(p.get("nom", "").lower(), "")
@@ -548,12 +550,14 @@ def preparer(seq, i, trace, depart, taille, action_en="", tenues_en=None):
             image_tenue = (p.get("tenue") or {}).get("image") or ""
             if la(image_tenue) and p.get("planche_tenue") != (p.get("tenue") or {}).get("id"):      # la fiche montre encore l'ancienne tenue
                 images[f"{s['id']}_tenue"] = {"chemin": image_tenue, "telle": True, "en": f"{TENUE_EXACTE} {s['nom']}"}
-            for n, g in enumerate([c for c in p.get("gros_plans") or [] if la(c)][:2]):
+            for n, g in enumerate([c for c in Q.gros_plans(p) if la(c)][:2]):
                 images[f"{s['id']}_gp{n + 1}"] = {"chemin": g, "telle": True, "en": f"{s['nom']}, close-up"}
     for n, c in enumerate(decors(seq, i, depart)):        # 1.4.228 (Philippe, 28/12 : « le bureau a changé, j'aurais pu imposer le bureau »)
         images[f"decor{n + 1}"] = {"chemin": c, "telle": True, "en": LEGENDE_DECOR}
     en = (action_en or pl.get("action") or "").strip() + "\n\nEXACT BLOCKING (what the draft shows, it prevails over the sentence above):\n" + en_mots(trace, taille) + \
         "\nThe set picture is the exact first frame: place the people and the camera as they are in it."
+    if continuite_en:                                      # 1.4.231 : la feuille « Continuité… » ne partait jamais avec un plan tracé
+        en += "\n" + continuite_en
     return {"id": f"plan{i + 1:02d}", "en": en, "duree": float(trace["duree"]), "refs": [k for k in images if k != "set"]}, images
 
 

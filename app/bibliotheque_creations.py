@@ -139,15 +139,23 @@ def garder(params, genre, nom, description="", fichiers=None, donnees=None, iden
             gardes[role] = os.path.basename(src)
             continue
         cible = _nom_fichier(f"{role}{os.path.splitext(src)[1].lower()}", set(os.listdir(d)) - {gardes.get(role, "")})
+        if role == "planche" and os.path.exists(os.path.join(d, cible)):      # 1.4.231 : la fiche remplacée va à la corbeille, jamais écrasée
+            coin = os.path.join(dossier(params), "_corbeille", "_fichiers", genre, ident)
+            os.makedirs(coin, exist_ok=True)
+            shutil.copy2(os.path.join(d, cible), os.path.join(coin, time.strftime("%Y%m%d_%H%M%S_") + cible))
         shutil.copy2(src, os.path.join(d, cible))
         for droits in (src + ".droits.json",):            # la déclaration (à moi, accord) suit le fichier
             if os.path.exists(droits):
                 shutil.copy2(droits, os.path.join(d, cible + ".droits.json"))
         gardes[role] = cible
+    neuves = dict(ancienne.get("donnees") or {}, **(donnees or {}))
+    if neuves.get("de_cote"):                                # 1.4.231 : une image neuve sous ce rôle part, sauf si on dit le contraire
+        sauf = set(fichiers or {}) if "de_cote" not in (donnees or {}) else set()
+        neuves["de_cote"] = [r for r in neuves["de_cote"] if r in gardes and r not in sauf]
     e = {"format": FORMAT, "id": ident, "genre": genre, "nom": nom, "description": (description or "").strip()[:2000],
          "cree": ancienne.get("cree") or time.strftime("%Y-%m-%d %H:%M"), "modifie": time.strftime("%Y-%m-%d %H:%M"),
          "logiciel": ancienne.get("logiciel") or "PhilCut", "_fichiers": gardes,
-         "donnees": dict(ancienne.get("donnees") or {}, **(donnees or {}))}
+         "donnees": neuves}
     _ecrire(e, d)
     return _complet(e, d)
 
@@ -215,6 +223,14 @@ def retirer(params, e):
     return True
 
 
+def _sans_role(donnees, role):
+    """1.4.231 : un rôle retiré n'est plus « de côté » : le prochain fichier qui le prendra partira normalement."""
+    d = dict(donnees or {})
+    if role in (d.get("de_cote") or []):
+        d["de_cote"] = [r for r in d["de_cote"] if r != role]
+    return d
+
+
 def retirer_fichier(params, e, role):
     """1.4.125 (Philippe, 13/12 22h07 : « reprendre proprement la fiche en supprimant des informations ») : un fichier de la
     fiche part dans la corbeille de la bibliothèque ; la fiche reste. Renvoie l'entrée à jour."""
@@ -234,6 +250,7 @@ def retirer_fichier(params, e, role):
                     shutil.copy2(f, os.path.join(dst, os.path.basename(f)))
     brut = {k: v for k, v in fiche.items() if k not in ("dossier", "fichiers")}
     brut["_fichiers"] = gardes
+    brut["donnees"] = _sans_role(fiche.get("donnees"), role)
     brut["modifie"] = time.strftime("%Y-%m-%d %H:%M")
     _ecrire(brut, d)
     return _complet(brut, d)
@@ -370,8 +387,8 @@ def vers_carte(entree, e):
         e["planche"] = f.get("planche", "")
         e["images"] = [p for r, p in sorted(f.items()) if r not in ("planche", "image_tenue") and not r.startswith("gros_plan")
                        and p.lower().endswith((".png", ".jpg", ".jpeg", ".webp"))]
-        from . import harmoniser
-        e["gros_plans"] = harmoniser.gros_plans(f)          # 1.4.34 : visage, détail ; 1.4.224 : les vues harmonisées d'abord
+        from . import images_fiche
+        e["gros_plans"] = images_fiche.gros_plans(entree)          # 1.4.34 : visage, détail ; 1.4.224 : les vues harmonisées d'abord
         e["style"] = d.get("style", "")
         e["accord"] = bool(d.get("accord"))
         e["mode"] = d.get("mode", "")

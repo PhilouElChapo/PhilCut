@@ -476,7 +476,7 @@ def instant_cle(seq, i, params, moment, t):
     vues = {base: "the first frame of the shot: same scene, a few seconds earlier"}
     for p in gens:
         label = f"Character {chr(65 + rangs[p['nom'].lower()])}"
-        for x in (p.get("gros_plans") or [])[:1]:
+        for x in Q.gros_plans(p)[:1]:
             if x and os.path.exists(x):
                 vues.setdefault(x, f"close-up of {label}: reproduce exactly this face (or this detail).")
         if p.get("planche") and os.path.exists(p["planche"]):
@@ -500,7 +500,7 @@ def instant_cle(seq, i, params, moment, t):
 def _recomposer(seq, i, params, tete, noms=None):
     """L'image de départ du plan i recomposée par Gemini à partir de la dernière image choisie du plan d'avant (la base),
     avec comme repères la fiche et le gros plan des personnes (celles de `noms` d'abord) et le lieu. Rend les octets."""
-    from . import sequence_ia as Q, ia
+    from . import images_fiche, sequence_ia as Q, ia
     plans = seq["plans"]
     if i <= 0:
         raise ValueError(_("Le plan 1 n'a pas de plan avant lui."))
@@ -516,8 +516,8 @@ def _recomposer(seq, i, params, tete, noms=None):
     for label, p in cartes:
         if p.get("planche") and os.path.exists(p["planche"]):
             fiches.append((label, p["planche"]))
-        elif any(os.path.exists(x) for x in p.get("images") or []):
-            fiches.append((label, next(x for x in p["images"] if os.path.exists(x))))
+        elif images_fiche.photos(p):
+            fiches.append((label, images_fiche.photos(p)[0]))
         gp = Q.gros_plans(p)
         if gp:
             gros.append((label, gp[0]))

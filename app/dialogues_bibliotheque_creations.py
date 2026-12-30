@@ -137,6 +137,20 @@ def en_grille(h, colonnes=3):
     return g
 
 
+class _DescAilleurs:
+    """La description d'une fiche qui n'est pas à l'écran, le temps d'y ranger un résultat (voir `_pour`)."""
+
+    def __init__(self, dlg, e):
+        self.dlg, self.t = dlg, e.get("description", "")
+
+    def texte(self):
+        return self.t
+
+    def mettre(self, texte):
+        self.t = texte
+        self.dlg.enregistrer()
+
+
 class DialogueBibliothequeCreations(QDialog):
     def __init__(self, ed):
         super().__init__(ed)
@@ -721,6 +735,10 @@ class DialogueBibliothequeCreations(QDialog):
         e = self.courante
         if e is None:
             return
+        if getattr(self, "_ailleurs", None) is not None:     # le résultat d'une fiche qui n'est plus celle à l'écran
+            x = self.courante = self._ailleurs = B.garder(self.params, e["genre"], e["nom"], self.desc.texte(), fichiers, donnees, e["id"])
+            self.etat.setText(_("✓ Rangé dans « {n} », la fiche qui l'avait demandé.", n=x["nom"]))
+            return
         d = self._donnees()
         if d.get("mode") in ("reel", "inspire") and e["genre"] in ("personnage", "musicien") and self._photos(e) \
                 and not d.get("accord"):
@@ -828,14 +846,27 @@ class DialogueBibliothequeCreations(QDialog):
         lb.setWordWrap(True)
         self.v_detail.addWidget(lb)
         if gp:
+            from . import images_fiche as IF
+            cote, videos = IF.de_cote(e), [r for r, _p in gp if r.startswith("gros_plan_video") and r not in IF.de_cote(e)]
+            if cote:
+                self.v_detail.addWidget(aide(_("Ceux qui ne sont pas cochés restent de côté : ils viennent d'une fiche d'avant, et ne partent à "
+                                               "aucune IA vidéo. Cochez-les pour les faire repartir.")))
             h = QHBoxLayout()
-            for role, p in gp[:8]:
+            for role, p in sorted(gp, key=lambda x: x[0] in cote)[:8]:
                 col = QVBoxLayout()
                 im = QLabel()
                 im.setPixmap(QPixmap(p).scaled(72, 72, Qt.KeepAspectRatio, Qt.SmoothTransformation))
                 im.setToolTip(os.path.basename(p))
                 avec_image(im, p)
+                im.setEnabled(role not in cote)
                 col.addWidget(im)
+                if e["genre"] in IF.GENS and (role in cote or role in videos or not videos):
+                    c = QCheckBox(_("part"))
+                    c.setAccessibleName(_("Ce gros plan part à l'IA vidéo"))
+                    c.setChecked(role not in cote)
+                    c.setToolTip(_("Coché : l'IA vidéo le reçoit avec la fiche. Décoché : il reste ici, rien n'est effacé."))
+                    c.toggled.connect(lambda on, r=role: self.gros_plan_part(r, on))
+                    col.addWidget(c, 0, Qt.AlignHCenter)
                 if role.startswith("gros_plan_video"):
                     lv = QLabel(_("vidéo"))
                     lv.setStyleSheet("color:#7fd18b")
@@ -904,12 +935,28 @@ class DialogueBibliothequeCreations(QDialog):
         lb.setWordWrap(True)
         self.v_detail.addWidget(lb)
         dit = QLabel({"faite": _("Ces trois vues partent à la place de vos autres gros plans, qui restent ici."),
-                      "ancienne": _("⚠ La fiche ou la tenue a changé depuis : refaites les vues."),
+                      "ancienne": _("⚠ Les trois vues vertes « vidéo » montrent encore la fiche ou la tenue d'avant : « Harmoniser pour la vidéo… » les refait "
+                                    "(0,12 $), « Reprendre mes gros plans » s'en passe (gratuit)."),
                       "a_faire": _("Vos photos viennent de jours différents ? Harmonisez-les : même coiffure, même tenue, face, trois quarts, profil.")
                       if H.sorte(e["genre"]) == "personne" else _("Harmonisez vos images : mêmes couleurs, mêmes matières, mêmes détails.")}[ou])
         dit.setWordWrap(True)
         dit.setStyleSheet("color:#e0a030" if ou == "ancienne" else "color:#9aa0b4")
         self.v_detail.addWidget(dit)
+        from .images_fiche import d_avant
+        vieux = d_avant(e)
+        if vieux:
+            la = QLabel(_("⚠ {n} gros plan(s) datent d'avant cette fiche et partent encore à la vidéo : ils montrent peut-être l'ancien visage.",
+                          n=len(vieux)))
+            la.setWordWrap(True)
+            la.setStyleSheet("color:#e0a030")
+            self.v_detail.addWidget(la)
+            hv = QHBoxLayout()
+            for lib, oui in ((_("Les mettre de côté"), True), (_("Ils vont bien avec"), False)):
+                bv = QPushButton(lib)
+                bv.clicked.connect(lambda _c=False, o=oui: self.ecarter_d_avant(o))
+                hv.addWidget(bv)
+            hv.addStretch(1)
+            self.v_detail.addLayout(hv)
         h = QHBoxLayout()
         b = QPushButton(_("Harmoniser pour la vidéo…") if ou != "faite" else _("Revoir les vues pour la vidéo…"))
         b.setToolTip(_("Vous choisissez l'image principale et l'ordre ; Gemini dessine trois vues, environ {p} $", p="0,12"))
@@ -940,11 +987,32 @@ class DialogueBibliothequeCreations(QDialog):
         e = H.retirer(self.params, self.courante)
         self.remplir(e["id"])
 
-    def _garder_gros_plan(self, image):
+    def gros_plan_part(self, role, part):
+        from . import images_fiche as IF
+        e = IF.regler(self.params, self.courante, role, part)
+        QTimer.singleShot(0, lambda: self.remplir(e["id"]))       # la case cochée disparaît avec la bande : après son clic
+        self.etat.setText(_("✓ Ce gros plan part de nouveau.") if part else _("✓ Ce gros plan reste de côté."))
+
+    def ecarter_d_avant(self, oui=True):
+        """Les gros plans plus vieux que la fiche (faite avant la 1.4.231) : de côté, ou gardés exprès."""
+        from . import images_fiche as IF
+        e = self.courante
+        vieux = IF.d_avant(e)
+        cle = "de_cote" if oui else "gardes_expres"
+        x = B.garder(self.params, e["genre"], e["nom"], e.get("description", ""), None,
+                     {cle: list(dict.fromkeys(list((e.get("donnees") or {}).get(cle) or []) + vieux))}, e["id"])
+        self.remplir(x["id"])
+
+    def _garder_gros_plan(self, image, photo=False):
+        """`photo` : elle vient d'un fichier ou d'un rush. Chez un personnage inventé, elle est gardée mais ne part pas d'elle-même."""
         e = self.courante
         if e is not None and image and os.path.exists(image):
-            self.enregistrer({f"gros_plan{self._prochain_gros(e)}": image})
-            self.etat.setText(_("✓ Gros plan gardé : les IA le recevront en premier."))
+            role = f"gros_plan{self._prochain_gros(e)}"
+            invente = photo and (e.get("fichiers") or {}).get("planche") and e["genre"] in ("personnage", "musicien") and self._donnees().get("mode") == "invente"
+            from .images_fiche import de_cote
+            self.enregistrer({role: image}, {"de_cote": de_cote(e) + [role]} if invente else None)
+            self.etat.setText(_("✓ Gros plan gardé, de côté : ce personnage est inventé, une photo ne part pas d'elle-même. Cochez « part » si "
+                                "vous la voulez.") if invente else _("✓ Gros plan gardé : les IA le recevront en premier."))
 
     def _cadrer(self, image):
         """Le cadre tracé sur l'image devient un fichier (gratuit) ; "" si annulé."""
@@ -959,7 +1027,7 @@ class DialogueBibliothequeCreations(QDialog):
 
     def gros_plan_depuis(self, image):
         if self.courante is not None:
-            self._garder_gros_plan(self._cadrer(image))
+            self._garder_gros_plan(self._cadrer(image), image != (self.courante.get("fichiers") or {}).get("planche"))
 
     def gros_plan_fichier(self):
         from .widgets import ouvrir_fichiers
@@ -970,7 +1038,7 @@ class DialogueBibliothequeCreations(QDialog):
             cadre = self._cadrer(c) if getattr(self, "_test_boite", None) is None and len(chemins) == 1 and \
                 QMessageBox.question(self, _("Gros plan"), _("Encadrer le visage (ou le détail) sur cette photo ? « Non » : la "
                                                              "photo est gardée entière.")) == QMessageBox.Yes else c
-            self._garder_gros_plan(cadre or "")
+            self._garder_gros_plan(cadre or "", True)
 
     def gros_plan_rush(self):
         from .cartes_assistant import image_ligne_rouge
@@ -980,14 +1048,18 @@ class DialogueBibliothequeCreations(QDialog):
         if not image:
             self.etat.setText(_("Placez la ligne rouge sur une image d'un rush ou d'une photo, puis recommencez."))
             return
-        self._garder_gros_plan(self._cadrer(image))
+        self._garder_gros_plan(self._cadrer(image), True)
 
     def _sources_gros_plan(self, e):
         """Les images qu'on peut réunir pour le vrai gros plan : gros plans déjà faits, fiche, photos."""
         f = e.get("fichiers") or {}
-        out = [(_("Gros plan {k}", k=k + 1), p) for k, (_r, p) in enumerate(self._gros_plans(e))]
+        from . import harmoniser as H, images_fiche as IF
+        cote = IF.de_cote(e)
+        gp = [(_("Gros plan {k}", k=k + 1), r, p) for k, (r, p) in enumerate(self._gros_plans(e))]
+        out = [(n, p) for n, r, p in gp if r not in cote]
         if f.get("planche"):
-            out.append((_("La fiche"), f["planche"]))
+            out.insert(0 if H.fiche_d_abord(e) else len(out), (_("La fiche"), f["planche"]))
+        out += [(_("{n} (d'avant)", n=n), p) for n, r, p in gp if r in cote]
         out += [(_("Photo {k} : {n}", k=k + 1, n=os.path.basename(p)), p) for k, (_r, p) in enumerate(self._photos(e))]
         return out
 
@@ -1027,7 +1099,9 @@ class DialogueBibliothequeCreations(QDialog):
         e = copy.deepcopy(self.courante)
         if not self._accord_ok(e):
             return
-        gp = [p for _r, p in self._gros_plans(e)]
+        from .images_fiche import d_avant, de_cote
+        cote = set(de_cote(e)) | set(d_avant(e))               # 1.4.231 : partait du plus ancien, donc de l'ancien visage
+        gp = [p for r, p in self._gros_plans(e) if r not in cote]
         if not gp:
             self.etat.setText(_("Faites d'abord un gros plan de face : les autres angles partent de lui."))
             return
@@ -1145,7 +1219,8 @@ class DialogueBibliothequeCreations(QDialog):
         images = [p for _r, p in self._photos(e)][:4] if e else []
         if fiche and e:
             f = (e.get("fichiers") or {}).get("planche")
-            images = [f] + [p for _r, p in self._gros_plans(e)][:2] if f and os.path.exists(f) else []
+            from .images_fiche import de_cote
+            images = [f] + [p for r, p in self._gros_plans(e) if r not in de_cote(e)][:2] if f and os.path.exists(f) else []
         if not images:
             return
         if getattr(self, "_test_oui", None) is None and QMessageBox.question(
@@ -1183,8 +1258,16 @@ class DialogueBibliothequeCreations(QDialog):
     def _mode_reel(self):
         """Des photos arrivent sur une entrée « Inventé » : elle devient « Réel » (on peut rechanger)."""
         cm = self.extra.get("mode")
-        if cm is not None and cm.currentData() == "invente":
-            cm.setCurrentIndex(max(0, cm.findData("reel")))
+        if cm is None or cm.currentData() != "invente":
+            return
+        e = self.courante or {}
+        # 1.4.231 (Philippe, 30/12 : « une image de ressemblance, un prompt de personnage inventé, et il m'a refait la même chose ») : sur un
+        # personnage inventé déjà dessiné, ajouter une photo le passait en « Réel » sans le dire, et toutes ses photos repartaient
+        if e.get("genre") in ("personnage", "musicien") and (e.get("fichiers") or {}).get("planche"):
+            QTimer.singleShot(0, lambda: self.etat.setText(_("✓ Photo gardée ici. Ce personnage reste « Inventé » : elle ne part à aucune IA. "
+                                                            "Pour qu'elle serve : Création › « Inspiré de photos ».")))
+            return
+        cm.setCurrentIndex(max(0, cm.findData("reel")))
 
     def ajouter_photos(self):
         from .widgets import ouvrir_fichiers
@@ -1271,6 +1354,7 @@ class DialogueBibliothequeCreations(QDialog):
         f = dict(ent.get("_fichiers") or {})
         nom = f.pop(role, None)
         ent["_fichiers"] = f
+        ent["donnees"] = B._sans_role(ent.get("donnees"), role)
         B._ecrire({k: v for k, v in ent.items() if k not in ("dossier", "fichiers")}, d)
         if nom and os.path.exists(os.path.join(d, nom)):
             os.replace(os.path.join(d, nom), os.path.join(d, "." + nom + ".retire"))
@@ -1460,9 +1544,37 @@ class DialogueBibliothequeCreations(QDialog):
         self._lancer(travail, _("Description de la voix (sur ce poste)"), fin)
 
     # ------------------------------------------------------------------ travaux (suivis, non bloquants)
+    def _pour(self, e, fin, r):
+        """1.4.231 (Philippe, 30/12 : « la fiche de Gemini s'est mise dans une autre fiche ») : le résultat va à la fiche qui l'a demandé,
+        même si une autre est ouverte entre-temps ; celle-ci n'est pas touchée, ni ce qu'on est en train d'y écrire."""
+        ici = self.courante
+        if e is None or (ici is not None and ici["id"] == e["id"]):
+            return fin(r)
+        frais = B.lire(self.params, e["genre"], e["id"])
+        if frais is None:
+            self.etat.setText(_("« {n} » n'est plus dans la bibliothèque : le résultat n'a pas été rangé.", n=e["nom"]))
+            return None
+        desc = self.desc if hasattr(self, "desc") else None
+        self.courante = self._ailleurs = frais
+        self.desc = _DescAilleurs(self, frais)
+        try:
+            return fin(r)
+        finally:
+            fait, self._ailleurs = self._ailleurs, None
+            if self.courante is not None and self.courante["id"] == e["id"] and isinstance(self.desc, _DescAilleurs):
+                self.courante, self.desc = ici, desc
+                for k, x in enumerate(self.entrees):
+                    if x["id"] == e["id"]:
+                        self.entrees[k] = fait
+                        icone = icone_entree(fait)
+                        if icone and self.liste.item(k) is not None:
+                            self.liste.item(k).setIcon(icone)
+
     def _lancer(self, travail, texte, fin, echec=None):
+        pour = self.courante
         t = Tache(travail, _("Ma bibliothèque de créations"))
         self.tache = t
+        self._taches = [x for x in getattr(self, "_taches", []) if x.isRunning()] + [t]      # un calcul peut en suivre un autre
         suivre_en_fond(self, t, texte)
         self.etat.setText(texte + "…")
         self.b_reduire.show()
@@ -1476,7 +1588,7 @@ class DialogueBibliothequeCreations(QDialog):
                         echec()
                     self.etat.setText("✕ " + texte_erreur(err)[:300])
                     return
-                fin(r)
+                self._pour(pour, fin, r)
             except RuntimeError:
                 pass
         t.fini.connect(fini, Qt.QueuedConnection)
@@ -1503,9 +1615,10 @@ class DialogueBibliothequeCreations(QDialog):
         from . import sequence_ia as Q
         from .tenues import marque
         e = copy.deepcopy(self.courante)
-        images = [p for _r, p in self._photos(e)]
-        if getattr(self, "_test_oui", None) is None and QMessageBox.question(
-                self, _("Faire sa fiche"), _("La fiche est dessinée par Gemini (votre clef), environ 0,04 $. Continuer ?")) != QMessageBox.Yes:
+        # 1.4.231 : la photo choisie comme vignette part la première
+        images = [p for r, p in sorted(self._photos(e), key=lambda x: x[0] != (e.get("donnees") or {}).get("vignette"))]
+        visage = self._quel_visage(e, len(images))
+        if visage is None:
             return
         p = Q.personnage(self.nom.text(), self.desc.texte(), (e.get("donnees") or {}).get("style", ""))
         p["genre"] = "objet" if e["genre"] == "objet" else "personne"
@@ -1515,6 +1628,11 @@ class DialogueBibliothequeCreations(QDialog):
         p["mode"] = d.get("mode") or ""
         if d.get("tenue"):
             p["tenue"] = d["tenue"]
+        ancienne = (e.get("fichiers") or {}).get("planche") or ""
+        if visage == "meme" and ancienne:
+            import shutil
+            import tempfile
+            p["visage_de"] = shutil.copy2(ancienne, os.path.join(tempfile.mkdtemp(prefix="philcut-fiche-"), "actuelle" + os.path.splitext(ancienne)[1]))
         if p["mode"] in ("reel", "inspire") and images and e["genre"] != "objet" and not d.get("accord"):
             self.etat.setText(_("✕ Cochez d'abord l'accord de la personne des photos (ou que c'est vous)."))
             return
@@ -1524,7 +1642,76 @@ class DialogueBibliothequeCreations(QDialog):
             t.avancer(0.1, _("dessin de la fiche"))
             r = Q.planche_personnage(seq, p, params)
             return p.get("planche") or (r if isinstance(r, str) else "")
-        self._lancer(travail, _("Fiche de « {n} »", n=p["nom"]), lambda r: r and self.enregistrer({"planche": r}, {"planche_tenue": marque(d.get("tenue"))}))
+        from . import images_fiche as IF
+        neuf = e["genre"] in IF.GENS and p["mode"] in IF.NEUFS and visage != "meme" and (p["mode"] == "invente" or bool(ancienne))
+
+        def fin(r):
+            if not r:
+                return
+            donnees = {"planche_tenue": marque(d.get("tenue"))}
+            avant = [x for x in IF.tous_les_gros_plans(self.courante) if x not in IF.de_cote(self.courante)] if neuf else []
+            if avant:
+                donnees["de_cote"] = IF.de_cote(self.courante) + avant
+            ailleurs = getattr(self, "_ailleurs", None) is not None
+            self.enregistrer({"planche": r}, donnees)
+            if avant and not ailleurs:
+                self.etat.setText(_("✓ Fiche refaite. Ses {n} gros plan(s) d'avant sont de côté : rien n'est effacé.", n=len(avant)))
+            if neuf and not ailleurs:
+                self._proposer_vues()
+        self._lancer(travail, _("Fiche de « {n} »", n=p["nom"]), fin)
+
+    def _quel_visage(self, e, photos):
+        """"neuf", "meme" (la fiche actuelle sert de modèle), ou None : annulé. Le prix est dit avant."""
+        if hasattr(self, "_test_visage"):
+            return self._test_visage
+        if getattr(self, "_test_oui", None) is not None:
+            return "neuf"
+        mode = self._donnees().get("mode")
+        titre, prix = _("Faire sa fiche"), _("La fiche est dessinée par Gemini (votre clef), environ 0,04 $.")
+        if e["genre"] in ("personnage", "musicien") and mode == "invente" and (e.get("fichiers") or {}).get("planche"):
+            m = QMessageBox(self)
+            m.setWindowTitle(titre)
+            m.setText(prix + "\n\n" + _("« Nouveau visage » : d'après la description seule, aucune photo ne part ; les gros plans d'avant sont mis de "
+                                         "côté.\n« Même visage » : la fiche actuelle sert de modèle, pour changer la tenue ou un détail."))
+            neuf = m.addButton(_("Nouveau visage"), QMessageBox.AcceptRole)
+            meme = m.addButton(_("Même visage"), QMessageBox.AcceptRole)
+            m.addButton(_("Annuler"), QMessageBox.RejectRole)
+            m.exec()
+            return "neuf" if m.clickedButton() is neuf else "meme" if m.clickedButton() is meme else None
+        dit = ""
+        if e["genre"] in ("personnage", "musicien") and photos:
+            dit = "\n\n" + (_("Personnage inventé : ses {n} photo(s) ne partent pas, seule la description compte.", n=photos) if mode == "invente" else
+                             _("Ses photos partent ({n}), celle que vous avez choisie comme vignette en premier.", n=photos))
+        return "neuf" if QMessageBox.question(self, titre, prix + dit + "\n\n" + _("Continuer ?")) == QMessageBox.Yes else None
+
+    def _proposer_vues(self):
+        """1.4.231 (Philippe, 30/12 : « compliquée, l'histoire de modifier une fiche ») : la fiche refaite, ses gros plans suivent en un clic."""
+        from . import harmoniser as H
+        e = self.courante
+        if e is None or not self.params.get("clef_gemini"):
+            return
+        if hasattr(self, "_test_vues"):
+            oui = self._test_vues
+        elif getattr(self, "_test_oui", None) is not None:
+            return
+        else:
+            oui = QMessageBox.question(self, _("Ses gros plans"), _(
+                "La fiche vous plaît ? PhilCut peut en tirer ses trois gros plans pour la vidéo (face, trois quarts, profil), d'après cette fiche "
+                "seulement : environ {p} $. « Non » : vous les ferez plus tard avec « Harmoniser pour la vidéo… ».", p="0,12")) == QMessageBox.Yes
+        if not oui:
+            return
+        params, e = self.params, copy.deepcopy(e)
+
+        def fin(r):
+            x = H.garder(params, B.lire(params, e["genre"], e["id"]) or e, r, ["planche"])
+            if getattr(self, "_ailleurs", None) is None:
+                self.remplir(x["id"])
+            else:
+                self._ailleurs = x
+            self.etat.setText(_("✓ « {n} » : la fiche et ses trois gros plans vont ensemble, ce sont eux qui partent.", n=x["nom"]))
+        QTimer.singleShot(0, lambda: self._lancer(
+            lambda t: H.dessiner(params, e, [e["fichiers"]["planche"]], progression=t.avancer, arret=t.arret_demande),
+            _("Gros plans de « {n} »", n=e["nom"]), fin))
 
     def variantes_voix(self, e):
         from .dialogues_mes_voix import DialogueMesVoix

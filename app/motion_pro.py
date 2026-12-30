@@ -280,6 +280,18 @@ def noms_de(e):
     return [e.get("nom", "")] + [a for a in (e.get("donnees") or {}).get("alias") or [] if a]
 
 
+def noms_partiels(entrees, sauf=()):
+    """1.4.231 (Philippe, 30/12 : la fiche « Directrice Phimax », appelée « Directrice » dans le texte) : {premier mot: [entrées]} ; 4 lettres au
+    moins, et jamais un mot qui est déjà le nom entier d'une fiche ou d'une carte (`sauf`). La même règle que `bibliotheque_citee`."""
+    exacts = {_net_nom(n) for e in entrees for n in noms_de(e)} | {_net_nom(n) for n in sauf}
+    out = {}
+    for e in entrees:
+        mots = _net_nom(e.get("nom")).split()
+        if len(mots) > 1 and len(mots[0]) >= 4 and mots[0] not in exacts:
+            out.setdefault(mots[0], []).append(e)
+    return out
+
+
 def bibliotheque_citee(params, description):
     """Les personnages et objets de ma bibliothèque nommés dans la description (« la directrice » → la fiche « Directrice ») :
     [{id, nom, genre, description, fiche (image de la fiche), gros_plans, tenue, alias, mots}]. Le nom entier, un de ses alias, ou son premier
@@ -291,7 +303,7 @@ def bibliotheque_citee(params, description):
         entrees = BC.lister(params, GENRES_BIBLIO)
     except OSError:
         return []
-    from . import harmoniser as H
+    from . import harmoniser as H, images_fiche as IF
     exacts = {_net_nom(n) for e in entrees for n in noms_de(e)}
     cles = []
     for rang, e in enumerate(entrees):
@@ -311,6 +323,8 @@ def bibliotheque_citee(params, description):
     for rang in sorted(cites):
         e = entrees[rang]
         fiche = fiche_de(e)
+        if e["genre"] in IF.GENS and (e.get("donnees") or {}).get("mode") == "invente" and not (e.get("fichiers") or {}).get("planche"):
+            continue                                       # 1.4.231 : inventé et sans fiche : sa photo ne part pas à sa place
         if not fiche or not os.path.exists(fiche):
             continue
         i = _slug(_net_nom(e["nom"]).replace(" ", "_"), "fiche")
@@ -319,7 +333,7 @@ def bibliotheque_citee(params, description):
         vus.add(i)
         d, fichiers = e.get("donnees") or {}, e.get("fichiers") or {}
         out.append({"id": i, "nom": e["nom"], "genre": e["genre"], "description": (e.get("description") or "")[:300], "fiche": fiche,
-                    "gros_plans": [p for p in H.gros_plans(fichiers) if os.path.isfile(p)][:3 if H.harmonisees(fichiers) else 2],
+                    "gros_plans": [p for p in IF.gros_plans(e) if os.path.isfile(p)][:3 if H.harmonisees(IF.partants(e)) else 2],
                     "video": H.etat(e) if e["genre"] in H.GENRES else "inutile",
                     "tenue": d.get("tenue") or None, "tenue_image": _tenue_a_envoyer(d), "faite": bool(fichiers.get("planche")), "entree": e.get("id"),
                     "alias": list(d.get("alias") or []), "mots": cites[rang]})

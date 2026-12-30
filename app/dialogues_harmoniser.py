@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QDialog, QHBoxLayout, QLabel, 
 
 from . import harmoniser as H
 from .grand_apercu import avec_image
+from .images_fiche import partants
 from .langue import _
 from .taches import Tache, texte_erreur
 
@@ -37,10 +38,11 @@ class DialogueHarmoniser(QDialog):
         self.liste.setIconSize(QSize(84, 64))
         self.liste.setDragDropMode(QAbstractItemView.InternalMove)
         self.liste.setMinimumHeight(190)
-        for k, (nom, role, p) in enumerate(H.sources(e)):
+        coches = H.coches(e)
+        for nom, role, p in H.sources(e):
             it = QListWidgetItem(QIcon(p), nom)
             it.setFlags((it.flags() | Qt.ItemIsUserCheckable) & ~Qt.ItemIsDropEnabled)
-            it.setCheckState(Qt.Checked if k < H.MAXI and role != "planche" else Qt.Unchecked)
+            it.setCheckState(Qt.Checked if role in coches else Qt.Unchecked)
             it.setData(Qt.UserRole, p)
             it.setData(Qt.UserRole + 1, role)
             it.setData(Qt.UserRole + 2, nom)
@@ -83,7 +85,7 @@ class DialogueHarmoniser(QDialog):
             self.l_vues.append(im)
             self.b_vues.append(b)
         v.addLayout(h)
-        for k, p in enumerate(H.harmonisees(e.get("fichiers"))[:3]):
+        for k, p in enumerate(H.harmonisees(partants(e))[:3]):
             self._poser(k, p)
         self.barre = QProgressBar()
         self.barre.setRange(0, 1000)

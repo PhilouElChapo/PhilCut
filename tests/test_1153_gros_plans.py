@@ -43,6 +43,8 @@ class TestGrosPlans(unittest.TestCase):
 
     def test_gros_plan_recadre_et_garde(self):
         d = _dialogue("personnage", {"planche": _png("planche.png", 1536, 768), "image1": _png("photo.png")})
+        d.courante = B.garder(d.params, "personnage", d.courante["nom"], "", None, {"mode": "reel", "accord": True}, d.courante["id"])
+        d.remplir(d.courante["id"])                                  # 1.4.231 : chez un inventé, la photo cadrée resterait de côté
         e = d.courante
         d._test_boite = [0.2, 0.1, 0.5, 0.6]
         d.gros_plan_depuis(e["fichiers"]["image1"])

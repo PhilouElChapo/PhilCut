@@ -38,20 +38,43 @@ def gros_plans(fichiers):
 def sources(e):
     """[(nom, rôle, image)] : tout ce qui peut servir, dans l'ordre retenu la dernière fois, sinon gros plans puis photos."""
     f = e.get("fichiers") or {}
+    from .images_fiche import de_cote
+    cote = de_cote(e)
     ici = {r: p for r, p in f.items() if p.lower().endswith(IMAGES) and not r.startswith(ROLE) and r != "planche"}
     rang = lambda r: (0 if r.startswith("gros_plan") else 1, r)      # noqa: E731
     ordre = [r for r in (e.get("donnees") or {}).get("video_ordre") or [] if r in ici]
     ordre += [r for r in sorted(ici, key=rang) if r not in ordre]
+    ordre = [r for r in ordre if r not in cote] + [r for r in ordre if r in cote]
     n = {"g": 0, "p": 0}
     noms = {}
     for r in sorted(ici, key=rang):
         c = "g" if r.startswith("gros_plan") else "p"
         n[c] += 1
         noms[r] = _("Gros plan {k}", k=n[c]) if c == "g" else _("Photo {k}", k=n[c])
-    out = [(noms[r], r, ici[r]) for r in ordre]
+    out = [(_("{n} (d'avant)", n=noms[r]) if r in cote else noms[r], r, ici[r]) for r in ordre]
     if f.get("planche"):
-        out.append((_("La fiche"), "planche", f["planche"]))
+        out.insert(0 if fiche_d_abord(e) else len(out), (_("La fiche"), "planche", f["planche"]))
     return out
+
+
+def fiche_d_abord(e):
+    """1.4.231 (Philippe, 30/12 : « j'ai refait réharmoniser et il m'a refait les mêmes images ») : après une fiche redessinée, ou pour un
+    personnage inventé sans gros plan à jour, c'est la fiche qui commande ; avant, les anciens gros plans passaient devant elle."""
+    from .images_fiche import GENS, NEUFS, d_avant, partants
+    if e["genre"] not in GENS or (e.get("donnees") or {}).get("mode") not in NEUFS or not (e.get("fichiers") or {}).get("planche"):
+        return False
+    perimes = set(d_avant(e))
+    return not [r for r in partants(e) if r.startswith("gros_plan") and not r.startswith(ROLE) and r not in perimes]
+
+
+def coches(e):
+    """Les rôles cochés d'office, dans l'ordre de `sources` : jamais une image d'avant, ni la photo d'un personnage inventé."""
+    from .images_fiche import de_cote
+    if fiche_d_abord(e):
+        return ["planche"]
+    invente = sorte(e["genre"]) == "personne" and (e.get("donnees") or {}).get("mode") == "invente"
+    cote = de_cote(e)
+    return [r for _n, r, _p in sources(e) if r != "planche" and r not in cote and not (invente and not r.startswith("gros_plan"))][:MAXI]
 
 
 def empreinte(e):
@@ -66,8 +89,8 @@ def empreinte(e):
 
 def etat(e):
     """(« faite » | « ancienne » | « a_faire » | « inutile ») : où en est cette personne, cet objet ou cette tenue."""
-    f = e.get("fichiers") or {}
-    if harmonisees(f):
+    from .images_fiche import partants
+    if harmonisees(partants(e)):
         d = e.get("donnees") or {}
         return "faite" if d.get("video_de") in (None, empreinte(e)) else "ancienne"
     return "a_faire" if sources(e) else "inutile"
@@ -147,7 +170,8 @@ def dessiner(params, e, choix, peaufinage="", vue=None, face="", progression=Non
         av(0.05 + 0.95 * n / len(faire), _("Gemini dessine : {v}…", v=dict(VUES[sorte(e["genre"])])[v].lower()))
         if v == "front":
             refs = choix + habits
-            dit = ["the MASTER image" if k == 0 else "same subject, for the exact features" for k in range(len(choix))] + ["OUTFIT to wear"] * len(habits)
+            dit = [("the MASTER image" if k == 0 else "same subject, for the exact features") +
+                   (": the model sheet of this person, several views of the same face" if c == planche else "") for k, c in enumerate(choix)] + ["OUTFIT to wear"] * len(habits)
         elif v == "details":
             refs, dit = choix[:MAXI], None
         else:

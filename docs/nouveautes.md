@@ -4,7 +4,20 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.230 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.231 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.231 (les images ne se melangent plus)
+- Le resultat d'un calcul va dans la fiche qui l'a demande, meme si une autre est ouverte entre-temps.
+- Fiche redessinee : les gros plans d'avant restent de cote (rien n'est efface, la case « part » les fait repartir), et PhilCut propose les trois nouveaux, tires de cette fiche seulement (0,12 $).
+- Personnage invente : aucune photo ne part, ni a Gemini ni a la video ; sa fiche et ses gros plans IA partent toujours. Ajouter une photo ne le passe plus en « Reel » sans le dire.
+- « Nouveau visage » ou « Meme visage » : pour changer la tenue d'un personnage invente sans changer sa tete.
+- « Inspire de photos » : toutes les photos partent, meme avec une tenue ; l'age et les details ecrits passent avant elles.
+- « Harmoniser » et « Trois angles » partent de la fiche actuelle, plus des anciens gros plans.
+- Assistant video : une image de depart faite avant la nouvelle fiche est signalee, et peut etre recomposee avant de payer.
+- Le lieu est coche d'office pour Muse, Seedance, Grok et Kling Flash.
+- « Continuite… » (objets, etat, place) part aussi avec un plan trace dans Blender, et peut changer a partir d'un plan : ordinateur ouvert, puis ferme.
+- « Directrice » retrouve la fiche « Directrice Phimax » ; si plusieurs fiches conviennent, une liste les propose sous le texte.
+- « Consigne… » dit qu'elle se prepare au lieu de sembler figee. « Comparer Muse / Grok… » n'est plus affiche.
 
 ### 1.4.230 (gants, et quatre gestes du pantin)
 - Composer une tenue : une ligne « Gants » (matiere, couleur, longs, mitaines) ; Gemini les dessine a cote de la tenue, comme les bijoux.

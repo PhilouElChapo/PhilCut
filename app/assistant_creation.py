@@ -506,7 +506,7 @@ def appliquer(seq, analyse, image=None, image_cartes=None):
                     continue                              # cadre changé : la découpe est refaite
                 a[cle] = vieux[cle]
         source = a.get("source") or ("image" if a["sur_image"] and image else "inventer")
-        for cle in ("tenue", "mode", "planche_tenue"):        # 0.9.88 : tenue de la scène, façon de créer
+        for cle in ("tenue", "mode", "planche_tenue", "de_cote"):        # 0.9.88 : tenue de la scène, façon de créer
             val = a.get(cle) or (vieux or {}).get(cle)
             if val:
                 p[cle] = val
@@ -863,7 +863,7 @@ def consigne_detaillee(params, seq, i, moteur_video, niveau="claude"):
         "replique": ({"qui": noms.get((dit.get("qui") or "").lower(), dit.get("qui") or ""), "texte": dit["texte"]}
                      if dit.get("texte") else None),
         "son": "les voix et l'ambiance du lieu" if dit.get("texte") else "no speech, seulement l'ambiance du lieu",
-        "a_garder_dans_tout_le_film": Q.continuite(seq) or "",
+        "a_garder_dans_tout_le_film": Q.continuite(seq, pl) or "",
         "image_de_depart": "jointe : la vidéo commence par elle" if image else "aucune",
     }
     nom = (GV.modele(moteur_video, params) or {}).get("nom", moteur_video or "") if moteur_video not in ("locale", "flow") else ""
@@ -1168,7 +1168,7 @@ CONSIGNE_FEUILLE_CONTINUITE = """Tu es la scripte d'un tournage. Voici l'image v
 vidéo, qui oublie d'un plan à l'autre ce qu'elle ne voit plus (un objet caché puis redécouvert change de couleur, un collier
 disparaît, un ordinateur fermé se retrouve ouvert). Ecris la FEUILLE DE CONTINUITE : la liste de ce qui ne doit pas changer.
 Regarde l'image et note, pour chaque chose VISIBLE qui compte : les meubles et objets (matière, couleur, état : ouvert, fermé,
-allumé, éteint ; où ils sont), les tenues pièce par pièce (matière, couleur, longueur), les chaussures, les bijoux et
+allumé, éteint ; leur place exacte et leur côté : « ordinateur portable : ouvert, au centre du bureau, écran vers le fauteuil »), les tenues pièce par pièce (matière, couleur, longueur), les chaussures, les bijoux et
 accessoires (lequel, où, de quel côté), la coiffure (longueur, couleur, attachée ou non), la lumière et l'heure, ce qu'on voit
 par les fenêtres. Personnes et objets de la scène, à nommer ainsi : {qui}. Lieu : {lieu}.
 Règles : seulement ce qu'on VOIT sur l'image, rien d'inventé ; une chose par ligne, courte (« chaise de bureau : cuir marron,
@@ -1288,7 +1288,7 @@ def verifier_fiche(params, p):
     entre la description et la fiche, d'après l'IA (une lecture, environ 0,01 $). Rend {"contradictions": [...],
     "description_corrigee": "..."}."""
     from . import ia
-    images = [p["planche"]] + [x for x in (p.get("gros_plans") or []) if x and os.path.exists(x)][:1]
+    images = [p["planche"]] + Q.gros_plans(p)[:1]
     r = ia.demander(params, CONSIGNE_FICHE, "DESCRIPTION : " + p.get("description", ""), images=images, json_attendu=True,
                     max_jetons=1200)
     r = r if isinstance(r, dict) else {}
@@ -1335,9 +1335,10 @@ def change_dans_bibliotheque(params, p):
         out.append(_("description"))
     if f.get("planche") and os.path.exists(f["planche"]) and f["planche"] != p.get("planche"):
         out.append(_("fiche"))
-    from . import harmoniser
-    gp = sorted(v for v in harmoniser.gros_plans(f) if os.path.exists(v))
-    if gp and gp != sorted(x for x in (p.get("gros_plans") or []) if x):
+    from . import images_fiche
+    gp = sorted(v for v in images_fiche.gros_plans(x) if os.path.exists(v))
+    # 1.4.231 : un gros plan retiré ou mis de côté compte aussi ; ceux encadrés dans la création elle-même ne comptent pas
+    if gp != sorted(g for g in (p.get("gros_plans") or []) if g and os.path.dirname(g) == x.get("dossier")):
         out.append(_("gros plans"))
     return out
 
@@ -1357,8 +1358,8 @@ def reprendre_de_bibliotheque(params, p):
     p["brut"] = p["description"]
     if e.get("planche") and os.path.exists(e["planche"]):
         p["planche"] = e["planche"]
-    if e.get("images"):
-        p["images"] = e["images"]
-    if e.get("gros_plans"):
-        p["gros_plans"] = e["gros_plans"]
+        p.pop("de_cote", None)
+    # 1.4.231 : ce qui n'est plus dans la bibliothèque quitte aussi la création ; les gros plans encadrés ici restent
+    a_moi = [g for g in p.get("gros_plans") or [] if g and os.path.dirname(g) != x.get("dossier")]
+    p["images"], p["gros_plans"], p["mode"] = e.get("images") or [], list(e.get("gros_plans") or []) + a_moi, e.get("mode", "")
     return avant != (p.get("description"), p.get("planche"), tuple(p.get("gros_plans") or []))

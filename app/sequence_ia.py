@@ -410,7 +410,7 @@ def consigne_muse(seq, pl, params=None, traduire=True):
         # 1.4.160 (Philippe, 19/12 16h44 : « garde le no speech, sinon tu enlèves l'expression du visage : aucun sourire »)
         # : la formule éprouvée de Kent Dhani ; les visages restent vivants (sourires, regards)
         lignes.append("Sound: no speech, only the ambient sound of the place.")
-    cont = continuite(seq)
+    cont = continuite(seq, pl)
     if cont:
         en = "; ".join(_anglais(re.sub(r"^[\s•\-\*·]+", "", x).strip().rstrip(".;"), traduire)
                        for x in cont.splitlines() if x.strip())[:MAX_CONTINUITE].rstrip(" ;")
@@ -486,7 +486,7 @@ def consigne_grok(seq, pl, params=None, traduire=True):
     sv = (seq.get("style_visuel") or {}).get("en")
     if sv:
         morceaux.append("Visual style: " + sv.rstrip(".") + ".")
-    cont = continuite_en(seq, traduire)
+    cont = continuite_en(seq, traduire, pl)
     if cont:
         morceaux.append(cont)
     morceaux.append("Realistic, natural motion, slow and physically plausible.")
@@ -568,7 +568,7 @@ def consigne(seq, pl, params=None, traduire=True, courte=None):
     sv = (seq.get("style_visuel") or {}).get("en")
     if sv:                                           # 1.4.12 : le style visuel de la bibliothèque (décrit, jamais copié)
         morceaux.append("Visual style of the whole sequence: " + sv.rstrip(".") + ".")
-    cont = continuite_en(seq, traduire)
+    cont = continuite_en(seq, traduire, pl)
     if cont:                                         # 1.4.34 : la feuille de continuité (ce qui ne doit pas changer)
         morceaux.append(cont)
     morceaux.append("Same characters with the same facial features (face shape, eyes, nose, mouth), hair, clothes and accessories, "
@@ -584,15 +584,21 @@ def consigne(seq, pl, params=None, traduire=True, courte=None):
 MAX_CONTINUITE = 900
 
 
-def continuite(seq):
-    """Le texte de la feuille de continuité, dans la langue de l'utilisateur ("" s'il n'y en a pas)."""
+def continuite(seq, pl=None):
+    """Le texte de la feuille de continuité, dans la langue de l'utilisateur ("" s'il n'y en a pas). 1.4.231 (Philippe, 30/12 : l'ordinateur
+    ouvert ou fermé) : un plan peut changer l'état d'un objet : sa feuille vaut pour lui et pour les suivants ; ceux d'avant gardent la leur."""
+    if pl is not None:
+        rang = next((k for k, x in enumerate(seq.get("plans") or []) if x is pl), -1)
+        for x in reversed((seq.get("plans") or [])[:rang + 1]):
+            if x.get("continuite"):
+                return x["continuite"].strip()
     c = seq.get("continuite")
     return ((c.get("texte") if isinstance(c, dict) else c) or "").strip()
 
 
-def continuite_en(seq, traduire=True):
+def continuite_en(seq, traduire=True, pl=None):
     """La phrase de continuité ajoutée à chaque consigne, en anglais ; "" sans feuille."""
-    t = continuite(seq)
+    t = continuite(seq, pl)
     if not t:
         return ""
     lignes = [re.sub(r"^[\s•\-\*·]+", "", x).strip().rstrip(".;") for x in t.splitlines()]
@@ -737,11 +743,12 @@ def lieu_du_plan(seq, pl):
 
 def images_du_plan(seq, pl):
     """Images de référence utiles au plan : celles des personnages présents, puis celles du lieu (au plus 4)."""
+    from . import images_fiche
     out = []
     noms = visibles(seq, pl)
     for n in noms:
         p = next((x for x in seq["personnages"] if x["nom"].lower() == n.lower()), None)
-        out += [i for i in (p or {}).get("images") or [] if os.path.exists(i)]
+        out += images_fiche.photos(p or {})
     li = lieu_du_plan(seq, pl)
     if li and li.get("planche") and os.path.exists(li["planche"]):
         out.append(li["planche"])                 # 0.9.88 : la planche du lieu (quatre vues) en premier
@@ -886,6 +893,8 @@ def image_depart(seq, i, params, moteur_image="gemini", precision=""):
     if len(rp) > 2:
         vus = [p["nom"] for p in seq["personnages"] if p.get("planche") in fiches and p["nom"].lower() in
                {n.lower() for n in visibles(seq, pl)}]
+    from .images_fiche import signature
+    pl["depart_de"] = {p["nom"]: signature(p) for _n, p in cartes_vues if p.get("genre") != "objet"}      # 1.4.231
     pl["depart_envoye"] = vus + ([li["nom"]] if li and lieux else [])
     if seq.get("pas_a_pas"):                         # 1.4.27 : rien de ce que font les plans suivants n'est déjà arrivé
         suite = [(x.get("action") or "").strip() for x in seq["plans"][i + 1:i + 4] if (x.get("action") or "").strip()]
@@ -1041,9 +1050,16 @@ SOUS_LES_PIEDS = " A purely photographic, wordless picture: below the feet, only
 def planche_personnage(seq, p, params):
     """Fiche du personnage (0.9.72) : une planche face, trois quarts, profil, en pied, d'après ses images (Gemini). Une image
     se contrôle bien mieux qu'une vidéo : c'est elle que le moteur « Référence » garde ensuite à l'identique."""
-    from . import ia
+    from . import ia, images_fiche
     mode = p.get("mode") or ("reel" if p.get("images") else "invente")
     refs = [i for i in p.get("images") or [] if os.path.exists(i)] if mode != "invente" else []
+    avant, avait_fiche = gros_plans(p), bool(p.get("planche") and os.path.exists(p["planche"]))
+    # 1.4.231 (Philippe, 30/12) : un personnage inventé dont seule la tenue change garde son visage, celui de sa fiche actuelle
+    garde_visage = ""
+    if mode == "invente" and p.get("genre") != "objet":
+        garde_visage = p.get("visage_de") or (p["planche"] if avait_fiche and not _tenue_de_la_fiche(p) else "")
+        garde_visage = garde_visage if garde_visage and os.path.exists(garde_visage) else ""
+        refs = [garde_visage] if garde_visage else []
     d = p.get("en") or _anglais((p.get("description") or "").strip(), True)      # 0.9.89 : mots anglais du catalogue
     if not refs and not d:
         raise ValueError(_("Ajoutez d'abord une image ou une description du personnage « {n} ».", n=p.get("nom") or "?"))
@@ -1059,10 +1075,14 @@ def planche_personnage(seq, p, params):
     if t_img:
         from .harmoniser import _details_tenue
         plus = _details_tenue(params, tenue)[1:]            # 1.4.224 : bijoux, chaussures et lunettes de près, si la tenue a été harmonisée
-        refs = refs[:3] + [t_img] + plus
+        # 1.4.231 (Philippe, 30/12 : « la photo jeune n'est pas envoyée ») : trois photos seulement partaient ; toutes celles qui tiennent
+        refs = refs[:max(3, ia.max_refs_image(params) - 1 - len(plus))] + [t_img] + plus
     if mode == "inspire" and refs and p.get("genre") != "objet":
         d = ("A person who LOOKS LIKE the person in the reference photos (same face and features, recognisable), adapted as "
-             "described: " + d) if d else "A person who looks like the person in the reference photos"
+             "described: " + d + ". Where the description differs from the photos (age, hair, marks on the skin, build), the DESCRIPTION "
+             "wins") if d else "A person who looks like the person in the reference photos"
+    # 1.4.231 : l'image de la tenue comptait comme une photo : « exactement cette personne » au lieu d'un visage inventé
+    tenue_seule = mode == "invente" and p.get("genre") != "objet" and bool(refs) and not garde_visage
     muse = format_fiche(seq, p, params) == "muse"
     if muse and p.get("genre") == "objet":
         consigne_objet = CONSIGNE_OBJET_MUSE.format(d=d.rstrip(".") + ".")
@@ -1072,7 +1092,8 @@ def planche_personnage(seq, p, params):
         qui = ("The person is exactly the person of the reference images: the same face, bone structure, eyes, nose, "
                "mouth, hair, skin and build. If a reference shows several people, the sheet shows only the person matching "
                "the description. Where a photo shows only part of the body, the rest of the outfit continues it naturally. "
-               if refs else "An invented person, a real and particular face. ")
+               if refs and not tenue_seule else "An invented person, a real and particular face. " +
+               ("The reference images show only the OUTFIT to wear. " if tenue_seule else ""))
         consigne = CONSIGNE_PLANCHE_MUSE.format(qui=qui, d=("Description: " + d.rstrip(".") + ".") if d else "")
         try:
             png = ia.generer_image_refs(params, consigne, refs) if refs else ia.generer_image(params, consigne)
@@ -1087,6 +1108,12 @@ def planche_personnage(seq, p, params):
                           "unbranded surfaces.")
         png = ia.generer_image_refs(params, "Only the object described, as seen in the reference image. " + consigne_objet, refs) \
             if refs else ia.generer_image(params, consigne_objet)
+    elif tenue_seule:
+        png = ia.generer_image_refs(params, "Character model sheet of an INVENTED person (a new, unknown face): " + d + ". The reference images "
+                                    "show only the OUTFIT to wear, exactly as it is; the face, the hair and the body come from the description "
+                                    "alone. Four views side by side on a plain light grey background: front view, three-quarter view, side "
+                                    "profile, full body standing. Even soft studio light, photorealistic, sharp, clean plain picture." +
+                                    SOUS_LES_PIEDS, refs)
     elif refs:
         consigne = CONSIGNE_PLANCHE.format(d=("Description: " + d) if d else "") + SOUS_LES_PIEDS
         try:
@@ -1113,6 +1140,9 @@ def planche_personnage(seq, p, params):
     p["planche"] = sortie
     p["planche_tenue"] = tenue.get("id", "")           # 0.9.88 : une autre tenue demandera une nouvelle fiche
     p["planche_format"] = "muse" if muse else ""
+    p.pop("visage_de", None)
+    if mode in images_fiche.NEUFS and p.get("genre") != "objet" and not garde_visage and (mode == "invente" or avait_fiche):
+        images_fiche.fiche_refaite(p, avant)
     return sortie
 
 
@@ -1277,13 +1307,15 @@ def gros_plans(p):
     """1.4.34 (Philippe, 02/12 : « des gros plans, des photos figées, pour que l'IA ne change rien ») : les gros plans d'une
     carte (visage d'une personne, détail d'un objet, point particulier d'un lieu) : ceux de la carte, puis ceux rangés dans
     la bibliothèque à côté de sa fiche (toujours à jour, même ajoutés après le choix de la carte)."""
+    from .images_fiche import ecartes, fiche_json
+    cote = ecartes(p, fiche_json(p))                         # 1.4.231 : ceux d'une ancienne fiche restent de côté
     out = [x for x in p.get("gros_plans") or [] if x and os.path.exists(x)]
     for ref in [p.get("planche")] + list(p.get("images") or []):
         d = os.path.dirname(ref or "")
         if d and os.path.isfile(os.path.join(d, "fiche.json")):
             try:
                 ici = [n for n in sorted(os.listdir(d)) if n.startswith("gros_plan") and n.lower().endswith(IMAGES_EXT)
-                       and not n.endswith(("_512.png", "_cadre.png"))]      # 1.4.225 : copies d'envoi laissées là par les versions d'avant
+                       and not n.endswith(("_512.png", "_cadre.png")) and os.path.join(d, n) not in cote]      # 1.4.225 : copies d'envoi laissées là par les versions d'avant
                 from .harmoniser import ROLE
                 video = [n for n in ici if n.startswith(ROLE)]      # 1.4.224 : harmonisées, elles partent à la place des autres
                 if video:
@@ -1292,7 +1324,7 @@ def gros_plans(p):
             except OSError:
                 pass
             break
-    return list(dict.fromkeys(out))
+    return [x for x in dict.fromkeys(out) if x not in cote]
 
 
 def limite_references(m, avec_image=True):
@@ -1309,12 +1341,20 @@ def limite_references(m, avec_image=True):
     return None
 
 
+def _images_une_a_une(seq):
+    """Le moteur de la création reçoit-il des images une à une (et non quelques « éléments » comptés, comme Kling O3) ?"""
+    from . import generateurs_video as GV
+    m = seq.get("moteur")
+    return bool(m and m not in ("locale", "flow") and (GV.modele(m) or {}).get("ref_images"))
+
+
 def references_proposees(seq, pl, avec_image=True):
     """Tout ce qu'on peut joindre au plan pour que rien ne change, dans l'ordre d'utilité :
     [{"carte", "label" (Character A…), "role" (gros_plan, fiche, photo, lieu), "image", "objet", "propose"}].
     « propose » : ce que PhilCut joint si l'utilisateur ne choisit pas. Les personnes d'abord ; le gros plan du visage avant
     la fiche (sur la fiche à quatre vues en pied, le visage est minuscule) ; un objet et le lieu ne sont proposés que sans
     image de départ (ils y sont déjà ; leur fiche à plusieurs vues était recopiée telle quelle par le moteur)."""
+    from . import images_fiche
     out = []
     noms = [n.lower() for n in visibles(seq, pl)]
     for k, p in enumerate(seq["personnages"]):
@@ -1331,17 +1371,26 @@ def references_proposees(seq, pl, avec_image=True):
         if p.get("planche") and os.path.exists(p["planche"]):
             suite.append(("fiche", p["planche"]))
         suite += [("photo", x) for x in autres if x not in gp and x != p.get("planche")]
+        a_part = images_fiche.photos_a_part(p)                  # 1.4.231 : un visage inventé n'envoie jamais ses photos de lui-même
         for rang, (role, image) in enumerate(dict.fromkeys(suite)):
             out.append({"carte": p["nom"], "label": label, "role": role, "image": image, "objet": objet,
-                        "propose": rang < 4 and not (objet and avec_image)})
+                        "propose": rang < 4 and not (objet and avec_image) and not (a_part and role == "photo")})
+        out += [{"carte": p["nom"], "label": label, "role": "avant", "image": x, "objet": objet, "propose": False}
+                for x in sorted(images_fiche.ecartes(p)) if os.path.exists(x)]
     out.sort(key=lambda x: x["objet"])
     li = lieu_du_plan(seq, pl)
     if li:
         vues = ([li["planche"]] if li.get("planche") and os.path.exists(li["planche"]) else []) + [
             i for i in li.get("images") or [] if os.path.exists(i)]
-        for rang, image in enumerate(dict.fromkeys(gros_plans(li) + vues)):
+        # 1.4.231 (Philippe, 30/12 : « le lieu coché d'office, je veux bien, je pensais que ça l'était ») : une vue du lieu part, pour un
+        # moteur qui reçoit des images une à une (Muse, Seedance). Une vraie vue d'abord : la planche à quatre vues a été recopiée
+        # telle quelle par un moteur (1.4.34) ; elle ne part que s'il n'y a rien d'autre
+        toutes = list(dict.fromkeys(gros_plans(li) + vues))
+        simples = [x for x in toutes if x != li.get("planche")]
+        d_office = (simples or toutes)[:1] if _images_une_a_une(seq) else []
+        for image in toutes:
             out.append({"carte": li["nom"], "label": "The place", "role": "lieu", "image": image, "objet": True,
-                        "propose": False})
+                        "propose": image in d_office})
     # 1.4.228 (Philippe, 28/12 : « le bureau a changé, j'aurais pu imposer le bureau ») : sans photo du lieu, le début du plan 1 le montre
     plans = seq.get("plans") or []
     k = next((n for n, x in enumerate(plans) if x is pl), 0)
@@ -1350,7 +1399,7 @@ def references_proposees(seq, pl, avec_image=True):
         im = av.get("image")
         if im and im not in deja and os.path.exists(im) and (lieu_du_plan(seq, av) or {}).get("nom") == (li or {}).get("nom"):
             out.append({"carte": (li or {}).get("nom") or _("Le lieu, vu au plan {n}", n=plans.index(av) + 1), "label": "The place", "role": "lieu",
-                        "image": im, "objet": True, "propose": False})
+                        "image": im, "objet": True, "propose": False})      # des gens y sont : seulement si on la coche
             break
     return out
 

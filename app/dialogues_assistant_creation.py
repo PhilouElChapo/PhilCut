@@ -305,14 +305,14 @@ class DialogueConsigne(QDialog):
     """1.4.33 (Philippe, 02/12 : lire la consigne avant de payer) : ce qui sera envoyé au moteur vidéo pour ce plan, dans la
     langue de l'utilisateur et en anglais ; il peut la corriger, ou revenir à celle de PhilCut."""
 
-    def __init__(self, parent, seq, i, params, propose=None):
+    def __init__(self, parent, seq, i, params, propose=None, auto=None):
         super().__init__(parent)
         from .consigne_bilingue import ConsigneBilingue
         self.detailler = False
         self.setWindowTitle(_("Consigne du plan {n} : ce qui sera envoyé au moteur", n=i + 1))
         self.resize(820, 420)
         pl = seq["plans"][i]
-        self.auto = Q.consigne(seq, pl, params)
+        self.auto = auto or Q.consigne(seq, pl, params)
         v = QVBoxLayout(self)
         v.addWidget(aide(_("PhilCut rédige cette consigne d'après le texte du plan, les fiches et le lieu, au moment de fabriquer. "
                            "Lisez-la avant de payer. Si vous la corrigez, votre correction est gardée pour ce plan ; elle est "
@@ -357,7 +357,7 @@ class DialogueConsigne(QDialog):
 class DialogueContinuite(QDialog):
     """1.4.34 : la feuille de continuité (ce qui ne doit pas changer). `geste` : "garder", "depart" ou "derniere"."""
 
-    def __init__(self, parent, texte, avec_depart, avec_derniere, niveau="claude", defauts=None):
+    def __init__(self, parent, texte, avec_depart, avec_derniere, niveau="claude", defauts=None, plan=0):
         super().__init__(parent)
         self.geste, self.defauts, self.choisis = "garder", list(defauts or []), []
         self.setWindowTitle(_("Feuille de continuité : ce qui ne doit pas changer"))
@@ -365,12 +365,17 @@ class DialogueContinuite(QDialog):
         v = QVBoxLayout(self)
         v.addWidget(aide(_("Un moteur vidéo oublie ce qu'il ne voit plus : un fauteuil caché puis redécouvert change de couleur, "
                            "un collier disparaît. Cette feuille le lui rappelle à chaque plan. Une chose par ligne : « chaise de "
-                           "bureau : cuir marron », « ordinateur portable : fermé ». L'IA peut l'écrire en regardant l'image "
+                           "bureau : cuir marron », « ordinateur portable : ouvert, au centre du bureau, écran vers le fauteuil ». L'IA peut l'écrire en regardant l'image "
                            "validée ; relisez et corrigez : ce qui est écrit ici part tel quel avec chaque consigne. Quand "
                            "quelque chose change pour de bon (l'ordinateur est ouvert), corrigez la ligne.")))
+        self.c_plan = QCheckBox(_("Valable à partir du plan {n} (les plans d'avant gardent leur feuille)", n=plan + 1))
+        self.c_plan.setToolTip(_("Pour un objet qui change en cours de route : elle ferme l'ordinateur au plan 2, il reste fermé au plan 3"))
+        self.c_plan.setChecked(plan > 0 and bool(texte.strip()))
+        self.c_plan.setVisible(plan > 0)
         self.t = QPlainTextEdit(texte)
         self.t.setPlaceholderText(_("• chaise de bureau : cuir marron\n• ordinateur portable : fermé\n• collier : or, petit diamant"))
         v.addWidget(self.t, 1)
+        v.addWidget(self.c_plan)
         gratuit = niveau == "locale"
         prix = _("gratuit, sur ce poste") if gratuit else _("IA, environ 0,01 $")
         h = QHBoxLayout()
@@ -451,7 +456,8 @@ class DialogueReferences(QDialog):
     """1.4.34 (« Ce que le moteur reçoit ») : les images à joindre au plan, proposées par PhilCut et cochées par
     l'utilisateur ; la limite du moteur est affichée et tenue."""
 
-    ROLES = {"gros_plan": _("gros plan"), "fiche": _("fiche"), "photo": _("photo"), "lieu": _("lieu")}
+    ROLES = {"gros_plan": _("gros plan"), "fiche": _("fiche"), "photo": _("photo"), "lieu": _("lieu"),
+             "avant": _("gros plan d'avant")}
 
     def __init__(self, parent, seq, i, modele, limite, avec_image=True):
         super().__init__(parent)
@@ -902,6 +908,11 @@ class DialogueAssistant(QDialog):
         from .surbrillance import Suivi
         self.l_noms = QLabel("")
         v.addWidget(self.l_noms)
+        self.w_choix_noms = QWidget()                         # 1.4.231 : « Directrice » et plusieurs fiches possibles : laquelle ?
+        self.g_choix_noms = QGridLayout(self.w_choix_noms)
+        self.g_choix_noms.setContentsMargins(0, 0, 0, 0)
+        self.w_choix_noms.hide()
+        v.addWidget(self.w_choix_noms)
         self.suivi_noms = Suivi(self.histoire, self.l_noms, self._noms_du_recit, self._phrase_sans_image)
         self.c_histoire.change.connect(self.suivi_noms.minuterie.start)            # un texte repris ou amélioré est relu aussi
         v.addWidget(QLabel(_("L'assistant comprend :")))
@@ -2181,11 +2192,8 @@ class DialogueAssistant(QDialog):
                                       "se poursuit sans saut au raccord (Muse Video 2 avec les fiches, sinon Grok)"))
         self.b_prolonger.clicked.connect(self.prolonger_plan)
         hb.addWidget(self.b_prolonger)
-        self.b_comparer_moteurs = QPushButton(_("Comparer Muse / Grok…"))     # 1.4.157 (Philippe, 19/12)
-        self.b_comparer_moteurs.setToolTip(_("Le plan choisi fabriqué par Muse Video 2 et par Grok, côte à côte ; vous gardez le "
-                                             "meilleur (prix des deux demandé avant)"))
-        self.b_comparer_moteurs.clicked.connect(lambda: self.comparer_moteurs())
-        hb.addWidget(self.b_comparer_moteurs)
+        # 1.4.231 (Philippe, 30/12 : « Grok / Muse, pour moi ça ne sert à rien, enlève-le ») : « Comparer Muse / Grok… » n'est plus affiché ;
+        # une comparaison déjà faite se choisit toujours avec les deux boutons ci-dessous (comparer_moteurs reste dans le code)
         # 1.4.163 (Philippe, 19/12 : « à gauche à droite j'ai rien, j'ai juste cette fenêtre ») : le choix se fait sous
         # l'aperçu, après avoir regardé la comparaison ; les boutons restent tant que rien n'est choisi
         self.b_garder_gauche = QPushButton(_("Garder la gauche"))
@@ -2631,10 +2639,46 @@ class DialogueAssistant(QDialog):
             if noms and not pris & {SB_plat(n) for n in noms} and SB.reperer(texte, [noms]):
                 ch = MP.fiche_de(e) or B.apercu(e)
                 out.append((e["nom"], noms, bool(ch and os.path.exists(ch))))
+        # 1.4.231 (Philippe, 30/12) : « Directrice » pour la fiche « Directrice Phimax » ; plusieurs fiches possibles : une liste, dessous
+        exacts, ambigus = [n for x in out for n in x[1]], {}
+        for mot, es in MP.noms_partiels(entrees, pris).items():
+            trouves = SB.reperer(texte, [[n for c in cartes for n in c[1]] + exacts, [mot]])
+            if not any(r == 1 for _a, _b, r in trouves):
+                continue
+            voulu = (self.seq.get("choix_biblio") or {}).get(mot)
+            e = next((x for x in es if x["id"] == voulu), es[0])
+            ch = MP.fiche_de(e) or B.apercu(e)
+            out.append((e["nom"], [mot], bool(ch and os.path.exists(ch))))
+            if len(es) > 1:
+                ambigus[mot] = (e["id"], [(x["nom"], x["id"]) for x in es])
+        if hasattr(self, "w_choix_noms"):
+            self._montrer_choix_noms(ambigus)
         vus = {r for _a, _b, r in SB.reperer(texte, [c[1] for c in cartes])}
         tous = [c for k, c in enumerate(cartes) if k in vus]
         libres = [c for c in SB.COULEURS if c not in {x[3] for x in tous}]
         return tous + [x + (libres[k % len(libres)],) for k, x in enumerate(out)]
+
+    def _montrer_choix_noms(self, ambigus):
+        if ambigus == getattr(self, "_ambigus", {}):
+            return
+        self._ambigus = ambigus
+        vider(self.g_choix_noms)
+        for k, (mot, (ident, choix)) in enumerate(sorted(ambigus.items())):
+            self.g_choix_noms.addWidget(QLabel(_("« {n} » : quelle fiche ?", n=mot.capitalize())), k, 0)
+            cb = QComboBox()
+            cb.setAccessibleName(_("« {n} » : quelle fiche ?", n=mot.capitalize()))
+            for nom, i in choix:
+                cb.addItem(nom, i)
+            cb.setCurrentIndex(max(0, cb.findData(ident)))
+            cb.currentIndexChanged.connect(lambda _i, m=mot, c=cb: self._choisir_nom(m, c.currentData()))
+            self.g_choix_noms.addWidget(cb, k, 1)
+        self.g_choix_noms.setColumnStretch(1, 1)
+        self.w_choix_noms.setVisible(bool(ambigus))
+
+    def _choisir_nom(self, mot, ident):
+        """La fiche choisie à l'étape 1 est celle de la carte à l'étape 2 (où la liste de la carte permet encore d'en changer)."""
+        self.seq["choix_biblio"] = dict(self.seq.get("choix_biblio") or {}, **{mot: ident})
+        self.suivi_noms.minuterie.start()
 
     def _noms_des_cartes(self):
         """1.4.198 (Philippe, 25/12 : « on a même la sélection par cadre des visages, des personnes ») : [(nom, [noms et alias], image ?,
@@ -2660,6 +2704,11 @@ class DialogueAssistant(QDialog):
             image = la(e.get("planche")) or (src == "image" and la(self._image_cartes())) or (src == "photo" and la(e.get("photo"))) or (
                 src != "inventer" and (la(e.get("decoupe")) or any(la(i) for i in e.get("images") or [])))
             out.append((nom, noms, image, e["couleur"]))
+        # 1.4.231 : la carte « Directrice Phimax » répond aussi à « Directrice », si une seule carte commence ainsi
+        premiers = [SB_plat(x[0]).split()[0] for x in out]
+        for (nom, noms, _im, _c), mot in zip(out, premiers):
+            if len(mot) >= 4 and premiers.count(mot) == 1 and mot not in {SB_plat(n) for x in out for n in x[1]}:
+                noms.append(mot)
         return out
 
     def _phrase_sans_image(self):
@@ -2681,7 +2730,13 @@ class DialogueAssistant(QDialog):
         cartes = [c[1] for c in self._noms_des_cartes()]
         vus = {r for _a, _b, r in SB.reperer(texte, cartes + noms)}                  # le nom le plus long d'abord, cartes comprises
         pris = {SB_plat(n) for c in cartes for n in c}
-        return [e for k, e in enumerate(entrees) if len(cartes) + k in vus and not pris & {SB_plat(n) for n in noms[k]}]
+        out = [e for k, e in enumerate(entrees) if len(cartes) + k in vus and not pris & {SB_plat(n) for n in noms[k]}]
+        partiels = MP.noms_partiels(entrees, pris)             # 1.4.231 : « Directrice » propose toutes les fiches « Directrice … »
+        mots = list(partiels)
+        base = cartes + noms
+        for r in sorted({r - len(base) for _a, _b, r in SB.reperer(texte, base + [[m] for m in mots]) if r >= len(base)}):
+            out += [e for e in partiels[mots[r]] if e not in out and not pris & {SB_plat(n) for n in MP.noms_de(e)}]
+        return out
 
     def _joindre_biblio(self, lien):
         """« + Nom » sous les plans : sa carte est ajoutée (fiche, photos), et la personne ou l'objet entre dans les plans qui le nomment."""
@@ -2698,7 +2753,7 @@ class DialogueAssistant(QDialog):
         self._carte(e)
         self._maj_cadres()
         if genre != "lieu":
-            noms, t = [n for n in MP.noms_de(x) if len(n) > 2], self.t_plans
+            noms, t = [n for n in MP.noms_de(x) if len(n) > 2] + [m for m, es in MP.noms_partiels([x]).items() if es], self.t_plans
             t.blockSignals(True)
             for r in range(t.rowCount()):
                 qui = t.item(r, 1)
@@ -2758,8 +2813,11 @@ class DialogueAssistant(QDialog):
             n = net(e.get("nom"))
             if not n:
                 continue
-            x = next((y for y in entrees if n in [net(a) for a in MP.noms_de(y)]), None) or (None if decoupe else      # nom ou alias
-                next((y for y in entrees if len(net(y["nom"])) > 3 and (net(y["nom"]) in n or n in net(y["nom"]))), None))
+            x = next((y for y in entrees if n in [net(a) for a in MP.noms_de(y)]), None)      # nom ou alias
+            if x is None and not decoupe:
+                proches = [y for y in entrees if len(net(y["nom"])) > 3 and (net(y["nom"]) in n or n in net(y["nom"]))]
+                voulu = (self.seq.get("choix_biblio") or {}).get(n.split()[0])       # 1.4.231 : celle choisie à l'étape 1
+                x = next((y for y in proches if y["id"] == voulu), proches[0] if proches else None)
             if x is None:
                 continue
             B.vers_carte(x, e)
@@ -3335,9 +3393,12 @@ class DialogueAssistant(QDialog):
         for a, b in zip(self.seq["personnages"], autre["personnages"]):
             if b.get("planche"):
                 a["planche"] = b["planche"]
+            for cle in ("planche_tenue", "de_cote"):              # 1.4.231 : les gros plans d'avant une fiche refaite restent de côté
+                if b.get(cle) is not None:
+                    a[cle] = b[cle]
             a["description"] = b.get("description", a.get("description"))
         for a, b in zip(self.seq["plans"], autre["plans"]):
-            for cle in ("image", "image_fin", "sans_fin", "images_avant"):
+            for cle in ("image", "image_fin", "sans_fin", "images_avant", "depart_de"):
                 if cle in b:
                     a[cle] = b[cle]
 
@@ -3717,6 +3778,10 @@ class DialogueAssistant(QDialog):
             etat = _("en fabrication…") if (self._plan_en_cours == i or i in self._groupe_en_cours) else _("en attente")
         else:
             etat = _("à fabriquer")
+            from .images_fiche import depart_perime
+            vieux = depart_perime(self.seq, i)
+            if vieux:
+                etat += "   ⚠ " + _("image de départ faite avant la nouvelle fiche de : {l}", l=", ".join(vieux))
         lien = ""
         if pl.get("groupe") and i + 1 < len(self.seq["plans"]) and self.seq["plans"][i + 1].get("groupe") == pl["groupe"]:
             lien = "  ⛓ " + _("d'un seul tenant avec le plan suivant")
@@ -4094,7 +4159,7 @@ class DialogueAssistant(QDialog):
                 return
             from . import generateurs_video as GV
             from .dialogues_brouillon3d import DialogueBrouillon3D
-            plan, images = TP.preparer(self.seq, i, trace, depart, taille, b.get("action_en", ""), b.get("tenues_en"))
+            plan, images = TP.preparer(self.seq, i, trace, depart, taille, b.get("action_en", ""), b.get("tenues_en"), b.get("continuite_en", ""))
             m = GV.guide(b["modele_guide"])
             d = DialogueBrouillon3D(self, params, b, plan["en"], m, plan["duree"], dossier)
             d.b_sans.setText(_("‹ Revenir au tracé"))
@@ -4116,7 +4181,7 @@ class DialogueAssistant(QDialog):
             self._filmer_trace(i, plan, images, d.brouillon, GV.prix_guide(d.modele or m, plan["duree"]))
         action, seq = self.seq["plans"][i].get("action") or "", copy.deepcopy(self.seq)
         self._lancer(lambda t: dict(TP.brouillon(params, trace, taille, dossier, i, depart, t.avancer, lambda: t.arret, action),
-                                    tenues_en=TP.tenues_ecrites(seq, i)),
+                                    tenues_en=TP.tenues_ecrites(seq, i), continuite_en=Q.continuite_en(seq, pl=seq["plans"][i])),
                      _("Plan {n} : le tracé rendu en gris par Blender", n=i + 1), fin)
 
     def _filmer_trace(self, i, plan, images, b, prix):
@@ -4591,20 +4656,32 @@ class DialogueAssistant(QDialog):
                          if pl.get("fin_choisie") and os.path.exists(pl["fin_choisie"])), "")
         essai = getattr(self, "_test_continuite", None)
         choisis = []
+        r = self.l_plans.currentRow()
+        rang = r if 0 <= r < len(plans) else 0
+        depuis = getattr(self, "_test_depuis", False)
+
+        def poser(texte):
+            """Pour toute la création, ou à partir du plan choisi dans la liste."""
+            if depuis and rang > 0:
+                plans[rang]["continuite"] = texte
+                return
+            self.seq["continuite"] = {"texte": texte}
+            if rang < len(plans):
+                plans[rang].pop("continuite", None)
         if essai is not None:
             geste, texte = essai[0], essai[1]
         else:
-            d = DialogueContinuite(self, Q.continuite(self.seq), bool(depart), bool(derniere), self._niveau(),
-                                   A.defauts_ouverts(self.seq))
+            d = DialogueContinuite(self, Q.continuite(self.seq, plans[rang]) if plans else "", bool(depart), bool(derniere), self._niveau(),
+                                   A.defauts_ouverts(self.seq), rang)
             if d.exec() != QDialog.Accepted:
                 return
-            geste, texte = d.geste, d.texte()
+            geste, texte, depuis = d.geste, d.texte(), d.c_plan.isChecked()
             choisis = d.choisis
         if essai is not None:
             choisis = list(essai[2]) if len(essai) > 2 else []
         if geste == "garder":
-            self.seq["continuite"] = {"texte": texte.strip()}
-            if not texte.strip():
+            poser(texte.strip())
+            if not texte.strip() and not (depuis and rang > 0):
                 self.seq.pop("continuite", None)
             Q.enregistrer(self.seq)
             self._maj()
@@ -4627,7 +4704,7 @@ class DialogueAssistant(QDialog):
             # ce que l'utilisateur avait écrit n'est pas perdu : les nouvelles lignes s'ajoutent aux siennes
             deja = {x.strip(" •-·").lower() for x in avant.splitlines()}
             neuves = [x for x in r.splitlines() if x.strip(" •-·").lower() not in deja]
-            self.seq["continuite"] = {"texte": "\n".join(([avant] if avant else []) + neuves)}
+            poser("\n".join(([avant] if avant else []) + neuves))
             if geste == "defauts":                       # ces défauts ne sont plus proposés : ils sont dans la feuille
                 ids = {(c.get("id"), c.get("texte")) for c in choisis}
                 for df in self.seq.get("defauts") or []:
@@ -4820,7 +4897,7 @@ class DialogueAssistant(QDialog):
         return self._lancer(lambda _t: A.consigne_detaillee(params, seq, i, mv, niveau),
                             _("L'IA détaille la consigne du plan {n}", n=i + 1), fin)
 
-    def voir_consigne(self, propose=None, plan=None):
+    def voir_consigne(self, propose=None, plan=None, auto=None):
         if self._en_calcul():
             return
         plans = self.seq["plans"]
@@ -4832,7 +4909,14 @@ class DialogueAssistant(QDialog):
         if essai is not None:
             texte = essai
         else:
-            d = DialogueConsigne(self, self.seq, i, self.params, propose)
+            if auto is None and not getattr(self, "_test_directe", False):
+                # 1.4.231 (Philippe, 30/12 : « la consigne est longue à venir, on croit que c'est figé ») : traduite hors de l'interface,
+                # et l'état le dit ; la fenêtre s'ouvre quand elle est prête
+                seq, params = copy.deepcopy(self.seq), self.params
+                self._lancer(lambda _t: Q.consigne(seq, seq["plans"][i], params), _("La consigne du plan {n} se prépare et se traduit", n=i + 1),
+                             lambda r, e: QTimer.singleShot(0, lambda: self.voir_consigne(propose, i, r)) if r else None)
+                return
+            d = DialogueConsigne(self, self.seq, i, self.params, propose, auto)
             if d.exec() != QDialog.Accepted:
                 if d.detailler:
                     self.detailler_consigne(i)
@@ -5073,6 +5157,37 @@ class DialogueAssistant(QDialog):
         m = GV.modele(mv, self.params) or {}
         return False            # 1.4.167 : la vérification du départ reste faite pour tous (comme en 1.4.163)
 
+    def _departs_a_jour(self):
+        """1.4.231 (Philippe, 30/12 : « il m'a gardé l'ancienne photo de départ ») : avant de payer un plan dont l'image de départ montre encore
+        la fiche d'avant, on propose de la recomposer. True : on peut fabriquer."""
+        from .images_fiche import depart_perime
+        for i in self._plans_a_fabriquer():
+            vieux = depart_perime(self.seq, i)
+            cle = (i, self.seq["plans"][i].get("image"))
+            if not vieux or cle in getattr(self, "_departs_acceptes", set()):
+                continue
+            choix = getattr(self, "_test_depart_vieux", None)
+            if choix is None:
+                if os.environ.get("PHILCUT_TESTS"):
+                    return True
+                m = QMessageBox(self)
+                m.setWindowTitle(_("Image de départ"))
+                m.setText(_("L'image de départ du plan {n} a été faite avant la nouvelle fiche de : {l}. Elle montre peut-être encore l'ancien "
+                            "visage ou l'ancienne tenue. La recomposer coûte environ 0,04 $ ; vous la regardez avant de fabriquer.",
+                            n=i + 1, l=", ".join(vieux)))
+                b1 = m.addButton(_("La recomposer (0,04 $)"), QMessageBox.AcceptRole)
+                b2 = m.addButton(_("La garder et fabriquer"), QMessageBox.DestructiveRole)
+                m.addButton(_("Annuler"), QMessageBox.RejectRole)
+                m.exec()
+                choix = "refaire" if m.clickedButton() is b1 else "garder" if m.clickedButton() is b2 else "annuler"
+            if choix == "garder":
+                self._departs_acceptes = getattr(self, "_departs_acceptes", set()) | {cle}
+                continue
+            if choix == "refaire":
+                self.corriger_image(i, "depart", "")
+            return False
+        return True
+
     def _depart_coherent(self):
         """1.4.71 (Philippe, 09/12 : plan Phimax : l'image de départ la montre au bureau, l'action la fait entrer) : avant de
         payer, l'IA regarde l'image de départ de chaque plan à fabriquer et son action ; si elles ne vont pas ensemble, on le
@@ -5170,6 +5285,8 @@ class DialogueAssistant(QDialog):
         if self._comparer_fiches():
             return
         if not self.controle_avant_paiement():
+            return
+        if not self._departs_a_jour():
             return
         if not self._depart_coherent():
             return
