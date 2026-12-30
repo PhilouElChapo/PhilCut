@@ -742,6 +742,14 @@ def lieu_du_plan(seq, pl):
     return lieux[0] if len(lieux) == 1 else seul
 
 
+def de_quoi_composer(seq, pl, references=True):
+    """Y a-t-il de quoi composer l'image de départ ? 1.4.233 : la fiche suffit pour un personnage inventé (ses photos ne comptent plus depuis la
+    1.4.231, et l'image n'était plus composée), et pour tout moteur qui ne reçoit pas les fiches (il inventerait la personne)."""
+    vus = {n.lower() for n in visibles(seq, pl)}
+    return bool(images_du_plan(seq, pl)) or any(p.get("planche") and os.path.exists(p["planche"]) and (p.get("images") or not references)
+                                                for p in seq["personnages"] if p["nom"].lower() in vus)
+
+
 def images_du_plan(seq, pl):
     """Images de référence utiles au plan : celles des personnages présents, puis celles du lieu (au plus 4)."""
     from . import images_fiche
@@ -1737,7 +1745,7 @@ def fabriquer_plan(seq, i, params, moteur_video, progression=None, arret=lambda:
         image = depart_enchaine(seq, i) or None              # 0.9.72 : le plan démarre sur la dernière image du précédent
     # 1.4.167 : comme en 1.4.163 (l'essai réussi du 20/12 au soir)
     if image is None and seq.get("image_auto", True) and moteur_video not in ("locale", "flow") \
-            and params.get("clef_gemini") and images_du_plan(seq, pl):
+            and params.get("clef_gemini") and de_quoi_composer(seq, pl, ref):
         # 0.9.70 : sans image de départ, le moteur réinvente le personnage ; on compose d'abord l'image avec ses références
         progression and progression(0.02)
         image = image_depart(seq, i, params, "gemini")
@@ -2032,7 +2040,7 @@ def fabriquer_groupe(seq, indices, params, moteur_video, progression=None, arret
     image = premier.get("image") if premier.get("image") and os.path.exists(premier["image"]) else None
     if image is None:
         image = depart_enchaine(seq, indices[0]) or None
-    if image is None and seq.get("image_auto", True) and params.get("clef_gemini") and images_du_plan(seq, premier):
+    if image is None and seq.get("image_auto", True) and params.get("clef_gemini") and de_quoi_composer(seq, premier):
         progression and progression(0.02)
         image = image_depart(seq, indices[0], params, "gemini")
         premier["image"] = image
@@ -2090,7 +2098,7 @@ def prix_total(seq, moteur_video, params):
     auto = seq.get("image_auto", True) and params.get("clef_gemini")
     fin = bool(m.get("references")) and seq.get("image_fin_auto", True) and params.get("clef_gemini")
     return round(sum(GV.prix(m, int(p.get("duree") or DUREE_PLAN), son) +
-                     (PRIX_GEMINI["image"] if auto and not p.get("image") and images_du_plan(seq, p) else 0.0) +
+                     (PRIX_GEMINI["image"] if auto and not p.get("image") and de_quoi_composer(seq, p) else 0.0) +
                      (PRIX_GEMINI["image"] if fin and not p.get("image_fin") else 0.0)
                      for p in seq["plans"] if not p.get("fichier")), 2)
 

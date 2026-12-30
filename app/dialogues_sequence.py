@@ -975,7 +975,7 @@ class DialogueSequence(QDialog):
         fin = bool((mo or {}).get("references")) and self.seq.get("image_fin_auto", True) and self.params.get("clef_gemini")
         prix = round(sum(GV.prix(mo, int(self.seq["plans"][i].get("duree") or Q.DUREE_PLAN), son) +
                          (PRIX_GEMINI["image"] if auto and not self.seq["plans"][i].get("image") and
-                          Q.images_du_plan(self.seq, self.seq["plans"][i]) else 0.0) +
+                          Q.de_quoi_composer(self.seq, self.seq["plans"][i], bool((mo or {}).get("references"))) else 0.0) +
                          (PRIX_GEMINI["image"] if fin and not self.seq["plans"][i].get("image_fin") else 0.0)
                          for i in indices), 2) if mo else 0
         if fin:

@@ -970,6 +970,10 @@ class DialogueAssistant(QDialog):
         self.c_realisateur.setChecked(bool(self.params.get("assistant_realisateur", A.REALISATEUR_DEFAUT)))
         self.c_realisateur.toggled.connect(lambda x: self.params.__setitem__("assistant_realisateur", bool(x)))
         v.addWidget(self.c_realisateur)
+        self.b_libre = QPushButton(_("Laisser faire l'IA : une vidéo en une fois…"))      # 1.4.233 (Philippe, 30/12)
+        self.b_libre.setToolTip(_("Sans plans ni réglages : votre phrase part telle quelle, l'IA choisit tout. Ultra rapide, un peu au hasard."))
+        self.b_libre.clicked.connect(lambda: self.ed.video_libre(self.c_histoire.texte()))
+        v.addWidget(self.b_libre)
         b = QPushButton(_("Reprendre une création en cours…"))          # 1.1.13 : après une erreur ou une fermeture
         b.setToolTip(_("Les vidéos préparées sur ce poste : fiches, images clefs et plans déjà faits sont repris, rien n'est "
                        "refait ni payé deux fois"))
@@ -1070,6 +1074,8 @@ class DialogueAssistant(QDialog):
         self.l_musique.setVisible(mus)
         self.w_style_visuel.setVisible(not mus)
         self.c_realisateur.setVisible(not mus and not logo)
+        if hasattr(self, "b_libre"):
+            self.b_libre.setVisible(not mus and not logo)
         self.l_rush.setVisible(not mus and not logo)
         self.l_manques.setVisible(not mus)
         if hasattr(self, "suivi_noms"):

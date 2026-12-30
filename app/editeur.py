@@ -3357,6 +3357,15 @@ class Editeur(QWidget):
         except Exception:
             pass
 
+    def video_libre(self, texte=""):
+        """1.4.233 : une phrase, une vidéo, l'IA fait le reste."""
+        from .dialogues_video_libre import DialogueVideoLibre
+        from .widgets import non_bloquante
+        d = non_bloquante(self, "video_libre", lambda: DialogueVideoLibre(self, texte))
+        if d is not None and texte and not d.t.toPlainText().strip():
+            d.t.setPlainText(texte)
+        return d
+
     def assistant_creation(self, clip=None, musique=False, intro=False):
         """0.9.79 : mode assisté (continuer un rush, scène en plusieurs plans) ; 0.9.80 : de l'idée au résultat, musique et
         chanson comprises ; une seule fenêtre."""
