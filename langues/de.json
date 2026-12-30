@@ -14695,5 +14695,11 @@
  "Coché : l'IA vidéo le reçoit avec la fiche. Décoché : il reste ici, rien n'est effacé.": "Angehakt: Die Video-KI erhält sie mit dem Blatt. Nicht angehakt: Sie bleibt hier, nichts wird gelöscht.",
  "✓ Photo gardée ici. Ce personnage reste « Inventé » : elle ne part à aucune IA. Pour qu'elle serve : Création › « Inspiré de photos ».": "✓ Foto hier behalten. Diese Figur bleibt „Erfunden“: Es geht an keine KI. Um es zu verwenden: Kreation › „Von Fotos inspiriert“.",
  "Ses gros plans": "Die Nahaufnahmen",
- "La fiche vous plaît ? PhilCut peut en tirer ses trois gros plans pour la vidéo (face, trois quarts, profil), d'après cette fiche seulement : environ {p} $. « Non » : vous les ferez plus tard avec « Harmoniser pour la vidéo… ».": "Gefällt Ihnen das Blatt? PhilCut kann daraus seine drei Nahaufnahmen für das Video machen (vorn, Dreiviertel, Profil), nur nach diesem Blatt: etwa {p} $. „Nein“: Sie machen sie später mit „Für das Video harmonisieren…“."
+ "La fiche vous plaît ? PhilCut peut en tirer ses trois gros plans pour la vidéo (face, trois quarts, profil), d'après cette fiche seulement : environ {p} $. « Non » : vous les ferez plus tard avec « Harmoniser pour la vidéo… ».": "Gefällt Ihnen das Blatt? PhilCut kann daraus seine drei Nahaufnahmen für das Video machen (vorn, Dreiviertel, Profil), nur nach diesem Blatt: etwa {p} $. „Nein“: Sie machen sie später mit „Für das Video harmonisieren…“.",
+ "Oublie la tenue de départ ; vos pièces restent": "Vergisst das Ausgangsoutfit; Ihre Teile bleiben",
+ "+ Un accessoire…": "+ Ein Accessoire…",
+ "Bijoux, sac, ceinture, lunettes, gants, collants : les vôtres (★) et les modèles ; autant que vous voulez": "Schmuck, Tasche, Gürtel, Brille, Handschuhe, Strumpfhosen: Ihre (★) und die Modelle; so viele Sie möchten",
+ "Tenue de départ : {n}. Une pièce choisie dessous prend la place de la sienne (chaussures, collier…) ; le reste ne change pas.": "Ausgangsoutfit: {n}. Ein unten gewähltes Teil ersetzt das eigene (Schuhe, Halskette…); der Rest bleibt gleich.",
+ "Accessoires et pièces en plus ({n})": "Accessoires und weitere Teile ({n})",
+ "{t}, avec ces pièces à la place des siennes ou en plus : {p}": "{t}, mit diesen Teilen anstelle der eigenen oder zusätzlich: {p}"
 }

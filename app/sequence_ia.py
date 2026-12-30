@@ -287,7 +287,8 @@ def fiche_personnage(p, params=None, traduire=True):
     lettre = chr(65 + max(0, int(p.get("_rang", 0))))
     tenue = p.get("tenue") or {}
     t_en = tenue.get("en") or _anglais(tenue.get("description", ""), traduire)
-    bouts = [x for x in (desc, jeu, ("wearing " + t_en) if t_en else "") if x]     # 0.9.88 : la tenue de la scène
+    bouts = [x for x in (desc, jeu, ("wearing " + t_en + " (this chosen outfit takes the place of any clothes, shoes or jewellery "
+                                      "written before)") if t_en else "") if x]     # 0.9.88 : la tenue de la scène
     return f"Character {lettre}: " + ("; ".join(bouts) if bouts else "a person")
 
 
@@ -1070,7 +1071,7 @@ def planche_personnage(seq, p, params):
     t_en = tenue.get("en") or _anglais(tenue.get("description", ""), True)
     t_img = tenue.get("image") if tenue.get("image") and os.path.exists(tenue.get("image")) else ""
     if t_en:
-        d = "; ".join(x for x in (d, "OUTFIT to wear (replaces the clothes of the photos): " + t_en +
+        d = "; ".join(x for x in (d, "OUTFIT to wear (replaces the clothes of the photos and of the description): " + t_en +
                                   (", exactly as in the last reference images (outfit, jewellery, shoes)" if t_img else "")) if x)
     if t_img:
         from .harmoniser import _details_tenue

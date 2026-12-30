@@ -14704,5 +14704,11 @@
  "Coché : l'IA vidéo le reçoit avec la fiche. Décoché : il reste ici, rien n'est effacé.": "Ticked: the video AI receives it with the sheet. Unticked: it stays here, nothing is deleted.",
  "✓ Photo gardée ici. Ce personnage reste « Inventé » : elle ne part à aucune IA. Pour qu'elle serve : Création › « Inspiré de photos ».": "✓ Photo kept here. This character stays “Invented”: it goes to no AI. To use it: Creation › “Inspired by photos”.",
  "Ses gros plans": "Its close-ups",
- "La fiche vous plaît ? PhilCut peut en tirer ses trois gros plans pour la vidéo (face, trois quarts, profil), d'après cette fiche seulement : environ {p} $. « Non » : vous les ferez plus tard avec « Harmoniser pour la vidéo… ».": "Do you like the sheet? PhilCut can draw its three close-ups for the video (front, three-quarter, profile) from this sheet only: about ${p}. “No”: you make them later with “Harmonise for the video…”."
+ "La fiche vous plaît ? PhilCut peut en tirer ses trois gros plans pour la vidéo (face, trois quarts, profil), d'après cette fiche seulement : environ {p} $. « Non » : vous les ferez plus tard avec « Harmoniser pour la vidéo… ».": "Do you like the sheet? PhilCut can draw its three close-ups for the video (front, three-quarter, profile) from this sheet only: about ${p}. “No”: you make them later with “Harmonise for the video…”.",
+ "Oublie la tenue de départ ; vos pièces restent": "Forgets the starting outfit; your items stay",
+ "+ Un accessoire…": "+ An accessory…",
+ "Bijoux, sac, ceinture, lunettes, gants, collants : les vôtres (★) et les modèles ; autant que vous voulez": "Jewellery, bag, belt, glasses, gloves, tights: yours (★) and the models; as many as you like",
+ "Tenue de départ : {n}. Une pièce choisie dessous prend la place de la sienne (chaussures, collier…) ; le reste ne change pas.": "Starting outfit: {n}. An item chosen below takes the place of its own (shoes, necklace…); the rest does not change.",
+ "Accessoires et pièces en plus ({n})": "Accessories and extra items ({n})",
+ "{t}, avec ces pièces à la place des siennes ou en plus : {p}": "{t}, with these items in place of its own or in addition: {p}"
 }

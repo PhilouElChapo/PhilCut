@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.231 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.232 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.232 (completer une tenue toute faite)
+- « Composer… » sur une tenue toute faite (chemise et chino…) : ajoutez un bracelet, des bottes ; vos pieces prennent la place des siennes, le reste ne change pas.
+- « Accessoires et pieces en plus » : une rubrique qui s'ouvre et se ferme, avec autant de bagues, sacs ou montres que vous voulez, les votres (★) compris, chacun reglable.
+- La tenue choisie passe avant les vetements ecrits dans la description, et n'est plus signalee comme une contradiction.
 
 ### 1.4.231 (les images ne se melangent plus)
 - Le resultat d'un calcul va dans la fiche qui l'a demande, meme si une autre est ouverte entre-temps.

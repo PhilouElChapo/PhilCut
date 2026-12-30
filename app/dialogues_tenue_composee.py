@@ -197,6 +197,18 @@ class DialogueComposer(_Fenetre):
         self.b_photo.clicked.connect(lambda: self.remplir_photo())
         h.addWidget(self.b_photo)
         lay.addLayout(h)
+        self.w_base = QWidget()                                # 1.4.232 : partie d'une tenue toute faite
+        h = QHBoxLayout(self.w_base)
+        h.setContentsMargins(0, 0, 0, 0)
+        self.i_base, self.l_base = QLabel(), QLabel("")
+        self.l_base.setWordWrap(True)
+        h.addWidget(self.i_base)
+        h.addWidget(self.l_base, 1)
+        self.b_base = QPushButton(_("Repartir de zéro"))
+        self.b_base.setToolTip(_("Oublie la tenue de départ ; vos pièces restent"))
+        self.b_base.clicked.connect(lambda: self.sans_base())
+        h.addWidget(self.b_base)
+        lay.addWidget(self.w_base)
         corps = QHBoxLayout()
         g = QVBoxLayout()
         corps.addLayout(g, 1)
@@ -272,7 +284,7 @@ class DialogueComposer(_Fenetre):
         self._boutons(lay)
         lay.itemAt(lay.count() - 1).layout().insertWidget(0, self.b_listes)
         self._tout()
-        if phrase and not self.compo["pieces"]:
+        if phrase and TC.vide(self.compo):
             self.phrase.setText(phrase)
 
     # ---- les listes
@@ -285,6 +297,17 @@ class DialogueComposer(_Fenetre):
         self.liste.setCurrentRow(min(rang, self.liste.count() - 1))
         for k in self.rangs:
             self._remplir_rang(k)
+        self._remplir_plus()
+        b = self.compo.get("base")
+        self.w_base.setVisible(bool(b))
+        if b:
+            self.l_base.setText(_("Tenue de départ : {n}. Une pièce choisie dessous prend la place de la sienne (chaussures, collier…) ; le reste "
+                                  "ne change pas.", n=b["nom"]))
+            px = QPixmap(b["image"]) if b["image"] and os.path.isfile(b["image"]) else QPixmap()
+            self.i_base.setVisible(not px.isNull())
+            if not px.isNull():
+                self.i_base.setPixmap(px.scaled(44, 56, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+                avec_image(self.i_base, b["image"])
         self._muet = False
         self._montrer()
 
@@ -320,10 +343,100 @@ class DialogueComposer(_Fenetre):
                 self.reglages[k] = b
                 h.addWidget(b)
             f.addRow(nom, h)
+        # 1.4.232 (Philippe, 30/12 : « une rubrique Accessoires en plus, présentée comme les autres, développable, avec tous ceux que j'ai créés »)
+        self.b_plus_acc = QToolButton()
+        self.b_plus_acc.setToolButtonStyle(Qt.ToolButtonTextOnly)
+        self.b_plus_acc.setCheckable(True)
+        self.b_plus_acc.setChecked(True)
+        self.b_plus_acc.setStyleSheet("font-weight:600;border:none;text-align:left")
+        self.b_plus_acc.toggled.connect(lambda on: (self.w_plus.setVisible(on), self._titre_plus()))
+        f.addRow(self.b_plus_acc)
+        self.w_plus = QWidget()
+        self.v_plus = QVBoxLayout(self.w_plus)
+        self.v_plus.setContentsMargins(0, 0, 0, 0)
+        f.addRow(self.w_plus)
+        self.lignes_plus = []
         zone.setWidget(w)
         zone.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         zone.setMinimumWidth(w.minimumSizeHint().width() + zone.verticalScrollBar().sizeHint().width() + 4)
         return zone
+
+    ACCESSOIRES = ("accessoire", "bijou", "lunettes", "collants")
+
+    def _en_plus(self):
+        """Où sont les pièces en plus : la deuxième bague, le sac après l'écharpe… ; la première de chaque rubrique est dans sa ligne."""
+        vus, out = set(), []
+        for i, p in enumerate(self.compo["pieces"]):
+            k = TC.rang(p)
+            if k in vus or k not in self.rangs:
+                out.append(i)
+            vus.add(k)
+        return out
+
+    def _titre_plus(self):
+        self.b_plus_acc.setText(("▾ " if self.b_plus_acc.isChecked() else "▸ ") + _("Accessoires et pièces en plus ({n})", n=len(self.lignes_plus)))
+
+    def _remplir_plus(self):
+        """Une ligne par pièce en plus : la liste de sa rubrique (les miennes d'abord), « Régler… », « ✕ » ; et la ligne pour en ajouter une."""
+        from .cartes_assistant import vider
+        vider(self.v_plus)
+        self.lignes_plus = []
+        for i in self._en_plus():
+            p = self.compo["pieces"][i]
+            c = QComboBox()
+            c.setAccessibleName(TC.nom_piece(p))
+            c.setIconSize(QSize(26, 26))
+            c.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            c.setMinimumContentsLength(12)
+            choix = self._choix(TC.rang(p))
+            rang = next((n for n, (_x, y) in enumerate(choix) if y == p), None)
+            if rang is None:
+                choix, rang = [(TC.nom_piece(p), p)] + choix, 0
+            for nom, y in choix:
+                c.addItem(QIcon(vignette(y, 30, 30)), nom, y)
+                donnee_image(c, c.count() - 1, photo(y))
+            c.setCurrentIndex(rang)
+            c.activated.connect(lambda n, r=i, cb=c: self._changer_plus(r, cb.itemData(n)))
+            h = QHBoxLayout()
+            h.addWidget(c, 1)
+            b = QToolButton()
+            b.setText(_("Régler…"))
+            b.setToolTip(_("Matière, couleur, coupe, détails de cette pièce"))
+            b.clicked.connect(lambda _c=False, r=i: self.regler_piece(r))
+            h.addWidget(b)
+            b = QToolButton()
+            b.setText("✕")
+            b.setToolTip(_("Retirer"))
+            b.setAccessibleName(_("Retirer"))
+            b.clicked.connect(lambda _c=False, r=i: self.retirer_plus(r))
+            h.addWidget(b)
+            self.v_plus.addLayout(h)
+            self.lignes_plus.append(c)
+        b = QPushButton(_("+ Un accessoire…"))
+        b.setToolTip(_("Bijoux, sac, ceinture, lunettes, gants, collants : les vôtres (★) et les modèles ; autant que vous voulez"))
+        b.clicked.connect(lambda: self.choisir_piece(self.ACCESSOIRES))
+        self.v_plus.addWidget(b)
+        self._titre_plus()
+
+    def _changer_plus(self, i, piece):
+        from PySide6.QtCore import QTimer
+        pieces = list(self.compo["pieces"])
+        pieces[i] = piece
+        self.compo = TC.nettoyer(dict(self.compo, pieces=pieces))
+        QTimer.singleShot(0, lambda: self._change(i))              # la ligne cliquée va être refaite : après son clic
+
+    def regler_piece(self, i):
+        self.liste.setCurrentRow(i)
+        self.onglets.setCurrentIndex(1)
+
+    def retirer_plus(self, i):
+        from PySide6.QtCore import QTimer
+        del self.compo["pieces"][i]
+        QTimer.singleShot(0, lambda: self._change(0))
+
+    def sans_base(self):
+        self.compo = TC.nettoyer({k: v for k, v in self.compo.items() if k not in ("base", "texte", "texte_en")})
+        self._change(0)
 
     def _du_rang(self, k):
         """Où sont les pièces de cette rubrique dans la tenue."""
@@ -517,6 +630,8 @@ class DialogueComposer(_Fenetre):
             it.setText(TC.nom_piece(p))
             it.setIcon(QIcon(vignette(p, 64, 64)))
             self._remplir_rang(TC.rang(p))
+            if self.liste.currentRow() in self._en_plus():
+                self._remplir_plus()
 
     def _change_pour(self):
         if self._muet:
@@ -527,8 +642,8 @@ class DialogueComposer(_Fenetre):
         if len(self.compo["pieces"]) < avant:
             self.etat.setText(_("Les pièces qui n'existent pas dans cette liste ont été retirées."))
 
-    def choisir_piece(self):
-        d = ChoisirPiece(self, self.params, self.compo["pour"], self.ajouter)
+    def choisir_piece(self, familles=None):
+        d = ChoisirPiece(self, self.params, self.compo["pour"], self.ajouter, familles)
         self._test_choisir(d) if hasattr(self, "_test_choisir") else d.exec()
         self._menus = ("",)                                # une pièce à moi a pu être ajoutée
         self._change()
@@ -588,7 +703,7 @@ class DialogueComposer(_Fenetre):
 
     # ---- le dessin
     def dessiner(self):
-        if self.en_calcul() or not self.compo["pieces"]:
+        if self.en_calcul() or TC.vide(self.compo):
             return None
         params, compo = self.params, TC.nettoyer(self.compo)
 
@@ -603,12 +718,12 @@ class DialogueComposer(_Fenetre):
         self._tout(max(0, self.liste.currentRow()))
 
     def _maj(self):
-        libre, a = not self.en_calcul(), bool(self.compo["pieces"])
+        libre, a = not self.en_calcul(), not TC.vide(self.compo)
         image = self.dessins.image()
         a_jour = bool(image) and self.dessins.donnees() == TC.nettoyer(self.compo)
         self.b_phrase.setEnabled(libre and bool(self.phrase.text().strip()))
         self.b_photo.setEnabled(libre)
-        self.b_moins.setEnabled(libre and a)
+        self.b_moins.setEnabled(libre and bool(self.compo["pieces"]))
         self._montrer_texte()
         a_la_main = bool(self.compo.get("texte"))
         self.b_listes.setVisible(a_la_main)

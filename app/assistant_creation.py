@@ -1289,7 +1289,12 @@ def verifier_fiche(params, p):
     "description_corrigee": "..."}."""
     from . import ia
     images = [p["planche"]] + Q.gros_plans(p)[:1]
-    r = ia.demander(params, CONSIGNE_FICHE, "DESCRIPTION : " + p.get("description", ""), images=images, json_attendu=True,
+    # 1.4.232 (Philippe, 30/12) : la tenue choisie remplace les vêtements du texte : ce n'est pas une contradiction
+    tenue = (p.get("tenue") or {}).get("description") or ""
+    dit = "DESCRIPTION : " + p.get("description", "") + (
+        "\nTENUE CHOISIE, elle remplace tous les vêtements, chaussures et bijoux de la description : " + tenue +
+        "\nCompare les vêtements de l'image à cette tenue choisie seulement, jamais à ceux de la description." if tenue else "")
+    r = ia.demander(params, CONSIGNE_FICHE, dit, images=images, json_attendu=True,
                     max_jetons=1200)
     r = r if isinstance(r, dict) else {}
     # 1.4.163 (Philippe, 19/12 : « grand sourire » relevé contre une fiche neutre) : l'expression et les petits bijoux ne

@@ -1374,13 +1374,18 @@ class DialogueBibliothequeCreations(QDialog):
         e, texte = self.courante, self.desc.texte().strip()
         do = e.get("donnees") or {}
         a_elle = bool(do.get("composition")) and texte == (do.get("fr_origine") or "").strip()
-        d = DialogueComposer(self, do["composition"] if a_elle else None, True, texte)
+        # 1.4.232 : une tenue toute faite, rangée ici sans être changée, se complète ; elle n'est pas à refaire
+        prete = not a_elle and bool(do.get("en")) and bool(texte) and bool(self._anglais_pret(e))
+        depart = {"id": "biblio:" + e["id"], "nom": self.nom.text(), "description": texte, "en": do.get("en"),
+                  "image": (e.get("fichiers") or {}).get("image_tenue", "")} if prete else None
+        from . import tenue_composee as TC
+        d = DialogueComposer(self, do["composition"] if a_elle else TC.depuis(depart) if prete else None, True, texte)
         ok = self._test_composer(d) if hasattr(self, "_test_composer") else d.exec() == QDialog.Accepted
         if not ok or not d.resultat:
             return
         r = d.resultat
         fr, neuf = r["description"], {"en": r["en"], "fr_origine": r["description"], "composition": r["composition"], "empreinte": r["empreinte"]}
-        if texte and not a_elle and texte != fr:
+        if texte and not a_elle and texte != fr and not (r["composition"] or {}).get("base"):
             quoi = self._texte_ecrit(texte)
             if quoi == "annuler":
                 return

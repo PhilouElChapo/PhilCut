@@ -14695,5 +14695,11 @@
  "Coché : l'IA vidéo le reçoit avec la fiche. Décoché : il reste ici, rien n'est effacé.": "Marcado: la IA de vídeo lo recibe con la ficha. Sin marcar: se queda aquí, no se borra nada.",
  "✓ Photo gardée ici. Ce personnage reste « Inventé » : elle ne part à aucune IA. Pour qu'elle serve : Création › « Inspiré de photos ».": "✓ Foto guardada aquí. Este personaje sigue «Inventado»: no va a ninguna IA. Para usarla: Creación › «Inspirado en fotos».",
  "Ses gros plans": "Sus primeros planos",
- "La fiche vous plaît ? PhilCut peut en tirer ses trois gros plans pour la vidéo (face, trois quarts, profil), d'après cette fiche seulement : environ {p} $. « Non » : vous les ferez plus tard avec « Harmoniser pour la vidéo… ».": "¿Le gusta la ficha? PhilCut puede sacar de ella sus tres primeros planos para el vídeo (de frente, tres cuartos, perfil), solo según esta ficha: unos {p} $. «No»: los hará más tarde con «Armonizar para el vídeo…»."
+ "La fiche vous plaît ? PhilCut peut en tirer ses trois gros plans pour la vidéo (face, trois quarts, profil), d'après cette fiche seulement : environ {p} $. « Non » : vous les ferez plus tard avec « Harmoniser pour la vidéo… ».": "¿Le gusta la ficha? PhilCut puede sacar de ella sus tres primeros planos para el vídeo (de frente, tres cuartos, perfil), solo según esta ficha: unos {p} $. «No»: los hará más tarde con «Armonizar para el vídeo…».",
+ "Oublie la tenue de départ ; vos pièces restent": "Olvida el conjunto de partida; sus prendas se quedan",
+ "+ Un accessoire…": "+ Un accesorio…",
+ "Bijoux, sac, ceinture, lunettes, gants, collants : les vôtres (★) et les modèles ; autant que vous voulez": "Joyas, bolso, cinturón, gafas, guantes, medias: los suyos (★) y los modelos; tantos como quiera",
+ "Tenue de départ : {n}. Une pièce choisie dessous prend la place de la sienne (chaussures, collier…) ; le reste ne change pas.": "Conjunto de partida: {n}. Una prenda elegida abajo ocupa el lugar de la suya (zapatos, collar…); el resto no cambia.",
+ "Accessoires et pièces en plus ({n})": "Accesorios y prendas de más ({n})",
+ "{t}, avec ces pièces à la place des siennes ou en plus : {p}": "{t}, con estas prendas en lugar de las suyas o además: {p}"
 }

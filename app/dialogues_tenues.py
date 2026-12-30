@@ -120,7 +120,8 @@ class ChoixTenue(QWidget):
         t = T.trouver(self.params, self.currentData())
         self.image.setVisible(t is not None)
         self.dit.setVisible(t is not None)
-        self.b_retoucher.setVisible(bool(t and t.get("composition")))
+        self.b_retoucher.setVisible(t is not None)            # 1.4.232 : une tenue toute faite se complète aussi (bracelet, bottes…)
+        self.b_retoucher.setText(_("Retoucher…") if t and t.get("composition") else _("Composer…"))
         if t:
             self.image.setPixmap(etiquette(t, 84, 105))
             self.image.setToolTip(_("Clic : voir toutes les tenues"))
@@ -147,7 +148,8 @@ class ChoixTenue(QWidget):
         """1.4.227 (Philippe, 28/12 : « on a un personnage et on compose son aspect », « temporaire ») : une tenue composée, changée pour cette fois."""
         from .dialogues_tenue_composee import DialogueComposer
         t = T.trouver(self.params, self.currentData()) or {}
-        d = DialogueComposer(self, t.get("composition"), True)
+        from . import tenue_composee as TC
+        d = DialogueComposer(self, TC.depuis(t), True)
         ok = self._test_composer(d) if hasattr(self, "_test_composer") else d.exec() == QDialog.Accepted
         if ok and d.resultat:
             r = d.resultat

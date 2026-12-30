@@ -24,9 +24,11 @@ def en_images(liste, cote=96, largeur=122, hauteur=140):
 class ChoisirPiece(QDialog):
     """Une famille à gauche, ses pièces en images à droite : les miennes d'abord, puis celles à régler, puis les modèles."""
 
-    def __init__(self, parent, params, pour, ajouter):
+    def __init__(self, parent, params, pour, ajouter, familles=None):
+        """`familles` : seulement ces rubriques (les accessoires)."""
         super().__init__(parent)
         self.params, self.pour, self._ajouter = params, pour, ajouter
+        self.les_familles = [f for f in TC.FAMILLES if not familles or f[0] in familles]
         self.setWindowTitle(_("Ajouter une pièce"))
         self.resize(860, 600)
         v = QVBoxLayout(self)
@@ -40,7 +42,7 @@ class ChoisirPiece(QDialog):
         self.familles = QListWidget()
         self.familles.setAccessibleName(_("Rubriques"))
         self.familles.setFixedWidth(190)
-        for k, lib in sorted(TC.FAMILLES, key=lambda x: _alpha(x[1])):
+        for k, lib in sorted(self.les_familles, key=lambda x: _alpha(x[1])):
             it = QListWidgetItem(lib)
             it.setData(Qt.UserRole, k)
             self.familles.addItem(it)
@@ -87,7 +89,7 @@ class ChoisirPiece(QDialog):
         """Une recherche regarde dans toutes les rubriques."""
         mots = _alpha(self.cherche.text())
         self.liste.clear()
-        for fam in [k for k, _n in TC.FAMILLES] if mots else [self.famille()]:
+        for fam in [k for k, _n in self.les_familles] if mots else [self.famille()]:
             try:
                 siennes = PM.toutes(self.params, fam)
             except OSError:

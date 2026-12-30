@@ -14695,5 +14695,11 @@
  "Coché : l'IA vidéo le reçoit avec la fiche. Décoché : il reste ici, rien n'est effacé.": "Spuntato: l'IA video lo riceve con la scheda. Non spuntato: resta qui, niente è cancellato.",
  "✓ Photo gardée ici. Ce personnage reste « Inventé » : elle ne part à aucune IA. Pour qu'elle serve : Création › « Inspiré de photos ».": "✓ Foto tenuta qui. Questo personaggio resta «Inventato»: non va a nessuna IA. Per usarla: Creazione › «Ispirato a foto».",
  "Ses gros plans": "I suoi primi piani",
- "La fiche vous plaît ? PhilCut peut en tirer ses trois gros plans pour la vidéo (face, trois quarts, profil), d'après cette fiche seulement : environ {p} $. « Non » : vous les ferez plus tard avec « Harmoniser pour la vidéo… ».": "La scheda vi piace? PhilCut può trarne i suoi tre primi piani per il video (di fronte, tre quarti, profilo), solo da questa scheda: circa {p} $. «No»: li farete più tardi con «Armonizzare per il video…»."
+ "La fiche vous plaît ? PhilCut peut en tirer ses trois gros plans pour la vidéo (face, trois quarts, profil), d'après cette fiche seulement : environ {p} $. « Non » : vous les ferez plus tard avec « Harmoniser pour la vidéo… ».": "La scheda vi piace? PhilCut può trarne i suoi tre primi piani per il video (di fronte, tre quarti, profilo), solo da questa scheda: circa {p} $. «No»: li farete più tardi con «Armonizzare per il video…».",
+ "Oublie la tenue de départ ; vos pièces restent": "Dimentica il completo di partenza; i vostri capi restano",
+ "+ Un accessoire…": "+ Un accessorio…",
+ "Bijoux, sac, ceinture, lunettes, gants, collants : les vôtres (★) et les modèles ; autant que vous voulez": "Gioielli, borsa, cintura, occhiali, guanti, collant: i vostri (★) e i modelli; quanti ne volete",
+ "Tenue de départ : {n}. Une pièce choisie dessous prend la place de la sienne (chaussures, collier…) ; le reste ne change pas.": "Completo di partenza: {n}. Un capo scelto sotto prende il posto del suo (scarpe, collana…); il resto non cambia.",
+ "Accessoires et pièces en plus ({n})": "Accessori e capi in più ({n})",
+ "{t}, avec ces pièces à la place des siennes ou en plus : {p}": "{t}, con questi capi al posto dei suoi o in più: {p}"
 }

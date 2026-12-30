@@ -196,6 +196,10 @@ def nettoyer(compo):
         q["details"] = [k for k in ok if k in voulus][:MAX_DETAILS]
         out.append(q)
     r = {"pour": pour, "pieces": out[:MAX_PIECES]}
+    b = compo.get("base") if isinstance(compo.get("base"), dict) else {}
+    if b.get("nom") and (b.get("fr") or b.get("en")):      # 1.4.232 : une tenue toute faite, complétée
+        r["base"] = {"id": str(b.get("id") or "")[:80], "nom": " ".join(str(b["nom"]).split())[:60], "image": str(b.get("image") or ""),
+                     **{k: " ".join(str(b.get(k) or "").split())[:1500] for k in ("fr", "en")}}
     if compo.get("finition") and finition(compo["finition"]):      # « à paillettes » : pour toute la tenue
         r["finition"] = compo["finition"]
     for k in ("texte", "texte_en"):                       # la description corrigée à la main ou améliorée par l'IA : elle part à la place des listes
@@ -226,6 +230,38 @@ def rang(p):
     return _RANGS.get(p["piece"]) or _RANGS.get(PIECES[p["piece"]][2], PIECES[p["piece"]][2])
 
 
+# 1.4.232 (Philippe, 30/12 : « pour les tenues toutes faites, je ne peux pas ajouter un bracelet ou des bottes sans la refaire ; ceux que je
+# compose passent avant ceux de la tenue ») : ce que chaque rubrique remplace dans la tenue de départ
+REMPLACE = {"haut": "top", "bas": "trousers or skirt", "robe": "dress", "veste": "jacket or coat", "chaussures": "shoes", "collants": "legwear",
+            "chapeau": "headwear", "collier": "necklace", "pendentif": "necklace", "boucles": "earrings", "bracelet": "bracelet", "bague": "ring",
+            "gants": "gloves", "lunettes": "glasses"}
+
+
+def depuis(t):
+    """Une tenue toute faite, ou écrite, comme point de départ d'une composition."""
+    t = t or {}
+    if t.get("composition"):
+        return t["composition"]
+    en = t.get("en") or ""
+    return nettoyer({"pour": "h" if " men's" in " " + en and "women's" not in en else "f", "pieces": [],
+                     "base": {"id": t.get("id"), "nom": t.get("nom"), "fr": t.get("description"), "en": en, "image": t.get("image")}})
+
+
+def vide(compo):
+    return not (compo.get("pieces") or compo.get("base"))
+
+
+def _base_en(c):
+    """« The complete outfit "…", with these items in place of its own … » : tout est dit par l'affirmative."""
+    b = c["base"]
+    t = "The complete base outfit: " + (b["en"] or b["fr"]).rstrip(". ")
+    if not c["pieces"]:
+        return t
+    noms = list(dict.fromkeys(REMPLACE[rang(p)] for p in c["pieces"] if rang(p) in REMPLACE))
+    return (t + ". On this outfit, the following items are worn" + (f"; they take the place of its own {', '.join(noms)}" if noms else "") + ": "
+            + "; ".join(_phrase_en(p, c["pour"]) for p in c["pieces"]))
+
+
 def _phrase_en(p, pour):
     piece = (p["en"] or p["fr"] or p["nom"]) if p["piece"] == PERSO else PIECES[p["piece"]][1]
     avant = [COUPES[p["coupe"]][1] if p["coupe"] else "", COULEURS[p["couleur"]][1] if p["couleur"] else "",
@@ -248,6 +284,8 @@ def anglais(compo):
     if c.get("texte"):
         return c.get("texte_en") or c["texte"]
     f = finition(c.get("finition"))
+    if c.get("base"):
+        return _base_en(c) + (f"; {f['en']}" if f else "")
     return "; ".join([_phrase_en(p, c["pour"]) for p in c["pieces"]] + ([f["en"]] if f else []))
 
 
@@ -256,7 +294,8 @@ def nom_piece(p):
 
 
 def nom(compo):
-    return ", ".join(nom_piece(p) for p in nettoyer(compo)["pieces"])
+    c = nettoyer(compo)
+    return ", ".join(([c["base"]["nom"]] if c.get("base") else []) + [nom_piece(p) for p in c["pieces"]])
 
 
 def description(compo, listes=False):
@@ -270,6 +309,9 @@ def description(compo, listes=False):
             t.append(MOTIFS[p["motif"]][0].lower() + (" " + COULEURS[p["couleur2"]][0].lower() if p["couleur2"] else ""))
         out.append(", ".join(t + [DETAILS[k][0].lower() for k in p["details"]]))
     f = finition(c.get("finition"))
+    if c.get("base"):
+        b = c["base"]["fr"] or c["base"]["nom"]
+        out = [_("{t}, avec ces pièces à la place des siennes ou en plus : {p}", t=b.rstrip(". "), p=" ; ".join(out))] if out else [b]
     return " ; ".join(out + ([f["description_affichee"]] if f else []))
 
 
@@ -296,11 +338,16 @@ def lire(params, texte="", image="", actuelle=None):
     import json
     from . import ia
     t = []
+    if actuelle and nettoyer(actuelle).get("base"):
+        t.append("Tenue de départ, gardée telle quelle (ne la remets pas dans les pièces) : " + nettoyer(actuelle)["base"]["fr"])
     if actuelle and actuelle.get("pieces"):
         t.append("Composition actuelle : " + json.dumps(nettoyer(actuelle), ensure_ascii=False))
     t.append("Phrase : " + (" ".join((texte or "").split())[:600] or "(aucune : décris les vêtements de la photo)"))
     r = ia.demander(params, CONSIGNE_LIRE + _listes(), "\n".join(t), [image] if image else None, json_attendu=True, max_jetons=2500)
     r = r if isinstance(r, dict) else {}
+    r.pop("base", None)
+    if actuelle and nettoyer(actuelle).get("base"):
+        r["base"] = nettoyer(actuelle)["base"]
     hors = r.get("hors_listes") if isinstance(r.get("hors_listes"), list) else []
     if actuelle:                                           # l'IA répond par les listes : mes pièces à moi restent
         r["pieces"] = (r["pieces"] if isinstance(r.get("pieces"), list) else []) + [p for p in nettoyer(actuelle)["pieces"] if p["piece"] == PERSO]
@@ -327,13 +374,16 @@ def traduire(compo):
     for p in c["pieces"]:
         if p["piece"] == PERSO and not p["en"]:
             p["en"] = " ".join((Q._anglais(p["fr"] or p["nom"], True) or "").split())[:300]
+    if c.get("base") and not c["base"]["en"]:
+        c["base"]["en"] = " ".join((Q._anglais(c["base"]["fr"], True) or "").split())[:1500]
     if c.get("texte") and not c.get("texte_en"):
         c["texte_en"] = " ".join((Q._anglais(c["texte"], True) or "").split())[:2500]
     return c
 
 
 def a_traduire(c):
-    return not c.get("texte_en") if c.get("texte") else any(p["piece"] == PERSO and not p["en"] for p in c["pieces"])
+    return not c.get("texte_en") if c.get("texte") else any(p["piece"] == PERSO and not p["en"] for p in c["pieces"]) or \
+        bool(c.get("base") and not c["base"]["en"])
 
 
 def dessiner(params, compo):
@@ -345,9 +395,13 @@ def dessiner(params, compo):
     bijoux = any(famille(p) in SANS_MOTIF or p["piece"] == "gants" for p in nettoyer(compo)["pieces"])
     texte = CONSIGNE_DESSIN + en + (SI_BIJOUX if nettoyer(compo).get("texte") else BIJOUX_VISIBLES if bijoux else "")
     photos = [p for p in nettoyer(compo)["pieces"] if p.get("image") and os.path.isfile(p["image"])][:7]
-    if photos:
+    base = nettoyer(compo).get("base") or {}
+    base = base.get("image") if base.get("image") and os.path.isfile(base["image"]) else ""
+    if photos or base:
         octets = ia.generer_image_refs(params, texte + ". The reference images show the exact items to use: only the item itself, same shape, materials "
-                                       "and colours.", [p["image"] for p in photos], format_="1:1", legendes=["the exact " + (p["en"] or p["nom"])[:120] for p in photos])
+                                       "and colours.", ([base] if base else []) + [p["image"] for p in photos], format_="1:1",
+                                       legendes=(["THE BASE OUTFIT: its garments stay the same, apart from the items named as taking the place of its own"] if base else []) +
+                                       ["the exact " + (p["en"] or p["nom"])[:120] for p in photos])
     else:
         octets = ia.generer_image(params, texte)
     f = os.path.join(tempfile.mkdtemp(prefix="philcut-tenue-"), "tenue.png")
@@ -385,7 +439,7 @@ def _des_listes(p):
 def valide(t):
     """Vrai si cette tenue vient bien des listes : composition entièrement connue, et le dessin fait pour elle."""
     c = t.get("composition")
-    if not c or not t.get("image") or c.get("texte") or not all(_des_listes(p) for p in nettoyer(c)["pieces"]):
+    if not c or not t.get("image") or c.get("texte") or c.get("base") or not all(_des_listes(p) for p in nettoyer(c)["pieces"]):
         return False
     return nettoyer(c) == c and bool(c["pieces"]) and bool(t.get("empreinte")) and empreinte(t["image"]) == t["empreinte"]
 
@@ -393,7 +447,7 @@ def valide(t):
 def complete(compo):
     """Une tenue entière : une robe, ou un haut et un bas. Sinon, seules ces pièces changent : personne ne se retrouve à moitié habillé."""
     f = {famille(p) for p in nettoyer(compo)["pieces"]}
-    return "robe" in f or ("haut" in f and bool(f & {"bas", "jupe"}))
+    return bool(nettoyer(compo).get("base")) or "robe" in f or ("haut" in f and bool(f & {"bas", "jupe"}))
 
 
 def consigne_wearact(t):
