@@ -155,11 +155,6 @@ MODELES = [
 ]
 
 
-NIVEAUX = {"complexe": _("Scène complexe (plusieurs personnes, lieu, objets, longue) : Muse Video 2"),
-           "simple": _("Scène simple ou moyenne : Grok"),
-           "autre": _("Autres moteurs")}
-
-
 def niveau(m):
     """1.4.157 (Philippe, 19/12 : « vidéo complexe comme le tarmac : Muse Video ; moyenne, simple : Grok ; autres types : les
     autres ») : la famille d'un moteur dans les listes."""

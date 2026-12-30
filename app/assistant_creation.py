@@ -915,6 +915,13 @@ def complexite(seq):
     return "simple", _("peu de personnes, plans courts")
 
 
+def conseil_moteur(idents, seq):
+    """1.4.236 (Philippe, 30/12 : « une seule règle partout, celle de nos notes ») : (identifiant, raison), comme dans le semi pro."""
+    from . import choix_moteur as CM
+    beaucoup = len([p for p in (seq or {}).get("personnages") or [] if p.get("nom")]) >= 3
+    return CM.conseil(idents, [CM.intention(pl) for pl in (seq or {}).get("plans") or []] + (["placement"] if beaucoup else []))
+
+
 def moteur_conseille(params, seq=None):
     """Le moteur qui garde le mieux les personnages parmi ceux dont la clef est là ; sinon l'IA de ce poste.
     1.4.157 : scène complexe : Muse Video 2 d'abord ; scène simple ou moyenne : Grok d'abord."""
@@ -925,10 +932,11 @@ def moteur_conseille(params, seq=None):
     from . import registre_ia as REG
     muse, grok, kling = (REG.modele("video_reference_muse", params), REG.modele("video_reference_grok", params),
                          REG.modele("video_reference", params))
-    ordre = (muse, grok, kling) if complexite(seq)[0] == "complexe" else (grok, muse, kling)
-    for voulu in ordre:
-        if voulu in dispo:
-            return voulu
+    ordre = [m for m in (muse, grok, kling, REG.modele("video_reference_seedance", params)) if m in dispo]
+    if ordre and not (seq or {}).get("plans"):
+        return next((m for m in (grok, muse, kling) if m in ordre), ordre[0])          # rien d'écrit encore : comme avant
+    if ordre:
+        return conseil_moteur(ordre, seq)[0]
     return dispo[0] if dispo else "locale"
 
 
@@ -1327,6 +1335,37 @@ def entree_biblio(params, p):
             if x:
                 return x
     return None
+
+
+def homonyme(params, p, genres=("personnage", "musicien")):
+    """1.4.236 (Philippe, 30/12 : « elle n'a pas repris ma vraie fiche Manager ») : la fiche de la bibliothèque qui porte ce nom, avec une image,
+    quand la carte n'y est pas reliée ; None sinon, ou s'il y en a plusieurs."""
+    if p.get("biblio"):
+        return None
+    from . import bibliotheque_creations as B
+    from .surbrillance import plat
+    try:
+        memes = [x for x in B.lister(params, genres) if plat(x["nom"]) == plat(p.get("nom") or "") and any(
+            os.path.exists(f) for r, f in (x.get("fichiers") or {}).items() if f.lower().endswith((".png", ".jpg", ".jpeg", ".webp")))]
+    except OSError:
+        return None
+    return memes[0] if len(memes) == 1 else None
+
+
+def relier_lieu(params, li):
+    """Un lieu sans image reprend celles du lieu de même nom (ou relié) dans la bibliothèque. True si c'est fait."""
+    from . import bibliotheque_creations as B
+    if any(x and os.path.exists(x) for x in [li.get("planche")] + list(li.get("images") or [])):
+        return False
+    x = entree_biblio(params, li) or homonyme(params, li, ("lieu",))
+    if not x or x.get("genre") != "lieu":
+        return False
+    e = {"type": "lieu"}
+    B.vers_carte(x, e)
+    if not e.get("planche") and not e.get("images"):
+        return False
+    li.update(biblio=x["id"], source="bibliotheque", planche=e.get("planche") or "", images=e.get("images") or [])
+    return True
 
 
 def change_dans_bibliotheque(params, p):

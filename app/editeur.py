@@ -1905,6 +1905,9 @@ class Editeur(QWidget):
                     self.rafraichir()
                     if couper:
                         self.couper_son_fin(c["id"])
+                apres, self._apres_depot = getattr(self, "_apres_depot", None), None
+                if c and apres:                                # 1.4.236 : « Partir d'une image » continue ici
+                    apres(c)
             elif not self.projet.clips and m["genre"] in ("video", "image") and self.params.get("ajout_auto", True):
                 self.ajouter_a_la_timeline(m["id"])
             self._modifie()
@@ -3598,6 +3601,47 @@ class Editeur(QWidget):
             return None
         from .widgets import non_bloquante
         return non_bloquante(self, ("magnifier", cid), lambda: DialogueMagnifier(self, c, m))
+
+    def partir_d_une_image(self, chemin="", quoi=""):
+        """1.4.236 : une image → mise en scène, mini vidéo ou transition ; l'image choisie dans la timeline est proposée d'office."""
+        from .dialogues_image_depart import DialogueImageDepart
+        c = self._clip_selectionne() if self.timeline.selection() else None
+        m = (self.projet.media(c["media"]) or {}) if c else {}
+        deja = c if m.get("genre") == "image" and (not chemin or chemin == m.get("chemin")) else None
+        if not quoi:
+            d = DialogueImageDepart(self, chemin or (m.get("chemin") or "" if deja else ""))
+            if d.exec() != QDialog.Accepted:
+                return None
+            quoi, chemin = d.quoi, d.chemin
+        chemin = chemin or m.get("chemin") or ""
+        if deja and chemin != m.get("chemin"):
+            deja = None
+        if quoi == "video":
+            d = self.video_libre()
+            if d is not None:
+                d.poser_image(chemin)
+            return d
+        avant = None if deja else self.projet.clip_a(self.timeline.position, "video")
+        if quoi == "transition":
+            if deja:                                            # l'image est déjà là : du plan d'avant vers elle
+                avant = next((x for x in sorted(self.projet.clips_piste(deja["piste"]), key=lambda x: -x["debut"])
+                              if fin_clip(x) <= deja["debut"] + 0.05), None)
+            if avant is None:
+                self.encart.message(_("Placez la ligne rouge sur le plan qui précède, puis recommencez : la transition va de ce plan à votre image."))
+                return None
+
+        def suite(c):
+            self.timeline.selectionner(c["id"])
+            if quoi == "transition":
+                return self.plan_liaison(self.projet.clip(avant["id"]))
+            self.timeline.aller_a(c["debut"] + 0.05)
+            return self.atelier_ia("video")
+        if deja:
+            return suite(deja)
+        self._apres_depot = suite
+        self._piste_depot = ("video", fin_clip(avant) if avant else float(self.timeline.position))
+        self.importer([chemin])
+        return None
 
     def plan_liaison(self, clip=None):
         """Plan de liaison (0.9.56) entre un plan et le suivant ; sans plan donné : le plan sous la tête de lecture, ou le

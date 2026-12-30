@@ -442,12 +442,16 @@ class DialogueNouvelleTenue(QDialog):
     def composer(self):
         from .dialogues_tenue_composee import DialogueComposer
         texte = self.desc.toPlainText().strip()
-        d = DialogueComposer(self, self._compo if texte == self._fr else None, True, texte)
+        # 1.4.236 (Philippe, 30/12 : « seuls les accessoires sont pris, le descriptif de la tenue a sauté ») : ce qui est déjà écrit est la base
+        from . import tenue_composee as TC
+        base = self._compo if self._compo and texte == self._fr else TC.depuis(
+            {"nom": self.nom.text().strip() or texte.split(",")[0][:40], "description": texte, "en": self._anglais(), "image": self._image}) if texte else None
+        d = DialogueComposer(self, base, True, "" if base else texte)
         ok = self._test_composer(d) if hasattr(self, "_test_composer") else d.exec() == QDialog.Accepted
         if ok and d.resultat:
             r = d.resultat
             self._fr, self._en, self._compo = r["description"], r["en"], r["composition"]
-            self._image = r["image"]
+            self._image = r["image"] or (self._image if (r["composition"] or {}).get("base") and not (r["composition"] or {}).get("pieces") else "")
             self.desc.setPlainText(self._fr)
 
     def _composition(self):

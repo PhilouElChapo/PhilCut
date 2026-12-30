@@ -1163,6 +1163,10 @@ class Fenetre(QMainWindow):
                 ent(icone("ia"), _("Laisser faire l'IA : une vidéo en une fois…"),
                     _("Une phrase, un personnage de votre bibliothèque si vous voulez, et l'IA fait le reste au hasard : ultra rapide, prix annoncé."),
                     quand(lambda e: e.video_libre())),
+                ent(icone("ia"), _("Partir d'une image : mise en scène, mini vidéo ou transition…"),
+                    _("Une image, trois choix : la mettre en mouvement avec un effet, en faire une mini vidéo par l'IA, ou créer un passage entre "
+                      "votre plan et elle."),
+                    quand(lambda e: e.partir_d_une_image())),
                 ent(icone("ia"), _("Labo Grok : essayer une vidéo à la main…"),
                     _("Image de départ, instants clés, références nommées, consigne courte : vous voyez exactement ce qui part "
                       "chez Grok (votre clef xAI, prix annoncé). Pour essayer une idée et comparer les essais."),

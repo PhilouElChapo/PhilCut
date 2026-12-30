@@ -4,7 +4,18 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.235 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.236 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.236 (semi pro : la scene part de l'image)
+- La personne est placee a sa vraie place sur l'image, gratuitement et sans IA en ligne. Si la phrase dit « assise... se leve », elle part assise, puis se leve avant de marcher.
+- Semi pro, « Lire l'image » (environ 0,01 $) : les meubles en gris, le mur du fond, et un trajet qui contourne les meubles.
+- Camera « Garder tout le monde dans le cadre » : elle recule, puis tourne s'il le faut. La camera d'arrivee peut reculer jusqu'a 8 m.
+- « Tourne » a chaque point du trajet, avec le trois quarts. Alertes : trop loin pour une piece, traverse un meuble, sort du cadre.
+- « Semi pro » et « Regler les deplacements » proposent la fiche a jour de votre bibliotheque, aussi quand la carte n'y etait pas reliee.
+- Moteur conseille : une seule regle partout, celle de nos essais (visage, trajet, objets, mouvement simple).
+- Nouvelle tenue : « Composer… » garde ce qui est deja ecrit. « Sa vraie image » dessine une piece seule et la garde.
+- Fabrique IA, Video : « Partir d'une image » : mise en scene, mini video ou transition.
+- Corrige : le mot « bureau » n'est plus pris pour le lieu « Bureau Phimax » ; l'alerte dit quels plans sont concernes.
 
 ### 1.4.235 (regards, camera d'arrivee, oeuf ou pantin)
 - « Regler les deplacements » : « Regarde » a chaque point du trajet : la camera, une personne, un objet, en haut, en bas, droit devant. Sans choix, rien ne change.

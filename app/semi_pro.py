@@ -7,6 +7,7 @@ Rien n'est refait ici : le tracé et les images viennent de trace_plan, le plan 
 import copy
 import hashlib
 import json
+import math
 import os
 import re
 import time
@@ -41,8 +42,9 @@ def trace_de_base(seq, i, depart, taille, image_cartes=""):
     qui = next((s for s in t["sujets"] if s["genre"] != "objet"), None)
     if qui is None:
         return t, False
-    p, texte = qui["points"][0], phrase(pl)
-    bouge, assis = TP.complexe(texte, ["a", "b"]), TP.sassoit(texte)
+    texte = phrase(pl)
+    TP.partir_de_l_image(t, texte)
+    p, bouge, assis = qui["points"][0], TP.complexe(texte, ["a", "b"]), TP.sassoit(texte)
     if bouge or assis:
         obj = next((s["points"][0] for s in t["sujets"] if s["genre"] == "objet"), None)
         x, y = (obj["x"] - 0.7, obj["y"]) if obj else (-0.6 * p["x"] if abs(p["x"]) > 0.4 else 0.9, max(2.6, p["y"] * 0.8))
@@ -50,47 +52,165 @@ def trace_de_base(seq, i, depart, taille, image_cartes=""):
     return t, True
 
 
-CONSIGNE_PLACER = """Tu places un déplacement sur l'image de départ d'un plan de film. Tu reçois l'image, l'action et les personnes.
-Pour chaque personne qui se déplace, donne au plus 4 points de son trajet : u, v = le point du SOL sous ses pieds, en fractions de l'image
-(0,0 en haut à gauche ; 1,1 en bas à droite), en contournant les meubles visibles. Le premier point est sa place actuelle sur l'image.
-geste, au dernier point, parmi : "", "assis", "prend", "salut", "parle", "telephone", "regarde_gauche", "regarde_droite".
-Réponds en JSON : {"sujets": [{"nom": "...", "points": [{"u": 0.2, "v": 0.8, "geste": ""}]}]}"""
+CONSIGNE_LIRE = """Tu prépares la mise en scène d'un plan de film d'après son image de départ. Tu reçois l'image, l'action et les personnes.
+Les positions sur l'image sont en fractions : 0,0 en haut à gauche ; 1,1 en bas à droite. Les distances et les tailles sont en mètres réels.
+horizon : la hauteur (v) de la ligne d'horizon, là où se rejoignent les lignes du sol.
+fond : la distance entre la caméra et le mur du fond de la pièce ; 0 en extérieur.
+meubles : au plus 8, ceux qui gênent le passage ou qui servent à l'action (bureau, fauteuil, meuble bas, table, voiture...). nom en français ; en : le
+nom en anglais ; derriere : le nom du meuble de ta liste derrière lequel il se trouve, vu de la caméra, ou "" ; boite [u0, v0, u1, v1] : ses bords visibles ; l, p, h : largeur vue de la caméra, profondeur, hauteur réelles ; au_sol : true si l'on
+voit son pied avant toucher le sol.
+sujets : pour chaque personne, boite [u0, v0, u1, v1] de la tête aux pieds, assise : true si elle est assise ou appuyée sur un meuble au départ, puis
+trajet : ses étapes APRES le départ (au plus 6, vide si elle reste sur place), chacune dite par rapport aux meubles : meuble : le nom exact d'un meuble
+de ta liste ; cote : "devant" (entre la caméra et lui), "derriere", "gauche", "droite" (vus de la caméra), "dessus" (elle s'y assoit). Pour contourner un
+meuble, donne chaque côté par lequel elle passe. geste, à la dernière étape : "", "assis", "prend", "salut", "parle", "telephone".
+Réponds en JSON : {"horizon": 0.45, "fond": 6.5, "meubles": [{"nom": "bureau", "en": "wooden desk", "derriere": "", "boite": [0.3, 0.6, 0.9, 1.0], "l": 2.2, "p": 1.0,
+"h": 0.75, "au_sol": true}], "sujets": [{"nom": "...", "boite": [0.1, 0.2, 0.3, 0.95], "assise": false, "trajet": [{"meuble": "bureau", "cote": "devant"}],
+"geste": ""}]}"""
 
 
-def placer_par_ia(params, trace, taille, depart, texte):
-    """Une lecture de l'image (environ 0,01 $) : où passer, où s'arrêter. Les points sortent du sol réel de l'image."""
+def _nombres(v, n, mini=0.0, maxi=1.0):
+    try:
+        out = [min(maxi, max(mini, float(x))) for x in v]
+    except (TypeError, ValueError):
+        return None
+    return out if len(out) == n else None
+
+
+def _meubles(lus, cam, fond):
+    """Les meubles en gris : la distance vient du pied avant s'il est visible, sinon de la largeur réelle."""
+    out = []
+    for m in (lus if isinstance(lus, list) else [])[:8]:
+        b, dims = _nombres(m.get("boite") or [], 4) if isinstance(m, dict) else None, None
+        if b:
+            dims = _nombres([m.get("l"), m.get("p"), m.get("h")], 3, 0.2, 12.0)
+        if not b or not dims or b[2] - b[0] < 0.02:
+            continue
+        u = (b[0] + b[2]) / 2
+        avant = dims[0] * cam.f / ((b[2] - b[0]) * cam.L)
+        if m.get("au_sol") and 0.98 > b[3] > cam.horizon + 0.05:
+            avant = cam.sol(u, b[3])[1]
+        avant = max(0.6, min(avant, (fond or 30.0) - 0.2))
+        x = (u - 0.5) * cam.L / cam.f * avant
+        out.append({"nom": str(m.get("nom") or _("meuble"))[:30], "en": str(m.get("en") or "")[:60], "x": round(x, 2), "y": round(avant + dims[1] / 2, 2),
+                    "dims": [round(d, 2) for d in dims], "_u": (u - 0.5) * cam.L / cam.f, "_apres": str(m.get("derriere") or "").lower()})
+    for _tour in range(3):                                  # le fauteuil derrière le bureau reste derrière, quelle que soit l'estimation
+        for m in out:
+            o = next((x for x in out if x is not m and x["nom"].lower() == m["_apres"]), None)
+            mini = o["y"] + o["dims"][1] / 2 - 0.1 + m["dims"][1] / 2 if o else 0
+            if m["y"] < mini:
+                m["y"] = round(mini, 2)
+                m["x"] = round(m["_u"] * (m["y"] - m["dims"][1] / 2), 2)
+    return [{k: v for k, v in m.items() if k[0] != "_"} for m in out]
+
+
+def _a_cote(m, cote, depuis):
+    """La place d'une personne contre un meuble, avec le passage."""
+    l, p, _h = m["dims"]
+    libre = 0.55
+    return {"devant": (m["x"], m["y"] - p / 2 - libre), "derriere": (m["x"], m["y"] + p / 2 + libre), "gauche": (m["x"] - l / 2 - libre, m["y"]),
+            "droite": (m["x"] + l / 2 + libre, m["y"]), "dessus": (m["x"], m["y"])}.get(cote, depuis)
+
+
+def contourner(depart, etapes, decor):
+    """Les points d'un trajet qui ne traverse aucun meuble : un coin de plus quand la ligne droite passe à travers."""
+    from . import trace_plan as TP
+    out, ici = [], depart
+
+    def bloque(a, b):
+        for m in decor:
+            if TP._dans(m, {"x": a[0], "y": a[1]}, 0.05) or TP._dans(m, {"x": b[0], "y": b[1]}, 0.05):
+                continue
+            if any(TP._dans(m, {"x": a[0] + (b[0] - a[0]) * k / 20, "y": a[1] + (b[1] - a[1]) * k / 20}, 0.15) for k in range(1, 20)):
+                return m
+        return None
+    for but in etapes:
+        for _tour in range(3):
+            m = bloque(ici, but)
+            if not m:
+                break
+            l, p = m["dims"][0] / 2 + 0.5, m["dims"][1] / 2 + 0.5
+            coins = [(m["x"] + a * l, max(0.6, m["y"] + b * p)) for a in (-1, 1) for b in (-1, 1)]
+            coins = [c for c in coins if bloque(ici, c) is not m and c != ici] or coins
+            ici = min(coins, key=lambda c: (bloque(c, but) is m) * 100 + abs(c[0] - ici[0]) + abs(c[1] - ici[1]) + abs(c[0] - but[0]) + abs(c[1] - but[1]))
+            out.append(ici)
+        out.append(but)
+        ici = but
+    return out
+
+
+def lire_image(params, trace, taille, depart, texte):
+    """1.4.236 (Philippe, 30/12 : « on voit le personnage mais pas les objets ») : une lecture de l'image (environ 0,01 $) : l'horizon, les meubles en
+    gris, le mur du fond, la vraie place de chacun, et un trajet qui contourne les meubles."""
     from . import ia, trace_plan as TP
     noms = [s["nom"] for s in trace["sujets"] if s["genre"] != "objet"]
-    r = ia.demander(params, CONSIGNE_PLACER, f"ACTION : {texte}\nPERSONNES : {', '.join(noms)}", images=[depart], json_attendu=True, max_jetons=900)
-    t, cam, permis, poses = copy.deepcopy(trace), TP.camera(trace, taille), {g for g, _n in TP.GESTES}, 0
+    r = ia.demander(params, CONSIGNE_LIRE, f"ACTION : {texte}\nPERSONNES : {', '.join(noms)}", images=[depart], json_attendu=True, max_jetons=2500)
+    if not isinstance(r, dict):
+        raise ValueError(_("L'IA n'a pas su lire cette image : placez et tracez vous-même, c'est gratuit."))
+    t = copy.deepcopy(trace)
+    lus = {str(x.get("nom", "")).lower(): x for x in r.get("sujets") or [] if isinstance(x, dict)}
+    boites = {n: _nombres(x.get("boite") or [], 4) for n, x in lus.items()}
+    h = _nombres([r.get("horizon")], 1, 0.05, 0.7)
+    if h:
+        t["horizon"] = round(h[0], 3)
+        # la caméra est à la hauteur où l'horizon coupe une personne debout
+        for n, b in boites.items():
+            if b and not lus[n].get("assise") and b[3] < 0.97 and b[3] - b[1] > 0.15 and b[3] > h[0] + 0.05:
+                t["hauteur"] = round(min(4.0, max(0.7, 1.72 * (b[3] - h[0]) / (b[3] - b[1]))), 2)
+                break
+        else:
+            t["hauteur"] = 1.5
+    cam = TP.camera(t, taille)
+    fond = (_nombres([r.get("fond")], 1, 0.0, 40.0) or [0.0])[0]
+    t["decor"] = _meubles(r.get("meubles"), cam, fond)
+    t["fond"] = round(max([fond] + [m["y"] + m["dims"][1] / 2 for m in t["decor"]]), 2) if fond else 0
+    par_nom, poses = {m["nom"].lower(): m for m in t["decor"]}, 0
+    permis = {g for g, _n in TP.GESTES}
     for s in t["sujets"]:
-        lu = next((x for x in (r or {}).get("sujets") or [] if isinstance(x, dict) and str(x.get("nom", "")).lower() == s["nom"].lower()), None) \
-            if isinstance(r, dict) else None
-        pts = []
-        for p in (lu or {}).get("points") or []:
-            try:
-                u, v = min(1.0, max(0.0, float(p["u"]))), min(1.0, max(cam.horizon + 0.03, float(p["v"])))
-            except (KeyError, TypeError, ValueError):
-                continue
-            x, y = cam.sol(u, v)
-            pts.append(TP.point(x, y, geste=p.get("geste") if p.get("geste") in permis else ""))
-        if pts and s["genre"] != "objet":
-            s["points"], poses = pts[:4], poses + 1
-    if not poses:
-        raise ValueError(_("L'IA n'a pas su placer le trajet sur cette image : tracez-le vous-même, c'est gratuit."))
+        lu = lus.get(s["nom"].lower())
+        if s["genre"] == "objet" or not lu:
+            continue
+        b, p0 = boites[s["nom"].lower()], s["points"][0]
+        if b and b[3] - b[1] > 0.05:
+            x, y = cam.sol_piece((b[0] + b[2]) / 2, max(b[3], cam.horizon + 0.04), 0.0, max(0.0, t["fond"] - 0.4))
+            p0 = TP.point(x, y)
+        assise = bool(lu.get("assise")) or TP.postures(texte)[0]
+        buts = []
+        for e in (lu.get("trajet") if isinstance(lu.get("trajet"), list) else [])[:6]:
+            m = par_nom.get(str(e.get("meuble", "")).lower()) if isinstance(e, dict) else None
+            if m:
+                x, y = _a_cote(m, e.get("cote"), (p0["x"], p0["y"]))
+                buts.append((x, max(0.6, min(y, (t["fond"] or 60.0) - 0.3))))
+        pts = [TP.point(x, y) for x, y in contourner((p0["x"], p0["y"]), buts, t["decor"])][:TP.MAX_POINTS - 1]
+        p0.update(pause=(1.5 if assise else 0.5) if pts else 0.0, geste="assis" if assise else "")
+        if pts:
+            g = str(lu.get("geste") or "")
+            pts[-1]["geste"] = "assis" if TP.postures(texte)[1] else g if g in permis and g != "assis" else ""
+        s["points"], poses = [p0] + pts, poses + 1
+    if not poses and not t["decor"]:
+        raise ValueError(_("L'IA n'a pas su lire cette image : placez et tracez vous-même, c'est gratuit."))
+    marche = max((sum(TP._long(m) for m in TP.courbe(s["points"])) / TP.MARCHE + sum(float(p.get("pause") or 0) for p in s["points"]) + 1.0
+                  for s in t["sujets"] if s["genre"] != "objet" and len(s["points"]) > 1), default=0)
+    if marche:
+        t["duree"] = float(min(15.0, max(4.0, math.ceil(marche * 2) / 2)))      # le temps de marcher tranquillement, pas plus : la durée se paie
+        t.pop("arrivee", None)                                                  # placée pour l'ancien trajet
+        t["camera"] = "cadre"
     return t
 
 
-def mises(trace):
+def mises(trace, taille=None):
     """Trois façons de filmer le même jeu : [(clef, titre, pourquoi, tracé)]. Seule la caméra change."""
+    from .trace_plan import sorties
     qui = [s for s in trace["sujets"] if s["genre"] != "objet"]
     va = next((s for s in qui if len(s["points"]) > 1), None)
     deux = ("accompagne", _("Accompagner"), _("la caméra tourne avec la personne, on reste avec elle"), "suit:" + va["id"]) if va else \
         ("arc", _("Tourner autour"), _("un arc lent, le décor glisse derrière"), "arc")
     trois = ("visage", _("Finir sur le visage"), _("on s'approche, on finit sur l'expression"), "vers_visage") if qui else \
         ("avance", _("S'approcher"), _("on avance lentement vers le sujet"), "avance")
+    large = "recule_large"
+    if taille and va and sorties(dict(trace, camera=large), taille):
+        large = "cadre"                                     # 1.4.236 : elle sortait de l'image : la caméra recule et suit juste assez
     return [(k, titre, pourquoi, dict(copy.deepcopy(trace), camera=cam)) for k, titre, pourquoi, cam in
-            (("recul", _("Révéler le lieu"), _("la caméra recule : on découvre la pièce et la personne en entier"), "recule_large"), deux, trois)]
+            (("recul", _("Révéler le lieu"), _("la caméra recule : on découvre la pièce et la personne en entier"), large), deux, trois)]
 
 
 def dossier(seq, i):
@@ -128,7 +248,7 @@ def rendre(params, seq, i, trace, taille, depart, sous="choisi", progression=Non
 
 def trois_mises(params, seq, i, trace, taille, depart, progression=None, arret=lambda: False):
     """{"mises": [(clef, titre, pourquoi, tracé)], "video": les trois côte à côte}. Gratuit, sur ce poste."""
-    av, ms, videos = progression or (lambda f, t="": None), mises(trace), []
+    av, ms, videos = progression or (lambda f, t="": None), mises(trace, taille), []
     for n, (k, titre, _p, t) in enumerate(ms):
         if arret():
             raise InterruptedError()
@@ -145,33 +265,11 @@ def modeles(params):
     return [m for m in MODELES if m[0] in guides or m[0] in ouverts]
 
 
-OBJET = re.compile(r"\b(?:ouvr|ferm|pren|pose|tien|attrap|versen?t?|boi[ts]|tap|telephon|decroch|ordinateur|verre|tasse|livre|clef|cle|sac)\w*")
-
-
-def intention(seq, i, trace):
-    """(critère de note, ce qui compte dans ce plan)."""
-    from . import trace_plan as TP
-    from .surbrillance import plat
-    pl = seq["plans"][i]
-    texte = plat(phrase(pl))
-    if pl.get("dit") or re.search(r"\b(?:sourit|regarde la camera|gros plan|visage|pleure|rit)\b", texte):
-        return "visages", _("le visage et le jeu")
-    if any(len(s["points"]) > 2 for s in trace["sujets"]) or TP.complexe(phrase(pl), [s["nom"] for s in trace["sujets"]]):
-        return "trajet", _("le trajet")
-    if OBJET.search(texte):
-        return "placement", _("les objets et leur place")
-    return "simple", _("un mouvement simple")
-
-
 def conseille(params, seq, i, trace):
-    """(identifiant, raison). Un mouvement simple : Grok, comme dans l'assistant ; sinon la meilleure note pour ce qui compte."""
+    """(identifiant, raison), par la règle commune de choix_moteur."""
     from . import choix_moteur as CM
-    ms = [m[0] for m in modeles(params)]
-    if not ms:
-        return "", ""
-    critere, quoi = intention(seq, i, trace)
-    ident = "grok-15-ref" if critere == "simple" and "grok-15-ref" in ms else CM.meilleur(ms, "visages" if critere == "simple" else critere)
-    return ident, _("ce qui compte ici : {q}", q=quoi)
+    pl = dict(seq["plans"][i], action=phrase(seq["plans"][i]))
+    return CM.conseil([m[0] for m in modeles(params)], [CM.intention(pl, trace)])
 
 
 def _m(ident):
@@ -217,11 +315,11 @@ def controle(seq, i, depart=""):
         if not la(p.get("planche")):
             out.append((False, _("{n} : pas de fiche, l'IA l'inventera.", n=p["nom"])))
         elif p.get("genre") != "objet" and not gp:
-            out.append((False, _("{n} : fiche seule, sans gros plan ; le visage risque de changer.", n=p["nom"])))
+            out.append((False, _("{n} : sa fiche part, mais aucun gros plan ; le visage risque de changer.", n=p["nom"])))
         else:
             out.append((True, _("{n} : fiche et {k} gros plan(s).", n=p["nom"], k=len(gp)) if gp else _("{n} : sa fiche.", n=p["nom"])))
     for n in IF.depart_perime(seq, i):
-        out.append((False, _("L'image de départ montre l'ancienne fiche de {n}.", n=n)))
+        out.append((False, _("L'image de départ montre l'ancienne fiche de {n}, et la vidéo gardera ce visage : refaites-la à l'étape « 4. Les images ».", n=n)))
     from . import trace_plan as TP
     lieu = TP.decors(seq, i, depart)
     out.append((True, _("Le lieu : {k} image(s) en plus de l'image de départ.", k=len(lieu))) if lieu else

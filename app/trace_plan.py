@@ -23,12 +23,13 @@ LOIN = 60.0
 MAX_POINTS = 10
 CAMERAS = (("fixe", _("Fixe")), ("avance", _("Avance lentement")), ("recule", _("Recule lentement")), ("recule_large", _("Recule jusqu'au plan large")), ("gauche", _("Glisse à gauche")),
            ("droite", _("Glisse à droite")), ("monte", _("Monte")), ("arc", _("Tourne autour")), ("vers_visage", _("Finit près du visage")),
-           ("libre", _("Arrivée placée à la main")))
+           ("libre", _("Arrivée placée à la main")), ("cadre", _("Garder tout le monde dans le cadre")))
 CAMERAS_EN = {"fixe": "locked-off camera, it does not move", "avance": "slow push in", "recule": "slow pull back",
               "recule_large": "steady pull back that ends on a WIDE SHOT of the whole room; what enters the frame is the room of the reference pictures",
               "gauche": "slow tracking to the left", "droite": "slow tracking to the right", "monte": "slow crane up",
               "arc": "slow smooth arc around the main subject, which stays centred while the background slides behind",
-              "vers_visage": "one continuous graceful move towards the main person that ends on a MEDIUM CLOSE-UP, the face clearly visible"}
+              "vers_visage": "one continuous graceful move towards the main person that ends on a MEDIUM CLOSE-UP, the face clearly visible",
+              "cadre": "it pulls back smoothly, and turns a little if needed, so that the people stay entirely inside the frame during the whole shot"}
 # 1.4.235 (Philippe, 30/12) : ce que chacun regarde, de ce point du trajet jusqu'au suivant ; "" = comme avant, la machine décide
 VOIT = (("", _("Automatique")), ("camera", _("La caméra")), ("haut", _("En haut")), ("bas", _("En bas")), ("devant", _("Droit devant")))
 FORMES = (("", _("Automatique")), ("oeuf", _("Œuf : l'IA invente la démarche")), ("mannequin", _("Pantin : gestes précis")))
@@ -45,8 +46,12 @@ ASSIS = ("assis", "assis_jambe")
 EXPRESSIONS = (("", _("Aucune"), ""), ("sourit", _("Sourit"), "smiles naturally"), ("rit", _("Rit"), "laughs"),
                ("serieux", _("Sérieux"), "serious, focused face"), ("etonne", _("Etonné"), "looks surprised"),
                ("inquiet", _("Inquiet"), "looks worried"), ("emu", _("Emu"), "looks moved, touched"))
-REGARDS = (("trajet", _("Dans le sens du trajet")), ("camera", _("Vers la caméra")), ("dos", _("Dos à la caméra")),
-           ("gauche", _("Vers la gauche")), ("droite", _("Vers la droite")))
+REGARDS = (("trajet", _("Dans le sens du trajet")), ("camera", _("Vers la caméra")), ("tq_gauche", _("Trois quarts, vers la gauche")),
+           ("tq_droite", _("Trois quarts, vers la droite")), ("dos", _("Dos à la caméra")), ("gauche", _("Vers la gauche")), ("droite", _("Vers la droite")))
+TOURNE_EN = {"camera": "body facing the camera", "tq_gauche": "body in three-quarter view, turned slightly towards the left of the frame",
+             "tq_droite": "body in three-quarter view, turned slightly towards the right of the frame", "dos": "back to the camera",
+             "gauche": "in profile, facing the left of the frame", "droite": "in profile, facing the right of the frame"}
+TROP_LOIN = 12.0                                # m : au-delà, dans une pièce, le trait est passé trop près de l'horizon
 
 
 def ident(nom):
@@ -58,9 +63,33 @@ ASSOIT = re.compile(r"s.assoi|s.assied|s.asseoi|prend(?:re)? place|\bassise?s?\b
 SIEGE = [0.5, 0.5, 0.46]                        # m : le siège gris sous qui s'assoit
 
 
+SE_LEVE = re.compile(r"\bse (?:re)?l[eèé]ve(?:nt)?\b|\bse met(?:tent)? debout\b|\b(?:stands?|gets?|rises?) up\b", re.I)
+DEJA_ASSIS = re.compile(r"\bd[eé]j[aà] assise?s?\b|\balready (?:seated|sitting)\b", re.I)
+
+
+def postures(action):
+    """1.4.236 (Philippe, 30/12 : « assise… se lève » : elle marchait dès la première image) : (assise au départ ?, s'assoit à la fin ?)."""
+    t = action or ""
+    leve, deja = SE_LEVE.search(t), DEJA_ASSIS.search(t)
+    if leve:
+        return True, bool(ASSOIT.search(t[leve.end():]))
+    if deja:
+        return True, bool(ASSOIT.search(t[deja.end():]))
+    return False, bool(ASSOIT.search(t))
+
+
 def sassoit(action):
     """La phrase du plan fait-elle asseoir quelqu'un ?"""
-    return bool(ASSOIT.search(action or ""))
+    return postures(action)[1]
+
+
+def partir_de_l_image(trace, action):
+    """Un trajet neuf commence comme l'image : assis si la phrase le dit, et un court instant avant de bouger."""
+    qui = next((s for s in trace["sujets"] if s["genre"] != "objet"), None)
+    if qui and not qui["points"][0].get("pause"):
+        assis = postures(action)[0]
+        qui["points"][0].update(pause=1.5 if assis else 0.5, **({"geste": "assis"} if assis else {}))
+    return trace
 
 
 class Camera:
@@ -72,6 +101,11 @@ class Camera:
         self.f = focale / CAPTEUR * max(self.L, self.H)
         a = math.atan((0.5 - horizon) * self.H / self.f)          # l'horizon au-dessus du centre : elle regarde un peu vers le bas
         self.c, self.s = math.cos(a), math.sin(a)
+
+    def sol_piece(self, u, v, z=0.0, fond=0.0):
+        """1.4.236 : le même, sans traverser le mur du fond : derrière un bureau, le sol visible sur l'image est déjà très loin."""
+        x, y = self.sol(u, v, z)
+        return (x * fond / y, float(fond)) if fond and y > fond else (x, y)
 
     def sol(self, u, v, z=0.0):
         """Le point (x, y) à la hauteur z sous ce point de l'image ; au-dessus de l'horizon, aussi loin que possible."""
@@ -105,7 +139,7 @@ class Camera:
                         "vise": [round(a + (b - a) * s, 4) for a, b in zip(vise, bout)], "focale": round(self.focale + (zoom - self.focale) * s, 2)})
         return out
 
-    def cles(self, mouvement, duree, suivi=None, cible=None):
+    def cles(self, mouvement, duree, suivi=None, cible=None, debut=0.0):
         """Les clefs de la caméra : elle part toujours du cadre exact de l'image ; suivi : [(t, x, y)] de la personne à suivre ;
         cible : (x, y, z) de ce que visent « arc » et « vers_visage » à la fin du plan."""
         def cle(t, pos, vise):
@@ -117,7 +151,7 @@ class Camera:
             d = max(1.0, math.hypot(x0, y0))
             return [cle(t, pos, (vise[0] + (x - x0) * 10 / d, vise[1], vise[2])) for t, x, _y in suivi]
         if cible and mouvement in VISEES:
-            return self._vers(mouvement, duree, pos, vise, cible, cle)
+            return self._vers(mouvement, duree, pos, vise, cible, cle, debut if mouvement == "vers_visage" else 0.0)
         pas = {"avance": (0, 0.16 * duree, 0), "recule": (0, -0.16 * duree, 0),
                "recule_large": (0, -min(4.0, 0.5 * duree), 0), "gauche": (-0.2 * duree, 0, 0),
                "droite": (0.2 * duree, 0, 0), "monte": (0, 0, 0.18 * duree)}.get(mouvement, (0, 0, 0))
@@ -126,15 +160,59 @@ class Camera:
         return [cle(0, pos, vise)] + ([cle(duree, fin, bout)] if any(pas) else [])
 
 
-    def _vers(self, mouvement, duree, pos, vise, cible, cle):
+    def garder(self, duree, gens, pas=24, recul_max=4.5, marge=0.4):
+        """1.4.236 (Philippe, 30/12 : « elle disparaît, la caméra aurait dû dézoomer ») : la caméra part du cadre de l'image et recule juste ce
+        qu'il faut ; s'il en faut plus, elle tourne. gens : [fonction t -> (x, y, z, taille)]."""
+        dt = duree / pas
+        T_ = [k * dt for k in range(pas + 1)]
+
+        def dedans(t, r):
+            for g in gens:
+                x, y, z, haut = g(t)
+                u, _v, p = self.ecran(x, y + r, z)
+                tete = self.ecran(x, y + r, z + haut)[1]
+                if p <= 0.3 or abs(u - 0.5) > marge or tete < 0.02:
+                    return False
+            return True
+        besoin = [next((r / 10 for r in range(int(recul_max * 10) + 1) if dedans(t, r / 10)), recul_max) for t in T_]
+
+        def suivre(voulu, vitesse, monter):
+            """Une courbe qui atteint chaque valeur à temps, sans aller plus vite que `vitesse`, et part de 0."""
+            env = list(voulu)
+            for k in range(pas - 1, -1, -1):                          # elle s'y prend à l'avance
+                env[k] = max(env[k], env[k + 1] - vitesse * dt) if monter else env[k]
+            out = [0.0]
+            for k in range(1, pas + 1):
+                out.append(max(out[-1] - vitesse * dt, min(out[-1] + vitesse * dt, env[k])))
+                if monter:
+                    out[-1] = max(out[-1], out[-2])                    # elle ne revient pas : pas de va-et-vient
+            return [out[0]] + [(a + 2 * b + c) / 4 for a, b, c in zip(out, out[1:], out[2:])] + [out[-1]]
+        recul = suivre(besoin, 0.9, True)
+        angles = []
+        for t, r in zip(T_, recul):
+            voulu = 0.0
+            bords = [math.atan2(g(t)[0], max(0.3, g(t)[1] + r)) for g in gens]
+            demi = math.atan(marge * self.L / self.f)
+            if bords and max(bords) > demi:
+                voulu = max(bords) - demi
+            if bords and min(bords) < -demi:
+                voulu = min(bords) + demi if not voulu else (max(bords) + min(bords)) / 2
+            angles.append(voulu)
+        angles = suivre(angles, math.radians(35), False)
+        return [{"t": round(t, 3), "pos": [0.0, round(-r, 4), round(self.h, 4)], "focale": self.focale,
+                 "vise": [round(10 * self.c * math.sin(a), 4), round(-r + 10 * self.c * math.cos(a), 4), round(self.h - 10 * self.s, 4)]}
+                for t, r, a in zip(T_, recul, angles)]
+
+    def _vers(self, mouvement, duree, pos, vise, cible, cle, debut=0.0):
         """1.4.234 : un arc autour de la cible, ou une approche qui finit à 1,6 m de son visage ; départ et arrivée en douceur."""
         x, y, z = cible
         d0 = max(0.5, math.hypot(x, y))
         a0 = math.atan2(-x, -y)                                  # d'où la caméra regarde la cible, au départ
-        out = []
-        for k in range(9):
-            f = k / 8
-            s = f * f * (3 - 2 * f)
+        out, n = [], 24 if debut else 8
+        for k in range(n + 1):
+            f = k / n
+            s = max(0.0, (f - debut) / (1 - debut))               # debut : elle attend que la personne soit presque arrivée
+            s = s * s * (3 - 2 * s)
             if mouvement == "arc":
                 a, d, h = a0 + math.radians(28) * s * (1 if x <= 0 else -1), d0, pos[2]
             else:
@@ -339,8 +417,8 @@ def cles(sujet, duree):
     p0, pn = sujet["points"][0], sujet["points"][-1]
 
     def vers(regard, p, defaut):
-        if regard == "camera":
-            return math.degrees(math.atan2(-p["x"], p["y"]))
+        if regard in ("camera", "tq_gauche", "tq_droite"):
+            return math.degrees(math.atan2(-p["x"], p["y"])) + {"tq_gauche": -45.0, "tq_droite": 45.0}.get(regard, 0.0)
         return fixe.get(regard, defaut) if regard in fixe else defaut
     if len(sujet["points"]) < 2:
         cap = vers(sujet.get("regard"), p0, 0.0)
@@ -351,7 +429,10 @@ def cles(sujet, duree):
     cap = premier
     for t in instants:
         x, y, z, c = ou(sujet, t, duree, garde)
-        if c is not None:
+        ici = sujet["points"][max(k for k in range(len(garde[0])) if k == 0 or garde[0][k][0] <= t + 1e-6)]
+        if ici.get("tourne") and ici is not pn and sujet["genre"] != "objet":          # 1.4.236 : son corps tourné, de ce point au suivant
+            cap = _tourne(vers(ici["tourne"], {"x": x, "y": max(0.3, y)}, cap), cap)
+        elif c is not None:
             cap = _tourne(c, cap)
         elif t >= fin + 0.2 and sujet["genre"] != "objet":
             cap = _tourne(vers(sujet.get("regard"), pn, cap), cap)
@@ -473,6 +554,45 @@ def gestes(sujet, duree):
     return out
 
 
+def _dans(m, p, marge=0.0):
+    """Ce point touche-t-il ce meuble, vu de dessus ?"""
+    return abs(p["x"] - m["x"]) <= m["dims"][0] / 2 + marge and abs(p["y"] - m["y"]) <= m["dims"][1] / 2 + marge
+
+
+def _gens(trace):
+    """Qui la caméra « garder dans le cadre » doit montrer : ceux qui bougent, sinon tout le monde. [t -> (x, y, z, taille)]"""
+    d, S = float(trace["duree"]), [s for s in trace["sujets"] if s["genre"] != "objet"]
+    S = [s for s in S if len(s["points"]) > 1] or S
+    out = []
+    for s in S:
+        garde = (horaires(s, d), courbe(s["points"]))
+        out.append(lambda t, s=s, garde=garde: ou(s, t, d, garde)[:3] + (s["taille"],))
+    return out
+
+
+def sorties(trace, taille):
+    """1.4.236 : [(nom, instant)] de ceux que la caméra ne voit plus en cours de plan (la caméra réelle, quel que soit son mouvement)."""
+    d, cam, out = float(trace["duree"]), camera(trace, taille), []
+    k = scene_camera(trace, taille)
+    for s in trace["sujets"]:
+        if s["genre"] == "objet" or len(s["points"]) < 2:
+            continue
+        garde, dedans = (horaires(s, d), courbe(s["points"])), False
+        for n in range(int(d * 4) + 1):
+            t = n / 4
+            x, y, _z, _c = ou(s, t, d, garde)
+            p, v = _entre(k, t, "pos"), _entre(k, t, "vise")
+            a = math.atan2(v[0] - p[0], v[1] - p[1])
+            dx, dy = x - p[0], y - p[1]
+            loin, cote = dx * math.sin(a) + dy * math.cos(a), dx * math.cos(a) - dy * math.sin(a)
+            vu = loin > 0.3 and abs(cote / loin * cam.f / cam.L) <= 0.5
+            if dedans and not vu:
+                out.append((s["nom"], t))
+                break
+            dedans = dedans or vu
+    return out
+
+
 def scene(trace, taille):
     """La scène de brouillon3d : aucun mot d'IA, seulement le tracé."""
     d = float(trace["duree"])
@@ -492,11 +612,15 @@ def scene(trace, taille):
             o.update(forme=forme, taille=s["taille"], gestes=gestes(s, d), fiche=s["id"])
             if any(_choix(p) for p in s["points"]):
                 a_regarder.append((o, s))
-            siege = next((p for p in s["points"] if p.get("geste") in ASSIS), None)
-            if siege:                                      # 1.4.229 (Philippe, 29/12 : « qu'il sache s'asseoir sur un meuble »)
-                objets.append({"id": f"siege_{s['id']}"[:30], "couleur": "#8a8f98", "forme": "cube", "dims": SIEGE,
+            for n, siege in enumerate(p for p in s["points"] if p.get("geste") in ASSIS):      # 1.4.229 (« qu'il sache s'asseoir sur un meuble »)
+                if any(_dans(m, siege, 0.6) for m in trace.get("decor") or []):
+                    continue                               # il y a déjà un vrai meuble en gris à cet endroit
+                objets.append({"id": f"siege_{n or ''}{s['id']}"[:30], "couleur": "#8a8f98", "forme": "cube", "dims": SIEGE,
                                "cles": [{"t": 0.0, "pos": [siege["x"], siege["y"], round(siege.get("z", 0.0) + SIEGE[2] / 2, 3)], "rot": [0, 0, 0]}]})
         objets.append(o)
+    for n, m in enumerate(trace.get("decor") or []):        # 1.4.236 : les meubles de l'image, en gris
+        objets.append({"id": f"meuble_{n}_{ident(m['nom'])}"[:30], "couleur": "#a3a7ad", "forme": "cube", "dims": m["dims"],
+                       "cles": [{"t": 0.0, "pos": [m["x"], m["y"], round(m.get("z", 0.0) + m["dims"][2] / 2, 3)], "rot": [0, 0, 0]}]})
     suivi = None
     if str(trace.get("camera") or "").startswith("suit:"):
         s = next((x for x in trace["sujets"] if x["id"] == trace["camera"][5:]), None)
@@ -504,15 +628,27 @@ def scene(trace, taille):
             suivi = [(c["t"], c["pos"][0], c["pos"][1]) for c in cles(s, d)]
     L, H = taille
     q = 1280 / max(L, H)
-    cible = None
+    cible, debut = None, 0.0
     if trace.get("camera") in VISEES:
-        cible = visee(trace)
+        cible, s = visee(trace), principal(trace)
+        if s and sum(_long(m) for m in courbe(s["points"])) > 3.0:      # 1.4.236 : un long trajet : elle ne s'approche qu'à la fin
+            debut = min(0.75, 0.75 * horaires(s, d)[-1][0] / d)
     cles_cam = cam.vers_arrivee(d, dict(arrivee_proposee(trace), **(trace.get("arrivee") or {})), visee(trace)) if trace.get("camera") == "libre" else \
-        cam.cles(trace.get("camera"), d, suivi, cible)
+        cam.garder(d, _gens(trace)) if trace.get("camera") == "cadre" else cam.cles(trace.get("camera"), d, suivi, cible, debut)
+    if trace.get("camera") in VISEES and len(cles_cam) > 2:      # 1.4.236 : le visé reste dans l'image pendant qu'il marche
+        g, demi = next(iter(_gens(trace)), None), math.atan(0.4 * cam.L / cam.f)
+        for k in cles_cam[1:] if g else []:
+            x, y = g(k["t"])[:2]
+            p, v = k["pos"], k["vise"]
+            a, loin = math.atan2(v[0] - p[0], v[1] - p[1]), math.hypot(v[0] - p[0], v[1] - p[1])
+            ecart = _tourne(math.degrees(math.atan2(x - p[0], y - p[1]) - a), 0.0)
+            if abs(ecart) > math.degrees(demi) and loin > 0.1:
+                a += math.radians(ecart) - math.copysign(demi, ecart)
+                k["vise"] = [round(p[0] + loin * math.sin(a), 4), round(p[1] + loin * math.cos(a), 4), v[2]]
     for o, s in a_regarder:
         o["regards"] = [{"t": r["t"], "rot": r["rot"]} for r in regards(trace, s, cles_cam)]
     return {"duree": d, "cadence": 24, "taille": [int(L * q), int(H * q)], "sol": True, "camera_exacte": True, "objets": objets,
-            "camera": {"cles": cles_cam}, "principal": next((o["id"] for o in objets if not o["id"].startswith("siege_")), "")}
+            "camera": {"cles": cles_cam}, "principal": next((o["id"] for o in objets if not o["id"].startswith(("siege_", "meuble_"))), "")}
 
 
 def scene_camera(trace, taille):
@@ -567,6 +703,19 @@ def alertes(trace, taille):
                 if touche:
                     out.append(_("{a} et {b} se touchent à {t} s.", a=S[a]["nom"], b=S[b]["nom"], t=f"{k / 5:.1f}".replace(".", ",")))
                     break
+    for s in S:                                                 # 1.4.236 : les meubles lus sur l'image, et la profondeur de la pièce
+        if s["genre"] == "objet":
+            continue
+        if len(s["points"]) > 1 and max(p[1] for p in lieux[s["id"]]) > max(TROP_LOIN, 1.6 * s["points"][0]["y"]) and not trace.get("fond"):
+            out.append(_("{n} s'en va à {d} m : trop loin pour une pièce. Rapprochez ce point sur la vue de dessus.", n=s["nom"],
+                         d=round(max(p[1] for p in lieux[s["id"]]))))
+        m = next((m for p in lieux[s["id"]] for m in trace.get("decor") or [] if len(s["points"]) > 1 and p[2] < 0.15
+                  and _dans(m, {"x": p[0], "y": p[1]}, -0.12) and not _dans(m, s["points"][0], 0.3) and not _dans(m, s["points"][-1], 0.3)), None)
+        if m:
+            out.append(_("{n} traverse : {m}. Faites le tour sur la vue de dessus.", n=s["nom"], m=m["nom"]))
+    if trace.get("camera", "fixe") not in ("fixe", "cadre"):
+        out += [_("{n} sort du cadre à {t} s : caméra « Garder tout le monde dans le cadre » ?", n=n, t=f"{t:.1f}".replace(".", ","))
+                for n, t in sorties(trace, taille)]
     if trace.get("camera", "fixe") == "fixe":
         for s in S:
             if s["genre"] == "objet" or len(s["points"]) < 2:
@@ -605,21 +754,27 @@ def en_mots(trace, taille):
     MG["assis_jambe"] = MG["assis"].replace("feet on the floor", "one leg stretched straight out in front")
     for s in trace["sujets"]:
         h, P = horaires(s, d), s["points"]
-        t = [f"{s['nom']} starts {_ou_en(cam, P[0]['x'], P[0]['y'])}"]
+        assis = P[0].get("geste") in ASSIS and len(P) > 1 and s["genre"] != "objet"
+        t = [f"{s['nom']} starts {_ou_en(cam, P[0]['x'], P[0]['y'])}" + (", in exactly the seated or leaning pose of the first frame" if assis else "")]
         for i, p in enumerate(P):
             if i:
                 haut = p.get("z", 0) - P[i - 1].get("z", 0)
                 t.append(f"{'moves' if s['genre'] == 'objet' else 'climbs' if haut > 0.15 else 'goes down' if haut < -0.15 else 'walks'} to the "
                          f"{_ou_en(cam, p['x'], p['y'], p.get('z', 0))}, arriving at {h[i][0]:.1f} seconds")
-            geste = "" if p.get("voit") and str(p.get("geste")).startswith("regarde_") else p.get("geste") or ""      # « Regarde » décide
-            faits = [x for x in (MG.get(geste, ""), exp.get(p.get("expression") or "", ""), _voit_en(p, trace)) if x]
+            geste = "" if assis and not i else "" if p.get("voit") and str(p.get("geste")).startswith("regarde_") else p.get("geste") or ""      # « Regarde » décide
+            faits = [x for x in (MG.get(geste, ""), exp.get(p.get("expression") or "", ""), _voit_en(p, trace),
+                                  TOURNE_EN.get(p.get("tourne") if i < len(P) - 1 else s.get("regard") if len(P) > 1 and str(s.get("regard")).startswith("tq_") else "", "")) if x]
             if faits and s["genre"] != "objet":
                 t.append(f"there: {' ; '.join(faits)}")
             if p.get("pause") and i < len(P) - 1:
-                t.append(f"waits until {h[i][1]:.1f} seconds")
+                t.append(f"holds that pose, then calmly rises to standing until {h[i][1]:.1f} seconds, and only then starts walking" if assis and not i
+                         else f"waits until {h[i][1]:.1f} seconds")
         if len(P) < 2:
             t.append("stays in place")
         out.append(", ".join(t) + ".")
+    if trace.get("decor"):
+        out.append("The plain grey boxes of the draft are the real furniture already visible in the first frame (" + ", ".join(
+            m.get("en") or m["nom"] for m in trace["decor"]) + "): they stay where they are with their real look, and people walk around them.")
     c = str(trace.get("camera") or "fixe")
     suivi = next((s["nom"] for s in trace["sujets"] if c == "suit:" + s["id"]), "")
     out.append("Camera: " + (camera_en(trace, cam) if c == "libre" else f"it pans to follow {suivi}" if suivi else CAMERAS_EN.get(c, CAMERAS_EN["fixe"])) + ".")
@@ -646,6 +801,38 @@ def complexe(action, noms):
 COULEURS = ("#3b82f6", "#e5484d", "#2fa36b", "#c98a00", "#a855f7", "#0ea5e9", "#f97316", "#64748b")        # celles des cartes et des cadres
 
 
+_vus = {}
+
+
+def gens_sur_l_image(chemin):
+    """1.4.236 (Philippe, 30/12 : « au milieu de l'image et non à sa vraie place ») : les cadres [x0, y0, x1, y1] des personnes, la plus grande
+    d'abord, trouvés sur ce poste (rien n'est envoyé) : la silhouette, sinon le visage prolongé jusqu'aux pieds."""
+    import os
+    if not chemin or not os.path.isfile(chemin):
+        return []
+    cle = (chemin, os.path.getmtime(chemin))
+    if cle not in _vus:
+        out = []
+        try:
+            import cv2
+            import numpy as np
+            from . import suivi
+            r = suivi.detecter(cv2.imdecode(np.fromfile(chemin, np.uint8), cv2.IMREAD_COLOR))
+            corps = [[b[0], b[1], b[0] + b[2], b[1] + b[3]] for b in r if b[4] == "personne"]
+            for b in r:
+                if b[4] != "visage" or b[3] < 0.05:
+                    continue
+                u, haut = b[0] + b[2] / 2, max(0.0, b[1] - 0.25 * b[3])
+                c = next((c for c in corps if c[0] <= u <= c[2] and c[1] - 0.15 <= b[1] + b[3] / 2 <= (c[1] + c[3]) / 2), None)
+                bas = c[3] if c else b[1] + 6.0 * b[3]
+                l = min(0.17 * (min(bas, 1.2) - haut), 0.2)
+                out.append([max(0.0, u - l), haut, min(1.0, u + l), min(1.0, bas)])
+        except Exception:      # noqa: BLE001 : sans détecteur, on place à la main, comme avant
+            out = []
+        _vus[cle] = sorted(out, key=lambda b: b[1] - b[3])
+    return [[round(float(x), 4) for x in b] for b in _vus[cle]]
+
+
 def sujets_du_plan(seq, i, depart, image_cartes=""):
     """(sujets à tracer, True si leur place est à dire). Les cadres de l'étape 2 valent pour l'image où ils ont été tracés ; plus loin,
     chacun est posé dans l'image, à placer ; ceux qui reviennent attendent au bord (ils entrent)."""
@@ -660,14 +847,24 @@ def sujets_du_plan(seq, i, depart, image_cartes=""):
     meme = bool(image_cartes and depart and (image_cartes == depart or i == 0) and os.path.exists(image_cartes))
     choisis = [(k, p) for k, p in enumerate(P) if p["nom"].lower() in vus | nommes][:8]
     out, a_placer = [], [p for _k, p in choisis if p["nom"].lower() not in entrent and not (meme and p.get("boite"))]
+    gens = [p for p in a_placer if p.get("genre") != "objet"]
+    trouves = gens_sur_l_image(depart) if gens else []       # 1.4.236 : vus sur l'image, gratuitement ; seulement si on sait qui est qui
+    trouves = trouves[:1] if len(gens) == 1 and len([p for _k, p in choisis if p.get("genre") != "objet"]) == 1 else []
+    if trouves:
+        a_placer = [p for p in a_placer if p not in gens] + gens
+        a_dire = [p for p in a_placer if p not in gens]
+    else:
+        a_dire = a_placer
     for k, p in choisis:
         b = p.get("boite") if meme else None
-        if not b and p in a_placer:
+        if not b and p in a_placer and trouves:
+            b = trouves.pop(0)
+        elif not b and p in a_placer:
             u = (a_placer.index(p) + 1) / (len(a_placer) + 1)
             b = [u - 0.06, 0.35, u + 0.06, 0.85]
         out.append({"nom": p["nom"], "genre": "objet" if p.get("genre") == "objet" else "personne", "couleur": COULEURS[k % len(COULEURS)],
                     "boite": b})
-    return out, bool(a_placer)
+    return out, bool(a_dire)
 
 
 def decors(seq, i, depart):

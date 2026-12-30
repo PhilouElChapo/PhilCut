@@ -115,13 +115,9 @@ class Regles(unittest.TestCase):
         self.assertNotIn("resolution", vu)
         self.assertEqual(self.images.call_count, 0)
 
-    def test_placer_par_ia(self):
-        r = {"sujets": [{"nom": "secrétaire", "points": [{"u": .2, "v": .9, "geste": ""}, {"u": "?", "v": 1}, {"u": .6, "v": .8, "geste": "vole"}]}]}
-        with mock.patch.object(ia, "demander", return_value=r):
-            t = SP.placer_par_ia({}, self.t, TAILLE, self.depart, "x")
-        self.assertEqual([p["geste"] for p in t["sujets"][0]["points"]], ["", ""])
+    def test_lecture_vide(self):                          # la lecture de l'image elle-même : test_1305
         with mock.patch.object(ia, "demander", return_value=[]), self.assertRaises(ValueError):
-            SP.placer_par_ia({}, self.t, TAILLE, self.depart, "x")
+            SP.lire_image({}, self.t, TAILLE, self.depart, "x")
 
 
 class Fenetre(unittest.TestCase):

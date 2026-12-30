@@ -52,8 +52,9 @@ class DialogueSemiPro(QDialog):
         self.b_regler = QPushButton(_("Régler le trajet et la caméra…"))
         self.b_regler.clicked.connect(lambda: self.regler())
         h.addWidget(self.b_regler)
-        self.b_placer = QPushButton(_("✨ Placer d'après l'image ({p})", p=A.argent(A.PRIX_LECTURE)))
-        self.b_placer.setToolTip(_("L'IA regarde l'image de départ et trace le trajet autour des meubles ; vous corrigez ensuite"))
+        self.b_placer = QPushButton(_("✨ Lire l'image : meubles et trajet ({p})", p=A.argent(A.PRIX_LECTURE)))
+        self.b_placer.setToolTip(_("L'IA regarde l'image de départ : elle pose les meubles en gris, le mur du fond, la vraie place de chacun et un trajet qui contourne les meubles ; "
+                                   "vous corrigez ensuite"))
         self.b_placer.clicked.connect(lambda: self.placer())
         h.addWidget(self.b_placer)
         h.addStretch(1)
@@ -165,7 +166,8 @@ class DialogueSemiPro(QDialog):
         from . import choix_moteur as CM
         ident, libre = self.modele.currentData() or "", self.tache is None
         self.l_mise.setText(_("Choisi : caméra « {c} », {d} s.", c=self._camera(), d=f"{self.trace['duree']:g}".replace(".", ",")) +
-                            (" " + _("Le trajet est deviné d'après la phrase : vérifiez-le.") if self.devine else ""))
+                            (" " + _("Le trajet est deviné d'après la phrase : vérifiez-le.") if self.devine else "") +
+                            ("" if self.trace.get("decor") else " " + _("Les meubles ne sont pas encore en gris : « Lire l'image » les pose.")))
         self.l_controle.setText("\n".join(("✓ " if ok else "⚠ ") + t for ok, t in SP.controle(self.seq, self.i, self.depart)))
         petit = SP.petite_definition(ident)
         dit = [_("★ Conseillé : {r}.", r=self.raison)] if ident and ident == self.conseil else []
@@ -254,7 +256,7 @@ class DialogueSemiPro(QDialog):
         sujets, _a = TP.sujets_du_plan(self.seq, self.i, self.depart, self.ass._image_cartes() or "")
         d = DialogueTracePlan(self, _("Plan {n} : régler les déplacements", n=self.i + 1), self.depart, sujets, self.trace["duree"], self.trace,
                               SP.phrase(self.pl))
-        d.assoit = TP.sassoit(SP.phrase(self.pl))
+        d.partir(SP.phrase(self.pl))
         ok = self._test_trace(d) if hasattr(self, "_test_trace") else d.exec() == QDialog.Accepted
         self._poser_trace(d.trace)
         if ok:
@@ -276,8 +278,9 @@ class DialogueSemiPro(QDialog):
         def fin(t):
             A.depenser(self.seq, _("Plan {n}, semi pro : trajet lu sur l'image", n=i + 1), A.PRIX_LECTURE)
             self._poser_trace(t)
-            self.etat.setText(_("Trajet placé par l'IA : vérifiez-le dans « Régler le trajet et la caméra… »."))
-        self._lancer(lambda _t: SP.placer_par_ia(params, trace, self.taille, self.depart, texte), _("L'IA place le trajet sur l'image"), fin)
+            self.etat.setText(_("✓ {n} meuble(s) posé(s) en gris, trajet tracé autour : regardez les trois mises en scène, ou corrigez-le.",
+                                n=len(t.get("decor") or [])))
+        self._lancer(lambda _t: SP.lire_image(params, trace, self.taille, self.depart, texte), _("L'IA lit l'image : meubles et trajet"), fin)
 
     def continuite(self):
         self.ass.l_plans.setCurrentRow(self.i)

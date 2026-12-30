@@ -2348,11 +2348,12 @@ class DialogueAssistant(QDialog):
         from . import generateurs_video as GV
         from PySide6.QtGui import QStandardItemModel
         dispo = GV.disponibles(self.params)
-        for niv in ("complexe", "simple", "autre"):
-            ms = sorted((m for m in dispo if GV.niveau(m) == niv), key=lambda m: m["nom"].lower())
+        from . import choix_moteur as CM                 # 1.4.236 : par famille, avec ce qu'elle fait bien d'après nos essais
+        for fam in sorted(CM.AVIS) + [""]:
+            ms = sorted((m for m in dispo if CM.famille(m["id"]) == fam), key=lambda m: m["nom"].lower())
             if not ms:
                 continue
-            self.moteur.addItem("— " + GV.NIVEAUX[niv] + " —", None)
+            self.moteur.addItem("— " + (f"{fam.capitalize()} : {CM.AVIS[fam]['fort']}" if fam else _("Autres moteurs")) + " —", None)
             modele_ = self.moteur.model()
             if isinstance(modele_, QStandardItemModel):
                 modele_.item(self.moteur.count() - 1).setEnabled(False)
@@ -2366,14 +2367,13 @@ class DialogueAssistant(QDialog):
         seq = getattr(self, "seq", None)
         if lb is None or not seq or not seq.get("plans"):
             return
-        niv, raison, voulu = self.conseiller_moteur()
+        _niv, raison, voulu = self.conseiller_moteur()
         m = GV.modele(voulu, self.params) if voulu != "locale" else None
         if not m:
             lb.setText("")
             return
         actuel = self.moteur.currentData()
-        texte = _("Scène complexe ({r}) : « {m} » conseillé.", r=raison, m=m["nom"]) if niv == "complexe" else \
-            _("Scène simple ou moyenne ({r}) : « {m} » conseillé.", r=raison, m=m["nom"])
+        texte = _("★ « {m} » conseillé ; {r}.", m=m["nom"], r=raison)
         if actuel != voulu:
             texte += f" <a href='prendre'>{_('Le prendre')}</a>"
         am = GV.modele(actuel, self.params) if actuel and actuel not in ("locale", "flow") else None
@@ -2429,11 +2429,10 @@ class DialogueAssistant(QDialog):
         self._maj_conseil_moteur()
 
     def conseiller_moteur(self):
-        """1.4.157 : d'après la création (personnes, durée, voix) : scène complexe → Muse Video 2, sinon Grok ; dit pourquoi."""
+        """Le moteur conseillé pour cette création, et pourquoi (1.4.236 : la même règle que le semi pro, choix_moteur.py)."""
         seq = getattr(self, "seq", None)
-        niv, raison = A.complexite(seq)
         voulu = A.moteur_conseille(self.params, seq)
-        return niv, raison, voulu
+        return A.complexite(seq)[0], A.conseil_moteur([voulu], seq)[1], voulu
 
     # ------------------------------------------------------------------ navigation
     def _moteur_choisi(self, _i=None):
@@ -2715,8 +2714,9 @@ class DialogueAssistant(QDialog):
             image = la(e.get("planche")) or (src == "image" and la(self._image_cartes())) or (src == "photo" and la(e.get("photo"))) or (
                 src != "inventer" and (la(e.get("decoupe")) or any(la(i) for i in e.get("images") or [])))
             out.append((nom, noms, image, e["couleur"]))
-        # 1.4.231 : la carte « Directrice Phimax » répond aussi à « Directrice », si une seule carte commence ainsi
-        premiers = [SB_plat(x[0]).split()[0] for x in out]
+        # 1.4.231 : la carte « Directrice Phimax » répond aussi à « Directrice », si une seule carte commence ainsi ; jamais un lieu
+        # (1.4.236 : « le bureau », le meuble, n'est pas « Bureau Phimax »)
+        premiers = ["" if (x.get("genre") or x.get("type")) == "lieu" else SB_plat(x["nom"]).split()[0] for x in es if (x.get("nom") or "").strip()]
         for (nom, noms, _im, _c), mot in zip(out, premiers):
             if len(mot) >= 4 and premiers.count(mot) == 1 and mot not in {SB_plat(n) for x in out for n in x[1]}:
                 noms.append(mot)
@@ -2742,7 +2742,7 @@ class DialogueAssistant(QDialog):
         vus = {r for _a, _b, r in SB.reperer(texte, cartes + noms)}                  # le nom le plus long d'abord, cartes comprises
         pris = {SB_plat(n) for c in cartes for n in c}
         out = [e for k, e in enumerate(entrees) if len(cartes) + k in vus and not pris & {SB_plat(n) for n in noms[k]}]
-        partiels = MP.noms_partiels(entrees, pris)             # 1.4.231 : « Directrice » propose toutes les fiches « Directrice … »
+        partiels = MP.noms_partiels([e for e in entrees if e.get("genre") != "lieu"], pris)             # 1.4.231 : « Directrice » propose toutes les fiches « Directrice … »
         mots = list(partiels)
         base = cartes + noms
         for r in sorted({r - len(base) for _a, _b, r in SB.reperer(texte, base + [[m] for m in mots]) if r >= len(base)}):
@@ -2788,7 +2788,13 @@ class DialogueAssistant(QDialog):
         noms = self._noms_plans = self._noms_des_cartes()          # gardés : le dessin des cases ne relit pas le disque
         cites = {r for _a, _b, r in SB.reperer(texte, [n[1] for n in noms])}
         avec = [n for k, n in enumerate(noms) if k in cites and n[2]]
-        sans = [n[0] for k, n in enumerate(noms) if k in cites and not n[2]]
+        ou = {}                                                    # 1.4.236 : dans quels plans, pour ne pas inquiéter pour les autres
+        for r in range(t.rowCount()):
+            ici = "\n".join(t.item(r, c).text() for c in (0, 1) if t.item(r, c))
+            for _a, _b, k in SB.reperer(ici, [n[1] for n in noms]):
+                ou.setdefault(k, []).append(r + 1)
+        sans = [n[0] + (" (" + (_("plan {n}") if len(set(ou[k])) == 1 else _("plans {n}")).format(n=", ".join(map(str, sorted(set(ou[k]))))) + ")"
+                        if ou.get(k) and t.rowCount() > 1 else "") for k, n in enumerate(noms) if k in cites and not n[2]]
         bouts = [_("Avec leur image : {l}", l=", ".join(
             f"<span style='background:{n[3]};color:{SB.encre(n[3])}'>&nbsp;{html.escape(n[0])}&nbsp;</span>" for n in avec))] if avec else []
         if sans:
@@ -4129,6 +4135,8 @@ class DialogueAssistant(QDialog):
         i = self._plan_a_tracer() if i is None else i
         if i < 0 or self._en_calcul():
             return
+        self._suivre_bibliotheque(False)
+        self.l_plans.setCurrentRow(i)
         gardes = PAP.garder_ceux_d_avant(self.seq, i) if PAP.actif(self.seq) else []      # tracer la suite d'un plan, c'est le garder
         if gardes:
             Q.enregistrer(self.seq)
@@ -4149,7 +4157,7 @@ class DialogueAssistant(QDialog):
             note += "\n" + _("Blender sera téléchargé une fois depuis blender.org (environ {t} Mo).", t=blender.TAILLE_MO)
         d = DialogueTracePlan(self, _("Plan {n} : régler les déplacements", n=i + 1), depart, sujets, pl.get("duree") or Q.DUREE_PLAN,
                               pl.get("trace"), note)
-        d.assoit = TP.sassoit(pl.get("action"))
+        d.partir(pl.get("action"))
         if a_placer and not pl.get("trace"):
             d.deplacer_depart.setChecked(True)
             d.annoncer(_("Placez d'abord chacun sur l'image (tirez-le), puis décochez « Déplacer sa place de départ » pour tracer."))
@@ -4172,6 +4180,8 @@ class DialogueAssistant(QDialog):
         if ancienne is not None and ancienne.tache is not None:          # un essai en cours : on la montre, on n'en ouvre pas une autre
             reafficher(ancienne)
             return ancienne
+        self._suivre_bibliotheque(False)
+        self.l_plans.setCurrentRow(i)
         if PAP.actif(self.seq) and PAP.garder_ceux_d_avant(self.seq, i):          # comme « Régler les déplacements » : la suite part de leur fin
             Q.enregistrer(self.seq)
             self._remplir_video()
@@ -6673,10 +6683,24 @@ class DialogueAssistant(QDialog):
         self.etat.setText(_("Création reprise : {n} plan(s) déjà fait(s) gardé(s) ; « Fabriquer les plans qui restent » continue.",
                             n=len(faits)))
 
-    def _suivre_bibliotheque(self):
-        """1.4.57 : à la reprise, les personnes changées dans la bibliothèque depuis sont signalées ; une seule question."""
-        chg = [(p, A.change_dans_bibliotheque(self.params, p)) for p in self.seq.get("personnages") or [] if p.get("biblio")]
-        chg = [(p, c) for p, c in chg if c]
+    def _suivre_bibliotheque(self, encore=True):
+        """1.4.57 : à la reprise, les personnes changées dans la bibliothèque depuis sont signalées ; une seule question.
+        1.4.236 : aussi avant « Semi pro » et « Régler les déplacements » (création restée ouverte ; `encore` False : pas deux fois la même question) ;
+        une carte non reliée est proposée à la fiche du même nom ; un lieu sans image reprend la sienne."""
+        lieux = [li["nom"] for li in self.seq.get("lieux") or [] if A.relier_lieu(self.params, li)]
+        if lieux:
+            Q.enregistrer(self.seq)
+            self.etat.setText(_("✓ {l} : images reprises de votre bibliothèque.", l=", ".join(lieux)))
+        vus = {} if encore else self.__dict__.setdefault("_biblio_vus", {})
+        chg, liens = [], {}
+        for p in self.seq.get("personnages") or []:
+            x = A.homonyme(self.params, p) if p.get("genre") != "objet" else None
+            c = [_("fiche du même nom")] if x else A.change_dans_bibliotheque(self.params, p) if p.get("biblio") else []
+            if c and vus.get(p["nom"]) != c:
+                self.__dict__.setdefault("_biblio_vus", {})[p["nom"]] = c
+                chg.append((p, c))
+                if x:
+                    liens[p["nom"]] = x
         if not chg:
             return
         essai = getattr(self, "_test_suivre", None)
@@ -6689,6 +6713,8 @@ class DialogueAssistant(QDialog):
         if not oui:
             return
         for p, _c in chg:
+            if p["nom"] in liens:
+                p.update(biblio=liens[p["nom"]]["id"], biblio_genre=liens[p["nom"]]["genre"])
             A.reprendre_de_bibliotheque(self.params, p)
         Q.enregistrer(self.seq)
         self._remplir_cartes()

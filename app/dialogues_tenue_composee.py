@@ -240,6 +240,10 @@ class DialogueComposer(_Fenetre):
         self.b_moins = QPushButton(_("Retirer"))
         self.b_moins.clicked.connect(lambda: self.retirer())
         h.addWidget(self.b_moins)
+        self.b_vraie = QPushButton(_("Sa vraie image ({p} $)", p=_prix()))      # 1.4.236 (Philippe, 30/12 : « on n'a pas le dessin réel »)
+        self.b_vraie.setToolTip(_("Gemini dessine cette pièce seule, avec vos réglages ; elle est gardée dans votre bibliothèque et remplace le petit dessin"))
+        self.b_vraie.clicked.connect(lambda: self.dessiner_piece())
+        h.addWidget(self.b_vraie)
         h.addStretch(1)
         g.addLayout(h)
         self.liste = QListWidget()
@@ -716,6 +720,25 @@ class DialogueComposer(_Fenetre):
             return TC.dessiner(params, c), c
         return self._lancer(travail, _("Dessin de la tenue"), _("Gemini dessine la tenue (dix à trente secondes)…"), lambda r: self.dessins.ajouter(*r))
 
+    def dessiner_piece(self):
+        """La pièce choisie, seule, dessinée par Gemini : elle devient une pièce à moi, avec son image."""
+        from . import pieces_a_moi as PM
+        p, r = self.piece(), self.liste.currentRow()
+        if p is None or self.en_calcul():
+            return None
+        params, seule = self.params, TC.nettoyer({"pour": self.compo["pour"], "pieces": [p]})
+
+        def fini(png):
+            dit = TC.description(seule)
+            neuve = PM.faire(params, TC.famille(p), TC.nom_piece(p), dit, png, True, p if p["piece"] == TC.PERSO else None)
+            if r < len(self.compo["pieces"]):
+                self.compo["pieces"][r] = neuve
+                self._menus = ("",)
+                self._tout(r)
+                self.onglets.setCurrentIndex(1)
+            self._note = _("✓ « {n} » : sa vraie image est gardée dans votre bibliothèque.", n=TC.nom_piece(neuve))
+        return self._lancer(lambda: TC.dessiner(params, TC.traduire(seule)), _("Dessin d'une pièce"), _("Gemini dessine cette pièce (dix à trente secondes)…"), fini)
+
     def _revenir(self):
         """Un dessin précédent remet ses choix."""
         self.compo = TC.nettoyer(self.dessins.donnees())
@@ -735,6 +758,7 @@ class DialogueComposer(_Fenetre):
         p = self.piece()
         self.b_mienne.setVisible(bool(p) and p["piece"] == TC.PERSO)
         self.b_mienne.setEnabled(libre)
+        self.b_vraie.setEnabled(libre and bool(p))
         self.dessins.montrer_piece(vignette(p, 300, 300) if p and not a_jour else None)
         self.b_plus.setEnabled(libre)
         self.pour.setEnabled(libre)

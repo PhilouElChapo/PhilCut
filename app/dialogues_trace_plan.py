@@ -154,7 +154,8 @@ class VueImage(Vue):
 
     def sol(self, pos, z=0.0):
         c = self.cadre()
-        x, y = self.d.camera().sol((pos.x() - c.x()) / c.width(), (pos.y() - c.y()) / c.height(), z)
+        fond = self.d.trace.get("fond") or 0                   # 1.4.236 : derrière un meuble, on s'arrête au mur du fond
+        x, y = self.d.camera().sol_piece((pos.x() - c.x()) / c.width(), (pos.y() - c.y()) / c.height(), z, max(0.0, fond - 0.3))
         return round(x, 3), round(max(0.4, y), 3)
 
     def ecran(self, pt):
@@ -206,6 +207,14 @@ class VueImage(Vue):
         p.drawPixmap(c.toRect(), self.pix)
         p.setClipRect(c)
         t = self.d.instant()
+        p.setBrush(Qt.NoBrush)
+        for m in self.d.trace.get("decor") or []:             # les meubles lus sur l'image : leur trace au sol
+            q = [self.ecran({"x": m["x"] + a * m["dims"][0] / 2, "y": max(0.3, m["y"] + b * m["dims"][1] / 2)}) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            if None not in q:
+                p.setPen(QPen(QColor(0, 0, 0, 150), 3))
+                p.drawPolygon(QPolygonF(q))
+                p.setPen(QPen(QColor(255, 255, 255, 220), 1, Qt.DashLine))
+                p.drawPolygon(QPolygonF(q))
         for i, s in enumerate(self.d.trace["sujets"]):
             x, y, z, _c = T.ou(s, t, self.d.trace["duree"])
             r = self._silhouette(s, x, y, z)
@@ -259,7 +268,8 @@ class VueDessus(Vue):
 
     def _recul(self):
         """Mètres montrés derrière la caméra de départ : il en faut pour y tirer celle d'arrivée."""
-        return 2.5 if self.d.trace.get("camera") == "libre" else 0.0
+        a = self.d.arrivee()
+        return max(3.0, 1.5 - a["y"]) if a else 0.0
 
     def _sol_y(self):
         return self.height() - 24 - self._recul() * self._k()
@@ -291,7 +301,8 @@ class VueDessus(Vue):
     def etendue(self):
         """(demi-largeur, profondeur) montrées, en mètres ; figées pendant qu'on tire un point."""
         if self._etendue is None or not (self._pris or self._trait or self._cam):
-            P = [q for s in self.d.trace["sujets"] for q in s["points"]]
+            P = [q for s in self.d.trace["sujets"] for q in s["points"]] + [
+                {"x": m["x"], "y": m["y"] + m["dims"][1] / 2} for m in self.d.trace.get("decor") or []]
             fond = max([q["y"] for q in P] + [5]) * 1.25
             large = max([abs(q["x"]) for q in P] + [2]) * 1.25
             r = self.width() / max(1, self.height() - 24)
@@ -343,6 +354,7 @@ class VueDessus(Vue):
         p.setBrush(QColor("#2c2c2c"))
         p.drawRect(QRectF(o.x() - 10, o.y() + 3, 20, 13))
         p.drawPolygon(QPolygonF([o + QPointF(-4, 3), o + QPointF(4, 3), o + QPointF(8, -4), o + QPointF(-8, -4)]))
+        self._decor(p)
         self._arrivee(p, o)
         p.setPen(QColor("#333333"))
         p.drawText(QRectF(4, self.height() - 21, 160, 18), Qt.AlignLeft | Qt.AlignVCenter, _("un carreau = {n} m", n=pas))
@@ -364,6 +376,22 @@ class VueDessus(Vue):
             self._etiquette(p, self._boite(s, x, y).topLeft() + QPointF(0, -2), s["nom"], QColor(s["couleur"]))
         self._fin_dessin(p)
 
+
+    def _decor(self, p):
+        """1.4.236 : les meubles de l'image, et le mur du fond."""
+        k, fond = self._k(), self.d.trace.get("fond")
+        if fond:
+            y = self.ecran({"x": 0, "y": fond}).y()
+            p.setPen(QPen(QColor("#777777"), 3))
+            p.drawLine(QPointF(0, y), QPointF(self.width(), y))
+        for m in self.d.trace.get("decor") or []:
+            q = self.ecran(m)
+            r = QRectF(q.x() - m["dims"][0] * k / 2, q.y() - m["dims"][1] * k / 2, m["dims"][0] * k, m["dims"][1] * k)
+            p.setPen(QPen(QColor("#6b6f75"), 1))
+            p.setBrush(QColor("#b9bdc3"))
+            p.drawRect(r)
+            p.setPen(QColor("#333333"))
+            p.drawText(r.adjusted(-30, -8, 30, 8), Qt.AlignCenter, m["nom"])
 
     def _arrivee(self, p, o):
         """La caméra d'arrivée : son trajet, sa place et ce qu'elle vise."""
@@ -464,7 +492,9 @@ class DialogueTracePlan(QDialog):
         self.regard = QComboBox()
         for k, lib in T.REGARDS:
             self.regard.addItem(lib, k)
-        g.addWidget(QLabel(_("Finit tourné")), 1, 5, Qt.AlignRight)
+        self.regard.setToolTip(_("Comment son corps est tourné : à l'arrivée, ou de ce point jusqu'au suivant pendant qu'il avance"))
+        self.l_regard = QLabel(_("Finit tourné"))
+        g.addWidget(self.l_regard, 1, 5, Qt.AlignRight)
         g.addWidget(self.regard, 1, 6)
         self.voit, self.forme = QComboBox(), QComboBox()          # 1.4.235 : où elle regarde ; œuf ou pantin
         for k, lib in T.VOIT:
@@ -578,6 +608,13 @@ class DialogueTracePlan(QDialog):
         w.setSuffix(suffixe)
         return w
 
+    def partir(self, phrase):
+        """1.4.236 : ce que dit la phrase du plan : s'asseoir à l'arrivée ; un trajet neuf part assis, ou après un court instant."""
+        self.assoit = T.sassoit(phrase)
+        if all(len(s["points"]) < 2 for s in self.trace["sujets"]):
+            T.partir_de_l_image(self.trace, phrase)
+        self.maj()
+
     def annoncer(self, texte):
         self.l_aide.setText("<b>" + texte + "</b>")
 
@@ -597,7 +634,7 @@ class DialogueTracePlan(QDialog):
         if self.trace.get("camera") != "libre":
             self._noter()
         a = dict(T.arrivee_proposee(self.trace), **(self.trace.get("arrivee") or {}))
-        self.trace.update(camera="libre", arrivee=dict(a, x=round(x, 2), y=round(max(-2.4, y), 2)))
+        self.trace.update(camera="libre", arrivee=dict(a, x=round(x, 2), y=round(max(-8.0, y), 2)))
         self.maj()
 
     def regard_vu(self, s, t):
@@ -692,7 +729,9 @@ class DialogueTracePlan(QDialog):
             self.z.setValue(float(pt.get("z") or 0))
             self.geste.setCurrentIndex(max(0, self.geste.findData(pt.get("geste") or "")))
             self.expr.setCurrentIndex(max(0, self.expr.findData(pt.get("expression") or "")))
-            self.regard.setCurrentIndex(max(0, self.regard.findData(s.get("regard") or "trajet")))
+            dernier = self.p == len(s["points"]) - 1
+            self.l_regard.setText(_("Finit tourné") if dernier else _("Tourné"))
+            self.regard.setCurrentIndex(max(0, self.regard.findData((s.get("regard") if dernier else pt.get("tourne")) or "trajet")))
             self.voit.setCurrentIndex(max(0, self.voit.findData(pt.get("voit") or "")))
             self.forme.setCurrentIndex(max(0, self.forme.findData(s.get("forme") or "")))
             for w, x in zip(self.tete, pt.get("tete") or (0, 0, 0)):
@@ -737,7 +776,13 @@ class DialogueTracePlan(QDialog):
             if self.p > 0:
                 pt["t"] = round(self.t.value(), 2) if self.a_t.isChecked() else None
             pt["pause"], pt["z"] = round(self.pause.value(), 2), round(self.z.value(), 2)
-            pt["geste"], pt["expression"], s["regard"] = self.geste.currentData(), self.expr.currentData(), self.regard.currentData()
+            pt["geste"], pt["expression"] = self.geste.currentData(), self.expr.currentData()
+            if self.p == len(s["points"]) - 1:
+                s["regard"] = self.regard.currentData()
+            elif self.regard.currentData() != "trajet":
+                pt["tourne"] = self.regard.currentData()
+            else:
+                pt.pop("tourne", None)
             if s["genre"] != "objet":
                 s["forme"] = self.forme.currentData()
                 for cle, x in (("voit", self.voit.currentData()), ("tete", [w.value() for w in self.tete])):
