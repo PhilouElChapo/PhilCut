@@ -800,10 +800,23 @@ def deja_crees():
     from .recettes_ia import _recettes_dans
     out = {}
     for ch, rec in _recettes_dans(creations.dossier()):
-        if rec.get("famille") == "video" and rec.get("effet") and os.path.exists(ch):
+        if rec.get("famille") == "video" and rec.get("effet") and rec.get("vignette", True) and os.path.exists(ch):
             if rec["effet"] not in out or os.path.getmtime(ch) > os.path.getmtime(out[rec["effet"]]):
                 out[rec["effet"]] = ch
     return out
+
+
+def retirer_de_la_vignette(effet):
+    """1.4.237 (Philippe, 31/12 : « une vidéo du début de nos essais que je ne peux pas retirer ») : les clips déjà créés avec cet effet ne lui servent
+    plus de vignette ; les fichiers restent, un prochain clip la remplacera de nouveau. Renvoie leur nombre."""
+    from . import creations
+    from .recettes_ia import _recettes_dans
+    n = 0
+    for ch, rec in list(_recettes_dans(creations.dossier())):
+        if rec.get("effet") == effet and rec.get("vignette", True):
+            creations.ecrire(ch, dict(rec, vignette=False))
+            n += 1
+    return n
 
 
 def visage_de(img):

@@ -86,6 +86,8 @@ class DialogueAtelierIA(QDialog):
         self.liste.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.liste.setTextElideMode(Qt.ElideNone)
         self.liste.setResizeMode(QListWidget.Adjust)
+        self.liste.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.liste.customContextMenuRequested.connect(self._menu_vignette)
         self.liste.currentItemChanged.connect(self._choisi)
         vg.addWidget(self.liste, 1)
         self.sur_mon_image = QCheckBox(_("Montrer le mouvement sur mon image"))
@@ -346,6 +348,8 @@ class DialogueAtelierIA(QDialog):
                 continue
             if th and e.get("groupe") != th:
                 continue
+            if e.get("retire") and e["id"] != getattr(self, "_repris", ""):      # 1.4.237 : plus proposé ; une ancienne création se rouvre
+                continue
             ok, _m = EI.disponible(e, self.ed.params)
             it = QListWidgetItem(("★ " if e.get("perso") else "") + (EI.nom_court(e) if film else e["nom"]) + ("" if ok else "  ⚠"))
             it.setData(Qt.UserRole, e)
@@ -379,6 +383,28 @@ class DialogueAtelierIA(QDialog):
         else:
             self._battement.stop()
 
+    def _menu_vignette(self, pos):
+        """Clic droit sur une vignette qui montre un de vos clips : revenir à l'aperçu normal, sans effacer le fichier."""
+        it = self.liste.itemAt(pos)
+        e = it.data(Qt.UserRole) if it else None
+        if not e or self.famille.currentData() != "video" or (self._boucles.get(e["id"]) or ("", "", ""))[2] != "clip":
+            return None
+        from PySide6.QtWidgets import QMenu
+        m = QMenu(self)
+        a = m.addAction(_("Retirer mon clip de cette vignette"))
+        a.setToolTip(_("L'aperçu normal revient ; votre vidéo n'est pas effacée"))
+        m.setToolTipsVisible(True)
+        a.triggered.connect(lambda: self.retirer_clip(e))
+        if not getattr(self, "_test_menu", False):
+            m.exec(self.liste.viewport().mapToGlobal(pos))
+        return m
+
+    def retirer_clip(self, e):
+        from . import apercu_effets as A
+        A.retirer_de_la_vignette(e["id"])
+        self.info.setText(_("✓ « {n} » : l'aperçu normal revient. Votre vidéo reste dans vos créations.", n=EI.nom_court(e)))
+        self._dessiner_apercus()
+
     def _cout(self, e):
         p = EI.prix(e, self.ed.params)
         return _("Par l'IA cloud, environ {p} $ (prix demandé avant)", p=f"{p:.2f}".replace(".", ",")) if p else _("Gratuit, sur ce poste")
@@ -400,7 +426,7 @@ class DialogueAtelierIA(QDialog):
         self._boucles, self._recus = {}, []
         vus = [self.liste.item(i).data(Qt.UserRole) for i in range(self.liste.count())]
         ids = {e["id"] for e in vus}
-        effets = vus + [e for e in EI.tous(self.ed.params) if e["famille"] == "video" and e["id"] not in ids]
+        effets = vus + [e for e in EI.tous(self.ed.params) if e["famille"] == "video" and e["id"] not in ids and not e.get("retire")]
         source, recus, vrais = self.source, self._recus, not self.sur_mon_image.isChecked()
         self._position_vue = self.ed.timeline.position
         self._dessin = Tache(lambda t: A.tout_dessiner(source, effets, lambda i, ims, quoi: recus.append((i, ims, quoi)), t.arret_demande,
@@ -1314,6 +1340,9 @@ class DialogueAtelierIA(QDialog):
         i = self.famille.findData(fam) if hasattr(self, "famille") else -1
         if i >= 0:
             self.famille.setCurrentIndex(i)
+        if any(e.get("retire") and e["id"] == recette.get("effet") for e in EI.tous(self.ed.params)):
+            self._repris = recette["effet"]
+            self._remplir()
         for k in range(self.liste.count()):
             if (self.liste.item(k).data(Qt.UserRole) or {}).get("id") == recette.get("effet"):
                 self.liste.setCurrentRow(k)

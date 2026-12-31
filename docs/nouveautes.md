@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.236 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.237 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.237 (effets tout faits)
+- « Animer l'image (Wan, experimental) » n'est plus propose : resultat trop faible. « Mini video » et « Photo 3D » le remplacent. Les clips deja faits restent, et se rouvrent.
+- Clic droit sur une vignette : « Retirer mon clip de cette vignette ». L'apercu normal revient, la video n'est pas effacee.
 
 ### 1.4.236 (semi pro : la scene part de l'image)
 - La personne est placee a sa vraie place sur l'image, gratuitement et sans IA en ligne. Si la phrase dit « assise... se leve », elle part assise, puis se leve avant de marcher.

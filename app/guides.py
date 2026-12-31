@@ -1375,7 +1375,7 @@ def _guides_integres():
              {"texte": _("Placez la ligne rouge sur la dernière image du premier rush.")},
              {"texte": _("Arrêt sur image : clic droit sur le plan › « Figer l'image à cet endroit (cadre photo, légende)… »."),
               "montrer": {"clic_droit": [_("Figer l'image à cet endroit (cadre photo, légende)…")]}},
-             {"texte": _("Ou l'animer : Fabrique IA › Vidéo › Effets tout faits sur le film… › « Animer l'image » ou « Photo 3D à partir de "
+             {"texte": _("Ou l'animer : Fabrique IA › Vidéo › Effets tout faits sur le film… › « Photo 3D à partir de "
                          "l'image (3 s) » › Créer, regarder, Poser."),
               "montrer": {"menu": [_("Fabrique IA"), _("Vidéo"), _("Effets tout faits sur le film (en images)…")]},
               "fait": "fenetre:DialogueAtelierIA"},

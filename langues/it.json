@@ -14074,7 +14074,6 @@
  "Grok, par xAI : une tenue décrite par une phrase": "Grok, di xAI: un abito descritto da una frase",
  "La dessiner d'abord ({p} $)": "Disegnarla prima ({p} $)",
  "Montrer le mouvement sur mon image": "Mostra il movimento sulla mia immagine",
- "Ou l'animer : Fabrique IA › Vidéo › Effets tout faits sur le film… › « Animer l'image » ou « Photo 3D à partir de l'image (3 s) » › Créer, regarder, Poser.": "Oppure animarla: Fabbrica IA › Video › Effetti pronti sul film… › «Anima l'immagine» o «Foto 3D dall'immagine (3 s)» › Crea, guardare, Posa.",
  "Ou seulement flouter le fond : ligne rouge sur le plan, puis Fabrique IA › Vidéo › Effets tout faits sur le film… › « Flou d'arrière-plan (effet portrait) » › Créer.": "O solo sfocare lo sfondo: linea rossa sull'inquadratura, poi Fabbrica IA › Video › Effetti pronti sul film… › «Sfocatura dello sfondo (effetto ritratto)» › Crea.",
  "Plus de cinquante effets montrés en mouvement sur votre image : objets, météo, caméra, personnes, tenue, styles": "Più di cinquanta effetti in movimento sulla vostra immagine: oggetti, meteo, camera, persone, abito, stili",
  "Seulement si vous voulez la réutiliser : sans ce clic, l'essai disparaît avec la fenêtre": "Solo se volete riusarla: senza questo clic, la prova sparisce con la finestra",
@@ -14873,5 +14872,9 @@
  "Trois quarts, vers la droite": "Tre quarti, verso destra",
  "{n} sort du cadre à {t} s : caméra « Garder tout le monde dans le cadre » ?": "{n} esce dall'inquadratura a {t} s: camera «Tenere tutti nell'inquadratura»?",
  "{n} s'en va à {d} m : trop loin pour une pièce. Rapprochez ce point sur la vue de dessus.": "{n} va a {d} m: troppo lontano per una stanza. Avvicini questo punto nella vista dall'alto.",
- "{n} traverse : {m}. Faites le tour sur la vue de dessus.": "{n} attraversa: {m}. Ci giri attorno nella vista dall'alto."
+ "{n} traverse : {m}. Faites le tour sur la vue de dessus.": "{n} attraversa: {m}. Ci giri attorno nella vista dall'alto.",
+ "Ou l'animer : Fabrique IA › Vidéo › Effets tout faits sur le film… › « Photo 3D à partir de l'image (3 s) » › Créer, regarder, Poser.": "Oppure animarla: Fabbrica IA › Video › Effetti pronti sul film… › «Foto 3D dall'immagine (3 s)» › Crea, guardare, Posa.",
+ "Retirer mon clip de cette vignette": "Togliere la mia clip da questa miniatura",
+ "L'aperçu normal revient ; votre vidéo n'est pas effacée": "Torna l'anteprima normale; il suo video non viene cancellato",
+ "✓ « {n} » : l'aperçu normal revient. Votre vidéo reste dans vos créations.": "✓ «{n}»: torna l'anteprima normale. Il suo video resta nelle sue creazioni."
 }

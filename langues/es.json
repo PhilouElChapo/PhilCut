@@ -14074,7 +14074,6 @@
  "Grok, par xAI : une tenue décrite par une phrase": "Grok, de xAI: un atuendo descrito con una frase",
  "La dessiner d'abord ({p} $)": "Dibujarla primero ({p} $)",
  "Montrer le mouvement sur mon image": "Mostrar el movimiento en mi imagen",
- "Ou l'animer : Fabrique IA › Vidéo › Effets tout faits sur le film… › « Animer l'image » ou « Photo 3D à partir de l'image (3 s) » › Créer, regarder, Poser.": "O animarla: Fábrica IA › Vídeo › Efectos listos sobre la película… › «Animar la imagen» o «Foto 3D a partir de la imagen (3 s)» › Crear, mirar, Colocar.",
  "Ou seulement flouter le fond : ligne rouge sur le plan, puis Fabrique IA › Vidéo › Effets tout faits sur le film… › « Flou d'arrière-plan (effet portrait) » › Créer.": "O solo desenfocar el fondo: línea roja en el plano, luego Fábrica IA › Vídeo › Efectos listos sobre la película… › «Desenfoque de fondo (efecto retrato)» › Crear.",
  "Plus de cinquante effets montrés en mouvement sur votre image : objets, météo, caméra, personnes, tenue, styles": "Más de cincuenta efectos en movimiento sobre su imagen: objetos, clima, cámara, personas, atuendo, estilos",
  "Seulement si vous voulez la réutiliser : sans ce clic, l'essai disparaît avec la fenêtre": "Solo si quiere reutilizarla: sin este clic, la prueba desaparece con la ventana",
@@ -14873,5 +14872,9 @@
  "Trois quarts, vers la droite": "Tres cuartos, hacia la derecha",
  "{n} sort du cadre à {t} s : caméra « Garder tout le monde dans le cadre » ?": "{n} sale del cuadro a los {t} s: ¿cámara «Mantener a todos en el cuadro»?",
  "{n} s'en va à {d} m : trop loin pour une pièce. Rapprochez ce point sur la vue de dessus.": "{n} se va a {d} m: demasiado lejos para una habitación. Acerque ese punto en la vista desde arriba.",
- "{n} traverse : {m}. Faites le tour sur la vue de dessus.": "{n} atraviesa: {m}. Rodéelo en la vista desde arriba."
+ "{n} traverse : {m}. Faites le tour sur la vue de dessus.": "{n} atraviesa: {m}. Rodéelo en la vista desde arriba.",
+ "Ou l'animer : Fabrique IA › Vidéo › Effets tout faits sur le film… › « Photo 3D à partir de l'image (3 s) » › Créer, regarder, Poser.": "O animarla: Fábrica IA › Vídeo › Efectos listos sobre la película… › «Foto 3D a partir de la imagen (3 s)» › Crear, mirar, Colocar.",
+ "Retirer mon clip de cette vignette": "Quitar mi clip de esta miniatura",
+ "L'aperçu normal revient ; votre vidéo n'est pas effacée": "Vuelve la vista previa normal; su vídeo no se borra",
+ "✓ « {n} » : l'aperçu normal revient. Votre vidéo reste dans vos créations.": "✓ «{n}»: vuelve la vista previa normal. Su vídeo sigue en sus creaciones."
 }

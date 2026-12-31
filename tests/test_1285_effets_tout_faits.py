@@ -78,6 +78,35 @@ class Apercus(unittest.TestCase):
 
 
 class Fenetre(unittest.TestCase):
+    def test_retirer_mon_clip_et_effet_retire(self):
+        """1.4.237 (Philippe, 31/12) : l'effet Wan n'est plus proposé ; un vieux clip s'enlève de la vignette sans être effacé."""
+        from app import creations
+        from app.dialogues_creatif import DialogueAtelierIA
+        d = tempfile.mkdtemp()
+        v = T84.video(os.path.join(d, "c.mp4"), "360x640", 1, son=False)
+        creations.ecrire(v, {"famille": "video", "effet": "etf_or", "prompt": "x"})
+        T84.Fenetres.setUpClass()
+        with mock.patch.object(creations, "dossier", return_value=d):
+            self.assertEqual(A.deja_crees(), {"etf_or": v})
+            dl = DialogueAtelierIA(T84.Fenetres.ed, "video")
+            dl._dessiner_apercus = lambda: None
+            ids = lambda: [dl.liste.item(k).data(256)["id"] for k in range(dl.liste.count())]      # noqa: E731
+            self.assertNotIn("v_animer", ids())
+            dl._test_menu = True
+            it = dl.liste.item(ids().index("etf_or"))
+            dl.liste.scrollToItem(it)
+            pos = dl.liste.visualItemRect(it).center()
+            dl._boucles = {}
+            self.assertIsNone(dl._menu_vignette(pos))                       # pas un de mes clips : pas de menu
+            dl._boucles = {"etf_or": ([], [], "clip")}
+            dl._menu_vignette(pos).actions()[0].trigger()
+            self.assertEqual(A.deja_crees(), {})
+            self.assertTrue(os.path.exists(v))
+            dl._boucles = {}
+            dl.reprendre({"famille": "video", "effet": "v_animer", "prompt": "la mer bouge"})       # une ancienne création se rouvre
+            self.assertEqual(dl.effet()["id"], "v_animer")
+            dl.close()
+
     def test_vignettes_themes_et_personne(self):
         from app.dialogues_creatif import DialogueAtelierIA
         from app.widgets import debordements

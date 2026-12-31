@@ -101,7 +101,7 @@ EFFETS = [
      "prompt": "", "force": 1.2},
     {"id": "v_transition_fonte", "famille": "video", "moteur": "fonte", "nom": _("Transition fonte : un plan coule et découvre l'autre"),
      "prompt": "", "force": 1.6},
-    {"id": "v_animer", "famille": "video", "moteur": "video", "nom": _("Animer l'image (Wan, expérimental)"),
+    {"id": "v_animer", "famille": "video", "moteur": "video", "nom": _("Animer l'image (Wan, expérimental)"), "retire": True,
      "prompt": "slow cinematic camera push in, gentle natural motion", "force": 2.5},
 ]
 for _k, _n, _c in __import__("app.creatif", fromlist=["STYLES_MUSIQUE"]).STYLES_MUSIQUE:

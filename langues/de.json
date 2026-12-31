@@ -14074,7 +14074,6 @@
  "Grok, par xAI : une tenue décrite par une phrase": "Grok, von xAI: ein mit einem Satz beschriebenes Outfit",
  "La dessiner d'abord ({p} $)": "Zuerst zeichnen ({p} $)",
  "Montrer le mouvement sur mon image": "Bewegung auf meinem Bild zeigen",
- "Ou l'animer : Fabrique IA › Vidéo › Effets tout faits sur le film… › « Animer l'image » ou « Photo 3D à partir de l'image (3 s) » › Créer, regarder, Poser.": "Oder animieren: KI-Fabrik › Video › Fertige Effekte auf dem Film… › „Bild animieren“ oder „3D-Foto aus dem Bild (3 s)“ › Erstellen, ansehen, Einfügen.",
  "Ou seulement flouter le fond : ligne rouge sur le plan, puis Fabrique IA › Vidéo › Effets tout faits sur le film… › « Flou d'arrière-plan (effet portrait) » › Créer.": "Oder nur den Hintergrund unscharf machen: rote Linie auf die Einstellung, dann KI-Fabrik › Video › Fertige Effekte auf dem Film… › „Hintergrundunschärfe (Porträteffekt)“ › Erstellen.",
  "Plus de cinquante effets montrés en mouvement sur votre image : objets, météo, caméra, personnes, tenue, styles": "Über fünfzig Effekte in Bewegung auf Ihrem Bild: Objekte, Wetter, Kamera, Personen, Outfit, Stile",
  "Seulement si vous voulez la réutiliser : sans ce clic, l'essai disparaît avec la fenêtre": "Nur wenn Sie es wiederverwenden möchten: Ohne diesen Klick verschwindet die Probe mit dem Fenster",
@@ -14873,5 +14872,9 @@
  "Trois quarts, vers la droite": "Dreiviertel, nach rechts",
  "{n} sort du cadre à {t} s : caméra « Garder tout le monde dans le cadre » ?": "{n} verlässt das Bild bei {t} s: Kamera „Alle im Bild behalten“?",
  "{n} s'en va à {d} m : trop loin pour une pièce. Rapprochez ce point sur la vue de dessus.": "{n} entfernt sich {d} m: zu weit für einen Raum. Rücken Sie diesen Punkt in der Ansicht von oben näher.",
- "{n} traverse : {m}. Faites le tour sur la vue de dessus.": "{n} läuft durch: {m}. Gehen Sie in der Ansicht von oben außen herum."
+ "{n} traverse : {m}. Faites le tour sur la vue de dessus.": "{n} läuft durch: {m}. Gehen Sie in der Ansicht von oben außen herum.",
+ "Ou l'animer : Fabrique IA › Vidéo › Effets tout faits sur le film… › « Photo 3D à partir de l'image (3 s) » › Créer, regarder, Poser.": "Oder animieren: KI-Fabrik › Video › Fertige Effekte auf dem Film… › „3D-Foto aus dem Bild (3 s)“ › Erstellen, ansehen, Einfügen.",
+ "Retirer mon clip de cette vignette": "Meinen Clip aus dieser Vorschau entfernen",
+ "L'aperçu normal revient ; votre vidéo n'est pas effacée": "Die normale Vorschau kehrt zurück; Ihr Video wird nicht gelöscht",
+ "✓ « {n} » : l'aperçu normal revient. Votre vidéo reste dans vos créations.": "✓ „{n}“: Die normale Vorschau ist zurück. Ihr Video bleibt in Ihren Kreationen."
 }

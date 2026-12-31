@@ -14083,7 +14083,6 @@
  "Grok, par xAI : une tenue décrite par une phrase": "Grok, by xAI: an outfit described in a sentence",
  "La dessiner d'abord ({p} $)": "Draw it first (${p})",
  "Montrer le mouvement sur mon image": "Show the movement on my picture",
- "Ou l'animer : Fabrique IA › Vidéo › Effets tout faits sur le film… › « Animer l'image » ou « Photo 3D à partir de l'image (3 s) » › Créer, regarder, Poser.": "Or animate it: AI Factory › Video › Ready-made effects on the film… › “Animate the picture” or “3D photo from the picture (3 s)” › Create, watch, Place.",
  "Ou seulement flouter le fond : ligne rouge sur le plan, puis Fabrique IA › Vidéo › Effets tout faits sur le film… › « Flou d'arrière-plan (effet portrait) » › Créer.": "Or just blur the background: red line on the shot, then AI Factory › Video › Ready-made effects on the film… › “Background blur (portrait effect)” › Create.",
  "Plus de cinquante effets montrés en mouvement sur votre image : objets, météo, caméra, personnes, tenue, styles": "More than fifty effects shown moving on your picture: objects, weather, camera, people, outfit, styles",
  "Seulement si vous voulez la réutiliser : sans ce clic, l'essai disparaît avec la fenêtre": "Only if you want to reuse it: without this click, the trial disappears with the window",
@@ -14882,5 +14881,9 @@
  "Trois quarts, vers la droite": "Three-quarter, towards the right",
  "{n} sort du cadre à {t} s : caméra « Garder tout le monde dans le cadre » ?": "{n} leaves the frame at {t} s: camera “Keep everyone in frame”?",
  "{n} s'en va à {d} m : trop loin pour une pièce. Rapprochez ce point sur la vue de dessus.": "{n} goes {d} m away: too far for a room. Bring this point closer in the view from above.",
- "{n} traverse : {m}. Faites le tour sur la vue de dessus.": "{n} walks through: {m}. Go around it in the view from above."
+ "{n} traverse : {m}. Faites le tour sur la vue de dessus.": "{n} walks through: {m}. Go around it in the view from above.",
+ "Ou l'animer : Fabrique IA › Vidéo › Effets tout faits sur le film… › « Photo 3D à partir de l'image (3 s) » › Créer, regarder, Poser.": "Or animate it: AI Factory › Video › Ready-made effects on the film… › “3D photo from the picture (3 s)” › Create, watch, Place.",
+ "Retirer mon clip de cette vignette": "Remove my clip from this thumbnail",
+ "L'aperçu normal revient ; votre vidéo n'est pas effacée": "The normal preview comes back; your video is not deleted",
+ "✓ « {n} » : l'aperçu normal revient. Votre vidéo reste dans vos créations.": "✓ “{n}”: the normal preview is back. Your video stays in your creations."
 }
