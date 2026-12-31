@@ -4191,7 +4191,7 @@ class DialogueAssistant(QDialog):
             self.etat.setText(_("Plan {n} : il faut d'abord son image de départ (étape « 4. Les images », ou garder le plan d'avant).", n=i + 1))
             return None
         self._semi = DialogueSemiPro(self, i, depart)
-        self._semi.open()
+        self._semi.show()                                  # 1.4.238 : sans bloquer PhilCut, pour suivre le calcul en bas
         return self._semi
 
     def _tracer_en_gris(self, i, trace, taille, depart):

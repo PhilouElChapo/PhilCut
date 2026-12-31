@@ -1614,6 +1614,8 @@ class ApercuCreation(QWidget):
             self.video = QVideoWidget()
             self.zone_video.layout().addWidget(self.video)
         self.lecteur.setVideoOutput(self.video if video else None)
+        if self.lecteur.source() == QUrl.fromLocalFile(chemin):      # même fichier refait : sans cela, le lecteur ne le relit pas
+            self.lecteur.setSource(QUrl())
         self.lecteur.setSource(QUrl.fromLocalFile(chemin))
 
     def vider(self):
@@ -1652,7 +1654,7 @@ class ApercuCreation(QWidget):
             self.b_lire.setText("❚❚ " + _("Pause"))
 
     def _boucle(self):
-        if self.lecteur is not None and self.position() >= self.fin.value():     # on n'entend que le morceau gardé
+        if self.lecteur is not None and self.position() >= self.fin.value() - 0.15:     # avant la toute fin : au bout, l'écran devient noir ; on n'entend que le morceau gardé
             self.lecteur.pause()
             self._tic.stop()
             self.lecteur.setPosition(int(self.debut.value() * 1000))

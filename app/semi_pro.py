@@ -55,15 +55,17 @@ def trace_de_base(seq, i, depart, taille, image_cartes=""):
 CONSIGNE_LIRE = """Tu prépares la mise en scène d'un plan de film d'après son image de départ. Tu reçois l'image, l'action et les personnes.
 Les positions sur l'image sont en fractions : 0,0 en haut à gauche ; 1,1 en bas à droite. Les distances et les tailles sont en mètres réels.
 horizon : la hauteur (v) de la ligne d'horizon, là où se rejoignent les lignes du sol.
-fond : la distance entre la caméra et le mur du fond de la pièce ; 0 en extérieur.
+fond : la distance entre la caméra et le mur du fond de la pièce ; 0 en extérieur. pied_mur : la hauteur (v) où le sol rencontre ce mur, même deviné
+derrière un meuble.
 meubles : au plus 8, ceux qui gênent le passage ou qui servent à l'action (bureau, fauteuil, meuble bas, table, voiture...). nom en français ; en : le
 nom en anglais ; derriere : le nom du meuble de ta liste derrière lequel il se trouve, vu de la caméra, ou "" ; boite [u0, v0, u1, v1] : ses bords visibles ; l, p, h : largeur vue de la caméra, profondeur, hauteur réelles ; au_sol : true si l'on
 voit son pied avant toucher le sol.
 sujets : pour chaque personne, boite [u0, v0, u1, v1] de la tête aux pieds, assise : true si elle est assise ou appuyée sur un meuble au départ, puis
 trajet : ses étapes APRES le départ (au plus 6, vide si elle reste sur place), chacune dite par rapport aux meubles : meuble : le nom exact d'un meuble
 de ta liste ; cote : "devant" (entre la caméra et lui), "derriere", "gauche", "droite" (vus de la caméra), "dessus" (elle s'y assoit). Pour contourner un
-meuble, donne chaque côté par lequel elle passe. geste, à la dernière étape : "", "assis", "prend", "salut", "parle", "telephone".
-Réponds en JSON : {"horizon": 0.45, "fond": 6.5, "meubles": [{"nom": "bureau", "en": "wooden desk", "derriere": "", "boite": [0.3, 0.6, 0.9, 1.0], "l": 2.2, "p": 1.0,
+meuble, donne chaque côté par lequel elle passe : « fait le tour du bureau » = devant, puis le côté opposé à son départ, puis l'arrivée. La dernière étape
+est l'endroit exact où elle s'arrête : « près du fauteuil » d'un bureau = à côté de ce fauteuil, donc derrière le bureau. geste, à la dernière étape : "", "assis", "prend", "salut", "parle", "telephone".
+Réponds en JSON : {"horizon": 0.45, "fond": 6.5, "pied_mur": 0.7, "meubles": [{"nom": "bureau", "en": "wooden desk", "derriere": "", "boite": [0.3, 0.6, 0.9, 1.0], "l": 2.2, "p": 1.0,
 "h": 0.75, "au_sol": true}], "sujets": [{"nom": "...", "boite": [0.1, 0.2, 0.3, 0.95], "assise": false, "trajet": [{"meuble": "bureau", "cote": "devant"}],
 "geste": ""}]}"""
 
@@ -109,6 +111,18 @@ def _a_cote(m, cote, depuis):
     libre = 0.55
     return {"devant": (m["x"], m["y"] - p / 2 - libre), "derriere": (m["x"], m["y"] + p / 2 + libre), "gauche": (m["x"] - l / 2 - libre, m["y"]),
             "droite": (m["x"] + l / 2 + libre, m["y"]), "dessus": (m["x"], m["y"])}.get(cote, depuis)
+
+
+def _place_libre(m, cote, depuis, decor):
+    """1.4.238 (Philippe, 31/12 : « elle ne revient pas derrière le bureau pour retrouver sa chaise ») : devant un fauteuil rangé sous un bureau, il
+    n'y a pas de place : on prend le côté libre le plus proche de ce fauteuil."""
+    from . import trace_plan as TP
+    libre = lambda c: not any(TP._dans(x, {"x": c[0], "y": c[1]}, 0.12) for x in decor if x is not m)      # noqa: E731
+    voulu = _a_cote(m, cote, depuis)
+    if cote == "dessus" or libre(voulu):
+        return voulu
+    autres = [c for c in (_a_cote(m, k, depuis) for k in ("droite", "gauche", "derriere")) if libre(c)]
+    return min(autres, key=lambda c: math.hypot(c[0] - depuis[0], c[1] - depuis[1])) if autres else voulu
 
 
 def contourner(depart, etapes, decor):
@@ -161,6 +175,9 @@ def lire_image(params, trace, taille, depart, texte):
             t["hauteur"] = 1.5
     cam = TP.camera(t, taille)
     fond = (_nombres([r.get("fond")], 1, 0.0, 40.0) or [0.0])[0]
+    pied = _nombres([r.get("pied_mur")], 1, 0.0, 1.0)
+    if fond and pied and pied[0] > cam.horizon + 0.05:       # le mur tel qu'on le voit : l'estimation en mètres écrasait les meubles contre lui
+        fond = max(fond, min(3 * fond, cam.sol(0.5, pied[0])[1]))
     t["decor"] = _meubles(r.get("meubles"), cam, fond)
     t["fond"] = round(max([fond] + [m["y"] + m["dims"][1] / 2 for m in t["decor"]]), 2) if fond else 0
     par_nom, poses = {m["nom"].lower(): m for m in t["decor"]}, 0
@@ -178,7 +195,7 @@ def lire_image(params, trace, taille, depart, texte):
         for e in (lu.get("trajet") if isinstance(lu.get("trajet"), list) else [])[:6]:
             m = par_nom.get(str(e.get("meuble", "")).lower()) if isinstance(e, dict) else None
             if m:
-                x, y = _a_cote(m, e.get("cote"), (p0["x"], p0["y"]))
+                x, y = _place_libre(m, e.get("cote"), buts[-1] if buts else (p0["x"], p0["y"]), t["decor"])
                 buts.append((x, max(0.6, min(y, (t["fond"] or 60.0) - 0.3))))
         pts = [TP.point(x, y) for x, y in contourner((p0["x"], p0["y"]), buts, t["decor"])][:TP.MAX_POINTS - 1]
         p0.update(pause=(1.5 if assise else 0.5) if pts else 0.0, geste="assis" if assise else "")
@@ -244,6 +261,17 @@ def rendre(params, seq, i, trace, taille, depart, sous="choisi", progression=Non
     if texte:
         b.update(tenues_en=TP.tenues_ecrites(seq, i), continuite_en=Q.continuite_en(seq, pl=seq["plans"][i]))
     return b
+
+
+def rendre_a_voir(params, seq, i, trace, taille, depart, progression=None, arret=lambda: False):
+    """1.4.238 (Philippe, 31/12 : « le recalcul n'a pas marché ») : la mise en scène choisie, dans un fichier NEUF à chaque fois : celui d'avant est
+    encore ouvert dans l'aperçu. Les anciens sont retirés."""
+    import shutil
+    d = dossier(seq, i)
+    for x in os.listdir(d):
+        if x.startswith("vue_"):
+            shutil.rmtree(os.path.join(d, x), ignore_errors=True)
+    return rendre(params, seq, i, trace, taille, depart, f"vue_{int(time.time() * 1000)}", progression, arret)
 
 
 def trois_mises(params, seq, i, trace, taille, depart, progression=None, arret=lambda: False):

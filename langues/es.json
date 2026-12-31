@@ -14876,5 +14876,12 @@
  "Ou l'animer : Fabrique IA › Vidéo › Effets tout faits sur le film… › « Photo 3D à partir de l'image (3 s) » › Créer, regarder, Poser.": "O animarla: Fábrica IA › Vídeo › Efectos listos sobre la película… › «Foto 3D a partir de la imagen (3 s)» › Crear, mirar, Colocar.",
  "Retirer mon clip de cette vignette": "Quitar mi clip de esta miniatura",
  "L'aperçu normal revient ; votre vidéo n'est pas effacée": "Vuelve la vista previa normal; su vídeo no se borra",
- "✓ « {n} » : l'aperçu normal revient. Votre vidéo reste dans vos créations.": "✓ «{n}»: vuelve la vista previa normal. Su vídeo sigue en sus creaciones."
+ "✓ « {n} » : l'aperçu normal revient. Votre vidéo reste dans vos créations.": "✓ «{n}»: vuelve la vista previa normal. Su vídeo sigue en sus creaciones.",
+ "Tirez un trait depuis une personne : c'est son trajet. Un clic ajoute un point au bout, un point se déplace en le tirant, un clic droit le retire. Molette : agrandir ou réduire ; tirer le fond : se déplacer.": "Trace una línea desde una persona: es su recorrido. Un clic añade un punto al final, un punto se mueve arrastrándolo, un clic derecho lo quita. Rueda: ampliar o reducir; arrastrar el fondo: desplazarse.",
+ "Agrandir (ou la molette)": "Ampliar (o la rueda)",
+ "Réduire (ou la molette)": "Reducir (o la rueda)",
+ "Tout voir, même ce qui est hors de l'image": "Ver todo, incluso lo que está fuera de la imagen",
+ "autour : hors de l'image de départ": "alrededor: fuera de la imagen inicial",
+ "hauteur des yeux de la caméra": "altura de los ojos de la cámara",
+ "Le même trajet vu de dessus, à l'échelle : tirez un point là où la distance est fausse. En jaune, ce que la caméra voit à l'instant affiché (▶ pour la suivre). Tirez la caméra pour choisir où elle arrive à la fin du plan.": "El mismo recorrido visto desde arriba, a escala: arrastre un punto donde la distancia sea falsa. En amarillo, lo que ve la cámara en el instante mostrado (▶ para seguirla). Arrastre la cámara para elegir dónde llega al final del plano."
 }

@@ -4,7 +4,15 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.237 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.238 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.238 (semi pro : zoom, retour derriere le bureau, gris recalcule)
+- Tracer le trajet : la molette agrandit sous la souris, tirer le fond deplace la vue, trois petits boutons (+, -, tout voir), fenetre agrandissable. La vue de gauche montre aussi les points qui sortent de l'image de depart. Les points sont numerotes, l'heure ne s'ecrit que sur le point choisi.
+- Camera d'arrivee placee a la main : elle tourne juste assez pour ne pas perdre la personne en route (sauf si on lui demande de garder sa direction). Vue de dessus : en jaune, ce que la camera voit a l'instant affiche.
+- « Lire l'image » : quand on arrive pres d'un fauteuil range sous un bureau, la personne finit derriere le bureau, plus devant ni dedans. Le mur du fond est place d'apres l'image, plus seulement en metres.
+- Le gris recalcule va dans un fichier neuf : l'apercu ne garde plus l'ancien, et la lecture ne finit plus sur du noir.
+- La fenetre « Semi pro » ne bloque plus PhilCut : on peut suivre le calcul en bas pendant qu'elle est ouverte.
+- L'horizon n'apparait plus que dans « Plus de reglages », avec son nom en clair. Une camera reglee a la main decoche les trois mises en scene.
 
 ### 1.4.237 (effets tout faits)
 - « Animer l'image (Wan, experimental) » n'est plus propose : resultat trop faible. « Mini video » et « Photo 3D » le remplacent. Les clips deja faits restent, et se rouvrent.

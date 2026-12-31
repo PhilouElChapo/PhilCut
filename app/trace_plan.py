@@ -132,8 +132,8 @@ class Camera:
         fin = (float(arrivee.get("x", 0.0)), float(arrivee.get("y", 1.0)), float(arrivee.get("h") or self.h))
         bout, zoom = cible or tuple(p + 10 * a for p, a in zip(fin, avant)), float(arrivee.get("focale") or self.focale)
         out = []
-        for k in range(9):
-            f = k / 8
+        for k in range(25):
+            f = k / 24
             s = f * f * (3 - 2 * f)
             out.append({"t": round(f * duree, 3), "pos": [round(a + (b - a) * s, 4) for a, b in zip(pos, fin)],
                         "vise": [round(a + (b - a) * s, 4) for a, b in zip(vise, bout)], "focale": round(self.focale + (zoom - self.focale) * s, 2)})
@@ -446,6 +446,8 @@ def _entre(cles_, t, champ):
     a = next((c for c in reversed(cles_) if c["t"] <= t), cles_[0])
     b = next((c for c in cles_ if c["t"] > t), a)
     k = (t - a["t"]) / (b["t"] - a["t"]) if b["t"] > a["t"] else 0.0
+    if not isinstance(a[champ], (list, tuple)):
+        return a[champ] + (b[champ] - a[champ]) * k
     return [p + (q - p) * k for p, q in zip(a[champ], b[champ])]
 
 
@@ -585,7 +587,7 @@ def sorties(trace, taille):
             a = math.atan2(v[0] - p[0], v[1] - p[1])
             dx, dy = x - p[0], y - p[1]
             loin, cote = dx * math.sin(a) + dy * math.cos(a), dx * math.cos(a) - dy * math.sin(a)
-            vu = loin > 0.3 and abs(cote / loin * cam.f / cam.L) <= 0.5
+            vu = loin > 0.3 and abs(cote / loin * cam.f * _entre(k, t, "focale") / cam.focale / cam.L) <= 0.5
             if dedans and not vu:
                 out.append((s["nom"], t))
                 break
@@ -635,9 +637,12 @@ def scene(trace, taille):
             debut = min(0.75, 0.75 * horaires(s, d)[-1][0] / d)
     cles_cam = cam.vers_arrivee(d, dict(arrivee_proposee(trace), **(trace.get("arrivee") or {})), visee(trace)) if trace.get("camera") == "libre" else \
         cam.garder(d, _gens(trace)) if trace.get("camera") == "cadre" else cam.cles(trace.get("camera"), d, suivi, cible, debut)
-    if trace.get("camera") in VISEES and len(cles_cam) > 2:      # 1.4.236 : le visé reste dans l'image pendant qu'il marche
-        g, demi = next(iter(_gens(trace)), None), math.atan(0.4 * cam.L / cam.f)
+    tient = trace.get("camera") in VISEES or (trace.get("camera") == "libre" and (trace.get("arrivee") or {}).get("vise") != "devant")
+    if tient and len(cles_cam) > 2:      # 1.4.236 : le visé reste dans l'image pendant qu'il marche ; 1.4.238 : aussi vers l'arrivée placée à la main
+        vise = next((x for x in trace["sujets"] if trace.get("camera") == "libre" and x["id"] == (trace.get("arrivee") or {}).get("vise")), None)
+        g = next(iter(_gens(dict(trace, sujets=[vise]) if vise else trace)), None)
         for k in cles_cam[1:] if g else []:
+            demi = math.atan(0.4 * cam.L / (cam.f * k["focale"] / cam.focale))
             x, y = g(k["t"])[:2]
             p, v = k["pos"], k["vise"]
             a, loin = math.atan2(v[0] - p[0], v[1] - p[1]), math.hypot(v[0] - p[0], v[1] - p[1])

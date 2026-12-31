@@ -6,7 +6,7 @@ import math
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QGridLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QSlider,
-                               QVBoxLayout, QWidget)
+                               QToolButton, QVBoxLayout, QWidget)
 
 from . import trace_plan as T
 from .langue import _
@@ -24,9 +24,45 @@ class Vue(QWidget):
         self.setMouseTracking(True)
         self.setCursor(Qt.CrossCursor)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        # 1.4.238 (Philippe, 31/12 : « difficile de faire le tracé sans zoomer ») : molette = zoom sous la souris ; tirer le fond = se déplacer
+        self.zoom, self.dec, self._fond_pris = 1.0, QPointF(0, 0), None
+        self._boutons = []
+        for texte, dit, faire in (("+", _("Agrandir (ou la molette)"), lambda: self.zoomer(1.25)), ("−", _("Réduire (ou la molette)"), lambda: self.zoomer(0.8)),
+                                  ("⤢", _("Tout voir, même ce qui est hors de l'image"), lambda: self.tout_voir())):
+            b = QToolButton(self)
+            b.setText(texte)
+            b.setToolTip(dit)
+            b.setAccessibleName(dit)
+            b.setCursor(Qt.ArrowCursor)
+            b.setFixedSize(26, 24)
+            b.clicked.connect(lambda _c=False, f=faire: f())
+            self._boutons.append(b)
 
-    def _dans_image(self):
-        return QRectF(self.rect())
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        for n, b in enumerate(self._boutons):
+            b.move(self.width() - (len(self._boutons) - n) * 28 - 2, 4)
+
+    def zoomer(self, facteur, pos=None):
+        pos = pos or QPointF(self.width() / 2, self.height() / 2)
+        z = min(6.0, max(0.3, self.zoom * facteur))
+        centre = self._centre_zoom()
+        # le point sous la souris reste sous la souris
+        self.dec = (pos - centre) - (pos - centre - self.dec) * (z / self.zoom)
+        self.zoom = z
+        self.update()
+
+    def wheelEvent(self, e):
+        if e.angleDelta().y():
+            self.zoomer(1.15 if e.angleDelta().y() > 0 else 1 / 1.15, e.position())
+        e.accept()
+
+    def _centre_zoom(self):
+        return QPointF(self.width() / 2, self.height() / 2)
+
+    def tout_voir(self):
+        self.zoom, self.dec = 1.0, QPointF(0, 0)
+        self.update()
 
     def _proche(self, pos, rayon=13):
         """(sujet, point) sous la souris ; le sujet choisi d'abord."""
@@ -40,6 +76,9 @@ class Vue(QWidget):
 
     def mousePressEvent(self, e):
         pos, p = e.position(), self._proche(e.position())
+        if e.button() == Qt.MiddleButton:
+            self._fond_pris = [pos, QPointF(self.dec), True]
+            return
         if e.button() == Qt.RightButton:
             if p and p[1] > 0:
                 self.d.retirer(p[0], p[1])
@@ -49,8 +88,7 @@ class Vue(QWidget):
             if p0 is not None:                                    # sur la personne elle-même : son trait commence là
                 p = (p0, 0)
         if p is None:
-            if self.d.s >= 0:                                     # ailleurs : un point de plus au bout de son trajet
-                self.d.ajouter(self.sol(pos))
+            self._fond_pris = [pos, QPointF(self.dec), False]      # ailleurs : un clic ajoute un point au bout du trajet ; tirer déplace la vue
             return
         self.choisi.emit(*p)
         if p[1] == 0 and not self.d.deplacer_depart.isChecked():
@@ -59,7 +97,13 @@ class Vue(QWidget):
             self._pris = p
 
     def mouseMoveEvent(self, e):
-        if self._trait is not None:
+        if self._fond_pris:
+            v = e.position() - self._fond_pris[0]
+            if self._fond_pris[2] or math.hypot(v.x(), v.y()) > 5:
+                self._fond_pris[2] = True
+                self.dec = self._fond_pris[1] + v
+                self.update()
+        elif self._trait is not None:
             self._trait.append(e.position())
             self.update()
         elif self._pris:
@@ -69,6 +113,10 @@ class Vue(QWidget):
             self.change.emit()
 
     def mouseReleaseEvent(self, _e):
+        if self._fond_pris:
+            pos, bouge, self._fond_pris = self._fond_pris[0], self._fond_pris[2], None
+            if not bouge and self.d.s >= 0:
+                self.d.ajouter(self.sol(pos))
         if self._trait is not None:
             t, self._trait = self._trait, None
             long = sum(math.hypot(b.x() - a.x(), b.y() - a.y()) for a, b in zip(t, t[1:]))
@@ -116,8 +164,15 @@ class Vue(QWidget):
                     continue
                 p.setPen(QPen(coul, 3))
                 p.setBrush(QColor("#ffffff") if not (actif and j == d.p) else coul)
-                p.drawEllipse(q, 6, 6)
-                if actif and j:
+                p.drawEllipse(q, 8, 8)
+                if j:                                             # 1.4.238 : un numéro dans chaque point ; l'heure du seul point choisi
+                    f = QFont(self.font())
+                    f.setPixelSize(11)
+                    f.setBold(True)
+                    p.setFont(f)
+                    p.setPen(QColor(encre(coul.name())) if actif and j == d.p else QColor("#222222"))
+                    p.drawText(QRectF(q.x() - 8, q.y() - 8, 16, 16), Qt.AlignCenter, str(j))
+                if actif and j and j == d.p:
                     self._etiquette(p, q + QPointF(10, -10), f"{h[j][0]:.1f} s".replace(".", ",") + (" ✋" if pt.get("geste") else ""), coul)
 
     def _etiquette(self, p, q, texte, coul):
@@ -146,11 +201,30 @@ class VueImage(Vue):
         self._horizon = False
         self.setMinimumSize(420, 260)
         self.setToolTip(_("Tirez un trait depuis une personne : c'est son trajet. Un clic ajoute un point au bout, un point se déplace en le tirant, "
-                          "un clic droit le retire. La ligne pointillée est l'horizon : tirez-la par sa poignée si le sol ne tombe pas juste."))
+                          "un clic droit le retire. Molette : agrandir ou réduire ; tirer le fond : se déplacer."))
 
     def cadre(self):
         t = self.pix.size().scaled(self.size(), Qt.KeepAspectRatio)
-        return QRectF((self.width() - t.width()) / 2, (self.height() - t.height()) / 2, t.width(), t.height())
+        l, h = t.width() * self.zoom, t.height() * self.zoom
+        return QRectF((self.width() - l) / 2 + self.dec.x(), (self.height() - h) / 2 + self.dec.y(), l, h)
+
+    def tout_voir(self):
+        """L'image entière, et autour d'elle les points du trajet qui en sortent."""
+        super().tout_voir()
+        c = self.cadre()
+        if c.width() < 2:
+            return
+        r = QRectF(c)
+        for s in self.d.trace["sujets"]:
+            for m in ([[(q["x"], q["y"], q.get("z", 0.0))] for q in s["points"]] if len(s["points"]) > 1 else []):
+                q = self.ecran({"x": m[0][0], "y": m[0][1], "z": m[0][2]})
+                if q is not None:
+                    r = r.united(QRectF(max(-2 * c.width(), min(3 * c.width(), q.x())) - 14, max(-c.height(), min(2.5 * c.height(), q.y())) - 14, 28, 28))
+        if r != c:
+            self.zoom = max(0.3, min(1.0, self.width() / r.width(), self.height() / r.height()))
+            centre = self._centre_zoom()
+            self.dec = (centre - r.center()) * self.zoom
+        self.update()
 
     def sol(self, pos, z=0.0):
         c = self.cadre()
@@ -183,7 +257,7 @@ class VueImage(Vue):
         return c.y() + self.d.trace["horizon"] * c.height()
 
     def mousePressEvent(self, e):
-        if e.button() == Qt.LeftButton and e.position().x() > self.cadre().right() - 26 and abs(e.position().y() - self._y_horizon()) < 12:
+        if self.d.b_plus.isChecked() and e.button() == Qt.LeftButton and 0 < self.cadre().right() - e.position().x() < 26 and abs(e.position().y() - self._y_horizon()) < 12:
             self._horizon = True
             return
         super().mousePressEvent(e)
@@ -204,8 +278,13 @@ class VueImage(Vue):
         p.setRenderHint(QPainter.Antialiasing)
         p.setRenderHint(QPainter.SmoothPixmapTransform)
         c = self.cadre()
+        p.fillRect(self.rect(), QColor("#17191d"))
         p.drawPixmap(c.toRect(), self.pix)
-        p.setClipRect(c)
+        if self.zoom < 0.99:                                   # autour : ce que l'image de départ ne montre pas
+            p.setPen(QPen(QColor("#8a8f98"), 1))
+            p.setBrush(Qt.NoBrush)
+            p.drawRect(c)
+            p.drawText(QRectF(6, self.height() - 22, self.width() - 12, 18), Qt.AlignLeft | Qt.AlignVCenter, _("autour : hors de l'image de départ"))
         t = self.d.instant()
         p.setBrush(Qt.NoBrush)
         for m in self.d.trace.get("decor") or []:             # les meubles lus sur l'image : leur trace au sol
@@ -227,12 +306,14 @@ class VueImage(Vue):
             p.drawRect(r) if s["genre"] == "objet" else p.drawRoundedRect(r, r.width() / 2, r.width() / 2)
             coul.setAlpha(255)
             self._etiquette(p, r.topLeft() + QPointF(0, -3), s["nom"], coul)
-        y = self._y_horizon()
-        p.setPen(QPen(QColor(255, 255, 255, 170), 1, Qt.DashLine))
-        p.drawLine(QPointF(c.left(), y), QPointF(c.right() - 22, y))
-        p.setPen(QPen(QColor("#222222"), 1))
-        p.setBrush(QColor("#ffffff"))
-        p.drawRoundedRect(QRectF(c.right() - 22, y - 7, 18, 14), 4, 4)
+        if self.d.b_plus.isChecked():                          # 1.4.238 : un réglage rare, dit en clair, montré seulement si on le demande
+            y = self._y_horizon()
+            p.setPen(QPen(QColor(255, 255, 255, 170), 1, Qt.DashLine))
+            p.drawLine(QPointF(c.left(), y), QPointF(c.right() - 22, y))
+            p.setPen(QPen(QColor("#222222"), 1))
+            p.setBrush(QColor("#ffffff"))
+            p.drawRoundedRect(QRectF(c.right() - 22, y - 7, 18, 14), 4, 4)
+            self._etiquette(p, QPointF(c.left() + 6, y - 4), _("hauteur des yeux de la caméra"), QColor("#3a3f47"))
         self._dessiner_trajets(p)
         self._camera(p, c)
         self._fin_dessin(p)
@@ -262,7 +343,7 @@ class VueDessus(Vue):
     def __init__(self, dlg):
         super().__init__(dlg)
         self.setMinimumSize(300, 260)
-        self.setToolTip(_("Le même trajet vu de dessus, à l'échelle : tirez un point là où la distance est fausse. En bas, la caméra et ce qu'elle voit. "
+        self.setToolTip(_("Le même trajet vu de dessus, à l'échelle : tirez un point là où la distance est fausse. En jaune, ce que la caméra voit à l'instant affiché (▶ pour la suivre). "
                           "Tirez la caméra pour choisir où elle arrive à la fin du plan."))
         self._etendue, self._cam = None, None               # _cam : (souris, x, y) au moment où l'on a saisi la caméra
 
@@ -272,11 +353,17 @@ class VueDessus(Vue):
         return max(3.0, 1.5 - a["y"]) if a else 0.0
 
     def _sol_y(self):
-        return self.height() - 24 - self._recul() * self._k()
+        return (self.height() - 24 - self._recul() * self._k()) + self.dec.y() + (self.zoom - 1) * (self.height() - 24) / 2
+
+    def _cx(self):
+        return self.width() / 2 + self.dec.x()
+
+    def _centre_zoom(self):
+        return QPointF(self.width() / 2, (self.height() - 24) / 2)
 
     def _sur_camera(self, pos):
         a = self.d.arrivee()
-        q = self.ecran(a) if a else QPointF(self.width() / 2, self._sol_y())
+        q = self.ecran(a) if a else QPointF(self._cx(), self._sol_y())
         return math.hypot(q.x() - pos.x(), q.y() - pos.y()) <= 15
 
     def mousePressEvent(self, e):
@@ -311,15 +398,15 @@ class VueDessus(Vue):
         return self._etendue
 
     def _k(self):
-        return (self.height() - 24) / self.etendue()[1]
+        return (self.height() - 24) / self.etendue()[1] * self.zoom
 
     def sol(self, pos, _z=0.0):
         k = self._k()
-        return round((pos.x() - self.width() / 2) / k, 3), round(max(0.4, (self._sol_y() - pos.y()) / k), 3)
+        return round((pos.x() - self._cx()) / k, 3), round(max(0.4, (self._sol_y() - pos.y()) / k), 3)
 
     def ecran(self, pt):
         k = self._k()
-        return QPointF(self.width() / 2 + pt["x"] * k, self._sol_y() - pt["y"] * k)
+        return QPointF(self._cx() + pt["x"] * k, self._sol_y() - pt["y"] * k)
 
     def _boite(self, s, x, y):
         k, q = self._k(), self.ecran({"x": x, "y": y})
@@ -335,18 +422,18 @@ class VueDessus(Vue):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.fillRect(self.rect(), QColor("#d6d8db"))
-        k, (large, fond) = self._k(), self.etendue()
+        k, fond = self._k(), self.etendue()[1]
         pas = next((n for n in (1, 2, 5, 10, 20) if n * k >= 26), 50)
         p.setPen(QPen(QColor("#bfc3c8"), 1))
-        n = int(max(large, fond) / pas) + 1
+        n = int((self.width() + self.height()) / (pas * k)) + 2
         for i in range(-n, n + 1):
-            x = self.width() / 2 + i * pas * k
+            x = self._cx() % (pas * k) + i * pas * k
             p.drawLine(QPointF(x, 0), QPointF(x, self.height()))
-            y = self._sol_y() - i * pas * k
+            y = self._sol_y() % (pas * k) + i * pas * k
             p.drawLine(QPointF(0, y), QPointF(self.width(), y))
         cam = self.d.camera()
         ouv = 0.5 * cam.L / cam.f
-        o = QPointF(self.width() / 2, self._sol_y())
+        o = QPointF(self._cx(), self._sol_y())
         p.setPen(QPen(QColor("#555555"), 1, Qt.DashLine))
         for s_ in (-1, 1):
             p.drawLine(o, o + QPointF(s_ * ouv * fond * 1.2, -fond * 1.2) * k)
@@ -355,6 +442,7 @@ class VueDessus(Vue):
         p.drawRect(QRectF(o.x() - 10, o.y() + 3, 20, 13))
         p.drawPolygon(QPolygonF([o + QPointF(-4, 3), o + QPointF(4, 3), o + QPointF(8, -4), o + QPointF(-8, -4)]))
         self._decor(p)
+        self._champ(p, cam)
         self._arrivee(p, o)
         p.setPen(QColor("#333333"))
         p.drawText(QRectF(4, self.height() - 21, 160, 18), Qt.AlignLeft | Qt.AlignVCenter, _("un carreau = {n} m", n=pas))
@@ -393,6 +481,20 @@ class VueDessus(Vue):
             p.setPen(QColor("#333333"))
             p.drawText(r.adjusted(-30, -8, 30, 8), Qt.AlignCenter, m["nom"])
 
+    def _champ(self, p, cam):
+        """1.4.238 (Philippe, 31/12 : « le mouvement sur la gauche qu'on ne voit pas ») : en jaune, ce que la caméra voit à l'instant affiché."""
+        cles = self.d.cles_camera()
+        if len(cles) < 2:
+            return
+        t = self.d.instant()
+        pos, vise, foc = (T._entre(cles, t, c) for c in ("pos", "vise", "focale"))
+        a, demi, loin = math.atan2(vise[0] - pos[0], vise[1] - pos[1]), math.atan(0.5 * cam.L / (cam.f * foc / cam.focale)), 40.0
+        ici = self.ecran({"x": pos[0], "y": pos[1]})
+        bords = [self.ecran({"x": pos[0] + loin * math.sin(a + c), "y": pos[1] + loin * math.cos(a + c)}) for c in (-demi, demi)]
+        p.setPen(QPen(QColor("#b8860b"), 1))
+        p.setBrush(QColor(255, 213, 74, 70))
+        p.drawPolygon(QPolygonF([ici] + bords))
+
     def _arrivee(self, p, o):
         """La caméra d'arrivée : son trajet, sa place et ce qu'elle vise."""
         a = self.d.arrivee()
@@ -418,6 +520,7 @@ class DialogueTracePlan(QDialog):
     def __init__(self, parent, titre, image, sujets, duree=6.0, trace=None, note=""):
         super().__init__(parent)
         self.setWindowTitle(titre)
+        self.setWindowFlag(Qt.WindowMaximizeButtonHint, True)
         self.image, self.assoit = image, False
         px = QPixmap(image)
         self.taille = (max(1, px.width()), max(1, px.height()))
@@ -524,6 +627,7 @@ class DialogueTracePlan(QDialog):
         self.cam_f = self._curseur(gp, 4, _("Zoom à l'arrivée"), (50, 300), 100.0, " ×")
         self.w_plus.hide()
         self.b_plus.toggled.connect(self.w_plus.setVisible)
+        self.b_plus.toggled.connect(lambda _o: self.vue.update())
         v.addWidget(self.w_plus)
         hc = QHBoxLayout()
         hc.addWidget(QLabel(_("Caméra")))
@@ -582,6 +686,7 @@ class DialogueTracePlan(QDialog):
         self.minuterie.timeout.connect(self._avancer)
         self.resize(1000, 690)
         self.maj()
+        QTimer.singleShot(0, self, self.vue.tout_voir)          # un trajet qui sort de l'image se voit dès l'ouverture
 
     def _curseur(self, grille, n, lib, bornes, echelle, unite):
         """Un curseur et sa valeur."""
@@ -624,6 +729,13 @@ class DialogueTracePlan(QDialog):
 
     def instant(self):
         return self._t
+
+    def cles_camera(self):
+        """Les clefs de la caméra, recalculées seulement quand le tracé change."""
+        clef = repr(self.trace)
+        if getattr(self, "_cles_cam", ("",))[0] != clef:
+            self._cles_cam = (clef, T.scene_camera(self.trace, self.taille))
+        return self._cles_cam[1]
 
     def arrivee(self):
         """La caméra d'arrivée si elle est placée à la main, sinon None."""

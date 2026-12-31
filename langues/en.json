@@ -14885,5 +14885,12 @@
  "Ou l'animer : Fabrique IA › Vidéo › Effets tout faits sur le film… › « Photo 3D à partir de l'image (3 s) » › Créer, regarder, Poser.": "Or animate it: AI Factory › Video › Ready-made effects on the film… › “3D photo from the picture (3 s)” › Create, watch, Place.",
  "Retirer mon clip de cette vignette": "Remove my clip from this thumbnail",
  "L'aperçu normal revient ; votre vidéo n'est pas effacée": "The normal preview comes back; your video is not deleted",
- "✓ « {n} » : l'aperçu normal revient. Votre vidéo reste dans vos créations.": "✓ “{n}”: the normal preview is back. Your video stays in your creations."
+ "✓ « {n} » : l'aperçu normal revient. Votre vidéo reste dans vos créations.": "✓ “{n}”: the normal preview is back. Your video stays in your creations.",
+ "Tirez un trait depuis une personne : c'est son trajet. Un clic ajoute un point au bout, un point se déplace en le tirant, un clic droit le retire. Molette : agrandir ou réduire ; tirer le fond : se déplacer.": "Draw a line from a person: that is their path. A click adds a point at the end, drag a point to move it, right-click removes it. Wheel: zoom in or out; drag the background: move around.",
+ "Agrandir (ou la molette)": "Zoom in (or the wheel)",
+ "Réduire (ou la molette)": "Zoom out (or the wheel)",
+ "Tout voir, même ce qui est hors de l'image": "See everything, even what is outside the image",
+ "autour : hors de l'image de départ": "around: outside the starting image",
+ "hauteur des yeux de la caméra": "camera eye level",
+ "Le même trajet vu de dessus, à l'échelle : tirez un point là où la distance est fausse. En jaune, ce que la caméra voit à l'instant affiché (▶ pour la suivre). Tirez la caméra pour choisir où elle arrive à la fin du plan.": "The same path seen from above, to scale: drag a point where the distance is wrong. In yellow, what the camera sees at the time shown (▶ to follow it). Drag the camera to choose where it ends up at the end of the shot."
 }

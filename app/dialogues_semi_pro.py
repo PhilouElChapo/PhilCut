@@ -25,7 +25,6 @@ class DialogueSemiPro(QDialog):
         self.trace, self.devine = SP.trace_de_base(self.seq, i, depart, self.taille, assistant._image_cartes() or "")
         self.mises, self.tache, self.taches = [], None, []
         self.setWindowTitle(_("Semi pro : plan {n}", n=i + 1))
-        self.setWindowModality(Qt.WindowModal)
         self.resize(820, 690)
         racine = QVBoxLayout(self)
         zone = QScrollArea()
@@ -215,6 +214,11 @@ class DialogueSemiPro(QDialog):
     # ---- 1. la mise en scène
     def _poser_trace(self, trace):
         self.trace, self.devine = trace, False
+        if getattr(self, "g_mises", None) is not None:          # réglée à la main : aucune des trois n'est plus « la » choisie
+            self.g_mises.setExclusive(False)
+            for n, m in enumerate(self.mises):
+                self.g_mises.button(n).setChecked(m[3] == trace)
+            self.g_mises.setExclusive(True)
         self.sp["trace"] = copy.deepcopy(trace)
         Q.enregistrer(self.seq)
         self._maj()
@@ -267,7 +271,7 @@ class DialogueSemiPro(QDialog):
         if self.tache is not None or not self._blender():
             return
         params, seq, i, trace = self.params, copy.deepcopy(self.seq), self.i, copy.deepcopy(self.trace)
-        self._lancer(lambda t: SP.rendre(params, seq, i, trace, self.taille, self.depart, "choisi", t.avancer, t.arret_demande),
+        self._lancer(lambda t: SP.rendre_a_voir(params, seq, i, trace, self.taille, self.depart, t.avancer, t.arret_demande),
                      _("La mise en scène en gris (gratuit)"), lambda b: (self._voir(b["video"]), self.etat.setText(_("Voici votre réglage en gris."))))
 
     def placer(self):
