@@ -14883,5 +14883,9 @@
  "Tout voir, même ce qui est hors de l'image": "Ver todo, incluso lo que está fuera de la imagen",
  "autour : hors de l'image de départ": "alrededor: fuera de la imagen inicial",
  "hauteur des yeux de la caméra": "altura de los ojos de la cámara",
- "Le même trajet vu de dessus, à l'échelle : tirez un point là où la distance est fausse. En jaune, ce que la caméra voit à l'instant affiché (▶ pour la suivre). Tirez la caméra pour choisir où elle arrive à la fin du plan.": "El mismo recorrido visto desde arriba, a escala: arrastre un punto donde la distancia sea falsa. En amarillo, lo que ve la cámara en el instante mostrado (▶ para seguirla). Arrastre la cámara para elegir dónde llega al final del plano."
+ "Le même trajet vu de dessus, à l'échelle : tirez un point là où la distance est fausse. En jaune, ce que la caméra voit à l'instant affiché (▶ pour la suivre). Tirez la caméra pour choisir où elle arrive à la fin du plan.": "El mismo recorrido visto desde arriba, a escala: arrastre un punto donde la distancia sea falsa. En amarillo, lo que ve la cámara en el instante mostrado (▶ para seguirla). Arrastre la cámara para elegir dónde llega al final del plano.",
+ "Comparer au gris": "Comparar con el gris",
+ "Le gris envoyé et la vidéo reçue, côte à côte (gratuit)": "El borrador gris enviado y el vídeo recibido, lado a lado (gratis)",
+ "Le gris et la vidéo, côte à côte": "El gris y el vídeo, lado a lado",
+ "Le gris envoyé est à gauche, la vidéo reçue à droite.": "El borrador gris enviado está a la izquierda, el vídeo recibido a la derecha."
 }

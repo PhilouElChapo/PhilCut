@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.238 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.239 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.239 (semi pro : la consigne dit enfin la meme chose que le gris)
+- La consigne envoyee avec le gris le contredisait : les places etaient comptees depuis la camera de depart (« hors de l'image » pour des points que le gris montre), et la camera etait dite placee comme sur l'image de depart. Elles sont maintenant dites a chaque instant, par rapport aux meubles (devant, au coin, derriere le bureau), avec le sens de la marche.
+- Ce trajet part mot pour mot a la fin de la consigne, et l'emporte sur la phrase du plan. Les anciennes consignes ne resservent plus.
+- « Comparer au gris » : le gris envoye et la video recue, cote a cote (essais faits a partir de cette version).
 
 ### 1.4.238 (semi pro : zoom, retour derriere le bureau, gris recalcule)
 - Tracer le trajet : la molette agrandit sous la souris, tirer le fond deplace la vue, trois petits boutons (+, -, tout voir), fenetre agrandissable. La vue de gauche montre aussi les points qui sortent de l'image de depart. Les points sont numerotes, l'heure ne s'ecrit que sur le point choisi.

@@ -529,7 +529,7 @@ def camera_en(trace, cam):
     zoom = (a.get("focale") or cam.focale) / cam.focale
     return ("one continuous smooth move" + (", " + ", ".join(dits) if dits else ", on the spot") +
             (", slowly zooming in" if zoom > 1.08 else ", slowly zooming out" if zoom < 0.92 else "") +
-            (f", ending framed on {s['nom']}" if s and a.get("vise") != "devant" else ", keeping its direction"))
+            (f", turning to keep {s['nom']} in the picture all along and ending framed on {s['nom']}" if s and a.get("vise") != "devant" else ", keeping its direction"))
 
 
 def gestes(sujet, duree):
@@ -572,6 +572,15 @@ def _gens(trace):
     return out
 
 
+def _a_l_ecran(cam, cles_cam, t, x, y):
+    """(u, distance) d'un point du sol vu par la caméra telle qu'elle est à l'instant t ; u : 0 à gauche de l'image, 1 à droite."""
+    p, v = _entre(cles_cam, t, "pos"), _entre(cles_cam, t, "vise")
+    a = math.atan2(v[0] - p[0], v[1] - p[1])
+    dx, dy = x - p[0], y - p[1]
+    loin, cote = dx * math.sin(a) + dy * math.cos(a), dx * math.cos(a) - dy * math.sin(a)
+    return 0.5 + cote / max(0.05, loin) * cam.f * _entre(cles_cam, t, "focale") / cam.focale / cam.L, loin
+
+
 def sorties(trace, taille):
     """1.4.236 : [(nom, instant)] de ceux que la caméra ne voit plus en cours de plan (la caméra réelle, quel que soit son mouvement)."""
     d, cam, out = float(trace["duree"]), camera(trace, taille), []
@@ -583,11 +592,8 @@ def sorties(trace, taille):
         for n in range(int(d * 4) + 1):
             t = n / 4
             x, y, _z, _c = ou(s, t, d, garde)
-            p, v = _entre(k, t, "pos"), _entre(k, t, "vise")
-            a = math.atan2(v[0] - p[0], v[1] - p[1])
-            dx, dy = x - p[0], y - p[1]
-            loin, cote = dx * math.sin(a) + dy * math.cos(a), dx * math.cos(a) - dy * math.sin(a)
-            vu = loin > 0.3 and abs(cote / loin * cam.f * _entre(k, t, "focale") / cam.focale / cam.L) <= 0.5
+            u, loin = _a_l_ecran(cam, k, t, x, y)
+            vu = loin > 0.3 and 0 <= u <= 1
             if dedans and not vu:
                 out.append((s["nom"], t))
                 break
@@ -732,11 +738,39 @@ def alertes(trace, taille):
     return out
 
 
-def _ou_en(cam, x, y, z=0.0):
-    u, _v, p = cam.ecran(x, y, z)
-    if p <= 0.05 or not -0.02 <= u <= 1.02:
-        return "off screen " + ("left" if (x < 0) else "right")
-    return ("left" if u < 0.36 else "right" if u > 0.64 else "centre") + (", foreground" if y < 3.5 else ", background" if y > 9 else "")
+def _ou_en(cam, cles_cam, t, x, y):
+    """1.4.239 (Philippe, 31/12 : « la vidéo n'a pas respecté le nouveau chemin ») : la place à l'écran À CET INSTANT. Elle était comptée depuis la
+    caméra de départ : le texte disait « hors de l'image » là où le gris la montrait."""
+    u, loin = _a_l_ecran(cam, cles_cam, t, x, y)
+    if loin <= 0.05 or not -0.02 <= u <= 1.02:
+        return "off screen " + ("left" if u < 0.5 else "right")
+    return ("left" if u < 0.36 else "right" if u > 0.64 else "centre") + " of the picture" + (
+        ", foreground" if loin < 3.5 else ", background" if loin > 9 else "")
+
+
+def _pres_en(trace, x, y, depart):
+    """À côté de quels meubles, vus de la caméra de départ : « behind the wooden desk ». Deux au plus, le plus grand d'abord."""
+    out = []
+    for m in trace.get("decor") or []:
+        l, p = m["dims"][0] / 2, m["dims"][1] / 2
+        dx, dy = x - m["x"], y - m["y"]
+        loin = math.hypot(max(0.0, abs(dx) - l), max(0.0, abs(dy) - p))
+        if loin > 1.4 or _dans(m, depart, 0.3):
+            continue
+        face, bout = "behind" if dy > 0 else "in front of", "right" if dx > 0 else "left"
+        cote = f"{face} " if abs(dx) < l else f"the {'back' if dy > 0 else 'front'} {bout} corner of " if abs(dy) > p else f"the {bout} end of "
+        out.append((-l * p, cote, "the " + (m.get("en") or m["nom"]).split(" with ")[0]))
+    out.sort()
+    return (out[0][1] + out[0][2] + (", next to " + out[1][2] if len(out) > 1 else "")) if out else ""
+
+
+def _sens_en(cam, cles_cam, t, a, b):
+    """Comment on la voit marcher de a vers b à l'instant t : de dos, de face ou de profil."""
+    p = _entre(cles_cam, t, "pos")
+    va, vu = math.atan2(b["x"] - a["x"], b["y"] - a["y"]), math.atan2((a["x"] + b["x"]) / 2 - p[0], (a["y"] + b["y"]) / 2 - p[1])
+    e = _tourne(math.degrees(va - vu), 0.0)
+    return "away from the camera, seen from behind" if abs(e) < 50 else "towards the camera, seen from the front" if abs(e) > 130 else \
+        "across the picture from left to right" if e > 0 else "across the picture from right to left"
 
 
 def _voit_en(p, trace):
@@ -749,10 +783,12 @@ def _voit_en(p, trace):
     return ", ".join(x for x in dits if x)
 
 
-def en_mots(trace, taille):
-    """Le tracé en anglais pour l'IA vidéo : qui va où et quand, les gestes et les expressions (le pantin n'a pas de visage)."""
+def en_mots(trace, taille, court=False):
+    """Le tracé en anglais pour l'IA vidéo : qui va où et quand, les gestes et les expressions (le pantin n'a pas de visage). court : seulement les
+    trajets et la caméra, sans un mot du brouillon (ajouté tel quel à la fin de la consigne)."""
     from .mannequin import GESTES as MG
     d, cam, out = float(trace["duree"]), camera(trace, taille), []
+    cc = scene_camera(trace, taille)
     exp = {k: en for k, _l, en in EXPRESSIONS}
     MG = dict(MG, assis="sits down on the seat of the set that stands there (the small grey cube of the draft is that real chair, armchair or sofa) and "
                         "stays seated, back upright, feet on the floor")
@@ -760,16 +796,19 @@ def en_mots(trace, taille):
     for s in trace["sujets"]:
         h, P = horaires(s, d), s["points"]
         assis = P[0].get("geste") in ASSIS and len(P) > 1 and s["genre"] != "objet"
-        t = [f"{s['nom']} starts {_ou_en(cam, P[0]['x'], P[0]['y'])}" + (", in exactly the seated or leaning pose of the first frame" if assis else "")]
+        t = [f"{s['nom']} starts {_ou_en(cam, cc, 0.0, P[0]['x'], P[0]['y'])}" + (", in exactly the seated or leaning pose of the first frame" if assis else "")]
         for i, p in enumerate(P):
             if i:
                 haut = p.get("z", 0) - P[i - 1].get("z", 0)
-                t.append(f"{'moves' if s['genre'] == 'objet' else 'climbs' if haut > 0.15 else 'goes down' if haut < -0.15 else 'walks'} to the "
-                         f"{_ou_en(cam, p['x'], p['y'], p.get('z', 0))}, arriving at {h[i][0]:.1f} seconds")
+                pres = _pres_en(trace, p["x"], p["y"], P[0]) if s["genre"] != "objet" else ""
+                sens = " " + _sens_en(cam, cc, (h[i - 1][1] + h[i][0]) / 2, P[i - 1], p) + "," if s["genre"] != "objet" and abs(haut) <= 0.15 and \
+                    math.hypot(p["x"] - P[i - 1]["x"], p["y"] - P[i - 1]["y"]) > 0.5 else ""
+                t.append(f"{'moves' if s['genre'] == 'objet' else 'climbs' if haut > 0.15 else 'goes down' if haut < -0.15 else 'walks'}{sens} to {pres + ', ' if pres else ''}"
+                         f"the {_ou_en(cam, cc, h[i][0], p['x'], p['y'])}, arriving at {h[i][0]:.1f} seconds".replace("the off screen", "off screen"))
             geste = "" if assis and not i else "" if p.get("voit") and str(p.get("geste")).startswith("regarde_") else p.get("geste") or ""      # « Regarde » décide
             faits = [x for x in (MG.get(geste, ""), exp.get(p.get("expression") or "", ""), _voit_en(p, trace),
                                   TOURNE_EN.get(p.get("tourne") if i < len(P) - 1 else s.get("regard") if len(P) > 1 and str(s.get("regard")).startswith("tq_") else "", "")) if x]
-            if faits and s["genre"] != "objet":
+            if faits and s["genre"] != "objet" and not court:
                 t.append(f"there: {' ; '.join(faits)}")
             if p.get("pause") and i < len(P) - 1:
                 t.append(f"holds that pose, then calmly rises to standing until {h[i][1]:.1f} seconds, and only then starts walking" if assis and not i
@@ -777,7 +816,7 @@ def en_mots(trace, taille):
         if len(P) < 2:
             t.append("stays in place")
         out.append(", ".join(t) + ".")
-    if trace.get("decor"):
+    if trace.get("decor") and not court:
         out.append("The plain grey boxes of the draft are the real furniture already visible in the first frame (" + ", ".join(
             m.get("en") or m["nom"] for m in trace["decor"]) + "): they stay where they are with their real look, and people walk around them.")
     c = str(trace.get("camera") or "fixe")
@@ -930,10 +969,10 @@ def preparer(seq, i, trace, depart, taille, action_en="", tenues_en=None, contin
     for n, c in enumerate(decors(seq, i, depart)):        # 1.4.228 (Philippe, 28/12 : « le bureau a changé, j'aurais pu imposer le bureau »)
         images[f"decor{n + 1}"] = {"chemin": c, "telle": True, "en": LEGENDE_DECOR}
     en = (action_en or pl.get("action") or "").strip() + "\n\nEXACT BLOCKING (what the draft shows, it prevails over the sentence above):\n" + en_mots(trace, taille) + \
-        "\nThe set picture is the exact first frame: place the people and the camera as they are in it."
+        "\nThe set picture is the exact frame at 0 seconds: the shot starts from it, then the people and the camera move along the path above."
     if continuite_en:                                      # 1.4.231 : la feuille « Continuité… » ne partait jamais avec un plan tracé
         en += "\n" + continuite_en
-    return {"id": f"plan{i + 1:02d}", "en": en, "duree": float(trace["duree"]), "refs": [k for k in images if k != "set"]}, images
+    return {"id": f"plan{i + 1:02d}", "en": en, "chemin_en": en_mots(trace, taille, True), "duree": float(trace["duree"]), "refs": [k for k in images if k != "set"]}, images
 
 
 def brouillon(params, trace, taille, dossier, i, depart, progression=None, arret=lambda: False, action=""):

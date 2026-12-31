@@ -1,6 +1,7 @@
 """1.4.234 : la fenêtre « Semi pro » d'un plan de l'assistant vidéo (voir semi_pro.py). Un outil en plus : le plan ne change que par
 « Elle me va, je la garde » ou par le rendu final."""
 import copy
+import os
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QButtonGroup, QComboBox, QDialog, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QPushButton, QRadioButton,
@@ -114,6 +115,10 @@ class DialogueSemiPro(QDialog):
         self.b_garder.setToolTip(_("Cette vidéo devient la prise du plan ; l'ancienne reste dans « Prise »"))
         self.b_garder.clicked.connect(lambda: self.garder())
         h.addWidget(self.b_garder)
+        self.b_comparer = QPushButton(_("Comparer au gris"))
+        self.b_comparer.setToolTip(_("Le gris envoyé et la vidéo reçue, côte à côte (gratuit)"))
+        self.b_comparer.clicked.connect(lambda: self.comparer())
+        h.addWidget(self.b_comparer)
         h.addStretch(1)
         b = QPushButton(_("Fermer"))
         b.clicked.connect(self.close)
@@ -184,7 +189,7 @@ class DialogueSemiPro(QDialog):
         else:
             self.b_essai.setText(_("Essai rapide"))
         self.b_final.setVisible(bool(petit))
-        for b in (self.b_mises, self.b_regler, self.b_placer, self.b_essai, self.b_final, self.b_garder, self.t):
+        for b in (self.b_mises, self.b_regler, self.b_placer, self.b_essai, self.b_final, self.b_garder, self.b_comparer, self.t):
             b.setEnabled(libre)
         self.b_placer.setVisible(any(s["genre"] != "objet" for s in self.trace["sujets"]) and self.ass._cloud())
         self.b_essai.setEnabled(libre and bool(ident))
@@ -194,6 +199,7 @@ class DialogueSemiPro(QDialog):
         faites = self.essais.count() > 0
         self.essais.setVisible(faites)
         self.b_garder.setVisible(faites)
+        self.b_comparer.setVisible(os.path.isfile((self._essai() or {}).get("gris") or ""))
 
     def _remplir_essais(self):
         self.essais.clear()
@@ -210,6 +216,16 @@ class DialogueSemiPro(QDialog):
     def _voir_essai(self):
         if self.essais.currentData():
             self._voir(self.essais.currentData())
+        self._maj()
+
+    def _essai(self):
+        return next((x for x in SP.essais(self.pl) if x["fichier"] == self.essais.currentData()), None)
+
+    def comparer(self):
+        e, seq, i = copy.deepcopy(self._essai()), copy.deepcopy(self.seq), self.i
+        if self.tache is None and e and os.path.isfile(e.get("gris") or ""):
+            self._lancer(lambda _t: SP.comparer(seq, i, e), _("Le gris et la vidéo, côte à côte"), lambda v: (self._voir(v), self.etat.setText(
+                _("Le gris envoyé est à gauche, la vidéo reçue à droite."))))
 
     # ---- 1. la mise en scène
     def _poser_trace(self, trace):
@@ -321,8 +337,7 @@ class DialogueSemiPro(QDialog):
                      _("Semi pro, plan {n} : le final", n=i + 1) if final else _("Semi pro, plan {n} : l'essai", n=i + 1), fin)
 
     def garder(self):
-        e = next((x for x in SP.essais(self.pl) if x["fichier"] == self.essais.currentData()), None)
-        i = self.i
+        e, i = self._essai(), self.i
         if e is None or i < 0:
             self.etat.setText(_("Ce plan n'est plus dans la création ouverte : la vidéo est gardée dans son dossier."))
             return

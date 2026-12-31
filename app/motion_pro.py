@@ -951,7 +951,10 @@ def filmer_plan3d(params, plan, brouillon, images, dossier, format_="16:9", prog
     dessine = B3.est_dessine(plan.get("en"), *legendes)
     if not brouillon.get("consigne") and not m.get("muse") and not m.get("sans_video"):          # 1.4.187 (la consigne relue par Philippe les contient déjà) : les rôles d'abord, toujours les mêmes, avant le déroulé
         consigne = B3.amorce_guide(legendes, dessine, bool(brouillon["scene"].get("jonction"))) + consigne
-    consigne = condenser(params, consigne, m.get("max_consigne"))
+    # 1.4.239 : le trajet, tel que le gris le montre, ajouté mot pour mot : l'IA qui écrit la consigne pouvait le résumer ou suivre la phrase du plan
+    chemin = "\n\nEXACT PATH AND CAMERA, second by second, it prevails over everything above: " + plan["chemin_en"] if plan.get("chemin_en") and \
+        not brouillon.get("consigne") else ""
+    consigne = condenser(params, consigne, m["max_consigne"] - len(chemin) if m.get("max_consigne") else None) + chemin
     from .journal import noter_motion
     noter_motion(f"   Plan 3D « {plan['id']} » : {m['id']}, {plan['duree']:g} s, brouillon et {len(chemins)} image(s) "
                  f"({' ; '.join(legendes)})\n   Consigne envoyée : {consigne}")

@@ -10,6 +10,7 @@ import json
 import math
 import os
 import re
+import shutil
 import time
 
 from .langue import _
@@ -266,7 +267,6 @@ def rendre(params, seq, i, trace, taille, depart, sous="choisi", progression=Non
 def rendre_a_voir(params, seq, i, trace, taille, depart, progression=None, arret=lambda: False):
     """1.4.238 (Philippe, 31/12 : « le recalcul n'a pas marché ») : la mise en scène choisie, dans un fichier NEUF à chaque fois : celui d'avant est
     encore ouvert dans l'aperçu. Les anciens sont retirés."""
-    import shutil
     d = dossier(seq, i)
     for x in os.listdir(d):
         if x.startswith("vue_"):
@@ -412,6 +412,14 @@ def images_imposees(params, seq, i, trace, taille, b, depart, progression=None):
     return out
 
 
+VERSION_CONSIGNE = 2          # 1.4.239 : les consignes d'avant contredisaient le gris : elles ne resservent pas
+
+
+def comparer(seq, i, essai):
+    """1.4.239 : le gris envoyé (1) et la vidéo reçue (2), côte à côte."""
+    return cote_a_cote([essai["gris"], essai["fichier"]], os.path.join(dossier(seq, i), f"compare_{int(time.time() * 1000)}.mp4"))
+
+
 def fabriquer(params, seq, i, ident, trace, taille, depart, final=False, b=None, progression=None, arret=lambda: False):
     """L'essai (petite définition si le modèle l'a) ou le final. seq est complétée (images imposées). Renvoie l'essai :
     {"fichier", "modele", "trace", "phrase", "consigne", "final", "definition", "duree", "quand"}."""
@@ -426,7 +434,7 @@ def fabriquer(params, seq, i, ident, trace, taille, depart, final=False, b=None,
     definition = "" if final else petite_definition(ident)
     # la consigne de l'essai resservie au final : mêmes mots, même modèle
     avant = next((x for x in reversed(donnees(seq["plans"][i])["essais"]) if x["modele"] == ident and x["trace"] == trace and x["phrase"] == texte
-                  and x.get("consigne")), None)
+                  and x.get("consigne") and x.get("v") == VERSION_CONSIGNE), None)
     sortie = os.path.join(dossier(seq, i), f"{'final' if final else 'essai'}_{int(time.time() * 1000)}.mp4")
     if ident == "grok-15-ref":
         cles = images_imposees(params, seq, i, trace, taille, b, depart, av)
@@ -442,7 +450,10 @@ def fabriquer(params, seq, i, ident, trace, taille, depart, final=False, b=None,
         r = MP.filmer_plan3d(params, plan, b2, images, dossier(seq, i), seq.get("format", "16:9"), lambda f, t="": av(0.25 + 0.75 * f, t), arret)
         os.replace(r["chemin"], sortie)
         consigne = r.get("consigne", "")
-    return {"fichier": sortie, "modele": ident, "trace": copy.deepcopy(trace), "phrase": texte, "consigne": consigne, "final": bool(final),
+    gris = os.path.splitext(sortie)[0] + "_gris.mp4"          # la preuve de ce qui est parti
+    if os.path.isfile(b.get("video") or ""):
+        shutil.copy2(b["video"], gris)
+    return {"fichier": sortie, "gris": gris, "v": VERSION_CONSIGNE, "modele": ident, "trace": copy.deepcopy(trace), "phrase": texte, "consigne": consigne, "final": bool(final),
             "definition": definition or "720p", "duree": float(trace["duree"]), "quand": time.time(),
             "cles": donnees(seq["plans"][i]).get("cles")}
 
