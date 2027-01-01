@@ -52,6 +52,59 @@ def prix(L, H, duree, modal=False):
     return round(PRIX_MEGAPIXEL * w * h / 1e6 * n + (PRIX_MODAL_ESTIME if modal else 0.0), 2)
 
 
+# 1.4.245 (Philippe, 01/01/2027 : « j'ai déjà la vidéo avec ma voiture et juste changer la voiture par une autre ») : HappyWan, d'après des photos. Page de
+# fal relevée le 01/01/2027 : vidéo de 2 à 45 s, 50 images, « Video 1 » et « Image 1 » dans la consigne. Pas encore essayé avec une vraie clef.
+MAX_PHOTO, MIN_PHOTO = 45.0, 2.0
+
+
+def prix_photo(duree, definition="720p"):
+    from . import catalogue_ia as CI
+    return round(2 * CI.prix("remplacer_video", definition, {"480p": 0.05}.get(definition, 0.10)) * max(MIN_PHOTO, float(duree)), 2)
+
+
+def consigne_photo(quoi, nouveau, n):
+    """La forme des guides de HappyWan : ce qui change, puis ce qui reste, par l'affirmative."""
+    images = "Image 1" if n == 1 else ", ".join(f"Image {k + 1}" for k in range(n - 1)) + f" and Image {n}"
+    return (f"Edit Video 1. Replace {quoi.strip().rstrip('.')} with the one shown in {images}" + (f" ({nouveau.strip().rstrip('.')})" if nouveau.strip() else "") +
+            ": same model, shape, colours, wheels, lights and details as in the images, seen from the angle of each moment. It follows exactly the same path, "
+            "speed, size and position as the original. Keep the camera, the place, the people, the light and the timing of Video 1 as they are; shadows and "
+            "reflections fit the new object.")
+
+
+def changer_photo(params, chemin, debut, duree, vitesse, photos, quoi, nouveau, sortie, definition="720p", progression=None, arret=lambda: False):
+    """Le passage refait avec l'objet des photos ; le son d'origine est remis. Renvoie le chemin."""
+    import shutil
+    from . import catalogue_ia as CI, generateurs_video as GV, moteur, sequence_ia as Q
+    from .son_video import extraire as passage
+    cle = GV.clef(params, "fal")
+    photos = [p for p in photos if p and os.path.exists(p)][:10]
+    if not cle:
+        raise ErreurZoneVideo(_("Il faut une clef fal.ai : Edition › Préférences › IA."))
+    if not photos:
+        raise ErreurZoneVideo(_("Ajoutez au moins une photo de ce qui doit prendre la place."))
+    av = GV.progression_souple(progression) or (lambda f, t="": None)
+    d = tempfile.mkdtemp(prefix="zone-video-")
+    try:
+        av(0.03, _("Extraction du passage…"))
+        v = passage(chemin, debut, min(duree, MAX_PHOTO * vitesse), vitesse, os.path.join(d, "passage.mp4"), True, 854 if definition == "480p" else 1280, 30)
+        av(0.08, _("Envoi du passage et des photos…"))
+        corps = {"prompt": consigne_photo(Q._anglais(quoi, True), Q._anglais(nouveau, True) if nouveau.strip() else "", len(photos)),
+                 "video_url": GV.televerser(cle, v), "reference_image_urls": [GV.televerser(cle, GV.reduire_muse(GV.assez_grande(p))) for p in photos],
+                 "resolution": definition, "audio": False}
+        GV.noter_consigne("HappyWan, retouche", corps["prompt"])
+        recu = os.path.join(d, "recu.mp4")
+        GV.attendre_fal(cle, CI.service("remplacer_video")["point"], corps, recu, progression, arret, attente=900.0)
+        if (moteur.sonder(v) or {}).get("audio"):
+            moteur.lancer(["-y", "-v", "error", "-i", recu, "-i", v, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", sortie])
+        else:
+            shutil.copy2(recu, sortie)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    from .credit_ia import noter_depense
+    noter_depense("fal", prix_photo(duree / vitesse, definition))
+    return sortie
+
+
 def extraire(chemin, debut, duree, dossier, L, H):
     """Le passage, à la taille de travail, 24 i/s, n images exactement (sans son) ; et son son à part (s'il y en a)."""
     from . import moteur

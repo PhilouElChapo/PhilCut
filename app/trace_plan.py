@@ -968,6 +968,9 @@ def preparer(seq, i, trace, depart, taille, action_en="", tenues_en=None, contin
                 images[f"{s['id']}_gp{n + 1}"] = {"chemin": g, "telle": True, "en": f"{s['nom']}, close-up"}
     for n, c in enumerate(decors(seq, i, depart)):        # 1.4.228 (Philippe, 28/12 : « le bureau a changé, j'aurais pu imposer le bureau »)
         images[f"decor{n + 1}"] = {"chemin": c, "telle": True, "en": LEGENDE_DECOR}
+    from . import images_film as IF                          # 1.4.245 : les images du film partent aussi avec un plan tracé
+    for n, e in enumerate(x for x in IF.du_plan(seq, pl) if not x.get("carte")):
+        images[f"film{n + 1}"] = {"chemin": e["image"], "telle": True, "en": IF.etiquette(e)}
     en = (action_en or pl.get("action") or "").strip() + "\n\nEXACT BLOCKING (what the draft shows, it prevails over the sentence above):\n" + en_mots(trace, taille) + \
         "\nThe set picture is the exact frame at 0 seconds: the shot starts from it, then the people and the camera move along the path above."
     if continuite_en:                                      # 1.4.231 : la feuille « Continuité… » ne partait jamais avec un plan tracé

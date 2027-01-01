@@ -1957,7 +1957,9 @@ class Timeline(QGraphicsView):
                 a = m.addAction(_("Changer un objet dans ce plan (le reste intact)…"),
                                 lambda: self.demande_menu.emit(clip["id"], "objet_video"))
                 a.setToolTip(_("Un clic sur l'objet, une phrase (« une canette de Pepsi ») : seul l'objet est refait sur la partie en "
-                               "jaune (ou tout le plan) ; payant, prix montré avant"))
+                               "jaune (ou tout le plan) ; ou une photo : une voiture par une autre. Payant, prix montré avant"))
+                a = m.addAction(_("Son d'après l'image (IA)…"), lambda: self.demande_menu.emit(clip["id"], "son_video"))
+                a.setToolTip(_("Moteur, pas, porte, vent… fabriqués d'après la vidéo, sur leur propre piste ; payant, prix montré avant"))
             if (med or {}).get("genre") == "video":         # 1.4.99 : agrandir en 1080p, 2K ou 4K chez Modal (SeedVR2)
                 a = m.addAction(_("Agrandir en haute définition (Modal, jusqu'à la 4K)…"),
                                 lambda: self.demande_menu.emit(clip["id"], "agrandir_hd"))

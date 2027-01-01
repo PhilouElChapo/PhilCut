@@ -576,6 +576,11 @@ def etapes_muse(duree, image_fin=None, instants=None):
     return out
 
 
+def montre_film(nom):
+    from .images_film import role_en
+    return role_en(nom)
+
+
 def texte_muse(consigne, images, depart=False, voix=(), m=None):
     """La consigne de Muse : d'abord qui est sur quelle image (@Image1…) et quelle voix est à qui (@Audio1…), puis le plan,
     puis la règle de fidélité. images : [(nom, rôle)] dans l'ordre d'envoi (la première image, si elle est là, est @Image1)."""
@@ -590,6 +595,8 @@ def texte_muse(consigne, images, depart=False, voix=(), m=None):
         elif nom == "The place":
             # 1.4.161 (guide Meta) : sinon le lieu peut être lu comme une affiche ou un écran
             qui.append(f"the whole scene takes place in @Image{k + n}")
+        elif montre_film(nom):                           # 1.4.245 : « Place: the restaurant entrance »
+            qui.append(f"@Image{k + n} {montre_film(nom)}")
         else:
             qui.append(f"@Image{k + n} is {'the reference sheet of' if role == 'fiche' else 'another view of'} {nom}")
     copier = []
@@ -605,7 +612,7 @@ def texte_muse(consigne, images, depart=False, voix=(), m=None):
         else:
             qui.append(f"{nom} speaks with the voice of @Audio{n + 1}")         # 1.4.161 : formule du guide Meta
     avant = ("; ".join(qui) + ". ") if qui else ""
-    noms = list(dict.fromkeys(nom for nom, r in images if r != "etape" and nom != "The place"))
+    noms = list(dict.fromkeys(nom for nom, r in images if r != "etape" and nom != "The place" and not montre_film(nom)))
     # 1.4.159 (Philippe, 19/12 : « éviter la négation, une IA ne comprend pas la négation ») : tout est dit en positif
     # 1.4.161 (Philippe, 19/12 : « garder les traits » ; l'expression suit le jeu)
     apres = (" Keep " + ", ".join(noms) + " exactly as on the reference images in every second: the same facial features "
@@ -1110,7 +1117,7 @@ def corps_xai(m, consigne, duree, format_, depart=None, fin=None, images=None, s
     groupes, lieux = {}, set()
     for k, (nom, _u, role) in enumerate(images):
         groupes.setdefault(nom, []).append(k + d)
-        if role == "lieu" or not nom.startswith("Character "):       # une carte de lieu porte son nom, pas une lettre
+        if role == "lieu" or (not nom.startswith("Character ") and not (montre_film(nom) and not nom.startswith(("Place: ", "Path: ")))):       # une carte de lieu porte son nom, pas une lettre
             lieux.add(nom)
 
     def tags(nums):

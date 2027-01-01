@@ -32,8 +32,8 @@ def controler(seq):
             out.append(_r(i, _("Le plan 1 doit s'enchaîner sur une scène d'avant qui n'existe pas."),
                           _("Décochez « Enchaîner » au plan 1.")))
         d = float(pl.get("duree") or 0)
-        if not 2 <= d <= 15:
-            out.append(_r(i, _("Durée du plan {n} hors limites ({d} s).", n=n, d=d), _("Mettez entre 3 et 10 s.")))
+        if not 2 <= d <= Q.duree_max(seq):
+            out.append(_r(i, _("Durée du plan {n} hors limites ({d} s).", n=n, d=d), _("Mettez entre 3 et {m} s.", m=Q.duree_max(seq))))
         for nom in pl.get("personnages") or []:
             p = noms.get(nom.lower())
             if p is None:

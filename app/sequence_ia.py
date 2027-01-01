@@ -301,6 +301,43 @@ def moteur_grok(seq, params=None):
     return (GV.modele(m, params) or {}).get("fournisseur") == "xai"
 
 
+def duree_max(seq=None, params=None, moteur_video=None):
+    """1.4.245 (Philippe, 01/01/2027 : « des plans trop courts génèrent des soucis ») : le plan le plus long du moteur choisi (15 s sans moteur)."""
+    m = moteur_video or (seq or {}).get("moteur")
+    if not m or m in ("locale", "flow"):
+        return 15
+    from . import generateurs_video as GV
+    return int(max((GV.modele(m, params) or {}).get("durees") or [15]))
+
+
+def petite_definition(seq, m):
+    """« 480p » quand l'essai en petite définition est demandé pour la création et que le moteur l'a ; sinon ""."""
+    return "480p" if (seq or {}).get("essai_petit") and "480p" in ((m or {}).get("prix_petit") or {}) else ""
+
+
+def moteur_happywan(moteur_video, params=None):
+    from . import generateurs_video as GV
+    return bool(moteur_video and (GV.modele(moteur_video, params) or {}).get("happywan"))
+
+
+MINUTE = re.compile(r"\[\s*(\d+(?:[.,]\d+)?)\s*(?:s\s*)?(?:-|–|à|to)\s*(\d+(?:[.,]\d+)?)\s*s?\s*\]\s*")
+
+
+def minutes_ecrites(action, duree):
+    """[(début, fin, texte)] quand l'action porte ses temps (« [0-8 s] … [8-16 s] … »), ramenés à la durée du plan ; sinon []."""
+    m = list(MINUTE.finditer(action or ""))
+    if not m:
+        return []
+    out = []
+    for k, x in enumerate(m):
+        t = action[x.end():m[k + 1].start() if k + 1 < len(m) else len(action)].strip(" \n;")
+        if t:
+            out.append((float(x.group(1).replace(",", ".")), float(x.group(2).replace(",", ".")), t))
+    fin = max((b for _a, b, _t in out), default=0)
+    k = float(duree or 0) / fin if fin and duree else 1.0
+    return [(round(a * k * 2) / 2, round(b * k * 2) / 2, t) for a, b, t in out]
+
+
 def moteur_muse(seq, params=None, moteur_video=None):
     """Le moteur vidéo (celui donné, sinon celui de la création) est-il Muse Video 2 ?"""
     m = moteur_video or (seq or {}).get("moteur")
@@ -317,6 +354,12 @@ def _temps(x):
 def moments_muse(action, duree, ligne=None):
     """L'action découpée en moments minutés (« 0-3s: … ») sur la durée du plan ; la réplique (déjà écrite « X says… »)
     prend le moment du milieu, ou s'ajoute après le premier."""
+    ecrits = minutes_ecrites(action, duree)
+    if ecrits:                                       # 1.4.245 : vidéo longue : les temps écrits font foi
+        lignes = [f"{_temps(a)}-{_temps(b)}s: {(t[:1].upper() + t[1:]).rstrip('.')}." for a, b, t in ecrits]
+        if ligne:
+            lignes[min(len(lignes) - 1, len(lignes) // 2)] += " " + ligne
+        return lignes
     phrases = [x.strip(" ,;") for x in re.split(r"(?<=[.!?;])\s+|,\s*then\s+|\s+then\s+", action or "") if x.strip(" ,;.")]
     phrases = [re.sub(r"(?i)^(then|and then|after that|next)\s+", "", x) for x in phrases]
     phrases = [(x[:1].upper() + x[1:]).rstrip(".") + "." for x in phrases] or ["The shot holds on the scene."]
@@ -422,7 +465,7 @@ def consigne_muse(seq, pl, params=None, traduire=True):
 
 def consigne_pour(seq, pl, params, moteur_video):
     """La consigne écrite pour CE moteur (celui de la création peut être un autre, ex. comparaison Muse / Grok)."""
-    if moteur_muse(seq, params, moteur_video):
+    if moteur_muse(seq, params, moteur_video) or moteur_happywan(moteur_video, params):      # 1.4.245 : HappyWan se lit comme Muse
         return consigne_muse(seq, pl, params)
     if moteur_video and moteur_video not in ("locale", "flow"):
         from . import generateurs_video as GV
@@ -1410,6 +1453,11 @@ def references_proposees(seq, pl, avec_image=True):
             out.append({"carte": (li or {}).get("nom") or _("Le lieu, vu au plan {n}", n=plans.index(av) + 1), "label": "The place", "role": "lieu",
                         "image": im, "objet": True, "propose": False})      # des gens y sont : seulement si on la coche
             break
+    # 1.4.245 : les images du film (faites ou prises pour cette vidéo), rangées d'après le texte
+    from . import images_film as IF
+    for e in IF.du_plan(seq, pl):
+        if not e.get("carte"):                       # celle d'une carte est déjà partie avec sa fiche
+            out.append({"carte": e["nom"], "label": IF.etiquette(e), "role": "film", "image": e["image"], "objet": True, "propose": True})
     return out
 
 
@@ -1767,7 +1815,7 @@ def fabriquer_plan(seq, i, params, moteur_video, progression=None, arret=lambda:
         if (GV.modele(moteur_video, params) or {}).get("fournisseur") == "xai":
             refs = references_pour_grok(seq, i, refs, bool(image))
             instants = [(x.get("image"), x.get("t", 0)) for x in (pl.get("instants") or [])]
-        elif moteur_muse(seq, params, moteur_video):
+        elif moteur_muse(seq, params, moteur_video) or moteur_happywan(moteur_video, params):
             # 1.4.159 (Philippe, 19/12 : « l'image du plan et celle du plan suivant ») : les moments épinglés et l'arrivée
             # (ou, sans elle, l'image du plan suivant) partent comme images intermédiaires
             instants = [(x.get("image"), x.get("t", 0)) for x in (pl.get("instants") or [])]
@@ -1797,8 +1845,11 @@ def fabriquer_plan(seq, i, params, moteur_video, progression=None, arret=lambda:
             GV.suite_muse(params, texte, sortie, int(pl.get("duree") or DUREE_PLAN), seq.get("format", "16:9"), image,
                           avant if avant and os.path.exists(avant) else None, refs, plus.get("voix"), progression, arret)
             return sortie
+        petite = petite_definition(seq, GV.modele(moteur_video, params))
+        if petite:
+            plus["resolution"] = petite
         GV.generer(params, moteur_video, texte, sortie, int(pl.get("duree") or DUREE_PLAN), seq.get("format", "16:9"), image,
-                   progression, arret, son=seq.get("voix") == "moteur" or son_grok,
+                   progression, arret, son=seq.get("voix") == "moteur" or son_grok or bool(seq.get("longue")),
                    references=refs, image_fin=fin, **plus)
         if mime:
             # 1.4.158 : Muse a fait bouger les lèvres sur notre phrase ; on garde ses images et on remet notre son, le même à
@@ -2012,7 +2063,7 @@ def references_du_groupe(seq, indices, sans_objets=False):
             if nom not in vus:
                 vus.add(nom)
                 out.append((nom, images))
-    return out[:4]
+    return out if _images_une_a_une(seq) else out[:4]       # 1.4.245 : quatre « éléments » chez Kling O3 ; les autres comptent des images
 
 
 def decouper_video(video, durees, sortie_de):
@@ -2095,6 +2146,8 @@ def prix_total(seq, moteur_video, params):
     m = GV.modele(moteur_video, params)
     if not m:
         return 0.0
+    if petite_definition(seq, m):
+        m = dict(m, prix_s=m["prix_petit"]["480p"])
     son = seq.get("voix") == "moteur"
     from .recettes_ia import PRIX_GEMINI
     auto = seq.get("image_auto", True) and params.get("clef_gemini")

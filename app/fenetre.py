@@ -203,6 +203,7 @@ class Fenetre(QMainWindow):
         m.addAction(_("Médias introuvables sur ce poste…"), lambda: self.medias_introuvables())
         m.addAction(_("Retrouver ce projet sur mes autres appareils (Drive)…"), self.preparer_appareils)
         m.addAction(_("Espace PhilCut sur le Drive…"), self.espace_drive)
+        m.addAction(_("Emporter ou reprendre tout PhilCut (disque externe)…"), self.emporter_tout)
         m.addSeparator()
         m.addAction(icone("exporter"), _("Exporter la vidéo…"), self.exporter, "Ctrl+E")
         m.addAction(icone("nuage"), _("Exporter la vidéo vers un emplacement (cloud, NAS)…"), self.exporter_vers)
@@ -665,6 +666,11 @@ class Fenetre(QMainWindow):
         if ed:
             from .dialogues_drive import DialogueManquants
             DialogueManquants(ed).exec()
+
+    def emporter_tout(self):
+        """1.4.245 : tout retrouver sur un autre ordinateur, par un disque externe."""
+        from .dialogues_emporter import DialogueEmporter
+        DialogueEmporter(self).exec()
 
     def espace_drive(self):
         from .dialogues_drive import DialogueEspaceDrive
@@ -1237,7 +1243,7 @@ class Fenetre(QMainWindow):
                      _("La suite du plan, à partir de sa dernière image.")),
                 plan(_("Effacer un objet de ce plan…"), "effacer_objet", "video", _("Un objet effacé sur tout le plan.")),
                 plan(_("Changer un objet dans ce plan (le reste intact)…"), "objet_video", "video",
-                     _("fal LTX-2.3 refait seulement l'objet ; prix montré avant.")),
+                     _("D'après une phrase, ou d'après une photo (une voiture par une autre) ; prix montré avant.")),
                 plan(_("Effet sur un objet qui bouge…"), "effet_objet", "video", _("Un effet qui suit l'objet.")),
                 plan(_("Mise au point après coup…"), "mise_au_point", "video", _("Le net passe d'un sujet à l'autre.")),
                 plan(_("Agrandir en haute définition (Modal, jusqu'à la 4K)…"), "agrandir_hd", "video",
@@ -1261,6 +1267,7 @@ class Fenetre(QMainWindow):
                 plan(_("Créer le clip du groupe d'après ce morceau…"), "clip_groupe", "son",
                      _("Le clip calé sur les mesures du morceau choisi.")),
                 plan(_("Chanter avec ma voix…"), "chanter", "son", _("Le chant du morceau refait avec votre voix.")),
+                plan(_("Son d'après l'image (IA)…"), "son_video", "video", _("Moteur, pas, porte, vent… fabriqués d'après la vidéo ; prix montré avant.")),
                 plan(_("Couper ce son à la fin de la vidéo"), "son_fin", "son", _("La musique s'arrête avec la vidéo, en fondu."))],
         }
         for ic, titre, explication, entrees in sorted(groupes, key=lambda g: alpha(g[1])):
@@ -2672,15 +2679,20 @@ class Fenetre(QMainWindow):
         et IA) et qu'aucun projet récent ou ouvert n'utilise sont supprimées. La barre du bas le dit."""
         from . import creations as CR
         from .taches import Tache
-        jours = int(self.params.get("creations_purge_jours", CR.DUREE_DEFAUT) or 0)
+        jours = CR.duree(self.params)
         self.params["creations_purge_derniere"] = datetime.date.today().isoformat()
         self.params.enregistrer()
         if not jours:
             return None
         projets = [ed.projet for ed in self.editeurs()]
-        t = Tache(lambda tache: CR.nettoyer(jours, CR.en_usage(self.params, projets)), _("Créations IA"))
+        accord = bool(self.params.get("creations_purge_accord"))      # 1.4.245 : la première fois, on montre avant de supprimer
+        t = Tache(lambda tache: (CR.nettoyer if accord else CR.prevoir)(jours, CR.en_usage(self.params, projets)), _("Créations IA"))
 
         def fin(r, err):
+            if not accord:
+                if not err and r and r[0]:
+                    self._premier_menage(jours, *r)
+                return
             if not err and r and r[0]:
                 self.statusBar().showMessage(_("Créations IA de plus de {j} jours, utilisées par aucun projet : {n} fichier(s) supprimé(s), "
                                                "{m} Mo libérés.", j=jours, n=r[0], m=round(r[1] / 1e6, 1)), 12000)
@@ -2688,6 +2700,28 @@ class Fenetre(QMainWindow):
         self.taches.append(t)
         t.start()
         return t
+
+    def _premier_menage(self, jours, n, octets):
+        """1.4.245 : ce que le ménage va supprimer, dit une fois ; ensuite il se fait seul."""
+        if os.environ.get("PHILCUT_TESTS") and not hasattr(self, "_test_menage"):
+            return
+        d = QMessageBox(QMessageBox.Question, _("Ménage des créations de l'IA"), _(
+            "{n} création(s) de l'IA n'ont pas servi depuis {j} jours et ne sont dans aucun projet récent : {m} Mo (images, essais, vidéos de l'assistant).\n\n"
+            "Les supprimer, et laisser PhilCut le faire seul ensuite ? La durée se règle dans Préférences.", n=n, j=jours, m=round(octets / 1e6)),
+            QMessageBox.NoButton, self)
+        oui = d.addButton(_("Supprimer"), QMessageBox.AcceptRole)
+        d.addButton(_("Pas maintenant"), QMessageBox.RejectRole)
+        voir = d.addButton(_("Voir le dossier"), QMessageBox.HelpRole)
+        choix = self._test_menage if hasattr(self, "_test_menage") else (d.exec(), {oui: "oui", voir: "voir"}.get(d.clickedButton()))[1]
+        if choix == "voir":
+            from . import creations as CR
+            from PySide6.QtCore import QUrl
+            from PySide6.QtGui import QDesktopServices
+            QDesktopServices.openUrl(QUrl.fromLocalFile(CR.dossier_sequences()))
+        elif choix == "oui":
+            self.params["creations_purge_accord"] = True
+            self.params.enregistrer()
+            self.nettoyer_creations()
 
     def synchro_demarrage(self):
         """Au démarrage, comme PhilPDF : ce qui arrive de vos autres postes (réglages, tampons, session…) est montré

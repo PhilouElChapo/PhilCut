@@ -72,7 +72,7 @@ class Test0920(unittest.TestCase):
         self.assertFalse(dl.boite_style.isHidden())                            # bouton « Transposer avec l'IA »
         from app.preferences import DialoguePreferences
         p = DialoguePreferences(f, f.params, "Assistant")
-        self.assertEqual(p.purge.currentData(), 90)
+        self.assertEqual(p.purge.currentData(), 45)         # 1.4.245
         p.styles_perso.setPlainText("Gérard Dupont = warm 1970s ballad, soft male vocals")
         p.valider()
         self.assertEqual(f.params["styles_perso"]["Gérard Dupont"], "warm 1970s ballad, soft male vocals")

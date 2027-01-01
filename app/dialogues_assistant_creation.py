@@ -457,7 +457,7 @@ class DialogueReferences(QDialog):
     l'utilisateur ; la limite du moteur est affichée et tenue."""
 
     ROLES = {"gros_plan": _("gros plan"), "fiche": _("fiche"), "photo": _("photo"), "lieu": _("lieu"),
-             "avant": _("gros plan d'avant")}
+             "avant": _("gros plan d'avant"), "film": _("image du film")}
 
     def __init__(self, parent, seq, i, modele, limite, avec_image=True):
         super().__init__(parent)
@@ -505,6 +505,11 @@ class DialogueReferences(QDialog):
         self.b_gros.clicked.connect(self.encadrer_gros_plan)
         self.b_gros.setEnabled(bool(limite))
         h.addWidget(self.b_gros)
+        self.b_film = QPushButton(_("Images du film…"))           # 1.4.245
+        self.b_film.setToolTip(_("En ajouter : un lieu, un véhicule, un chemin… pris sur ce poste ou créés par l'IA pour cette vidéo"))
+        self.b_film.clicked.connect(lambda: self._images_film())
+        self.b_film.setVisible(hasattr(parent, "images_film"))
+        h.addWidget(self.b_film)
         h.addStretch(1)
         ba = QPushButton(_("Annuler"))
         ba.clicked.connect(self.reject)
@@ -530,6 +535,13 @@ class DialogueReferences(QDialog):
             it.setToolTip(x["image"])
             self.liste.addItem(it)
         self.liste.blockSignals(False)
+
+    def _images_film(self):
+        avant, deja = self._coches(), {x["image"] for x in self.prop}
+        self.parent().images_film()
+        self._remplir(None if self._auto else avant + [x["image"] for x in Q.references_proposees(self.seq, self.seq["plans"][self.i], self.avec_image)
+                                                       if x["role"] == "film" and x["image"] not in deja])
+        self._maj(None)
 
     def _sources(self, p):
         """Les images où l'on peut encadrer le gros plan de p : le départ du plan, la photo d'origine, ses photos."""
@@ -949,6 +961,26 @@ class DialogueAssistant(QDialog):
         self.niveau.setCurrentIndex(max(0, self.niveau.findData(voulu)) if voulu else 0)
         h2.addWidget(self.niveau, 1)
         v.addLayout(h2)
+        # 1.4.245 (Philippe, 01/01/2027) : des plans à leur vraie durée, ou toute l'histoire dans une vidéo longue
+        self.w_longueur = QWidget()
+        hl = QHBoxLayout(self.w_longueur)
+        hl.setContentsMargins(0, 0, 0, 0)
+        hl.addWidget(QLabel(_("Découpage :")))
+        self.longueur = QComboBox()
+        self.longueur.setAccessibleName(_("Découpage"))
+        self.longueur.addItem(_("En plans, chacun à sa vraie durée (conseillé)"), "")
+        long_ = A.moteur_long(self.params)
+        self.longueur.addItem(_("Vidéo longue automatique : jusqu'à {d} s en une fois", d=Q.duree_max(None, self.params, long_)) if long_ else
+                              _("Vidéo longue automatique (il faut la clef fal.ai)"), "longue")
+        self.longueur.setToolTip(_("En plans : l'IA compte le temps des gestes et ne coupe qu'au changement de lieu ou de moment. Vidéo longue : tout part en "
+                                   "un seul calcul, avec vos fiches et vos images ; plusieurs vidéos si l'histoire le demande."))
+        hl.addWidget(self.longueur, 1)
+        v.addWidget(self.w_longueur)
+        self.l_longueur = self._aide(_("Plus rapide et sans raccord, mais l'IA peut oublier un détail, et un seul défaut oblige à tout refaire. Un essai en "
+                                       "480p, à moitié prix, est proposé avant."))
+        self.l_longueur.hide()
+        v.addWidget(self.l_longueur)
+        self.longueur.currentIndexChanged.connect(lambda _i: self.l_longueur.setVisible(bool(self.longueur.currentData())))
         self.w_style_visuel = QWidget()
         h3 = QHBoxLayout(self.w_style_visuel)            # 1.4.12 : le style visuel gardé dans la bibliothèque sert enfin
         h3.setContentsMargins(0, 0, 0, 0)
@@ -1073,6 +1105,8 @@ class DialogueAssistant(QDialog):
         logo = self.r_logo.isChecked()
         self.l_musique.setVisible(mus)
         self.w_style_visuel.setVisible(not mus)
+        self.w_longueur.setVisible(not mus and not logo)
+        self.l_longueur.setVisible(not mus and not logo and bool(self.longueur.currentData()))
         self.c_realisateur.setVisible(not mus and not logo)
         if hasattr(self, "b_libre"):
             self.b_libre.setVisible(not mus and not logo)
@@ -1146,11 +1180,40 @@ class DialogueAssistant(QDialog):
             b.clicked.connect(lambda _c=False, g=genre: self._ajouter_carte(g))
             hb.addWidget(b)
         hb.addStretch(1)
+        self.b_film = QPushButton(_("Images du film…"))           # 1.4.245
+        self.b_film.setToolTip(_("Un lieu, un véhicule, un chemin… pris sur ce poste ou créés par l'IA pour cette vidéo, et rangés d'après votre texte"))
+        self.b_film.clicked.connect(lambda: self.images_film())
+        hb.addWidget(self.b_film)
         v.addLayout(hb)
         self.accord = QCheckBox(_("Les personnes réelles (de l'image ou des photos) sont d'accord pour être animées par l'IA (ou c'est moi)"))
         v.addWidget(self.accord)
         h.addLayout(v, 1)
         return w
+
+    def images_film(self):
+        """1.4.245 : la fenêtre « Images du film » ; une image qui montre une carte (Laura, la Porsche) devient la photo de cette carte."""
+        from . import images_film as IF
+        from .dialogues_images_film import DialogueImagesFilm
+        if self._en_calcul():
+            return
+        self._lire()
+        d = DialogueImagesFilm(self, self.seq, self.params, self._niveau(), self.ed)
+        self._test_film(d) if hasattr(self, "_test_film") else d.exec()
+        poses = []
+        for e in IF.liste(self.seq):
+            c = next((c for c in self.cartes if e.get("carte") and (c.e.get("nom") or "").lower() == e["carte"].lower()), None)
+            if c is not None and c.e.get("source") == "inventer" and not c.e.get("photo"):
+                c.e.update(source="photo", photo=e["image"])
+                c.rafraichir()
+                poses.append(c.e["nom"])
+            elif e.get("carte") and (c is None or c.e.get("photo") != e["image"]):
+                e["carte"] = ""                             # la carte a déjà son image : celle-ci part à part
+        if poses and self.seq.get("accord_images_film"):
+            self.accord.setChecked(True)
+        Q.enregistrer(self.seq)
+        n = len(IF.liste(self.seq))
+        if n:
+            self.etat.setText(_("{n} image(s) du film partiront avec la vidéo.", n=n) + (" " + _("Photo posée sur la carte : {l}.", l=", ".join(poses)) if poses else ""))
 
     def _element_de(self, p, lieu=False):
         if lieu:
@@ -1586,7 +1649,7 @@ class DialogueAssistant(QDialog):
         w = QWidget()
         v = QVBoxLayout(w)
         v.addWidget(self._titre(_("Voici les plans, montés comme au cinéma")))
-        self.l_aide_plans = self._aide(_("Chaque ligne est un plan de 5 à 8 s, joué d'une traite ; au plus deux visages de face, et des plans "
+        self.l_aide_plans = self._aide(_("Chaque ligne est un plan joué d'une traite, à la durée de ses gestes ; au plus deux visages de face, et des plans "
                                  "de coupe sans visage (mains, pieds, porte, roue) qui cachent les raccords. Corrigez le texte, "
                                  "qui on voit (noms séparés par une virgule ; vide = personne, seulement le décor ou un objet), le "
                                  "cadrage, la durée ou qui est de face. Les personnes qui ne sont plus visibles (dans la voiture, sorties) ne "
@@ -1624,10 +1687,12 @@ class DialogueAssistant(QDialog):
         h = QHBoxLayout()
         for lib, fn in ((_("Ajouter un plan"), self._ajouter_plan), (_("Retirer"), lambda: self._retirer(self.t_plans)),
                         ("▲", lambda: self._deplacer_plan(-1)), ("▼", lambda: self._deplacer_plan(1)),
-                        (_("✨ Améliorer le plan choisi"), self._ameliorer_plan),
+                        (_("Réunir ▼"), self._reunir_plans), (_("✨ Améliorer le plan choisi"), self._ameliorer_plan),
                         (_("✨ Vérifier la continuité"), self.verifier_continuite)):
             b = QPushButton(lib)
             b.clicked.connect(fn)
+            if fn == self._reunir_plans:
+                b.setToolTip(_("Le plan choisi et le suivant n'en font plus qu'un"))
             if lib in ("▲", "▼"):
                 b.setToolTip(_("Monter le plan choisi") if lib == "▲" else _("Descendre le plan choisi"))
                 b.setFixedWidth(40)
@@ -1691,10 +1756,41 @@ class DialogueAssistant(QDialog):
         self.c_pas.setChecked(self._pas_voulu())
         self.c_pas.clicked.connect(self._pas_change)
         v.addWidget(self.c_pas)
+        self.c_petit = QCheckBox(_("Essai en 480p d'abord (moitié prix) : pour juger l'histoire ; le 720p sera un nouveau tirage"))
+        self.c_petit.clicked.connect(lambda on: (self.seq.__setitem__("essai_petit", bool(on)), Q.enregistrer(self.seq), self._maj_prix()))
+        v.addWidget(self.c_petit)
         self.l_prix = QLabel("")
         self.l_prix.setWordWrap(True)
         v.addWidget(self.l_prix)
         return w
+
+    def _reunir_plans(self):
+        """1.4.245 : le plan choisi et le suivant n'en font plus qu'un (texte à la suite, durées ajoutées, personnes réunies)."""
+        r = self.t_plans.currentRow()
+        self._lire()
+        plans = self.seq["plans"]
+        if not 0 <= r < len(plans) - 1:
+            self.etat.setText(_("Choisissez un plan qui en a un autre après lui."))
+            return
+        a, b = plans[r], plans[r + 1]
+        d, m = int(a.get("duree") or 0) + int(b.get("duree") or 0), max(15, Q.duree_max(self.seq, self.params))
+        if d > m:
+            self.etat.setText(_("Réunis, ils feraient {d} s : ce moteur s'arrête à {m} s.", d=d, m=m))
+            return
+        a = copy.deepcopy(a)
+        a.update(action=a["action"].rstrip(" .") + ". " + b["action"], duree=d, coupe=False, consigne="", fichier="", image_fin="", verdict=None,
+                 personnages=list(dict.fromkeys((a.get("personnages") or []) + (b.get("personnages") or []))),
+                 visages=list(dict.fromkeys((a.get("visages") or []) + (b.get("visages") or []))),
+                 camera=", ".join(dict.fromkeys(x for x in (a.get("camera"), b.get("camera")) if x)))
+        a["prises"] = [x for p in plans[r:r + 2] for x in p.get("prises") or []] + [p["fichier"] for p in plans[r:r + 2] if p.get("fichier")]
+        plans[r:r + 2] = [a]
+        if PAP.actif(self.seq):
+            PAP.regler(self.seq)
+        Q.enregistrer(self.seq)
+        self._remplir_plans()
+        self.t_plans.setCurrentCell(r, 0)
+        self._maj_prix()
+        self.etat.setText(_("✓ Plans réunis : {d} s. Les vidéos déjà faites restent dans « Prise ».", d=d))
 
     def _pas_voulu(self):
         """La construction pas à pas pour cette création : son choix, sinon le réglage (Préférences), sauf si des plans ont
@@ -1709,8 +1805,12 @@ class DialogueAssistant(QDialog):
         """1.4.27 : en construction pas à pas, l'aide de cette page ne parle plus d'images de départ par scène."""
         if not hasattr(self, "l_aide_plans") or not hasattr(self, "c_pas"):
             return
+        if self.seq.get("longue"):
+            self.l_aide_plans.setText(_("Vidéo longue : chaque ligne est une vidéo entière, faite en un seul calcul. Le texte entre crochets dit quand : "
+                                        "« [0-7 s] … [7-13 s] … ». Corrigez les temps, les gestes, la caméra ; vos fiches et « Images jointes… » partent avec."))
+            return
         self.l_aide_plans.setText(_(
-            "Chaque ligne est un plan de 5 à 8 s, joué d'une traite, dans l'ordre du temps. Corrigez le texte, qui on voit (noms "
+            "Chaque ligne est un plan joué d'une traite, à la durée de ses gestes, dans l'ordre du temps. Corrigez le texte, qui on voit (noms "
             "séparés par une virgule ; vide = personne, seulement le décor ou un objet), le cadrage, la durée ou qui est de face. "
             "Seule l'image de départ du plan 1 est préparée : chaque plan suivant partira de la dernière image du plan d'avant, "
             "que vous choisirez après l'avoir regardé.") if self.c_pas.isChecked() else self._aide_plans_avant)
@@ -1911,7 +2011,7 @@ class DialogueAssistant(QDialog):
                 except (ValueError, AttributeError):
                     duree = Q.DUREE_PLAN
                 camera = (self.t_plans.item(r, 2).text() if self.t_plans.item(r, 2) else "").strip()
-                pl = {"action": action, "personnages": qui, "duree": max(2, min(15, duree)), "camera": camera,
+                pl = {"action": action, "personnages": qui, "duree": max(2, min(max(15, Q.duree_max(self.seq, self.params)), duree)), "camera": camera,
                       "visibles_fixes": True}                 # 0.9.86 : ce que montre « Qui » fait foi (vide = personne)
                 pl.update({k: v for k, v in (self.t_plans.item(r, 0).data(Qt.UserRole) or {}).items() if k != "visibles_fixes"})
                 face = (self.t_plans.item(r, 4).text() if self.t_plans.columnCount() > 4 and self.t_plans.item(r, 4) else "").strip()
@@ -1939,6 +2039,10 @@ class DialogueAssistant(QDialog):
         self._lire()
         e = A.estimer(self.seq, self.moteur.currentData(), self.params, self._niveau())
         f, d, a = A.a_preparer(self.seq, self.params)
+        from . import generateurs_video as GV
+        self.c_petit.setVisible("480p" in ((GV.modele(self.moteur.currentData(), self.params) or {}).get("prix_petit") or {})
+                                if self.moteur.currentData() not in (None, "locale") else False)
+        self.c_petit.setChecked(bool(self.seq.get("essai_petit")))
         self.l_prix.setText(_("A prévoir : {n} image(s) de préparation {i} ; {p} plan(s) vidéo, {s} s, {v} ; relectures {l}. "
                               "Total : {t}, confirmé à l'étape suivante.", n=f + d + a, i=A.argent(e["images"]),
                               p=len(self.seq["plans"]), s=sum(int(pl.get("duree") or 0) for pl in self.seq["plans"]),
@@ -2007,7 +2111,7 @@ class DialogueAssistant(QDialog):
         """1.3.5 (choix de Philippe, 25/11 22h50) : avant la vraie fabrication, proposer le brouillon en basse définition de
         toute la séquence, relu par l'IA. Renvoie True si le brouillon part (la fabrication attend)."""
         from . import brouillon as B
-        if self.seq.get("mode") != "scenes" or self.seq.get("brouillon_vu") or not self.params.get("clef_gemini") \
+        if self.seq.get("mode") != "scenes" or self.seq.get("longue") or self.seq.get("brouillon_vu") or not self.params.get("clef_gemini") \
                 or not any(not pl.get("fichier") for pl in self.seq["plans"]):
             return False
         n = len(self.seq["plans"])
@@ -2366,6 +2470,9 @@ class DialogueAssistant(QDialog):
         lb = getattr(self, "l_conseil_moteur", None)
         seq = getattr(self, "seq", None)
         if lb is None or not seq or not seq.get("plans"):
+            return
+        if seq.get("longue"):                            # la vidéo longue a pris le moteur le plus long exprès
+            lb.setText("")
             return
         _niv, raison, voulu = self.conseiller_moteur()
         m = GV.modele(voulu, self.params) if voulu != "locale" else None
@@ -3078,7 +3185,8 @@ class DialogueAssistant(QDialog):
                         self.redecouper()                 # 1.3.5
                         return
                 if self.seq.get("plans") and self.seq.get("histoire") == self.c_histoire.texte() and \
-                        getattr(self, "_lue_avec", None) == (self._suite(), self._niveau(), self._raccord()):
+                        getattr(self, "_lue_avec", None) == (self._suite(), self._niveau(), self._raccord()) and \
+                        bool(self.seq.get("longue")) == (self.longueur.currentData() == "longue"):
                     self.aller(P_QUI)              # 0.9.86 : rien n'a changé : on retrouve tout tel quel
                     return
                 if self.seq.get("plans") and getattr(self, "_lue_avec", None) and getattr(self, "_test_oui", None) is None \
@@ -3201,10 +3309,20 @@ class DialogueAssistant(QDialog):
         else:
             self.seq.pop("raccord", None)
         vue = self._image_cartes() if image else None
+        longue = self.longueur.currentData() == "longue" and not raccord and A.moteur_long(self.params)
+        if longue:                                          # 1.4.245 : le moteur le plus long ; rien n'est composé d'avance
+            self.seq.update(longue=True, moteur=longue, essai_petit=True, pas_a_pas=False)
+            self.seq.pop("continu", None)
+        elif self.seq.pop("longue", None):
+            self.seq.pop("essai_petit", None)
+            self.seq.pop("pas_a_pas", None)
+        self._montrer_moteur()
+        dmax = Q.duree_max(self.seq, self.params, self.seq.get("moteur") or A.moteur_de_depart(self.params))
 
         def travail(_t):
             try:
-                return A.analyser(self.params, histoire, vue, niveau, image_fin=self.image_b if raccord else None), None
+                return A.analyser(self.params, histoire, vue, niveau, image_fin=self.image_b if raccord else None, longue=bool(longue),
+                                  duree_max=dmax), None
             except Exception as e:      # noqa: BLE001 : sans IA, on découpe simplement et on le dit
                 return A.analyse_simple(histoire), e
 
@@ -3218,6 +3336,7 @@ class DialogueAssistant(QDialog):
             if self._cloud() and not souci:
                 A.depenser(self.seq, _("Lecture de l'histoire"), A.PRIX_LECTURE)
             A.appliquer(self.seq, analyse, image, vue)
+            self.seq["durees_vraies"] = True
             self._lue_avec = (bool(image), niveau, raccord) if not souci else None     # lecture ratée : « Suivant » réessaie
             self._remplir_cartes()
             self._remplir_plans()
@@ -3240,7 +3359,7 @@ class DialogueAssistant(QDialog):
         # 1.4.165 (Philippe, 20/12 : « une question ancienne méthode, nouvelle méthode, c'est quoi ? cette découpe n'était
         # pas fausse ») : la question n'est posée qu'une fois par création, et jamais avec Muse (plans longs voulus)
         combo = getattr(self, "moteur", None)
-        if self.seq.get("decoupe_gardee") or Q.moteur_muse(self.seq, getattr(self, "params", None),
+        if self.seq.get("decoupe_gardee") or (self.seq.get("durees_vraies") and self.seq.get("montage")) or Q.moteur_muse(self.seq, getattr(self, "params", None),
                                                           (combo.currentData() if combo is not None else None) or None):
             return False
         if not self.seq.get("montage"):
@@ -3257,7 +3376,7 @@ class DialogueAssistant(QDialog):
         self.aller(P_PLANS)
         self.seq["brouillon_vu"] = False
         self._garder_persos = (copy.deepcopy(self.seq["personnages"]), copy.deepcopy(self.seq.get("lieux") or []))
-        self.libre.setText(_("Redécoupe toute l'histoire en plans de montage selon les règles (5 à 8 s, au plus deux visages de face, des plans de coupe sans visage), sans changer aucun personnage ni lieu "
+        self.libre.setText(_("Redécoupe toute l'histoire en plans de montage selon les règles (chaque plan dure le temps réel de ses gestes, au plus deux visages de face, des plans de coupe sans visage), sans changer aucun personnage ni lieu "
                              "(mêmes noms, mêmes descriptions, mot pour mot). L'histoire : {h}", h=self.c_histoire.texte()))
         self.dire()
 
@@ -6749,6 +6868,7 @@ class DialogueAssistant(QDialog):
         self.seq = _c.deepcopy(seq)
         self._maj_style_visuel()
         self._lue_avec = (self._suite(), self._niveau(), self._raccord())
+        self.longueur.setCurrentIndex(1 if self.seq.get("longue") else 0)
         if self.seq.get("histoire"):
             self.c_histoire.mettre(self.seq["histoire"])
         self._remplir_cartes()

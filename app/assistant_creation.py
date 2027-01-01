@@ -37,7 +37,7 @@ A partir de l'histoire de l'utilisateur, rends un objet JSON :
  "depart": "état de la scène à sa première image",
  "enchainer": true ou false, "pourquoi_lien": "…",
  "visages": ["nom", ...], "coupe": true ou false,
- "lieu": "nom du lieu ou vide", "duree": 3 à 8, "camera": "cadrage et mouvement : plan large, plan moyen, gros plan ; fixe,
+ "lieu": "nom du lieu ou vide", "duree": 4 à {dmax}, "camera": "cadrage et mouvement : plan large, plan moyen, gros plan ; fixe,
  recule, s'approche, accompagne…", "image_clef": true ou false, "pourquoi_clef": "si image_clef : en quelques mots, ce
  qu'elle doit fixer (« elles sont déjà dans la voiture »), sinon vide"}}],
  "remarques": "une phrase pour l'utilisateur, ou vide"}}
@@ -49,9 +49,14 @@ Règles impératives :
   description physique complète (âge, allure, vêtements).
 - Un objet important qui revient dans plusieurs plans (véhicule, accessoire) : genre = "objet", décrit précisément (couleur,
   forme), sans marque.
-- DES PLANS DE MONTAGE (1.3.11, choix de Philippe le 27/11) : la séquence est montée comme au cinéma, en plans de 5 à
-  8 secondes, chacun filmé d'une traite. Son « action » raconte ce qui s'y passe en 1 à 3 phrases courtes ; ce qui se
+- DES PLANS DE MONTAGE (1.3.11, choix de Philippe le 27/11) : la séquence est montée comme au cinéma, en plans
+  filmés d'une traite, de {dmax} secondes au plus. Son « action » raconte ce qui s'y passe en 1 à 3 phrases courtes ; ce qui se
   passe EN MEME TEMPS reste dans le même plan (« le pilote serre la main des deux femmes pendant que l'hôtesse sourit »).
+- DUREE VRAIE (1.4.245, Philippe le 01/01/2027 : « des plans trop courts génèrent des soucis ») : compte le temps réel des gestes et donne au
+  plan leur somme, avec une seconde d'air : se lever 2 s, faire quelques pas 3 s, traverser une pièce 5 s, contourner un meuble 4 s, s'asseoir
+  2 s, ouvrir une porte 2 s, descendre d'une voiture 4 s, une voiture qui arrive et s'arrête 6 s, un mouvement de caméra 3 s. « Elle se lève,
+  contourne le bureau et s'arrête » = 9 à 12 s. Ce qui se suit au même endroit, avec les mêmes personnes, reste dans LE MEME plan : on ne
+  coupe qu'à un changement de lieu, de moment ou de point de vue, ou quand la somme dépasse {dmax} s.
 - AU PLUS DEUX VISAGES par plan : « visages » liste les personnes dont on voit le visage (0, 1 ou 2). Les autres personnes
   du plan (dans « personnages ») sont vues de dos, de loin ou en amorce floue, jamais de face. Pour un moment à quatre
   personnes, fais deux plans (un champ, un contrechamp) ou cadre deux visages et garde les autres de dos.
@@ -77,7 +82,7 @@ Règles impératives :
   « personnages » du plan entre les deux (de dos ou en amorce si elle n'a pas de visage), sinon elle disparaît.
 - ORDRE DU TEMPS (1.4.6) : une personne qui monte ou entre quelque part (avion, voiture, maison) n'est plus dehors dans
   le plan suivant ; ce qui se passe avant (saluer, serrer la main) vient AVANT ce plan.
-- 5 à 10 plans pour une histoire courte, dont 2 à 4 plans de coupe.
+- Le moins de plans possible pour tout raconter, 10 au plus.
 - « depart » : l'état exact de la scène à sa PREMIERE image, avant toute action (qui est où, dans quelle posture, ce
   qu'on voit du décor) : « Les deux femmes debout devant l'avion, porte ouverte, escalier sorti ; le pilote et
   l'hôtesse à droite, à dix mètres ». Chaque scène repart d'une image neuve : écris « depart » pour qu'il prolonge la
@@ -109,7 +114,7 @@ Règles impératives :
 CONSIGNE_MODIFIER = """Tu aides à préparer une séquence vidéo par IA. Voici son état (JSON) et une demande de l'utilisateur.
 Rends l'état modifié, au même format : {{"personnages": [...], "plans": [...], "message": "ce que tu as changé, en une
 phrase"}}. Ne change que ce qui est demandé ; garde mot pour mot les noms, descriptions et actions qui ne sont pas concernés.
-Mêmes règles : un personnage = une personne ; chaque plan dure de 5 à 8 s (3 à 5 s pour un plan de coupe), filmé d'une
+Mêmes règles : un personnage = une personne ; chaque plan dure le temps réel de ses gestes, {dmax} s au plus (3 à 5 s pour un plan de coupe), filmé d'une
 traite (les actions simultanées ensemble, jamais une phrase coupée en deux plans), avec « depart » (l'état de sa première
 image), « visages » (au plus deux personnes vues de face, les autres de dos ou de loin) et « coupe » (true : plan de coupe
 sans aucun visage : mains, pieds, porte, roue, détail) ; un véhicule qui s'en va a sa scène sans personnage ; chaque plan liste ses personnages ; une personne présente
@@ -174,7 +179,7 @@ def _texte(v, n=400):
     return re.sub(r"\s+", " ", str(v or "")).strip()[:n]
 
 
-def lire_analyse(d):
+def lire_analyse(d, duree_max=15):
     """Réponse de l'IA rendue sûre : noms uniques, genres connus, durées bornées, plans qui citent des noms existants."""
     d = d if isinstance(d, dict) else {}
     persos, vus = [], set()
@@ -221,7 +226,7 @@ def lire_analyse(d):
         lieu = _texte(pl.get("lieu"), 40)
         if lieu and lieu.lower() not in vus_l and lieux:   # 1.4.25 : « la cuisine » pour « Cuisine » : relié, pas perdu
             lieu = relier_noms([lieu], [x["nom"] for x in lieux])[0]
-        plans.append({"action": _texte(pl.get("action"), 700), "personnages": noms, "duree": max(3, min(15, duree)),
+        plans.append({"action": _texte(pl.get("action"), 3000), "personnages": noms, "duree": max(3, min(duree_max, duree)),
                       "depart": _texte(pl.get("depart"), 400), "coupe": bool(pl.get("coupe")),
                       "visages": [n for n in (_texte(x, 40) for x in (pl.get("visages") or []) if x) if n.lower() in vus][:2],
                       "enchainer_ia": bool(pl.get("enchainer")) and bool(plans), "lien_pourquoi": _texte(pl.get("pourquoi_lien"), 160),
@@ -389,23 +394,45 @@ def image_raccord(gauche, droite, sortie):
     return sortie
 
 
-def analyser(params, histoire, image=None, niveau="claude", image_fin=None):
+# 1.4.245 (Philippe, 01/01/2027 : « video longue automatique ia avec risque de perte d'infos, et on balance les 45 secondes » ; « suivant le
+# prompt, plusieurs de 45 si 45 est trop court ») : les mêmes cartes, mais l'histoire tient dans une vidéo, ou dans quelques-unes
+CONSIGNE_LONGUE = """
+CETTE FOIS, UNE VIDEO LONGUE. Ces règles remplacent celles du découpage ci-dessus :
+- Toute l'histoire tient dans UN SEUL élément de « plans », fabriqué en une fois, de {dmax} s au plus. Compte d'abord le temps réel de toute
+  l'histoire ; si elle a besoin de plus de {dmax} s, fais-en plusieurs, chacun de {dmax} s au plus et d'au moins 12 s, coupés là où le lieu ou le
+  moment change ; chacun suit le précédent (« enchainer » : true si c'est le même moment).
+- « action » est le déroulé minuté, sans trou, de 0 à la durée : « [0-7 s] La limousine arrive par la droite et s'arrête, la caméra recule.
+  [7-13 s] Le chauffeur descend et ouvre la porte arrière. [13-22 s] … ». Chaque moment dit qui, où, le geste, et le mouvement de caméra. Les
+  changements de lieu ou de point de vue se font dedans (« la caméra tourne et découvre l'entrée du restaurant »).
+- Ni plan de coupe, ni image_clef (« coupe » et « image_clef » : false). « visages » : les deux personnes principales au plus.
+"""
+
+
+def moteur_long(params):
+    """Le moteur des vidéos longues : le plus long des moteurs à fiches dont la clef est là (HappyWan, 45 s), le moins cher à durée égale."""
+    from . import generateurs_video as GV
+    ms = [m for m in GV.disponibles(params) if m.get("ref_images") and m.get("durees") and not m.get("suite") and max(m["durees"]) >= 30]
+    return max(ms, key=lambda m: (max(m["durees"]), -float(m.get("prix_s") or 9)))["id"] if ms else ""
+
+
+def analyser(params, histoire, image=None, niveau="claude", image_fin=None, longue=False, duree_max=15):
     """L'IA lit l'histoire (et regarde l'image de départ) : personnages, objets, plans d'une action. image_fin (0.9.87) : la
     première image du rush suivant ; `image` est alors l'image double (avant | après)."""
     contexte = (CONTEXTE_RACCORD if image and image_fin else
                 "L'image jointe est la DERNIERE image d'un plan déjà tourné : la séquence en est la suite directe ; le premier plan "
                 "part exactement de cette image." if image else
                 "Il n'y a pas d'image de départ : tous les personnages sont inventés (sur_image = false).")
+    consigne = lambda c: CONSIGNE_ANALYSE.format(contexte=c, langue=_langue(), dmax=duree_max) + (       # noqa: E731
+        CONSIGNE_LONGUE.format(dmax=duree_max) if longue else "")
     try:
-        r = lire_analyse(demander(params, CONSIGNE_ANALYSE.format(contexte=contexte, langue=_langue()),
-                                  "Histoire : " + histoire.strip(), [image] if image else [], niveau, max_jetons=7000))
+        r = lire_analyse(demander(params, consigne(contexte), "Histoire : " + histoire.strip(), [image] if image else [], niveau,
+                                  max_jetons=7000), duree_max)
     except Exception as e:      # noqa: BLE001 : 0.9.86 : image refusée → on redemande sans l'image avant d'abandonner
         if not image or "clef" in str(e).lower() or "refusée" in str(e).lower():
             raise
         contexte = ("L'image de départ n'a pas pu être lue : déduis les personnes de l'histoire (sur_image = true pour celles "
                     "qui y sont déjà au début, position et boîte vides).")
-        r = lire_analyse(demander(params, CONSIGNE_ANALYSE.format(contexte=contexte, langue=_langue()),
-                                  "Histoire : " + histoire.strip(), [], niveau, max_jetons=7000))
+        r = lire_analyse(demander(params, consigne(contexte), "Histoire : " + histoire.strip(), [], niveau, max_jetons=7000), duree_max)
     if not r["plans"]:
         raise ErreurAssistant(_("L'IA n'a pas proposé de plan utilisable : reformulez l'histoire, ou changez d'IA."))
     return r
@@ -801,7 +828,10 @@ def uniformiser(seq, image=None):
     if fin and os.path.exists(fin) and seq["plans"]:     # 0.9.87 : relier deux rushes : le dernier plan arrive sur le rush suivant
         der = seq["plans"][-1]
         der.update(image_fin=fin, clef=True, sans_fin=False, fin_reelle=True)
-    seq["image_auto"] = seq["image_fin_auto"] = True
+    seq["image_auto"] = seq["image_fin_auto"] = not seq.get("longue")
+    if seq.get("longue"):                            # 1.4.245 : les images jointes et le texte suffisent ; rien n'est composé d'avance
+        for pl in seq["plans"]:
+            pl["clef"], pl["sans_fin"], pl["coupe"] = False, True, False
     seq["voix"] = "aucune"
     seq["assistant"] = True
     from . import pas_a_pas
@@ -881,9 +911,10 @@ def consigne_detaillee(params, seq, i, moteur_video, niveau="claude"):
 def modifier(params, seq, demande, niveau="claude", image=None):
     """« Le chauffeur plus âgé, et un plan de plus où elles saluent » : l'IA rend l'état corrigé ; renvoie (séquence, message)."""
     import json
-    d = demander(params, CONSIGNE_MODIFIER.format(langue=_langue()),
+    d = demander(params, CONSIGNE_MODIFIER.format(langue=_langue(), dmax=Q.duree_max(seq, params)) + (
+        CONSIGNE_LONGUE.format(dmax=Q.duree_max(seq, params)) if seq.get("longue") else ""),
                  "Etat :\n" + json.dumps(etat(seq), ensure_ascii=False) + "\n\nDemande : " + demande.strip(), [], niveau)
-    r = lire_analyse(d)
+    r = lire_analyse(d, Q.duree_max(seq, params))
     if not r["lieux"]:
         r.pop("lieux")                               # 1.3.5 : une réponse sans lieux ne les efface pas
     if not r["plans"]:
@@ -1003,6 +1034,8 @@ def a_preparer(seq, params):
     fiches = len(Q.sans_planche(seq, tous)) if tous and (par == "gemini" or params.get("clef_fal")) else 0
     depart = sum(1 for i in tous if not Q.depart_prevu(seq, i) and not (i > 0 and seq["plans"][i].get("enchainer", True)))
     # 0.9.87 : un plan enchaîné part de la vraie fin de la vidéo d'avant : pas d'image de départ inventée
+    if seq.get("longue"):
+        return fiches, 0, 0
     arrivee = sum(1 for pl in seq["plans"] if not (pl.get("image_fin") and os.path.exists(pl["image_fin"])) and not pl.get("sans_fin"))
     return fiches, depart, arrivee
 
@@ -1014,6 +1047,8 @@ def prix_plan(seq, i, moteur_video, params):
     m = GV.modele(moteur_video, params)
     if not m:
         return 0.0
+    if Q.petite_definition(seq, m):
+        m = dict(m, prix_s=m["prix_petit"]["480p"])
     n = 0
     if m.get("prix_image"):                       # 1.4.38 : xAI compte aussi chaque image envoyée (0,01 $)
         n = 1
@@ -1110,6 +1145,8 @@ def preparer(seq, params, progression=None, arret=lambda: False):
             continue
         av((k - 1) / max(1, etapes), _("Images du plan {i}", i=i + 1))
         quoi = []
+        if seq.get("longue"):
+            continue
         if not Q.depart_prevu(seq, i) and not (i > 0 and pl.get("enchainer", True)):
             quoi.append("depart")
         if not (pl.get("image_fin") and os.path.exists(pl["image_fin"])) and not pl.get("sans_fin") and not pl.get("fin_reelle"):

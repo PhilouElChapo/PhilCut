@@ -2354,6 +2354,8 @@ class Editeur(QWidget):
             self.poser_decor(ident)
         elif quoi == "objet_video":
             self.changer_objet_video(ident)
+        elif quoi == "son_video":
+            self.son_d_apres_image(ident)
         elif quoi == "effets_faits":
             self.atelier_ia("video")
         elif quoi == "agrandir_hd":
@@ -4356,6 +4358,18 @@ class Editeur(QWidget):
     def transitions_auto(self):
         from .dialogues_transitions import DialogueTransitionsAuto
         DialogueTransitionsAuto(self).exec()
+
+    def son_d_apres_image(self, cid):
+        """1.4.245 : les bruits du plan fabriqués d'après son image ; la partie en jaune s'il y en a une, sinon tout le plan."""
+        from .dialogues_son_video import DialogueSonVideo
+        from .projet import fin_clip
+        c = self.projet.clip(cid)
+        if not c:
+            return None
+        z = self.timeline.zone_valide()
+        d = DialogueSonVideo(self, c, *((z[0], min(z[1], fin_clip(c))) if z and c["debut"] - 0.01 <= z[0] < fin_clip(c) else (c["debut"], fin_clip(c))))
+        d.show()
+        return d
 
     def changer_objet_video(self, cid):
         """1.4.97 : un objet changé dans le plan, le reste intact. La partie en jaune s'il y en a une sur ce plan, sinon tout le

@@ -4,7 +4,16 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.244 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.245 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.245 (plans longs, images du film, menage, disque externe, voiture et son)
+- Decoupage : chaque plan dure le temps reel de ses gestes, dans la limite du moteur choisi (15 s, 30 s avec Muse, 45 s avec HappyWan) ; ce qui se suit au meme endroit reste dans le meme plan. « Reunir » joint deux plans. Avant, jamais plus de 8 s.
+- « Video longue automatique » (etape 1, Decoupage) : toute l'histoire en un calcul, jusqu'a 45 s, avec les fiches et les images ; plusieurs videos si l'histoire le demande. Essai en 480p a moitie prix. HappyWan pas encore essaye avec une vraie clef.
+- « Images du film… » (etape 2 et « Images jointes… ») : des images temporaires prises sur ce poste, dans la bibliotheque, dans le film, ou creees par Gemini ou Grok (avec des images jointes) ; corrigees par une phrase ou par zone ; rangees d'apres le texte par l'IA, qui dit ce qui manque.
+- Menage : 45 jours au lieu de 90, et les creations de l'assistant (images, essais, videos) sont enfin comprises. La premiere fois, PhilCut montre ce qui part. Rien de ce qu'un projet recent utilise n'est supprime.
+- Fichier > « Emporter ou reprendre tout PhilCut (disque externe)… » : creations, bibliotheque, voix, musiques, projets et videos d'origine, puis tout retrouver sur un autre ordinateur. Sans les clefs.
+- « Changer un objet dans ce plan… » : aussi d'apres une photo (une voiture par une autre), 45 s au plus.
+- Clic droit sur un plan > « Son d'apres l'image (IA)… » : moteur, pas, porte… cales sur les mouvements, sur leur propre piste.
 
 ### 1.4.244 (Lyria 3.5 redevient le moteur par defaut)
 - Fabrique musique et musique des animations : « Lyria » est de nouveau Lyria 3.5, le moteur habituel (0,08 $ le morceau, trois minutes au plus).

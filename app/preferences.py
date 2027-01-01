@@ -354,7 +354,7 @@ class DialoguePreferences(QDialog):
     def _groupe_creations(self):
         """Dossier des créations IA (0.9.20) : où elles sont, combien elles pèsent, nettoyage automatique."""
         from . import creations as CR
-        g = QGroupBox(_("Créations de l'IA (musiques, images, clips)"))
+        g = QGroupBox(_("Créations de l'IA (musiques, images, clips, vidéos de l'assistant)"))
         fg = QFormLayout(g)
         n, o = CR.taille()
         intro = QLabel(_("Tout ce que l'IA crée est gardé dans ce dossier, même si le projet n'est pas enregistré : {n} fichier(s), {m} Mo. "
@@ -364,7 +364,7 @@ class DialoguePreferences(QDialog):
         self.purge = QComboBox()
         for j, lib in CR.DUREES.items():
             self.purge.addItem(_("Ne jamais supprimer") if not j else _("Supprimer ce qui n'est utilisé par aucun projet depuis {d}", d=_(lib)), j)
-        self.purge.setCurrentIndex(max(0, self.purge.findData(int(self.params.get("creations_purge_jours", CR.DUREE_DEFAUT) or 0))))
+        self.purge.setCurrentIndex(max(0, self.purge.findData(CR.duree(self.params))))
         fg.addRow(_("Nettoyage automatique"), self.purge)
         h = QHBoxLayout()
         bo = QPushButton(_("Ouvrir le dossier des créations"))
@@ -381,10 +381,15 @@ class DialoguePreferences(QDialog):
         from . import creations as CR
         j = self.purge.currentData() or 0
         if not j:
-            QMessageBox.information(self, _("Créations"), _("Choisissez d'abord une durée (30 jours, 90 jours ou 1 an)."))
+            QMessageBox.information(self, _("Créations"), _("Choisissez d'abord une durée."))
             return
         projets = [ed.projet for ed in (self.fenetre.editeurs() if hasattr(self.fenetre, "editeurs") else [])]
-        n, o = CR.nettoyer(j, CR.en_usage(self.params, projets))
+        utilises = CR.en_usage(self.params, projets)
+        n, o = CR.prevoir(j, utilises)
+        if n and not hasattr(self, "_test_oui") and QMessageBox.question(self, _("Créations"), _(
+                "{n} création(s) à supprimer : {m} Mo. Aucun projet récent ou ouvert ne les utilise. Continuer ?", n=n, m=round(o / 1e6))) != QMessageBox.Yes:
+            return
+        n, o = CR.nettoyer(j, utilises)
         t, ot = CR.taille()
         intro.setText(_("{n} fichier(s) supprimé(s), {m} Mo libérés. Il reste {r} création(s), {mr} Mo.", n=n, m=round(o / 1e6, 1), r=t,
                         mr=round(ot / 1e6, 1)))

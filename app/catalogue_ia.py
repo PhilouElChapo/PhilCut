@@ -27,6 +27,11 @@ SERVICES = {
                      "usage": _("Lèvres calées sur la voix")},
     "levres_omnihuman": {"nom": "OmniHuman 1.5 (fal.ai)", "point": "fal-ai/bytedance/omnihuman/v1.5", "prix": {"s": 0.16},
                          "usage": _("Image animée par la voix")},
+    # 1.4.245 : relevés sur les pages de fal le 01/01/2027 ; la retouche facture la vidéo envoyée ET la vidéo rendue
+    "remplacer_video": {"nom": "HappyWan, retouche (fal.ai)", "point": "alibaba/happy-wan/edit-video", "prix": {"480p": 0.05, "720p": 0.10},
+                        "usage": _("Un objet d'une vidéo remplacé d'après une photo")},
+    "sons_video": {"nom": "Sonilo Sound Effects 1.1 (fal.ai)", "point": "sonilo/v1.1/video-to-sound-effects", "prix": {"s": 0.009},
+                   "usage": _("Bruits fabriqués d'après l'image, calés sur les mouvements")},
     "suivi_video": {"nom": "SAM 3 vidéo (fal.ai)", "point": "fal-ai/sam-3/video", "prix": {"16": 0.005},
                     "usage": _("Suivi d'un élément dans le cloud")},
     "voix_transfo": {"nom": "ElevenLabs Voice Changer (fal.ai)", "point": "fal-ai/elevenlabs/voice-changer",
@@ -151,6 +156,8 @@ def prix_texte(s):
         return _("{f} $ jusqu'à {d} s, puis {s} $/s", f=p["fixe"], d=p.get("seuil", 0), s=p.get("s", 0))
     if "minute" in p:
         return _("{p} $/min", p=p["minute"])
+    if "720p" in p:
+        return _("{p} $/s", p=p["720p"]) + " (720p)"
     if "16" in p:
         return _("{p} $ les 16 images", p=p["16"])
     if "s" in p:
