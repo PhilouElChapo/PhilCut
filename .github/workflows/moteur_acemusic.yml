@@ -61,13 +61,23 @@ jobs:
         with:
           version: 1.4.309.0
           cache: true
+      # 01/01/2027 : le SDK installé n'a pas la configuration CMake de SPIRV-Headers (ggml-vulkan la demande) : on l'installe à part
+      - name: SPIRV-Headers (pour ggml-vulkan)
+        if: steps.vksdk.outcome == 'success'
+        shell: cmd
+        run: |
+          git clone -q --depth 1 https://github.com/KhronosGroup/SPIRV-Headers spirv-src
+          cmake -S spirv-src -B spirv-b -G "Ninja" -DCMAKE_INSTALL_PREFIX="%CD%\spirv" -DSPIRV_HEADERS_ENABLE_TESTS=OFF || exit /b 1
+          cmake --install spirv-b || exit /b 1
+          dir spirv\share\cmake
       - name: Compiler (Vulkan, carte graphique)
         if: steps.vksdk.outcome == 'success'
         continue-on-error: true
         shell: cmd
         run: |
+          set SPIRV=%CD%\spirv
           cd src
-          cmake -S . -B build-vk -G "Ninja" -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_VULKAN=ON -DBUILD_SHARED_LIBS=OFF -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DGGML_OPENMP=OFF -DCMAKE_PREFIX_PATH="%VULKAN_SDK%" -DSPIRV-Headers_DIR="%VULKAN_SDK%\share\cmake\SPIRV-Headers" || exit /b 1
+          cmake -S . -B build-vk -G "Ninja" -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_VULKAN=ON -DBUILD_SHARED_LIBS=OFF -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DGGML_OPENMP=OFF -DCMAKE_PREFIX_PATH="%VULKAN_SDK%;%SPIRV%" -DSPIRV-Headers_DIR="%SPIRV%\share\cmake\SPIRV-Headers" || exit /b 1
           cmake --build build-vk -j %NUMBER_OF_PROCESSORS% || exit /b 1
           mkdir ..\pack-vk
           for /r build-vk %%f in (am-synth.exe *.dll) do copy "%%f" ..\pack-vk\ >nul
