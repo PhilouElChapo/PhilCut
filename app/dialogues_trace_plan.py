@@ -737,7 +737,8 @@ class DialogueTracePlan(QDialog):
         for k, lib in T.FORMES:
             self.forme.addItem(lib, k)
         self.forme.setToolTip(_("Dans le gris : l'œuf donne la place, le trajet et le regard, l'IA vidéo invente une démarche naturelle ; le pantin "
-                                "impose des gestes précis. « Automatique » : le pantin, puis l'œuf à partir de la 5e personne"))
+                                "impose des gestes précis. « Automatique » : l'œuf si la personne ne fait que marcher, le pantin dès qu'elle "
+                                "fait un geste ou s'assoit"))
         g.addWidget(QLabel(_("Regarde")), 2, 1, Qt.AlignRight)
         g.addWidget(self.voit, 2, 2)
         g.addWidget(QLabel(_("Personne en")), 2, 3, Qt.AlignRight)

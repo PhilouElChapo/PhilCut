@@ -519,6 +519,24 @@ def relier_noms(noms, connus):
     return sortie
 
 
+# 1.4.247 : ce qui appartient à la vidéo ou aux mots d'avant, et ne suit pas un plan dont le texte a changé
+DU_TEXTE = ("consigne", "precision", "precision_fin", "fichier", "verdict", "images_ok", "garde", "fin_choisie", "video_brute", "entrees_vues", "entrent",
+            "entier", "instants", "levres", "parole_wav", "prises_parole", "saut_debut", "debut_coupe", "image_fin", "fin_reelle", "suit_plan_avant",
+            "sans_fin", "clef", "clef_pourquoi", "comparaison", "fait_par")
+# ce que la nouvelle lecture du plan décide elle-même
+DE_LA_LECTURE = ("action", "personnages", "camera", "duree", "lieu", "hors_champ", "visibles_fixes", "etat_depart", "coupe", "visages", "enchainer", "enchainer_ia",
+                 "lien_pourquoi", "groupe", "erreur", "repliques", "voix")
+
+
+def meme_plan(action, rang, libres):
+    """Le rang, parmi `libres` [(rang, plan d'avant)], du plan dont le texte vient d'être corrigé ; None si c'est un autre plan."""
+    import difflib
+    mots = lambda t: re.findall(r"\w+", (t or "").lower())      # noqa: E731
+    notes = [(difflib.SequenceMatcher(None, mots(action), mots(pl.get("action"))).ratio() + (0.3 if k == rang else 0.0), -abs(k - rang), k)
+             for k, pl in libres]
+    return max(notes)[2] if notes and max(notes)[0] >= 0.6 else None
+
+
 def appliquer(seq, analyse, image=None, image_cartes=None):
     """Met l'analyse dans la séquence en gardant ce qui est déjà fait pour ce qui n'a pas changé (fiches, images, vidéos)."""
     anciens = {p["nom"].lower(): p for p in seq.get("personnages") or []}
@@ -618,6 +636,11 @@ def appliquer(seq, analyse, image=None, image_cartes=None):
         seq["lieux"] = lieux
     cle_plan = lambda pl: (pl.get("action"), tuple(pl.get("personnages") or []), pl.get("camera") or "")
     vieux_plans = {cle_plan(pl): pl for pl in seq.get("plans") or []}
+    # 1.4.247 (Philippe, 01/01 : « il m'a planté l'image de départ sans rien refaire ») : un plan corrigé reste le même plan : son image, son tracé, ses
+    # essais et ses prises le suivent. Avant, un mot changé en faisait un plan neuf, et l'image du rush reprenait sa place.
+    corrige = bool(analyse.get("_cartes") or analyse.get("_corrige"))
+    clefs_neuves = {cle_plan(a) for a in analyse["plans"]}
+    libres = [(k, pl) for k, pl in enumerate(seq.get("plans") or []) if cle_plan(pl) not in clefs_neuves] if corrige else []
     plans = []
     precedent_change = False
     connus = [x["nom"] for x in persos]
@@ -634,7 +657,7 @@ def appliquer(seq, analyse, image=None, image_cartes=None):
                 persos.append(p)
                 connus.append(n)
     seq["personnages"] = persos
-    for a in analyse["plans"]:
+    for rang, a in enumerate(analyse["plans"]):
         a["personnages"] = relier_noms(a.get("personnages"), connus)
         for cle in ("hors_champ", "visibles_fixes"):
             if isinstance(a.get(cle), list):
@@ -657,22 +680,46 @@ def appliquer(seq, analyse, image=None, image_cartes=None):
         pl["sans_fin"] = not pl["clef"]
         vieux = vieux_plans.get(cle_plan(a))
         if vieux and vieux.get("etat_depart", "") != pl["etat_depart"] and pl["etat_depart"]:
-            vieux = dict(vieux, image="", images_ok=False, fichier="", verdict=None)      # départ décrit autrement : image à refaire
+            # départ décrit autrement : image à refaire ; 1.4.247 : dans une correction, elle reste là et c'est dit
+            from .pas_a_pas import ranger
+            vieux = ranger(dict(vieux, images_ok=False, **({"depart_a_revoir": vieux.get("image") or ""} if corrige else {"image": ""})))
+            vieux.pop("entrent", None)
         if vieux and precedent_change and vieux.get("enchainer", True):
-            vieux = dict(vieux, image_fin="", images_ok=False, fichier="", verdict=None)    # son départ a changé : arrivée à refaire
+            vieux = dict(vieux, image_fin="", images_ok=False)    # son départ a changé : arrivée à refaire
+            from .pas_a_pas import ranger
+            ranger(vieux)                                  # 1.4.247 : sa vidéo reste dans ses prises
+        proche = None
+        if not vieux and libres:
+            k = meme_plan(a["action"], rang, libres)
+            if k is None and rang == 0 and libres[0][0] == 0 and libres[0][1].get("image"):
+                proche = {"image": libres[0][1]["image"]}      # tout autre texte : l'image que vous aviez reste, celle du rush ne revient pas
+            elif k is not None:
+                from .pas_a_pas import ranger
+                proche = ranger(copy.deepcopy(next(x for n, x in libres if n == k)))
+                if proche.get("clef_main"):
+                    proche["_fin_gardee"] = {c: proche.get(c) for c in ("image_fin", "clef", "sans_fin")}
+                proche = {**{c: v for c, v in proche.items() if c not in DU_TEXTE + DE_LA_LECTURE and c != "_fin_gardee"}, **(proche.get("_fin_gardee") or {})}
+                libres = [x for x in libres if x[0] != k]
+            if proche:
+                if proche.get("image"):
+                    proche["depart_a_revoir"] = proche["image"]
+                pl.update(proche)
+                if proche.get("enchaine_main"):
+                    pl["enchainer"] = bool(next((x.get("enchainer") for x in seq["plans"] if x.get("image") == proche.get("image")), False))
         precedent_change = not vieux                # 0.9.86 : seul ce qui a changé (et le plan qui en part) est refait
         if vieux:
-            for cle in ("image", "image_fin", "images_ok", "sans_fin", "clef", "clef_pourquoi", "fin_reelle", "fichier", "verdict", "precision", "precision_fin",
+            for cle in [c for c in vieux if c not in DE_LA_LECTURE and c[:1] != "_"] + ["image", "image_fin", "images_ok", "sans_fin", "clef", "clef_pourquoi", "fin_reelle", "fichier", "verdict", "precision", "precision_fin",
                         "consigne", "clef_main", "enchaine_main",
                         # 1.4.26 : la construction pas à pas et les prises suivent le plan
                         "garde", "fin_choisie", "depart_suite", "image_enchainee", "cadrage_depart", "entier", "prises",
-                        "_avant_pas", "depart_envoye", "refs", "entres", "trace", "entree_ou", "saut_debut", "debut_coupe"):
+                        "_avant_pas", "depart_envoye", "refs", "entres", "trace", "entree_ou", "saut_debut", "debut_coupe"]:
                 if cle in vieux:
                     pl[cle] = vieux[cle]
             if vieux.get("enchaine_main"):
                 pl["enchainer"] = bool(vieux.get("enchainer"))       # votre choix de lien est gardé
             if int(vieux.get("duree") or 0) != pl["duree"]:
-                pl["fichier"], pl["verdict"] = "", None
+                from .pas_a_pas import ranger
+                ranger(pl)
         plans.append(pl)
     seq["personnages"], seq["plans"] = persos, plans
     if MODE_SCENES:
@@ -920,6 +967,7 @@ def modifier(params, seq, demande, niveau="claude", image=None):
     if not r["plans"]:
         raise ErreurAssistant(_("L'IA n'a pas su appliquer cette demande : dites-le autrement, ou corrigez dans le tableau."))
     nouveau = copy.deepcopy(seq)
+    r["_corrige"] = True
     appliquer(nouveau, r, image)
     return nouveau, r["remarques"]
 

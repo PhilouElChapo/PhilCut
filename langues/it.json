@@ -15105,5 +15105,17 @@
  "Le lieu : l'image de départ seule, comme vous l'avez choisi.": "Il luogo: solo l'immagine iniziale, come avete scelto.",
  "La phrase dit « par la droite », mais le tracé passe par la gauche.": "La frase dice «da destra», ma il percorso passa da sinistra.",
  "La phrase dit « par la gauche », mais le tracé passe par la droite.": "La frase dice «da sinistra», ma il percorso passa da destra.",
- "{m} : coupé par le bord de l'image, sa longueur est estimée. Si le trait jaune ne suit pas la photo, tirez ses carrés blancs sur la vue de dessus.": "{m}: tagliato dal bordo dell'immagine, la lunghezza è stimata. Se la linea gialla non segue la foto, trascinate i suoi quadrati bianchi nella vista dall'alto."
+ "{m} : coupé par le bord de l'image, sa longueur est estimée. Si le trait jaune ne suit pas la photo, tirez ses carrés blancs sur la vue de dessus.": "{m}: tagliato dal bordo dell'immagine, la lunghezza è stimata. Se la linea gialla non segue la foto, trascinate i suoi quadrati bianchi nella vista dall'alto.",
+ "Plan {n} : les départs déjà faits": "Inquadratura {n}: immagini iniziali già fatte",
+ "✓ Départ remis. La vidéo de ce plan, s'il y en avait une, reste dans « Prise ».": "✓ Immagine iniziale ripristinata. Il video di questa inquadratura, se c'era, resta in «Ripresa».",
+ "⚠ Le texte du plan a changé depuis cette image : elle est gardée, vérifiez qu'elle convient encore.": "⚠ Il testo dell'inquadratura è cambiato dopo questa immagine: viene conservata, verificate che vada ancora bene.",
+ "Composer un départ neuf…": "Comporre una nuova immagine iniziale…",
+ "Une nouvelle image d'après le texte du plan, les fiches et le lieu (environ 0,04 $) ; celle-ci reste dans « Autres départs… »": "Una nuova immagine dal testo dell'inquadratura, dalle schede e dal luogo (circa 0,04 $); questa resta in «Altre immagini iniziali…»",
+ "Autres départs ({n})…": "Altre immagini iniziali ({n})…",
+ "Les images de départ déjà faites pour ce plan : y revenir est gratuit": "Le immagini iniziali già fatte per questa inquadratura: tornarci è gratuito",
+ "Cliquez l'image à remettre. Celle d'aujourd'hui reste dans cette liste.": "Fate clic sull'immagine da ripristinare. Quella di oggi resta in questo elenco.",
+ "✓ {n} vidéo(s) de ce plan retrouvée(s) dans son dossier : elles sont de nouveau dans la liste.": "✓ {n} video di questa inquadratura ritrovati nella sua cartella: di nuovo nell'elenco.",
+ "Vidéo retrouvée {n}": "Video ritrovato {n}",
+ "Image en cours…": "Immagine in corso…",
+ "Dans le gris : l'œuf donne la place, le trajet et le regard, l'IA vidéo invente une démarche naturelle ; le pantin impose des gestes précis. « Automatique » : l'œuf si la personne ne fait que marcher, le pantin dès qu'elle fait un geste ou s'assoit": "Nella bozza grigia: l'uovo dà il posto, il percorso e lo sguardo, l'IA video inventa una camminata naturale; il manichino impone gesti precisi. «Automatico»: l'uovo se la persona cammina soltanto, il manichino appena fa un gesto o si siede"
 }

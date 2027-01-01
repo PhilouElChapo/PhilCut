@@ -15105,5 +15105,17 @@
  "Le lieu : l'image de départ seule, comme vous l'avez choisi.": "Der Ort: nur das Startbild, wie gewählt.",
  "La phrase dit « par la droite », mais le tracé passe par la gauche.": "Der Satz sagt „rechts herum“, aber der Weg führt links herum.",
  "La phrase dit « par la gauche », mais le tracé passe par la droite.": "Der Satz sagt „links herum“, aber der Weg führt rechts herum.",
- "{m} : coupé par le bord de l'image, sa longueur est estimée. Si le trait jaune ne suit pas la photo, tirez ses carrés blancs sur la vue de dessus.": "{m}: vom Bildrand abgeschnitten, die Länge ist geschätzt. Folgt die gelbe Linie dem Foto nicht, ziehen Sie die weißen Quadrate in der Ansicht von oben."
+ "{m} : coupé par le bord de l'image, sa longueur est estimée. Si le trait jaune ne suit pas la photo, tirez ses carrés blancs sur la vue de dessus.": "{m}: vom Bildrand abgeschnitten, die Länge ist geschätzt. Folgt die gelbe Linie dem Foto nicht, ziehen Sie die weißen Quadrate in der Ansicht von oben.",
+ "Plan {n} : les départs déjà faits": "Einstellung {n}: bereits erstellte Startbilder",
+ "✓ Départ remis. La vidéo de ce plan, s'il y en avait une, reste dans « Prise ».": "✓ Startbild wiederhergestellt. Das Video dieser Einstellung bleibt, falls vorhanden, unter „Aufnahme“.",
+ "⚠ Le texte du plan a changé depuis cette image : elle est gardée, vérifiez qu'elle convient encore.": "⚠ Der Text der Einstellung hat sich seit diesem Bild geändert: Es bleibt erhalten, prüfen Sie, ob es noch passt.",
+ "Composer un départ neuf…": "Neues Startbild erstellen…",
+ "Une nouvelle image d'après le texte du plan, les fiches et le lieu (environ 0,04 $) ; celle-ci reste dans « Autres départs… »": "Ein neues Bild nach dem Text der Einstellung, den Blättern und dem Ort (etwa 0,04 $); dieses bleibt unter „Andere Startbilder…“",
+ "Autres départs ({n})…": "Andere Startbilder ({n})…",
+ "Les images de départ déjà faites pour ce plan : y revenir est gratuit": "Die bereits erstellten Startbilder dieser Einstellung: Zurückkehren ist kostenlos",
+ "Cliquez l'image à remettre. Celle d'aujourd'hui reste dans cette liste.": "Klicken Sie auf das Bild, das Sie zurückholen möchten. Das heutige bleibt in dieser Liste.",
+ "✓ {n} vidéo(s) de ce plan retrouvée(s) dans son dossier : elles sont de nouveau dans la liste.": "✓ {n} Video(s) dieser Einstellung im Ordner gefunden: wieder in der Liste.",
+ "Vidéo retrouvée {n}": "Wiedergefundenes Video {n}",
+ "Image en cours…": "Bild wird erstellt…",
+ "Dans le gris : l'œuf donne la place, le trajet et le regard, l'IA vidéo invente une démarche naturelle ; le pantin impose des gestes précis. « Automatique » : l'œuf si la personne ne fait que marcher, le pantin dès qu'elle fait un geste ou s'assoit": "Im grauen Entwurf: Das Ei gibt Ort, Weg und Blick vor, die Video-KI erfindet einen natürlichen Gang; die Gliederpuppe gibt genaue Gesten vor. „Automatisch“: das Ei, wenn die Person nur geht, die Gliederpuppe, sobald sie eine Geste macht oder sich setzt"
 }

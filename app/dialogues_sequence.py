@@ -645,6 +645,8 @@ class DialogueSequence(QDialog):
             b = QPushButton(lib)
             b.setToolTip(aide)
             b.clicked.connect(fn)
+            if lib == _("Composer avec Gemini"):
+                self.b_composer = b
             vi.addWidget(b)
         hi.addLayout(vi)
         hi.addStretch(1)
@@ -885,6 +887,9 @@ class DialogueSequence(QDialog):
                 "(votre clef, quelques centimes) ?")) != QMessageBox.Yes:
             return
         seq = copy.deepcopy(self.seq)
+        # 1.4.247 (Philippe, 01/01 : « rien ne se passe… si, ça y est ») : le suivi est plus bas dans la fenêtre : le bouton le dit aussi
+        self.b_composer.setEnabled(False)
+        self.b_composer.setText(_("Image en cours…"))
         t = Tache(lambda tache: Q.image_depart(seq, i, self.params, moteur), _("Image de départ"))
         self.taches.append(t)
         suivre_en_fond(self, t, _("Séquence IA"))
@@ -893,10 +898,13 @@ class DialogueSequence(QDialog):
 
         def fin(r, e):
             self.suivi.finir()
+            self.b_composer.setEnabled(True)
+            self.b_composer.setText(_("Composer avec Gemini"))
             if e:
                 self.etat.setText(_("✕ Image impossible : {e}", e=texte_erreur(e)[:300]))
                 return
             self.seq["plans"][i]["image"] = r
+            Q.enregistrer(self.seq)                            # payée : gardée tout de suite, même si l'on ferme
             if self._courant == i:
                 self._maj_vignette()
             self.etat.setText(_("Image de départ prête : regardez-la (vignette) ; elle sert de première image au plan."))

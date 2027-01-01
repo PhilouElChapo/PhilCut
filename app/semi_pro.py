@@ -531,6 +531,30 @@ def essais(pl):
     return [x for x in donnees(pl)["essais"] if os.path.isfile(x["fichier"])]
 
 
+def retrouver(seq, i, trace):
+    """1.4.247 : les vidéos déjà payées, restées dans le dossier du plan mais sorties de la liste (texte du plan changé avant cette version)."""
+    from . import moteur
+    connus = {os.path.normcase(os.path.abspath(e["fichier"])) for p in seq["plans"] for e in (p.get("semi_pro") or {}).get("essais") or []}
+    d, neufs = dossier(seq, i), []
+    for n in os.listdir(d):
+        m, ch = re.match(r"(essai|final)_(\d{10,})\.mp4$", n), os.path.join(d, n)
+        if not m or os.path.normcase(os.path.abspath(ch)) in connus:
+            continue
+        try:
+            duree = float((moteur.sonder(ch) or {}).get("duree") or 0)
+        except Exception:                            # noqa: BLE001 : un fichier abîmé ne doit pas empêcher d'ouvrir la fenêtre
+            duree = 0.0
+        if duree <= 0:
+            continue
+        gris = ch[:-4] + "_gris.mp4"
+        neufs.append({"fichier": ch, "gris": gris if os.path.isfile(gris) else "", "v": 0, "modele": "", "trace": copy.deepcopy(trace), "phrase": phrase(seq["plans"][i]),
+                      "consigne": "", "final": m.group(1) == "final", "definition": "", "duree": duree, "quand": int(m.group(2)) / 1000, "retrouve": True})
+    if neufs:
+        sp = donnees(seq["plans"][i])
+        sp["essais"] = sorted(sp["essais"] + neufs, key=lambda e: e.get("quand") or 0)
+    return len(neufs)
+
+
 def change_depuis(pl, trace, ident):
     """Les réglages ont-ils changé depuis le dernier essai ?"""
     e = essais(pl)

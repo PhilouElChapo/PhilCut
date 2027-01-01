@@ -34,6 +34,7 @@ class Regards(unittest.TestCase):
     def test_elle_regarde_paul_puis_la_camera(self):
         self.a["points"][0].update(voit="s:paul", pause=1.5)
         self.a["points"].append(T.point(0.2, 4.5, voit="camera"))
+        self.a["forme"] = "mannequin"                              # 1.4.247 : une simple marche est en œuf d'office
         k = piece(self.scene(), "anna_tete")["cles"]
         debut = piece(self.scene(), "anna")["cles"][0]["rot"][2]
         self.assertAlmostEqual(debut + k[0]["rot"][2], 90, delta=8)     # Paul est à droite de l'image, à la même distance

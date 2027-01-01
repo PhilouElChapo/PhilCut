@@ -25,6 +25,7 @@ class DialogueSemiPro(QDialog):
         self.taille = (max(1, px.width()), max(1, px.height()))
         self.trace, self.devine = SP.trace_de_base(self.seq, i, depart, self.taille, assistant._image_cartes() or "")
         self.mises, self.tache, self.taches = [], None, []
+        retrouves = SP.retrouver(self.seq, i, self.trace)
         self.setWindowTitle(_("Semi pro : plan {n}", n=i + 1))
         self.resize(820, 690)
         racine = QVBoxLayout(self)
@@ -141,6 +142,8 @@ class DialogueSemiPro(QDialog):
         self._remplir_modeles()
         self._remplir_essais()
         self._maj()
+        if retrouves:
+            self.etat.setText(_("✓ {n} vidéo(s) de ce plan retrouvée(s) dans son dossier : elles sont de nouveau dans la liste.", n=retrouves))
 
     @staticmethod
     def _titre(t):
@@ -227,7 +230,7 @@ class DialogueSemiPro(QDialog):
     def _remplir_essais(self):
         self.essais.clear()
         for n, e in enumerate(SP.essais(self.pl)):
-            self.essais.addItem((_("Final {n} : {m}") if e["final"] else _("Essai {n} : {m}")).format(
+            self.essais.addItem(_("Vidéo retrouvée {n}", n=n + 1) if e.get("retrouve") else (_("Final {n} : {m}") if e["final"] else _("Essai {n} : {m}")).format(
                 n=n + 1, m=f"{e['modele'].split('-')[0].capitalize()}, {e['definition']}"), e["fichier"])
         self.essais.setCurrentIndex(self.essais.count() - 1)
 

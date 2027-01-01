@@ -4,7 +4,14 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.246 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.247 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.247 (un plan corrige garde son image, ses essais et ses prises)
+- Assistant video : changer le texte ou la camera d'un plan (a la main ou par une phrase) ne lui fait plus perdre son image de depart, son trajet, ses essais semi pro ni ses prises. Avant, l'image du rush reprenait sa place. Un avertissement dit quand le texte a change depuis l'image.
+- Etape « 4. Les images » : « Corriger le depart… » est toujours la ; « Composer un depart neuf… » quand le plan part d'un rush ou d'une photo ; « Autres departs… » remet gratuitement une image deja faite.
+- Semi pro : les videos deja payees qui avaient quitte la liste sont retrouvees dans le dossier du plan.
+- Sequence IA : l'image composee par Gemini est gardee tout de suite, et le bouton dit « Image en cours… ».
+- Regler le trajet, « Personne en : Automatique » : l'oeuf si la personne ne fait que marcher, le pantin des qu'elle fait un geste ou s'assoit.
 
 ### 1.4.246 (semi pro : le bureau a sa vraie taille, un seul donneur d'ordres)
 - « Lire l'image » : un meuble coupe par le bord de la photo est prolonge hors de l'image (il etait pris pour entier, et la personne traversait le vrai). Le trajet contourne sa vraie longueur.

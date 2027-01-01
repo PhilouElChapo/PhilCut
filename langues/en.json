@@ -15114,5 +15114,17 @@
  "Le lieu : l'image de départ seule, comme vous l'avez choisi.": "The place: the starting picture only, as you chose.",
  "La phrase dit « par la droite », mais le tracé passe par la gauche.": "The sentence says \"by the right\", but the path goes by the left.",
  "La phrase dit « par la gauche », mais le tracé passe par la droite.": "The sentence says \"by the left\", but the path goes by the right.",
- "{m} : coupé par le bord de l'image, sa longueur est estimée. Si le trait jaune ne suit pas la photo, tirez ses carrés blancs sur la vue de dessus.": "{m}: cut off by the edge of the picture, its length is an estimate. If the yellow line does not follow the photo, drag its white squares in the top view."
+ "{m} : coupé par le bord de l'image, sa longueur est estimée. Si le trait jaune ne suit pas la photo, tirez ses carrés blancs sur la vue de dessus.": "{m}: cut off by the edge of the picture, its length is an estimate. If the yellow line does not follow the photo, drag its white squares in the top view.",
+ "Plan {n} : les départs déjà faits": "Shot {n}: starting pictures already made",
+ "✓ Départ remis. La vidéo de ce plan, s'il y en avait une, reste dans « Prise ».": "✓ Starting picture restored. The video of this shot, if there was one, stays under \"Take\".",
+ "⚠ Le texte du plan a changé depuis cette image : elle est gardée, vérifiez qu'elle convient encore.": "⚠ The text of the shot has changed since this picture: it is kept, check that it still fits.",
+ "Composer un départ neuf…": "Compose a new starting picture…",
+ "Une nouvelle image d'après le texte du plan, les fiches et le lieu (environ 0,04 $) ; celle-ci reste dans « Autres départs… »": "A new picture from the text of the shot, the sheets and the place (about $0.04); this one stays under \"Other starting pictures…\"",
+ "Autres départs ({n})…": "Other starting pictures ({n})…",
+ "Les images de départ déjà faites pour ce plan : y revenir est gratuit": "The starting pictures already made for this shot: going back to one is free",
+ "Cliquez l'image à remettre. Celle d'aujourd'hui reste dans cette liste.": "Click the picture to restore. Today's picture stays in this list.",
+ "✓ {n} vidéo(s) de ce plan retrouvée(s) dans son dossier : elles sont de nouveau dans la liste.": "✓ {n} video(s) of this shot found in its folder: back in the list.",
+ "Vidéo retrouvée {n}": "Recovered video {n}",
+ "Image en cours…": "Picture in progress…",
+ "Dans le gris : l'œuf donne la place, le trajet et le regard, l'IA vidéo invente une démarche naturelle ; le pantin impose des gestes précis. « Automatique » : l'œuf si la personne ne fait que marcher, le pantin dès qu'elle fait un geste ou s'assoit": "In the grey draft: the egg gives the place, the path and the gaze, the video AI invents a natural walk; the puppet imposes precise gestures. \"Automatic\": the egg if the person only walks, the puppet as soon as they make a gesture or sit down"
 }

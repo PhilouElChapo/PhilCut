@@ -15105,5 +15105,17 @@
  "Le lieu : l'image de départ seule, comme vous l'avez choisi.": "El lugar: solo la imagen inicial, como ha elegido.",
  "La phrase dit « par la droite », mais le tracé passe par la gauche.": "La frase dice «por la derecha», pero el recorrido pasa por la izquierda.",
  "La phrase dit « par la gauche », mais le tracé passe par la droite.": "La frase dice «por la izquierda», pero el recorrido pasa por la derecha.",
- "{m} : coupé par le bord de l'image, sa longueur est estimée. Si le trait jaune ne suit pas la photo, tirez ses carrés blancs sur la vue de dessus.": "{m}: cortado por el borde de la imagen, su longitud es una estimación. Si la línea amarilla no sigue la foto, arrastre sus cuadrados blancos en la vista desde arriba."
+ "{m} : coupé par le bord de l'image, sa longueur est estimée. Si le trait jaune ne suit pas la photo, tirez ses carrés blancs sur la vue de dessus.": "{m}: cortado por el borde de la imagen, su longitud es una estimación. Si la línea amarilla no sigue la foto, arrastre sus cuadrados blancos en la vista desde arriba.",
+ "Plan {n} : les départs déjà faits": "Plano {n}: imágenes iniciales ya hechas",
+ "✓ Départ remis. La vidéo de ce plan, s'il y en avait une, reste dans « Prise ».": "✓ Imagen inicial restaurada. El vídeo de este plano, si lo había, queda en «Toma».",
+ "⚠ Le texte du plan a changé depuis cette image : elle est gardée, vérifiez qu'elle convient encore.": "⚠ El texto del plano ha cambiado desde esta imagen: se conserva, compruebe que aún conviene.",
+ "Composer un départ neuf…": "Componer una nueva imagen inicial…",
+ "Une nouvelle image d'après le texte du plan, les fiches et le lieu (environ 0,04 $) ; celle-ci reste dans « Autres départs… »": "Una nueva imagen según el texto del plano, las fichas y el lugar (unos 0,04 $); esta queda en «Otras imágenes iniciales…»",
+ "Autres départs ({n})…": "Otras imágenes iniciales ({n})…",
+ "Les images de départ déjà faites pour ce plan : y revenir est gratuit": "Las imágenes iniciales ya hechas para este plano: volver a una es gratis",
+ "Cliquez l'image à remettre. Celle d'aujourd'hui reste dans cette liste.": "Haga clic en la imagen que quiere restaurar. La actual queda en esta lista.",
+ "✓ {n} vidéo(s) de ce plan retrouvée(s) dans son dossier : elles sont de nouveau dans la liste.": "✓ {n} vídeo(s) de este plano encontrados en su carpeta: de nuevo en la lista.",
+ "Vidéo retrouvée {n}": "Vídeo recuperado {n}",
+ "Image en cours…": "Imagen en curso…",
+ "Dans le gris : l'œuf donne la place, le trajet et le regard, l'IA vidéo invente une démarche naturelle ; le pantin impose des gestes précis. « Automatique » : l'œuf si la personne ne fait que marcher, le pantin dès qu'elle fait un geste ou s'assoit": "En el borrador gris: el huevo da el lugar, el recorrido y la mirada, la IA de vídeo inventa un andar natural; el maniquí impone gestos precisos. «Automático»: el huevo si la persona solo camina, el maniquí en cuanto hace un gesto o se sienta"
 }

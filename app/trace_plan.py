@@ -626,6 +626,12 @@ def sorties(trace, taille):
     return out
 
 
+def seulement_marche(s):
+    """1.4.247 (Philippe, 01/01 : « œuf par défaut si que mouvement, sinon pantin ») : elle se déplace, à plat, sans aucun geste."""
+    P = s["points"]
+    return len(P) > 1 and not any(p.get("geste") or p.get("tete") for p in P) and max(p.get("z", 0) for p in P) - min(p.get("z", 0) for p in P) <= 0.15
+
+
 def scene(trace, taille):
     """La scène de brouillon3d : aucun mot d'IA, seulement le tracé."""
     d = float(trace["duree"])
@@ -640,7 +646,7 @@ def scene(trace, taille):
                 if len(s["points"]) < 2:
                     c["rot"] = [0, 0, 0]
         else:
-            forme = s.get("forme") or ("mannequin" if pantins < 4 else "oeuf")
+            forme = s.get("forme") or ("mannequin" if pantins < 4 and not seulement_marche(s) else "oeuf")
             pantins += forme == "mannequin"
             o.update(forme=forme, taille=s["taille"], gestes=gestes(s, d), fiche=s["id"])
             if any(_choix(p) for p in s["points"]):

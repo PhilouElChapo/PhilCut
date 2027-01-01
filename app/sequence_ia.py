@@ -1677,6 +1677,21 @@ def image_arrivee_locale(seq, i, params, depart=None, precision=""):
 
 
 # ------------------------------------------------------------------ 0.9.73 : images vues et validées avant la vidéo
+def departs_faits(seq, i):
+    """1.4.247 : les images de départ déjà faites pour le plan i, la plus récente d'abord, sans celle qui est posée : on y revient sans repayer."""
+    pl, d = seq["plans"][i], dossier(seq)
+    out = [os.path.join(d, n) for n in os.listdir(d) if re.match(rf"plan{i + 1:02d}_depart_(?!enchaine)\w+\.(?:png|jpg)$", n)]
+    out += list(pl.get("images_avant") or []) + ([seq.get("image_rush")] if i == 0 else [])
+    ici = os.path.normcase(os.path.abspath(pl.get("image") or ""))
+    vus, sortie = {ici}, []
+    for c in sorted((c for c in out if c and os.path.isfile(c)), key=os.path.getmtime, reverse=True):
+        k = os.path.normcase(os.path.abspath(c))
+        if k not in vus:
+            vus.add(k)
+            sortie.append(c)
+    return sortie
+
+
 def depart_prevu(seq, i):
     """L'image par laquelle le plan i commencera : la sienne, sinon (enchaîné) l'arrivée du plan précédent, ou la vraie
     dernière image de sa vidéo si elle est faite."""

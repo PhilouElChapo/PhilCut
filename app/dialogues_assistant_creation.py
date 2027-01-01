@@ -3598,7 +3598,7 @@ class DialogueAssistant(QDialog):
                     vg.setStyleSheet("border: 3px solid #f5a524; border-radius: 6px;")
                 g.addWidget(vg, ligne, 0)
                 env = pl.get("depart_envoye")
-                if isinstance(env, list) and not self._suite():      # 1.4.28 : ce que Gemini a reçu pour cette image
+                if isinstance(env, list) and not self._image_du_rush(0):      # 1.4.28 : ce que Gemini a reçu pour cette image
                     lb.setText(lb.text() + "<br><span style='color:#9aa'>" + (
                         _("Envoyé à Gemini pour cette image : {l}.", l=", ".join(env)) if env else
                         _("Rien n'a été envoyé à Gemini pour cette image : ni fiche ni photo du lieu.")) + "</span>")
@@ -3608,12 +3608,7 @@ class DialogueAssistant(QDialog):
                             "Aucune photo du lieu n'a été envoyée : le décor de cette image est inventé. A « 2. Qui et quoi », "
                             "ajoutez le lieu depuis la bibliothèque ou avec une photo, puis « Corriger le départ… ».") + "</span>")
                 g.addWidget(lb, ligne, 1)
-                if self._suite():
-                    g.addWidget(self._aide(_("Image réelle : la fin du rush.")), ligne, 2)
-                else:
-                    b = QPushButton(_("Corriger le départ…"))
-                    b.clicked.connect(lambda _c=False: self.corriger_image(0, "depart"))
-                    g.addWidget(b, ligne, 2, Qt.AlignTop)
+                g.addLayout(self._boutons_depart(0), ligne, 2)
                 ligne += 1
             g.setColumnStretch(1, 1)
             g.setRowStretch(ligne, 1)
@@ -3642,12 +3637,8 @@ class DialogueAssistant(QDialog):
             if cible == (i, "depart"):
                 vg.setStyleSheet("border: 3px solid #f5a524; border-radius: 6px;")
             bloc.addWidget(vg)
-            if not enchaine and not (i == 0 and self._suite()):
-                b = QPushButton(_("Corriger le départ…"))
-                b.clicked.connect(lambda _c=False, i=i: self.corriger_image(i, "depart"))
-                bloc.addWidget(b)
-            elif i == 0 and self._suite():
-                bloc.addWidget(self._aide(_("Image réelle : la fin du rush.")))
+            if not enchaine:
+                bloc.addLayout(self._boutons_depart(i))
             if i > 0 and self.seq.get("mode") == "scenes":         # 1.3.7 : le lien avec la scène d'avant, au choix
                 ce = QCheckBox(_("Enchaîner sur la fin de la scène d'avant"))
                 ce.setChecked(bool(pl.get("enchainer")))
@@ -3702,6 +3693,73 @@ class DialogueAssistant(QDialog):
         if cible in self._vignettes_plans:
             vg = self._vignettes_plans[cible]
             QTimer.singleShot(0, lambda: self.zone_images.ensureWidgetVisible(vg, 40, 120))
+
+    def _image_du_rush(self, i):
+        """L'image posée est-elle celle du rush ? 1.4.247 : avant, on le disait de toute image d'une création partie d'un rush, sans rien proposer."""
+        ch = self.seq["plans"][i].get("image") or ""
+        return i == 0 and bool(ch) and any(c and os.path.normcase(os.path.abspath(c)) == os.path.normcase(os.path.abspath(ch))
+                                           for c in (self.seq.get("image_rush"), self.image if self._suite() else ""))
+
+    def _boutons_depart(self, i):
+        """Sous une image de départ : ce qu'elle est, la corriger, en composer une neuve, revenir à une autre déjà faite."""
+        v, pl, rush = QVBoxLayout(), self.seq["plans"][i], self._image_du_rush(i)
+        if rush:
+            v.addWidget(self._aide(_("Image réelle : la fin du rush.")))
+        if pl.get("depart_a_revoir") and pl["depart_a_revoir"] == pl.get("image"):
+            lb = self._aide(_("⚠ Le texte du plan a changé depuis cette image : elle est gardée, vérifiez qu'elle convient encore."))
+            lb.setStyleSheet("color:#f5a524")
+            v.addWidget(lb)
+        b = QPushButton(_("Corriger le départ…"))
+        b.clicked.connect(lambda _c=False: self.corriger_image(i, "depart"))
+        v.addWidget(b)
+        if Q.depart_est_photo(self.seq, i):
+            b = QPushButton(_("Composer un départ neuf…"))
+            b.setToolTip(_("Une nouvelle image d'après le texte du plan, les fiches et le lieu (environ 0,04 $) ; celle-ci reste dans « Autres départs… »"))
+            b.clicked.connect(lambda _c=False: self.corriger_image(i, "depart", neuf=True))
+            v.addWidget(b)
+        n = len(Q.departs_faits(self.seq, i))
+        if n:
+            b = QPushButton(_("Autres départs ({n})…", n=n))
+            b.setToolTip(_("Les images de départ déjà faites pour ce plan : y revenir est gratuit"))
+            b.clicked.connect(lambda _c=False: self.autres_departs(i))
+            v.addWidget(b)
+        v.addStretch(1)
+        return v
+
+    def autres_departs(self, i):
+        """1.4.247 : revenir à une image de départ déjà faite, sans rien repayer."""
+        d = QDialog(self)
+        d.setWindowTitle(_("Plan {n} : les départs déjà faits", n=i + 1))
+        v = QVBoxLayout(d)
+        v.addWidget(self._aide(_("Cliquez l'image à remettre. Celle d'aujourd'hui reste dans cette liste.")))
+        zone, w = QScrollArea(), QWidget()
+        g = QGridLayout(w)
+        for k, c in enumerate(Q.departs_faits(self.seq, i)):
+            vg = Vignette(c, 260, "")
+            vg.clic.connect(lambda _ch, c=c: (self.poser_depart(i, c), d.accept()))
+            g.addWidget(vg, k // 2, k % 2)
+        zone.setWidget(w)
+        zone.setWidgetResizable(True)
+        v.addWidget(zone, 1)
+        b = QPushButton(_("Fermer"))
+        b.clicked.connect(d.reject)
+        v.addWidget(b, 0, Qt.AlignRight)
+        d.resize(600, 480)
+        if hasattr(self, "_test_departs"):
+            return self._test_departs(d)
+        d.exec()
+
+    def poser_depart(self, i, chemin):
+        pl = self.seq["plans"][i]
+        avant = pl.get("image")
+        if avant and avant != chemin:
+            pl["images_avant"] = [x for x in pl.get("images_avant") or [] if x != avant] + [avant]
+        pl["image"] = chemin
+        pl.pop("depart_a_revoir", None)
+        PAP.ranger(pl)
+        Q.enregistrer(self.seq)
+        self._remplir_images((i, "depart"))
+        self.etat.setText(_("✓ Départ remis. La vidéo de ce plan, s'il y en avait une, reste dans « Prise »."))
 
     def _basculer_enchainement(self, i, on):
         """1.3.7 : la scène i part de la fin de la scène d'avant (cochée) ou de sa propre image de départ."""
@@ -3856,8 +3914,8 @@ class DialogueAssistant(QDialog):
                 self.etat.setText(_("Fiche refaite. Si elle change beaucoup, corrigez aussi les images des plans où on le voit."))
         self._lancer(travail, _("Nouvelle fiche de « {n} »", n=p["nom"]), fin)
 
-    def corriger_image(self, i, quoi, texte=None):
-        photo = quoi == "depart" and Q.depart_est_photo(self.seq, i)
+    def corriger_image(self, i, quoi, texte=None, neuf=False):
+        photo = quoi == "depart" and Q.depart_est_photo(self.seq, i) and not neuf
         if texte is None:
             if photo:       # 1.4.163 : une vraie photo est retouchée, pas recomposée
                 texte, ok = self._precision(_("Retoucher la photo de départ"), _(
@@ -3877,7 +3935,10 @@ class DialogueAssistant(QDialog):
                 Q.retoucher_depart_photo(seq, i, self.params, texte.strip())
                 return seq
             if quoi == "depart":
-                seq["plans"][i]["image"] = ""
+                p = seq["plans"][i]
+                if p.get("image"):
+                    p["images_avant"] = [x for x in p.get("images_avant") or [] if x != p["image"]] + [p["image"]]
+                p["image"] = ""
             Q.preparer_images(seq, i, self.params, (quoi,), texte.strip(), force=True)
             return seq
 
