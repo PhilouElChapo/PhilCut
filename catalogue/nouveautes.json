@@ -1,6 +1,6 @@
 {
  "format": 1,
- "maj": "2026-12-01",
+ "maj": "2027-01-01",
  "_commentaire": "Nouveautes de PhilCut ajoutees sans reinstaller (veille mensuelle) : uniquement des donnees. Goodies en SVG (viewBox 0 0 100 100, dessins originaux, aucun personnage ni logo de marque), modeles de montage (type = un type de app/recettes.py), styles a la maniere de (descriptions en anglais, jamais un visage ni une voix exacte), modeles de tampons IA. Textes par langue. Depuis 0.9.27 : mises_a_jour_modeles {id d'un modele integre: reglages (listes ajoutees), presentation, fond, titre, explication} et presentations [{id, style (cartes, explosion, puzzle, pile, mur, carrousel, eventail, corde), fond (flou, sombre, table, clair), fragments, nom, desc}].",
  "packs_goodies": {
   "reactions": {
@@ -49,6 +49,22 @@
     "de": "Tannenbaum, Kugel, Zuckerstange, Kerze, Mütze, Strumpf: für Videos zu den Feiertagen.",
     "es": "Árbol, bola, bastón de caramelo, vela, gorro, calcetín: para los vídeos de las fiestas.",
     "it": "Albero, pallina, bastoncino di zucchero, candela, berretto, calza: per i video delle feste."
+   }
+  },
+  "janvier": {
+   "nom": {
+    "fr": "Janvier : galette, soldes et glisse",
+    "en": "January: king cake, sales and snow sports",
+    "de": "Januar: Königskuchen, Schlussverkauf und Wintersport",
+    "es": "Enero: roscón, rebajas y nieve",
+    "it": "Gennaio: galette, saldi e neve"
+   },
+   "description": {
+    "fr": "Couronne, étiquette de soldes, verres qui trinquent, skis, crêpe, lanterne : pour les vidéos de janvier.",
+    "en": "Crown, sale tag, clinking glasses, skis, pancake, lantern: for January videos.",
+    "de": "Krone, Rabattschild, anstoßende Gläser, Ski, Crêpe, Laterne: für Januar-Videos.",
+    "es": "Corona, etiqueta de rebajas, copas que brindan, esquís, crepe, farolillo: para los vídeos de enero.",
+    "it": "Corona, cartellino dei saldi, bicchieri che brindano, sci, crêpe, lanterna: per i video di gennaio."
    }
   }
  },
@@ -260,6 +276,84 @@
    },
    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path d=\"M30 22 L66 22 L66 62 C66 72 70 76 78 80 C88 85 84 98 72 96 L40 92 C28 90 26 80 30 70 Z\" fill=\"#e8213f\" stroke=\"#ffffff\" stroke-width=\"5\" stroke-linejoin=\"round\"/><circle cx=\"52\" cy=\"70\" r=\"5\" fill=\"#ffd21f\"/><circle cx=\"42\" cy=\"50\" r=\"4\" fill=\"#ffffff\" opacity=\"0.8\"/><circle cx=\"56\" cy=\"40\" r=\"4\" fill=\"#2ecc71\"/><rect x=\"24\" y=\"8\" width=\"48\" height=\"18\" rx=\"6\" fill=\"#f2f6fb\" stroke=\"#ffffff\" stroke-width=\"5\" stroke-linejoin=\"round\"/></svg>",
    "ajoute": "2026-12-01"
+  },
+  "couronne": {
+   "pack": "janvier",
+   "animation": "pop",
+   "nom": {
+    "fr": "Couronne des rois",
+    "en": "King's crown",
+    "de": "Königskrone",
+    "es": "Corona de reyes",
+    "it": "Corona del re"
+   },
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path d=\"M14 72 L18 28 L36 48 L50 18 L64 48 L82 28 L86 72 Z\" fill=\"#ffc93c\" stroke=\"#ffffff\" stroke-width=\"5\" stroke-linejoin=\"round\"/><rect x=\"12\" y=\"68\" width=\"76\" height=\"16\" rx=\"4\" fill=\"#ff9f1a\" stroke=\"#ffffff\" stroke-width=\"5\" stroke-linejoin=\"round\"/><circle cx=\"30\" cy=\"76\" r=\"5\" fill=\"#e8213f\"/><circle cx=\"50\" cy=\"76\" r=\"5\" fill=\"#1e90ff\"/><circle cx=\"70\" cy=\"76\" r=\"5\" fill=\"#2ecc40\"/><circle cx=\"18\" cy=\"26\" r=\"5\" fill=\"#ffffff\"/><circle cx=\"50\" cy=\"16\" r=\"5\" fill=\"#ffffff\"/><circle cx=\"82\" cy=\"26\" r=\"5\" fill=\"#ffffff\"/></svg>",
+   "ajoute": "2027-01-01"
+  },
+  "etiquette_soldes": {
+   "pack": "janvier",
+   "animation": "balance",
+   "nom": {
+    "fr": "Etiquette de soldes",
+    "en": "Sale tag",
+    "de": "Rabattschild",
+    "es": "Etiqueta de rebajas",
+    "it": "Cartellino dei saldi"
+   },
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path d=\"M50 6 L84 30 L84 90 L16 90 L16 30 Z\" fill=\"#ff3b5c\" stroke=\"#ffffff\" stroke-width=\"5\" stroke-linejoin=\"round\"/><circle cx=\"50\" cy=\"28\" r=\"6\" fill=\"#ffffff\"/><circle cx=\"36\" cy=\"52\" r=\"7\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"5\"/><circle cx=\"64\" cy=\"76\" r=\"7\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"5\"/><path d=\"M66 46 L34 82\" stroke=\"#ffffff\" stroke-width=\"6\" stroke-linecap=\"round\"/></svg>",
+   "ajoute": "2027-01-01"
+  },
+  "verres_trinquent": {
+   "pack": "janvier",
+   "animation": "battement",
+   "nom": {
+    "fr": "Verres qui trinquent",
+    "en": "Clinking glasses",
+    "de": "Anstoßende Gläser",
+    "es": "Copas que brindan",
+    "it": "Bicchieri che brindano"
+   },
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><g transform=\"rotate(16 32 60)\"><path d=\"M20 14 L44 14 L40 52 C39 58 25 58 24 52 Z\" fill=\"#ffd21f\" stroke=\"#ffffff\" stroke-width=\"5\" stroke-linejoin=\"round\"/><rect x=\"29\" y=\"56\" width=\"6\" height=\"26\" fill=\"#ffffff\"/><rect x=\"20\" y=\"80\" width=\"24\" height=\"7\" rx=\"3\" fill=\"#ffffff\"/></g><g transform=\"rotate(-16 68 60)\"><path d=\"M56 14 L80 14 L76 52 C75 58 61 58 60 52 Z\" fill=\"#ff8c1a\" stroke=\"#ffffff\" stroke-width=\"5\" stroke-linejoin=\"round\"/><rect x=\"65\" y=\"56\" width=\"6\" height=\"26\" fill=\"#ffffff\"/><rect x=\"56\" y=\"80\" width=\"24\" height=\"7\" rx=\"3\" fill=\"#ffffff\"/></g><path d=\"M50 2 L53 10 L61 10 L55 15 L57 23 L50 18 L43 23 L45 15 L39 10 L47 10 Z\" fill=\"#ff4fa3\" stroke=\"#ffffff\" stroke-width=\"2\"/><circle cx=\"31\" cy=\"32\" r=\"2.5\" fill=\"#ffffff\"/><circle cx=\"35\" cy=\"42\" r=\"2\" fill=\"#ffffff\"/><circle cx=\"67\" cy=\"30\" r=\"2.5\" fill=\"#ffffff\"/></svg>",
+   "ajoute": "2027-01-01"
+  },
+  "skis": {
+   "pack": "janvier",
+   "animation": "rebond",
+   "nom": {
+    "fr": "Skis croisés",
+    "en": "Crossed skis",
+    "de": "Gekreuzte Ski",
+    "es": "Esquís cruzados",
+    "it": "Sci incrociati"
+   },
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect x=\"44\" y=\"4\" width=\"12\" height=\"90\" rx=\"6\" fill=\"#1e90ff\" stroke=\"#ffffff\" stroke-width=\"5\" stroke-linejoin=\"round\" transform=\"rotate(-28 50 50)\"/><rect x=\"44\" y=\"4\" width=\"12\" height=\"90\" rx=\"6\" fill=\"#ff3b5c\" stroke=\"#ffffff\" stroke-width=\"5\" stroke-linejoin=\"round\" transform=\"rotate(28 50 50)\"/><rect x=\"40\" y=\"44\" width=\"20\" height=\"12\" rx=\"3\" fill=\"#222222\" stroke=\"#ffffff\" stroke-width=\"3\"/><circle cx=\"18\" cy=\"86\" r=\"6\" fill=\"#ffffff\"/><circle cx=\"82\" cy=\"86\" r=\"6\" fill=\"#ffffff\"/><circle cx=\"50\" cy=\"90\" r=\"4\" fill=\"#ffffff\"/></svg>",
+   "ajoute": "2027-01-01"
+  },
+  "crepe": {
+   "pack": "janvier",
+   "animation": "rebond",
+   "nom": {
+    "fr": "Crêpe qui saute",
+    "en": "Flipping pancake",
+    "de": "Fliegender Crêpe",
+    "es": "Crepe que salta",
+    "it": "Crêpe che salta"
+   },
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect x=\"70\" y=\"66\" width=\"28\" height=\"9\" rx=\"4\" fill=\"#5a3a22\" stroke=\"#ffffff\" stroke-width=\"5\" stroke-linejoin=\"round\"/><ellipse cx=\"42\" cy=\"70\" rx=\"34\" ry=\"12\" fill=\"#333a44\" stroke=\"#ffffff\" stroke-width=\"5\" stroke-linejoin=\"round\"/><ellipse cx=\"42\" cy=\"30\" rx=\"30\" ry=\"14\" fill=\"#f5c15c\" stroke=\"#ffffff\" stroke-width=\"5\" stroke-linejoin=\"round\"/><circle cx=\"32\" cy=\"27\" r=\"4\" fill=\"#d9912f\"/><circle cx=\"50\" cy=\"33\" r=\"3\" fill=\"#d9912f\"/><circle cx=\"55\" cy=\"24\" r=\"2.5\" fill=\"#d9912f\"/><path d=\"M16 50 Q20 46 16 42 M68 50 Q64 46 68 42\" stroke=\"#ffffff\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/></svg>",
+   "ajoute": "2027-01-01"
+  },
+  "lanterne": {
+   "pack": "janvier",
+   "animation": "balance",
+   "nom": {
+    "fr": "Lanterne rouge",
+    "en": "Red lantern",
+    "de": "Rote Laterne",
+    "es": "Farolillo rojo",
+    "it": "Lanterna rossa"
+   },
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path d=\"M50 2 L50 14\" stroke=\"#ffffff\" stroke-width=\"4\"/><rect x=\"34\" y=\"12\" width=\"32\" height=\"10\" rx=\"3\" fill=\"#ffc93c\" stroke=\"#ffffff\" stroke-width=\"5\" stroke-linejoin=\"round\"/><ellipse cx=\"50\" cy=\"48\" rx=\"32\" ry=\"28\" fill=\"#e8213f\" stroke=\"#ffffff\" stroke-width=\"5\" stroke-linejoin=\"round\"/><path d=\"M50 20 L50 76 M36 24 Q28 48 36 72 M64 24 Q72 48 64 72\" stroke=\"#ffc93c\" stroke-width=\"3\" fill=\"none\"/><rect x=\"34\" y=\"74\" width=\"32\" height=\"10\" rx=\"3\" fill=\"#ffc93c\" stroke=\"#ffffff\" stroke-width=\"5\" stroke-linejoin=\"round\"/><path d=\"M44 84 L44 98 M50 84 L50 98 M56 84 L56 98\" stroke=\"#ffc93c\" stroke-width=\"4\" stroke-linecap=\"round\"/></svg>",
+   "ajoute": "2027-01-01"
   }
  },
  "modeles_montage": [
@@ -445,6 +539,110 @@
     "es": "Sus fotos caen suavemente como copos y se posan unas sobre otras, sobre fondo claro: vertical, para las fiestas.",
     "it": "Le vostre foto scendono piano come fiocchi e si posano l'una sull'altra, su fondo chiaro: verticale, per le feste."
    }
+  },
+  {
+   "id": "soldes_15",
+   "type": "annonce",
+   "format": "9:16",
+   "duree": 15,
+   "titre": "glisse",
+   "ajoute": "2027-01-01",
+   "nom": {
+    "fr": "Soldes : promo flash, 15 s",
+    "en": "Sales: flash promo, 15 s",
+    "de": "Schlussverkauf: Blitzaktion, 15 s",
+    "es": "Rebajas: promo relámpago, 15 s",
+    "it": "Saldi: promo lampo, 15 s"
+   },
+   "desc": {
+    "fr": "Coupes de 1 à 2 s sur le rythme, zooms et chocs, look net : pour annoncer les soldes d'une boutique du quartier.",
+    "en": "Cuts of 1 to 2 s on the beat, zooms and hits, crisp look: to announce a local shop's sale.",
+    "de": "Schnitte von 1 bis 2 s im Takt, Zooms und Schläge, klarer Look: um den Schlussverkauf eines Ladens anzukündigen.",
+    "es": "Cortes de 1 a 2 s al ritmo, zooms y golpes, look nítido: para anunciar las rebajas de una tienda del barrio.",
+    "it": "Tagli da 1 a 2 s a ritmo, zoom e colpi, look nitido: per annunciare i saldi di un negozio di quartiere."
+   },
+   "reglages": {
+    "plan_s": [
+     1.0,
+     2.0
+    ],
+    "transitions": [
+     "t_zoom_avant",
+     "t_choc",
+     "t_glisse"
+    ],
+    "look": "epure",
+    "goodies": [],
+    "musique": {
+     "ambiance": "energique",
+     "bpm": 124,
+     "energie": 0.85
+    }
+   }
+  },
+  {
+   "id": "ski_30",
+   "type": "generique",
+   "format": "9:16",
+   "duree": 30,
+   "titre": "cinetique",
+   "ajoute": "2027-01-01",
+   "nom": {
+    "fr": "Journée au ski, 30 s",
+    "en": "Day on the slopes, 30 s",
+    "de": "Skitag, 30 s",
+    "es": "Día de esquí, 30 s",
+    "it": "Giornata sugli sci, 30 s"
+   },
+   "desc": {
+    "fr": "Vlog de glisse : plans de 1,5 à 3 s, transitions de vitesse et de flou, ciel renforcé, musique qui pousse.",
+    "en": "Snow-sports vlog: shots of 1.5 to 3 s, speed and blur transitions, enhanced sky, driving music.",
+    "de": "Wintersport-Vlog: Einstellungen von 1,5 bis 3 s, Tempo- und Unschärfe-Übergänge, verstärkter Himmel, treibende Musik.",
+    "es": "Vlog de nieve: planos de 1,5 a 3 s, transiciones de velocidad y desenfoque, cielo realzado, música con empuje.",
+    "it": "Vlog sulla neve: inquadrature da 1,5 a 3 s, transizioni di velocità e sfocatura, cielo esaltato, musica incalzante."
+   },
+   "reglages": {
+    "plan_s": [
+     1.5,
+     3.0
+    ],
+    "transitions": [
+     "t_vent",
+     "t_flou",
+     "t_zoom_avant"
+    ],
+    "look": "ciel_altitude",
+    "goodies": [],
+    "musique": {
+     "ambiance": "energique",
+     "bpm": 128,
+     "energie": 0.85
+    }
+   }
+  },
+  {
+   "id": "carnet_voyage",
+   "type": "clip_ia",
+   "format": "9:16",
+   "duree": 40,
+   "titre": "machine",
+   "presentation": "eventail",
+   "fond": "table",
+   "ajoute": "2027-01-01",
+   "nom": {
+    "fr": "Photos : carnet de voyage",
+    "en": "Photos: travel journal",
+    "de": "Fotos: Reisetagebuch",
+    "es": "Fotos: cuaderno de viaje",
+    "it": "Foto: diario di viaggio"
+   },
+   "desc": {
+    "fr": "Vos photos de voyage s'ouvrent en éventail sur une table en bois, titre machine à écrire : vertical, pour raconter un séjour.",
+    "en": "Your travel photos fan out on a wooden table, typewriter title: vertical, to tell the story of a trip.",
+    "de": "Ihre Reisefotos fächern sich auf einem Holztisch auf, Schreibmaschinentitel: hochkant, um eine Reise zu erzählen.",
+    "es": "Sus fotos de viaje se abren en abanico sobre una mesa de madera, título máquina de escribir: vertical, para contar un viaje.",
+    "it": "Le vostre foto di viaggio si aprono a ventaglio su un tavolo di legno, titolo macchina da scrivere: verticale, per raccontare un viaggio."
+   }
   }
  ],
  "styles": {
@@ -552,6 +750,67 @@
    "jeu": "three-member girl group by day, fighters by night, synchronized choreography, confident poses, sparkling stage outfits",
    "musique": "polished Korean idol pop anthem, punchy trap drums, bright synths, explosive chorus, rap verse",
    "ajoute": "2026-12-01"
+  },
+  "odyssey": {
+   "autres_noms": [
+    "l'odyssee",
+    "l'odyssée",
+    "the odyssey"
+   ],
+   "image": "epic ancient Mediterranean seafaring saga shot on large-format film, bronze age warships on a dark wine sea, torchlit palaces, sun-bleached rocky islands, huge practical sets, deep natural shadows",
+   "jeu": "weathered bronze age sailors and kings, leather and linen armour, salt-crusted skin, grim endurance, long silences, few words",
+   "musique": "brooding orchestral score, low strings and pounding war drums, ancient lyre and wordless choir, slow build to a thunderous climax",
+   "ajoute": "2027-01-01"
+  },
+  "avengers doomsday": {
+   "autres_noms": [
+    "doomsday"
+   ],
+   "image": "big-budget superhero ensemble blockbuster, armoured heroes in colourful tactical suits, glowing energy blasts, ruined skyline at dusk, sweeping aerial battle shots, high-contrast teal and orange",
+   "jeu": "team of costumed heroes lined up for a last stand, heroic slow-motion poses, quips before the fight, grim determination",
+   "musique": "heroic brass fanfare theme, massive percussion, choir swells, triumphant orchestral climax",
+   "ajoute": "2027-01-01"
+  },
+  "project hail mary": {
+   "autres_noms": [
+    "hail mary",
+    "seul sur mars 2"
+   ],
+   "image": "hopeful hard science-fiction, lonely small spacecraft near a golden star, cramped lab module with handwritten notes, warm amber interior light against cold blue space",
+   "jeu": "lone scientist astronaut in a worn jumpsuit, curious and funny, talking to himself, scribbling equations, friendship with a strange non-human companion",
+   "musique": "warm wondrous orchestral score, twinkling synths and piano, playful pizzicato, uplifting strings",
+   "ajoute": "2027-01-01"
+  },
+  "ella langley": {
+   "autres_noms": [
+    "choosin texas",
+    "choosin' texas"
+   ],
+   "image": "modern country music video, dusty Texas backroad at golden hour, pickup truck, neon honky-tonk sign, denim and cowboy boots",
+   "jeu": "confident young country singer with a wink, fringe jacket and boots, line dancing in a roadside bar",
+   "musique": "modern country hit, twangy electric guitar, steel guitar, stomping drums, catchy singalong chorus",
+   "voix": "sassy twangy female country vocals, southern drawl, playful and confident, belted chorus",
+   "ajoute": "2027-01-01"
+  },
+  "olivia dean": {
+   "autres_noms": [
+    "man i need"
+   ],
+   "image": "warm retro soul music video, 1970s living room, soft window light, film grain, mustard and burgundy tones",
+   "jeu": "elegant young soul singer, vintage dresses, gentle swaying, intimate smiles to camera",
+   "musique": "breezy neo-soul pop, warm Rhodes piano, live bass, brushed drums, light horn section",
+   "voix": "warm smooth female soul vocals, relaxed phrasing, gentle vibrato, intimate and sunny",
+   "ajoute": "2027-01-01"
+  },
+  "malcolm todd": {
+   "autres_noms": [
+    "earrings"
+   ],
+   "image": "lo-fi bedroom pop home video, handheld camcorder feel, fairy lights in a small bedroom, pastel evening colours",
+   "jeu": "shy young songwriter in an oversized hoodie, playing guitar on the bed, casual and dreamy",
+   "musique": "lo-fi bedroom pop, soft electric guitar, mellow drum machine, warm bass, dreamy and laid back",
+   "voix": "soft breathy male vocals, falsetto touches, close-mic, relaxed and tender",
+   "ajoute": "2027-01-01"
   }
  },
  "tampons_ia": [
@@ -781,6 +1040,104 @@
    },
    "voix": "normale",
    "duree": 3.5
+  },
+  {
+   "id": "galette_roi",
+   "ajoute": "2027-01-01",
+   "nom": {
+    "fr": "La fève ! (galette)",
+    "en": "The lucky charm! (king cake)",
+    "de": "Die Bohne! (Königskuchen)",
+    "es": "¡La haba! (roscón)",
+    "it": "La fava! (galette)"
+   },
+   "consigne": "golden puff pastry king cake with a paper crown on top and a tiny porcelain charm popping out, sparkles, flat illustration",
+   "mouvement": "zoom",
+   "bruitages": [
+    "ding"
+   ],
+   "phrase": {
+    "fr": "J'ai la fève !",
+    "en": "I've got the charm!",
+    "de": "Ich hab die Bohne!",
+    "es": "¡Me ha tocado la haba!",
+    "it": "Ho trovato la fava!"
+   },
+   "texte": {
+    "fr": "VIVE LE ROI !",
+    "en": "LONG LIVE THE KING!",
+    "de": "ES LEBE DER KÖNIG!",
+    "es": "¡VIVA EL REY!",
+    "it": "VIVA IL RE!"
+   },
+   "voix": "normale",
+   "duree": 3.0
+  },
+  {
+   "id": "soldes_choc",
+   "ajoute": "2027-01-01",
+   "nom": {
+    "fr": "Soldes !",
+    "en": "Sale!",
+    "de": "Schlussverkauf!",
+    "es": "¡Rebajas!",
+    "it": "Saldi!"
+   },
+   "consigne": "big red sale price tag with a percent sign bursting out of a shop window, confetti, bold flat colors",
+   "mouvement": "choc",
+   "bruitages": [
+    "caisse",
+    "impact"
+   ],
+   "phrase": {
+    "fr": "C'est les soldes !",
+    "en": "It's sale time!",
+    "de": "Schlussverkauf!",
+    "es": "¡Empiezan las rebajas!",
+    "it": "Sono iniziati i saldi!"
+   },
+   "texte": {
+    "fr": "SOLDES",
+    "en": "SALE",
+    "de": "SALE",
+    "es": "REBAJAS",
+    "it": "SALDI"
+   },
+   "voix": "grave",
+   "duree": 2.5
+  },
+  {
+   "id": "piste_ski",
+   "ajoute": "2027-01-01",
+   "nom": {
+    "fr": "Tout schuss !",
+    "en": "Straight down!",
+    "de": "Schuss!",
+    "es": "¡Todo recto!",
+    "it": "Giù a tutta!"
+   },
+   "consigne": "cartoon skier racing down a snowy slope under a blue sky, snow spray, speed lines, bright flat colors",
+   "mouvement": "flotte",
+   "bruitages": [
+    "vent",
+    "whoosh"
+   ],
+   "phrase": {
+    "fr": "Tout schuss !",
+    "en": "Straight down!",
+    "de": "Schuss!",
+    "es": "¡Todo recto!",
+    "it": "Giù a tutta!"
+   },
+   "texte": {
+    "fr": "TOUT SCHUSS",
+    "en": "FULL SPEED",
+    "de": "SCHUSS",
+    "es": "A TODA VELOCIDAD",
+    "it": "A TUTTA"
+   },
+   "voix": "normale",
+   "duree": 3.0
   }
  ],
  "mises_a_jour_modeles": {
@@ -836,6 +1193,36 @@
     "de": "Fotos: Erinnerungswand: die Fotos drehen sich jetzt auf einem 3D-Karussell, wie Jahresrückblicke.",
     "es": "Fotos: muro de recuerdos: las fotos giran ahora en un carrusel 3D, como los resúmenes de fin de año.",
     "it": "Foto: muro dei ricordi: le foto ora girano su una giostra 3D, come i riassunti di fine anno."
+   }
+  },
+  "short_15": {
+   "ajoute": "2027-01-01",
+   "reglages": {
+    "transitions": [
+     "t_vent"
+    ]
+   },
+   "explication": {
+    "fr": "Short dynamique 15 s : une transition « vent » (coup de vitesse) en plus, très demandée sur les Reels.",
+    "en": "Dynamic short 15 s: one more « wind » (speed whip) transition, very popular on Reels.",
+    "de": "Dynamischer Short 15 s: ein zusätzlicher « Wind »-Übergang (Tempo-Wisch), sehr beliebt bei Reels.",
+    "es": "Short dinámico 15 s: una transición « viento » (golpe de velocidad) más, muy pedida en Reels.",
+    "it": "Short dinamico 15 s: una transizione « vento » (colpo di velocità) in più, molto richiesta sui Reels."
+   }
+  },
+  "lieu": {
+   "ajoute": "2027-01-01",
+   "reglages": {
+    "transitions": [
+     "t_flou"
+    ]
+   },
+   "explication": {
+    "fr": "Présenter un lieu : une transition « flou » en plus, douce entre deux pièces ou deux rues.",
+    "en": "Presenting a place: one more « blur » transition, gentle between two rooms or two streets.",
+    "de": "Einen Ort vorstellen: ein zusätzlicher « Unschärfe »-Übergang, sanft zwischen zwei Räumen oder Straßen.",
+    "es": "Presentar un lugar: una transición « desenfoque » más, suave entre dos salas o dos calles.",
+    "it": "Presentare un luogo: una transizione « sfocatura » in più, morbida tra due stanze o due strade."
    }
   }
  },
@@ -922,6 +1309,48 @@
     "de": "Die Fotos fächern sich auf einem Holztisch auf, wie Abzüge nach dem Essen.",
     "es": "Las fotos se abren en abanico sobre una mesa de madera, como copias que se enseñan después de comer.",
     "it": "Le foto si aprono a ventaglio su un tavolo di legno, come stampe mostrate dopo cena."
+   }
+  },
+  {
+   "id": "cartes_nuit",
+   "style": "cartes",
+   "fond": "sombre",
+   "fragments": 8,
+   "ajoute": "2027-01-01",
+   "nom": {
+    "fr": "Cartes de vœux",
+    "en": "Greeting cards",
+    "de": "Grußkarten",
+    "es": "Tarjetas de felicitación",
+    "it": "Biglietti d'auguri"
+   },
+   "desc": {
+    "fr": "Les photos arrivent comme des cartes qu'on distribue, sur fond sombre : pour les vœux de la nouvelle année.",
+    "en": "Photos arrive like cards being dealt, on a dark background: for New Year wishes.",
+    "de": "Die Fotos kommen wie ausgeteilte Karten, auf dunklem Grund: für Neujahrsgrüße.",
+    "es": "Las fotos llegan como cartas que se reparten, sobre fondo oscuro: para felicitar el año nuevo.",
+    "it": "Le foto arrivano come carte distribuite, su fondo scuro: per gli auguri di buon anno."
+   }
+  },
+  {
+   "id": "mur_table",
+   "style": "mur",
+   "fond": "table",
+   "fragments": 12,
+   "ajoute": "2027-01-01",
+   "nom": {
+    "fr": "Mur de tirages sur la table",
+    "en": "Wall of prints on the table",
+    "de": "Bilderwand auf dem Tisch",
+    "es": "Muro de copias sobre la mesa",
+    "it": "Muro di stampe sul tavolo"
+   },
+   "desc": {
+    "fr": "Les photos se rangent en mur serré sur une table en bois, comme un album qu'on trie.",
+    "en": "Photos line up in a tight wall on a wooden table, like an album being sorted.",
+    "de": "Die Fotos reihen sich dicht auf einem Holztisch, wie ein Album, das man sortiert.",
+    "es": "Las fotos se colocan en un muro apretado sobre una mesa de madera, como un álbum que se ordena.",
+    "it": "Le foto si allineano in un muro fitto su un tavolo di legno, come un album da riordinare."
    }
   }
  ]

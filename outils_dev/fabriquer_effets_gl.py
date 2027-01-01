@@ -449,6 +449,27 @@ void main() {
     c = 1.0 - (1.0 - c) * (1.0 - clamp(a * p_force, 0.0, 1.0));
     couleur = vec4(clamp(c, 0.0, 1.0), 1.0);
 }"""},
+    # ------------------------------------------------------------------ prisme (reflets arc-en-ciel) — veille de janvier 2027
+    "prisme": {
+        "description": T("Un reflet de prisme traverse l'image en diagonale : bande arc-en-ciel et couleurs qui se séparent sur son passage.", 'A prism reflection sweeps diagonally across the image: a rainbow band with colours splitting as it passes.', 'Ein Prismenreflex zieht diagonal über das Bild: ein Regenbogenband, die Farben trennen sich in seiner Spur.', 'Un reflejo de prisma cruza la imagen en diagonal: una banda arcoíris y colores que se separan a su paso.', "Un riflesso di prisma attraversa l'immagine in diagonale: una banda arcobaleno e colori che si separano al suo passaggio."),
+        "parametres": [
+            {"cle": "force", "nom": P_FORCE["nom"], "defaut": 0.7, "min": 0.0, "max": 1.5},
+            {"cle": "largeur", "nom": T("Largeur du reflet", "Reflection width", "Breite des Reflexes", "Anchura del reflejo", "Larghezza del riflesso"), "defaut": 0.5, "min": 0.0, "max": 1.0},
+            {"cle": "vitesse", "nom": T("Vitesse", "Speed", "Geschwindigkeit", "Velocidad", "Velocità"), "defaut": 1.0, "min": 0.2, "max": 4.0},
+        ],
+        "ffmpeg": "rgbashift=rh=2:bh=-2,eq=saturation=1.15:brightness=0.02",
+        "glsl": """
+void main() {
+    float t = temps * p_vitesse;
+    float d = (uv.x * 0.8 + uv.y * 0.6) - (fract(t * 0.12 + 0.35) * 2.0 - 0.3);
+    float bande = exp(-d * d / (0.004 + 0.03 * p_largeur));
+    float o = (0.008 * bande + 0.0015) * p_force;
+    vec3 c = vec3(lire(uv + vec2(o, 0.0)).r, lire(uv).g, lire(uv - vec2(o, 0.0)).b);
+    float h = d * 5.0 + uv.y * 1.5;
+    vec3 arc = 0.5 + 0.5 * cos(6.2832 * (h + vec3(0.0, 0.33, 0.67)));
+    c = 1.0 - (1.0 - c) * (1.0 - clamp(arc * bande * 0.75 * p_force, 0.0, 1.0));
+    couleur = vec4(clamp(c, 0.0, 1.0), 1.0);
+}"""},
 }
 
 FAMILLES = [
@@ -520,6 +541,13 @@ VARIANTES = [
     ("gl_contours_or", "glitch", "neon", T("Contours dorés", "Golden edges", "Goldene Kanten", "Contornos dorados", "Contorni dorati"), {"couleur": 3, "garder": 0.45}),
     ("gl_bokeh_guirlande", "lumieres", "bokeh", T("Lumières de guirlande (bokeh)", "Fairy-light bokeh", "Lichterketten-Bokeh", "Bokeh de guirnalda", "Bokeh di ghirlanda"), {"couleur": 0}),
     ("gl_bokeh_dore", "lumieres", "bokeh", T("Bokeh doré", "Golden bokeh", "Goldenes Bokeh", "Bokeh dorado", "Bokeh dorato"), {"couleur": 1, "fond": 0.6, "quantite": 0.65}),
+    # --- veille de janvier 2027 : reflets de prisme, nouvel an, hiver
+    ("gl_prisme", "lumieres", "prisme", T("Reflet de prisme", "Prism reflection", "Prismenreflex", "Reflejo de prisma", "Riflesso di prisma"), {}),
+    ("gl_prisme_doux", "lumieres", "prisme", T("Prisme doux et lent", "Soft slow prism", "Sanftes langsames Prisma", "Prisma suave y lento", "Prisma morbido e lento"), {"force": 0.7, "largeur": 1.0, "vitesse": 0.5}),
+    ("gl_confettis_pluie", "lumieres", "particules", T("Pluie de confettis", "Confetti shower", "Konfettiregen", "Lluvia de confeti", "Pioggia di coriandoli"), {"genre": 4, "quantite": 1.0, "taille": 1.4}),
+    ("gl_fuite_bleue", "lumieres", "fuite", T("Fuite de lumière bleue", "Blue light leak", "Blaues Lichtleck", "Fuga de luz azul", "Fuga di luce blu"), {"couleur": 2, "force": 0.85}),
+    ("gl_bokeh_froid", "lumieres", "bokeh", T("Bokeh bleu d'hiver", "Winter blue bokeh", "Winterblaues Bokeh", "Bokeh azul de invierno", "Bokeh blu d'inverno"), {"couleur": 2, "fond": 0.5}),
+    ("gl_trame_fine", "glitch", "pixels", T("Trame fine (magazine)", "Fine halftone (magazine)", "Feines Raster (Magazin)", "Trama fina (revista)", "Retino fine (rivista)"), {"mode": 1, "taille": 6.0}),
 ]
 
 

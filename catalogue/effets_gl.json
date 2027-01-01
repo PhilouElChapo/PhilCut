@@ -1278,6 +1278,61 @@
    ],
    "ffmpeg": "gblur=sigma=2,eq=brightness=0.05:saturation=1.1",
    "glsl": "\nvec3 teinte(float h, int k) {\n    if (k == 1) return mix(vec3(1.0, 0.72, 0.28), vec3(1.0, 0.92, 0.6), h);\n    if (k == 2) return mix(vec3(0.3, 0.55, 1.0), vec3(0.75, 0.9, 1.0), h);\n    float a = h * 6.2832;\n    return 0.55 + 0.45 * vec3(cos(a), cos(a + 2.094), cos(a + 4.189));\n}\nvec3 flou_fond(vec2 p, float r) {\n    vec3 s = vec3(0.0);\n    for (int i = -2; i <= 2; i++) { for (int j = -2; j <= 2; j++) { s += lire(p + vec2(float(i), float(j)) * r / taille).rgb; } }\n    return s / 25.0;\n}\nvoid main() {\n    int k = int(p_couleur + 0.5);\n    vec3 c = mix(lire(uv).rgb, flou_fond(uv, 4.0), p_fond);\n    c *= 1.0 - 0.35 * p_fond;\n    float ar = taille.x / taille.y;\n    vec3 a = vec3(0.0);\n    for (int l = 0; l < 3; l++) {\n        float fl = float(l);\n        float n = mix(1.6, 3.5, p_quantite) + fl * 0.8;\n        vec2 q = uv * vec2(ar, 1.0) * n + vec2(temps * 0.05 * (1.0 + fl), -temps * 0.03 * (1.0 + fl));\n        vec2 id = floor(q);\n        vec2 f = fract(q) - 0.5;\n        float h = hash(id + fl * 31.0);\n        vec2 o = (vec2(hash(id + 5.3 + fl), hash(id + 9.1 + fl)) - 0.5) * 0.2;\n        float r = 0.3 * p_taille * (0.6 + 0.5 * h);\n        float d = length(f - o);\n        float disque = smoothstep(r, r * 0.82, d) * (0.6 + 0.4 * smoothstep(r * 0.4, r, d));\n        float scint = 0.65 + 0.35 * sin(temps * (1.0 + h * 2.0) + h * 40.0);\n        a += teinte(hash(id + 2.7 + fl), k) * disque * scint * step(0.4, h) * (0.55 + 0.2 * fl);\n    }\n    c = 1.0 - (1.0 - c) * (1.0 - clamp(a * p_force, 0.0, 1.0));\n    couleur = vec4(clamp(c, 0.0, 1.0), 1.0);\n}"
+  },
+  "prisme": {
+   "description": {
+    "fr": "Un reflet de prisme traverse l'image en diagonale : bande arc-en-ciel et couleurs qui se séparent sur son passage.",
+    "en": "A prism reflection sweeps diagonally across the image: a rainbow band with colours splitting as it passes.",
+    "de": "Ein Prismenreflex zieht diagonal über das Bild: ein Regenbogenband, die Farben trennen sich in seiner Spur.",
+    "es": "Un reflejo de prisma cruza la imagen en diagonal: una banda arcoíris y colores que se separan a su paso.",
+    "it": "Un riflesso di prisma attraversa l'immagine in diagonale: una banda arcobaleno e colori che si separano al suo passaggio."
+   },
+   "parametres": [
+    {
+     "cle": "force",
+     "nom": {
+      "fr": "Force",
+      "en": "Strength",
+      "de": "Stärke",
+      "es": "Fuerza",
+      "it": "Intensità"
+     },
+     "defaut": 0.7,
+     "min": 0.0,
+     "max": 1.5,
+     "type": "float"
+    },
+    {
+     "cle": "largeur",
+     "nom": {
+      "fr": "Largeur du reflet",
+      "en": "Reflection width",
+      "de": "Breite des Reflexes",
+      "es": "Anchura del reflejo",
+      "it": "Larghezza del riflesso"
+     },
+     "defaut": 0.5,
+     "min": 0.0,
+     "max": 1.0,
+     "type": "float"
+    },
+    {
+     "cle": "vitesse",
+     "nom": {
+      "fr": "Vitesse",
+      "en": "Speed",
+      "de": "Geschwindigkeit",
+      "es": "Velocidad",
+      "it": "Velocità"
+     },
+     "defaut": 1.0,
+     "min": 0.2,
+     "max": 4.0,
+     "type": "float"
+    }
+   ],
+   "ffmpeg": "rgbashift=rh=2:bh=-2,eq=saturation=1.15:brightness=0.02",
+   "glsl": "\nvoid main() {\n    float t = temps * p_vitesse;\n    float d = (uv.x * 0.8 + uv.y * 0.6) - (fract(t * 0.12 + 0.35) * 2.0 - 0.3);\n    float bande = exp(-d * d / (0.004 + 0.03 * p_largeur));\n    float o = (0.008 * bande + 0.0015) * p_force;\n    vec3 c = vec3(lire(uv + vec2(o, 0.0)).r, lire(uv).g, lire(uv - vec2(o, 0.0)).b);\n    float h = d * 5.0 + uv.y * 1.5;\n    vec3 arc = 0.5 + 0.5 * cos(6.2832 * (h + vec3(0.0, 0.33, 0.67)));\n    c = 1.0 - (1.0 - c) * (1.0 - clamp(arc * bande * 0.75 * p_force, 0.0, 1.0));\n    couleur = vec4(clamp(c, 0.0, 1.0), 1.0);\n}"
   }
  },
  "effets": [
@@ -2158,6 +2213,101 @@
     "couleur": 1,
     "fond": 0.6,
     "quantite": 0.65
+   }
+  },
+  {
+   "id": "gl_prisme",
+   "famille": "lumieres",
+   "shader": "prisme",
+   "nom": {
+    "fr": "Reflet de prisme",
+    "en": "Prism reflection",
+    "de": "Prismenreflex",
+    "es": "Reflejo de prisma",
+    "it": "Riflesso di prisma"
+   },
+   "reglages": {}
+  },
+  {
+   "id": "gl_prisme_doux",
+   "famille": "lumieres",
+   "shader": "prisme",
+   "nom": {
+    "fr": "Prisme doux et lent",
+    "en": "Soft slow prism",
+    "de": "Sanftes langsames Prisma",
+    "es": "Prisma suave y lento",
+    "it": "Prisma morbido e lento"
+   },
+   "reglages": {
+    "force": 0.7,
+    "largeur": 1.0,
+    "vitesse": 0.5
+   }
+  },
+  {
+   "id": "gl_confettis_pluie",
+   "famille": "lumieres",
+   "shader": "particules",
+   "nom": {
+    "fr": "Pluie de confettis",
+    "en": "Confetti shower",
+    "de": "Konfettiregen",
+    "es": "Lluvia de confeti",
+    "it": "Pioggia di coriandoli"
+   },
+   "reglages": {
+    "genre": 4,
+    "quantite": 1.0,
+    "taille": 1.4
+   }
+  },
+  {
+   "id": "gl_fuite_bleue",
+   "famille": "lumieres",
+   "shader": "fuite",
+   "nom": {
+    "fr": "Fuite de lumière bleue",
+    "en": "Blue light leak",
+    "de": "Blaues Lichtleck",
+    "es": "Fuga de luz azul",
+    "it": "Fuga di luce blu"
+   },
+   "reglages": {
+    "couleur": 2,
+    "force": 0.85
+   }
+  },
+  {
+   "id": "gl_bokeh_froid",
+   "famille": "lumieres",
+   "shader": "bokeh",
+   "nom": {
+    "fr": "Bokeh bleu d'hiver",
+    "en": "Winter blue bokeh",
+    "de": "Winterblaues Bokeh",
+    "es": "Bokeh azul de invierno",
+    "it": "Bokeh blu d'inverno"
+   },
+   "reglages": {
+    "couleur": 2,
+    "fond": 0.5
+   }
+  },
+  {
+   "id": "gl_trame_fine",
+   "famille": "glitch",
+   "shader": "pixels",
+   "nom": {
+    "fr": "Trame fine (magazine)",
+    "en": "Fine halftone (magazine)",
+    "de": "Feines Raster (Magazin)",
+    "es": "Trama fina (revista)",
+    "it": "Retino fine (rivista)"
+   },
+   "reglages": {
+    "mode": 1,
+    "taille": 6.0
    }
   }
  ]

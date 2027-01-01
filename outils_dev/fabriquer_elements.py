@@ -500,6 +500,67 @@ for j, (x, k, dx, d) in enumerate([(-150, 1.0, 30, 0), (-40, 0.7, -20, 36), (70,
 element("flocons_chute", "hiver", ["Flocons qui tombent", "Falling snowflakes", "Fallende Schneeflocken", "Copos que caen", "Fiocchi che cadono"], n, "boucle",
         [calque([gr(flocons_, tr(p=(C, C)))], n)], [CIEL], ajoute=DEC)
 
+# --- Janvier : galette des rois, nouvel an, soldes, nouvel an lunaire (veille de janvier 2027)
+JAN = "2027-01-01"
+n = 40
+eclats_c = [plein([sr(0, 0, 4, 46, 12)], JAUNE, 5, tr(p=(x, y), s=A(cycle(n, [[30, 30], [110, 110]] if j % 2 else [[110, 110], [30, 30]])),
+                                                       r=A([(0, 0), (n, 90)], (0, 1))))
+            for j, (x, y) in enumerate([(-200, -175), (0, -225), (205, -165)])]
+couronne_f = [sh([[-170, 50], [-190, -110], [-90, -15], [0, -160], [90, -15], [190, -110], [170, 50]])]
+element("couronne_brille", "fete", ["Couronne qui brille", "Shining crown", "Glänzende Krone", "Corona que brilla", "Corona che brilla"], n, "boucle",
+        [calque([gr([*eclats_c,
+                     plein([el(-190, -118, 44)], BLANC, 0), plein([el(0, -168, 44)], BLANC, 0), plein([el(190, -118, 44)], BLANC, 0),
+                     plein([el(-100, 90, 46)], ROUGE, 0), plein([el(0, 90, 46)], BLEU, 0), plein([el(100, 90, 46)], VERT, 0),
+                     plein([rc(0, 90, 370, 80, 16)], ORANGE, 10), plein(couronne_f, OR, 10)],
+                    tr(p=A(cycle(n, [[C, C + 30], [C, C + 12]]), (0.45, 0.55)), s=A([(0, [0, 0]), (10, [98, 98]), (15, [86, 86]), (n, [86, 86])], (0.3, 0.7))))], n)],
+        [OR, ORANGE], ajoute=JAN)
+
+n = 40
+flute = [sh([[-48, -190], [48, -190], [30, -40], [-30, -40]], True, [[0, 0], [0, 0], [25, -10], [0, 0]], [[0, 0], [0, 0], [0, 0], [-25, -10]])]
+
+
+def verre(h, x, sens):
+    bulles_v = [plein([el(bx, by, 12)], BLANC, 0, tr(o=A(cycle(n, [100, 30] if k % 2 else [30, 100])))) for k, (bx, by) in enumerate([(-12, -150), (10, -110), (-4, -75)])]
+    return gr([*bulles_v, plein(flute, h, 9), plein([rc(0, 25, 16, 130, 6)], BLANC, 0), plein([rc(0, 90, 110, 20, 10)], BLANC, 0)],
+              tr(p=(x, 80), a=(0, 90), r=A([(0, 2 * sens), (14, 17 * sens), (18, 14 * sens), (22, 17 * sens), (n, 2 * sens)], (0.4, 0.6))))
+
+
+element("verres_trinquent", "fete", ["Verres qui trinquent", "Clinking glasses", "Anstoßende Gläser", "Copas que brindan", "Bicchieri che brindano"], n, "boucle",
+        [calque([gr([plein([sr(0, 0, 5, 60, 26)], ROSE, 6, tr(p=(0, -165), s=A([(0, [0, 0]), (13, [0, 0]), (18, [120, 120]), (26, [90, 90]), (32, [0, 0]), (n, [0, 0])]))),
+                     verre(JAUNE, -125, 1), verre(ORANGE, 125, -1)], tr(p=(C, C + 20)))], n)],
+        [JAUNE, ORANGE], ajoute=JAN)
+
+n = 60
+pourcent = [trait([el(-55, 0, 70)], BLANC, 20, contour=0), trait([el(55, 120, 70)], BLANC, 20, contour=0),
+            trait([sh([[60, -10], [-60, 130]], False)], BLANC, 22, contour=0)]
+element("etiquette_pourcent", "commerce", ["Etiquette de soldes", "Sale tag", "Rabattschild", "Etiqueta de rebajas", "Cartellino dei saldi"], n, "boucle",
+        [calque([gr([trait([sh([[0, -240], [0, -135]], False)], "#c8c8c8", 6, contour=4),
+                     gr([*pourcent, plein([el(0, -130, 40)], BLANC, 0),
+                         plein([sh([[0, -215], [140, -115], [140, 200], [-140, 200], [-140, -115]])], ROUGE, 10)],
+                        tr(p=(0, -130), a=(0, -130), r=A(cycle(n, [-12, 12]), (0.45, 0.55))))], tr(p=(C, C + 20)))], n)],
+        [ROUGE], ajoute=JAN)
+
+n = 30
+element("sac_shopping", "commerce", ["Sac de courses qui saute", "Bouncing shopping bag", "Hüpfende Einkaufstasche", "Bolsa de compras que salta",
+                                     "Borsa della spesa che salta"], n, "boucle",
+        [calque([gr([plein([coeur(0, 20, 0.55)], BLANC, 0),
+                     trait([arc(75, 180, 360, 0, -95)], VIOLET, 22, contour=8),
+                     plein([rc(0, 50, 300, 290, 26)], ROSE, 10)],
+                    tr(p=A([(0, [C, C + 200]), (12, [C, C + 135]), (24, [C, C + 200]), (27, [C, C + 200]), (n, [C, C + 200])], (0.4, 0.6)),
+                       a=(0, 195), s=A([(0, [108, 90]), (5, [98, 104]), (12, [100, 100]), (22, [98, 104]), (25, [110, 88]), (n, [108, 90])])))], n)],
+        [ROSE, VIOLET], ajoute=JAN)
+
+n = 60
+element("lanterne_balance", "fete", ["Lanterne qui se balance", "Swinging lantern", "Schwingende Laterne", "Farolillo que se balancea", "Lanterna che dondola"],
+        n, "boucle",
+        [calque([gr([trait([sh([[0, -240], [0, -150]], False)], "#c8c8c8", 6, contour=4),
+                     trait([sh([[-25, 150], [-25, 235]], False), sh([[0, 150], [0, 240]], False), sh([[25, 150], [25, 235]], False)], OR, 10, contour=4),
+                     plein([rc(0, -140, 130, 40, 10)], OR, 8), plein([rc(0, 140, 130, 40, 10)], OR, 8),
+                     trait([sh([[0, -125], [0, 125]], False), el(0, 0, 180, 262)], OR, 8, contour=0),
+                     plein([el(0, 0, 330, 270)], ROUGE, 10)],
+                    tr(p=(C, C - 200), a=(0, -240), s=(88, 88), r=A(cycle(n, [-10, 10]), (0.45, 0.55))))], n)],
+        [ROUGE, OR], ajoute=JAN)
+
 PACKS = {
     "reactions": ["Réactions et emoji", "Reactions and emoji", "Reaktionen und Emoji", "Reacciones y emoji", "Reazioni ed emoji"],
     "reperes": ["Flèches et repères animés", "Animated arrows and markers", "Animierte Pfeile und Markierungen", "Flechas y marcas animadas",
@@ -509,6 +570,7 @@ PACKS = {
     "fete": ["Fête animée", "Party", "Party", "Fiesta", "Festa"],
     "formes": ["Formes animées", "Animated shapes", "Animierte Formen", "Formas animadas", "Forme animate"],
     "hiver": ["Noël et hiver", "Christmas and winter", "Weihnachten und Winter", "Navidad e invierno", "Natale e inverno"],
+    "commerce": ["Commerce et soldes", "Shop and sales", "Geschäft und Rabatte", "Comercio y rebajas", "Negozio e saldi"],
 }
 DESC_PACK = ["Eléments animés vectoriels : nets à toute taille, couleurs modifiables, identiques sur PC et téléphone.",
              "Animated vector elements: sharp at any size, colours you can change, identical on PC and phone.",

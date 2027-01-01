@@ -487,6 +487,42 @@
     "it": "Luce arancione e morbida, ombre calde, bordi scuriti: una cena di festa."
    },
    "ffmpeg": "colorbalance=rs=0.08:bs=-0.08:rm=0.07:bm=-0.06:rh=0.04:bh=-0.04,eq=saturation=1.08:gamma=0.95,vignette=PI/4.5"
+  },
+  "web_neige_eclatante": {
+   "famille": "look",
+   "nom": {
+    "fr": "Neige éclatante",
+    "en": "Bright snow",
+    "de": "Strahlender Schnee",
+    "es": "Nieve brillante",
+    "it": "Neve splendente"
+   },
+   "description": {
+    "fr": "La neige redevient blanche au lieu de grise ou bleutée, ciel plus profond : pour les vidéos au ski.",
+    "en": "Snow turns white again instead of grey or bluish, deeper sky: for ski videos.",
+    "de": "Der Schnee wird wieder weiß statt grau oder bläulich, tieferer Himmel: für Skivideos.",
+    "es": "La nieve vuelve a ser blanca en vez de gris o azulada, cielo más profundo: para vídeos de esquí.",
+    "it": "La neve torna bianca invece che grigia o bluastra, cielo più profondo: per i video sugli sci."
+   },
+   "ffmpeg": "colorbalance=rs=0.02:bs=-0.03:rm=0.03:bm=-0.04:rh=0.02:bh=-0.02,curves=all='0/0 0.5/0.55 0.85/0.97 1/1',eq=contrast=1.06:saturation=1.12"
+  },
+  "web_soleil_hiver": {
+   "famille": "look",
+   "nom": {
+    "fr": "Soleil d'hiver",
+    "en": "Winter sun",
+    "de": "Wintersonne",
+    "es": "Sol de invierno",
+    "it": "Sole d'inverno"
+   },
+   "description": {
+    "fr": "Lumière basse et dorée, ombres adoucies et froides : une fin d'après-midi de janvier.",
+    "en": "Low golden light, softened cool shadows: a late January afternoon.",
+    "de": "Tiefes goldenes Licht, weiche kühle Schatten: ein später Januarnachmittag.",
+    "es": "Luz baja y dorada, sombras suaves y frías: una tarde de enero.",
+    "it": "Luce bassa e dorata, ombre morbide e fredde: un tardo pomeriggio di gennaio."
+   },
+   "ffmpeg": "colorbalance=rs=-0.03:bs=0.05:rh=0.08:gh=0.03:bh=-0.07,curves=all='0/0.04 0.5/0.52 1/0.98',eq=saturation=1.1"
   }
  },
  "packs": {}
