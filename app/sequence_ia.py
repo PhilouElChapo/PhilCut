@@ -441,7 +441,16 @@ def consigne_muse(seq, pl, params=None, traduire=True):
     elif seq.get("voix") == "moteur" and pl.get("repliques"):
         ligne = " ".join(f'{lettre(r["qui"]) if (r.get("qui") or "").lower() in rangs else "Someone"} says: "'
                          + r["texte"].replace('"', "'") + '"' for r in pl["repliques"])
-    lignes += moments_muse(action, d, ligne)
+    if dit.get("texte") and ligne:
+        # 1.4.248 : la parole commence au début du plan, pendant le geste. Ecrite au milieu (« 2.5-5s: … says »), elle contredisait le son envoyé, qui
+        # démarre à 0,4 s : les lèvres partaient en retard
+        from . import pas_a_pas as PAP
+        fin = min(float(d), PAP.DEBUT_PAROLE + (float((dit.get("dite") or {}).get("duree") or 0) or PAP.duree_estimee(dit["texte"])))
+        lignes += moments_muse(action, d)
+        lignes.append(f"Speech, from {PAP.DEBUT_PAROLE:g}s to {fin:.1f}s, during the action above: {ligne}, the face turned to the camera and the lips "
+                      "clearly visible all along the sentence.")
+    else:
+        lignes += moments_muse(action, d, ligne)
     cadre = cadre_en(seq, pl, lettre)
     if cadre:
         lignes.append(cadre)
@@ -1841,7 +1850,7 @@ def fabriquer_plan(seq, i, params, moteur_video, progression=None, arret=lambda:
                 image = pl["photo_ref"]
         plus = {"instants": instants} if instants else {}
         mime = None
-        if (GV.modele(moteur_video, params) or {}).get("muse"):       # 1.4.157 : la voix gardée de la personne qui parle
+        if fait_les_levres(GV.modele(moteur_video, params)):       # 1.4.157 : la voix gardée de la personne qui parle
             texte, voix_ = parole_muse(seq, pl, texte, params, i)
             if voix_:
                 plus["voix"] = voix_
@@ -1996,21 +2005,34 @@ def parole_muse(seq, pl, texte, params=None, i=None):
             f'"{phrase}"'), voix
 
 
+def fait_les_levres(m):
+    """Ce moteur reçoit notre voix et fait les lèvres dessus en fabriquant le plan (Muse Video 2 ; 1.4.248 : Seedance 2.6 aussi)."""
+    return bool((m or {}).get("references") and ((m or {}).get("muse") or (m or {}).get("seedance26")))
+
+
 def phrase_a_mimer(seq, i, params):
     """La phrase du plan i dite avec la voix de la fiche, commencée après un court silence (DEBUT_PAROLE), en WAV ; refaite
     seulement si le texte ou la voix ont changé (même son à chaque prise)."""
     from . import pas_a_pas as PAP, moteur
     pl = seq["plans"][i]
     dit = pl["dit"]
-    cle = [dit["texte"], (dit.get("voix") or {}).get("chemin") or ""]
+    cle = PAP.clef_dite(dit, params)
     gm = dit.get("mime") or {}
     if gm.get("cle") == cle and gm.get("wav") and os.path.exists(gm["wav"]):
+        wav, dp = "", float(gm["duree"])
+    else:
+        wav, dp = PAP.dire_texte(seq, i, params)
+    PAP.refuser_incomplete(dit)
+    dv = float(pl.get("duree") or DUREE_PLAN)
+    if PAP.DEBUT_PAROLE + dp > dv + 0.05:             # 1.4.248 : la fin était coupée sans rien dire
+        raise ValueError(_("La phrase dure {p} s et ne tient pas dans ce plan de {d} s : rien n'a été envoyé ni payé. « Elle dit… » › « Durée du plan » : {n} s.",
+                           p=f"{dp:.1f}".replace(".", ","), d=f"{dv:g}", n=PAP.duree_pour(dp)))
+    if not wav:
         return gm["wav"]
-    wav, _d = PAP.dire_texte(seq, i, params)
     cale = os.path.join(dossier(seq), f"plan{i + 1:02d}_phrase_muse_{time.time_ns() // 1000}.wav")
     ms = int(PAP.DEBUT_PAROLE * 1000)
     moteur.lancer(["-y", "-v", "error", "-i", wav, "-af", f"adelay={ms}|{ms}", "-ac", "1", "-ar", "48000", cale])
-    dit["mime"] = {"cle": cle, "wav": cale}
+    dit["mime"] = {"cle": cle, "wav": cale, "duree": dp}
     return cale
 
 

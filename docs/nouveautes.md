@@ -4,7 +4,15 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.247 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.248 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.248 (« Elle dit… » : la voix entiere, avant de payer)
+- « Ecouter la phrase » ne fige plus la fenetre : l'avancement s'affiche, « Arreter » l'interrompt. La phrase ecoutee est exactement celle qui part a la video.
+- Les moteurs de voix sont au choix : ZONOS3-Mini ou Chatterbox avec vos voix gardees (gratuit, sur ce poste), et des voix IA Gemini toutes faites (prix affiche).
+- PhilCut verifie que toute la phrase est dite : si un moteur s'arrete en route, l'autre est essaye ; sinon rien n'est envoye ni paye.
+- « Duree du plan » se regle dans la meme fenetre, et un bouton propose la bonne. Une phrase trop longue n'est plus coupee en silence.
+- Muse Video 2 (et Seedance 2.6) : « fait les levres sur cette voix, en fabriquant le plan » est propose d'office, et la consigne dit maintenant la parole au meme instant que le son envoye.
+- Image de depart qui ne montre pas le lieu : « La camera recule d'abord ».
 
 ### 1.4.247 (un plan corrige garde son image, ses essais et ses prises)
 - Assistant video : changer le texte ou la camera d'un plan (a la main ou par une phrase) ne lui fait plus perdre son image de depart, son trajet, ses essais semi pro ni ses prises. Avant, l'image du rush reprenait sa place. Un avertissement dit quand le texte a change depuis l'image.

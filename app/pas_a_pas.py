@@ -651,8 +651,14 @@ def trop_long(pl, texte, duree_reelle=None):
     dp = duree_reelle if duree_reelle is not None else duree_estimee(texte)
     if d and dp and DEBUT_PAROLE + dp + 0.3 > d:
         return _("La phrase dure environ {p} s et le plan {d} s : raccourcissez-la, ou allongez le plan avant de le fabriquer "
-                 "(« Modifier le texte du plan… »).", p=f"{dp:.1f}".replace(".", ","), d=f"{d:.1f}".replace(".", ","))
+                 "(« Elle dit… », « Durée du plan »).", p=f"{dp:.1f}".replace(".", ","), d=f"{d:.1f}".replace(".", ","))
     return ""
+
+
+def duree_pour(parole):
+    """La durée du plan, en secondes entières (les moteurs n'en font pas d'autres), où cette parole tient avec un peu d'air."""
+    import math
+    return max(4, math.ceil(DEBUT_PAROLE + float(parole) + 0.3))
 
 
 def visage_permis(seq, qui):
@@ -671,7 +677,10 @@ def noter_parole(seq, i, qui, texte, voix=None, accord=False):
     if not texte:
         pl.pop("dit", None)
         return pl
+    dite = (pl.get("dit") or {}).get("dite")
     pl["dit"] = {"qui": qui, "texte": texte, "voix": dict(voix) if voix else None}
+    if dite:
+        pl["dit"]["dite"] = dite                     # refaite seulement si le texte, la voix ou le moteur ont changé
     if accord:
         p = next((x for x in seq.get("personnages") or [] if x["nom"].lower() == (qui or "").lower()), None)
         if p is not None:
@@ -679,20 +688,50 @@ def noter_parole(seq, i, qui, texte, voix=None, accord=False):
     return pl
 
 
-def dire_texte(seq, i, params, sortie=None):
-    """La phrase du plan i dite avec sa voix (sur ce poste, gratuit) ; WAV. Renvoie (chemin, durée)."""
+def clef_dite(dit, params):
+    from . import voix as V
+    v = dit.get("voix") or {}
+    return [dit.get("texte") or "", v.get("gemini") or v.get("chemin") or "", V.moteur_clone(params) if v.get("chemin") else ""]
+
+
+def dire_texte(seq, i, params, sortie=None, progression=None, arret=lambda: False):
+    """La phrase du plan i dite avec sa voix ; WAV. Renvoie (chemin, durée). 1.4.248 : la phrase écoutée est gardée : c'est elle, telle quelle, qui
+    part à la vidéo. Si le moteur s'arrête avant la fin, l'autre est essayé ; dit["dite"]["souci"] dit ce qui cloche encore."""
     from . import sequence_ia as Q, voix as V, moteur
     pl = seq["plans"][i]
     dit = pl.get("dit") or {}
     if not dit.get("texte"):
         raise ValueError(_("Ecrivez d'abord ce que dit la personne."))
-    sortie = sortie or os.path.join(Q.dossier(seq), f"plan{i + 1:02d}_parole_{int(time.time())}.wav")
-    ref = (dit.get("voix") or {}).get("chemin")
-    if ref:
-        V.lire_ma_voix(dit["texte"], sortie, params, ref)
+    cle, deja = clef_dite(dit, params), dit.get("dite") or {}
+    if deja.get("cle") == cle and os.path.exists(deja.get("wav") or ""):
+        return deja["wav"], float(deja["duree"])
+    sortie = sortie or os.path.join(Q.dossier(seq), f"plan{i + 1:02d}_parole_{time.time_ns() // 1000}.wav")
+    v, souci = dit.get("voix") or {}, ""
+    if v.get("gemini"):
+        V.lire_gemini(dit["texte"], sortie, params, v["gemini"])
+    elif v.get("chemin"):
+        choisi = V.moteur_clone(params)
+        prets = [m for m in [choisi] + [x for x, _n in V.MOTEURS_CLONE if x != choisi] if not V.manque_clone(m, params)]
+        for m in prets or [choisi]:
+            manques = []
+            V.lire_ma_voix(dit["texte"], sortie, params, v["chemin"], progression=progression, arret=arret, manques=manques, moteur=m)
+            souci = _("on n'entend pas la fin : « {t} »", t=manques[-1]) if manques else \
+                V.phrase_incomplete(sortie, dit["texte"], params=params, ecouter=m == "zonos")
+            if not souci or arret():
+                break
     else:
         V.lire(dit["texte"], sortie, params, "local", V.voix_locale_langue("fr"))
-    return sortie, float((moteur.sonder(sortie) or {}).get("duree") or 0)
+    duree = float((moteur.sonder(sortie) or {}).get("duree") or 0)
+    dit["dite"] = {"cle": cle, "wav": sortie, "duree": duree, "souci": souci}
+    return sortie, duree
+
+
+def refuser_incomplete(dit):
+    """Une phrase coupée ne part pas à la vidéo, sauf si vous l'avez écoutée et gardée ainsi."""
+    d = dit.get("dite") or {}
+    if d.get("souci") and not d.get("ecoutee"):
+        raise ValueError(_("La voix n'a pas tout dit ({s}) : rien n'a été envoyé ni payé. « Elle dit… » › « Ecouter la phrase », puis changez de voix ou de "
+                           "moteur, ou coupez la phrase par des points.", s=d["souci"]))
 
 
 def faire_parler(seq, i, params, ou="local", progression=None, arret=lambda: False):
@@ -713,6 +752,7 @@ def faire_parler(seq, i, params, ou="local", progression=None, arret=lambda: Fal
     d = Q.dossier(seq)
     av(0.02, _("La voix dit la phrase…"))
     wav, dp = dire_texte(seq, i, params)
+    refuser_incomplete(dit)
     dv = float((moteur.sonder(brute) or {}).get("duree") or 0)
     alerte = trop_long(dict(pl, video_brute=brute), dit["texte"], dp)
     if alerte:

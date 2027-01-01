@@ -408,6 +408,8 @@ def controle(seq, i, depart="", trace=None, taille=None):
                    (False, _("Le lieu : seule l'image de départ le montre ; ce qui sort du cadre sera réinventé.")))
     out.append((True, _("Les objets et leur état sont écrits (« Continuité… »).")) if Q.continuite(seq, pl) else
                (False, _("Objets : leur état n'est pas écrit (ordinateur ouvert, lampe allumée…).")))
+    if (pl.get("dit") or {}).get("texte"):
+        out.append((False, _("Ce plan parle, mais une vidéo guidée par le gris sort sans la voix : une fois gardée, « Elle dit… » › « Faire parler » la pose.")))
     if trace and taille:
         out += [(False, x) for x in contradictions(trace, phrase(pl)) + TP.alertes(trace, taille)[:3]]
     return out

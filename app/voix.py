@@ -86,23 +86,85 @@ def lire(texte, sortie, params, moteur_voix="local", voix=None, vitesse=1.0, lan
         raise ErreurVoix(str(e)) from e
 
 
+# 1.4.248 (décision du 05/12, oubliée dans « Elle dit… » ; Philippe, 01/01 : « on avait pas un moteur IA pour la voix prévu ? ») : les deux
+# moteurs de ce poste qui disent un texte avec une voix gardée, et le même choix partout (params["voix_suite_moteur"])
+MOTEURS_CLONE = (("zonos", _("ZONOS3-Mini (plus naturel, 43 langues)")), ("chatterbox", _("Chatterbox (23 langues)")))
+
+
+def manque_clone(moteur, params=None):
+    """Ce qui manque pour ce moteur, "" s'il est prêt."""
+    from . import voix_clone as VC, voix_zonos as VZ
+    return (VZ if moteur == "zonos" else VC).manquant(params) or ""
+
+
+def moteur_clone(params):
+    """Le moteur choisi ; sans choix, ZONOS3 s'il est installé, sinon Chatterbox."""
+    voulu = (params or {}).get("voix_suite_moteur")
+    return voulu if voulu in dict(MOTEURS_CLONE) else "chatterbox" if manque_clone("zonos", params) else "zonos"
+
+
+def duree_parlee(chemin):
+    """Les secondes où l'on entend vraiment quelque chose (les silences de plus de 0,35 s ne comptent pas)."""
+    from . import moteur
+    d = float((moteur.sonder(chemin) or {}).get("duree") or 0)
+    try:
+        t = moteur.lancer(["-i", chemin, "-af", "silencedetect=n=-42dB:d=0.35", "-f", "null", "-"], delai=120)
+    except moteur.ErreurMoteur as e:
+        t = str(e)
+    debuts = [float(x) for x in re.findall(r"silence_start:\s*(-?[\d.]+)", t or "")]
+    fins = [float(x) for x in re.findall(r"silence_end:\s*(-?[\d.]+)", t or "")]
+    return max(0.0, d - sum((fins[k] if k < len(fins) else d) - max(0.0, a) for k, a in enumerate(debuts)))
+
+
+def phrase_incomplete(chemin, texte, langue=None, params=None, ecouter=True):
+    """1.4.248 (Philippe, 01/01 : « seul le Bonjour s'entend ») : "" si toute la phrase est dite ; sinon ce qui cloche. Vérifié AVANT de payer la vidéo."""
+    texte = " ".join((texte or "").split())
+    if len(texte) > 25 and duree_parlee(chemin) < len(texte) / 26.0:          # personne ne dit plus de 26 caractères par seconde
+        return _("la voix s'arrête avant la fin de la phrase")
+    if ecouter and len(texte) > 25:
+        from . import voix_clone as VC
+        entendu = VC._ecouter(VC.lire_reference(chemin, 0.0, None), langue or VC.langue_defaut(params), params)
+        k = VC.manque_a_la_fin(texte, entendu) if entendu is not None else 0
+        if k:
+            return _("on n'entend pas la fin : « {t} »", t=" ".join(texte.split()[-k:]))
+    return ""
+
+
+def lire_zonos(texte, sortie, params, reference, progression=None, arret=lambda: False):
+    """Le texte dit par ZONOS3-Mini avec l'extrait d'une voix gardée."""
+    import shutil
+    import tempfile
+    from . import voix_clone as VC, voix_zonos as VZ
+    d = tempfile.mkdtemp(prefix="philcut-ref-")
+    try:
+        ref = os.path.join(d, "extrait.wav")
+        VC.ecrire(ref, VC.lire_reference(reference, 0.0, None))
+        VZ.dire(texte, ref, sortie, params, progression=progression, arret=arret)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    return sortie
+
+
 def lire_ma_voix(texte, sortie, params, reference, vitesse=1.0, langue=None, progression=None, arret=lambda: False,
-                 convertir=True, manques=None):
+                 convertir=True, manques=None, moteur="chatterbox"):
     """1.3.13 : le texte dit avec une voix gardée (5 à 30 s de la personne), par « Continuer avec ma voix », sur ce poste.
     1.4.146 : si la voix a été entraînée (fiche de la bibliothèque), le texte dit passe ensuite par son modèle : c'est
     alors vraiment sa voix."""
     from . import voix_clone as VC
-    manque = VC.manquant(params)
+    manque = manque_clone(moteur, params)
     if manque:
         raise ErreurVoix(manque)
     if not reference or not os.path.exists(reference):
         raise ErreurVoix(_("L'extrait de cette voix n'est plus dans la bibliothèque."))
     brut = sortie if abs(vitesse - 1.0) < 0.03 else os.path.splitext(sortie)[0] + "_brut.wav"
-    VC.dire(texte, VC.lire_reference(reference, 0.0, None), brut, langue or VC.langue_defaut(params), 0.5, params,
-            progression=progression, arret=arret, manques=manques)
+    if moteur == "zonos":
+        lire_zonos(texte, brut, params, reference, progression, arret)
+    else:
+        VC.dire(texte, VC.lire_reference(reference, 0.0, None), brut, langue or VC.langue_defaut(params), 0.5, params,
+                progression=progression, arret=arret, manques=manques)
     if brut != sortie:
-        from . import moteur
-        moteur.lancer(["-y", "-v", "error", "-i", brut, "-filter:a", f"atempo={max(0.5, min(2.0, vitesse)):.3f}", sortie])
+        from . import moteur as M
+        M.lancer(["-y", "-v", "error", "-i", brut, "-filter:a", f"atempo={max(0.5, min(2.0, vitesse)):.3f}", sortie])
     if convertir:
         passer_par_voix_entrainee(sortie, params, reference, progression, arret)
     return sortie

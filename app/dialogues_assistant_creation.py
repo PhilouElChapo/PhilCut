@@ -14,7 +14,7 @@ from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QCursor, QIcon, QPixmap
 from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QGridLayout, QHBoxLayout,
                                QHeaderView, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox,
-                               QPlainTextEdit, QPushButton, QRadioButton, QScrollArea, QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+                               QPlainTextEdit, QPushButton, QRadioButton, QScrollArea, QStackedWidget, QTableWidget, QTableWidgetItem, QSpinBox, QVBoxLayout, QWidget)
 
 from . import assistant_creation as A
 from . import assistant_idee as I
@@ -104,6 +104,9 @@ def agrandir(parent, chemin):
     d.exec()
 
 
+_VOIX_ARRETEES = []
+
+
 class DialogueParole(QDialog):
     """1.4.37 (Philippe, 01/12 : « la personne IA fait semblant de narrer le texte » ; 02/12 : « reprendre les voix de la
     bibliothèque ») : qui parle dans ce plan, ce qu'il dit, avec quelle voix ; on écoute avant ; puis, le plan gardé, PhilCut
@@ -115,14 +118,15 @@ class DialogueParole(QDialog):
         from .credit_ia import LigneCredit
         self.seq, self.i, self.params = seq, i, params
         self.pl = pl = seq["plans"][i]
-        self.geste, self.essai = "", ""
+        self.geste, self.essai, self.tache = "", "", None
         dit = pl.get("dit") or {}
+        self.dite = copy.deepcopy(dit.get("dite"))
         self.setWindowTitle(_("Plan {n} : ce que dit la personne", n=i + 1))
         self.resize(760, 540)
         v = QVBoxLayout(self)
         v.addWidget(aide(_("Ecrivez la phrase que dit la personne dans ce plan et choisissez sa voix (les voix gardées dans votre "
-                           "bibliothèque, ou la voix de synthèse du poste). Ecoutez-la. Le plan est fabriqué face à nous, la "
-                           "bouche bien visible ; une fois gardé, « Faire parler » pose la voix et cale les lèvres dessus.")))
+                           "bibliothèque, une voix IA, ou la voix de synthèse du poste). Ecoutez-la avant de fabriquer le plan : PhilCut vérifie "
+                           "que toute la phrase est dite.")))
         g = QGridLayout()
         g.addWidget(QLabel(_("Qui parle")), 0, 0)
         self.qui = QComboBox()
@@ -137,15 +141,52 @@ class DialogueParole(QDialog):
         self._voix = VF.voix_parlees(params)
         for x in self._voix:
             self.voix.addItem(x["nom"], x["chemin"])
+        from . import voix as VX
+        if params.get("clef_gemini"):                 # 1.4.248 : une voix toute faite, jouée par l'IA
+            for k_, n_ in VX.VOIX_GEMINI:
+                self._voix.append({"nom": f"Gemini : {n_}", "chemin": "", "gemini": k_})
+                self.voix.addItem(_("Voix IA Gemini : {n}", n=n_), "gemini:" + k_)
         if not self._voix:
             self.voix.setToolTip(_("Aucune voix gardée : « Mes voix… » ou Ma bibliothèque (timbre gardé comme voix de narration)"))
-        choisie = (dit.get("voix") or {}).get("chemin")
+        choisie = (dit.get("voix") or {}).get("chemin") or ("gemini:" + dit["voix"]["gemini"] if (dit.get("voix") or {}).get("gemini") else "")
         k = self.voix.findData(choisie) if choisie else -1
         if k < 0:                                     # une voix qui porte le nom de la personne
             k = next((n + 1 for n, x in enumerate(self._voix) if x["nom"].lower().startswith(self.qui.currentText().lower())), 0) \
                 if self.qui.currentText() else 0
         self.voix.setCurrentIndex(max(0, k))
         g.addWidget(self.voix, 1, 1)
+        # 1.4.248 (Philippe, 01/01 : « on avait pas un moteur IA pour la voix prévu ? je ne trouve pas ») : ZONOS3 n'était que dans « Continuer avec ma voix »
+        self.l_moteur = QLabel(_("Dite par"))
+        g.addWidget(self.l_moteur, 2, 0)
+        hm = QHBoxLayout()
+        self.moteur_voix = QComboBox()
+        for k_, n_ in VX.MOTEURS_CLONE:
+            self.moteur_voix.addItem(n_ + (" · " + _("à installer") if VX.manque_clone(k_, params) else ""), k_)
+        self.moteur_voix.setCurrentIndex(max(0, self.moteur_voix.findData(VX.moteur_clone(params))))
+        self.moteur_voix.currentIndexChanged.connect(self._moteur_voix)
+        hm.addWidget(self.moteur_voix, 1)
+        self.b_installer = QPushButton(_("Installer le modèle…"))
+        self.b_installer.clicked.connect(self._installer)
+        hm.addWidget(self.b_installer)
+        g.addLayout(hm, 2, 1)
+        g.addWidget(QLabel(_("Durée du plan")), 3, 0)
+        hd = QHBoxLayout()
+        self.duree = QSpinBox()
+        self.duree.setAccessibleName(_("Durée du plan"))
+        self.duree.setRange(2, max(15, Q.duree_max(seq, params)))
+        self.duree.setSuffix(" s")
+        self.duree.setValue(int(round(float(pl.get("duree") or Q.DUREE_PLAN))))
+        self.duree.setToolTip(_("Les moteurs vidéo ne font que des secondes entières ; après, « Fin ici ] » coupe où vous voulez, au dixième"))
+        self._fait = bool((pl.get("video_brute") or pl.get("fichier")) and os.path.exists(pl.get("video_brute") or pl.get("fichier")))
+        self.duree.setEnabled(not self._fait)
+        self.duree.valueChanged.connect(lambda _x: self._duree())
+        hd.addWidget(self.duree)
+        self.b_duree = QPushButton("")
+        self.b_duree.clicked.connect(lambda: self.duree.setValue(PAP.duree_pour(self._parole())))
+        hd.addWidget(self.b_duree)
+        hd.addStretch(1)
+        g.addLayout(hd, 3, 1)
+        self.voix.currentIndexChanged.connect(lambda _k: self._duree())
         v.addLayout(g)
         v.addWidget(QLabel(_("Ce qu'elle dit")))
         self.texte = QPlainTextEdit(dit.get("texte") or "")
@@ -169,6 +210,14 @@ class DialogueParole(QDialog):
                                                          self._maj()))
         self.accord.toggled.connect(lambda _b: self._maj())
         v.addWidget(self.accord)
+        # 1.4.248 (Philippe, 01/01 : « les lèvres avec Muse, normalement c'est au top ») : qui fait les lèvres, dit clairement
+        from . import generateurs_video as GV
+        combo = getattr(parent, "moteur", None)
+        m = GV.modele(Q.moteur_du_plan(seq, pl, params, combo.currentData() if combo is not None else seq.get("moteur")), params)
+        self.r_moteur = QRadioButton(_("{m} fait les lèvres sur cette voix, en fabriquant le plan (conseillé, compris dans son prix)",
+                                       m=((m or {}).get("nom") or "").split(" : ")[0].split(" (")[0]))
+        self.r_moteur.setVisible(Q.fait_les_levres(m))
+        v.addWidget(self.r_moteur)
         self.manque = LV.local_manque()
         self.r_local = QRadioButton(_("Lèvres calculées sur ce poste (gratuit)"))
         self.r_local.setEnabled(not self.manque)
@@ -178,7 +227,7 @@ class DialogueParole(QDialog):
         self.r_cloud.setEnabled(bool(LV.clef(params)))
         if not LV.clef(params):
             self.r_cloud.setToolTip(_("Il faut une clef fal.ai (Préférences › IA › Connecter une IA)."))
-        (self.r_local if not self.manque else self.r_cloud).setChecked(True)
+        (self.r_moteur if Q.fait_les_levres(m) and not self._fait else self.r_local if not self.manque else self.r_cloud).setChecked(True)
         self.r_local.toggled.connect(lambda _b: self._maj())
         v.addWidget(self.r_local)
         if self.manque:
@@ -225,15 +274,40 @@ class DialogueParole(QDialog):
         self.b_parler.clicked.connect(lambda: self._fermer("parler"))
         h.addWidget(self.b_parler)
         v.addLayout(h)
+        self.r_moteur.toggled.connect(lambda _b: self._maj())
         self._duree()
 
     def valeurs(self):
         k = self.voix.currentIndex()
-        voix = None if k <= 0 else {"nom": self._voix[k - 1]["nom"], "chemin": self._voix[k - 1]["chemin"]}
+        x = self._voix[k - 1] if k > 0 else None
+        voix = None if x is None else {"nom": x["nom"], "chemin": x["chemin"], **({"gemini": x["gemini"]} if x.get("gemini") else {})}
         return {"qui": self.qui.currentText(), "texte": self.texte.toPlainText().strip(), "voix": voix,
                 "accord": self.accord.isVisible() and self.accord.isChecked(),
-                "ou": "grok" if self.r_grok.isChecked() else "grok_voix" if self.r_grok_voix.isChecked()
+                "dite": self.dite, "duree": None if self._fait else self.duree.value(),
+                "ou": "moteur" if self.r_moteur.isChecked() else "grok" if self.r_grok.isChecked() else "grok_voix" if self.r_grok_voix.isChecked()
                 else "local" if self.r_local.isChecked() else "cloud"}
+
+    def _dite_bonne(self):
+        """La phrase écoutée est-elle encore celle qui est écrite, avec la même voix et le même moteur ?"""
+        k = self.voix.currentIndex()
+        x = self._voix[k - 1] if k > 0 else None
+        return bool(self.dite) and os.path.exists(self.dite.get("wav") or "") and self.dite.get("cle") == PAP.clef_dite(
+            {"texte": self.texte.toPlainText().strip(), "voix": x}, self.params)
+
+    def _parole(self):
+        """Secondes de parole : mesurées si l'on a écouté, sinon estimées."""
+        return float(self.dite["duree"]) if self._dite_bonne() else PAP.duree_estimee(self.texte.toPlainText().strip())
+
+    def _moteur_voix(self, *_a):
+        self.params["voix_suite_moteur"] = self.moteur_voix.currentData()
+        self._duree()
+
+    def _installer(self):
+        from .telechargements import installer_modele
+        from . import voix_clone as VC, voix_zonos as VZ
+        ed = getattr(self.parent(), "ed", None)
+        if ed is not None and installer_modele(self, ed, VZ.CLE if self.moteur_voix.currentData() == "zonos" else VC.CLE, self._maj, self.l_duree):
+            self.b_installer.setEnabled(False)
 
     def _prix(self):
         from . import levres as LV
@@ -241,11 +315,18 @@ class DialogueParole(QDialog):
 
     def _duree(self):
         t = self.texte.toPlainText().strip()
-        alerte = PAP.trop_long(self.pl, t)
-        self.l_duree.setText(alerte or (_("Environ {p} s de parole, dans un plan de {d} s.",
-                                          p=f"{PAP.duree_estimee(t):.1f}".replace(".", ","),
-                                          d=f"{PAP.duree_plan(self.pl):.1f}".replace(".", ",")) if t else ""))
-        self.l_duree.setStyleSheet("color:#e0a030" if alerte else "")
+        dp, vraie = self._parole(), self._dite_bonne()
+        alerte = PAP.trop_long(dict(self.pl, duree=self.duree.value()), t, dp)
+        souci = (self.dite or {}).get("souci") if vraie else ""
+        dit = "⚠ " + _("La voix n'a pas tout dit : {s}. Essayez l'autre moteur, une autre voix, ou des points à la place des virgules.", s=souci) if souci else \
+            alerte or ((_("La phrase dure {p} s.", p=f"{dp:.1f}".replace(".", ",")) if vraie else
+                        _("Environ {p} s de parole, dans un plan de {d} s.", p=f"{dp:.1f}".replace(".", ","),
+                          d=f"{PAP.duree_plan(dict(self.pl, duree=self.duree.value())):.1f}".replace(".", ","))) if t else "")
+        self.l_duree.setText(dit)
+        self.l_duree.setStyleSheet("color:#e0a030" if alerte or souci else "")
+        n = PAP.duree_pour(dp) if t else 0
+        self.b_duree.setText(_("Mettre le plan à {n} s", n=n))
+        self.b_duree.setVisible(bool(t) and not self._fait and n != self.duree.value() and n <= self.duree.maximum())
         self._maj()
 
     def _maj(self):
@@ -257,35 +338,75 @@ class DialogueParole(QDialog):
         ou_ok = self.r_local.isChecked() or (self.r_cloud.isChecked() and bool(LV.clef(self.params)))
         grok = self.r_grok.isChecked() or self.r_grok_voix.isChecked()
         self.b_parler.setEnabled(bool(t) and permis and (garde or grok) and (ou_ok or grok) and bool(self.qui.currentText()))
+        from . import voix as VX
         self.voix.setEnabled(not self.r_grok.isChecked())
-        self.b_ecouter.setEnabled(bool(t) and not self.r_grok.isChecked())
+        gemini = str(self.voix.currentData() or "").startswith("gemini:")
+        gardee = bool(self.voix.currentData()) and not gemini
+        manque = VX.manque_clone(self.moteur_voix.currentData(), self.params) if gardee else ""
+        for w in (self.l_moteur, self.moteur_voix):
+            w.setVisible(gardee)
+        self.b_installer.setVisible(bool(manque))
+        calcul = self.tache is not None
+        self.b_ecouter.setEnabled(calcul or bool(t) and not self.r_grok.isChecked() and not manque)
+        if not calcul:
+            self.b_ecouter.setText(_("▶ Ecouter la phrase ({p})", p=A.argent(max(0.01, VX.prix_gemini(t)))) if gemini and not self._dite_bonne() else
+                                   _("▶ Ecouter la phrase"))
         self.b_parler.setText(_("Faire parler ({p})", p=A.argent(self._prix())) if self.r_cloud.isChecked() else _("Faire parler"))
+        avec_moteur = self.r_moteur.isChecked()
+        if avec_moteur:
+            self.b_parler.setText(_("Garder cette phrase"))
+            self.b_parler.setEnabled(bool(t) and permis and bool(self.qui.currentText()))
         self.b_noter.setEnabled(bool(self.qui.currentText()))
         self.l_garde.setText("" if garde else _("Le plan n'est pas encore gardé : notez la phrase maintenant (le plan sera "
                                                 "fabriqué face à nous, la bouche visible), « Faire parler » viendra une fois "
                                                 "le plan gardé."))
+        if avec_moteur:
+            self.l_garde.setText(_("Ecoutez d'abord : c'est exactement ce son qui part à la vidéo. ") +
+                                 (_("Ce plan est déjà fabriqué : « Une autre prise… » le refait avec cette phrase.") if self._fait else
+                                  _("Puis « Fabriquer le plan » : la voix et les lèvres sortent avec l'image.")))
         if not permis:
             self.l_garde.setText(_("Cochez la case d'accord : les lèvres ne s'animent que sur un visage inventé, le vôtre, ou "
                                    "celui d'une personne d'accord."))
 
     def ecouter(self):
-        from PySide6.QtWidgets import QApplication
-        from PySide6.QtCore import QUrl
-        essai = copy.deepcopy(self.seq)
-        val = self.valeurs()
-        PAP.noter_parole(essai, self.i, val["qui"], val["texte"], val["voix"])
-        sortie = os.path.join(Q.dossier(essai), f"plan{self.i + 1:02d}_ecoute.wav")
-        QApplication.setOverrideCursor(Qt.WaitCursor)
-        try:
-            self.essai, dp = PAP.dire_texte(essai, self.i, self.params, sortie)
-        except Exception as e:      # noqa: BLE001
-            self.l_duree.setText("✕ " + texte_erreur(e)[:300])
+        """1.4.248 (Philippe, 01/01 : « ça fait planter ; en fait ça calcule mais ne le signale pas ») : en tâche de fond, avec ce qui se passe."""
+        if self.tache is not None:
+            self.tache.stopper()
+            self.b_ecouter.setEnabled(False)
             return
-        finally:
-            QApplication.restoreOverrideCursor()
-        alerte = PAP.trop_long(self.pl, val["texte"], dp)
-        self.l_duree.setText(alerte or _("La phrase dure {p} s.", p=f"{dp:.1f}".replace(".", ",")))
-        if getattr(self.parent(), "_test_parole", None) is not None:
+        if self._dite_bonne():                       # déjà dite : on la réécoute, rien n'est recalculé ni repayé
+            return self._jouer()
+        essai, val, params, i = copy.deepcopy(self.seq), self.valeurs(), self.params, self.i
+        PAP.noter_parole(essai, i, val["qui"], val["texte"], val["voix"])
+        t = self.tache = Tache(lambda t: (PAP.dire_texte(essai, i, params, None, t.avancer, t.arret_demande), essai["plans"][i]["dit"]["dite"])[1],
+                               _("La voix dit la phrase"))
+        self.b_ecouter.setText(_("Arrêter"))
+        self.b_ecouter.setEnabled(True)
+        self.l_duree.setStyleSheet("")
+        self.l_duree.setText(_("La voix se prépare sur ce poste (souvent 10 à 60 s, plus la première fois)…"))
+        t.progression.connect(lambda f, x="": self.l_duree.setText(f"{x or _('La voix dit la phrase…')} {int(f * 100)} %"), Qt.QueuedConnection)
+
+        def fini(r, e):
+            try:
+                self.tache = None
+                if r and val["voix"] and val["voix"].get("gemini"):
+                    from . import voix as VX
+                    A.depenser(self.seq, _("Plan {n} : voix Gemini", n=i + 1), VX.prix_gemini(val["texte"]))
+                self.dite = dict(r, ecoutee=True) if r else self.dite
+                self._duree()
+                if e:
+                    self.l_duree.setText(_("Arrêté.") if isinstance(e, InterruptedError) else "✕ " + texte_erreur(e)[:300])
+                elif r:
+                    self._jouer()
+            except RuntimeError:
+                pass
+        t.fini.connect(fini, Qt.QueuedConnection)
+        t.start()
+
+    def _jouer(self):
+        from PySide6.QtCore import QUrl
+        self.essai = self.dite["wav"]
+        if hasattr(self.parent(), "_test_parole") or os.environ.get("PHILCUT_TESTS"):
             return
         from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
         if getattr(self, "_lecteur", None) is None:
@@ -297,8 +418,22 @@ class DialogueParole(QDialog):
         self._lecteur.play()
 
     def _fermer(self, geste):
-        self.geste = geste
+        self.geste = "noter" if geste == "parler" and self.r_moteur.isChecked() else geste
         self.accept()
+
+    def done(self, r):
+        if self.tache is not None:
+            self.tache.stopper()                     # la fenêtre se ferme : la voix qui se calcule n'a plus personne à prévenir
+            try:
+                self.tache.fini.disconnect()
+                self.tache.progression.disconnect()
+            except (RuntimeError, TypeError):
+                pass
+            _VOIX_ARRETEES[:] = [x for x in _VOIX_ARRETEES if x.isRunning()] + [self.tache]      # gardée jusqu'à son arrêt
+            self.tache = None
+        if getattr(self, "_lecteur", None) is not None:
+            self._lecteur.stop()
+        super().done(r)
 
 
 class DialogueConsigne(QDialog):
@@ -5045,7 +5180,11 @@ class DialogueAssistant(QDialog):
             return
         avant = (pl.get("dit") or {}).get("texte"), ((pl.get("dit") or {}).get("voix") or {}).get("chemin")
         PAP.noter_parole(self.seq, i, val["qui"], val["texte"], val["voix"], val.get("accord"))
+        if val.get("duree") and val["duree"] != int(round(float(pl.get("duree") or 0))) and not (pl.get("fichier") and os.path.exists(pl["fichier"])):
+            pl["duree"] = val["duree"]                   # 1.4.248 : réglée dans « Elle dit… » pour que la phrase tienne
         if pl.get("dit"):
+            if val.get("dite"):
+                pl["dit"]["dite"] = val["dite"]
             pl["dit"]["par_grok"] = val.get("ou") in ("grok", "grok_voix")
             pl["dit"]["voix_dessus"] = val.get("ou") == "grok_voix"
             if val.get("ou") != "grok_voix":
@@ -5083,6 +5222,9 @@ class DialogueAssistant(QDialog):
         Q.enregistrer(self.seq)
         if geste != "parler" or not val["texte"]:
             self._maj()
+            if val["texte"] and val.get("ou") == "moteur" and pl.get("fichier") and os.path.exists(pl["fichier"]):
+                self.etat.setText(_("Plan {n} : phrase notée. « Une autre prise… » le refait avec cette voix.", n=i + 1))
+                return
             self.etat.setText(_("Plan {n} : phrase notée.", n=i + 1) if val["texte"] else
                               _("Plan {n} : plus de phrase.", n=i + 1))
             return
@@ -5477,6 +5619,8 @@ class DialogueAssistant(QDialog):
                 m.setText(_("Le moteur partira exactement de l'image de départ. Ici, elle ne va pas avec l'action : la vidéo risque de "
                             "montrer l'image un instant puis de sauter.") + "\n\n" + "\n".join(lignes))
                 b_prendre = m.addButton(_("Prendre l'action proposée"), QMessageBox.AcceptRole) if any(v.get("action_proposee") for _i, v in soucis) else None
+                # 1.4.248 (Philippe, 01/01 : « on devrait avoir un recul de la caméra pour laisser réapparaître le bureau »)
+                b_recul = m.addButton(_("La caméra recule d'abord"), QMessageBox.AcceptRole)
                 b_corr = m.addButton(_("Corriger d'abord"), QMessageBox.RejectRole)
                 m.addButton(_("Fabriquer quand même"), QMessageBox.DestructiveRole)
                 m.setDefaultButton(b_corr)
@@ -5492,12 +5636,24 @@ class DialogueAssistant(QDialog):
                     self._remplir_video()
                     self.etat.setText(_("Action reprise : relisez-la, puis fabriquez."))
                     return
+                if m.clickedButton() is b_recul:
+                    for i, _v in soucis:
+                        self._reculer(i)
+                    Q.enregistrer(self.seq)
+                    self._remplir_video()
                 if m.clickedButton() is b_corr:
                     self.etat.setText(_("A corriger avant de payer : l'image de départ ou l'action du plan {n}.", n=soucis[0][0] + 1))
                     return
             self.fabriquer()
         self._lancer(travail, _("Vérification des images de départ (environ {p})", p=A.argent(A.PRIX_LECTURE * len(a_voir))), fin)
         return False
+
+    def _reculer(self, i):
+        """Le cadrage du plan i devient un recul : la caméra part de l'image de départ et découvre ce qui n'y est pas."""
+        pl = self.seq["plans"][i]
+        pl["camera"] = _("la caméra part de ce cadre et recule dès la première seconde, d'un mouvement continu, jusqu'au plan large où l'on voit toute la "
+                         "pièce, le bureau et le fauteuil")
+        pl.pop("consigne", None)
 
     def fabriquer(self):
         manquent = Q.personnes_sans_fiche(self.seq)
