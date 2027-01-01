@@ -70,8 +70,11 @@ ROLES = {
                  "usage": _("Objet 3D en vraies pièces depuis un dessin (éclatés du brouillon 3D)")},
     "objet3d_hunyuan": {"nom": "Hunyuan 3D (fal.ai)", "defaut": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
                         "usage": _("Objet en vraie 3D, plus fin")},
-    "musique_lyria": {"nom": "Lyria (Google)", "defaut": ["lyria-4", "lyria-3.5", "lyria-3-pro-preview"],
+    "musique_lyria": {"nom": "Lyria (Google)", "defaut": ["lyria-3.5", "lyria-3-pro-preview"],
                       "usage": _("Musique : orchestre, instruments riches (clef Gemini)")},
+    # 1.4.244 (Philippe, 01/01/2027 : « mes anciens moteurs gardés en préférentiel ») : Lyria 4 seulement quand on le choisit
+    "musique_lyria4": {"nom": "Lyria 4 (Google)", "defaut": "lyria-4",
+                       "usage": _("Musique plus longue, retouche d'un instrument, pistes séparées (clef Gemini)")},
     "musique_ace": {"nom": "ACE-Step (fal.ai)", "defaut": "fal-ai/ace-step", "usage": _("Essai d'une voix chantée")},
 }
 

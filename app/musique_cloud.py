@@ -14,8 +14,12 @@ import tempfile
 
 from .langue import _
 
-PRIX = 0.10                    # $ par demande (Lyria 4, tarif publié relu le 01/01/2027 ; Lyria 3.5 : 0,08 $)
-DUREE_MAX = 300                # Lyria 4 : 5 min au plus (3 min avec Lyria 3.5) ; 45 s au moins, coupé ensuite en fondu
+PRIX = 0.08                    # $ par morceau : Lyria 3.5, le moteur par défaut (celui que Philippe a validé)
+DUREE_MAX = 180
+# 1.4.244 (Philippe, 01/01/2027 : « mes anciens moteurs gardés en préférentiel, pas envie de détruire l'acquis ») : Lyria 4 est une ligne à
+# part, utilisée seulement quand on la choisit ; les retouches et les pistes ne marchent qu'avec elle
+PRIX_4 = 0.10                  # $ par demande (tarif publié relu le 01/01/2027), retouches et pistes comprises
+DUREE_MAX_4 = 300              # 5 min au plus ; 45 s au moins, coupé ensuite en fondu
 
 
 def disponible(params):
@@ -23,8 +27,8 @@ def disponible(params):
     return bool(ia.nettoyer_clef((params or {}).get("clef_gemini", "")))
 
 
-def consigne(caption, duree, instrumental=True, paroles="", langue="fr", bpm=0, tonalite=""):
-    m, s = divmod(int(round(min(DUREE_MAX, max(20, duree)))), 60)
+def consigne(caption, duree, instrumental=True, paroles="", langue="fr", bpm=0, tonalite="", quatre=False):
+    m, s = divmod(int(round(min(DUREE_MAX_4 if quatre else DUREE_MAX, max(20, duree)))), 60)
     lignes = [f"Create a complete piece of music lasting {m} min {s:02d} s ({m * 60 + s} seconds).", f"Style: {caption}."]
     if bpm:
         lignes.append(f"Tempo: about {int(bpm)} BPM.")
@@ -52,18 +56,18 @@ def _son(reponse):
 
 
 def musique(caption, sortie, duree, params, instrumental=True, paroles="", langue="fr", bpm=0, tonalite="", progression=None,
-            arret=lambda: False):
-    """Un morceau MP3 par Lyria, coupé en fondu à la durée demandée."""
+            arret=lambda: False, quatre=False):
+    """Un morceau MP3 par Lyria, coupé en fondu à la durée demandée. quatre (1.4.244) : Lyria 4, choisi à part (retouchable)."""
     from . import ia, moteur, registre_ia
     clef = ia.nettoyer_clef((params or {}).get("clef_gemini", ""))
     if not clef:
         raise ia.ErreurIA(_("Il faut une clef Gemini pour Lyria : Edition › Préférences › IA."))
-    corps = {"contents": [{"parts": [{"text": consigne(caption, duree, instrumental, paroles, langue, bpm, tonalite)}]}]}
+    corps = {"contents": [{"parts": [{"text": consigne(caption, duree, instrumental, paroles, langue, bpm, tonalite, quatre)}]}]}
     if arret():
         raise InterruptedError()
     if progression:
         progression(0.1, _("Lyria compose et joue le morceau (une à trois minutes)…"))
-    essais = registre_ia.modeles("musique_lyria", params)
+    essais = registre_ia.modeles("musique_lyria4" if quatre else "musique_lyria", params)
     for k, m in enumerate(essais):
         try:
             r = ia._http(f"{ia.GEMINI_API}/models/{m}:generateContent", corps, entetes={"x-goog-api-key": clef}, delai=420)

@@ -145,9 +145,10 @@ def creer(anim, video, style="", params=None, progression=None, arret=lambda: Fa
         from .config import dossier_donnees
         sortie = os.path.join(dossier_donnees(), "ia_creations", f"musique_animation_{int(time.time())}.mp3")
     os.makedirs(os.path.dirname(sortie), exist_ok=True)
-    if moteur == "lyria":
+    if moteur in ("lyria", "lyria4"):
         from . import musique_cloud as MC
-        MC.musique(c["caption"], sortie, max(20.0, c["duree"] + 2.0), params, True, bpm=c["bpm"], progression=progression, arret=arret)
+        MC.musique(c["caption"], sortie, max(20.0, c["duree"] + 2.0), params, True, bpm=c["bpm"], progression=progression, arret=arret,
+                   quatre=moteur == "lyria4")
         return dict(c, chemin=sortie)
     C.musique(c["caption"], sortie, max(10.0, c["duree"] + 2.0), params, instrumental=True, bpm=c["bpm"],
               progression=(lambda f, t="": progression(0.08 + 0.92 * f, t)) if progression else None, arret=arret)

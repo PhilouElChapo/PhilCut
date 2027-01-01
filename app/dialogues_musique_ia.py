@@ -38,22 +38,25 @@ def _dossier_sorties():
 
 
 def choix_moteur_musique(params, change):
-    """1.4.194 : ce poste (gratuit) ou Lyria (clef Gemini). Toujours « ce poste » au départ ; change(moteur, prix) met le prix sur le bouton."""
+    """1.4.194 : ce poste (gratuit) ou Lyria (clef Gemini). Toujours « ce poste » au départ ; change(moteur, prix) met le prix sur le bouton.
+    1.4.244 : Lyria 3.5 reste « Lyria » ; Lyria 4 est une ligne à part, prise seulement quand on la choisit."""
     from . import musique_cloud as MC, packs_ia as P
     prix = f"{MC.PRIX:.2f}".replace(".", ",")
+    prix4 = f"{MC.PRIX_4:.2f}".replace(".", ",")
     c = QComboBox()
     c.setAccessibleName(_("Moteur de musique"))
     c.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
     c.setMinimumContentsLength(24)
     c.setToolTip(_("Ce poste : gratuit, bon pour le rock, la pop, l'électro. Lyria (Google, votre clef Gemini) : modèle bien plus gros, conseillé pour un "
-                   "orchestre ; cinq minutes au plus, retouche d'un instrument et pistes séparées. Aucun nom d'artiste n'est envoyé."))
+                   "orchestre ; trois minutes au plus. Aucun nom d'artiste n'est envoyé."))
     c.addItem(_("Sur ce poste (gratuit)"), "")
     if MC.disponible(params):
         c.addItem(_("Lyria, Google : orchestre (environ {p} $)", p=prix), "lyria")
+        c.addItem(_("Lyria 4 : plus long, retouches, pistes (environ {p} $)", p=prix4), "lyria4")
         if not P.modele_actif("musique", params):
             c.setCurrentIndex(1)
-    c.currentIndexChanged.connect(lambda _i: change(c.currentData(), prix))
-    change(c.currentData(), prix)
+    c.currentIndexChanged.connect(lambda _i: change(c.currentData(), prix4 if c.currentData() == "lyria4" else prix))
+    change(c.currentData(), prix4 if c.currentData() == "lyria4" else prix)
     return c
 
 
@@ -1479,7 +1482,7 @@ class DialogueFabriqueMusique(QDialog):
     def _actions_lyria(self):
         from . import musique_cloud as MC
         if MC.retouchable(getattr(self, "morceau_lyria", None)):
-            p = f"{MC.PRIX:.2f}".replace(".", ",")
+            p = f"{MC.PRIX_4:.2f}".replace(".", ",")
             self._action(_("Retoucher un instrument (Lyria, {p} $)…", p=p), lambda: self._retoucher_lyria(False))
             self._action(_("Pistes séparées (Lyria, {p} $ la piste)…", p=p), lambda: self._retoucher_lyria(True))
 

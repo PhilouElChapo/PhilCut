@@ -894,12 +894,12 @@ def creer(fiche, sortie, params=None, progression=None, arret=lambda: False, tra
         if not (d.get("voix_a_moi") or d.get("voix_accord")):
             raise RuntimeError(_("La voix de référence doit être la vôtre ou celle d'une personne qui a donné son accord (à déclarer)."))
         options["reference"] = ref["chemin"]
-    if f.get("moteur") == "lyria":                          # 1.4.194 : au choix, prix sur le bouton
+    if f.get("moteur") in ("lyria", "lyria4"):              # 1.4.194 : au choix, prix sur le bouton ; 1.4.244 : Lyria 4 à part
         if src.get("chemin") or ref.get("chemin"):
             raise RuntimeError(_("Lyria ne part ni d'un morceau ni d'une voix de référence : retirez-les, ou choisissez le moteur de ce poste."))
         from . import musique_cloud as MC
         return MC.musique(c["caption"], sortie, float(f["duree"]), params, bool(f["instrumental"]), f.get("paroles") or "",
-                          f.get("langue") or "fr", c["bpm"], c["keyscale"], progression, arret), c
+                          f.get("langue") or "fr", c["bpm"], c["keyscale"], progression, arret, quatre=f.get("moteur") == "lyria4"), c
     r = C.musique(c["caption"], sortie, float(f["duree"]), params, bool(f["instrumental"]), f.get("paroles") or "", langue=f.get("langue") or "fr",
                   bpm=c["bpm"], progression=progression, arret=arret, voix="", options=options)
     c["genre_voulu"], c["genre_entendu"], c["sans_chant"] = genre_voulu(f, params), "", False
@@ -953,7 +953,7 @@ def genre_entendu(chemin, params=None, arret=lambda: False):
 def recette(fiche, c):
     """Ce qui est gardé à côté du morceau (« .ia.json ») pour le refaire ou le modifier, ici ou sur un autre appareil."""
     f = dict(fiche)
-    lyria = f.pop("moteur", "") == "lyria"                   # jamais dans la recette : « refaire » relancerait un moteur payant
+    lyria = f.pop("moteur", "")                              # jamais dans la recette : « refaire » relancerait un moteur payant
     insp = f.get("inspiration") or {}
     if insp:                                                 # le style du morceau d'inspiration, jamais le morceau
         f["inspiration"] = {k: insp[k] for k in ("caption_en", "resume", "bpm", "tonalite", "mesure", "fichier") if k in insp}
@@ -962,5 +962,5 @@ def recette(fiche, c):
          "voix": f.get("voix"), "langue": f.get("langue")}
     from .recettes_ia import empreinte
     import time
-    r.update(empreinte=empreinte(r), moteur="gemini:lyria" if lyria else "locale:ace-step", date=time.strftime("%Y-%m-%d %H:%M"))
+    r.update(empreinte=empreinte(r), moteur=f"gemini:{lyria}" if lyria else "locale:ace-step", date=time.strftime("%Y-%m-%d %H:%M"))
     return r

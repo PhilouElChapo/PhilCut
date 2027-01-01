@@ -74,7 +74,7 @@ class ChoixRetoucheLyria(QDialog):
         return [k for k, _n, _e in MC.INSTRUMENTS if self.cases.get(k) and self.cases[k].isChecked()]
 
     def prix(self):
-        return MC.PRIX * (len(self.choisis()) if self.pistes else 1)
+        return MC.PRIX_4 * (len(self.choisis()) if self.pistes else 1)
 
     def _maj(self, *_a):
         if self.pistes:

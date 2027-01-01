@@ -87,7 +87,7 @@ class Lyria(unittest.TestCase):
         self.assertAlmostEqual(moteur.sonder(r)["duree"], 5, delta=0.3)
         url, corps = h.call_args[0][:2]
         self.assertNotIn("K", url.split("models/")[1].replace("lyria", ""))
-        self.assertIn("lyria-3.5", url)                                               # 1.4.241 : Lyria 4 d'abord, la 3.5 en secours
+        self.assertIn("lyria-3-pro", url)                                             # 1.4.244 : Lyria 3.5 d'abord (le moteur validé)
         t = corps["contents"][0]["parts"][0]["text"]
         self.assertIn("Instrumental only", t)
         self.assertNotIn("eethoven", t)
@@ -112,9 +112,11 @@ class Lyria(unittest.TestCase):
         with mock.patch("app.packs_ia.modele_actif", return_value="musique_x"):
             c = choix_moteur_musique({"clef_gemini": "K"}, lambda k, p: vu.append((k, p)))
             self.assertEqual(choix_moteur_musique({}, lambda k, p: None).count(), 1)
-        self.assertEqual(vu, [("", "0,10")])                                          # gratuit d'office
+        self.assertEqual(vu, [("", "0,08")])                                          # gratuit d'office
         c.setCurrentIndex(1)
-        self.assertEqual(vu[-1], ("lyria", "0,10"))
+        self.assertEqual(vu[-1], ("lyria", "0,08"))                                   # 1.4.244 : Lyria 3.5 reste le « Lyria » habituel
+        c.setCurrentIndex(2)
+        self.assertEqual(vu[-1], ("lyria4", "0,10"))                                  # Lyria 4 : une ligne à part
 
 
 if __name__ == "__main__":

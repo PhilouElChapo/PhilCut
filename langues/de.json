@@ -14932,5 +14932,7 @@
  "Chansons complètes (ACE Music V1 Flash, sur ce poste)": "Komplette Songs (ACE Music V1 Flash, auf diesem Rechner)",
  "Fait avec ACE Music (acemusic.ai).": "Erstellt mit ACE Music (acemusic.ai).",
  "Modèle ACE Music incomplet ({m}) : décochez-le puis recochez-le dans Préférences › IA locale.": "ACE-Music-Modell unvollständig ({m}): in Einstellungen › Lokale KI abwählen und wieder anwählen.",
- "« Musique de qualité » compose mieux ; « Musique rapide » va plus vite ; « Chansons complètes ACE Music » fait des chansons entières (carte graphique conseillée). Le choix reste.": "„Musik in Qualität“ komponiert besser; „Schnelle Musik“ ist schneller; „Komplette Songs ACE Music“ macht ganze Songs (Grafikkarte empfohlen). Die Wahl bleibt."
+ "« Musique de qualité » compose mieux ; « Musique rapide » va plus vite ; « Chansons complètes ACE Music » fait des chansons entières (carte graphique conseillée). Le choix reste.": "„Musik in Qualität“ komponiert besser; „Schnelle Musik“ ist schneller; „Komplette Songs ACE Music“ macht ganze Songs (Grafikkarte empfohlen). Die Wahl bleibt.",
+ "Lyria 4 : plus long, retouches, pistes (environ {p} $)": "Lyria 4: länger, Bearbeitungen, Spuren (etwa {p} $)",
+ "Musique plus longue, retouche d'un instrument, pistes séparées (clef Gemini)": "Längere Musik, Bearbeitung eines Instruments, getrennte Spuren (Gemini-Schlüssel)"
 }

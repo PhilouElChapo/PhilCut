@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.243 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.244 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.244 (Lyria 3.5 redevient le moteur par defaut)
+- Fabrique musique et musique des animations : « Lyria » est de nouveau Lyria 3.5, le moteur habituel (0,08 $ le morceau, trois minutes au plus).
+- Lyria 4 devient une ligne a part dans le choix du moteur : « Lyria 4 : plus long, retouches, pistes » (0,10 $). Il n'est utilise que si on le choisit, et lui seul permet « Retoucher un instrument » et « Pistes separees ».
+- Musique sur ce poste : rien ne change, ACE-Step reste le modele par defaut ; ACE Music ne sert que si on le choisit.
 
 ### 1.4.243 (publication de la 1.4.242)
 - La 1.4.242 n'a pas pu etre publiee (la fabrication refuse une version dont le changement touche aussi ses propres scripts) : la 1.4.243 la reprend entierement.
