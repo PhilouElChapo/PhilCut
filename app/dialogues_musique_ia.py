@@ -46,7 +46,7 @@ def choix_moteur_musique(params, change):
     c.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
     c.setMinimumContentsLength(24)
     c.setToolTip(_("Ce poste : gratuit, bon pour le rock, la pop, l'électro. Lyria (Google, votre clef Gemini) : modèle bien plus gros, conseillé pour un "
-                   "orchestre ; trois minutes au plus. Aucun nom d'artiste n'est envoyé."))
+                   "orchestre ; cinq minutes au plus, retouche d'un instrument et pistes séparées. Aucun nom d'artiste n'est envoyé."))
     c.addItem(_("Sur ce poste (gratuit)"), "")
     if MC.disponible(params):
         c.addItem(_("Lyria, Google : orchestre (environ {p} $)", p=prix), "lyria")
@@ -1443,6 +1443,8 @@ class DialogueFabriqueMusique(QDialog):
         self._action(_("☆ Garder dans ma bibliothèque"), lambda: self._garder_biblio(fiche))
         self._action(_("Chanter avec ma voix…"), self._chanter)            # 1.4.73 : vraie conversion, sur ce poste
         self._action(_("Recréer"), self.creer)
+        self._fiche_faite, self.morceau_lyria = fiche, chemin
+        self._actions_lyria()
         self._proposer_timbre(fiche, c, chemin)
         ref = self._timbre_prevu()
         if c.get("sans_chant"):                            # 1.4.213 : dit tout de suite, au lieu d'un morceau muet « réussi »
@@ -1466,6 +1468,99 @@ class DialogueFabriqueMusique(QDialog):
                 _("⚠ La voix semble être celle d'une femme, alors que vous vouliez un homme.")
             self.info.setText(t + " " + (_("« Rechanter avec « {n} » » garde la musique et change seulement la voix.", n=nom) if timbre else
                                          _("« Chanter avec ma voix… » peut lui donner la voix de « {n} » ; ou « Recréer » refait un essai.", n=nom)))
+
+    # ------------------------------------------------------------------ 1.4.241 : retouches et pistes de Lyria 4
+    def _actions_lyria(self):
+        from . import musique_cloud as MC
+        if MC.retouchable(getattr(self, "morceau_lyria", None)):
+            p = f"{MC.PRIX:.2f}".replace(".", ",")
+            self._action(_("Retoucher un instrument (Lyria, {p} $)…", p=p), lambda: self._retoucher_lyria(False))
+            self._action(_("Pistes séparées (Lyria, {p} $ la piste)…", p=p), lambda: self._retoucher_lyria(True))
+
+    def _retoucher_lyria(self, pistes):
+        """Une retouche (le nouveau morceau remplace celui de l'aperçu) ou une piste par instrument coché (écoutées une à une)."""
+        from . import musique_cloud as MC, traduction_recherche as TR
+        from .dialogues_lyria import ChoixRetoucheLyria
+        if self.tache is not None and self.tache.isRunning():
+            return
+        d = getattr(self, "_test_choix_lyria", None) or ChoixRetoucheLyria(self, pistes)
+        if d is not getattr(self, "_test_choix_lyria", None) and d.exec() != QDialog.Accepted:
+            return
+        source, params = self.morceau_lyria, self.params
+        horo = time.strftime("%Y%m%d_%H%M%S")
+
+        def en_anglais(x):
+            en, comment, manque = TR.phrase_en_anglais(x)
+            if manque and comment != "service":
+                raise RuntimeError(_("Pas de traduction pour « {m} » (pas de réseau ?) : écrivez ces mots en anglais.", m=", ".join(dict.fromkeys(manque))))
+            return en
+
+        def travail(t):
+            if pistes:
+                return MC.pistes(source, d.instruments, _dossier_sorties(), params, t.avancer, lambda: t.arret)
+            phrase = MC.phrase_retouche(d.action, d.instrument, en_anglais(d.par) if d.par else "", en_anglais(d.phrase) if d.phrase else "")
+            return MC.retoucher(source, phrase, os.path.join(_dossier_sorties(), f"musique_{horo}_retouche.mp3"), params, t.avancer,
+                                lambda: t.arret)
+        self.tache = Tache(travail, _("Fabrique musique"))
+        from .widgets import suivre_en_fond
+        suivre_en_fond(self, self.tache, _("Lyria : pistes séparées") if pistes else _("Lyria : retouche du morceau"))
+        self.tache.progression.connect(self._progression, Qt.QueuedConnection)
+        self.tache.fini.connect(lambda r, e: self._fini_lyria(pistes, r, e), Qt.QueuedConnection)
+        self._vider_actions()
+        self.apercu.arreter()
+        self.b_creer.setEnabled(False)
+        self.b_arreter.show()
+        self.info.setText(_("Lyria travaille… vous pouvez continuer à travailler."))
+        self._t0 = time.monotonic()
+        self._fraction, self._texte = 0.0, _("Envoi à Lyria…")
+        self.etape.setText(self._texte)
+        self.etape.show()
+        self.barre.setValue(0)
+        self.barre.show()
+        self._horloge.start()
+        self.tache.start()
+
+    def _fini_lyria(self, pistes, r, err):
+        from . import musique_cloud as MC
+        self._horloge.stop()
+        self.b_creer.setEnabled(True)
+        self.b_arreter.hide()
+        self.barre.hide()
+        self.etape.hide()
+        if err:
+            self.info.setText(_("Arrêté.") if isinstance(err, InterruptedError) or getattr(self.tache, "arret", False) else
+                              _("✕ Lyria n'a pas abouti : {e}", e=texte_erreur(err)[:600]))
+            self._remettre_actions()
+            return
+        if pistes:
+            self.pistes_lyria = r
+            noms = {k: n for k, n, _e in MC.INSTRUMENTS}
+            self.info.setText(_("Pistes prêtes, dans le dossier des créations. Cliquez sur une piste pour l'écouter et la poser."))
+            self._vider_actions()
+            for k, f in r.items():
+                self._action(_("Ecouter : {n}", n=noms.get(k, k)), lambda _c=False, f=f: self._charger_morceau(f))
+            self._action(_("Revenir au morceau entier"), lambda: self._charger_morceau(self.morceau_lyria))
+            self._actions_poser()
+            self._charger_morceau(next(iter(r.values())), actions=False)
+            return
+        self.morceau_lyria = r
+        self.info.setText(_("Morceau retouché dans l'aperçu. Vous pouvez le retoucher encore, ou le poser."))
+        self._charger_morceau(r)
+
+    def _charger_morceau(self, chemin, actions=True):
+        self.apercu.arreter()
+        self.resultat = chemin
+        self.apercu.charger(chemin, video=False)
+        self.apercu.show()
+        if actions and chemin == getattr(self, "morceau_lyria", None):
+            self._remettre_actions()
+
+    def _remettre_actions(self):
+        self._vider_actions()
+        self._actions_poser()
+        if getattr(self, "_fiche_faite", None):
+            self._action(_("☆ Garder dans ma bibliothèque"), lambda: self._garder_biblio(self._fiche_faite))
+        self._actions_lyria()
 
     def _actions_poser(self):
         """Les boutons qui se servent du morceau de l'aperçu."""

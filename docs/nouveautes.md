@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.240 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.241 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.241 (Lyria 4 : musique plus longue, retouches et pistes separees)
+- Fabrique musique, moteur Lyria (clef Gemini) : Lyria 4 d'abord (Lyria 3.5 si votre clef n'y a pas acces). Morceaux jusqu'a 5 minutes, 0,10 $ le morceau.
+- Apres un morceau fait par Lyria 4 : « Retoucher un instrument » (garder seulement, retirer, ajouter, remplacer un instrument, ou une retouche en une phrase). Le reste du morceau est garde, et le resultat peut etre retouche a son tour. 0,10 $ par retouche.
+- « Pistes separees » : une piste par instrument coche (voix, batterie, basse, guitares, claviers, cordes, cuivres, synthetiseurs), a ecouter une a une puis a poser. Lyria ne donne pas de pistes toutes faites : chaque piste est une demande a 0,10 $, et le prix total est sur le bouton.
+- Pas encore essaye avec une vraie clef.
 
 ### 1.4.240 (HappyWan, nouveau moteur video par fal.ai)
 - Deux nouveaux moteurs avec la clef fal.ai : « HappyWan » (texte ou image de depart, jusqu'a 45 s, son compris) et « HappyWan Reference » (personnes fideles a leur fiche, jusqu'a 50 images, voix jointes).
