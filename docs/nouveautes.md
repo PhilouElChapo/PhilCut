@@ -4,7 +4,11 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.242 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.243 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.243 (publication de la 1.4.242)
+- La 1.4.242 n'a pas pu etre publiee (la fabrication refuse une version dont le changement touche aussi ses propres scripts) : la 1.4.243 la reprend entierement.
+- Fabrique musique : l'aide du choix du modele dit ce que fait « Chansons completes ACE Music ».
 
 ### 1.4.242 (ACE Music V1 Flash : chansons completes sur ce poste)
 - Nouveau modele gratuit a cocher dans Preferences › IA locale, « Chansons completes (ACE Music V1 Flash) » : chansons entieres (paroles chantees dans une trentaine de langues, ou instrumental), jusqu'a 10 minutes, environ 6 Go, carte graphique de 8 Go conseillee.

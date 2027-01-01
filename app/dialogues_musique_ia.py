@@ -170,7 +170,8 @@ class DialogueFabriqueMusique(QDialog):
             self.modele_local.setEnabled(False)
         actif = P.modele_actif("musique", self.params)
         self.modele_local.setCurrentIndex(max(0, self.modele_local.findData(actif)))
-        self.modele_local.setToolTip(_("« Musique de qualité » compose mieux ; « Musique rapide » va plus vite. Le choix reste."))
+        self.modele_local.setToolTip(_("« Musique de qualité » compose mieux ; « Musique rapide » va plus vite ; « Chansons complètes ACE Music » fait des chansons "
+                                         "entières (carte graphique conseillée). Le choix reste."))
         self.modele_local.currentIndexChanged.connect(self._modele_change)
         f.addRow(_("Modèle (sur ce poste)"), self.modele_local)
         self.instruments = QLineEdit()

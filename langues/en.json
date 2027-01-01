@@ -14940,5 +14940,6 @@
  "Chanson par ACE Music": "Song by ACE Music",
  "Chansons complètes (ACE Music V1 Flash, sur ce poste)": "Complete songs (ACE Music V1 Flash, on this computer)",
  "Fait avec ACE Music (acemusic.ai).": "Made with ACE Music (acemusic.ai).",
- "Modèle ACE Music incomplet ({m}) : décochez-le puis recochez-le dans Préférences › IA locale.": "ACE Music model incomplete ({m}): untick it, then tick it again in Preferences › Local AI."
+ "Modèle ACE Music incomplet ({m}) : décochez-le puis recochez-le dans Préférences › IA locale.": "ACE Music model incomplete ({m}): untick it, then tick it again in Preferences › Local AI.",
+ "« Musique de qualité » compose mieux ; « Musique rapide » va plus vite ; « Chansons complètes ACE Music » fait des chansons entières (carte graphique conseillée). Le choix reste.": "“Quality music” composes better; “Fast music” is quicker; “Complete songs ACE Music” makes whole songs (graphics card recommended). The choice is kept."
 }
