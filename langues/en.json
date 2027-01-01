@@ -14934,5 +14934,11 @@
  "Synthétiseurs": "Synthesizers",
  "par exemple : un refrain plus énergique": "for example: a more energetic chorus",
  "par exemple : un violoncelle doux": "for example: a soft cello",
- "✕ Lyria n'a pas abouti : {e}": "✕ Lyria did not succeed: {e}"
+ "✕ Lyria n'a pas abouti : {e}": "✕ Lyria did not succeed: {e}",
+ "10 secondes de musique (ACE Music)": "10 seconds of music (ACE Music)",
+ "ACE Music ne part ni d'un morceau ni d'une voix de référence : retirez-les, ou choisissez un modèle ACE-Step (« Musique de qualité »).": "ACE Music does not start from a track or a reference voice: remove them, or choose an ACE-Step model (“Quality music”).",
+ "Chanson par ACE Music": "Song by ACE Music",
+ "Chansons complètes (ACE Music V1 Flash, sur ce poste)": "Complete songs (ACE Music V1 Flash, on this computer)",
+ "Fait avec ACE Music (acemusic.ai).": "Made with ACE Music (acemusic.ai).",
+ "Modèle ACE Music incomplet ({m}) : décochez-le puis recochez-le dans Préférences › IA locale.": "ACE Music model incomplete ({m}): untick it, then tick it again in Preferences › Local AI."
 }

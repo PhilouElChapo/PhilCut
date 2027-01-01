@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.241 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.242 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.242 (ACE Music V1 Flash : chansons completes sur ce poste)
+- Nouveau modele gratuit a cocher dans Preferences › IA locale, « Chansons completes (ACE Music V1 Flash) » : chansons entieres (paroles chantees dans une trentaine de langues, ou instrumental), jusqu'a 10 minutes, environ 6 Go, carte graphique de 8 Go conseillee.
+- Fabrique musique : il se choisit dans « Modele (sur ce poste) », a cote d'ACE-Step. Il ne part ni d'un morceau ni d'une voix de reference (ces reglages restent ceux d'ACE-Step).
+- Licence communautaire ACE Music v1 Flash : usage commercial permis, la musique produite est a vous ; imiter la voix d'un chanteur reel sans son accord est interdit. PhilCut affiche « Fait avec ACE Music (acemusic.ai) », comme le demande la licence.
+- Le moteur (acemusic.cpp) est compile et essaye par la fabrication de PhilCut ; pas encore essaye sur la RTX 3070.
 
 ### 1.4.241 (Lyria 4 : musique plus longue, retouches et pistes separees)
 - Fabrique musique, moteur Lyria (clef Gemini) : Lyria 4 d'abord (Lyria 3.5 si votre clef n'y a pas acces). Morceaux jusqu'a 5 minutes, 0,10 $ le morceau.

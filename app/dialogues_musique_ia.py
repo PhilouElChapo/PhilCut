@@ -162,7 +162,7 @@ class DialogueFabriqueMusique(QDialog):
         from . import packs_ia as P
         self.modele_local = QComboBox()
         self.modele_local.setAccessibleName(_("Modèle sur ce poste"))
-        installes = [c for c in P.installes("musique") if not c.endswith("_test")]
+        installes = [c for c in P.installes("musique") + P.installes("chanson") if not c.endswith("_test")]   # 1.4.242 : ACE Music
         for c in sorted(installes, key=lambda c: 0 if "qualite" in c else 1):
             self.modele_local.addItem((P.modeles(avec_essai=True).get(c) or {}).get("nom", c), c)
         if not installes:
@@ -1437,6 +1437,11 @@ class DialogueFabriqueMusique(QDialog):
         from . import creations
         creations.ecrire(chemin, MI.recette(fiche, c))
         self.info.setText(_("Musique créée. Écoutez-la, gardez le passage voulu, puis choisissez :"))
+        if not fiche.get("moteur"):                        # 1.4.242 : la licence d'ACE Music demande son nom et son lien
+            from . import packs_ia as P
+            k = P.modele_actif("musique", self.params)
+            if k and (P.etat().get(k) or {}).get("genre") == "chanson":
+                self.info.setText(self.info.text() + " " + _("Fait avec ACE Music (acemusic.ai)."))
         self.apercu.charger(chemin, video=False)
         self.apercu.show()
         self._actions_poser()

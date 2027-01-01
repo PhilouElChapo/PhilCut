@@ -23,6 +23,7 @@ ESSAIS = {
     "whisper": _("transcription de 3 secondes de son"),
     "voix": _("une phrase lue à voix haute"),
     "musique": _("5 secondes de musique"),
+    "chanson": _("10 secondes de musique (ACE Music)"),
     "video": _("une très courte vidéo (long : plusieurs minutes)"),
     "motion": _("une seconde d'animation rendue par HyperFrames"),
 }
@@ -115,6 +116,8 @@ def tester(genre, params=None, progression=None, arret=lambda: False):
             voix.lire(_("Bonjour, ceci est un essai."), os.path.join(dossier, "essai.wav"), params)
         elif genre == "musique":
             C.musique("calm piano", os.path.join(dossier, "essai.wav"), duree=5.0, params=params, progression=avance, arret=arret)
+        elif genre == "chanson":
+            C.musique("calm piano", os.path.join(dossier, "essai.mp3"), duree=10.0, params=params, progression=avance, arret=arret, cle=cle)
         elif genre == "video":
             C.video("a calm lake at sunset", os.path.join(dossier, "essai.mp4"), params=params, secondes=0.5, largeur=256, hauteur=160,
                     progression=avance, arret=arret)

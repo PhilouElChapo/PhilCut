@@ -227,9 +227,15 @@ STYLES_MUSIQUE = [
 
 
 def musique(style, sortie, duree=60.0, params=None, instrumental=True, paroles="", langue="fr", bpm=0, progression=None, arret=lambda: False,
-            voix="", options=None):
-    """Un morceau (MP3) d'environ `duree` secondes dans le style donné (phrase libre ou clef de STYLES_MUSIQUE)."""
-    cle, m, e = modele_pour("musique", params)
+            voix="", options=None, cle=None):
+    """Un morceau (MP3) d'environ `duree` secondes dans le style donné (phrase libre ou clef de STYLES_MUSIQUE).
+    cle (1.4.242) : un modèle précis (essai d'un modèle installé) au lieu du modèle choisi."""
+    if cle:
+        m, e = P.modeles(avec_essai=True).get(cle) or {}, P.etat().get(cle) or {}
+    else:
+        cle, m, e = modele_pour("musique", params)
+    if m.get("moteur") == "acemusic":                 # 1.4.242 : ACE Music V1 Flash (acemusic.cpp)
+        return musique_acemusic(style, sortie, duree, params, instrumental, paroles, langue, bpm, progression, arret, cle, m, voix, options)
     genre_gpu = m.get("moteur_gpu", "musique_gpu")
     try:
         return _musique(style, sortie, duree, params, instrumental, paroles, langue, bpm, progression, arret, cle, m, e,
@@ -239,6 +245,56 @@ def musique(style, sortie, duree=60.0, params=None, instrumental=True, paroles="
             raise
     return _musique(style, sortie, duree, params, instrumental, paroles, langue, bpm, progression, arret, cle, m, e,
                     _moteur("musique", genre_gpu, params, progression), voix, options)
+
+
+# ------------------------------------------------------------------ 1.4.242 : ACE Music V1 Flash (Philippe, 01/01/2027 : « ACE Music à mettre »)
+ACE_MUSIC_LIEN = "https://acemusic.ai"      # la licence demande « ACE Music » et ce lien dans tout produit qui s'en sert
+
+
+def musique_acemusic(style, sortie, duree, params, instrumental, paroles, langue, bpm, progression, arret, cle, m, voix="", options=None):
+    """Une chanson entière par acemusic.cpp (« am-synth ») : modèle de langue, DiT et décodeur en GGUF, la demande en JSON (caption,
+    lyrics, duration, bpm, keyscale, timesignature, seed, lm_seed, output_format), un MP3 en sortie. Ne part ni d'un morceau ni d'une
+    voix de référence : ces réglages sont ceux d'ACE-Step."""
+    options = options or {}
+    if options.get("source") or options.get("reference"):
+        raise ErreurCreatif(_("ACE Music ne part ni d'un morceau ni d'une voix de référence : retirez-les, ou choisissez un modèle "
+                              "ACE-Step (« Musique de qualité »)."))
+    fichiers = {r: _fichier(cle, r) for r in ("lm", "dit", "decoder")}
+    manque = [r for r, f in fichiers.items() if not f or not os.path.exists(f)]
+    if manque:
+        raise ErreurCreatif(_("Modèle ACE Music incomplet ({m}) : décochez-le puis recochez-le dans Préférences › IA locale.", m=", ".join(manque)))
+    caption = dict((k, c) for k, _n, c in STYLES_MUSIQUE).get(style, style)
+    if voix and not instrumental and voix.lower() not in caption.lower():
+        caption = f"{caption}, {voix}"
+    if instrumental or not (paroles or "").strip():
+        caption = f"{caption}, instrumental" if "instrumental" not in caption.lower() else caption
+    req = {"caption": caption, "lyrics": "" if instrumental else (paroles or "").strip(), "duration": float(max(10.0, min(600.0, duree))),
+           "seed": random.randint(1, 2 ** 31 - 1), "lm_seed": random.randint(1, 2 ** 31 - 1), "output_format": "mp3", "mp3_bitrate": 192}
+    if bpm:
+        req["bpm"] = int(bpm)
+    if options.get("keyscale"):
+        req["keyscale"] = options["keyscale"]
+    if options.get("timesignature"):
+        req["timesignature"] = str(options["timesignature"])
+    d = tempfile.mkdtemp(prefix="philcut-acemusic-")
+    chemin = os.path.join(d, "demande.json")
+    with open(chemin, "w", encoding="utf-8") as f:
+        json.dump(req, f, ensure_ascii=False)
+    genre_gpu = m.get("moteur_gpu", "acemusic_gpu")
+    args = ["--lm", fichiers["lm"], "--dit", fichiers["dit"], "--decoder", fichiers["decoder"], "--request", chemin,
+            "--out", os.path.join(d, "chanson.mp3")]
+    etape = _("Chanson par ACE Music")
+    try:
+        _lancer(_moteur("acemusic", genre_gpu, params, progression), args, progression, arret, journal="acemusic", etape=etape)
+    except ErreurCreatif as err:
+        if not _repli_processeur(err, "acemusic", genre_gpu, params, progression):
+            raise
+        _lancer(_moteur("acemusic", genre_gpu, params, progression), args, progression, arret, journal="acemusic", etape=etape)
+    sons = sorted(f for f in os.listdir(d) if f.lower().endswith((".mp3", ".wav")))
+    if not sons:
+        raise ErreurCreatif(_("Le moteur n'a pas produit de son."))
+    shutil.move(os.path.join(d, sons[0]), sortie)
+    return sortie
 
 
 def _repli_processeur(err, genre_moteur, genre_gpu, params, progression=None):

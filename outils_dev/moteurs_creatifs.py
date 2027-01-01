@@ -127,6 +127,18 @@ MODELES = {
                     {"qualite": 5, "memoire_go": 3, "moteur": "voix_zonos",
                      "note": "Une phrase ou un texte entier dit avec votre voix (ou celle d'une personne d'accord) à partir d'un "
                              "extrait, 43 langues, son à 44,1 kHz, sur le processeur (Zyphra, Apache 2.0). Environ 0,9 Go."}),
+    # 1.4.242 (Philippe, 01/01/2027 : « ACE Music à mettre ») : ACE Music V1 Flash par acemusic.cpp (ServeurpersoCom, code MIT), GGUF
+    # convertis par l'auteur d'acemusic.cpp (poids : licence communautaire ACE Music v1 Flash, de TimeDomain). Genre à part (« chanson »)
+    # pour que les versions de PhilCut d'avant la 1.4.242 ne le proposent pas.
+    "chanson_ace_music": ("Chansons complètes ACE Music V1 Flash", "chanson",
+                          [("lm", "Serveurperso/ACE-Music-V1-Flash-GGUF", ["ACE-Music-V1-Flash-lm-Q8_0.gguf"]),
+                           ("dit", "Serveurperso/ACE-Music-V1-Flash-GGUF", ["ACE-Music-V1-Flash-dit-Q8_0.gguf"]),
+                           ("decoder", "Serveurperso/ACE-Music-V1-Flash-GGUF", ["ACE-Music-V1-Flash-decoder-F32.gguf"])],
+                          {"qualite": 5, "memoire_go": 8, "moteur": "acemusic", "moteur_gpu": "acemusic_gpu",
+                           "note": "Chansons entières (paroles chantées dans une trentaine de langues, ou instrumental), jusqu'à 10 minutes, "
+                                   "sur ce poste. ACE Music (https://acemusic.ai), licence communautaire ACE Music v1 Flash : usage commercial "
+                                   "permis, la musique produite est à vous ; interdit d'imiter la voix d'un chanteur réel sans son accord. "
+                                   "Environ 6 Go ; carte graphique de 8 Go conseillée."}),
 }
 ANIMEGAN = {"anime_hayao": ("Dessin animé, style Hayao", "Hayao"), "anime_shinkai": ("Dessin animé, style Shinkai (ciels lumineux)", "Shinkai"),
             "anime_portrait": ("Dessin animé, modèle H40 (visages)", "H40")}

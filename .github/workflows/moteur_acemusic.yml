@@ -1,0 +1,158 @@
+# 1.4.242 (Philippe, 01/01/2027 : « ACE Music à mettre ») : le moteur d'ACE Music V1 Flash, acemusic.cpp (ServeurpersoCom, l'auteur
+# d'acestep.cpp déjà utilisé par PhilCut ; code MIT ; C++/ggml, sans Python). Compilé ici pour Windows (processeur et carte graphique
+# Vulkan) et Linux (processeur), essayé pour de vrai sur Linux (10 s de musique avec le code de PhilCut), puis déposé dans la version
+# « moteurs-ia » avec le modèle « chanson_ace_music » (GGUF de Serveurperso/ACE-Music-V1-Flash-GGUF, licence communautaire ACE Music).
+name: Moteur ACE Music
+
+on:
+  push:
+    paths:
+      - .github/workflows/moteur_acemusic.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  ACEMUSIC_DEPOT: https://github.com/ServeurpersoCom/acemusic.cpp.git
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      ref: ${{ steps.v.outputs.ref }}
+    steps:
+      - id: v
+        run: echo "ref=$(git ls-remote "$ACEMUSIC_DEPOT" HEAD | cut -c1-12)" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Visual C++ (cl dans le PATH)
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Sources (version relevée)
+        shell: bash
+        run: |
+          git clone -q --recurse-submodules "$ACEMUSIC_DEPOT" src
+          cd src && git checkout -q "${{ needs.version.outputs.ref }}" && git submodule update --init --recursive -q
+      - name: Compiler (processeur)
+        shell: cmd
+        run: |
+          cd src
+          cmake -S . -B build-cpu -G "Ninja" -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF -DGGML_AVX2=ON -DBUILD_SHARED_LIBS=OFF -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DGGML_OPENMP=OFF || exit /b 1
+          cmake --build build-cpu -j %NUMBER_OF_PROCESSORS% || exit /b 1
+          mkdir ..\pack-cpu
+          for /r build-cpu %%f in (am-synth.exe *.dll) do copy "%%f" ..\pack-cpu\ >nul
+          copy LICENSE ..\pack-cpu\LICENSE.txt
+          cd ..
+          if not exist pack-cpu\am-synth.exe exit /b 1
+          dir pack-cpu
+          pack-cpu\am-synth.exe --help
+          python outils_dev\verifier_dll.py pack-cpu || exit /b 1
+          powershell -Command "Compress-Archive pack-cpu\* philcut-acemusic-windows-x64.zip"
+      - name: Vulkan SDK
+        id: vksdk
+        continue-on-error: true
+        uses: humbletim/install-vulkan-sdk@v1.2
+        with:
+          version: 1.4.309.0
+          cache: true
+      - name: Compiler (Vulkan, carte graphique)
+        if: steps.vksdk.outcome == 'success'
+        continue-on-error: true
+        shell: cmd
+        run: |
+          cd src
+          cmake -S . -B build-vk -G "Ninja" -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_VULKAN=ON -DBUILD_SHARED_LIBS=OFF -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DGGML_OPENMP=OFF -DCMAKE_PREFIX_PATH="%VULKAN_SDK%" -DSPIRV-Headers_DIR="%VULKAN_SDK%\share\cmake\SPIRV-Headers" || exit /b 1
+          cmake --build build-vk -j %NUMBER_OF_PROCESSORS% || exit /b 1
+          mkdir ..\pack-vk
+          for /r build-vk %%f in (am-synth.exe *.dll) do copy "%%f" ..\pack-vk\ >nul
+          copy LICENSE ..\pack-vk\LICENSE.txt
+          cd ..
+          if not exist pack-vk\am-synth.exe exit /b 1
+          python outils_dev\verifier_dll.py pack-vk || exit /b 1
+          powershell -Command "Compress-Archive pack-vk\* philcut-acemusic-vulkan-windows-x64.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: acemusic-windows
+          path: philcut-acemusic*-windows-x64.zip
+
+  linux:
+    needs: version
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Outils
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends cmake build-essential ninja-build ffmpeg zip g++-12
+      - name: Sources et compilation (processeur)
+        env:
+          CC: gcc-12
+          CXX: g++-12
+        run: |
+          set -e
+          git clone -q --recurse-submodules "$ACEMUSIC_DEPOT" src
+          (cd src && git checkout -q "${{ needs.version.outputs.ref }}" && git submodule update --init --recursive -q)
+          cmake -S src -B b -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF -DGGML_AVX2=ON -DBUILD_SHARED_LIBS=OFF
+          cmake --build b -j"$(nproc)"
+          mkdir -p pack
+          cp "$(find b -type f -name am-synth | head -1)" pack/
+          cp src/LICENSE pack/LICENSE.txt
+          ls -la pack && (ldd pack/am-synth | grep "not found" && exit 1 || true)
+          ./pack/am-synth --help || true
+          (cd pack && zip -q -r ../philcut-acemusic-linux-x64.zip .)
+      - name: Modèle (Hugging Face, sans jeton)
+        run: |
+          pip install -q huggingface_hub
+          python -c "from huggingface_hub import hf_hub_download as h; [h('Serveurperso/ACE-Music-V1-Flash-GGUF', f, local_dir='m') for f in ('ACE-Music-V1-Flash-lm-Q8_0.gguf','ACE-Music-V1-Flash-dit-Q8_0.gguf','ACE-Music-V1-Flash-decoder-F32.gguf')]"
+          ls -la m
+      - name: Essai réel avec le code de PhilCut (10 s de musique, processeur)
+        env:
+          PHILCUT_SANS_MULTIMEDIA: "1"
+        run: |
+          pip install -q numpy PySide6
+          QT_QPA_PLATFORM=offscreen timeout 7200 python outils_dev/essai_acemusic.py pack m
+      - name: Garder l'essai
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: acemusic-essai
+          path: |
+            essai_philcut.mp3
+            ia_essai/journal_acemusic.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: acemusic-linux
+          path: philcut-acemusic-linux-x64.zip
+
+  publier:
+    needs: [version, windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: acemusic-*
+          merge-multiple: true
+          path: dist
+      - name: Catalogue des moteurs (moteurs « acemusic », « acemusic_gpu » et modèle « chanson_ace_music »)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          gh release download moteurs-ia -p moteurs-creatifs.json -D dist -R "$GITHUB_REPOSITORY"
+          python outils_dev/moteurs_creatifs.py ajouter_moteur dist acemusic philcut-acemusic "acemusic.cpp (processeur)" "MIT" "${{ needs.version.outputs.ref }}"
+          if [ -f dist/philcut-acemusic-vulkan-windows-x64.zip ]; then
+            python outils_dev/moteurs_creatifs.py ajouter_moteur dist acemusic_gpu philcut-acemusic-vulkan "acemusic.cpp Vulkan (carte graphique)" "MIT" "${{ needs.version.outputs.ref }}" || true
+          fi
+          python outils_dev/moteurs_creatifs.py maj_modeles dist chanson_ace_music
+          gh release upload moteurs-ia $(ls dist/philcut-acemusic*.zip) dist/moteurs-creatifs.json --clobber -R "$GITHUB_REPOSITORY"

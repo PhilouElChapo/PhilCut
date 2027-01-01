@@ -39,7 +39,9 @@ GENRES = {"vision": _("Vision (idées de montage)"), "whisper": _("Voix (sous-ti
           "visages": _("Visages : plus nets, retouche beauté (personnages)"),
           "objet3d": _("Atelier image : tourner un objet en 3D (sur ce poste)"),
           "voix_zonos": _("Voix ZONOS3 : dire un texte avec ma voix (sur ce poste, 43 langues)"),
-          "restaurer_voix": _("Restaurer une voix chantée (table de mixage de la voix)")}
+          "restaurer_voix": _("Restaurer une voix chantée (table de mixage de la voix)"),
+          # 1.4.242 : genre à part, pour que les versions d'avant (qui ne savent pas le lancer) ne le proposent pas
+          "chanson": _("Chansons complètes (ACE Music V1 Flash, sur ce poste)")}
 DEFAUT = {"vision": "vision_leger", "whisper": "whisper_leger", "detourage": "detourage_leger", "voix": "voix_fr_femme"}
 MOTEURS_GENRE = ("vision", "whisper", "voix")          # genres qui ont un programme à télécharger
 UA = {"User-Agent": "PhilCut"}
@@ -76,6 +78,7 @@ def executable(genre):
             "motion": "node/node" if sys.platform == "win32" else "node/bin/node",             # 0.9.99 : Node portable
             "bouches": "rhubarb",                                                            # 1.3.0 : Rhubarb Lip Sync
             "voix_zonos": "zonos3-cli",                                                      # 1.4.99 : ZONOS3-Mini
+            "acemusic": "am-synth", "acemusic_gpu": "am-synth",                             # 1.4.242 : acemusic.cpp (ACE Music V1 Flash)
             "labo": "philcut_labo.py"}                         # 1.4.73 : script lancé par le Python du moteur « levres »
     if genre == "labo":
         return os.path.join(dossier_moteur(genre), noms[genre])
@@ -373,6 +376,8 @@ def modele_actif(genre, params=None):
     if choix and installe(choix):
         return choix
     ins = [c for c in installes(genre) if not c.endswith("_test")] or installes(genre)
+    if genre == "musique" and not ins:                # 1.4.242 : ACE Music seul installé : c'est lui qui fait la musique
+        ins = installes("chanson")
     ins = sorted(ins, key=lambda c: 0 if "qualite" in c else 1)      # 1.4.114 : sans choix, le modèle « de qualité » d'abord
     return ins[0] if ins else None
 

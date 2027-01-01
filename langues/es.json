@@ -14925,5 +14925,11 @@
  "Synthétiseurs": "Sintetizadores",
  "par exemple : un refrain plus énergique": "por ejemplo: un estribillo más enérgico",
  "par exemple : un violoncelle doux": "por ejemplo: un violonchelo suave",
- "✕ Lyria n'a pas abouti : {e}": "✕ Lyria no lo ha conseguido: {e}"
+ "✕ Lyria n'a pas abouti : {e}": "✕ Lyria no lo ha conseguido: {e}",
+ "10 secondes de musique (ACE Music)": "10 segundos de música (ACE Music)",
+ "ACE Music ne part ni d'un morceau ni d'une voix de référence : retirez-les, ou choisissez un modèle ACE-Step (« Musique de qualité »).": "ACE Music no parte de una pieza ni de una voz de referencia: quítelas o elija un modelo ACE-Step («Música de calidad»).",
+ "Chanson par ACE Music": "Canción por ACE Music",
+ "Chansons complètes (ACE Music V1 Flash, sur ce poste)": "Canciones completas (ACE Music V1 Flash, en este equipo)",
+ "Fait avec ACE Music (acemusic.ai).": "Hecho con ACE Music (acemusic.ai).",
+ "Modèle ACE Music incomplet ({m}) : décochez-le puis recochez-le dans Préférences › IA locale.": "Modelo ACE Music incompleto ({m}): desmárquelo y vuelva a marcarlo en Preferencias › IA local."
 }
