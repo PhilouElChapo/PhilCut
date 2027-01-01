@@ -381,7 +381,7 @@ def contradictions(trace, texte):
     return out
 
 
-def controle(seq, i, depart="", trace=None, taille=None):
+def controle(seq, i, depart="", trace=None, taille=None, ident=""):
     """[(bon ?, ce qui part ou ce qui manque)] : à lire avant de payer."""
     from . import images_fiche as IF, sequence_ia as Q
     pl, out = seq["plans"][i], []
@@ -408,7 +408,9 @@ def controle(seq, i, depart="", trace=None, taille=None):
                    (False, _("Le lieu : seule l'image de départ le montre ; ce qui sort du cadre sera réinventé.")))
     out.append((True, _("Les objets et leur état sont écrits (« Continuité… »).")) if Q.continuite(seq, pl) else
                (False, _("Objets : leur état n'est pas écrit (ordinateur ouvert, lampe allumée…).")))
-    if (pl.get("dit") or {}).get("texte"):
+    if (pl.get("dit") or {}).get("texte") and ident == "muse-guide" and TP.parle(seq, i):
+        out.append((True, _("Sa phrase part avec le gris : Muse fait les lèvres sur la voix de « Elle dit… ».")))
+    elif (pl.get("dit") or {}).get("texte"):
         out.append((False, _("Ce plan parle, mais une vidéo guidée par le gris sort sans la voix : une fois gardée, « Elle dit… » › « Faire parler » la pose.")))
     if trace and taille:
         out += [(False, x) for x in contradictions(trace, phrase(pl)) + TP.alertes(trace, taille)[:3]]
@@ -496,6 +498,7 @@ def fabriquer(params, seq, i, ident, trace, taille, depart, final=False, b=None,
     avant = next((x for x in reversed(donnees(seq["plans"][i])["essais"]) if x["modele"] == ident and x["trace"] == trace and x["phrase"] == texte
                   and x.get("consigne") and x.get("v") == VERSION_CONSIGNE
                   and bool(x.get("sans_lieu")) == bool(donnees(seq["plans"][i]).get("sans_lieu"))), None)
+    dit = None
     sortie = os.path.join(dossier(seq, i), f"{'final' if final else 'essai'}_{int(time.time() * 1000)}.mp4")
     if ident == "grok-15-ref":
         cles = images_imposees(params, seq, i, trace, taille, b, depart, av)
@@ -509,6 +512,7 @@ def fabriquer(params, seq, i, ident, trace, taille, depart, final=False, b=None,
                    **({"resolution": definition} if definition else {}))
     else:
         plan, images = TP.preparer(s, i, trace, depart, taille, b.get("action_en", ""), b.get("tenues_en"), b.get("continuite_en", ""))
+        dit = TP.faire_dire(plan, s, i, params) if ident == "muse-guide" else None
         b2 = dict(b, modele_guide=ident, **({"resolution": definition} if definition else {}), **({"consigne": avant["consigne"]} if avant else {}))
         r = MP.filmer_plan3d(params, plan, b2, images, dossier(seq, i), seq.get("format", "16:9"), lambda f, t="": av(0.25 + 0.75 * f, t), arret)
         os.replace(r["chemin"], sortie)
@@ -516,7 +520,7 @@ def fabriquer(params, seq, i, ident, trace, taille, depart, final=False, b=None,
     gris = os.path.splitext(sortie)[0] + "_gris.mp4"          # la preuve de ce qui est parti
     if os.path.isfile(b.get("video") or ""):
         shutil.copy2(b["video"], gris)
-    return {"fichier": sortie, "gris": gris, "v": VERSION_CONSIGNE, "sans_lieu": bool(donnees(seq["plans"][i]).get("sans_lieu")), "modele": ident, "trace": copy.deepcopy(trace), "phrase": texte, "consigne": consigne, "final": bool(final),
+    return {**({"dit": dit} if dit else {}), "fichier": sortie, "gris": gris, "v": VERSION_CONSIGNE, "sans_lieu": bool(donnees(seq["plans"][i]).get("sans_lieu")), "modele": ident, "trace": copy.deepcopy(trace), "phrase": texte, "consigne": consigne, "final": bool(final),
             "definition": definition or "720p", "duree": float(trace["duree"]), "quand": time.time(),
             "cles": donnees(seq["plans"][i]).get("cles")}
 

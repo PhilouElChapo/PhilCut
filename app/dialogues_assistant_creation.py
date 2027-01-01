@@ -452,7 +452,7 @@ class DialogueConsigne(QDialog):
         v.addWidget(aide(_("PhilCut rédige cette consigne d'après le texte du plan, les fiches et le lieu, au moment de fabriquer. "
                            "Lisez-la avant de payer. Si vous la corrigez, votre correction est gardée pour ce plan ; elle est "
                            "oubliée si vous changez ensuite le texte du plan.")))
-        self.c = ConsigneBilingue(120)
+        self.c = ConsigneBilingue(120, maxi=230)
         self.c.setPlainText(propose or pl.get("consigne") or self.auto)
         v.addWidget(self.c)
         if propose:
@@ -1001,7 +1001,7 @@ class DialogueAssistant(QDialog):
                 vus.append(x)
         for i, c in enumerate(self.credits):
             nouveau = vus[i] if i < len(vus) else None
-            if nouveau != c.fournisseur:
+            if nouveau != c.fournisseur or nouveau and c.perime():
                 c.montrer(nouveau)
 
     # ------------------------------------------------------------------ outils de page
@@ -3159,6 +3159,8 @@ class DialogueAssistant(QDialog):
 
     def _maj_pas(self, calc=False):
         """1.4.26 : la ligne d'étape de la construction pas à pas (page vidéo)."""
+        if not calc:
+            self._maj_credits()                          # 1.4.249 : « dépensé ce mois : 0,00 $ » restait celui de l'ouverture
         pas = PAP.actif(self.seq) and bool(self.seq.get("plans"))
         self.cadre_pas.setVisible(pas)
         if not pas:
@@ -3168,6 +3170,8 @@ class DialogueAssistant(QDialog):
         e = PAP.etape(self.seq)
         i, n = e["plan"], len(plans)
         moteur_video = self.seq.get("moteur") or self.moteur.currentData()
+        if e["quoi"] == "fabriquer" and not calc and PAP.reprendre_depart(self.seq, i):
+            Q.enregistrer(self.seq)
         ok, pourquoi = PAP.peut_fabriquer(self.seq, i) if e["quoi"] == "fabriquer" else (False, "")
         depart = plans[i].get("image") if e["quoi"] == "fabriquer" else ""
         if calc:
@@ -3195,7 +3199,9 @@ class DialogueAssistant(QDialog):
         self.vg_depart_pas.montrer(depart if depart and os.path.exists(depart) else "", 150, "")
         self.vg_depart_pas.setVisible(bool(depart and os.path.exists(depart)))
         r = self.l_plans.currentRow()
-        regarde = e["quoi"] == "regarder" or bool(0 <= r < n - 1 and plans[r].get("garde") and not plans[r + 1].get("fichier"))
+        sans_depart = e["quoi"] == "fabriquer" and not ok and i > 0 and bool(plans[i - 1].get("garde"))
+        self.b_garder.setText(_("Choisir le départ du plan {n}…", n=i + 1) if sans_depart else _("✓ Garder ce plan…"))
+        regarde = sans_depart or e["quoi"] == "regarder" or bool(0 <= r < n - 1 and plans[r].get("garde") and not plans[r + 1].get("fichier"))
         fait = bool(0 <= r < n and plans[r].get("fichier") and os.path.exists(plans[r]["fichier"]))
         self.b_garder.setVisible(regarde)
         self.b_garder.setEnabled(not calc)
@@ -4144,7 +4150,9 @@ class DialogueAssistant(QDialog):
         # l'IA porte sur une vidéo ; quand le plan n'a plus de vidéo (à fabriquer, à refaire), elle n'a plus lieu d'être
         plans = self.seq.get("plans") or []
         self.seq["defauts"] = [d for d in self.seq.get("defauts") or [] if d.get("source") != "ia" or (
-            0 <= d.get("plan", -1) < len(plans) and plans[d["plan"]].get("fichier") and os.path.exists(plans[d["plan"]]["fichier"]))]
+            0 <= d.get("plan", -1) < len(plans) and plans[d["plan"]].get("fichier") and os.path.exists(plans[d["plan"]]["fichier"])
+            # 1.4.249 : « non vérifié » : la vidéo a été changée depuis la relecture, ces remarques parlaient de l'ancienne (les sauts sont mesurés, pas relus)
+            and (plans[d["plan"]].get("verdict") is not None or str(d.get("id", "")).startswith("s")))]
         # 1.4.163 (Philippe, 19/12 : les vrais problèmes noyés dans la liste) : par plan, les remarques graves d'abord
         # (personnes, action), les sauts d'image ensuite ; les vôtres restent dans l'ordre où vous les avez écrites
         ordre = sorted(self.seq.get("defauts") or [], key=lambda d: (d.get("plan", 0), d.get("source") == "ia",
@@ -4524,6 +4532,9 @@ class DialogueAssistant(QDialog):
             d.b_sans.setText(_("‹ Revenir au tracé"))
             avis = [] if any(x["id"] == m["id"] for x in GV.guides(params)) else [
                 _("Aucune clef pour « {m} » : le brouillon reste gratuit, mais le plan final demande une clef fal.ai.", m=m["nom"].split(" :")[0])]
+            if (self.seq["plans"][i].get("dit") or {}).get("texte"):
+                avis.append(_("Sa phrase (« Elle dit… ») part avec le gris si le modèle choisi est Muse ; avec un autre, « Faire parler » la posera ensuite.")
+                            if TP.parle(self.seq, i) else _("Sa phrase ne part pas : les lèvres demandent un visage inventé, le vôtre, ou l'accord de la personne."))
             d.regler(plan, images, avis)
             d.montrer_images()
             ok = self._test_gris(d) if hasattr(self, "_test_gris") else d.exec() == QDialog.Accepted
@@ -4546,8 +4557,14 @@ class DialogueAssistant(QDialog):
     def _filmer_trace(self, i, plan, images, b, prix):
         from . import motion_pro as MP
         params, dossier, format_ = self.params, Q.dossier(self.seq), self.seq.get("format", "16:9")
+        seq, dits = copy.deepcopy(self.seq), []
 
         def travail(t):
+            from . import trace_plan as TP
+            m = MP.modele_guide(dict(params or {}, motion_pro_guide=b["modele_guide"]) if b.get("modele_guide") else params) or {}
+            if m.get("muse") and b.get("finition") not in ("blender", "embellir"):
+                t.avancer(0.01, _("La voix dit la phrase…"))
+                dits.append(TP.faire_dire(plan, seq, i, params))
             r = MP.filmer_plan3d(params, plan, b, images, dossier, format_, t.avancer, lambda: t.arret)
             sortie = os.path.join(dossier, f"plan{i + 1:02d}_trace_{int(time.time())}.mp4")
             os.replace(r["chemin"], sortie)
@@ -4556,18 +4573,21 @@ class DialogueAssistant(QDialog):
         def fin(ch, _e):
             if ch:
                 self._poser_prise_tracee(i, ch, plan["duree"], self.seq["plans"][i].get("trace"), prix,
-                                         _("✓ Plan {n} fait d'après votre tracé : regardez-le. L'ancienne prise reste dans « Prise ».", n=i + 1))
+                                         _("✓ Plan {n} fait d'après votre tracé : regardez-le. L'ancienne prise reste dans « Prise ».", n=i + 1), dits[0] if dits else None)
         self._lancer(travail, _("Plan {n} : l'IA vidéo suit votre tracé", n=i + 1), fin)
 
-    def _poser_prise_tracee(self, i, ch, duree, trace, prix, message):
+    def _poser_prise_tracee(self, i, ch, duree, trace, prix, message, dit=None):
         """Une vidéo faite d'après un tracé devient la prise du plan i ; les autres prises restent. prix : 0 si déjà compté."""
         pl = self.seq["plans"][i]
         prises = self._prises(pl)
         PAP.ranger(pl)
         pl["prises"] = [x for x in dict.fromkeys(prises + (pl.get("prises") or [])) if os.path.exists(x)]
+        self.seq["defauts"] = [d for d in self.seq.get("defauts") or [] if not (d.get("plan") == i and d.get("source") == "ia")]
         if PAP.actif(self.seq):
             PAP.defaire_apres(self.seq, i)
         pl.update(fichier=ch, trace=trace, verdict=None, duree=int(round(duree)), suit_plan_avant=i > 0)
+        if dit:                                          # elle parle : notre son est déjà dans la vidéo, il reste au montage
+            pl.update(dit={k: v for k, v in dit.items() if k != "parole_wav"}, levres=ch, parole_wav=dit.get("parole_wav"), mime_muse=True)
         if prix:
             A.depenser(self.seq, _("Plan {i}", i=i + 1), prix)
         Q.enregistrer(self.seq)
@@ -4819,6 +4839,8 @@ class DialogueAssistant(QDialog):
         e, r, n = PAP.etape(self.seq), self.l_plans.currentRow(), len(plans)
         if e["quoi"] == "regarder":
             i = e["plan"]
+        elif e["quoi"] == "fabriquer" and e["plan"] > 0 and plans[e["plan"] - 1].get("garde") and not PAP.peut_fabriquer(self.seq, e["plan"])[0]:
+            i = e["plan"] - 1                            # 1.4.249 : le plan à faire n'a pas d'image : on rechoisit la fin de celui d'avant
         elif 0 <= r < n - 1 and plans[r].get("garde") and not plans[r + 1].get("fichier"):
             i = r                                        # déjà gardé, plan suivant pas encore fait : on peut rechoisir sa fin
         else:

@@ -195,7 +195,7 @@ class DialogueSemiPro(QDialog):
         self.l_mise.setText(_("Choisi : caméra « {c} », {d} s.", c=self._camera(), d=f"{self.trace['duree']:g}".replace(".", ",")) +
                             (" " + _("Le trajet est deviné d'après la phrase : vérifiez-le.") if self.devine else "") +
                             ("" if self.trace.get("decor") else " " + _("Les meubles ne sont pas encore en gris : « Lire l'image » les pose.")))
-        self.l_controle.setText("\n".join(("✓ " if ok else "⚠ ") + t for ok, t in SP.controle(self.seq, self.i, self.depart, self.trace, self.taille)))
+        self.l_controle.setText("\n".join(("✓ " if ok else "⚠ ") + t for ok, t in SP.controle(self.seq, self.i, self.depart, self.trace, self.taille, self.modele.currentData() or "")))
         from . import trace_plan as TP
         for w in (self.a_lieu, self.b_lieu):
             w.setVisible(bool(TP.decors(self.seq, self.i, self.depart)))
@@ -361,7 +361,7 @@ class DialogueSemiPro(QDialog):
         if self.tache is not None or not ident or self.i < 0 or not self._blender():
             return
         prix = SP.prix(self.params, self.seq, self.i, ident, self.trace, self.depart, final)
-        manque = [t for ok, t in SP.controle(self.seq, self.i, self.depart, self.trace, self.taille) if not ok]
+        manque = [t for ok, t in SP.controle(self.seq, self.i, self.depart, self.trace, self.taille, ident) if not ok]
         if getattr(self, "_test_oui", None) is None and QMessageBox.question(self, _("Semi pro"), (
                 _("Rendu final en 720p par {m}, environ {p}.") if final else _("Essai par {m}, environ {p}.")).format(
                     m=self.modele.currentText().replace("★ ", ""), p=A.argent(prix)) + ("\n\n" + _("A savoir :") + "\n• " + "\n• ".join(manque) if manque else "") +
@@ -395,7 +395,7 @@ class DialogueSemiPro(QDialog):
         self.pl["action"] = e["phrase"] or self.pl.get("action", "")          # le plan dit ce que montre la vidéo gardée
         self.sp["phrase"] = ""
         self.ass._poser_prise_tracee(i, e["fichier"], e["duree"], copy.deepcopy(e["trace"]), 0,
-                                     _("✓ Plan {n} : la vidéo du semi pro est posée. L'ancienne prise reste dans « Prise ».", n=i + 1))
+                                     _("✓ Plan {n} : la vidéo du semi pro est posée. L'ancienne prise reste dans « Prise ».", n=i + 1), e.get("dit"))
         self.close()
 
     # ---- calculs

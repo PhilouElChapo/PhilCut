@@ -15142,5 +15142,13 @@
  "on n'entend pas la fin : « {t} »": "das Ende ist nicht zu hören: „{t}“",
  "Ce plan parle, mais une vidéo guidée par le gris sort sans la voix : une fois gardée, « Elle dit… » › « Faire parler » la pose.": "Diese Einstellung spricht, aber ein vom grauen Entwurf geführtes Video kommt ohne Stimme: Nach dem Behalten fügt „Sie sagt…“ › „Sprechen lassen“ sie hinzu.",
  "La phrase dure {p} s et ne tient pas dans ce plan de {d} s : rien n'a été envoyé ni payé. « Elle dit… » › « Durée du plan » : {n} s.": "Der Satz dauert {p} s und passt nicht in diese Einstellung von {d} s: Nichts wurde gesendet oder bezahlt. „Sie sagt…“ › „Dauer der Einstellung“: {n} s.",
- "la voix s'arrête avant la fin de la phrase": "die Stimme hört vor dem Satzende auf"
+ "la voix s'arrête avant la fin de la phrase": "die Stimme hört vor dem Satzende auf",
+ "Agrandir…": "Vergrößern…",
+ "Lire et corriger le texte dans une grande fenêtre": "Den Text in einem großen Fenster lesen und korrigieren",
+ "La consigne en grand": "Die Anweisung in groß",
+ "Reprendre ce texte": "Diesen Text übernehmen",
+ "Choisir le départ du plan {n}…": "Anfang von Einstellung {n} wählen…",
+ "Sa phrase (« Elle dit… ») part avec le gris si le modèle choisi est Muse ; avec un autre, « Faire parler » la posera ensuite.": "Der Satz („Sie sagt…“) wird mit dem grauen Entwurf gesendet, wenn das gewählte Modell Muse ist; bei einem anderen fügt „Sprechen lassen“ ihn danach hinzu.",
+ "Sa phrase ne part pas : les lèvres demandent un visage inventé, le vôtre, ou l'accord de la personne.": "Der Satz wird nicht gesendet: Lippen brauchen ein erfundenes Gesicht, Ihr eigenes oder das Einverständnis der Person.",
+ "Sa phrase part avec le gris : Muse fait les lèvres sur la voix de « Elle dit… ».": "Der Satz geht mit dem grauen Entwurf mit: Muse macht die Lippen zur Stimme aus „Sie sagt…“."
 }

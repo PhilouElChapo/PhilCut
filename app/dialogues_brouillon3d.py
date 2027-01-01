@@ -39,7 +39,8 @@ class DialogueBrouillon3D(QDialog):
         self._dire_oublies()
         v.addWidget(QLabel(_("Le plan, tel que l'IA l'a compris")))
         from .consigne_bilingue import ConsigneBilingue           # 1.4.196 (Philippe, 25/12 : « devrait aussi être traduit »)
-        self.texte = ConsigneBilingue(58)
+        place = self.screen().availableGeometry().height() if self.screen() else 768      # 1.4.249 : les cases grandissent si l'écran a la place
+        self.texte = ConsigneBilingue(58, maxi=max(58, min(200, 58 + (place - 900) // 2)))
         self.texte.setPlainText(description)
         v.addWidget(self.texte)
         self.z_images = QWidget()                              # 1.4.228 : ce qui part avec le brouillon, à corriger avant de payer

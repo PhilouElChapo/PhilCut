@@ -396,6 +396,15 @@ def cadre_en(seq, pl, nommer):
     return " ".join(out)
 
 
+def parole_en(dit, qui, duree):
+    """Quand la personne parle, aux instants du son envoyé."""
+    from . import pas_a_pas as PAP
+    fin = min(float(duree), PAP.DEBUT_PAROLE + (float((dit.get("dite") or {}).get("duree") or 0) or PAP.duree_estimee(dit["texte"])))
+    phrase = dit["texte"].replace('"', "'")
+    return (f"Speech, from {PAP.DEBUT_PAROLE:g}s to {fin:.1f}s, during the action above: {qui} says, in French: \"{phrase}\", the face turned to the camera "
+            "and the lips clearly visible all along the sentence.")
+
+
 def consigne_muse(seq, pl, params=None, traduire=True):
     """1.4.159 (Philippe, 19/12 : « consigne COURTE » ; « éviter la négation, une IA ne comprend pas la négation ») : la
     consigne de Muse Video 2 au format du guide de Kent Dhani, une ligne par partie : format et look ; qui et où ; ce qui se
@@ -444,11 +453,8 @@ def consigne_muse(seq, pl, params=None, traduire=True):
     if dit.get("texte") and ligne:
         # 1.4.248 : la parole commence au début du plan, pendant le geste. Ecrite au milieu (« 2.5-5s: … says »), elle contredisait le son envoyé, qui
         # démarre à 0,4 s : les lèvres partaient en retard
-        from . import pas_a_pas as PAP
-        fin = min(float(d), PAP.DEBUT_PAROLE + (float((dit.get("dite") or {}).get("duree") or 0) or PAP.duree_estimee(dit["texte"])))
         lignes += moments_muse(action, d)
-        lignes.append(f"Speech, from {PAP.DEBUT_PAROLE:g}s to {fin:.1f}s, during the action above: {ligne}, the face turned to the camera and the lips "
-                      "clearly visible all along the sentence.")
+        lignes.append(parole_en(dit, lettre(dit["qui"]), d))
     else:
         lignes += moments_muse(action, d, ligne)
     cadre = cadre_en(seq, pl, lettre)

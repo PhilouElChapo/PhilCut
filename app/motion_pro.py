@@ -973,7 +973,8 @@ def filmer_plan3d(params, plan, brouillon, images, dossier, format_="16:9", prog
             ecrire("motion_pro", f"première image réelle du plan 3D impossible : {e}")
     GV.generer_guide(params, m["id"], brouillon["video"], chemins, consigne, sortie, plan["duree"], format_, progression,
                      arret or (lambda: False), depart=depart, dessine=dessine,
-                     **({"resolution": brouillon["resolution"]} if brouillon.get("resolution") else {}))
+                     **({"resolution": brouillon["resolution"]} if brouillon.get("resolution") else {}),
+                     **({"voix": plan["voix"]} if plan.get("voix") and m.get("muse") else {}))
     sortie, jonction = coudre_jonction(brouillon, sortie)
     return {"chemin": sortie, **jonction, "duree": float(plan["duree"]), "role": "plan", "brouillon": brouillon["video"],
             "refs": list(plan.get("refs") or []),

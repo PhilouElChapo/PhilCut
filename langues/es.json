@@ -15142,5 +15142,13 @@
  "on n'entend pas la fin : « {t} »": "no se oye el final: «{t}»",
  "Ce plan parle, mais une vidéo guidée par le gris sort sans la voix : une fois gardée, « Elle dit… » › « Faire parler » la pose.": "Este plano habla, pero un vídeo guiado por el borrador gris sale sin la voz: una vez guardado, «Ella dice…» › «Hacer hablar» la añade.",
  "La phrase dure {p} s et ne tient pas dans ce plan de {d} s : rien n'a été envoyé ni payé. « Elle dit… » › « Durée du plan » : {n} s.": "La frase dura {p} s y no cabe en este plano de {d} s: no se ha enviado ni pagado nada. «Ella dice…» › «Duración del plano»: {n} s.",
- "la voix s'arrête avant la fin de la phrase": "la voz se detiene antes del final de la frase"
+ "la voix s'arrête avant la fin de la phrase": "la voz se detiene antes del final de la frase",
+ "Agrandir…": "Ampliar…",
+ "Lire et corriger le texte dans une grande fenêtre": "Leer y corregir el texto en una ventana grande",
+ "La consigne en grand": "La instrucción en grande",
+ "Reprendre ce texte": "Usar este texto",
+ "Choisir le départ du plan {n}…": "Elegir el inicio del plano {n}…",
+ "Sa phrase (« Elle dit… ») part avec le gris si le modèle choisi est Muse ; avec un autre, « Faire parler » la posera ensuite.": "Su frase («Ella dice…») sale con el borrador gris si el modelo elegido es Muse; con otro, «Hacer hablar» la añadirá después.",
+ "Sa phrase ne part pas : les lèvres demandent un visage inventé, le vôtre, ou l'accord de la personne.": "La frase no se envía: los labios requieren un rostro inventado, el suyo o el consentimiento de la persona.",
+ "Sa phrase part avec le gris : Muse fait les lèvres sur la voix de « Elle dit… ».": "La frase sale con el borrador gris: Muse hace los labios sobre la voz de «Ella dice…»."
 }

@@ -1045,6 +1045,27 @@ def preparer(seq, i, trace, depart, taille, action_en="", tenues_en=None, contin
     return {"id": f"plan{i + 1:02d}", "en": en, "chemin_en": en_mots(trace, taille, True) + "\n" + UNE_PRISE, "duree": float(trace["duree"]), "refs": [k for k in images if k != "set"]}, images
 
 
+def parle(seq, i):
+    """Le plan i a une phrase, sur un visage dont les lèvres peuvent être faites (inventé, le sien, ou d'accord)."""
+    from . import pas_a_pas as PAP
+    dit = seq["plans"][i].get("dit") or {}
+    return bool(dit.get("texte")) and PAP.visage_permis(seq, dit.get("qui"))
+
+
+def faire_dire(plan, seq, i, params):
+    """1.4.249 : le plan tracé dit la phrase de « Elle dit… » : notre son part avec le gris, et les mots disent quand. Renvoie ce qui est dit (à garder
+    sur le plan), ou None. Une phrase incomplète ou trop longue arrête tout AVANT de payer."""
+    from . import sequence_ia as Q
+    dit = seq["plans"][i].get("dit") or {}
+    if not parle(seq, i):
+        return None
+    seq["plans"][i]["duree"] = plan["duree"]
+    wav = Q.phrase_a_mimer(seq, i, params)
+    plan["voix"] = [(dit["qui"], wav, "mimer")]
+    plan["chemin_en"] = (plan.get("chemin_en") or "") + "\n" + Q.parole_en(dit, dit["qui"], plan["duree"])
+    return dict(dit, parole_wav=wav)
+
+
 def brouillon(params, trace, taille, dossier, i, depart, progression=None, arret=lambda: False, action=""):
     """Le tracé rendu en gris par Blender (gratuit, aucune IA) ; Blender est pris sur blender.org la première fois."""
     import os

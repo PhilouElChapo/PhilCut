@@ -15151,5 +15151,13 @@
  "on n'entend pas la fin : « {t} »": "the end is not heard: \"{t}\"",
  "Ce plan parle, mais une vidéo guidée par le gris sort sans la voix : une fois gardée, « Elle dit… » › « Faire parler » la pose.": "This shot speaks, but a video guided by the grey draft comes out without the voice: once kept, \"She says…\" › \"Make speak\" adds it.",
  "La phrase dure {p} s et ne tient pas dans ce plan de {d} s : rien n'a été envoyé ni payé. « Elle dit… » › « Durée du plan » : {n} s.": "The sentence lasts {p} s and does not fit in this {d} s shot: nothing was sent or paid. \"She says…\" › \"Shot length\": {n} s.",
- "la voix s'arrête avant la fin de la phrase": "the voice stops before the end of the sentence"
+ "la voix s'arrête avant la fin de la phrase": "the voice stops before the end of the sentence",
+ "Agrandir…": "Enlarge…",
+ "Lire et corriger le texte dans une grande fenêtre": "Read and correct the text in a large window",
+ "La consigne en grand": "The prompt, full size",
+ "Reprendre ce texte": "Use this text",
+ "Choisir le départ du plan {n}…": "Choose the start of shot {n}…",
+ "Sa phrase (« Elle dit… ») part avec le gris si le modèle choisi est Muse ; avec un autre, « Faire parler » la posera ensuite.": "Her line (“She says…”) is sent with the grey draft if the chosen model is Muse; with another one, “Make them speak” adds it afterwards.",
+ "Sa phrase ne part pas : les lèvres demandent un visage inventé, le vôtre, ou l'accord de la personne.": "The line is not sent: lips need an invented face, your own, or the person's consent.",
+ "Sa phrase part avec le gris : Muse fait les lèvres sur la voix de « Elle dit… ».": "The line goes with the grey draft: Muse does the lips on the voice from “She says…”."
 }

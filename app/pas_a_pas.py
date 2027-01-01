@@ -101,6 +101,29 @@ def etape(seq):
     return {"plan": len(plans) - 1, "quoi": "fini"}
 
 
+def reprendre_depart(seq, i):
+    """1.4.249 (Philippe, 01/01 : « pas de bouton ?? on tourne en boucle sur l'erreur que le plan n'a pas d'image ») : le plan d'avant est gardé : le
+    plan i reprend la fin qui y a été choisie, sinon sa toute dernière image. Renvoie True si l'image a été remise."""
+    from . import sequence_ia as Q
+    plans = seq.get("plans") or []
+    if not 0 < i < len(plans) or not plans[i - 1].get("garde") or not _fait(plans[i - 1]):
+        return False
+    pl, av = plans[i], plans[i - 1]
+    if pl.get("image") and os.path.exists(pl["image"]):
+        return False
+    if av.get("fin_choisie") and os.path.exists(av["fin_choisie"]):
+        return bool(meme_image(seq, i))
+    dest = os.path.join(Q.dossier(seq), f"plan{i + 1:02d}_depart_suite_{int(time.time() * 1000) % 10 ** 9}.png")
+    try:
+        Q.derniere_image(av["fichier"], dest)
+    except Exception:                                # noqa: BLE001 : le bouton « Choisir le départ… » reste
+        return False
+    if not os.path.exists(dest):
+        return False
+    pl["image"], pl["depart_suite"], pl["image_enchainee"], pl["cadrage_depart"] = dest, True, True, ""
+    return True
+
+
 def peut_fabriquer(seq, i):
     """(oui, pourquoi pas) : un plan ne part que si celui d'avant est gardé et que son image de départ existe."""
     plans = seq.get("plans") or []

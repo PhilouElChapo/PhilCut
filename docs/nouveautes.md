@@ -4,7 +4,14 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.248 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.249 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.249 (la voix part aussi avec le gris de Blender)
+- « Elle dit… » avec un trajet guide par Blender (« Regler le trajet… » et Semi pro) : Muse Video 2 recoit la video grise ET votre voix, fait les levres dessus, puis votre son est remis au montage. Les autres modeles guides ne la recoivent pas : « Faire parler » la pose ensuite.
+- Pas a pas : un plan qui a perdu son image de depart la reprend tout seul a la fin du plan d'avant, deja garde. Si c'est impossible, le bouton « Choisir le depart du plan… » s'affiche.
+- « Brouillon 3D » : les cases de la consigne grandissent avec le texte quand votre ecran a la place, et « Agrandir… » les ouvre dans une grande fenetre pour lire et corriger.
+- « Ce qui ne va pas » : les remarques de la relecture disparaissent quand la video du plan est remplacee. Les votres restent.
+- « Depense ce mois » compte aussi les videos guidees par le gris, et se met a jour apres chaque calcul.
 
 ### 1.4.248 (« Elle dit… » : la voix entiere, avant de payer)
 - « Ecouter la phrase » ne fige plus la fenetre : l'avancement s'affiche, « Arreter » l'interrompt. La phrase ecoutee est exactement celle qui part a la video.

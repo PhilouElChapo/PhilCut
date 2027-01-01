@@ -210,8 +210,8 @@ QSplitter::handle:hover { background: %(bord)s; }
 /* ---------- barres de defilement bien visibles (1.4.75 : « on les voit peu ») */
 QScrollBar:vertical { background: rgba(127,127,127,0.24); width: 16px; margin: 1px; border-radius: 7px; border: 1px solid %(bord_leger)s; }
 QScrollBar:horizontal { background: rgba(127,127,127,0.24); height: 16px; margin: 1px; border-radius: 7px; border: 1px solid %(bord_leger)s; }
-QScrollBar::handle:vertical { background: %(ascenseur)s; border-radius: 6px; min-height: 40px; margin: 2px; }
-QScrollBar::handle:horizontal { background: %(ascenseur)s; border-radius: 6px; min-width: 40px; margin: 2px; }
+QScrollBar::handle:vertical { background: %(ascenseur)s; border-radius: 6px; min-height: 22px; margin: 2px; }
+QScrollBar::handle:horizontal { background: %(ascenseur)s; border-radius: 6px; min-width: 22px; margin: 2px; }
 QScrollBar::handle:hover { background: %(accent)s; }
 QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
 QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }

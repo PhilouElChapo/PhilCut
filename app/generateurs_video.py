@@ -581,6 +581,23 @@ def montre_film(nom):
     return role_en(nom)
 
 
+def voix_en_mots(voix):
+    """(à qui est chaque @Audio, les dernières lignes « Copy the audio… »), pareil pour un plan ordinaire et pour un plan qui suit le gris."""
+    qui, copier = [], []
+    for n, v in enumerate(voix or []):
+        nom, mime = v[0], (len(v) > 2 and v[2] in ("mimer", "chanter"))
+        if mime:
+            # 1.4.158 (Philippe, 19/12 : « on envoie notre son, on garde la vidéo et on remet notre bande son ») : les lèvres
+            # suivent l'enregistrement donné, mot pour mot ; consigne « Copy the audio … as is » en dernière ligne
+            verbe = "sings" if v[2] == "chanter" else "says"
+            qui.append(f"@Audio{n + 1} is the exact recording of what {nom} {verbe} in this shot: {nom} mouths along to "
+                       f"@Audio{n + 1}, lips in perfect sync with every syllable, from the first second")
+            copier.append(f"Copy the audio from @Audio{n + 1} as is.")
+        else:
+            qui.append(f"{nom} speaks with the voice of @Audio{n + 1}")         # 1.4.161 : formule du guide Meta
+    return qui, copier
+
+
 def texte_muse(consigne, images, depart=False, voix=(), m=None):
     """La consigne de Muse : d'abord qui est sur quelle image (@Image1…) et quelle voix est à qui (@Audio1…), puis le plan,
     puis la règle de fidélité. images : [(nom, rôle)] dans l'ordre d'envoi (la première image, si elle est là, est @Image1)."""
@@ -599,18 +616,8 @@ def texte_muse(consigne, images, depart=False, voix=(), m=None):
             qui.append(f"@Image{k + n} {montre_film(nom)}")
         else:
             qui.append(f"@Image{k + n} is {'the reference sheet of' if role == 'fiche' else 'another view of'} {nom}")
-    copier = []
-    for n, v in enumerate(voix or []):
-        nom, mime = v[0], (len(v) > 2 and v[2] in ("mimer", "chanter"))
-        if mime:
-            # 1.4.158 (Philippe, 19/12 : « on envoie notre son, on garde la vidéo et on remet notre bande son ») : les lèvres
-            # suivent l'enregistrement donné, mot pour mot ; consigne « Copy the audio … as is » en dernière ligne
-            verbe = "sings" if v[2] == "chanter" else "says"
-            qui.append(f"@Audio{n + 1} is the exact recording of what {nom} {verbe} in this shot: {nom} mouths along to "
-                       f"@Audio{n + 1}, lips in perfect sync with every syllable, from the first second")
-            copier.append(f"Copy the audio from @Audio{n + 1} as is.")
-        else:
-            qui.append(f"{nom} speaks with the voice of @Audio{n + 1}")         # 1.4.161 : formule du guide Meta
+    sons, copier = voix_en_mots(voix)
+    qui += sons
     avant = ("; ".join(qui) + ". ") if qui else ""
     noms = list(dict.fromkeys(nom for nom, r in images if r != "etape" and nom != "The place" and not montre_film(nom)))
     # 1.4.159 (Philippe, 19/12 : « éviter la négation, une IA ne comprend pas la négation ») : tout est dit en positif
@@ -845,7 +852,7 @@ def duree_rendue(secondes):
 
 
 def restyler_muse(params, video, consigne, sortie, images=None, depart=None, progression=None, arret=lambda: False,
-                  son="No speech, no music.", dessine=None):
+                  son="No speech, no music.", dessine=None, voix=None):
     """1.4.162 (guide Meta : « previs : the camera, positions and timing of @Video1 » ; « restyle @Video1, do not continue
     it ») : une vidéo de mise en place (brouillon Blender, éclaté) refaite en prise de vue réelle par Muse Video 2. images :
     [(ce qu'elle montre, chemin)] → @Image1… ; depart : une première image déjà rendue réelle (conseil de Meta : la mise en
@@ -863,15 +870,29 @@ def restyler_muse(params, video, consigne, sortie, images=None, depart=None, pro
     # 1.4.187 : dessine = None (éclaté réaliste, comme avant), sinon plan 3D guidé : un dessin animé reste un dessin animé
     genre = ("a finished shot in exactly the drawing style of the reference images" if dessine else "a live-action shot")
     forme = "" if dessine is None else ("The shape, the parts and the proportions of every subject are those of its reference image. ")
+    # 1.4.249 (Philippe, 01/01 : « la voix, Blender ou pas, cela doit se faire, cela servira pour les groupes de musique ») : Muse reçoit le gris ET
+    # notre son. Doc Meta lue le 01/01/2027 : « Copy the audio from @Audio1 as is » vaut aussi pour une vidéo refaite
+    voix = [tuple(v) for v in (voix or []) if v[1] and os.path.exists(v[1])][:5]
+    dits, copier = voix_en_mots(voix)
+    if voix:
+        roles, son = "; ".join([roles] * bool(roles) + dits), ""
+    fin = "".join("\n" + x for x in copier)
     texte = (f"Restyle @Video1 into {genre}, do not continue it: keep exactly the camera, the positions, the sizes "
              "and the timing of @Video1, second by second. " + forme + (roles + ". " if roles else "") + positiver(consigne).strip()
              + (" " + son if son else ""))
     # 1.4.196 (Philippe, 25/12 : « avec Muse que du 5 secondes ») : la durée n'était jamais envoyée, et fal rend 5 s sans elle
-    corps = {"prompt": texte[:12000], "video_urls": [televerser(cle, src)], "resolution": "720p", "duration": duree_rendue(_d)}
+    corps = {"prompt": texte[:12000 - len(fin)] + fin, "video_urls": [televerser(cle, src)], "resolution": "720p", "duration": duree_rendue(_d)}
     if refs:
         av and av(0.05, _("Envoi des images de référence…"))
         corps["reference_image_urls"] = [televerser(cle, reduire_muse(assez_grande(ch))) for _t, ch in refs]
+    if voix:
+        corps["reference_audio_urls"] = [televerser(cle, extrait_voix(v[1], maxi=30.0 if len(v) > 2 else 25.0, exact=len(v) > 2)) for v in voix]
     attendre_fal(cle, MUSE_RETOUCHE, corps, sortie, progression, arret, attente=900.0)
+    notre = next((v[1] for v in voix if len(v) > 2), None)
+    if notre:                                        # ses images, notre son : le même à chaque prise
+        brut = sortie[:-4] + "_muse.mp4"
+        os.replace(sortie, brut)
+        remettre_son(brut, notre, sortie)
     return sortie
 
 
@@ -1836,7 +1857,22 @@ def guider_seedance(cle, m, brouillon, images, consigne, sortie, duree, format_,
 
 
 def generer_guide(params, ident, brouillon, images, consigne, sortie, duree, format_="16:9", progression=None,
-                  arret=lambda: False, depart=None, dessine=False, resolution=None):
+                  arret=lambda: False, depart=None, dessine=False, resolution=None, voix=None):
+    """Le plan final, et sa dépense notée au mois (1.4.249 : les plans guidés n'y étaient pas comptés). voix : voir restyler_muse (Muse seulement)."""
+    r = _generer_guide(params, ident, brouillon, images, consigne, sortie, duree, format_, progression, arret, depart, dessine, resolution, voix)
+    try:
+        m = guide(ident)
+        if resolution in (m.get("prix_petit") or {}):
+            m = dict(m, prix_s=m["prix_petit"][resolution])
+        from .credit_ia import noter_depense
+        noter_depense(m["fournisseur"], prix_guide(m, duree) - (0.04 if m.get("muse") else 0))      # la première image (Gemini) est comptée chez Gemini
+    except Exception:      # noqa: BLE001 : le compte est un plus
+        pass
+    return r
+
+
+def _generer_guide(params, ident, brouillon, images, consigne, sortie, duree, format_="16:9", progression=None,
+                   arret=lambda: False, depart=None, dessine=False, resolution=None, voix=None):
     """Le plan final : il suit le brouillon (caméra, gestes) avec l'aspect des images de référence."""
     m = guide(ident)
     if m is None:
@@ -1855,7 +1891,7 @@ def generer_guide(params, ident, brouillon, images, consigne, sortie, duree, for
     if m.get("muse"):
         # les rôles des images sont déjà écrits dans la consigne (brouillon3d.consigne_video), dans le même ordre
         return restyler_muse(params, brouillon, consigne, sortie, [("", ch) for ch in images or []], depart, progression,
-                             arret, dessine=dessine)
+                             arret, dessine=dessine, **({"voix": voix} if voix else {}))
     if m["fournisseur"] == "google":
         from .fabrique import generer_omni
         refs = [i for i in (images or []) if i and os.path.exists(i)][: int(m.get("max_images", 4))]

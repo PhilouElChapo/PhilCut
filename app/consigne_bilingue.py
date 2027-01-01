@@ -8,8 +8,8 @@ l'anglais (ce qui part au moteur) ; la langue du système est dans .source. Les 
 (jamais d'attente à la frappe) ; le résultat est relevé par un minuteur (aucun signal Qt depuis un fil)."""
 import queue, threading
 
-from PySide6.QtCore import QTimer, Signal
-from PySide6.QtWidgets import QLabel, QPlainTextEdit, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget
 
 from . import langue as L
 from .langue import _
@@ -61,14 +61,24 @@ def depuis_anglais(texte, langue=None):
 class ConsigneBilingue(QWidget):
     textChanged = Signal()          # l'anglais a changé (ce qui part au moteur)
 
-    def __init__(self, hauteur=70, exemple="", parent=None):
+    def __init__(self, hauteur=70, exemple="", parent=None, maxi=0):
+        """maxi (1.4.249) : chaque case grandit avec son texte jusqu'à cette hauteur ; 0 : hauteur fixe."""
         super().__init__(parent)
+        self.hauteur, self.maxi = hauteur, maxi
         self._file, self._num, self._retouche, self._silence = queue.Queue(), 0, False, False
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(3)
         self.lbl_source = QLabel(_("Dans votre langue :"))
-        v.addWidget(self.lbl_source)
+        hs = QHBoxLayout()
+        hs.addWidget(self.lbl_source, 1)
+        # 1.4.249 (Philippe, 01/01 : « les ascenseurs ne marchent pas pour lire le texte ni modifier ») : la même consigne dans une grande fenêtre
+        self.b_grand = QPushButton(_("Agrandir…"))
+        self.b_grand.setAutoDefault(False)
+        self.b_grand.setToolTip(_("Lire et corriger le texte dans une grande fenêtre"))
+        self.b_grand.clicked.connect(lambda: self.agrandir())
+        hs.addWidget(self.b_grand)
+        v.addLayout(hs)
         self.source = QPlainTextEdit()
         self.source.setFixedHeight(hauteur)
         if exemple:
@@ -94,9 +104,53 @@ class ConsigneBilingue(QWidget):
         self._releve.timeout.connect(self._relever)
         self.source.textChanged.connect(self._source_change)
         self.anglais.textChanged.connect(self._anglais_change)
+        if maxi:
+            for w in (self.source, self.anglais):
+                w.document().contentsChanged.connect(lambda w=w: self._ajuster(w))
         if langue_systeme() == "en":                       # PhilCut en anglais : une seule case
             for w in (self.lbl_source, self.source, self.lbl_anglais):
                 w.hide()
+
+    def _ajuster(self, w):
+        marge = 2 * int(w.document().documentMargin())
+        large = max(120, w.width() - 2 * w.frameWidth() - 18 - marge)          # 18 : la barre de défilement
+        h = w.fontMetrics().boundingRect(0, 0, large, 100000, int(Qt.TextWordWrap), w.toPlainText()).height() + w.fontMetrics().lineSpacing() + marge
+        h = max(self.hauteur, min(self.maxi, h))
+        if h != w.height():
+            w.setFixedHeight(h)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if self.maxi:
+            QTimer.singleShot(0, self, lambda: [self._ajuster(w) for w in (self.source, self.anglais)])
+
+    def agrandir(self):
+        d = QDialog(self)
+        d.setWindowTitle(_("La consigne en grand"))
+        v = QVBoxLayout(d)
+        paires = []
+        for lb, w in ((self.lbl_source, self.source), (self.lbl_anglais, self.anglais)):
+            if w.isHidden():
+                continue
+            titre = QLabel(lb.text())
+            titre.setWordWrap(True)
+            v.addWidget(titre)
+            t = QPlainTextEdit(w.toPlainText())
+            v.addWidget(t, 1)
+            paires.append((w, t, w.toPlainText()))
+        h = QHBoxLayout()
+        h.addStretch(1)
+        for texte, faire in ((_("Annuler"), d.reject), (_("Reprendre ce texte"), d.accept)):
+            b = QPushButton(texte)
+            b.clicked.connect(faire)
+            h.addWidget(b)
+        b.setDefault(True)
+        v.addLayout(h)
+        d.resize(900, 640)
+        if (self._test_grand(d, paires) if hasattr(self, "_test_grand") else d.exec() == QDialog.Accepted):
+            for w, t, avant in paires:                     # votre langue d'abord ; l'anglais corrigé à la main l'emporte ensuite
+                if t.toPlainText() != avant:
+                    w.setPlainText(t.toPlainText())
 
     # ---- compatibilité QPlainTextEdit (l'anglais)
     def toPlainText(self):

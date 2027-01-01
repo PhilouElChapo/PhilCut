@@ -127,8 +127,13 @@ class LigneCredit(QWidget):
         h.addWidget(self.b)
         self.montrer(fournisseur)
 
+    def perime(self):
+        """La dépense du mois a changé depuis l'affichage."""
+        return bool(self.fournisseur) and depense_du_mois(self.fournisseur) != getattr(self, "_vue", None)
+
     def montrer(self, fournisseur):
         self.fournisseur = fournisseur
+        self._vue = depense_du_mois(fournisseur) if fournisseur else None
         self.setVisible(bool(fournisseur))
         if not fournisseur:
             return
