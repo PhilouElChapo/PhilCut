@@ -15089,5 +15089,21 @@
  "Un clic sur l'objet, une phrase (« une canette de Pepsi ») : seul l'objet est refait sur la partie en jaune (ou tout le plan) ; ou une photo : une voiture par une autre. Payant, prix montré avant": "Un clic sull'oggetto, una frase («una lattina di Pepsi»): si rifà solo l'oggetto sulla parte gialla (o su tutta l'inquadratura); o una foto: un'auto con un'altra. A pagamento, prezzo mostrato prima",
  "Moteur, pas, porte, vent… fabriqués d'après la vidéo, sur leur propre piste ; payant, prix montré avant": "Motore, passi, porta, vento… creati dal video, su una traccia propria; a pagamento, prezzo mostrato prima",
  "Ajoutez au moins une photo de ce qui doit prendre la place.": "Aggiunga almeno una foto di ciò che deve prendere il posto.",
- "Envoi du passage et des photos…": "Invio del passaggio e delle foto…"
+ "Envoi du passage et des photos…": "Invio del passaggio e delle foto…",
+ "Envoyer l'image du lieu": "Invia l'immagine del luogo",
+ "Elle garde la pièce pareille hors du cadre de départ. Si la vidéo saute vers une autre vue de la pièce, décochez-la et refaites un essai.": "Mantiene la stanza uguale fuori dall'inquadratura iniziale. Se il video salta a un'altra vista della stanza, deselezionatela e rifate una prova.",
+ "La voir…": "Vederla…",
+ "Les meubles de l'image ne sont pas encore dans le gris : le bureau, le fauteuil… manqueraient, et le trajet pourrait les traverser. Lire l'image d'abord ?": "I mobili dell'immagine non sono ancora nella bozza grigia: mancherebbero la scrivania, la poltrona… e il percorso potrebbe attraversarli. Leggere prima l'immagine?",
+ "Lire l'image ({p})": "Leggi l'immagine ({p})",
+ "Sans les meubles": "Senza i mobili",
+ "Le même trajet vu de dessus, à l'échelle : tirez un point là où la distance est fausse. En jaune, ce que la caméra voit à l'instant affiché (▶ pour la suivre). Tirez la caméra pour choisir où elle arrive à la fin du plan. Tirez un meuble pour le déplacer, ses carrés blancs pour l'étirer.": "Lo stesso percorso visto dall'alto, in scala: trascinate un punto dove la distanza è sbagliata. In giallo, ciò che la camera vede nell'istante mostrato (▶ per seguirla). Trascinate la camera per scegliere dove arriva alla fine dell'inquadratura. Trascinate un mobile per spostarlo, i suoi quadrati bianchi per allungarlo.",
+ "Défilement horizontal": "Scorrimento orizzontale",
+ "Défilement vertical": "Scorrimento verticale",
+ "La phrase parle de la caméra : c'est le réglage « Caméra » du tracé qui part, pas ces mots.": "La frase parla della camera: viene inviata l'impostazione «Camera» del percorso, non queste parole.",
+ "La phrase dit « face à la caméra », mais dans le tracé {n} finit dans un autre sens : réglez « Finit tourné » sur son dernier point.": "La frase dice «di fronte alla camera», ma nel percorso {n} finisce in un altro verso: regolate l'orientamento finale sull'ultimo punto.",
+ "La phrase dit de s'asseoir, mais {n} finit debout dans le tracé : mettez « S'assoit » sur son dernier point.": "La frase dice di sedersi, ma {n} finisce in piedi nel percorso: scegliete il gesto di sedersi sull'ultimo punto.",
+ "Le lieu : l'image de départ seule, comme vous l'avez choisi.": "Il luogo: solo l'immagine iniziale, come avete scelto.",
+ "La phrase dit « par la droite », mais le tracé passe par la gauche.": "La frase dice «da destra», ma il percorso passa da sinistra.",
+ "La phrase dit « par la gauche », mais le tracé passe par la droite.": "La frase dice «da sinistra», ma il percorso passa da destra.",
+ "{m} : coupé par le bord de l'image, sa longueur est estimée. Si le trait jaune ne suit pas la photo, tirez ses carrés blancs sur la vue de dessus.": "{m}: tagliato dal bordo dell'immagine, la lunghezza è stimata. Se la linea gialla non segue la foto, trascinate i suoi quadrati bianchi nella vista dall'alto."
 }

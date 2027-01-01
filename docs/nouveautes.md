@@ -4,7 +4,15 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.245 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.246 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.246 (semi pro : le bureau a sa vraie taille, un seul donneur d'ordres)
+- « Lire l'image » : un meuble coupe par le bord de la photo est prolonge hors de l'image (il etait pris pour entier, et la personne traversait le vrai). Le trajet contourne sa vraie longueur.
+- « Regler le trajet et la camera… » : le dessus de chaque meuble est trace en jaune sur la photo, pour verifier sa taille. Vue de dessus : tirer un meuble le deplace, ses carres blancs l'etirent. « Annuler » revient en arriere.
+- Les deux vues ont leurs barres de defilement quand on agrandit.
+- Un trajet trace decide seul des deplacements et de la camera ; la phrase ne garde que l'humeur, le jeu et les gestes. Ce qui se contredit est dit avant de payer.
+- La fin est ecrite (« face a la camera »), les meubles restent solides, et une seule prise est demandee : pour eviter les sauts de plan. « Envoyer l'image du lieu » se decoche.
+- « Voir trois mises en scene » previent quand les meubles n'ont pas encore ete lus sur l'image.
 
 ### 1.4.245 (plans longs, images du film, menage, disque externe, voiture et son)
 - Decoupage : chaque plan dure le temps reel de ses gestes, dans la limite du moteur choisi (15 s, 30 s avec Muse, 45 s avec HappyWan) ; ce qui se suit au meme endroit reste dans le meme plan. « Reunir » joint deux plans. Avant, jamais plus de 8 s.

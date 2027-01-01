@@ -15098,5 +15098,21 @@
  "Un clic sur l'objet, une phrase (« une canette de Pepsi ») : seul l'objet est refait sur la partie en jaune (ou tout le plan) ; ou une photo : une voiture par une autre. Payant, prix montré avant": "A click on the object, a sentence (“a can of Pepsi”): only the object is redone on the yellow part (or the whole shot); or a photo: one car for another. Paid, price shown first",
  "Moteur, pas, porte, vent… fabriqués d'après la vidéo, sur leur propre piste ; payant, prix montré avant": "Engine, footsteps, door, wind… made from the video, on their own track; paid, price shown first",
  "Ajoutez au moins une photo de ce qui doit prendre la place.": "Add at least one photo of what should take its place.",
- "Envoi du passage et des photos…": "Sending the passage and the photos…"
+ "Envoi du passage et des photos…": "Sending the passage and the photos…",
+ "Envoyer l'image du lieu": "Send the picture of the place",
+ "Elle garde la pièce pareille hors du cadre de départ. Si la vidéo saute vers une autre vue de la pièce, décochez-la et refaites un essai.": "It keeps the room the same outside the starting frame. If the video jumps to another view of the room, untick it and make a new test.",
+ "La voir…": "View it…",
+ "Les meubles de l'image ne sont pas encore dans le gris : le bureau, le fauteuil… manqueraient, et le trajet pourrait les traverser. Lire l'image d'abord ?": "The furniture in the picture is not in the grey draft yet: the desk, the armchair… would be missing, and the path could go through them. Read the picture first?",
+ "Lire l'image ({p})": "Read the picture ({p})",
+ "Sans les meubles": "Without the furniture",
+ "Le même trajet vu de dessus, à l'échelle : tirez un point là où la distance est fausse. En jaune, ce que la caméra voit à l'instant affiché (▶ pour la suivre). Tirez la caméra pour choisir où elle arrive à la fin du plan. Tirez un meuble pour le déplacer, ses carrés blancs pour l'étirer.": "The same path seen from above, to scale: drag a point where the distance is wrong. In yellow, what the camera sees at the moment shown (▶ to follow it). Drag the camera to choose where it ends up at the end of the shot. Drag a piece of furniture to move it, its white squares to stretch it.",
+ "Défilement horizontal": "Horizontal scrolling",
+ "Défilement vertical": "Vertical scrolling",
+ "La phrase parle de la caméra : c'est le réglage « Caméra » du tracé qui part, pas ces mots.": "The sentence mentions the camera: the \"Camera\" setting of the path is what is sent, not these words.",
+ "La phrase dit « face à la caméra », mais dans le tracé {n} finit dans un autre sens : réglez « Finit tourné » sur son dernier point.": "The sentence says \"facing the camera\", but in the path {n} ends facing another way: set \"Ends turned\" on the last point.",
+ "La phrase dit de s'asseoir, mais {n} finit debout dans le tracé : mettez « S'assoit » sur son dernier point.": "The sentence says to sit down, but {n} ends standing in the path: choose the sitting gesture on the last point.",
+ "Le lieu : l'image de départ seule, comme vous l'avez choisi.": "The place: the starting picture only, as you chose.",
+ "La phrase dit « par la droite », mais le tracé passe par la gauche.": "The sentence says \"by the right\", but the path goes by the left.",
+ "La phrase dit « par la gauche », mais le tracé passe par la droite.": "The sentence says \"by the left\", but the path goes by the right.",
+ "{m} : coupé par le bord de l'image, sa longueur est estimée. Si le trait jaune ne suit pas la photo, tirez ses carrés blancs sur la vue de dessus.": "{m}: cut off by the edge of the picture, its length is an estimate. If the yellow line does not follow the photo, drag its white squares in the top view."
 }

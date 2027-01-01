@@ -4,7 +4,7 @@ import copy
 import os
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QButtonGroup, QComboBox, QDialog, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QPushButton, QRadioButton,
+from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QPushButton, QRadioButton,
                                QScrollArea, QVBoxLayout, QWidget)
 
 from . import assistant_creation as A, semi_pro as SP, sequence_ia as Q
@@ -76,6 +76,15 @@ class DialogueSemiPro(QDialog):
         b.setToolTip(_("Les objets, leur état et leur place, écrits pour tous les plans"))
         b.clicked.connect(lambda: self.continuite())
         h.addWidget(b)
+        # 1.4.246 (Philippe, 01/01 : saut de plan après 6 s) : l'image du lieu se regarde, et peut rester ici
+        self.a_lieu = QCheckBox(_("Envoyer l'image du lieu"))
+        self.a_lieu.setToolTip(_("Elle garde la pièce pareille hors du cadre de départ. Si la vidéo saute vers une autre vue de la pièce, décochez-la et refaites un essai."))
+        self.a_lieu.setChecked(not self.sp.get("sans_lieu"))
+        self.a_lieu.toggled.connect(self._lieu)
+        h.addWidget(self.a_lieu)
+        self.b_lieu = QPushButton(_("La voir…"))
+        self.b_lieu.clicked.connect(lambda: self.voir_lieu())
+        h.addWidget(self.b_lieu)
         h.addStretch(1)
         v.addLayout(h)
 
@@ -150,6 +159,17 @@ class DialogueSemiPro(QDialog):
         self.sp["phrase"] = "" if t == (self.pl.get("action") or "").strip() else t
         self._maj()
 
+    def _lieu(self, oui):
+        self.sp["sans_lieu"] = not oui
+        Q.enregistrer(self.seq)
+        self._maj()
+
+    def voir_lieu(self):
+        from . import trace_plan as TP
+        from .dialogues_assistant_creation import agrandir
+        for c in TP.decors(self.seq, self.i, self.depart):
+            agrandir(self, c)
+
     def _remplir_modeles(self):
         ident, self.raison = SP.conseille(self.params, self.seq, max(0, self.i), self.trace)
         for k, _f, nom in SP.modeles(self.params):
@@ -172,7 +192,10 @@ class DialogueSemiPro(QDialog):
         self.l_mise.setText(_("Choisi : caméra « {c} », {d} s.", c=self._camera(), d=f"{self.trace['duree']:g}".replace(".", ",")) +
                             (" " + _("Le trajet est deviné d'après la phrase : vérifiez-le.") if self.devine else "") +
                             ("" if self.trace.get("decor") else " " + _("Les meubles ne sont pas encore en gris : « Lire l'image » les pose.")))
-        self.l_controle.setText("\n".join(("✓ " if ok else "⚠ ") + t for ok, t in SP.controle(self.seq, self.i, self.depart)))
+        self.l_controle.setText("\n".join(("✓ " if ok else "⚠ ") + t for ok, t in SP.controle(self.seq, self.i, self.depart, self.trace, self.taille)))
+        from . import trace_plan as TP
+        for w in (self.a_lieu, self.b_lieu):
+            w.setVisible(bool(TP.decors(self.seq, self.i, self.depart)))
         petit = SP.petite_definition(ident)
         dit = [_("★ Conseillé : {r}.", r=self.raison)] if ident and ident == self.conseil else []
         dit += [CM.avis(ident)] if ident else [_("Il faut une clef fal.ai (Muse, Seedance, Kling) ou xAI (Grok) : Préférences › IA.")]
@@ -189,7 +212,7 @@ class DialogueSemiPro(QDialog):
         else:
             self.b_essai.setText(_("Essai rapide"))
         self.b_final.setVisible(bool(petit))
-        for b in (self.b_mises, self.b_regler, self.b_placer, self.b_essai, self.b_final, self.b_garder, self.b_comparer, self.t):
+        for b in (self.b_mises, self.b_regler, self.b_placer, self.b_essai, self.b_final, self.b_garder, self.b_comparer, self.a_lieu, self.t):
             b.setEnabled(libre)
         self.b_placer.setVisible(any(s["genre"] != "objet" for s in self.trace["sujets"]) and self.ass._cloud())
         self.b_essai.setEnabled(libre and bool(ident))
@@ -248,6 +271,15 @@ class DialogueSemiPro(QDialog):
     def trois(self):
         if self.tache is not None or not self._blender():
             return
+        # 1.4.246 (Philippe, 01/01 : « on n'a plus le bureau dans ce que tu génères en automatique ») : sans lecture, pas de meubles : on le dit avant
+        if not self.trace.get("decor") and self.ass._cloud() and not self.sp.get("sans_meubles") and getattr(self, "_test_oui", None) is None:
+            r = self._demander_meubles()
+            if r is None:
+                return
+            if r:
+                self.placer(puis=self.trois)
+                return
+            self.sp["sans_meubles"] = True
         params, seq, i, trace = self.params, copy.deepcopy(self.seq), self.i, copy.deepcopy(self.trace)
 
         def fin(r):
@@ -265,6 +297,16 @@ class DialogueSemiPro(QDialog):
             self.etat.setText(_("Les trois côte à côte, de gauche à droite. Choisissez-en une ; « Régler le trajet et la caméra… » la corrige."))
         self._lancer(lambda t: SP.trois_mises(params, seq, i, trace, self.taille, self.depart, t.avancer, t.arret_demande),
                      _("Trois mises en scène en gris (gratuit)"), fin)
+
+    def _demander_meubles(self):
+        """True : lire l'image d'abord ; False : sans les meubles ; None : rien."""
+        b = QMessageBox(QMessageBox.Question, _("Semi pro"), _("Les meubles de l'image ne sont pas encore dans le gris : le bureau, le fauteuil… manqueraient, et le "
+                                                               "trajet pourrait les traverser. Lire l'image d'abord ?"), parent=self)
+        lire = b.addButton(_("Lire l'image ({p})", p=A.argent(A.PRIX_LECTURE)), QMessageBox.AcceptRole)
+        sans = b.addButton(_("Sans les meubles"), QMessageBox.DestructiveRole)
+        b.addButton(QMessageBox.Cancel)
+        b.exec()
+        return True if b.clickedButton() is lire else False if b.clickedButton() is sans else None
 
     def choisir(self, n):
         self.sp["mise"] = self.mises[n][0]
@@ -290,7 +332,7 @@ class DialogueSemiPro(QDialog):
         self._lancer(lambda t: SP.rendre_a_voir(params, seq, i, trace, self.taille, self.depart, t.avancer, t.arret_demande),
                      _("La mise en scène en gris (gratuit)"), lambda b: (self._voir(b["video"]), self.etat.setText(_("Voici votre réglage en gris."))))
 
-    def placer(self):
+    def placer(self, puis=None):
         params, trace, texte, i = self.params, copy.deepcopy(self.trace), SP.phrase(self.pl), self.i
         if self.tache is not None or i < 0:
             return
@@ -300,6 +342,9 @@ class DialogueSemiPro(QDialog):
             self._poser_trace(t)
             self.etat.setText(_("✓ {n} meuble(s) posé(s) en gris, trajet tracé autour : regardez les trois mises en scène, ou corrigez-le.",
                                 n=len(t.get("decor") or [])))
+            if puis and t.get("decor"):
+                from PySide6.QtCore import QTimer
+                QTimer.singleShot(0, self, puis)
         self._lancer(lambda _t: SP.lire_image(params, trace, self.taille, self.depart, texte), _("L'IA lit l'image : meubles et trajet"), fin)
 
     def continuite(self):
@@ -313,7 +358,7 @@ class DialogueSemiPro(QDialog):
         if self.tache is not None or not ident or self.i < 0 or not self._blender():
             return
         prix = SP.prix(self.params, self.seq, self.i, ident, self.trace, self.depart, final)
-        manque = [t for ok, t in SP.controle(self.seq, self.i, self.depart) if not ok]
+        manque = [t for ok, t in SP.controle(self.seq, self.i, self.depart, self.trace, self.taille) if not ok]
         if getattr(self, "_test_oui", None) is None and QMessageBox.question(self, _("Semi pro"), (
                 _("Rendu final en 720p par {m}, environ {p}.") if final else _("Essai par {m}, environ {p}.")).format(
                     m=self.modele.currentText().replace("★ ", ""), p=A.argent(prix)) + ("\n\n" + _("A savoir :") + "\n• " + "\n• ".join(manque) if manque else "") +

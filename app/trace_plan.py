@@ -561,6 +561,31 @@ def _dans(m, p, marge=0.0):
     return abs(p["x"] - m["x"]) <= m["dims"][0] / 2 + marge and abs(p["y"] - m["y"]) <= m["dims"][1] / 2 + marge
 
 
+def ecart(m, x, y):
+    """La distance (m) de ce point du sol au bord de ce meuble ; 0 dessus."""
+    return math.hypot(max(0.0, abs(x - m["x"]) - m["dims"][0] / 2), max(0.0, abs(y - m["y"]) - m["dims"][1] / 2))
+
+
+def coupes(trace, taille):
+    """1.4.246 : les meubles près desquels on passe et que l'image de départ coupe : leur longueur est une estimation, à vérifier. Un tracé d'avant
+    ne le disait pas : un meuble qui s'arrête pile au bord de l'image était pris pour entier."""
+    d, cam, out = float(trace["duree"]), camera(trace, taille), []
+    lieux, departs = [], []
+    for s in trace["sujets"]:
+        if s["genre"] != "objet" and len(s["points"]) > 1:
+            departs.append(s["points"][0])
+            garde = (horaires(s, d), courbe(s["points"]))
+            lieux += [ou(s, d * k / 50, d, garde)[:2] for k in range(51)]
+    for m in trace.get("decor") or []:
+        if m.get("regle") or not lieux or any(_dans(m, p, 0.3) for p in departs) or min(ecart(m, x, y) for x, y in lieux) > 1.3:
+            continue
+        avant = max(0.3, m["y"] - m["dims"][1] / 2)
+        bords = [0.5 + (m["x"] + k * m["dims"][0] / 2) / avant * cam.f / cam.L for k in (-1, 1)]
+        if m.get("coupe") or abs(bords[0]) < 0.05 or abs(bords[1] - 1) < 0.05:
+            out.append(m)
+    return out
+
+
 def _gens(trace):
     """Qui la caméra « garder dans le cadre » doit montrer : ceux qui bougent, sinon tout le monde. [t -> (x, y, z, taille)]"""
     d, S = float(trace["duree"]), [s for s in trace["sujets"] if s["genre"] != "objet"]
@@ -724,6 +749,9 @@ def alertes(trace, taille):
                   and _dans(m, {"x": p[0], "y": p[1]}, -0.12) and not _dans(m, s["points"][0], 0.3) and not _dans(m, s["points"][-1], 0.3)), None)
         if m:
             out.append(_("{n} traverse : {m}. Faites le tour sur la vue de dessus.", n=s["nom"], m=m["nom"]))
+    for m in coupes(trace, taille):
+        out.append(_("{m} : coupé par le bord de l'image, sa longueur est estimée. Si le trait jaune ne suit pas la photo, tirez ses carrés blancs sur la vue de dessus.",
+                     m=m["nom"].capitalize()))
     if trace.get("camera", "fixe") not in ("fixe", "cadre"):
         out += [_("{n} sort du cadre à {t} s : caméra « Garder tout le monde dans le cadre » ?", n=n, t=f"{t:.1f}".replace(".", ","))
                 for n, t in sorties(trace, taille)]
@@ -807,9 +835,11 @@ def en_mots(trace, taille, court=False):
                          f"the {_ou_en(cam, cc, h[i][0], p['x'], p['y'])}, arriving at {h[i][0]:.1f} seconds".replace("the off screen", "off screen"))
             geste = "" if assis and not i else "" if p.get("voit") and str(p.get("geste")).startswith("regarde_") else p.get("geste") or ""      # « Regarde » décide
             faits = [x for x in (MG.get(geste, ""), exp.get(p.get("expression") or "", ""), _voit_en(p, trace),
-                                  TOURNE_EN.get(p.get("tourne") if i < len(P) - 1 else s.get("regard") if len(P) > 1 and str(s.get("regard")).startswith("tq_") else "", "")) if x]
+                                  TOURNE_EN.get(p.get("tourne") if i < len(P) - 1 else s.get("regard") if len(P) > 1 else "", "")) if x]
             if faits and s["genre"] != "objet" and not court:
                 t.append(f"there: {' ; '.join(faits)}")
+            if court and i and i == len(P) - 1 and s["genre"] != "objet" and TOURNE_EN.get(s.get("regard") or ""):
+                t.append("then stops and ends with the " + TOURNE_EN[s["regard"]] if TOURNE_EN[s["regard"]].startswith("b") else "then stops and ends " + TOURNE_EN[s["regard"]])
             if p.get("pause") and i < len(P) - 1:
                 t.append(f"holds that pose, then calmly rises to standing until {h[i][1]:.1f} seconds, and only then starts walking" if assis and not i
                          else f"waits until {h[i][1]:.1f} seconds")
@@ -819,6 +849,9 @@ def en_mots(trace, taille, court=False):
     if trace.get("decor") and not court:
         out.append("The plain grey boxes of the draft are the real furniture already visible in the first frame (" + ", ".join(
             m.get("en") or m["nom"] for m in trace["decor"]) + "): they stay where they are with their real look, and people walk around them.")
+    if trace.get("decor") and any(len(s["points"]) > 1 and s["genre"] != "objet" for s in trace["sujets"]):
+        out.append("Every piece of furniture stays solid, whole and in its place; the feet stay on the free floor, with a clear gap between the body and the "
+                   "furniture all along the walk.")
     c = str(trace.get("camera") or "fixe")
     suivi = next((s["nom"] for s in trace["sujets"] if c == "suit:" + s["id"]), "")
     out.append("Camera: " + (camera_en(trace, cam) if c == "libre" else f"it pans to follow {suivi}" if suivi else CAMERAS_EN.get(c, CAMERAS_EN["fixe"])) + ".")
@@ -916,6 +949,8 @@ def decors(seq, i, depart):
     import os
     from . import sequence_ia as Q
     pl = seq["plans"][i]
+    if pl.get("_sans_lieu"):                               # 1.4.246 : décoché dans « Semi pro » pour cet essai
+        return []
     li = Q.lieu_du_plan(seq, pl) or {}
     out = [li.get("planche")] + list(li.get("images") or [])
     for av in seq["plans"][:i]:
@@ -924,8 +959,32 @@ def decors(seq, i, depart):
     return [c for c in dict.fromkeys(out) if c and c != depart and os.path.isfile(c)][:3]
 
 
-LEGENDE_DECOR = ("THE ROOM of the shot, seen from another side or a moment earlier: the same furniture, walls, windows, view and objects stay exactly "
-                 "these, wherever the camera shows them; only the room counts here")
+# 1.4.246 (Philippe, 01/01 : « après la 6e seconde, saut de plan ») : « seen from another side » pouvait se lire comme une vue à montrer
+LEGENDE_DECOR = ("THE ROOM of the shot, a reference for its look only: the same furniture, walls, windows, view and objects stay exactly these, wherever "
+                 "the camera shows them; the viewpoint and the framing are always those of the shot itself")
+UNE_PRISE = ("One continuous take from the first second to the last: the same camera keeps rolling in the same room, with the same light, and moves "
+             "smoothly from each position to the next.")
+CONSIGNE_JEU = """Tu reçois la phrase d'un plan de film. Le trajet et la caméra sont déjà réglés ailleurs, précisément.
+Réécris la phrase en anglais en ne gardant que : qui est là, le lieu, l'humeur, l'allure (calme, pressée), le jeu, les expressions, les gestes des mains,
+les paroles et les objets utilisés. Laisse de côté les déplacements, les côtés (gauche, droite, devant, derrière), l'ordre de passage, l'endroit et le sens où la personne
+s'arrête, et la caméra. Une ou deux phrases courtes, affirmatives. Réponds par ce texte seul."""
+
+
+def jeu_en(params, action, trace):
+    """(texte en anglais, le trajet en est-il retiré ?). 1.4.246 (Philippe, 01/01 : « ce mélange d'ordres ») : quand un trajet est tracé, la phrase ne
+    dit plus que le jeu. Sans clef ou sans réponse : la phrase entière, traduite comme avant."""
+    import os
+    from . import ia, sequence_ia as Q
+    if any(len(s["points"]) > 1 for s in trace["sujets"]) and not (os.environ.get("PHILCUT_SANS_RESEAU") and not os.environ.get("PHILCUT_TRADUIRE_IA")) \
+            and ia.moteurs(params or {}):
+        try:
+            t = (ia.demander(params, CONSIGNE_JEU, action, max_jetons=400) or "").strip().strip('"')
+            if t:
+                return t, True
+        except Exception as e:                       # noqa: BLE001 : la phrase entière part, comme avant
+            from .journal import ecrire
+            ecrire("trace_plan", f"phrase du plan gardée entière : {e}")
+    return Q._anglais(action, True), False
 
 
 def tenues_ecrites(seq, i):
@@ -971,11 +1030,13 @@ def preparer(seq, i, trace, depart, taille, action_en="", tenues_en=None, contin
     from . import images_film as IF                          # 1.4.245 : les images du film partent aussi avec un plan tracé
     for n, e in enumerate(x for x in IF.du_plan(seq, pl) if not x.get("carte")):
         images[f"film{n + 1}"] = {"chemin": e["image"], "telle": True, "en": IF.etiquette(e)}
-    en = (action_en or pl.get("action") or "").strip() + "\n\nEXACT BLOCKING (what the draft shows, it prevails over the sentence above):\n" + en_mots(trace, taille) + \
-        "\nThe set picture is the exact frame at 0 seconds: the shot starts from it, then the people and the camera move along the path above."
+    bouge = any(len(s["points"]) > 1 for s in trace["sujets"])
+    en = ("WHO, MOOD AND ACTING (the routes, sides, places and the camera are given only by the exact blocking below): " if bouge else "") + \
+        (action_en or pl.get("action") or "").strip() + "\n\nEXACT BLOCKING (what the draft shows, it prevails over the sentence above):\n" + en_mots(trace, taille) + \
+        "\nThe set picture is the exact frame at 0 seconds: the shot starts from it, then the people and the camera move along the path above.\n" + UNE_PRISE
     if continuite_en:                                      # 1.4.231 : la feuille « Continuité… » ne partait jamais avec un plan tracé
         en += "\n" + continuite_en
-    return {"id": f"plan{i + 1:02d}", "en": en, "chemin_en": en_mots(trace, taille, True), "duree": float(trace["duree"]), "refs": [k for k in images if k != "set"]}, images
+    return {"id": f"plan{i + 1:02d}", "en": en, "chemin_en": en_mots(trace, taille, True) + "\n" + UNE_PRISE, "duree": float(trace["duree"]), "refs": [k for k in images if k != "set"]}, images
 
 
 def brouillon(params, trace, taille, dossier, i, depart, progression=None, arret=lambda: False, action=""):
@@ -987,7 +1048,6 @@ def brouillon(params, trace, taille, dossier, i, depart, progression=None, arret
         blender.installer(lambda f, t="": av(0.5 * f, t), arret)
     b = B3.fabriquer(scene(trace, taille), os.path.join(dossier, f"trace_{i + 1:02d}.mp4"), params, lambda f, t="": av(0.5 + 0.5 * f, t), arret)
     if action:
-        from . import sequence_ia as Q
-        b["action_en"] = Q._anglais(action, True)              # la phrase partait en français au milieu de l'anglais
+        b["action_en"], b["jeu"] = jeu_en(params, action, trace)      # en anglais, et sans le trajet quand il est tracé
     b["depart"], b["modele_guide"] = depart, "muse-guide"          # le modèle qui a tenu les visages du tarmac
     return b

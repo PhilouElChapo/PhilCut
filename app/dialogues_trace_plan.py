@@ -5,7 +5,7 @@ import math
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QGridLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QSlider,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollBar, QSizePolicy, QSlider,
                                QToolButton, QVBoxLayout, QWidget)
 
 from . import trace_plan as T
@@ -37,11 +37,58 @@ class Vue(QWidget):
             b.setFixedSize(26, 24)
             b.clicked.connect(lambda _c=False, f=faire: f())
             self._boutons.append(b)
+        # 1.4.246 (Philippe, 01/01 : « ton zoom molette est bien mais tu as oublié l'ascenseur »)
+        self.barres = {}
+        for sens, nom in ((Qt.Horizontal, _("Défilement horizontal")), (Qt.Vertical, _("Défilement vertical"))):
+            b = QScrollBar(sens, self)
+            b.setAccessibleName(nom)
+            b.setCursor(Qt.ArrowCursor)
+            b.hide()
+            b.valueChanged.connect(lambda v, s=sens: self._defiler(s, v))
+            self.barres[sens] = b
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
         for n, b in enumerate(self._boutons):
             b.move(self.width() - (len(self._boutons) - n) * 28 - 2, 4)
+        self.barres[Qt.Horizontal].setGeometry(0, self.height() - 12, self.width() - 12, 12)
+        self.barres[Qt.Vertical].setGeometry(self.width() - 12, 32, 12, self.height() - 44)
+
+    def _contenu(self):
+        """Le rectangle, en pixels de la vue, de tout ce qu'il y a à voir."""
+        return QRectF(self.rect())
+
+    def _ascenseurs(self):
+        """Une barre n'apparaît que si quelque chose dépasse de ce côté."""
+        c, vue = self._contenu(), QRectF(self.rect())
+        for sens, b in self.barres.items():
+            if b.isSliderDown():
+                continue                                       # on la tire : ses bornes ne bougent pas sous la souris
+            a, z, large = (c.left(), c.right(), vue.width()) if sens == Qt.Horizontal else (c.top(), c.bottom(), vue.height())
+            depasse = a < -12 or z > large + 12
+            if depasse:
+                debut, fin = min(0, round(a)), max(round(large), round(z))
+                etat = (0, fin - debut - round(large), round(large), -debut)
+                if etat != (b.minimum(), b.maximum(), b.pageStep(), b.value()):
+                    b.blockSignals(True)
+                    b.setRange(etat[0], etat[1])
+                    b.setPageStep(etat[2])
+                    b.setSingleStep(30)
+                    b.setValue(etat[3])
+                    b.blockSignals(False)
+                b._avant = b.value()
+            if b.isHidden() == depasse:
+                b.setVisible(depasse)
+
+    def _defiler(self, sens, v):
+        b = self.barres[sens]
+        pas, b._avant = v - getattr(b, "_avant", v), v
+        self.dec = self.dec - (QPointF(pas, 0) if sens == Qt.Horizontal else QPointF(0, pas))
+        self.update()
+
+    def _bas(self):
+        """Ce que la barre du bas cache."""
+        return 0 if self.barres[Qt.Horizontal].isHidden() else 13
 
     def zoomer(self, facteur, pos=None):
         pos = pos or QPointF(self.width() / 2, self.height() / 2)
@@ -208,6 +255,14 @@ class VueImage(Vue):
         l, h = t.width() * self.zoom, t.height() * self.zoom
         return QRectF((self.width() - l) / 2 + self.dec.x(), (self.height() - h) / 2 + self.dec.y(), l, h)
 
+    def _contenu(self):
+        r = QRectF(self.cadre())
+        for s in self.d.trace["sujets"]:
+            for q in (self.ecran(x) for x in (s["points"] if len(s["points"]) > 1 else [])):
+                if q is not None:
+                    r = r.united(QRectF(max(-2 * r.width(), min(3 * r.width(), q.x())) - 14, max(-2 * r.height(), min(3 * r.height(), q.y())) - 14, 28, 28))
+        return r
+
     def tout_voir(self):
         """L'image entière, et autour d'elle les points du trajet qui en sortent."""
         super().tout_voir()
@@ -274,6 +329,7 @@ class VueImage(Vue):
         super().mouseReleaseEvent(e)
 
     def paintEvent(self, _e):
+        self._ascenseurs()
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.setRenderHint(QPainter.SmoothPixmapTransform)
@@ -284,7 +340,7 @@ class VueImage(Vue):
             p.setPen(QPen(QColor("#8a8f98"), 1))
             p.setBrush(Qt.NoBrush)
             p.drawRect(c)
-            p.drawText(QRectF(6, self.height() - 22, self.width() - 12, 18), Qt.AlignLeft | Qt.AlignVCenter, _("autour : hors de l'image de départ"))
+            p.drawText(QRectF(6, self.height() - 22 - self._bas(), self.width() - 12, 18), Qt.AlignLeft | Qt.AlignVCenter, _("autour : hors de l'image de départ"))
         t = self.d.instant()
         p.setBrush(Qt.NoBrush)
         for m in self.d.trace.get("decor") or []:             # les meubles lus sur l'image : leur trace au sol
@@ -294,6 +350,14 @@ class VueImage(Vue):
                 p.drawPolygon(QPolygonF(q))
                 p.setPen(QPen(QColor(255, 255, 255, 220), 1, Qt.DashLine))
                 p.drawPolygon(QPolygonF(q))
+            # 1.4.246 : son dessus, posé sur la photo : on voit tout de suite si le meuble gris a la taille du vrai
+            h = [self.ecran({"x": m["x"] + a * m["dims"][0] / 2, "y": max(0.3, m["y"] + b * m["dims"][1] / 2), "z": m.get("z", 0.0) + m["dims"][2]})
+                 for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            if None not in h:
+                p.setPen(QPen(QColor(0, 0, 0, 120), 3))
+                p.drawPolygon(QPolygonF(h))
+                p.setPen(QPen(QColor("#ffd54a"), 1))
+                p.drawPolygon(QPolygonF(h))
         for i, s in enumerate(self.d.trace["sujets"]):
             x, y, z, _c = T.ou(s, t, self.d.trace["duree"])
             r = self._silhouette(s, x, y, z)
@@ -344,7 +408,8 @@ class VueDessus(Vue):
         super().__init__(dlg)
         self.setMinimumSize(300, 260)
         self.setToolTip(_("Le même trajet vu de dessus, à l'échelle : tirez un point là où la distance est fausse. En jaune, ce que la caméra voit à l'instant affiché (▶ pour la suivre). "
-                          "Tirez la caméra pour choisir où elle arrive à la fin du plan."))
+                          "Tirez la caméra pour choisir où elle arrive à la fin du plan. Tirez un meuble pour le déplacer, ses carrés blancs pour l'étirer."))
+        self._meuble = None                                 # 1.4.246 : (rang, bord ou None, souris, meuble d'avant, a bougé ?)
         self._etendue, self._cam = None, None               # _cam : (souris, x, y) au moment où l'on a saisi la caméra
 
     def _recul(self):
@@ -371,6 +436,10 @@ class VueDessus(Vue):
             a = self.d.arrivee() or {"x": 0.0, "y": 0.0}
             self._cam = (e.position(), a["x"], a["y"])
             return
+        sur = self._sur_meuble(e.position()) if e.button() == Qt.LeftButton else None
+        if sur:
+            self._meuble = [sur[0], sur[1], e.position(), copy.deepcopy(self.d.trace["decor"][sur[0]]), False]
+            return
         super().mousePressEvent(e)
 
     def mouseMoveEvent(self, e):
@@ -379,15 +448,70 @@ class VueDessus(Vue):
             if self.d.trace.get("camera") == "libre" or math.hypot(v.x() - q.x(), v.y() - q.y()) > 3:
                 self.d.placer_arrivee(x + (v.x() - q.x()) / k, y - (v.y() - q.y()) / k)
             return
+        if self._meuble:
+            n, bord, q, avant, bouge = self._meuble
+            v, k = e.position(), self._k()
+            if bouge or math.hypot(v.x() - q.x(), v.y() - q.y()) > 3:
+                if not bouge:
+                    self.d._noter()
+                    self._meuble[4] = True
+                self.d.regler_meuble(n, avant, bord, (v.x() - q.x()) / k, -(v.y() - q.y()) / k)
+            return
+        if not e.buttons():
+            sur = self._sur_meuble(e.position())
+            self.setCursor(Qt.CrossCursor if sur is None else Qt.SizeAllCursor if sur[1] is None else Qt.SizeHorCursor if sur[1][0] else Qt.SizeVerCursor)
         super().mouseMoveEvent(e)
 
     def mouseReleaseEvent(self, e):
         self._cam = None
+        if self._meuble:
+            pos, bouge, self._meuble = self._meuble[2], self._meuble[4], None
+            if not bouge and self.d.s >= 0:
+                self.d.ajouter(self.sol(pos))                  # un simple clic reste un point du trajet, comme ailleurs
+            self.update()
+            return
         super().mouseReleaseEvent(e)
+
+    def _rect_meuble(self, m):
+        q, k = self.ecran(m), self._k()
+        return QRectF(q.x() - m["dims"][0] * k / 2, q.y() - m["dims"][1] * k / 2, m["dims"][0] * k, m["dims"][1] * k)
+
+    def _poignees(self, m):
+        """{(côté, profondeur): centre du carré} ; un côté trop petit à l'écran n'en a pas : on agrandit d'abord."""
+        r = self._rect_meuble(m)
+        c = r.center()
+        out = {(-1, 0): QPointF(r.left(), c.y()), (1, 0): QPointF(r.right(), c.y())} if r.width() >= 26 else {}
+        if r.height() >= 26:                                   # en haut de la vue : le fond (profondeur 1)
+            out.update({(0, 1): QPointF(c.x(), r.top()), (0, -1): QPointF(c.x(), r.bottom())})
+        return out
+
+    def _sur_meuble(self, pos):
+        """(rang, bord ou None) du meuble sous la souris ; un point du trajet ou une personne passent devant."""
+        D = self.d.trace.get("decor") or []
+        if not D or self._proche(pos) or self.corps(pos) is not None:
+            return None
+        for n, m in enumerate(D):
+            for bord, q in self._poignees(m).items():
+                if math.hypot(q.x() - pos.x(), q.y() - pos.y()) <= 8:
+                    return n, bord
+        dessous = [(m["dims"][0] * m["dims"][1], n) for n, m in enumerate(D) if self._rect_meuble(m).contains(pos)]
+        return (min(dessous)[1], None) if dessous else None
+
+    def _contenu(self):
+        """Les personnes, les meubles et les caméras, avec un peu d'air."""
+        P = [self.ecran(q) for s in self.d.trace["sujets"] for q in s["points"]] + [QPointF(self._cx(), self._sol_y() + 16)]
+        a, r = self.d.arrivee(), None
+        P += [self.ecran(a)] if a else []
+        for m in self.d.trace.get("decor") or []:
+            b = self._rect_meuble(m)
+            P += [b.topLeft(), b.bottomRight()]
+        for q in P:
+            r = QRectF(q, q) if r is None else QRectF(QPointF(min(r.left(), q.x()), min(r.top(), q.y())), QPointF(max(r.right(), q.x()), max(r.bottom(), q.y())))
+        return r.adjusted(-8, -8, 8, 8)
 
     def etendue(self):
         """(demi-largeur, profondeur) montrées, en mètres ; figées pendant qu'on tire un point."""
-        if self._etendue is None or not (self._pris or self._trait or self._cam):
+        if self._etendue is None or not (self._pris or self._trait or self._cam or self._meuble):
             P = [q for s in self.d.trace["sujets"] for q in s["points"]] + [
                 {"x": m["x"], "y": m["y"] + m["dims"][1] / 2} for m in self.d.trace.get("decor") or []]
             fond = max([q["y"] for q in P] + [5]) * 1.25
@@ -419,6 +543,7 @@ class VueDessus(Vue):
         return min(dessous)[1] if dessous else None
 
     def paintEvent(self, _e):
+        self._ascenseurs()
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.fillRect(self.rect(), QColor("#d6d8db"))
@@ -445,7 +570,7 @@ class VueDessus(Vue):
         self._champ(p, cam)
         self._arrivee(p, o)
         p.setPen(QColor("#333333"))
-        p.drawText(QRectF(4, self.height() - 21, 160, 18), Qt.AlignLeft | Qt.AlignVCenter, _("un carreau = {n} m", n=pas))
+        p.drawText(QRectF(4, self.height() - 21 - self._bas(), 160, 18), Qt.AlignLeft | Qt.AlignVCenter, _("un carreau = {n} m", n=pas))
         t = self.d.instant()
         for i, s in enumerate(self.d.trace["sujets"]):
             x, y, _z, _c = T.ou(s, t, self.d.trace["duree"])
@@ -459,6 +584,11 @@ class VueDessus(Vue):
                 a, q = math.radians(a), r.center()
                 p.drawLine(q, q + QPointF(math.sin(a), math.cos(a)) * (r.width() * 0.5 + 9))
         self._dessiner_trajets(p)
+        p.setPen(QPen(QColor("#333333"), 1))
+        p.setBrush(QColor("#ffffff"))
+        for m in self.d.trace.get("decor") or []:
+            for q in self._poignees(m).values():
+                p.drawRect(QRectF(q.x() - 4, q.y() - 4, 8, 8))
         for i, s in enumerate(self.d.trace["sujets"]):
             x, y, _z, _c = T.ou(s, t, self.d.trace["duree"])
             self._etiquette(p, self._boite(s, x, y).topLeft() + QPointF(0, -2), s["nom"], QColor(s["couleur"]))
@@ -467,14 +597,13 @@ class VueDessus(Vue):
 
     def _decor(self, p):
         """1.4.236 : les meubles de l'image, et le mur du fond."""
-        k, fond = self._k(), self.d.trace.get("fond")
+        fond = self.d.trace.get("fond")
         if fond:
             y = self.ecran({"x": 0, "y": fond}).y()
             p.setPen(QPen(QColor("#777777"), 3))
             p.drawLine(QPointF(0, y), QPointF(self.width(), y))
         for m in self.d.trace.get("decor") or []:
-            q = self.ecran(m)
-            r = QRectF(q.x() - m["dims"][0] * k / 2, q.y() - m["dims"][1] * k / 2, m["dims"][0] * k, m["dims"][1] * k)
+            r = self._rect_meuble(m)
             p.setPen(QPen(QColor("#6b6f75"), 1))
             p.setBrush(QColor("#b9bdc3"))
             p.drawRect(r)
@@ -747,6 +876,21 @@ class DialogueTracePlan(QDialog):
             self._noter()
         a = dict(T.arrivee_proposee(self.trace), **(self.trace.get("arrivee") or {}))
         self.trace.update(camera="libre", arrivee=dict(a, x=round(x, 2), y=round(max(-8.0, y), 2)))
+        self.maj()
+
+    def regler_meuble(self, n, avant, bord, dx, dy):
+        """1.4.246 : tirer un meuble le déplace ; tirer un de ses bords l'étire, le bord d'en face reste. avant : le meuble quand on l'a saisi."""
+        m, (l, p) = self.trace["decor"][n], avant["dims"][:2]
+        if bord is None:
+            x, y = avant["x"] + dx, max(0.4 + p / 2, avant["y"] + dy)
+        else:
+            l2 = min(12.0, max(0.2, l + bord[0] * dx)) if bord[0] else l
+            p2 = min(12.0, max(0.2, p + bord[1] * dy)) if bord[1] else p
+            if bord[1] < 0:
+                p2 = min(p2, avant["y"] + p / 2 - 0.4)         # jamais derrière la caméra
+            x, y, l, p = avant["x"] + bord[0] * (l2 - l) / 2, avant["y"] + bord[1] * (p2 - p) / 2, l2, p2
+        m.update(x=round(x, 2), y=round(y, 2), dims=[round(l, 2), round(p, 2), avant["dims"][2]], regle=True)
+        m.pop("coupe", None)
         self.maj()
 
     def regard_vu(self, s, t):

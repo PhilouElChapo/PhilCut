@@ -39,7 +39,8 @@ class Lecture(unittest.TestCase):
         self.assertEqual(P[-1]["geste"], "")
         chemin = [q for m in T.courbe(P) for q in m]
         self.assertFalse([q for q in chemin if T._dans(bureau, {"x": q[0], "y": q[1]}, -0.12)])  # elle fait le tour
-        self.assertEqual(T.alertes(dict(t, camera="cadre"), TAILLE), [])
+        # 1.4.246 : ce bureau va jusqu'au bord de l'image : sa longueur est à vérifier, et c'est la seule remarque
+        self.assertEqual([a for a in T.alertes(dict(t, camera="cadre"), TAILLE) if "coupé par le bord" not in a], [])
         sc = B3.valider(T.scene(t, TAILLE))
         self.assertEqual(sum(o["id"].startswith("meuble_") for o in sc["objets"]), 2)
         en = T.en_mots(t, TAILLE)

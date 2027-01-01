@@ -59,7 +59,8 @@ horizon : la hauteur (v) de la ligne d'horizon, là où se rejoignent les lignes
 fond : la distance entre la caméra et le mur du fond de la pièce ; 0 en extérieur. pied_mur : la hauteur (v) où le sol rencontre ce mur, même deviné
 derrière un meuble.
 meubles : au plus 8, ceux qui gênent le passage ou qui servent à l'action (bureau, fauteuil, meuble bas, table, voiture...). nom en français ; en : le
-nom en anglais ; derriere : le nom du meuble de ta liste derrière lequel il se trouve, vu de la caméra, ou "" ; boite [u0, v0, u1, v1] : ses bords visibles ; l, p, h : largeur vue de la caméra, profondeur, hauteur réelles ; au_sol : true si l'on
+nom en anglais ; derriere : le nom du meuble de ta liste derrière lequel il se trouve, vu de la caméra, ou "" ; boite [u0, v0, u1, v1] : ses bords visibles ; l, p, h : largeur vue de la caméra, profondeur, hauteur réelles du meuble ENTIER, y compris ce qui
+sort de l'image ; dessus : la hauteur (v) du bord avant de son plateau ou de son dessus, 0 s'il ne se voit pas ; au_sol : true si l'on
 voit son pied avant toucher le sol.
 sujets : pour chaque personne, boite [u0, v0, u1, v1] de la tête aux pieds, assise : true si elle est assise ou appuyée sur un meuble au départ, puis
 trajet : ses étapes APRES le départ (au plus 6, vide si elle reste sur place), chacune dite par rapport aux meubles : meuble : le nom exact d'un meuble
@@ -67,7 +68,7 @@ de ta liste ; cote : "devant" (entre la caméra et lui), "derriere", "gauche", "
 meuble, donne chaque côté par lequel elle passe : « fait le tour du bureau » = devant, puis le côté opposé à son départ, puis l'arrivée. La dernière étape
 est l'endroit exact où elle s'arrête : « près du fauteuil » d'un bureau = à côté de ce fauteuil, donc derrière le bureau. geste, à la dernière étape : "", "assis", "prend", "salut", "parle", "telephone".
 Réponds en JSON : {"horizon": 0.45, "fond": 6.5, "pied_mur": 0.7, "meubles": [{"nom": "bureau", "en": "wooden desk", "derriere": "", "boite": [0.3, 0.6, 0.9, 1.0], "l": 2.2, "p": 1.0,
-"h": 0.75, "au_sol": true}], "sujets": [{"nom": "...", "boite": [0.1, 0.2, 0.3, 0.95], "assise": false, "trajet": [{"meuble": "bureau", "cote": "devant"}],
+"h": 0.75, "dessus": 0.72, "au_sol": true}], "sujets": [{"nom": "...", "boite": [0.1, 0.2, 0.3, 0.95], "assise": false, "trajet": [{"meuble": "bureau", "cote": "devant"}],
 "geste": ""}]}"""
 
 
@@ -79,8 +80,13 @@ def _nombres(v, n, mini=0.0, maxi=1.0):
     return out if len(out) == n else None
 
 
+SUITE = 1.3                    # un meuble coupé par le bord de l'image : au moins 30 % de plus que ce qu'on en voit, à vérifier
+
+
 def _meubles(lus, cam, fond):
-    """Les meubles en gris : la distance vient du pied avant s'il est visible, sinon de la largeur réelle."""
+    """Les meubles en gris : la distance vient du pied avant s'il est visible, sinon du bord avant du plateau, sinon de la largeur réelle.
+    1.4.246 (Philippe, 01/01 : « elle passe à travers la table ») : un meuble coupé par le bord de l'image continue au-delà : pris pour entier, le
+    bureau gris faisait 2 m, le vrai 2,70 m, et le trajet contournait le gris en traversant le vrai."""
     out = []
     for m in (lus if isinstance(lus, list) else [])[:8]:
         b, dims = _nombres(m.get("boite") or [], 4) if isinstance(m, dict) else None, None
@@ -92,10 +98,22 @@ def _meubles(lus, cam, fond):
         avant = dims[0] * cam.f / ((b[2] - b[0]) * cam.L)
         if m.get("au_sol") and 0.98 > b[3] > cam.horizon + 0.05:
             avant = cam.sol(u, b[3])[1]
+        else:
+            haut = (_nombres([m.get("dessus")], 1) or [0.0])[0]
+            if haut > cam.horizon + 0.05 and b[1] - 0.02 <= haut <= b[3] and dims[2] < cam.h - 0.15:
+                avant = cam.sol(u, haut, dims[2])[1]
+            if b[3] >= 0.98:                                     # son pied est sous l'image : il est plus près que le bas de l'image
+                avant = min(avant, cam.sol(u, 1.0)[1])
         avant = max(0.6, min(avant, (fond or 30.0) - 0.2))
-        x = (u - 0.5) * cam.L / cam.f * avant
-        out.append({"nom": str(m.get("nom") or _("meuble"))[:30], "en": str(m.get("en") or "")[:60], "x": round(x, 2), "y": round(avant + dims[1] / 2, 2),
-                    "dims": [round(d, 2) for d in dims], "_u": (u - 0.5) * cam.L / cam.f, "_apres": str(m.get("derriere") or "").lower()})
+        x0, x1 = ((b[k] - 0.5) * cam.L / cam.f * avant for k in (0, 2))
+        gauche, droite = b[0] <= 0.015, b[2] >= 0.985
+        if gauche or droite:
+            dims[0] = min(12.0, max(dims[0], SUITE * (x1 - x0)))
+            plus = max(0.0, dims[0] - (x1 - x0))
+            x0, x1 = x0 - plus * (0.5 if droite else 1.0) * gauche, x1 + plus * (0.5 if gauche else 1.0) * droite
+        x = (x0 + x1) / 2
+        out.append({**({"coupe": "deux" if gauche and droite else "gauche" if gauche else "droite"} if gauche or droite else {}), "nom": str(m.get("nom") or _("meuble"))[:30], "en": str(m.get("en") or "")[:60], "x": round(x, 2), "y": round(avant + dims[1] / 2, 2),
+                    "dims": [round(d, 2) for d in dims], "_u": x / avant, "_apres": str(m.get("derriere") or "").lower()})
     for _tour in range(3):                                  # le fauteuil derrière le bureau reste derrière, quelle que soit l'estimation
         for m in out:
             o = next((x for x in out if x is not m and x["nom"].lower() == m["_apres"]), None)
@@ -330,7 +348,40 @@ def prix(params, seq, i, ident, trace, depart, final):
 
 
 # ------------------------------------------------------------------ 3. les images qui partent
-def controle(seq, i, depart=""):
+CAMERA_DITE = re.compile(r"\b(?:la )?cam[ée]ra (?:recule|avance|suit|tourne|monte|descend|zoome|d[ée]zoome|glisse|pivote|s.approche|s.[ée]loigne)|"
+                         r"\btravelling|\bd?[ée]?zoom|\bpanoramique", re.I)
+FACE = re.compile(r"face (?:à|a) la cam[ée]ra|regarde la cam[ée]ra|facing the camera", re.I)
+
+
+def contradictions(trace, texte):
+    """1.4.246 (Philippe, 01/01 : « je pense que ce mélange d'ordres ») : ce que la phrase et le tracé disent de contraire, vu avant de payer."""
+    from . import trace_plan as TP
+    out, texte = [], texte or ""
+    va = [s for s in trace["sujets"] if s["genre"] != "objet" and len(s["points"]) > 1]
+    for s in va[:1]:
+        fin = s["points"][-1]
+        if FACE.search(texte) and s.get("regard", "trajet") not in ("camera", "tq_gauche", "tq_droite") and fin.get("voit") != "camera":
+            out.append(_("La phrase dit « face à la caméra », mais dans le tracé {n} finit dans un autre sens : réglez « Finit tourné » sur son dernier point.", n=s["nom"]))
+        if TP.postures(texte)[1] and fin.get("geste") not in TP.ASSIS:
+            out.append(_("La phrase dit de s'asseoir, mais {n} finit debout dans le tracé : mettez « S'assoit » sur son dernier point.", n=s["nom"]))
+        d = float(trace["duree"])
+        garde = (TP.horaires(s, d), TP.courbe(s["points"]))
+        lieux = [TP.ou(s, d * k / 60, d, garde) for k in range(61)]
+        cotes = set()
+        for m in trace.get("decor") or []:
+            for x, y, _z, _c in lieux:
+                if abs(y - m["y"]) <= m["dims"][1] / 2 and m["dims"][0] / 2 <= abs(x - m["x"]) <= m["dims"][0] / 2 + 1.5:
+                    cotes.add("droite" if x > m["x"] else "gauche")
+        dit = {c for c in ("droite", "gauche") if re.search(r"\bpar (?:la |sa )?" + c, texte, re.I)}
+        if len(dit) == 1 and cotes and not dit & cotes:
+            out.append(_("La phrase dit « par la droite », mais le tracé passe par la gauche.") if "droite" in dit else
+                       _("La phrase dit « par la gauche », mais le tracé passe par la droite."))
+    if va and CAMERA_DITE.search(texte):
+        out.append(_("La phrase parle de la caméra : c'est le réglage « Caméra » du tracé qui part, pas ces mots."))
+    return out
+
+
+def controle(seq, i, depart="", trace=None, taille=None):
     """[(bon ?, ce qui part ou ce qui manque)] : à lire avant de payer."""
     from . import images_fiche as IF, sequence_ia as Q
     pl, out = seq["plans"][i], []
@@ -350,10 +401,15 @@ def controle(seq, i, depart=""):
         out.append((False, _("L'image de départ montre l'ancienne fiche de {n}, et la vidéo gardera ce visage : refaites-la à l'étape « 4. Les images ».", n=n)))
     from . import trace_plan as TP
     lieu = TP.decors(seq, i, depart)
-    out.append((True, _("Le lieu : {k} image(s) en plus de l'image de départ.", k=len(lieu))) if lieu else
-               (False, _("Le lieu : seule l'image de départ le montre ; ce qui sort du cadre sera réinventé.")))
+    if donnees(pl).get("sans_lieu"):
+        out.append((True, _("Le lieu : l'image de départ seule, comme vous l'avez choisi.")))
+    else:
+        out.append((True, _("Le lieu : {k} image(s) en plus de l'image de départ.", k=len(lieu))) if lieu else
+                   (False, _("Le lieu : seule l'image de départ le montre ; ce qui sort du cadre sera réinventé.")))
     out.append((True, _("Les objets et leur état sont écrits (« Continuité… »).")) if Q.continuite(seq, pl) else
                (False, _("Objets : leur état n'est pas écrit (ordinateur ouvert, lampe allumée…).")))
+    if trace and taille:
+        out += [(False, x) for x in contradictions(trace, phrase(pl)) + TP.alertes(trace, taille)[:3]]
     return out
 
 
@@ -366,6 +422,8 @@ def _copie(seq, i, moteur=""):
     if moteur:
         s["moteur"] = moteur
         pl.pop("moteur", None)
+    if donnees(pl).get("sans_lieu"):
+        pl["_sans_lieu"] = True
     return s
 
 
@@ -391,7 +449,7 @@ def images_imposees(params, seq, i, trace, taille, b, depart, progression=None):
     gens = [p for p in seq["personnages"] if p["nom"].lower() in vus]
     fiches = [(p["nom"] + ": model sheet, exact face, hair and outfit", p["planche"]) for p in gens if p.get("planche") and os.path.isfile(p["planche"])]
     fiches += [(p["nom"] + ", close-up of the face", g) for p in gens for g in Q.gros_plans(p)[:1]]
-    fiches += [(TP.LEGENDE_DECOR, c) for c in TP.decors(seq, i, depart)[:1]]
+    fiches += [(TP.LEGENDE_DECOR, c) for c in ([] if sp.get("sans_lieu") else TP.decors(seq, i, depart)[:1])]
     place = ia.max_refs_image(params) - 2
     for n, t in enumerate((d / 2, max(0.0, d - 0.1))):
         progression and progression(0.02 + 0.05 * n, _("Image imposée {n} sur 2, rendue réelle par Gemini…", n=n + 1))
@@ -412,7 +470,7 @@ def images_imposees(params, seq, i, trace, taille, b, depart, progression=None):
     return out
 
 
-VERSION_CONSIGNE = 2          # 1.4.239 : les consignes d'avant contredisaient le gris : elles ne resservent pas
+VERSION_CONSIGNE = 3          # 1.4.239, 1.4.246 : les consignes d'avant contredisaient le gris : elles ne resservent pas
 
 
 def comparer(seq, i, essai):
@@ -434,11 +492,14 @@ def fabriquer(params, seq, i, ident, trace, taille, depart, final=False, b=None,
     definition = "" if final else petite_definition(ident)
     # la consigne de l'essai resservie au final : mêmes mots, même modèle
     avant = next((x for x in reversed(donnees(seq["plans"][i])["essais"]) if x["modele"] == ident and x["trace"] == trace and x["phrase"] == texte
-                  and x.get("consigne") and x.get("v") == VERSION_CONSIGNE), None)
+                  and x.get("consigne") and x.get("v") == VERSION_CONSIGNE
+                  and bool(x.get("sans_lieu")) == bool(donnees(seq["plans"][i]).get("sans_lieu"))), None)
     sortie = os.path.join(dossier(seq, i), f"{'final' if final else 'essai'}_{int(time.time() * 1000)}.mp4")
     if ident == "grok-15-ref":
         cles = images_imposees(params, seq, i, trace, taille, b, depart, av)
         pl["image"] = depart
+        if b.get("jeu"):                                     # 1.4.246 : la phrase ne dit plus le trajet, le tracé seul le dit
+            pl["action"] = b["action_en"]
         consigne = avant["consigne"] if avant else Q.consigne_grok(s, pl, params) + "\nEXACT BLOCKING, it prevails:\n" + _lettres(s, TP.en_mots(trace, taille))
         refs = Q.references_pour_grok(s, i, _references_grok(seq, i), True)
         GV.generer(params, ident, consigne, sortie, trace["duree"], seq.get("format", "16:9"), depart, lambda f: av(0.25 + 0.75 * f), arret,
@@ -453,7 +514,7 @@ def fabriquer(params, seq, i, ident, trace, taille, depart, final=False, b=None,
     gris = os.path.splitext(sortie)[0] + "_gris.mp4"          # la preuve de ce qui est parti
     if os.path.isfile(b.get("video") or ""):
         shutil.copy2(b["video"], gris)
-    return {"fichier": sortie, "gris": gris, "v": VERSION_CONSIGNE, "modele": ident, "trace": copy.deepcopy(trace), "phrase": texte, "consigne": consigne, "final": bool(final),
+    return {"fichier": sortie, "gris": gris, "v": VERSION_CONSIGNE, "sans_lieu": bool(donnees(seq["plans"][i]).get("sans_lieu")), "modele": ident, "trace": copy.deepcopy(trace), "phrase": texte, "consigne": consigne, "final": bool(final),
             "definition": definition or "720p", "duree": float(trace["duree"]), "quand": time.time(),
             "cles": donnees(seq["plans"][i]).get("cles")}
 
@@ -473,4 +534,5 @@ def essais(pl):
 def change_depuis(pl, trace, ident):
     """Les réglages ont-ils changé depuis le dernier essai ?"""
     e = essais(pl)
-    return bool(e) and (e[-1]["trace"] != trace or e[-1]["phrase"] != phrase(pl) or e[-1]["modele"] != ident)
+    return bool(e) and (e[-1]["trace"] != trace or e[-1]["phrase"] != phrase(pl) or e[-1]["modele"] != ident
+                       or bool(e[-1].get("sans_lieu")) != bool(donnees(pl).get("sans_lieu")))
