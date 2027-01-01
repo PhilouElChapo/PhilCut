@@ -14887,5 +14887,7 @@
  "Comparer au gris": "Mit dem Grau vergleichen",
  "Le gris envoyé et la vidéo reçue, côte à côte (gratuit)": "Der gesendete graue Entwurf und das erhaltene Video nebeneinander (kostenlos)",
  "Le gris et la vidéo, côte à côte": "Grau und Video nebeneinander",
- "Le gris envoyé est à gauche, la vidéo reçue à droite.": "Links der gesendete graue Entwurf, rechts das erhaltene Video."
+ "Le gris envoyé est à gauche, la vidéo reçue à droite.": "Links der gesendete graue Entwurf, rechts das erhaltene Video.",
+ "nouveau : plusieurs plans d'un même moment en un seul calcul (45 s), personnes fidèles à leur fiche (50 images), voix jointes, son compris ; 720p ; pas encore essayé avec une vraie clef": "neu: mehrere Einstellungen eines Moments in einem Durchgang (45 s), Personen getreu ihrem Steckbrief (50 Bilder), beigefügte Stimmen, mit Ton; 720p; noch nicht mit einem echten Schlüssel getestet",
+ "nouveau : texte ou image de départ, jusqu'à 45 s, son compris, 720p ; pas encore essayé avec une vraie clef": "neu: Text oder Startbild, bis 45 s, mit Ton, 720p; noch nicht mit einem echten Schlüssel getestet"
 }

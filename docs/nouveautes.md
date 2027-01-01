@@ -4,7 +4,12 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.239 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.240 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.240 (HappyWan, nouveau moteur video par fal.ai)
+- Deux nouveaux moteurs avec la clef fal.ai : « HappyWan » (texte ou image de depart, jusqu'a 45 s, son compris) et « HappyWan Reference » (personnes fideles a leur fiche, jusqu'a 50 images, voix jointes).
+- Sequence IA : avec HappyWan Reference, les plans d'un meme moment se font d'un seul calcul jusqu'a 45 s (15 s avec Kling O3). Chaque plan est decrit dans la consigne, puis la video est recoupee en ses plans.
+- Prix annonce avant l'envoi : 0,10 $ la seconde en 720p (0,05 $ en 480p pour l'essai rapide). Pas encore essaye avec une vraie clef.
 
 ### 1.4.239 (semi pro : la consigne dit enfin la meme chose que le gris)
 - La consigne envoyee avec le gris le contredisait : les places etaient comptees depuis la camera de depart (« hors de l'image » pour des points que le gris montre), et la camera etait dite placee comme sur l'image de depart. Elles sont maintenant dites a chaque instant, par rapport aux meubles (devant, au coin, derriere le bureau), avec le sens de la marche.

@@ -135,6 +135,23 @@ MODELES = [
      "max_images": 30, "max_voix": 10, "resolution": "720p", "prix_s": 0.506, "durees": list(range(4, 31)),
      "formats": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], "max_prompt": 4000,
      "note": _("comme Flash, plus fin et deux fois et demie plus cher ; pas encore essayé avec une vraie clef")},
+    # 1.4.240 (Philippe, 01/01/2027 : « HappyWan à intégrer ») : HappyWan (Alibaba, 07/12/2026) par fal.ai. Page API de fal relevée le
+    # 01/01/2027 (« alibaba/happy-wan/reference-to-video ») : consigne de 25 000 caractères au plus, 50 images (« reference_image_urls »,
+    # citées « Image 1 »…), 10 sons de 2 à 45 s (« reference_audio_urls », « Audio 1 »…), durée ENTIERE de 2 à 45 s, 480p 0,05 $/s,
+    # 720p 0,10 $/s, 1080p 0,20 $/s, son fabriqué (« audio »), formats 21:9 à 9:16. Plusieurs plans se décrivent dans la consigne
+    # (« Shot 1 (0-5 s): … »), pas dans un champ à part. Les pages texte seul et image de départ n'ont pas été lues : la même demande
+    # sert aux deux (la première image est « Image 1 »). Pas encore essayé avec une vraie clef.
+    {"id": "happywan-ref", "fournisseur": "fal", "nom": "HappyWan Référence : plusieurs plans jusqu'à 45 s, 50 images (fal)",
+     "modele": "alibaba/happy-wan/reference-to-video", "references": True, "ref_images": True, "happywan": True, "multi": True,
+     "max_continu": 45, "max_images": 50, "max_voix": 10, "duree_entiere": True, "resolution": "720p", "prix_s": 0.10,
+     "prix_petit": {"480p": 0.05}, "durees": list(range(2, 46)), "formats": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
+     "max_prompt": 6000, "niveau": "complexe",
+     "note": _("nouveau : plusieurs plans d'un même moment en un seul calcul (45 s), personnes fidèles à leur fiche (50 images), "
+               "voix jointes, son compris ; 720p ; pas encore essayé avec une vraie clef")},
+    {"id": "happywan", "fournisseur": "fal", "nom": "HappyWan (fal)", "modele": "alibaba/happy-wan/reference-to-video",
+     "happywan": True, "duree_entiere": True, "resolution": "720p", "prix_s": 0.10, "prix_petit": {"480p": 0.05},
+     "durees": list(range(2, 46)), "formats": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], "max_prompt": 6000,
+     "note": _("nouveau : texte ou image de départ, jusqu'à 45 s, son compris, 720p ; pas encore essayé avec une vraie clef")},
     {"id": "seedance-2", "fournisseur": "fal", "nom": "Seedance 2.0 (fal)", "modele": "bytedance/seedance-2.0/text-to-video",
      "modele_image": "bytedance/seedance-2.0/image-to-video", "prix_s": 0.30, "durees": list(range(4, 16)),
      "son_param": "generate_audio", "note": _("plans jusqu'à 15 s")},
@@ -301,7 +318,7 @@ def generer(params, ident, consigne, sortie, duree=5, format_="16:9", image=None
                            instants=instants, params=params)
     if m["fournisseur"] == "higgsfield":
         return generer_higgsfield(k, m, consigne, sortie, duree, image, progression, arret, format_=format_, son=son)
-    if m.get("references"):
+    if m.get("references") or m.get("happywan"):
         return generer_reference(k, m, consigne, sortie, duree, format_, image, image_fin, references, progression, arret, son,
                                  multi if m.get("multi") else None, voix=voix, instants=instants)
     return generer_fal(k, m, consigne, sortie, duree, format_, image, progression, arret, son)
@@ -449,6 +466,10 @@ def generer_reference(cle, m, consigne, sortie, duree=5, format_="16:9", image=N
         etapes = etapes_muse(duree, image_fin, instants)
         return attendre_fal(cle, m["modele"], corps_muse(cle, m, consigne, duree, format_, image, references, voix,
                                                          etapes=etapes), sortie, progression, arret, attente=600.0)
+    if m.get("happywan"):                 # 1.4.240 : HappyWan : images et sons cités « Image 1 », plusieurs plans dans la consigne
+        return attendre_fal(cle, m["modele"], corps_happywan(cle, m, consigne, duree, format_, image, references, voix,
+                                                             etapes=etapes_muse(duree, image_fin, instants), son=son, multi=multi),
+                            sortie, progression, arret, attente=900.0)
     if m.get("seedance26"):               # 1.4.205 : Seedance 2.6 : images et sons cités, la chanson guide le plan
         return attendre_fal(cle, m["modele"], corps_seedance26(cle, m, consigne, duree, format_, image, references, voix,
                                                                etapes=etapes_muse(duree, image_fin, instants), son=son), sortie,
@@ -637,6 +658,57 @@ def corps_seedance26(cle, m, consigne, duree, format_, image=None, references=No
             sons.append(envoi(extrait_voix(v[1], maxi=d, exact=len(v) > 2)))
             reste -= min(d, duree if len(v) > 2 else 12.0)
         corps["audio_urls"] = sons
+    return corps
+
+
+# ------------------------------------------------------------------ 1.4.240 : HappyWan (Alibaba, par fal.ai)
+HAPPYWAN_SON_MAX = 45.0          # secondes de son joint en tout (page API de fal, 01/01/2027), 2 s au moins chacun
+
+
+def plans_happywan(multi):
+    """Plusieurs plans d'un même moment, décrits dans la consigne comme le montre la page de fal : « Shot 1 (0-5 s): … »."""
+    lignes, t = [], 0
+    for n, (texte, d) in enumerate(multi):
+        d = max(1, int(round(float(d))))
+        lignes.append(f"Shot {n + 1} ({t}-{t + d} s): {texte.strip()}")
+        t += d
+    return "One continuous moment in several shots, cut in this order:\n" + "\n".join(lignes), t
+
+
+def texte_happywan(consigne, images, depart=False, voix=(), m=None):
+    """La consigne de Muse, avec les citations de HappyWan : « Image 1 », « Audio 1 » (pas de @)."""
+    t = texte_muse(consigne, images, depart, voix, m)
+    return re.sub(r"@(Image|Audio)(\d+)", r"\1 \2", t)
+
+
+def corps_happywan(cle, m, consigne, duree, format_, image=None, references=None, voix=None, envoyer=None, etapes=None, son=False,
+                   multi=None):
+    """La demande « reference-to-video » de HappyWan : première image et fiches (« Image 1 »…), voix (« Audio 1 »…), plusieurs plans
+    dans la consigne ; durée entière de 2 à 45 s."""
+    envoi = envoyer or (lambda ch: televerser(cle, ch))
+    if multi and len(multi) > 1:
+        consigne, duree = plans_happywan(multi)
+    depart = bool(image and os.path.exists(image))
+    etapes = [(ch, t) for ch, t in (etapes or []) if ch and os.path.exists(ch)]
+    place = int(m.get("max_images", 50)) - (1 if depart else 0) - len(etapes)
+    choisies = [(t, ch, "etape") for ch, t in etapes] + choisir_images_muse(references, place)
+    urls = ([envoi(reduire_muse(assez_grande(image)))] if depart else []) + [envoi(reduire_muse(assez_grande(i))) for _n, i, _r in choisies]
+    voix = [tuple(v) for v in (voix or []) if v[1] and os.path.exists(v[1])][:int(m.get("max_voix", 10))]
+    texte = texte_happywan(consigne, [(n, r) for n, _i, r in choisies], depart, voix, m)
+    noter_consigne("HappyWan", texte)
+    corps = {"prompt": texte, "duration": int(duree_reelle(m, duree)), "resolution": m.get("resolution", "720p"),
+             "aspect_ratio": format_ if format_ in m.get("formats", ()) else "16:9", "audio": bool(son or voix)}
+    if urls:
+        corps["reference_image_urls"] = urls
+    if voix:
+        reste, sons = HAPPYWAN_SON_MAX, []
+        for v in voix:
+            d = min(reste, 45.0 if len(v) > 2 else 25.0)
+            if d < 2.0:
+                break
+            sons.append(envoi(extrait_voix(v[1], maxi=d, exact=len(v) > 2)))
+            reste -= d
+        corps["reference_audio_urls"] = sons
     return corps
 
 

@@ -1974,6 +1974,8 @@ def groupe_continu(seq, i, a_faire, moteur_video, params):
     groupe = [i]
     if not continu_possible(seq, moteur_video, params):
         return groupe
+    from . import generateurs_video as GV
+    maxi = int((GV.modele(moteur_video, params) or {}).get("max_continu") or MAX_CONTINU)    # 1.4.240 : HappyWan, 45 s d'un calcul
     plans = seq["plans"]
     total = int(plans[i].get("duree") or DUREE_PLAN)
     if plans[i].get("clef") or plans[i].get("fin_reelle"):
@@ -1982,7 +1984,7 @@ def groupe_continu(seq, i, a_faire, moteur_video, params):
     while k < len(plans) and k in a_faire and len(groupe) < MAX_PLANS_CONTINU:
         pl = plans[k]
         d = int(pl.get("duree") or DUREE_PLAN)
-        if not pl.get("enchainer", True) or _depart_fixe(pl) or total + d > MAX_CONTINU:
+        if not pl.get("enchainer", True) or _depart_fixe(pl) or total + d > maxi:
             break
         if pl.get("clef") or pl.get("fin_reelle"):
             break                                    # une image clef ferme le moment : ce plan sera fait seul

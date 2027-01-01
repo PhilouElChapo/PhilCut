@@ -14896,5 +14896,7 @@
  "Comparer au gris": "Compare with the grey",
  "Le gris envoyé et la vidéo reçue, côte à côte (gratuit)": "The grey draft sent and the video received, side by side (free)",
  "Le gris et la vidéo, côte à côte": "The grey and the video, side by side",
- "Le gris envoyé est à gauche, la vidéo reçue à droite.": "The grey draft sent is on the left, the video received on the right."
+ "Le gris envoyé est à gauche, la vidéo reçue à droite.": "The grey draft sent is on the left, the video received on the right.",
+ "nouveau : plusieurs plans d'un même moment en un seul calcul (45 s), personnes fidèles à leur fiche (50 images), voix jointes, son compris ; 720p ; pas encore essayé avec une vraie clef": "new: several shots of one moment in a single run (45 s), people true to their reference sheet (50 images), attached voices, sound included; 720p; not yet tried with a real key",
+ "nouveau : texte ou image de départ, jusqu'à 45 s, son compris, 720p ; pas encore essayé avec une vraie clef": "new: text or start image, up to 45 s, sound included, 720p; not yet tried with a real key"
 }
