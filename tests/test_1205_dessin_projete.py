@@ -93,11 +93,11 @@ class Dessin(unittest.TestCase):
                   "maxime": {"chemin": ch, "en": "pilot", "fiche": "f", "genre_biblio": "personnage", "nom_biblio": "Maxime"}}
         plan = {"id": "plane_exploded", "en": "explodes", "duree": 7, "refs": ["piper_plane", "maxime"]}
         with mock.patch.object(B3, "ecrire", ecrire):
-            gris = MP.scene_plan3d({}, plan, (1280, 720), d, images)            # 1.4.109 : gris par défaut
+            gris = MP.scene_plan3d({"motion_pro_eclate": "avant"}, plan, (1280, 720), d, images)            # 1.4.109 : gris par défaut
             self.assertEqual(vu["dessins"], [])
             self.assertNotIn("fichiers_dessins", gris)
             self.assertIn("never one single box", vu.get("desc", ""))
-            sc = MP.scene_plan3d({"motion_pro_habiller": True}, plan, (1280, 720), d, images)
+            sc = MP.scene_plan3d({"motion_pro_habiller": True, "motion_pro_eclate": "avant"}, plan, (1280, 720), d, images)
         self.assertEqual(vu["dessins"], [("piper_plane", "yellow cartoon Piper")])      # pas la personne
         self.assertEqual(sc["fichiers_dessins"], {"piper_plane": ch})
         self.assertIn("DRAWINGS", B3._dessins(vu["dessins"]))

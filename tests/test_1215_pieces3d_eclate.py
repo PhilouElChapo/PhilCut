@@ -103,8 +103,8 @@ class PrixEtReglage(unittest.TestCase):
                 "plans3d": [{"id": "x", "en": "the plane explodes", "duree": 5, "refs": ["avion", "pilote"]}]}
         with mock.patch.object(V, "clef", lambda p, f: "k"), mock.patch.object(MP, "modele_guide", lambda p: {"nom": "k"}), \
                 mock.patch.object(V, "prix_guide", lambda g, d: 1.0):
-            avec = MP.prix(prep, "claude-sonnet-5-5", {})["plans3d"]
-            sans = MP.prix(prep, "claude-sonnet-5-5", {"motion_pro_pieces": False})["plans3d"]
+            avec = MP.prix(prep, "claude-sonnet-5-5", {"motion_pro_eclate": "avant"})["plans3d"]
+            sans = MP.prix(prep, "claude-sonnet-5-5", {"motion_pro_eclate": "avant", "motion_pro_pieces": False})["plans3d"]
         self.assertAlmostEqual(avec - sans, 0.20)              # l'avion seulement, pas le pilote
 
     def test_refs_objets(self):

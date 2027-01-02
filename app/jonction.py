@@ -136,6 +136,10 @@ def preparer_scene(scene):
     par_id = {o["id"]: o for o in sc["objets"]}
 
     def garde(o):
+        if o.get("eclate") or (o.get("partie_de") and sc.get("recette")):          # 1.4.251 : les pièces de l'éclaté (un « fond_boite » n'est pas un décor)
+            return True
+        if sc.get("recette") and not o.get("eclate"):
+            return False
         vu = set()
         while o is not None and o["id"] not in vu:
             if o["id"] in vrais:

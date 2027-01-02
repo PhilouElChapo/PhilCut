@@ -480,6 +480,33 @@ class DialogueMotionLibre(QDialog):
                                       "d'un coup."))
         self.pro_raccord.setChecked(bool(p.get("motion_pro_raccord", True)))
         gl.addWidget(self.pro_raccord, 11, 0, 1, 2)
+        # 1.4.251 (Philippe, 02/01/2027 : « tout doit être lié ») : l'éclaté du motion par le même moteur que l'Atelier image et la Fabrique
+        from . import eclate_recette as ER
+        self.pro_eclate = QComboBox()
+        self.pro_eclate.addItem(_("Pièces détaillées, inventées par l'IA (Blender)"), "blender")
+        self.pro_eclate.addItem(_("Comme le Piper du 23/12 (OmniPart ou volumes simples)"), "avant")
+        self.pro_eclate.setToolTip(_("Un objet de votre texte s'ouvre en morceaux puis revient : l'IA écrit ses vraies pièces d'après votre image ou votre phrase, et le "
+                                     "sens où chacune part. L'autre choix garde le réglage qui a réussi le Piper."))
+        self.pro_details = QComboBox()
+        for k_, lib, _n in ER.NIVEAUX:
+            self.pro_details.addItem(f"{lib} : {_prix(ER.PRIX_ECRIRE[k_])} $", k_)
+        self.pro_details.setToolTip(_("Plus il y a de pièces, plus c'est convaincant ; l'IA coûte un peu plus et Blender est un peu plus long"))
+        self.pro_poussiere = QCheckBox(_("Eclaté : poussière et étincelles"))
+        self.pro_poussiere.setChecked(bool(p.get("motion_pro_poussiere")))
+        self.pro_noms = QCheckBox(_("Eclaté : noms des pièces affichés"))
+        self.pro_noms.setChecked(bool(p.get("motion_pro_noms")))
+        for r_, (lib, cb, cle) in enumerate(((_("Eclaté"), self.pro_eclate, "motion_pro_eclate"), (_("Détails"), self.pro_details, "motion_pro_details"))):
+            cb.setCurrentIndex(max(0, cb.findData(p.get(cle) or {"motion_pro_eclate": "blender", "motion_pro_details": "riche"}[cle])))
+            cb.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            cb.setMinimumContentsLength(18)
+            hx = QHBoxLayout()
+            hx.addWidget(QLabel(lib))
+            hx.addWidget(cb, 1)
+            gl.addLayout(hx, 12 + r_, 0, 1, 2)
+            cb.currentIndexChanged.connect(lambda _i, c=cle, w=cb: self.params.__setitem__(c, w.currentData()))
+        for r_, (w, cle) in enumerate(((self.pro_poussiere, "motion_pro_poussiere"), (self.pro_noms, "motion_pro_noms"))):
+            gl.addWidget(w, 14 + r_, 0, 1, 2)
+            w.toggled.connect(lambda on, c=cle: self.params.__setitem__(c, bool(on)))
         for w in (self.pro_dessins, self.pro_videos, self.pro_guide):
             w.toggled.connect(lambda _on: self._maj())
         self.pro_video_par.currentIndexChanged.connect(lambda _i: self._maj())
@@ -1119,6 +1146,10 @@ class DialogueMotionLibre(QDialog):
             lignes.append(_("Plan 3D guidé par {m} ({p} $) : {l} ; le brouillon Blender est gratuit et vous le regardez avant.",
                             m=(g or {}).get("nom", "?"), p=_prix(prix.get("plans3d", 0)),
                             l=", ".join(f"{x['id']} ({x['duree']} s)" for x in prep["plans3d"])))
+            if MP.eclate_par_blender(self.params, prep):
+                from . import eclate_recette as ER
+                lignes.append(_("Eclaté : l'IA écrit les pièces, {d} (compris dans le prix du plan 3D).", d=dict((k, l.lower()) for k, l, _n in ER.NIVEAUX)[
+                    self.params.get("motion_pro_details") or "riche"]))
             if not blender.trouver(self.params):
                 if getattr(self, "_test_oui", False) or choisir_clair(
                         self, self.windowTitle(), _("Le plan 3D guidé a besoin de Blender (logiciel libre, environ {t} Mo, "
@@ -1225,7 +1256,7 @@ class DialogueMotionLibre(QDialog):
         if not any(miennes & set(x.get("refs") or []) for x in prep.get("plans3d") or []):
             return True
         g = MP.modele_guide(self.params)
-        if g is None or g.get("max_images", 0) > 0 or MP.avec_pieces(self.params):
+        if g is None or g.get("max_images", 0) > 0 or MP.avec_pieces(self.params) or MP.eclate_par_blender(self.params, prep):
             return True                     # 1.4.188 : avec de vraies pièces, la fenêtre du brouillon propose Blender, sans ce modèle
         autres = [m for m in GV.guides(self.params) if m.get("max_images", 0) > 0 and not m.get("sans_video")][:3]
         duree = max(x["duree"] for x in prep["plans3d"])
@@ -1312,6 +1343,11 @@ class DialogueMotionLibre(QDialog):
             from . import jonction as J
             for plan in prep["plans3d"]:
                 pieces = {}
+                try:                             # 1.4.251 : n'importe quel objet, avec ou sans décor, profite du raccord
+                    from . import eclate_recette as ER
+                    ER.preparer_sujet(params, plan, res["images"], tuple(a["taille"]), dossier)
+                except Exception as err:      # noqa: BLE001
+                    ratees.append(_("raccord invisible : {e}", e=texte_erreur(err)[:160]))
                 try:                             # 1.4.190 : l'image dont l'éclaté part et où il revient, décidée avant tout le reste
                     if J.possible(params, plan, res["images"]):
                         t.avancer(0.64, _("L'IA place « {i} » dans le décor (raccord invisible)…", i=J._sujet(plan, res["images"])))
@@ -1322,7 +1358,7 @@ class DialogueMotionLibre(QDialog):
                 except Exception as err:      # noqa: BLE001 : sans jonction, le plan se fait comme avant
                     plan.pop("jonction", None)
                     ratees.append(_("raccord invisible : {e}", e=texte_erreur(err)[:160]))
-                if MP.avec_pieces(params):       # 1.4.121 : le sujet dessiné devient un objet 3D en vraies pièces (OmniPart)
+                if MP.avec_pieces(params) and not MP.eclate_par_blender(params, {"plans3d": [plan]}):       # 1.4.121 : le sujet dessiné devient un objet 3D en vraies pièces (OmniPart)
                     from . import pieces3d as P3
                     for i in MP.refs_objets(plan, res["images"]):
                         t.avancer(0.66, _("Objet 3D en pièces d'après le dessin « {i} » (OmniPart, {p} $)…", i=i,

@@ -4,7 +4,16 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.250 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.251 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.251 (un seul moteur d'eclate, relie partout)
+- Le motion design, le motion long, l'Atelier image et la Fabrique utilisent le meme moteur d'eclate. « En plusieurs morceaux qui montent puis revient » suffit : l'IA reconnait l'eclate, quels que soient les mots.
+- Chaque piece part dans son sens : vers le haut pour un hamburger, tout autour pour un avion (ailes de cote, helice devant, roues dessous). « Les pieces partent » permet de choisir.
+- La photo telle quelle : l'objet est detoure, l'eclate commence et finit sur la photo, et chaque piece porte son morceau de photo.
+- Dans le motion, l'objet part de l'image du film et y revient, avec ou sans decor. « Look pro » : « Eclate » (ou « Comme le Piper du 23/12 »), « Details », poussiere et etincelles, noms des pieces.
+- 28 pieces de plus dans Blender : quatre formes universelles (profil tourne, contour decoupe, tube, coque), et ressort, roulement, boulon, ecrou, piston, bielle, cylindre de moteur, chaine, courroie, aile, helice, roue, circuit, puce, ecran, objectif, semelle, tissu, flacon, gelule, bacon, oeuf, champignon, gouttes.
+- Vue en coupe, noms des pieces avec leurs traits (image ou video, meme habillee par l'IA), poussiere et etincelles.
+- Huit images au lieu de six : la coupe et l'eclate avec ses noms en plus.
 
 ### 1.4.250 (l'eclate d'un objet par Blender, d'apres une phrase ou une photo)
 - Fabrique IA, « Animation (motion design) », « Eclate d'un objet par Blender… » ; ou Atelier image, onglet « Objets », « Eclater cet objet… » (d'apres la photo). Une seule et meme fenetre.

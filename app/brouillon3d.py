@@ -24,9 +24,10 @@ from .langue import _
 FORMES = ("cube", "cylindre", "sphere", "cone", "tore", "plan", "glb", "mannequin", "pivot",
           "oeuf",          # 1.4.169 : une personne en œuf de couleur (place et déplacement seulement, guide RFIA)
           # 1.4.110 (Philippe, 13/12 : « le truc fabriqué en Blender faut l'améliorer » : un avion en boîte) : formes profilées
-          "fuseau", "aile", "helice", "roue", "capot")
+          "fuseau", "aile", "helice", "roue", "capot",
+          "eclate")        # 1.4.251 : un objet qui s'éclate, déplié en pièces fines (eclate_recette)
 MAX_OBJETS, MAX_CLES, DUREE_MAX = 60, 40, 15.0
-MAX_PIECES, MAX_CLES_PIECE = 160, 240        # 1.4.89 : mannequins dépliés (pièces et poses écrites par PhilCut, pas par l'IA)
+MAX_PIECES, MAX_CLES_PIECE = 260, 240        # 1.4.89 : mannequins dépliés (pièces et poses écrites par PhilCut, pas par l'IA)
 ID = re.compile(r"^[a-z0-9_]{1,24}$")
 
 
@@ -76,17 +77,27 @@ def valider(scene, dossiers_glb=()):
     vus = set()
     brut = [o for o in (scene.get("objets") or []) if isinstance(o, dict)]
     ia_ = [o for o in brut if not o.get("partie_de")][:MAX_OBJETS]
+    from . import eclate_recette as ER
     for o in (ia_ + [o for o in brut if o.get("partie_de")])[:MAX_PIECES]:
         i = _slug(o.get("id"))
         while i in vus:
             i = (i + "_2")[:24]
         vus.add(i)
-        forme = o.get("forme") if o.get("forme") in FORMES else "cube"
+        fine = bool(o.get("partie_de")) and "detail" in o and o.get("forme") in ER.FORMES      # une pièce d'éclaté (un œuf, un pantin n'en ont pas)
+        forme = o.get("forme") if fine or o.get("forme") in FORMES else "cube"
         ob = {"id": i, "forme": forme, "dims": [_nombre(x, 0.005, 200, 1) for x in _vec(o.get("dims"), [1, 1, 1])],
               "couleur": _hex(o.get("couleur"), "#9a9a9a"), "parent": _slug(o["parent"]) if o.get("parent") else None,
               "cles": []}
         if o.get("partie_de"):
             ob["partie_de"] = _slug(o["partie_de"])
+        if fine:
+            ob.update(dims=[_nombre(x, 0.002, 200, 1) for x in _vec(o.get("dims"), [1, 1, 1])], couleur2=_hex(o.get("couleur2"), "") or None,
+                      matiere=o.get("matiere") if o.get("matiere") in ER.MATIERES else "mat", detail=ER.detail_net(o.get("detail")),
+                      **({"photo": o["photo"]} if ER._boite_photo(o.get("photo")) else {}))
+        if forme == "eclate" or isinstance(o.get("eclate"), dict):           # la racine d'un éclaté (à déplier, ou déjà dépliée)
+            e = (o.get("eclate") or {}).get("eclatement") if isinstance(o.get("eclate"), dict) else o.get("eclatement")
+            ob["eclate"] = {"eclatement": [{"t": round(_nombre(c.get("t"), 0, duree, 0), 3), "ecart": round(_nombre(c.get("ecart"), 0, 3, 0), 3)}
+                                           for c in sorted([c for c in e or [] if isinstance(c, dict)], key=lambda c: _nombre(c.get("t"), 0, duree, 0))[:20]]}
         if forme in ("oeuf", "mannequin") and o.get("regards"):          # 1.4.235 : où regarde la tête, à chaque instant choisi
             ob["regards"] = _regards(o["regards"], duree)
         if o.get("dessin"):                                 # 1.4.106 : pièce habillée par ce dessin de référence
@@ -165,6 +176,20 @@ def valider(scene, dossiers_glb=()):
             pieces = _deplier_oeuf(ob, duree)
             objets += pieces
             vus.update(x["id"] for x in pieces)
+        elif ob["forme"] == "eclate":
+            ob["forme"] = "pivot" if isinstance(scene.get("recette"), dict) else "cube"
+            objets.append(ob)
+            if ob["forme"] == "pivot":                       # l'objet de la recette, à la taille voulue (dims : sa largeur)
+                k = max(ob["dims"][:2]) / 1.4
+                for c in ob["cles"]:
+                    c["echelle"] = round(c.get("echelle", 1) * k, 4)
+                ob["dims"] = [1, 1, 1]
+                ob["cles"][0].setdefault("echelle", round(k, 4))
+                if not ob["eclate"]["eclatement"]:
+                    ob["eclate"]["eclatement"] = [{"t": round(duree * a, 3), "ecart": b} for a, b in ((0.1, 0), (0.42, 1), (0.62, 1), (0.95, 0))]
+                pieces = ER.pieces_animees(scene["recette"], ob["eclate"]["eclatement"], duree, ob["id"])
+                objets += pieces
+                vus.update(x["id"] for x in pieces)
         elif ob["forme"] != "mannequin":
             objets.append(ob)
         elif n_mq >= MQ.MAX_MANNEQUINS or len(objets) + 27 > MAX_PIECES:
@@ -208,6 +233,9 @@ def valider(scene, dossiers_glb=()):
         out["camera_fixe"] = True
     if scene.get("camera_exacte"):                           # 1.4.199 : le cadre de l'image du plan, jamais recadré
         out["camera_exacte"] = True
+    if isinstance(scene.get("recette"), dict):               # 1.4.251 : l'éclaté : ses pièces, la photo, ce qui se pose dessus
+        out["recette"] = scene["recette"]
+        out.update({k: scene[k] for k in ("photo", "effets", "noms", "coupe", "beau", "finesse", "ouvert") if scene.get(k)})
     if isinstance(scene.get("jonction"), dict):              # 1.4.190 : l'image dont le plan part et où il revient
         out["jonction"] = scene["jonction"]
     p = _slug(scene.get("principal")) if scene.get("principal") else ""
@@ -333,7 +361,7 @@ def changer_modelisation(scene, ident, forme):
             o["forme"] = forme
             if forme == "mannequin" and not o.get("gestes"):
                 o["gestes"] = [{"t": 0, "geste": "debout"}]
-    neuve = valider(plie, [os.path.dirname(o["fichier"]) for o in plie["objets"] if o.get("fichier")])
+    neuve = valider(_avec_recette(plie, scene), [os.path.dirname(o["fichier"]) for o in plie["objets"] if o.get("fichier")])
     for k in ("pieces_glb", "dessins_ref", "fichiers_dessins", "jonction"):
         if scene.get(k):
             neuve[k] = scene[k]
@@ -355,6 +383,8 @@ the set). Every person of the shot is in the scene, even one who enters later (o
    canopy, shell)), "couleur": "#hex", "parent": "id" or null (a child follows its parent; its
    keys are then relative to the parent), "cles": [{"t": seconds, "pos": [x, y, z], "rot": [x, y, z] degrees, "echelle": 1}]}],
  "camera": {"cles": [{"t": seconds, "pos": [x, y, z], "vise": [x, y, z] (point looked at), "focale": mm (35 normal, 85 tight)}]}}
+OBJECT THAT COMES APART: when the message says so, the exploding object is ONE object {"id", "forme": "eclate", "dims": [width, width, width] metres, "cles" (its
+path: "pos" = its foot on the ground), "eclatement": [{"t": seconds, "ecart": 0 whole, 1 open}]}; PhilCut builds all its parts itself.
 PEOPLE: never build a person from parts; use ONE object {"id": "name", "forme": "mannequin", "taille": height in metres
 (1.75), "couleur": "#hex" (top), "couleur_bas": "#hex" (trousers), "fiche": "library id" if the person is one of the LIBRARY
 CHARACTERS below, "gestes": [{"t": seconds, "geste": name}], "cles": [{"t", "pos" (feet on the ground), "rot" [0, 0, z]}]}.
@@ -516,11 +546,13 @@ def corriger(params, scene, remarque, objets_glb=None, dossiers_glb=(), personna
         objets_glb = scene["pieces_glb"]
         dossiers_glb = tuple(dossiers_glb or ()) + tuple({os.path.dirname(v["fichier"]) for v in objets_glb.values()
                                                           if isinstance(v, dict)})
+    if scene.get("recette") and not personnes(scene):          # 1.4.251 : un éclaté seul : la remarque change ses pièces et son mouvement
+        return _corriger_eclate(params, scene, remarque)
     texte = ("CURRENT SCENE:\n" + json.dumps(replier(scene), ensure_ascii=False) + "\n\nCHANGE ASKED BY THE USER (keep everything else):\n"
              + remarque)
     r = _demander_scene(params_3d(params, True), _consigne(L, H, scene["duree"], bool(objets_glb)) + _bibliotheque(objets_glb)
                         + _personnages(personnages), texte + "\n" + _dessins(dessins))
-    neuve = valider(distinguer(r), dossiers_glb)
+    neuve = valider(_avec_recette(distinguer(r), scene), dossiers_glb)
     if scene.get("pieces_glb"):
         neuve["pieces_glb"] = scene["pieces_glb"]
         marquer_pieces(neuve, scene["pieces_glb"])
@@ -528,6 +560,29 @@ def corriger(params, scene, remarque, objets_glb=None, dossiers_glb=(), personna
         if scene.get(k):
             neuve[k] = scene[k]
     return neuve
+
+
+def _avec_recette(brut, scene):
+    """La scène réécrite par l'IA garde les pièces de l'éclaté, qu'elle ne voit que comme un seul objet."""
+    if isinstance(brut, dict) and scene.get("recette"):
+        brut.update({k: scene[k] for k in ("recette", "photo", "effets", "noms", "coupe", "ouvert") if scene.get(k)})
+    return brut
+
+
+def _corriger_eclate(params, scene, remarque):
+    from . import eclate_recette as ER
+    r = ER.corriger(params, scene["recette"], remarque, (params or {}).get("motion_pro_details") or "riche", scene.get("photo"))
+    regl = dict(scene["recette"].get("reglages") or {}, **(r.get("reglages") or {}))
+    r["reglages"] = regl
+    j = scene.get("jonction")
+    neuve = ER.scene(r, scene["taille"], regl.get("ecart", 1.0), regl.get("penche"), regl.get("hauteur", r.get("vue", 16.0)), regl.get("duree", scene["duree"]),
+                     regl.get("remonter", True), noms=bool(regl.get("noms", scene.get("noms"))), effets=bool(regl.get("effets", scene.get("effets"))),
+                     coupe=bool(regl.get("coupe", scene.get("coupe"))), photo=scene.get("photo"), fixe=bool(j), tour=0 if j else 40.0)
+    neuve["fond"] = scene["fond"]
+    neuve.pop("beau", None)
+    if j:
+        neuve["jonction"] = j
+    return valider(neuve)
 
 
 def marquer_dessin(scene, dessin):
@@ -593,6 +648,11 @@ def replier(scene):
                 o["couleur_bas"] = o["oeuf"]["couleur_bas"]
             o.pop("oeuf", None)
             o.pop("dims", None)
+        elif isinstance(o.get("eclate"), dict):             # 1.4.251 : l'objet éclaté redevient une seule chose ; ses pièces sont refaites
+            k = max([c.get("echelle", 1) for c in o.get("cles") or []] or [1])
+            o = dict(o, forme="eclate", eclatement=o["eclate"].get("eclatement") or [], dims=[round(1.4 * k, 3)] * 3,
+                     cles=[{a: b for a, b in c.items() if a != "echelle"} for c in o.get("cles") or []])
+            o.pop("eclate")
         objets.append(o)
     out["objets"] = objets
     return out
@@ -603,7 +663,10 @@ def replier(scene):
 # partaient et revenaient en 1 à 2 s. Un éclaté : 1 s entier, 3 s pour s'ouvrir, 2 s ouvert, 3 s pour se refermer
 # 1.4.190 (Philippe, 23/12 23h46 : « on a ralenti, mais un peu trop ») : 2,2 s pour s'ouvrir et autant pour se refermer
 DUREE_ECLATE, OUVERTURE_MINI = 7.0, 2.2
-ECLATE = re.compile(r"explod|break(?:s|ing)? (?:apart|into)|comes? apart|disassembl|separat\w+ (?:into|parts)|éclat|démont", re.I)
+# 1.4.251 : « en plusieurs morceaux qui montent, puis revient à l'état initial » est un éclaté aussi, quel que soit le verbe
+ECLATE = re.compile(r"explod|break(?:s|ing)? (?:apart|into)|(?:com|fl|tak|pull|fall|drift|float)\w* apart|disassembl|dismantl|deconstruct|separat\w+ (?:into|parts)|"
+                    r"split\w* (?:into|apart)|(?:parts|pieces|layers|components|ingredients) (?:\w+ ){0,3}(?:rise|lift|float|fly|separate|move apart|levitate)|"
+                    r"éclat|démont|(?:en|plusieurs|ses) (?:morceaux|pièces)", re.I)
 
 
 def est_eclate(texte):
@@ -622,11 +685,14 @@ def _au_temps(scene, f, duree):
         temps(o.get("cles"))
         temps(o.get("eclatement"))
         temps(o.get("gestes"))
+        temps((o.get("eclate") or {}).get("eclatement"))
         for g in ("mannequin", "oeuf"):
             if isinstance(o.get(g), dict):
                 temps(o[g].get("gestes"))
                 temps(o[g].get("regards"))
     temps((out.get("camera") or {}).get("cles"))
+    if out.get("ouvert"):
+        out["ouvert"] = round(f(float(out["ouvert"])), 3)
     out["duree"] = round(duree, 3)
     return out
 
@@ -675,14 +741,14 @@ def rythmer(scene, description=""):
 
 def en_pieces(scene):
     """Un objet en vraies pièces (fait d'après mon image) est dans la scène : le rendu Blender peut servir d'image finale."""
-    return any(o.get("forme") == "glb" and o.get("fichier") for o in scene.get("objets") or [])
+    return bool(scene.get("recette")) or any(o.get("forme") == "glb" and o.get("fichier") for o in scene.get("objets") or [])
 
 
 def tourner(scene, degres=90):
     """L'objet en pièces tourné sur lui-même (sa face n'est pas toujours la bonne à la sortie d'OmniPart)."""
     out = copy.deepcopy(scene)
     for o in out.get("objets") or []:
-        if o.get("forme") == "glb":
+        if o.get("forme") == "glb" or o.get("eclate"):
             for c in o.get("cles") or []:
                 r = list(c.get("rot") or [0, 0, 0])
                 c["rot"] = [r[0], r[1], round(r[2] + degres, 2)]
@@ -711,10 +777,16 @@ def en_gris(scene):
     return out
 
 
+def _encoder(d, scene, sortie):
+    from . import jonction as J, moteur
+    moteur.lancer(["-y", "-v", "error", "-framerate", str(scene["cadence"]), "-i", os.path.join(d, "img_%04d.png"),
+                   "-vf", "scale=out_color_matrix=bt709:out_range=tv", *J.moteur_709(), "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", sortie])
+
+
 def fabriquer(scene, sortie, params=None, progression=None, arret=lambda: False, dessins=None, par_image=None):
     """Le brouillon en MP4 (sans son) ; renvoie {video, positions, premiere, derniere} (images PNG de début et de fin).
     dessins : {id: chemin du dessin} projetés sur les pièces marquées (1.4.106 ; sinon ceux gardés dans la scène)."""
-    from . import blender, moteur
+    from . import blender
     from . import jonction as J
     if isinstance(scene.get("jonction"), dict) and os.path.isfile(scene["jonction"].get("decor") or ""):
         scene = J.preparer_scene(scene)
@@ -733,23 +805,33 @@ def fabriquer(scene, sortie, params=None, progression=None, arret=lambda: False,
         scene["fichiers_dessins"] = dict(fichiers)
         if brut.get("dessins_ref"):
             scene["dessins_ref"] = brut["dessins_ref"]
+    if scene.get("beau") and scene.get("photo"):              # 1.4.251 : chaque pièce porte son morceau de la photo
+        from . import eclate_recette as ER
+        ER.plaquettes(scene, d)
     with open(os.path.join(d, "scene.json"), "w", encoding="utf-8") as f:
         json.dump(scene if fichiers or (params or {}).get("brouillon_couleurs") else en_gris(scene), f)
     blender.rendre(os.path.join(d, "scene.json"), d, params, progression, arret)
     images = sorted(x for x in os.listdir(d) if x.startswith("img_") and x.endswith(".png"))
     if not images:
         raise RuntimeError(_("Blender n'a rendu aucune image."))
+    for o in scene["objets"]:
+        o.pop("plaque", None)
     if par_image:                                             # 1.4.188 : rendu transparent posé sur le décor, image par image
         for n, x in enumerate(images):
             par_image(os.path.join(d, x), n, len(images))
-    moteur.lancer(["-y", "-v", "error", "-framerate", str(scene["cadence"]), "-i", os.path.join(d, "img_%04d.png"),
-                   "-vf", "scale=out_color_matrix=bt709:out_range=tv", *J.moteur_709(), "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", sortie])
+    avec_effets = bool(scene.get("recette") and scene.get("effets"))
+    if not avec_effets:
+        _encoder(d, scene, sortie)
     base = os.path.splitext(sortie)[0]
     shutil.copy2(os.path.join(d, images[0]), base + "_premiere.png")
     shutil.copy2(os.path.join(d, images[-1]), base + "_derniere.png")
     with open(os.path.join(d, "positions.json"), encoding="utf-8") as f:
         pos = json.load(f)
     pos = J.deplacer_positions(pos, (getattr(par_image, "memoire", None) or {}).get("m"), scene["taille"])
+    if avec_effets:                                           # 1.4.251 : poussière et étincelles, aux places de Blender
+        from . import effets_eclate as EE
+        EE.poussieres([os.path.join(d, x) for x in images], pos, scene, arret)
+        _encoder(d, scene, sortie)
     with open(base + "_positions.json", "w", encoding="utf-8") as f:
         json.dump(pos, f)
     scene.pop("textures", None)                              # fichiers du dossier temporaire, effacé juste après
@@ -833,7 +915,7 @@ def relire(params, scene, video, description, n=4):
     defauts = [str(x)[:240] for x in (r.get("defauts") or []) if x][:8]
     if r.get("ok") or not isinstance(r.get("scene"), dict):
         return defauts, None
-    neuve = valider(distinguer(r["scene"]), dossiers)
+    neuve = valider(_avec_recette(distinguer(r["scene"]), scene), dossiers)
     if scene.get("pieces_glb"):
         neuve["pieces_glb"] = scene["pieces_glb"]
         marquer_pieces(neuve, scene["pieces_glb"])
@@ -921,7 +1003,7 @@ def _pour_la_consigne(scene):
         o = {k: v for k, v in o.items() if k != "regards"}      # dit en mots dans la description, pas en 120 lignes de degrés
         objets.append(o)
     return {k: v for k, v in dict(s, objets=objets).items()
-            if k not in ("fond", "couleur_sol", "pieces_glb", "fichiers_dessins", "dessins_ref")}
+            if k not in ("fond", "couleur_sol", "pieces_glb", "fichiers_dessins", "dessins_ref", "recette", "photo")}
 
 
 def consigne_video(params, scene, description, legendes):
@@ -935,6 +1017,9 @@ def consigne_video(params, scene, description, legendes):
              + json.dumps(_pour_la_consigne(scene), ensure_ascii=False))
     qui = qui_est_qui(scene, legendes)
     r = ia.demander(params, CONSIGNE_VIDEO.replace("{images}", roles), qui + texte, max_jetons=3000).strip()
+    if scene.get("recette"):
+        from . import eclate_recette as ER
+        r += ER.phrase_video(scene["recette"])
     return qui + r                                         # écrit par PhilCut, toujours en tête : l'IA pouvait l'oublier
 
 

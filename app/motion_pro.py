@@ -174,7 +174,9 @@ the production. Answer in JSON only:
    an exploded view and reassembles, a camera that flies through or around a scene. Allowed: {plans3d}. It is a full-frame shot
    filmed by a video AI that follows a 3D draft. {"id": "short_id", "en": "precise English description of the shot second by
    second: subject, each motion with its seconds, camera path, background, style", "duree": 3 to 12 (an exploded view that closes
-   again needs 7: 1 s whole, 2.2 s to open, 1.6 s held, 2.2 s to close), "refs": [ids of the
+   again needs 7: 1 s whole, 2.2 s to open, 1.6 s held, 2.2 s to close), "eclate": true when an object comes apart into its parts, whatever words the user uses
+   (explodes, in several pieces that rise, taken apart, its ingredients fly up...): this is ALWAYS a guided 3D shot; say in "en" which way the parts go and whether
+   it comes back whole, "refs": [ids of the
    "images" above that define the look of the subject (the airplane drawing…); when the subject is one of MY IMAGES, use the
    id of that image: never draw a second version of it]}. In "en", also describe the SET: the same place, ground, sky, colours and light as
    the rest of the animation (never a plain studio background), so that the shot follows on from the other scenes. Draw everything else (the arrival before, the
@@ -253,6 +255,9 @@ def lire_preparation(d, noms_blocs, avec_images=True, avec_videos=True, noms_pix
         refs = [_slug(r, "") for r in (x.get("refs") or []) if isinstance(r, str)]
         if not plan3d_complet(x["en"]):                # 1.4.116 : un plan coupé (« Full-fr ») n'est jamais gardé
             continue
+        if x.get("eclate") is True and not est_eclate(x["en"]):      # 1.4.251 : dit par l'IA, quels que soient les mots
+            x["en"] = "Exploded view: " + str(x["en"])
+            duree = max(duree, int(DUREE_ECLATE))
         plans3d.append({"id": i, "en": str(x["en"]).strip()[:900], "duree": duree,
                         "refs": [r for r in refs if r in {im["id"] for im in images} | {m["id"] for m in mes or ()}]})
     return {"complexite": cx, "blocs": blocs, "images": images[:MAX_IMAGES], "videos": videos[:MAX_VIDEOS],
@@ -513,12 +518,15 @@ def prix(prep, modele_id, params=None, tours=2):
     relecture = tours * (0.03 + prix_ecrire(modele_id) * 0.8)
     g = modele_guide(params or {})
     p3 = sum(GV.prix_guide(g, x["duree"]) + prix_scene(params or {}) for x in prep.get("plans3d") or []) if g else 0.0
+    from . import eclate_recette as ER
+    par_recette = [x for x in prep.get("plans3d") or [] if ER.par_blender(params, x)]
+    p3 += sum(ER.prix_plan(params) - (prix_scene(params or {}) if g else 0) for _x in par_recette)
     if g and avec_pieces(params or {}):                    # 1.4.121 : un objet 3D en pièces par sujet dessiné (OmniPart)
         from . import pieces3d as P3
         objets = {im["id"] for im in prep.get("images") or [] if not im.get("telle") and not _personne(im)}
         miennes = {im["id"] for im in prep.get("images") or [] if im.get("telle") and not im.get("decor")}
         p3 += P3.PRIX * sum(min(2, len([r for k, r in enumerate(x.get("refs") or []) if r in objets or (k == 0 and r in miennes)]))
-                            for x in prep.get("plans3d") or [])
+                            for x in prep.get("plans3d") or [] if x not in par_recette)
     out = {"dessins": PRIX_IMAGE * len([i for i in prep.get("images") or [] if not i.get("telle")
                                         and i.get("id") not in deja.get("images", {})]), "videos": pv, "plans3d": p3, "ecrire": ecrire,
            "relecture": relecture}
@@ -767,6 +775,13 @@ def avec_pieces(params):
     return bool((params or {}).get("motion_pro_pieces", True)) and P3.disponible(params)
 
 
+def eclate_par_blender(params, prep):
+    """Tous les plans 3D de cette animation sont-ils des éclatés confiés au moteur commun ?"""
+    from . import eclate_recette as ER
+    plans = prep.get("plans3d") or []
+    return bool(plans) and all(ER.par_blender(params, x) for x in plans)
+
+
 def _personne(v):
     """Un dessin d'après une fiche de personnage de la bibliothèque (pas un objet)."""
     return ("fiche" in v or bool(v.get("genre_biblio"))) and v.get("genre_biblio") != "objet"
@@ -818,6 +833,21 @@ def scene_plan3d(params, plan, taille, dossier, images=None, habiller=None, piec
         if habiller else []
     if habiller is None:
         habiller = bool((params or {}).get("motion_pro_habiller", False))
+    from . import eclate_recette as ER
+    if ER.par_blender(params, plan, pieces):                   # 1.4.251 : un seul moteur d'éclaté, le même que l'Atelier image et la Fabrique
+        seul = not persos and "set" not in (images or {})      # « set » : plan d'un film : son lieu, ou la dernière image du plan d'avant
+
+        def autour(recette):
+            """Des personnes ou un lieu filmé : l'IA place tout le reste, l'objet y est une seule chose."""
+            lieu_ = decor_du_plan(plan, images)
+            d = (desc + f"\nTHE EXPLODING OBJECT is \"{recette['titre'] or 'objet'}\": place it with forme \"eclate\" (one object), at its real size."
+                 + (f"\nPicture \"{lieu_}\" is THE SET, seen from the camera at t = 0: same viewpoint; people move in its free space." if lieu_ else ""))
+            sc_ = B3._demander_scene(B3.params_3d(params), B3._consigne(*t, plan["duree"], False) + B3._personnages(persos), d, {p["id"]: p["nom"] for p in persos},
+                                     images=[images[lieu_]["chemin"]] if lieu_ else None)
+            if not any(isinstance(o, dict) and o.get("forme") == "eclate" for o in sc_.get("objets") or []):
+                sc_.setdefault("objets", []).insert(0, {"id": "objet", "forme": "eclate", "dims": [1, 1, 1], "cles": [{"t": 0, "pos": [0, 0, 0]}]})
+            return dict(B3.distinguer(sc_), taille=list(t))
+        return B3.rythmer(B3.valider(ER.scene_motion(params, plan, t, dossier, images, avec_scene=None if seul else autour)), plan.get("en", ""))
     objets_glb = {}
     if pieces:
         from . import pieces3d as P3
@@ -976,6 +1006,7 @@ def filmer_plan3d(params, plan, brouillon, images, dossier, format_="16:9", prog
                      **({"resolution": brouillon["resolution"]} if brouillon.get("resolution") else {}),
                      **({"voix": plan["voix"]} if plan.get("voix") and m.get("muse") else {}))
     sortie, jonction = coudre_jonction(brouillon, sortie)
+    sortie = nommer_plan(brouillon, sortie)
     return {"chemin": sortie, **jonction, "duree": float(plan["duree"]), "role": "plan", "brouillon": brouillon["video"],
             "refs": list(plan.get("refs") or []),
             "positions": brouillon["positions"], "principal": brouillon["scene"].get("principal"), "consigne": consigne,
@@ -1049,11 +1080,13 @@ def rendu_blender(params, plan, brouillon, images, dossier, progression=None, ar
     sc = copy.deepcopy(brouillon["scene"])
     decor = next((v["chemin"] for v in (images or {}).values() if v.get("decor") and os.path.isfile(v.get("chemin") or "")), None) \
         or brouillon.get("decor_reel")
-    garde = {o["id"] for o in sc["objets"] if o.get("forme") == "glb"}
+    garde = {o["id"] for o in sc["objets"] if o.get("forme") == "glb" or o.get("eclate")}
     if decor:                                        # le décor est peint : les volumes du brouillon (piste, hangar) s'en vont
         sc["objets"] = [o for o in sc["objets"] if o["id"] in garde or o.get("parent") in garde]
     L, H = sc["taille"]
-    k = min(1920 / max(L, H), 3.0)
+    k = min((1280 if sc.get("recette") else 1920) / max(L, H), 3.0)
+    if sc.get("recette"):                            # 1.4.251 : vraies matières (Cycles), et la photo plaquée sur les pièces
+        sc.update(beau=True, finesse=24)
     sc["taille"] = [int(L * k) // 2 * 2, int(H * k) // 2 * 2]
     sc.update(sol=False if decor else sc.get("sol", True), couleurs_exactes=True, rendu_final=True, fond_transparent=bool(decor))
     return B3.fabriquer(sc, os.path.join(dossier, f"blender_{plan['id']}_{int(time.time() * 1000) % 10 ** 8}.mp4"), params, progression, arret,
@@ -1071,6 +1104,20 @@ def coudre_jonction(brouillon, chemin):
     return J.coudre(chemin, j, os.path.splitext(chemin)[0] + "_joint.mp4"), {"jonction": j}
 
 
+def nommer_plan(brouillon, chemin):
+    """1.4.251 : les noms des pièces posés sur le plan fini, aux places du brouillon ; le plan tel quel si ce n'est pas demandé."""
+    sc = brouillon.get("scene") or {}
+    if not (sc.get("recette") and sc.get("noms") and (brouillon.get("positions") or {}).get("images")):
+        return chemin
+    from . import effets_eclate as EE
+    try:
+        return EE.nommer_video(chemin, sc, brouillon["positions"], sc["recette"], os.path.splitext(chemin)[0] + "_noms.mp4")
+    except Exception as e:      # noqa: BLE001 : le plan sans les noms plutôt que rien
+        from .journal import ecrire
+        ecrire("motion design", f"noms des pièces non posés : {e}")
+        return chemin
+
+
 def finir_par_blender(params, plan, brouillon, images, dossier, progression=None, arret=lambda: False):
     """Le plan rendu par Blender ; « embellir » : repassé ensuite par l'IA vidéo, qui garde ici à raison les formes et le mouvement."""
     from . import brouillon3d as B3, magnifier as M, generateurs_video as GV
@@ -1085,6 +1132,7 @@ def finir_par_blender(params, plan, brouillon, images, dossier, progression=None
         (GV.retoucher_muse if mot == "muse" else GV.retoucher_xai)(params, chemin, style, sortie, suite, arret)
         chemin, modele = sortie, mot + "-embellir"
     chemin, jonction = coudre_jonction(brouillon, chemin)
+    chemin = nommer_plan(brouillon, chemin)
     return {"chemin": chemin, "duree": float(r["scene"]["duree"]), "role": "plan", "brouillon": brouillon["video"], "refs": list(plan.get("refs") or []),
             **jonction,
             "positions": r["positions"], "principal": r["scene"].get("principal"), "consigne": "", "modele": modele}

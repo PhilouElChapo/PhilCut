@@ -253,6 +253,9 @@ def _guides_integres():
                          "compris dans le prix annoncé) : le sujet dessiné devient un objet 3D déjà découpé en ses vraies pièces, "
                          "que Blender écarte puis remonte. Payé une fois par dessin ; le même dessin est repris gratuitement."),
               "montrer": {"bouton": _("Pièces 3D par l'IA d'après le dessin (OmniPart, {p} $ par sujet)", p="0,20")}},
+             {"texte": _("Depuis la 1.4.251, l'éclaté du motion utilise le même moteur que l'Atelier image : écrivez « un hamburger s'ouvre en plusieurs "
+                         "morceaux qui montent, puis revient » et ajoutez sa photo. « Look pro » › « Eclaté » et « Détails » règlent ses pièces ; « Comme le "
+                         "Piper du 23/12 » garde l'ancien réglage.")},
              {"texte": _("PhilCut fabrique le plan, puis l'IA écrit l'animation autour : le sujet dessiné arrive à la place exacte "
                          "où commence le plan, pour un raccord propre. Regardez l'aperçu, corrigez par une remarque si besoin.")},
              {"texte": _("Un personnage de votre bibliothèque (la directrice, le pilote) : « + Personnage de ma bibliothèque… » "

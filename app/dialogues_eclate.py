@@ -16,7 +16,8 @@ from .langue import _
 from .taches import Tache, texte_erreur
 from .widgets import ouvrir_fichier, suivre_en_fond
 
-LIGNE = {"fond": "#000000", "ecart": 1.0, "penche": None, "hauteur": 18.0, "duree": 7, "remonter": True, "ratio": [9, 16], "niveau": "normal"}
+LIGNE = {"fond": "#000000", "ecart": 1.0, "penche": None, "hauteur": 18.0, "duree": 7, "remonter": True, "ratio": [9, 16], "niveau": "normal",
+         "effets": False, "noms": False, "coupe": False, "mode": ""}
 
 
 def _p(x):
@@ -112,8 +113,27 @@ class DialogueEclate(QDialog):
         self.s_penche = self._curseur(v, _("Inclinaison"), -85, 85, -20, _("La file de pièces : au milieu elle est droite, de côté elle se couche"))
         self.s_hauteur = self._curseur(v, _("Vue"), -40, 70, 18, _("A gauche : vu d'en bas ; à droite : vu d'en haut"))
         h = QHBoxLayout()
+        h.addWidget(QLabel(_("Les pièces partent")))
+        self.sens = QComboBox()
+        self.sens.setAccessibleName(_("Les pièces partent"))
+        for lib, k in ((_("au choix de l'IA"), ""), (_("vers le haut, en pile"), "pile"), (_("tout autour"), "autour")):
+            self.sens.addItem(lib, k)
+        self.sens.setToolTip(_("En pile pour un hamburger ou une montre ; tout autour pour un avion ou un moteur : les ailes de côté, l'hélice devant"))
+        h.addWidget(self.sens, 1)
+        v.addLayout(h)
+        h = QHBoxLayout()
         self.remonter = QCheckBox(_("Il se remonte à la fin"))
         h.addWidget(self.remonter)
+        self.effets = QCheckBox(_("Poussière et étincelles"))
+        h.addWidget(self.effets)
+        h.addStretch(1)
+        v.addLayout(h)
+        h = QHBoxLayout()
+        self.noms = QCheckBox(_("Noms des pièces"))
+        h.addWidget(self.noms)
+        self.coupe = QCheckBox(_("Vue en coupe"))
+        self.coupe.setToolTip(_("La moitié avant est retirée : on voit l'intérieur de chaque pièce"))
+        h.addWidget(self.coupe)
         h.addStretch(1)
         self.b_fond = QPushButton(_("Couleur du fond…"))
         self.b_fond.clicked.connect(lambda: self.choisir_fond())
@@ -148,8 +168,8 @@ class DialogueEclate(QDialog):
 
         d.addWidget(self._titre(_("3. Les images et la vidéo")))
         h = QHBoxLayout()
-        self.b_images = QPushButton(_("Six belles images (gratuit)"))
-        self.b_images.setToolTip(_("Monté, il s'ouvre, ouvert, ouvert serré, vu d'en haut, vu d'en bas"))
+        self.b_images = QPushButton(_("Huit belles images (gratuit)"))
+        self.b_images.setToolTip(_("Monté, il s'ouvre, ouvert, serré, vu d'en haut, vu d'en bas, en coupe, et avec les noms des pièces"))
         self.b_images.clicked.connect(lambda: self.six_images())
         h.addWidget(self.b_images)
         self.b_video = QPushButton(_("La vidéo (gratuit)"))
@@ -181,6 +201,10 @@ class DialogueEclate(QDialog):
         self.b_poser.setToolTip(_("L'image ou la vidéo choisie arrive dans les médias du projet"))
         self.b_poser.clicked.connect(lambda: self.poser())
         h.addWidget(self.b_poser)
+        self.b_noms = QPushButton(_("Ajouter les noms"))
+        self.b_noms.setToolTip(_("Les noms des pièces, avec leurs traits, sur une copie de l'image ou de la vidéo choisie (gratuit)"))
+        self.b_noms.clicked.connect(lambda: self.nommer())
+        h.addWidget(self.b_noms)
         self.b_sous = QPushButton(_("Enregistrer sous…"))
         self.b_sous.clicked.connect(lambda: self.enregistrer_sous())
         h.addWidget(self.b_sous)
@@ -235,7 +259,8 @@ class DialogueEclate(QDialog):
     def reglages(self):
         r = self.projet["reglages"]
         r.update(ecart=self.s_ecart.value() / 100.0, penche=float(self.s_penche.value()), hauteur=float(self.s_hauteur.value()), duree=self.duree.value(),
-                 remonter=self.remonter.isChecked(), ratio=self.format.currentData(), niveau=self.niveau.currentData())
+                 remonter=self.remonter.isChecked(), effets=self.effets.isChecked(), noms=self.noms.isChecked(),
+                 coupe=self.coupe.isChecked(), mode=self.sens.currentData(), photo=self.projet.get("objet") or "", ratio=self.format.currentData(), niveau=self.niveau.currentData())
         return dict(r)
 
     def _montrer_projet(self):
@@ -254,6 +279,9 @@ class DialogueEclate(QDialog):
             w.blockSignals(False)
         self.duree.setValue(int(r["duree"]))
         self.remonter.setChecked(bool(r["remonter"]))
+        for w, k in ((self.effets, "effets"), (self.noms, "noms"), (self.coupe, "coupe")):
+            w.setChecked(bool(r[k]))
+        self.sens.setCurrentIndex(max(0, self.sens.findData(r["mode"])))
         self.mettre_photo(p.get("photo") or "")
         self._remplir()
 
@@ -288,6 +316,8 @@ class DialogueEclate(QDialog):
 
     def mettre_photo(self, f):
         f = f if f and os.path.isfile(f) else ""
+        if f != self.projet.get("photo"):
+            self.projet["objet"] = ""                          # l'objet détouré sera refait
         self.projet["photo"] = f
         px = QPixmap(f) if f else QPixmap()
         self.vg_photo.setPixmap(px.scaled(90, 60, Qt.KeepAspectRatio, Qt.SmoothTransformation) if not px.isNull() else QPixmap())
@@ -347,6 +377,7 @@ class DialogueEclate(QDialog):
         self.b_poser.setVisible(bool(self.hote and getattr(self.hote, "ajouter", None)))
         self.b_poser.setEnabled(libre and bool(e))
         self.b_sous.setEnabled(libre and bool(e))
+        self.b_noms.setEnabled(libre and bool(r and e) and not (e or {}).get("noms") and bool((e or {}).get("places") or (e or {}).get("donnees")))
 
     # ---- images et vidéos
     def _remplir(self, choisir=None):
@@ -461,21 +492,55 @@ class DialogueEclate(QDialog):
             self.projet["avant"] = (self.projet.get("avant") or [])[-8:] + [self.projet["recette"]]
             r["fond"] = self.projet["recette"].get("fond") or r["fond"]
         self.projet["recette"] = r
+        self._suivre(r.get("reglages") or {}, r.get("vue"))
         self._garder()
         self._maj()
         self.apercu()
+
+    def _suivre(self, regl, vue=None):
+        """Ce que la phrase demandait (noms, poussière, sens…) et l'angle de la photo se retrouvent dans les réglages."""
+        if vue is not None and "hauteur" not in regl and self.projet.get("objet"):
+            regl = dict(regl, hauteur=vue)
+        for k, w in (("effets", self.effets), ("noms", self.noms), ("coupe", self.coupe), ("remonter", self.remonter)):
+            if k in regl:
+                w.setChecked(bool(regl[k]))
+        for k, w, f in (("ecart", self.s_ecart, 100), ("penche", self.s_penche, 1), ("hauteur", self.s_hauteur, 1)):
+            if k in regl:
+                w.setValue(round(regl[k] * f))
+        if "duree" in regl:
+            self.duree.setValue(max(4, int(regl["duree"])))
+        if "penche" not in regl and self.projet["recette"].get("mode") == "autour":
+            self.s_penche.setValue(0)
+
+    def _recette(self):
+        """Les pièces actuelles, avec le sens choisi ici."""
+        r = self.projet["recette"]
+        return dict(r, mode=self.sens.currentData()) if self.sens.currentData() else r
 
     def inventer(self):
         if not self._blender():
             return
         texte, n, photo, params = self.t.toPlainText(), self.niveau.currentData(), self.projet.get("photo"), self.params
-        self._lancer(lambda t: E.ecrire(params, texte, n, photo), _("L'IA invente les pièces"), self._recue)
+        objet = self.projet.get("objet")
+
+        def travail(t):
+            o = objet if objet and os.path.isfile(objet) else ""
+            if photo and not o:
+                t.avancer(0.1, _("L'objet est détouré (gratuit)…"))
+                o = E.detourer(photo, E.dossier_eclates())
+            t.avancer(0.2, _("L'IA écrit chaque pièce…"))
+            return o, E.ecrire(params, texte, n, o or None)
+
+        def fin(x):
+            self.projet["objet"] = x[0]
+            self._recue(x[1])
+        self._lancer(travail, _("L'IA invente les pièces"), fin)
 
     def corriger(self):
         rem, r = self.remarque.text().strip(), self.projet.get("recette")
         if not rem or not r:
             return
-        n, photo, params = self.niveau.currentData(), self.projet.get("photo"), self.params
+        n, photo, params = self.niveau.currentData(), self.projet.get("objet") or None, self.params
 
         def fin(neuve):
             self.remarque.clear()
@@ -493,18 +558,20 @@ class DialogueEclate(QDialog):
         if not r or not self._blender():
             return
         from .creations import dossier
+        r = self._recette()
         regl, params, d, t0 = self.reglages(), self.params, dossier(), time.time()
 
         def fin(im):
             if not belles:
                 self.secondes = max(0.2, (time.time() - t0 - 4) / 2)
                 self.projet["images"] = [e for e in self.projet["images"] if not e.get("apercu")]
-            neuves = [{"genre": "image", "nom": nom, "fichier": f, "apercu": not belles} for nom, f in im]
+            neuves = [{"genre": "image", "nom": nom, "fichier": f, "apercu": not belles, "places": p,
+                       "noms": nom == _("Ouvert, avec les noms") or bool(not belles and regl["noms"] and nom == _("Ouvert"))} for nom, f, p in im]
             self.projet["images"] += neuves
             self._garder()
             self._remplir(neuves[min(2, len(neuves) - 1)]["fichier"] if belles else neuves[-1]["fichier"])
             self.etat.setText(_("✓ Aperçu prêt. Réglez l'écart, l'inclinaison et la vue, puis refaites-le : c'est gratuit.") if not belles else
-                              _("✓ Six images prêtes."))
+                              _("✓ Huit images prêtes."))
         self._lancer(self._avec_blender(lambda t: E.images(params, r, regl, d, belles, t.avancer, lambda: t.arret)),
                      _("Blender rend les images") if belles else _("Blender prépare l'aperçu"), fin)
 
@@ -520,12 +587,14 @@ class DialogueEclate(QDialog):
             return
         from .creations import dossier
         regl, params, belle = self.reglages(), self.params, bool(self.qualite.currentData())
+        r = self._recette()
         sortie = os.path.join(dossier(), f"eclate_{int(time.time() * 1000)}.mp4")
 
         def fin(rv):
-            f, ouverte = rv
+            f, ouverte = rv["fichier"], rv["ouverte"]
             n = sum(1 for e in self.projet["videos"]) + 1
-            self.projet["videos"].append({"genre": "video", "nom": _("Vidéo {n}", n=n), "fichier": f, "vignette": ouverte, "duree": regl["duree"]})
+            self.projet["videos"].append({"genre": "video", "nom": _("Vidéo {n}", n=n), "fichier": f, "vignette": ouverte, "duree": regl["duree"],
+                                          "nu": rv["nu"], "donnees": rv["donnees"], "noms": bool(regl["noms"])})
             self._garder()
             self._remplir(f)
             self.etat.setText(_("✓ Vidéo prête."))
@@ -541,7 +610,8 @@ class DialogueEclate(QDialog):
         if not e or not r or self.tache is not None:
             return
         from .creations import dossier
-        photo, params, mot, d, n = self.projet.get("photo"), self.params, self.moteur.currentData(), dossier(), int(time.time() * 1000)
+        r = self._recette()
+        photo, params, mot, d, n = self.projet.get("objet") or self.projet.get("photo"), self.params, self.moteur.currentData(), dossier(), int(time.time() * 1000)
         if e["genre"] == "image":
             if not self._accord(_("« {n} » devient une vraie photo avec {m}, environ {p}. Continuer ?", n=e["nom"], m=self.moteur.currentText(),
                                   p=_p(E.PRIX_HABILLER))):
@@ -563,8 +633,10 @@ class DialogueEclate(QDialog):
             if not habillee:
                 t.avancer(0.03, _("D'abord l'image ouverte…"))
                 habillee = E.habiller_image(params, r, e["vignette"], os.path.join(d, f"eclate_reel_{n}.png"), photo, mot)
-            f = E.habiller_video(params, r, e["fichier"], habillee, os.path.join(d, f"eclate_reel_{n}.mp4"), photo,
-                                 lambda fr, tx="": t.avancer(0.1 + 0.9 * fr, tx), lambda: t.arret)
+            f = E.habiller_video(params, r, e.get("nu") or e["fichier"], habillee, os.path.join(d, f"eclate_reel_{n}.mp4"), photo,
+                                 lambda fr, tx="": t.avancer(0.1 + 0.8 * fr, tx), lambda: t.arret)
+            if e.get("noms") and os.path.isfile(e.get("donnees") or ""):          # les noms se posent après l'IA, jamais avant
+                f = E.nommer(f, e["donnees"], r, os.path.splitext(f)[0] + "_noms.mp4", lambda fr, tx="": t.avancer(0.9 + 0.1 * fr, tx), lambda: t.arret)
             return habillee, f
 
         def fin(rv):
@@ -578,13 +650,33 @@ class DialogueEclate(QDialog):
         self._lancer(travail, _("Muse habille la vidéo"), fin)
 
     def _noter_habillee(self, f, e):
-        self.projet["images"].append({"genre": "image", "nom": e["nom"] + " ✨", "fichier": f, "habille": True, "source": e["fichier"]})
+        self.projet["images"].append({"genre": "image", "nom": e["nom"] + " ✨", "fichier": f, "habille": True, "source": e["fichier"],
+                                      **({"places": e["places"]} if e.get("places") else {})})
 
     def _image_habillee(self, f, e):
         self._noter_habillee(f, e)
         self._garder()
         self._remplir(f)
         self.etat.setText(_("✓ Image habillée. Celle de Blender reste à côté."))
+
+    def nommer(self):
+        """Une copie avec les noms des pièces ; l'original reste."""
+        from . import effets_eclate as EE
+        e, r = self.choisi(), self.projet.get("recette")
+        if not e or not r or self.tache is not None:
+            return
+        base, ext = os.path.splitext(e["fichier"])
+        sortie = f"{base}_noms{ext}"
+        if e["genre"] == "image":
+            travail = lambda t: EE.nommer_image(e["fichier"], e["places"], r, sortie)      # noqa: E731
+        else:
+            travail = lambda t: E.nommer(e["fichier"], e["donnees"], r, sortie, t.avancer, lambda: t.arret)      # noqa: E731
+
+        def fin(f):
+            self.projet["images" if e["genre"] == "image" else "videos"].append(dict(e, nom=e["nom"] + " " + _("(noms)"), fichier=f, noms=True, apercu=False))
+            self._garder()
+            self._remplir(f)
+        self._lancer(travail, _("Les noms des pièces"), fin)
 
     # ---- sorties
     def poser(self):

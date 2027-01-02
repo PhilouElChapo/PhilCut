@@ -134,13 +134,13 @@ class Fenetre(unittest.TestCase):
 
         def images(p, r, g, dos, belles, *a):
             regl.append(g)
-            return [(f"n{k}", self.im) for k in range(6 if belles else 2)]
+            return [(f"n{k}", self.im, {}) for k in range(6 if belles else 2)]
 
         def habiller(p, r, f, s, photo=None, m="", resolution="1K"):
             envoyes.append(f)
             return self.im
         with mock.patch.object(E, "ecrire", lambda *a: E.valider(BRUT)), mock.patch.object(E, "images", images), \
-                mock.patch.object(E, "video", lambda p, r, g, s, b, *a: (self.v1, self.im)), mock.patch.object(E, "habiller_image", habiller), \
+                mock.patch.object(E, "video", lambda p, r, g, s, b, *a: {"fichier": self.v1, "nu": self.v1, "ouverte": self.im, "donnees": ""}), mock.patch.object(E, "habiller_image", habiller), \
                 mock.patch.object(E, "habiller_video", lambda p, r, g, h, s, *a: self.v2):
             d.inventer()
             self.attendre()                                          # les pièces

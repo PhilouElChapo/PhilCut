@@ -830,6 +830,16 @@ class DialoguePreferences(QDialog):
             self.motion_pro_guide.addItem(m["nom"], m["id"])
         self.motion_pro_guide.setCurrentIndex(max(0, self.motion_pro_guide.findData(self.params.get("motion_pro_guide") or "")))
         f.addRow(_("Plan 3D guidé fait par"), self.motion_pro_guide)
+        from . import eclate_recette as _ER                  # 1.4.251 : l'éclaté du motion, même moteur que l'Atelier image
+        self.motion_pro_eclate, self.motion_pro_details = QComboBox(), QComboBox()
+        self.motion_pro_eclate.addItem(_("Pièces détaillées, inventées par l'IA (Blender)"), "blender")
+        self.motion_pro_eclate.addItem(_("Comme le Piper du 23/12 (OmniPart ou volumes simples)"), "avant")
+        for k, lib, _n in _ER.NIVEAUX:
+            self.motion_pro_details.addItem(lib, k)
+        self.motion_pro_eclate.setCurrentIndex(max(0, self.motion_pro_eclate.findData(self.params.get("motion_pro_eclate") or "blender")))
+        self.motion_pro_details.setCurrentIndex(max(0, self.motion_pro_details.findData(self.params.get("motion_pro_details") or "riche")))
+        f.addRow(_("Eclaté"), self.motion_pro_eclate)
+        f.addRow(_("Nombre de détails"), self.motion_pro_details)
         self.remotion_licence = QCheckBox(_("J'ai droit à la licence gratuite de Remotion (ou j'ai une licence entreprise)"))
         self.remotion_licence.setToolTip(_("Gratuite pour un particulier, une structure de 3 personnes au plus ou une association ; "
                                            "au-delà, licence entreprise Remotion obligatoire"))
@@ -1470,6 +1480,8 @@ class DialoguePreferences(QDialog):
             p["motion_pro_3d"] = self.motion_pro_3d.isChecked()
             p["motion_pro_tours"] = self.motion_pro_tours.value()
             p["motion_pro_modele"] = self.motion_pro_modele.currentData()
+            p["motion_pro_eclate"] = self.motion_pro_eclate.currentData()
+            p["motion_pro_details"] = self.motion_pro_details.currentData()
             p["motion_pro_video"] = self.motion_pro_video.currentData()
             p["motion_pro_guide"] = self.motion_pro_guide.currentData()
             p["motion_libre_caler"] = self.motion_libre_caler.isChecked()
