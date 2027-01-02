@@ -4,7 +4,13 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.251 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.252 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.252 (creer une image par une phrase, partout ou l'on ajoute une image)
+- « Creer par une phrase (Gemini ou Grok)… » : dans l'Atelier image (« Objets », « Ajouter… »), le motion design (« + Mon image… »), l'eclate par Blender (« D'apres une photo… »), « Partir d'une image » et la video libre. Une seule fenetre, celle des images du film.
+- Comme sur le web, on joint jusqu'a cinq photos (bouton, glisser ou Ctrl+V) : a modifier, pour s'en inspirer, a reprendre telles quelles, ou selon la phrase (« remplace la salade de la photo 1 »). Aussi dans « Images du film ».
+- « L'objet seul, sans decor » : le fond est retire sur ce poste, gratuitement. Format au choix, ou celui de la photo.
+- « Reprendre une image deja creee… » : les images payees sont gardees ; les reprendre est gratuit, les modifier par une phrase aussi possible.
 
 ### 1.4.251 (un seul moteur d'eclate, relie partout)
 - Le motion design, le motion long, l'Atelier image et la Fabrique utilisent le meme moteur d'eclate. « En plusieurs morceaux qui montent puis revient » suffit : l'IA reconnait l'eclate, quels que soient les mots.

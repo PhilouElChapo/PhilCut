@@ -57,7 +57,8 @@ class DialogueMotionLibre(QDialog):
         b_img = QPushButton(_("+ Mon image…"))                              # 1.4.93
         b_img.setToolTip(_("Un logo, une livrée, la photo d'un objet : posée telle quelle, ou redessinée au style de "
                            "l'animation. Double-clic sur une image : change son rôle."))
-        b_img.clicked.connect(lambda: self.ajouter_mon_image())
+        from .dialogues_images_film import menu_image
+        menu_image(b_img, lambda: self.ajouter_mon_image(), lambda: self.creer_mon_image())
         hperso.addWidget(b_img)
         self.b_retirer_image = QPushButton(_("Retirer l'image"))
         self.b_retirer_image.clicked.connect(self.retirer_mon_image)
@@ -1794,6 +1795,11 @@ class DialogueMotionLibre(QDialog):
         i = next((k for k, (c, _l) in enumerate(choix) if c == actuel), 0)
         lib, ok = choisir_element(self, _("Mon image : {n}", n=nom), _("Rôle de l'image :"), libs, i, False)
         return choix[libs.index(lib)][0] if ok else None
+
+    def creer_mon_image(self):
+        """1.4.252 : l'image créée par une phrase suit ensuite le même chemin qu'une image de ce poste (rôle, fond, nom)."""
+        from .dialogues_images_film import par_phrase
+        return par_phrase(self, self.params, lambda f: self.ajouter_mon_image(f), seul=True, format_="1:1")
 
     def ajouter_mon_image(self, chemin=None):
         from . import motion_pro as MP

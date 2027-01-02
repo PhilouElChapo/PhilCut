@@ -30,10 +30,13 @@ class DialogueImageDepart(QDialog):
         v.addWidget(self.vue)
         h = QHBoxLayout()
         b = QPushButton(_("Choisir une image…"))
-        b.clicked.connect(lambda: self.choisir())
+        from .dialogues_images_film import menu_image
+        menu_image(b, lambda: self.choisir(), lambda: self.creer())
         h.addWidget(b)
         h.addStretch(1)
         v.addLayout(h)
+        self.etat = aide("")
+        v.addWidget(self.etat)
         self.boutons = {}
         for k, titre, dit in CHOIX:
             b = QPushButton(titre)
@@ -54,6 +57,10 @@ class DialogueImageDepart(QDialog):
 
     def choisir(self, ch=None):
         self.poser(ch or ouvrir_fichier(self, _("Choisir une image"), _("Images") + " (*.png *.jpg *.jpeg *.webp)", "images", self.params))
+
+    def creer(self):
+        from .dialogues_images_film import par_phrase
+        return par_phrase(self, self.params, self.poser)
 
     def poser(self, ch):
         if ch and os.path.isfile(ch):

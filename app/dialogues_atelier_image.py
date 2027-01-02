@@ -770,6 +770,7 @@ class DialogueAtelierImage(QDialog):
         ma = QMenu(b_aj)
         ma.addAction(_("Une image de ce poste (PNG détouré ou SVG)…"), self.ajouter)
         ma.addAction(_("De ma bibliothèque (personnage, objet, logo)…"), self.ajouter_biblio)
+        ma.addAction(_("Créer par une phrase (Gemini ou Grok)…"), lambda: self.ajouter_par_phrase())
         b_aj.setMenu(ma)
         ha.addWidget(b_aj)
         b_det = QPushButton(_("Détacher en objet"))
@@ -1665,6 +1666,11 @@ class DialogueAtelierImage(QDialog):
         f = ouvrir_fichier(self, _("Image à ajouter"), _("Images (*.png *.jpg *.jpeg *.webp *.svg)"), "images", self.params)
         if f:
             self._ajouter_fichier(f)
+
+    def ajouter_par_phrase(self):
+        """1.4.252 : une image créée par Gemini ou Grok, posée en objet."""
+        from .dialogues_images_film import par_phrase
+        return par_phrase(self, self.params, self._ajouter_fichier, seul=True, format_="1:1")
 
     def _ajouter_fichier(self, f):
         try:

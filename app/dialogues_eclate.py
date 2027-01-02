@@ -54,7 +54,8 @@ class DialogueEclate(QDialog):
         v.addWidget(self.t)
         h = QHBoxLayout()
         self.b_photo = QPushButton(_("D'après une photo…"))
-        self.b_photo.clicked.connect(lambda: self.choisir_photo())
+        from .dialogues_images_film import menu_image
+        menu_image(self.b_photo, lambda: self.choisir_photo(), lambda: self.creer_photo())
         h.addWidget(self.b_photo)
         self.vg_photo = QLabel("")
         h.addWidget(self.vg_photo)
@@ -313,6 +314,11 @@ class DialogueEclate(QDialog):
         f = chemin or ouvrir_fichier(self, _("La photo de l'objet"), _("Images (*.png *.jpg *.jpeg *.webp)"), "images", self.params)
         if f:
             self.mettre_photo(f)
+
+    def creer_photo(self):
+        """1.4.252 : la photo de l'objet créée d'après la phrase, puis éclatée telle quelle."""
+        from .dialogues_images_film import par_phrase
+        return par_phrase(self, self.params, self.mettre_photo, self.t.toPlainText().strip(), True, "1:1")
 
     def mettre_photo(self, f):
         f = f if f and os.path.isfile(f) else ""

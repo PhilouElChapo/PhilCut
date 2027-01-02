@@ -1,7 +1,7 @@
 """1.4.245 : la fenêtre « Images du film » (voir images_film.py) : ajouter, créer, corriger, ranger d'après le texte, voir ce qui manque."""
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QIcon, QImage
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit,
                                QPushButton, QVBoxLayout, QWidget)
 
@@ -9,22 +9,49 @@ from . import assistant_creation as A, images_film as IF, sequence_ia as Q
 from .cartes_assistant import aide, vider
 from .langue import _
 from .taches import Tache, texte_erreur
-from .widgets import choisir_element, ouvrir_fichiers, suivre_en_fond
+from .widgets import choisir_clair, choisir_element, ouvrir_fichiers, suivre_en_fond
 
 FILTRE = " (*.png *.jpg *.jpeg *.webp)"
 
 
-class DialogueCreerImage(QDialog):
-    """Une phrase, des images jointes si l'on veut, le moteur au choix."""
+class Phrase(QPlainTextEdit):
+    """La phrase ; une photo collée ou glissée dessus se joint, comme dans Gemini ou ChatGPT sur le web."""
 
-    def __init__(self, parent, params, seq, nom="", phrase="", role="lieu"):
+    def __init__(self, texte, joindre):
+        super().__init__(texte)
+        self.joindre = joindre
+
+    @staticmethod
+    def _photos(m):
+        return [u.toLocalFile() for u in m.urls() if u.isLocalFile() and u.toLocalFile().lower().endswith((".png", ".jpg", ".jpeg", ".webp"))]
+
+    def canInsertFromMimeData(self, m):
+        return m.hasImage() or bool(self._photos(m)) or super().canInsertFromMimeData(m)
+
+    def insertFromMimeData(self, m):
+        if self._photos(m):
+            self.joindre(self._photos(m))
+        elif m.hasImage() and not m.hasText():
+            import os
+            import tempfile
+            f = os.path.join(tempfile.mkdtemp(prefix="philcut-colle-"), "image.png")
+            if QImage(m.imageData()).save(f):
+                self.joindre([f])
+        else:
+            super().insertFromMimeData(m)
+
+
+class DialogueCreerImage(QDialog):
+    """Une phrase, des images jointes si l'on veut, le moteur au choix. Sans film (seq=None) : une image seule, voir par_phrase."""
+
+    def __init__(self, parent, params, seq, nom="", phrase="", role="lieu", seul=False, format_="16:9"):
         super().__init__(parent)
-        self.params, self.jointes = params, []
-        self.setWindowTitle(_("Créer une image pour le film"))
+        self.params, self.jointes, self.libre, self.choisie = params, [], seq is None, ""
+        self.setWindowTitle(_("Créer une image par une phrase") if self.libre else _("Créer une image pour le film"))
         v = QVBoxLayout(self)
         h = QHBoxLayout()
         self.nom = QLineEdit(nom)
-        self.nom.setPlaceholderText(_("Nom : l'entrée du restaurant"))
+        self.nom.setPlaceholderText(_("Nom (facultatif)") if self.libre else _("Nom : l'entrée du restaurant"))
         self.nom.setAccessibleName(_("Nom de l'image"))
         h.addWidget(self.nom, 1)
         self.role = QComboBox()
@@ -33,24 +60,50 @@ class DialogueCreerImage(QDialog):
             self.role.addItem(lib, k)
         self.role.setCurrentIndex(max(0, self.role.findData(role)))
         h.addWidget(self.role)
+        self.role.setVisible(not self.libre)
+        self.format = QComboBox()
+        self.format.setAccessibleName(_("Format"))
+        self.format.setSizeAdjustPolicy(QComboBox.AdjustToContents)
+        for k, lib in (("1:1", _("Carré")), ("9:16", _("Vertical 9:16")), ("16:9", _("Horizontal 16:9"))):
+            self.format.addItem(lib, k)
+        self.format.setCurrentIndex(max(0, self.format.findData(format_)))
+        self.format.setVisible(self.libre)
+        h.addWidget(self.format)
         v.addLayout(h)
-        self.t = QPlainTextEdit(phrase)
+        self.t = Phrase(phrase, self.joindre)
         self.t.setAccessibleName(_("Ce qu'on voit"))
-        self.t.setPlaceholderText(_("Ce qu'on voit : un chemin de gravier bordé de cyprès, qui monte vers deux garages, fin d'après-midi"))
+        self.t.setPlaceholderText(_("ex. : un hamburger sur fond noir… Avec des photos : « remplace la salade de la photo 1 par du bacon », « dans le style de "
+                                    "la photo 2 »") if self.libre else _("Ce qu'on voit : un chemin de gravier bordé de cyprès, qui monte vers deux garages, fin d'après-midi"))
         self.t.setMinimumHeight(80)
         v.addWidget(self.t, 1)
-        v.addWidget(aide(_("Joignez au besoin une ou plusieurs images : ce qu'elles montrent (maison, voiture, lumière) est repris tel quel.")))
+        v.addWidget(aide(_("Joignez au besoin une à cinq photos (bouton, glisser ou Ctrl+V) : à modifier, pour s'en inspirer ou à reprendre telles "
+                           "quelles. Votre phrase peut dire « la photo 1 », « la photo 2 ».")))
         self.l_jointes = QListWidget()
         self.l_jointes.setViewMode(QListWidget.IconMode)
         self.l_jointes.setIconSize(QSize(84, 60))
-        self.l_jointes.setFixedHeight(92)
+        self.l_jointes.setFixedHeight(112)
         self.l_jointes.itemDoubleClicked.connect(lambda it: self.retirer(self.l_jointes.row(it)))
         v.addWidget(self.l_jointes)
+        h = QHBoxLayout()
+        self.l_usage = QLabel(_("Ces photos"))
+        h.addWidget(self.l_usage)
+        self.usage = QComboBox()
+        self.usage.setAccessibleName(_("Ces photos"))
+        for k, lib in IF.USAGES:
+            self.usage.addItem(lib, k)
+        self.usage.setCurrentIndex(self.usage.findData("phrase" if self.libre else "telles"))
+        h.addWidget(self.usage, 1)
+        v.addLayout(h)
         h = QHBoxLayout()
         b = QPushButton(_("Joindre des images…"))
         b.clicked.connect(lambda: self.joindre(ouvrir_fichiers(self, _("Joindre des images"), _("Images") + FILTRE, "images", self.params)))
         h.addWidget(b)
         deja = IF.liste(seq)
+        if self.libre and IF.creees():
+            b = QPushButton(_("Reprendre une image déjà créée…"))
+            b.setToolTip(_("Gratuit : les images créées par une phrase sont gardées sur ce poste"))
+            b.clicked.connect(lambda: self.reprendre())
+            h.addWidget(b)
         if deja:
             b = QPushButton(_("Une image du film…"))
             b.clicked.connect(lambda: self._du_film(deja))
@@ -64,6 +117,13 @@ class DialogueCreerImage(QDialog):
         self.moteur.setCurrentIndex(max(0, self.moteur.findData(A.compositeur(seq, params))))
         h.addWidget(self.moteur)
         v.addLayout(h)
+        self.seul = QCheckBox(_("L'objet seul, sans décor (fond retiré sur ce poste, gratuit)"))
+        self.seul.setChecked(seul)
+        self.seul.setVisible(self.libre)
+        v.addWidget(self.seul)
+        self.accord = QCheckBox(_("Les personnes visibles sur les images jointes sont d'accord (ou il n'y en a pas)"))
+        self.accord.toggled.connect(lambda _c: self._maj())
+        v.addWidget(self.accord)
         h = QHBoxLayout()
         h.addStretch(1)
         b = QPushButton(_("Annuler"))
@@ -79,19 +139,51 @@ class DialogueCreerImage(QDialog):
         self._maj()
 
     def _maj(self):
-        self.b_ok.setEnabled(bool(self.moteur.count() and self.t.toPlainText().strip()))
+        demander = self.libre and bool(self.jointes)
+        for w in (self.l_jointes, self.l_usage, self.usage):
+            w.setVisible(bool(self.jointes))
+        self.accord.setVisible(demander)
+        self.b_ok.setEnabled(bool(self.moteur.count() and self.t.toPlainText().strip()) and (not demander or self.accord.isChecked()))
 
     def joindre(self, chemins):
+        if self.libre and chemins and not self.jointes:            # la première photo : l'image garde sa forme et son décor, sauf avis contraire
+            if self.format.findData("") < 0:
+                self.format.addItem(_("Comme la photo"), "")
+            self.format.setCurrentIndex(self.format.findData(""))
+            self.seul.setChecked(False)
         for c in chemins or []:
             if len(self.jointes) < 5 and c not in self.jointes:       # Grok en prend cinq
                 self.jointes.append(c)
-                it = QListWidgetItem(QIcon(c), "")
+                it = QListWidgetItem(QIcon(c), _("photo {n}", n=len(self.jointes)))
                 it.setToolTip(_("Double-clic : la retirer"))
                 self.l_jointes.addItem(it)
+        self._maj()
 
     def retirer(self, k):
         self.l_jointes.takeItem(k)
         self.jointes.pop(k)
+        for i in range(self.l_jointes.count()):
+            self.l_jointes.item(i).setText(_("photo {n}", n=i + 1))
+        if not self.jointes and self.format.findData("") >= 0:
+            self.format.removeItem(self.format.findData(""))
+        self._maj()
+
+    def reprendre(self):
+        import os
+        L = IF.creees()
+        noms = [os.path.splitext(os.path.basename(f))[0] for f in L]
+        n, ok = choisir_element(self, _("Images déjà créées"), _("Laquelle ?"), noms)
+        if not ok:
+            return
+        k = getattr(self, "_test_reprise", None)
+        if k is None:
+            k = choisir_clair(self, _("Images déjà créées"), _("Que faire de « {n} » ?", n=n),
+                              [_("La prendre telle quelle (gratuit)"), _("La modifier par une phrase")])
+        if k == 0:
+            self.choisie = L[noms.index(n)]
+            self.accept()
+        elif k == 1:
+            self.joindre([L[noms.index(n)]])
 
     def _du_film(self, deja):
         n, ok = choisir_element(self, _("Une image du film"), _("Laquelle ?"), [e["nom"] for e in deja])
@@ -100,7 +192,52 @@ class DialogueCreerImage(QDialog):
 
     def demande(self):
         return {"texte": self.t.toPlainText().strip(), "images": list(self.jointes), "moteur": self.moteur.currentData(), "nom": self.nom.text().strip(),
-                "role": self.role.currentData()}
+                "role": self.role.currentData(), "usage": self.usage.currentData(), "seul": self.seul.isChecked(),
+                "format": self.format.currentData()}
+
+
+def par_phrase(parent, params, fin, phrase="", seul=False, format_="16:9"):
+    """« Créer par une phrase (Gemini ou Grok)… » : la même fenêtre partout où l'on ajoute une image. fin(fichier) à l'arrivée.
+    L'état du calcul s'affiche dans la fenêtre qui appelle et dans la barre du bas. `_test_creer` (essais) : remplace la fenêtre."""
+    d = DialogueCreerImage(parent, params, None, phrase=phrase, seul=seul, format_=format_)
+    if not (parent._test_creer(d) if hasattr(parent, "_test_creer") else d.exec() == QDialog.Accepted):
+        return None
+    if d.choisie:
+        fin(d.choisie)
+        return None
+    q, titre = d.demande(), _("L'IA crée l'image")
+    t = Tache(lambda t: IF.creer_seule(params, q, t.avancer), titre)
+    if not hasattr(parent, "taches"):
+        parent.taches = []
+    parent.taches.append(t)
+    suivre_en_fond(parent, t, titre)
+
+    def dire(x):
+        if getattr(parent, "etat", None) is not None:
+            parent.etat.setText(x)
+
+    def fini(r, e):
+        try:
+            if e or not r:
+                dire("✕ " + texte_erreur(e))
+                return
+            dire(_("✓ L'image est prête."))
+            fin(r)
+        except RuntimeError:                                  # la fenêtre n'existe plus : l'image reste dans « déjà créées »
+            pass
+    dire(titre + "…")
+    t.fini.connect(fini, Qt.QueuedConnection)
+    t.start()
+    return t
+
+
+def menu_image(bouton, du_poste, par_la_phrase):
+    """Un bouton « image » : de ce poste, ou créée par une phrase."""
+    m = QMenu(bouton)
+    m.addAction(_("Une image de ce poste…"), du_poste)
+    m.addAction(_("Créer par une phrase (Gemini ou Grok)…"), par_la_phrase)
+    bouton.setMenu(m)
+    return m
 
 
 class DialogueImagesFilm(QDialog):
@@ -340,7 +477,7 @@ class DialogueImagesFilm(QDialog):
                 A.depenser(self.seq, _("Image du film : {n}", n=e["nom"]), IF.PRIX)
                 self._remplir(e["id"])
                 self.etat.setText(_("✓ « {n} » est prête. « Corriger… » la retouche, par une phrase ou par zone.", n=e["nom"]))
-            self._lancer(lambda _t: IF.creer(params, seq, q["texte"], q["images"], q["moteur"], q["nom"], q["role"]), _("L'IA crée l'image"), fin)
+            self._lancer(lambda _t: IF.creer(params, seq, q["texte"], q["images"], q["moteur"], q["nom"], q["role"], q["usage"]), _("L'IA crée l'image"), fin)
 
     def corriger(self):
         from .dialogues_atelier_image import DialogueAtelierImage, Hote

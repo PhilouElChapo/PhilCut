@@ -43,7 +43,7 @@ FENETRES (noms exacts de leurs éléments ; ouvre-les par les chemins du manuel)
 - Motion design IA (look pro) : champ « Description » (tout le texte de l'animation), listes « Format », « Durée », « Charte »,
   « Ecrite pour », « Style » (Standard, Shorts animés…), cases « Bruitages placés par l'IA », « Vrais dessins (Nano Banana,
   Gemini) », « Plan 3D guidé (Blender, puis Kling ou Grok) », « Pièces 3D par l'IA d'après le dessin… » ; boutons « + Personnage
-  de ma bibliothèque… », « + Mon image… » ; « ✨ Construire l'animation » est PAYANT ; ensuite champ « Ce qu'il faut changer »
+  de ma bibliothèque… », « + Mon image… » (de ce poste, ou créée par une phrase : PAYANT) ; « ✨ Construire l'animation » est PAYANT ; ensuite champ « Ce qu'il faut changer »
   puis « Changer » (payant) ; « Fabriquer en qualité et poser… » termine.
 - Ma bibliothèque de créations : liste « Afficher » (genre), champ « Chercher… », boutons « Nouveau… » (puis le genre :
   Personnage, Voix, Style musical…), « Toute faite… », « Retirer » ; une fiche ouverte a ses champs Nom, Description.

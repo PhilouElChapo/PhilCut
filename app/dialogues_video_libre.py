@@ -37,7 +37,8 @@ class DialogueVideoLibre(QDialog):
         h = QHBoxLayout()
         self.b_image = QPushButton(_("Partir d'une image… (facultatif)"))
         self.b_image.setToolTip(_("La vidéo commence exactement par cette image"))
-        self.b_image.clicked.connect(lambda: self.choisir_image())
+        from .dialogues_images_film import menu_image
+        menu_image(self.b_image, lambda: self.choisir_image(), lambda: self.creer_image())
         h.addWidget(self.b_image)
         self.b_sans = QPushButton(_("Retirer"))
         self.b_sans.clicked.connect(lambda: self.poser_image(""))
@@ -170,6 +171,10 @@ class DialogueVideoLibre(QDialog):
         f = ouvrir_fichier(self, _("Choisir une image"), _("Images") + " (*.png *.jpg *.jpeg *.webp)", "images", self.params)
         if f:
             self.poser_image(f)
+
+    def creer_image(self):
+        from .dialogues_images_film import par_phrase
+        return par_phrase(self, self.params, self.poser_image, format_=self.format.currentData() or "16:9")
 
     def poser_image(self, chemin):
         self.depart = chemin

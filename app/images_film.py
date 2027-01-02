@@ -69,17 +69,86 @@ def moteurs(params):
     return [(k, n) for k, n, c in MOTEURS if params.get(c)]
 
 
-def creer(params, seq, texte, images=(), moteur="gemini", nom="", role="lieu"):
-    """Une image d'après une phrase et, si l'on veut, une ou plusieurs images jointes. Renvoie son entrée."""
-    import tempfile
+USAGES = (("phrase", _("Ma phrase dit quoi en faire")), ("modifier", _("A modifier : le reste ne change pas")),
+          ("inspirer", _("Pour s'en inspirer")), ("telles", _("A reprendre telles quelles")))
+_CONSIGNES = {
+    "phrase": (" The attached pictures are numbered photo 1, photo 2, and so on. Use each one the way the description asks: edit it, combine it with "
+               "the others, or take inspiration from it. In an edited photo, everything the description leaves unmentioned stays identical.",
+               "photo {n}"),
+    "modifier": (" Edit photo 1 as described. Everything the description leaves unmentioned stays identical: framing, people, faces, objects, light, "
+                 "colours and drawing style. The other photos bring only what the description takes from them.", "photo {n}"),
+    "inspirer": (" Take inspiration from the attached photos for style, colours, light and mood; the new picture is an original composition.",
+                 "photo {n}, an inspiration"),
+    "telles": (" Use the attached images exactly as they are for what they show: same building, same vehicle, same colours, same materials.",
+               "what must look exactly the same in the new picture (photo {n})")}
+
+
+def dessiner(params, modele, texte, images=(), moteur="gemini", format_="16:9", usage="telles"):
+    """Le seul appel à l'IA image d'après une phrase : pour un film comme pour une image seule. Renvoie les octets."""
     from . import ia, sequence_ia as Q
     images = [i for i in images if i and os.path.exists(i)]
-    en = Q._anglais(texte, True)
-    consigne = f"One photorealistic film still, natural light, real textures: {en.rstrip('.')}. Signs and labels stay plain and blank."
+    consigne, legende = modele.replace("{t}", Q._anglais(texte, True).rstrip(".")), ""
     if images:
-        consigne += " Use the attached images exactly as they are for what they show: same building, same vehicle, same colours, same materials."
-    octets = ia.generer_image_refs(params, consigne, images, format_=seq.get("format", "16:9"),
-                                   legendes=["what must look exactly the same in the new picture"] * len(images), moteur=moteur)
+        ajout, legende = _CONSIGNES.get(usage) or _CONSIGNES["telles"]
+        consigne += ajout
+    return ia.generer_image_refs(params, consigne, images, format_=format_ or None,
+                                 legendes=[legende.replace("{n}", str(k + 1)) for k in range(len(images))], moteur=moteur)
+
+
+def dossier_creees():
+    from .config import dossier_donnees
+    d = os.path.join(dossier_donnees(), "images_creees")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def creees():
+    """Les images déjà créées par une phrase, la plus récente d'abord : les reprendre ne coûte rien."""
+    d = dossier_creees()
+    return sorted((os.path.join(d, n) for n in os.listdir(d) if n.lower().endswith(".png")), key=os.path.getmtime, reverse=True)
+
+
+def creer_seule(params, q, progression=None):
+    """1.4.252 (Philippe, 02/01/2027 : « relier et non rajouter ») : la même création, hors d'un film : Atelier image, motion, éclaté, vidéo libre,
+    image de départ. q : la demande de la fenêtre ; « seul » : l'objet sans décor, fond retiré sur ce poste. Renvoie le fichier, gardé."""
+    import cv2
+    import numpy as np
+    from . import fond as F
+    av = progression or (lambda _f, _t="": None)
+    av(0.1, _("L'IA dessine…"))
+    usage = q.get("usage") or "phrase"
+    style = "" if q["images"] and usage != "telles" else "Rendered in the style the description asks for, photorealistic by default, real textures. "
+    modele = ("{t}. " + style +
+              ("One single subject, whole and centred with free space all around it, on a plain uniform light grey background, soft even light."
+               if q.get("seul") else "The picture fills the whole frame."))
+    octets = dessiner(params, modele, q["texte"], q["images"], q["moteur"], q.get("format"), usage)
+    img = cv2.imdecode(np.frombuffer(octets, np.uint8), cv2.IMREAD_UNCHANGED)
+    if img is None:
+        raise ValueError(_("L'image reçue est illisible."))
+    base = "".join(c if c.isalnum() else "_" for c in (q.get("nom") or " ".join(q["texte"].split()[:5])))
+    base = "_".join(x for x in base.split("_") if x)[:40] or "image"
+    f, n = os.path.join(dossier_creees(), base + ".png"), 2
+    while os.path.exists(f):
+        f, n = os.path.join(dossier_creees(), f"{base}_{n}.png"), n + 1
+    F.enregistrer(img, f)                                # payée : gardée avant toute retouche
+    if q.get("seul"):
+        av(0.8, _("Fond retiré sur ce poste…"))
+        try:
+            img = img if img.ndim == 3 else cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
+            net = F.recadrer_au_sujet(F.retirer_fond(img)[0])
+            if (net[:, :, 3] > 127).mean() > 0.02:
+                F.enregistrer(net, f)
+        except Exception as e:                           # noqa: BLE001 : l'image entière reste, elle se détoure à la main
+            from .journal import ecrire
+            ecrire("images", f"fond non retiré : {e}")
+    return f
+
+
+def creer(params, seq, texte, images=(), moteur="gemini", nom="", role="lieu", usage="telles"):
+    """Une image d'après une phrase et, si l'on veut, une ou plusieurs images jointes. Renvoie son entrée."""
+    import tempfile
+    octets = dessiner(params, "One photorealistic film still, natural light, real textures: {t}. Signs and labels stay plain and blank.",
+                      texte, images, moteur, seq.get("format", "16:9"), usage)
     f = os.path.join(tempfile.mkdtemp(prefix="philcut-imgfilm-"), "image.png")
     with open(f, "wb") as x:
         x.write(octets)

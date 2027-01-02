@@ -283,7 +283,8 @@ def _guides_integres():
              {"texte": _("Ecrivez la description en nommant vos personnages (« … puis Maxime et Paul saluent face à la caméra »), "
                          "ou « + Personnage de ma bibliothèque… » qui écrit le nom pour vous.")},
              {"texte": _("Vos images : « + Mon image… », rôle « telle quelle » (logo posé sans retouche, gratuit) ou « modèle à "
-                         "redessiner » (au style de l'animation). Ecrivez son nom dans la description pour dire où elle va.")},
+                         "redessiner » (au style de l'animation). Ecrivez son nom dans la description pour dire où elle va. Pas d'image ? « + Mon image… » › « Créer "
+                         "par une phrase (Gemini ou Grok)… », avec vos photos à modifier ou pour s'en inspirer.")},
              {"texte": _("« Construire » : le récapitulatif dit qui est dessiné d'après sa fiche et quelles images sont posées "
                          "telles quelles, avec le prix, avant de payer.")},
          ]},
