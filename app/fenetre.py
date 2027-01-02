@@ -1114,6 +1114,10 @@ class Fenetre(QMainWindow):
                       "dessiner les objets (Gemini), filmer les effets réalistes (vidéo IA), écrit la composition avec le modèle "
                       "adapté, puis regarde son rendu et se corrige ; chaque coût est demandé."),
                     quand(lambda e: e.animation_libre())),
+                ent(icone("fabrique"), _("Eclaté d'un objet par Blender (hamburger, montre…)…"),
+                    _("Une phrase ou une photo : l'IA invente les pièces, Blender les écarte en image et en vidéo (gratuit), puis l'IA leur donne leur "
+                      "vraie matière si vous le voulez. Le nombre de détails se règle."),
+                    quand(lambda e: e.eclate_blender())),
                 ent(icone("fabrique"), _("Personnage animé (pantin) : il bouge, il parle…"),
                     _("Un personnage créé par l'IA, ou d'après une photo (personne d'accord), découpé en pièces : vous lui "
                       "donnez des mouvements (saluer, marcher, montrer, sauter…), des expressions, et sa bouche suit la voix. "

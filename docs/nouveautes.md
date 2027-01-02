@@ -4,7 +4,16 @@ PhilCut pour Windows, tout en un (Python, Qt, OpenCV et FFmpeg embarques).
 Linux : PhilCut_linux_x86_64.tar.gz (FFmpeg du systeme : paquet ffmpeg). Flatpak a venir.
 Guide de test : docs/guideline-tests.md
 
-## Nouveautes de 1.4.249 (comprend tout ce qui est sorti depuis la 0.4.4)
+## Nouveautes de 1.4.250 (comprend tout ce qui est sorti depuis la 0.4.4)
+
+### 1.4.250 (l'eclate d'un objet par Blender, d'apres une phrase ou une photo)
+- Fabrique IA, « Animation (motion design) », « Eclate d'un objet par Blender… » ; ou Atelier image, onglet « Objets », « Eclater cet objet… » (d'apres la photo). Une seule et meme fenetre.
+- L'IA ecrit la liste des pieces (formes, matieres, ordre de montage) ; PhilCut les construit dans Blender : pain a graines, steak, salade froissee, fromage qui tombe, oignons, engrenages a vraies dents, ponts, rubis, vis, aiguilles, spiral, lunette cannelee, verre…
+- « Details » : d'une dizaine a plus de soixante-dix pieces. « Ameliorer la phrase », « Changer » par une phrase, et retour aux pieces d'avant.
+- Ecart, inclinaison, vue, duree, format, couleur du fond, remontage a la fin : tout se refait gratuitement.
+- Six images (monte, il s'ouvre, ouvert, serre, d'en haut, d'en bas) et la video, sur ce poste. Le temps est annonce d'apres l'apercu.
+- « Habiller par l'IA » : l'image devient une vraie photo ; la video prend cet aspect avec Muse, en gardant les pieces et le mouvement de Blender. Prix demande avant.
+- « Mes eclates » : chaque eclate se rouvre avec ses pieces et ses reglages. Les anciennes facons d'eclater restent.
 
 ### 1.4.249 (la voix part aussi avec le gris de Blender)
 - « Elle dit… » avec un trajet guide par Blender (« Regler le trajet… » et Semi pro) : Muse Video 2 recoit la video grise ET votre voix, fait les levres dessus, puis votre son est remis au montage. Les autres modeles guides ne la recoivent pas : « Faire parler » la pose ensuite.

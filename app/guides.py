@@ -174,11 +174,15 @@ def _guides_integres():
                          "« Hautes lumières », « Tons moyens » ou « Ombres », puis l'onglet « Réglages » pour les régler à part.")}]},
         {"id": "eclate_image", "etat": "ok",                                                              # 1.4.129
          "titre": _("L'éclaté d'une image : l'objet en couches qui s'écartent (image et vidéo)"),
-         "mots": "eclate eclater vue eclatee pile d'images couches tranches hamburger exploser explosion separer ecarter objet "
+         "mots": "eclate eclater vue eclatee pile d'images couches tranches hamburger montre engrenages exploser explosion separer ecarter objet blender "
                  "video photoshop",
-         "intro": _("Deux façons. Gratuite, sur ce poste : l'objet est coupé en tranches droites qui s'écartent, en image et en "
+         "intro": _("La façon conseillée : « Eclaté par Blender », d'après la photo ou une phrase ; l'IA invente les pièces, Blender les écarte en "
+                    "images et en vidéo. Les autres façons restent. Gratuite, sur ce poste : l'objet est coupé en tranches droites qui s'écartent, en image et en "
                     "vidéo. Par l'IA cloud (payante) : une vraie vue éclatée, chaque élément redessiné en entier."),
          "etapes": [
+             {"texte": _("Fabrique IA › « Animation (motion design) » › « Eclaté d'un objet par Blender… », ou, d'après une photo, Atelier image › « Objets » "
+                         "› « Eclater cet objet… ». Ecrivez l'objet, choisissez « Détails », « Inventer les pièces », réglez, puis images et vidéo."),
+              "montrer": {"bouton": _("Eclater cet objet…")}},
              {"texte": _("Clic droit sur la photo › « Retoucher l'image (effacer, ajouter, lumière)… ». Peignez l'objet (ou un clic "
                          "dessus) ; inutile si son fond est uni ou transparent.")},
              {"texte": _("Onglet « Objets » : nombre de « Couches », sens, puis « Découper en couches ». Réglez « Ecart » ; une "

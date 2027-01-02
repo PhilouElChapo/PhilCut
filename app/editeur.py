@@ -3532,6 +3532,14 @@ class Editeur(QWidget):
         cle = "pantin" if not chemin_scene else "pantin:" + chemin_scene
         return non_bloquante(self, cle, lambda: DialoguePantin(self, scene, chemin_scene, clip_id))
 
+    def eclate_blender(self, photo=""):
+        """1.4.250 : l'éclaté d'un objet par Blender, d'après une phrase ou une photo ; ses images et sa vidéo arrivent dans les médias."""
+        from types import SimpleNamespace
+        from .dialogues_eclate import DialogueEclate
+        from .widgets import non_bloquante
+        hote = SimpleNamespace(ajouter=lambda f: self.importer([f]))
+        return non_bloquante(self, "eclate_blender:" + photo, lambda: DialogueEclate(self, self.params, hote, photo))
+
     def ma_charte(self):
         from .dialogues_motion import DialogueCharte
         d = DialogueCharte(self, self.params)

@@ -137,19 +137,19 @@ def video(params, glb, taille, fond, sortie, ecart=1.0, mouvement="pile", azimut
     return sortie
 
 
-def realiser(params, rendu, photo, moteur="nano3", dossier=None, resolution="1K"):
+def realiser(params, rendu, photo, moteur="nano3", dossier=None, resolution="1K", consigne=CONSIGNE_REEL):
     """Le rendu 3D repeint d'après la photo (IA cloud, environ 0,04 $) : la place des pièces vient de Blender, la matière de
-    la photo. Image BGRA à la taille du rendu."""
+    la photo. Image BGRA à la taille du rendu. 1.4.250 : sans photo (éclaté inventé par la phrase), la consigne dit l'aspect des pièces."""
     from . import atelier_image as AI, ia
     d = dossier or tempfile.mkdtemp(prefix="eclate3d-ia-")
     if moteur == "nano3":
         from . import generateurs_video as GV
         cle = GV.clef(params, "fal")
         if cle:
-            corps = {"prompt": CONSIGNE_REEL, "output_format": "png", "num_images": 1,
+            corps = {"prompt": consigne, "output_format": "png", "num_images": 1,
                      "resolution": resolution if resolution in ("1K", "2K") else "1K",       # 1.4.171 : rapide 1K, fine 2K
                      "image_urls": [GV.televerser(cle, AI.ecrire(rendu, os.path.join(d, "rendu.png"))),
-                                    GV.televerser(cle, AI.ecrire(photo, os.path.join(d, "photo.png")))]}
+                                    *([GV.televerser(cle, AI.ecrire(photo, os.path.join(d, "photo.png")))] if photo is not None else [])]}
             r = GV.demande_fal(cle, AI.NANO3_FAL, corps)
             url = ((r.get("images") or [{}])[0]).get("url")
             if not url:
@@ -157,11 +157,11 @@ def realiser(params, rendu, photo, moteur="nano3", dossier=None, resolution="1K"
             return AI._a_la_taille(AI.lire(GV.telecharger(url, os.path.join(d, "reel.png"))), rendu)
         moteur = "gemini"
     if moteur == "grok":
-        refs = [AI.ecrire(rendu, os.path.join(d, "rendu.png")), AI.ecrire(photo, os.path.join(d, "photo.png"))]
-        r = ia.generer_image_refs_grok(params, "<IMAGE_0> is the 3D render, <IMAGE_1> the original photo. " + CONSIGNE_REEL, refs,
-                                       legendes=["the exploded 3D render", "the original photograph"])
+        refs = [AI.ecrire(rendu, os.path.join(d, "rendu.png"))] + ([AI.ecrire(photo, os.path.join(d, "photo.png"))] if photo is not None else [])
+        r = ia.generer_image_refs_grok(params, "<IMAGE_0> is the 3D render" + (", <IMAGE_1> the original photo" if photo is not None else "") + ". " + consigne,
+                                       refs, legendes=["the exploded 3D render", "the original photograph"][:len(refs)])
     else:
-        r = ia.retoucher_image(params, AI.png(rendu), CONSIGNE_REEL, AI.png(photo),
+        r = ia.retoucher_image(params, AI.png(rendu), consigne, AI.png(photo) if photo is not None else None,
                                modeles=[AI.NANO3] if moteur == "nano3" else None)
     return AI._a_la_taille(AI.decoder(r), rendu)
 

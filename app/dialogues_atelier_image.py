@@ -7,6 +7,7 @@ import math
 import os
 import re
 import tempfile
+import time
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QIcon, QImage, QKeySequence, QPainter, QPainterPath, QPen, QPixmap, QShortcut, QTransform
@@ -2648,6 +2649,17 @@ class DialogueAtelierImage(QDialog):
     def _groupe_eclate(self, va):
         from PySide6.QtWidgets import QSpinBox
         va.addSpacing(6)
+        # 1.4.250 (Philippe, 02/01/2027 : « tu mets l'image du hamburger et la fonction éclaté, tu as plusieurs images de l'éclaté ») : la façon conseillée
+        va.addWidget(QLabel("<b>" + _("Eclaté par Blender (conseillé)") + "</b>"))
+        lb = QLabel(_("L'IA regarde l'objet, retrouve ses pièces et invente celles qu'on ne voit pas ; Blender les écarte. Vous recevez plusieurs images "
+                      "et la vidéo."))
+        lb.setWordWrap(True)
+        va.addWidget(lb)
+        self.b_eclate_blender = QPushButton(_("Eclater cet objet…"))
+        self.b_eclate_blender.setToolTip(_("Peignez l'objet s'il n'est pas seul dans l'image. Rien ne part avant votre clic dans la fenêtre suivante"))
+        self.b_eclate_blender.clicked.connect(lambda: self.eclate_blender())
+        va.addWidget(self.b_eclate_blender)
+        va.addSpacing(6)
         va.addWidget(QLabel("<b>" + _("Eclaté en couches (pile d'images)") + "</b>"))
         lb = QLabel(_("L'objet est coupé en tranches là où sa couleur change (le pain, la salade, la viande…), puis les tranches "
                       "s'écartent. Gratuit, sur ce poste. Peignez l'objet, ou rien si son fond est uni ou transparent."))
@@ -2736,6 +2748,25 @@ class DialogueAtelierImage(QDialog):
         va.addWidget(self.b_e3d_reel)
         self._e3d = None
         self._maj_e3d()
+
+    def eclate_blender(self):
+        """L'objet peint (ou toute l'image) part dans la fenêtre de l'éclaté ; l'image ouverte ici ne change pas."""
+        from types import SimpleNamespace
+        from .dialogues_eclate import DialogueEclate
+        import numpy as np
+        from .config import dossier_donnees
+        img, m = self._image_reglee(), self.toile.masque_np()
+        if (m > 127).any():
+            ys, xs = np.nonzero(m > 127)
+            img = img[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+        d = os.path.join(dossier_donnees(), "eclates")
+        os.makedirs(d, exist_ok=True)
+        photo = AI.ecrire(img, os.path.join(d, f"photo_{int(time.time() * 1000)}.png"))
+        ajouter = getattr(self.hote, "garder_video", None)
+        d = DialogueEclate(self, self.params, SimpleNamespace(ajouter=ajouter) if ajouter else None, photo)
+        if not getattr(self, "_test_sans_question", False):
+            d.exec()
+        return d
 
     def _couches(self):
         return sorted((c for c in self.calques if getattr(c, "rang", None) is not None), key=lambda c: c.rang)

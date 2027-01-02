@@ -118,6 +118,537 @@ def _capot(bpy):
 FORMES_PROFILEES = {"fuseau": _fuseau, "aile": _aile, "helice": _helice, "roue": _roue, "capot": _capot}
 
 
+# ------------------------------------------------------------------ 1.4.250 : pièces fines d'un éclaté (Philippe, 02/01/2027 : « le secret de la
+# réussite est le nombre de détails » ; « c'est le prompt qui fait générer Blender, tout est inventé »). Boîte de 1 m, mise ensuite à « dims ».
+def _hasard(graine):
+    import random
+    return random.Random(graine)
+
+
+def _bruit(x, y, z):
+    from mathutils import noise, Vector
+    return noise.noise(Vector((x, y, z)))
+
+
+def _maillage(bpy, nom, sommets, faces, lisse=True):
+    me = bpy.data.meshes.new(nom)
+    me.from_pydata(sommets, [], faces)
+    me.validate()
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    for p in me.polygons:
+        p.use_smooth = lisse
+    if lisse:
+        try:                                          # les arêtes vives restent vives (bord d'une carrure, d'une lunette)
+            me.set_sharp_from_angle(angle=math.radians(38))
+        except Exception:       # noqa: BLE001
+            pass
+    ob = bpy.data.objects.new(nom, me)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def _tourne(bpy, nom, profil, rayon=None, bouge=None, n=96, ferme=False, lisse=True):
+    """Solide de révolution autour de z : profil [(rho, z)] ; rayon(angle) multiplie rho ; bouge(x, y, z) -> (x, y, z)."""
+    s, f = [], []
+    for rho, z in profil:
+        for k in range(n):
+            a = 2 * math.pi * k / n
+            r = rho * (rayon(a, rho, z) if rayon else 1.0)
+            p = (r * math.cos(a), r * math.sin(a), z)
+            s.append(bouge(*p) if bouge else p)
+    m = len(profil)
+    for i in range(m if ferme else m - 1):
+        for k in range(n):
+            k2, j = (k + 1) % n, (i + 1) % m
+            f.append((i * n + k, i * n + k2, j * n + k2, j * n + k))
+    return _maillage(bpy, nom, s, f, lisse)
+
+
+def _bord_rond(r, h, arrondi, trou=0.0, pas=6, anneaux=10):
+    """Profil d'une galette (rho, z) de haut en bas, bords arrondis ; trou : profil fermé d'un anneau."""
+    e = min(h / 2, (r - trou) / 2) * max(0.05, min(1.0, arrondi))
+
+    def quart(cx, cz, a0, a1):
+        return [(cx + e * math.cos(a0 + (a1 - a0) * k / pas), cz + e * math.sin(a0 + (a1 - a0) * k / pas)) for k in range(pas + 1)]
+    hp = math.pi / 2
+    if trou > 0:
+        plat = [(trou + e + (r - trou - 2 * e) * k / anneaux, h / 2) for k in range(anneaux + 1)]
+        bas = [(x, -h / 2) for x, _z in reversed(plat)]
+        return quart(trou + e, h / 2 - e, 2 * hp, hp)[:-1] + plat + quart(r - e, h / 2 - e, hp, 0)[1:] + quart(r - e, -h / 2 + e, 0, -hp)[:-1] \
+            + bas + quart(trou + e, -h / 2 + e, -hp, -2 * hp)[1:]
+    plat = [((r - e) * k / anneaux, h / 2) for k in range(anneaux + 1)]
+    return plat + quart(r - e, h / 2 - e, hp, 0)[1:] + quart(r - e, -h / 2 + e, 0, -hp)[:-1] + [(x, -h / 2) for x, _z in reversed(plat)]
+
+
+def _galette(bpy, o, d):
+    """Tranche ronde : pain, steak, tomate, cornichon, disque, verre, cadran. « trou » en fait un anneau, « bosses » une surface irrégulière."""
+    b, g, p = d.get("bosses", 0), d["graine"], d.get("proportion", 0.2)
+    trou = 0.5 * d.get("trou", 0)
+    profil = [(r, z) for r, z in _bord_rond(0.5, p, d.get("arrondi", 0.3), trou)]
+
+    def bouge(x, y, z):
+        if b:
+            k = _bruit(x * 4 + g, y * 4, z * 6) + 0.6 * _bruit(x * 13 + g, y * 13, z * 13) + 0.35 * _bruit(x * 34, y * 34 + g, z * 34)
+            n = math.sqrt(x * x + y * y) or 1
+            bord = min(1.0, n / 0.45)
+            return (x * (1 + 0.1 * b * k * bord), y * (1 + 0.1 * b * k * bord), z + 0.05 * b * (min(0.25, k) if z > 0 else 0.7 * k))
+        return (x, y, z)
+    return _tourne(bpy, o["id"], profil, None, bouge, 128 if b else 96, ferme=trou > 0)
+
+
+def _dome(bpy, o, d):
+    """Demi-boule aplatie, dessous plat (pain du dessus, capot, cloche) ; « grains » posés dessus, pris dans la même pièce."""
+    g, p, b = d["graine"], d.get("proportion", 0.45), d.get("bosses", 0.15)
+    profil = [(0.5 * math.sin(t) ** 0.72, p * (math.cos(t) ** 0.9 if t < math.pi / 2 else 0) - p / 2 + 0.16 * p) for t in
+              [math.pi / 2 * k / 22 for k in range(23)]]
+    profil += [(0.485, -p / 2 + 0.05 * p), (0.45, -p / 2)] + [(0.45 * (1 - k / 8), -p / 2) for k in range(1, 9)]
+
+    def bouge(x, y, z):
+        k = _bruit(x * 3 + g, y * 3, z * 3) + 0.3 * _bruit(x * 11, y * 11 + g, z * 11)
+        return (x * (1 + 0.05 * b * k), y * (1 + 0.05 * b * k), z + 0.05 * b * k * (1 if z > 0 else 0.3))
+    ob = _tourne(bpy, o["id"], profil, None, bouge, 112)
+    if d.get("couleur2"):
+        ob.data.materials.append(None)
+        ob.data.materials.append(None)
+        for f in ob.data.polygons:
+            if f.normal.z < -0.6:
+                f.material_index = 1
+    al, petits = _hasard(g), []
+    for _k in range(int(d.get("grains", 0))):
+        a, t = al.uniform(0, 2 * math.pi), math.acos(al.uniform(0.38, 1.0))
+        r, z = 0.5 * math.sin(t) ** 0.72, p * math.cos(t) ** 0.9 - p / 2 + 0.16 * p
+        petits.append(((r * math.cos(a), r * math.sin(a), z), (al.uniform(-0.5, 0.5) + t * math.sin(-a), t * math.cos(a), al.uniform(0, 3.1))))
+    return ob, petits
+
+
+def _feuille(bpy, o, d):
+    """Feuille de salade : disque froissé, bord ondulé, qui retombe un peu."""
+    g, p = d["graine"], d.get("proportion", 0.16)
+    s, f, m, n = [], [], 26, 160
+    for i in range(m + 1):
+        q = i / m
+        for k in range(n):
+            a = 2 * math.pi * k / n
+            bord = 1 + 0.13 * _bruit(2.2 * math.cos(a) + g, 2.2 * math.sin(a), 0) * q + 0.05 * math.sin(23 * a + 3 * _bruit(math.cos(a), g, 1)) * q ** 4
+            r = 0.47 * q * bord
+            x, y = r * math.cos(a), r * math.sin(a)
+            z = p * (0.55 * q ** 5 * math.sin(17 * a + 4 * _bruit(2 * x + g, 2 * y, 3)) + 0.45 * _bruit(6 * x + g, 6 * y, 2) * q - 0.5 * q ** 3)
+            z += 0.012 * _bruit(28 * x, 28 * y + g, 5)
+            s.append((x, y, z))
+    for i in range(m):
+        for k in range(n):
+            f.append((i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k))
+    ob = _maillage(bpy, o["id"], s, f)
+    e = ob.modifiers.new("e", "SOLIDIFY")
+    e.thickness = 0.008
+    return ob
+
+
+def _souple(bpy, o, d):
+    """Tranche carrée molle (fromage, tissu, serviette) : les coins tombent."""
+    p, chute = d.get("proportion", 0.3), d.get("souple", 0.6)
+    s, f, n = [], [], 40
+    for i in range(n + 1):
+        for j in range(n + 1):
+            x, y = i / n - 0.5, j / n - 0.5
+            r = math.hypot(x, y)
+            z = -p * chute * 2.6 * max(0.0, r - 0.34) ** 1.25 / 0.37 ** 0.25
+            k = max(0.0, r - 0.36)
+            s.append((x * (1 - 0.5 * k * chute), y * (1 - 0.5 * k * chute), z + 0.006 * _bruit(5 * x + d["graine"], 5 * y, 0)))
+    for i in range(n):
+        for j in range(n):
+            a = i * (n + 1) + j
+            f.append((a, a + 1, a + n + 2, a + n + 1))
+    ob = _maillage(bpy, o["id"], s, f)
+    e = ob.modifiers.new("e", "SOLIDIFY")
+    e.thickness = 0.022
+    c = ob.modifiers.new("c", "BEVEL")
+    c.width, c.segments, c.limit_method = 0.008, 3, "ANGLE"
+    return ob
+
+
+def _tube(bpy, nom, points, epais, ferme=True, rond=12, plat=1.0):
+    """Un fil le long des points : sauce, rondelle d'oignon, spiral, tuyau."""
+    from mathutils import Vector
+    s, f, n = [], [], len(points)
+    P = [Vector(p) for p in points]
+    for i, q in enumerate(P):
+        t = (P[(i + 1) % n] - P[i - 1]) if ferme else (P[min(n - 1, i + 1)] - P[max(0, i - 1)])
+        t = t.normalized() if t.length > 1e-9 else Vector((1, 0, 0))
+        u = Vector((0, 0, 1)).cross(t)
+        u = u.normalized() if u.length > 1e-6 else Vector((1, 0, 0))
+        w = t.cross(u)
+        for k in range(rond):
+            a = 2 * math.pi * k / rond
+            s.append(tuple(q + u * epais * math.cos(a) + w * epais * plat * math.sin(a)))
+    for i in range(n if ferme else n - 1):
+        for k in range(rond):
+            f.append((i * rond + k, i * rond + (k + 1) % rond, ((i + 1) % n) * rond + (k + 1) % rond, ((i + 1) % n) * rond + k))
+    if not ferme:
+        f += [tuple(range(rond)), tuple((n - 1) * rond + k for k in range(rond))]
+    return _maillage(bpy, nom, s, f)
+
+
+def _filet(bpy, o, d):
+    """Filet de sauce en boucles irrégulières."""
+    g, tours, p = d["graine"], max(1, int(d.get("tours", 3))), d.get("proportion", 0.08)
+    pts, n = [], 90 * tours
+    for k in range(n):
+        a = 2 * math.pi * k / 90
+        r = 0.44 - 0.3 * (k / n) + 0.05 * _bruit(2 * math.cos(a) + g, 2 * math.sin(a), k / 90) + 0.035 * math.sin(7 * a + g)
+        pts.append((r * math.cos(a), r * math.sin(a), p * 0.3 * _bruit(k / 15, g, 0)))
+    return _tube(bpy, o["id"], pts, 0.02, False, 12, 0.7)
+
+
+def _rondelles(bpy, o, d):
+    """Rondelles d'oignon : plusieurs anneaux souples, décalés."""
+    al, obs, n = _hasard(d["graine"]), [], max(1, int(d.get("nombre", 4)))
+    for j in range(n):
+        R, cx, cy, cz = 0.43 - 0.2 * j / n, al.uniform(-0.06, 0.06), al.uniform(-0.06, 0.06), (j - n / 2) * 0.03
+        ph = al.uniform(0, 6)
+        pts = [(cx + R * (1 + 0.05 * math.sin(2 * a + ph)) * math.cos(a), cy + R * math.sin(a), cz + 0.02 * math.sin(3 * a + ph)) for a in
+               [2 * math.pi * k / 90 for k in range(90)]]
+        obs.append(_tube(bpy, o["id"], pts, 0.014, True, 12, 2.2))
+    return _joindre(bpy, obs)
+
+
+def _joindre(bpy, obs):
+    if len(obs) == 1:
+        return obs[0]
+    import bmesh
+    bm = bmesh.new()
+    for x in obs:
+        me = x.data.copy()
+        me.transform(x.matrix_basis)
+        bm.from_mesh(me)
+        bpy.data.meshes.remove(me)
+    bm.to_mesh(obs[0].data)
+    bm.free()
+    from mathutils import Matrix
+    obs[0].matrix_basis = Matrix()
+    for x in obs[1:]:
+        bpy.data.objects.remove(x, do_unlink=True)
+    return obs[0]
+
+
+def _bloc(bpy, L, l, h, pos=(0, 0, 0), angle=0.0, arrondi=0.25):
+    """Barre aux bouts ronds, posée à plat et tournée autour de z."""
+    from mathutils import Matrix
+    r = l / 2
+    n, pts = 10, []
+    for s, cx in ((1, L / 2 - r), (-1, -L / 2 + r)):
+        for k in range(n + 1):
+            a = (-math.pi / 2 + math.pi * k / n) + (0 if s > 0 else math.pi)
+            pts.append((cx + r * math.cos(a), r * math.sin(a)))
+    m = len(pts)
+    som = [(x, y, h / 2) for x, y in pts] + [(x, y, -h / 2) for x, y in pts]
+    fa = [tuple(range(m)), tuple(range(2 * m - 1, m - 1, -1))] + [(k, (k + 1) % m, m + (k + 1) % m, m + k) for k in range(m)]
+    ob = _maillage(bpy, "bloc", som, fa, False)
+    ob.matrix_basis = Matrix.Translation(pos) @ Matrix.Rotation(angle, 4, "Z")
+    return ob
+
+
+def _engrenage(bpy, o, d):
+    """Roue dentée : dents vraies, jante, rayons, moyeu et pignon."""
+    dents, ray, h = max(0, int(d.get("dents", 40))), int(d.get("rayons", 5)), d.get("proportion", 0.08)
+    pas, creux = max(1, dents) and 8, min(0.09, 2.4 / max(12, dents)) if dents else 0
+
+    def r(a, rho, z):
+        if rho < 0.44 or not dents:
+            return 1.0
+        u = (a * dents / (2 * math.pi)) % 1.0
+        return 1.0 if u < 0.38 else 1 - creux * 2 * min(1.0, (u - 0.38) / 0.12 if u < 0.5 else 1.0 if u < 0.88 else (1 - u) / 0.12)
+    n = max(96, dents * pas)
+    jante = _tourne(bpy, o["id"], [(0.385, h / 2), (0.49, h / 2), (0.5, h / 2 - 0.006), (0.5, -h / 2 + 0.006), (0.49, -h / 2), (0.385, -h / 2)], r, None, n,
+                    True, False)
+    obs = [jante] + [_bloc(bpy, 0.42, 0.05, h * 0.8, (0.2 * math.cos(a), 0.2 * math.sin(a), 0), a) for a in
+                     [2 * math.pi * k / ray for k in range(ray)]]
+    obs.append(_tourne(bpy, "m", _bord_rond(0.09, h * 1.5, 0.3, 0.03), None, None, 48, True, False))
+    if d.get("pignon", True):
+        m = 10
+        obs.append(_tourne(bpy, "p", [(0.03, h * 2.2), (0.075, h * 2.2), (0.075, h * 0.7), (0.03, h * 0.7)],
+                           lambda a, rho, z: 1.0 if rho < 0.05 or (a * m / 6.2832) % 1 < 0.5 else 0.72, None, 80, True, False))
+    return _joindre(bpy, obs)
+
+
+def _anneau(bpy, o, d):
+    """Lunette, carrure, réhaut : anneau à bords vifs, cannelures (« dents ») et repères en relief (« reperes »)."""
+    t, h, dents, rep = 0.5 * d.get("trou", 0.8), d.get("proportion", 0.15), int(d.get("dents", 0)), int(d.get("reperes", 0))
+    e = min(0.02, h / 5, (0.5 - t) / 4)
+    profil = [(t, h / 2 - e), (t + e, h / 2), (0.5 - 2 * e, h / 2), (0.5, h / 2 - 2 * e), (0.5, -h / 2 + e), (0.5 - e, -h / 2), (t + e, -h / 2), (t, -h / 2 + e)]
+    f = (lambda a, rho, z: 1 - (0.018 if (a * dents / 6.28318) % 1 > 0.5 and rho > 0.49 else 0)) if dents else None
+    obs = [_tourne(bpy, o["id"], profil, f, None, max(160, dents * 8), True, not dents)]
+    petits = [((0.5 * (t + 0.5) * math.cos(a), 0.5 * (t + 0.5) * math.sin(a), h / 2), a, k % 5 == 0 if rep > 12 else k % 3 == 0) for k, a in
+              enumerate([2 * math.pi * k / rep for k in range(rep)])] if rep else []
+    return obs[0], [("repere", (0.5 - t) * 0.55, x) for x in petits]
+
+
+def _plaque(bpy, o, d):
+    """Platine ou pont de montre, circuit : contour découpé, trous de vis, rubis."""
+    g, h = d["graine"], d.get("proportion", 0.06)
+    al = _hasard(g)
+    part = min(1.0, max(0.15, d.get("secteur", 1.0)))
+    if part >= 0.99:
+        ob = _tourne(bpy, o["id"], _bord_rond(0.5, h, 0.3, 0.0), None, None, 128, False, False)
+        centres = [(al.uniform(0.15, 0.42), al.uniform(0, 6.28)) for _k in range(int(d.get("nombre", 6)))]
+    else:
+        n, pts = 60, []
+        r0, am = 0.14, 2 * math.pi * part
+        for k in range(n + 1):
+            a = am * k / n
+            pts.append((0.5 * math.cos(a), 0.5 * math.sin(a)))
+        for k in range(n + 1):
+            a = am * (1 - k / n)
+            r = r0 + 0.13 * (0.5 + 0.5 * math.sin(3.2 * a + g)) * math.sin(math.pi * k / n)
+            pts.append((r * math.cos(a), r * math.sin(a)))
+        m = len(pts)
+        som = [(x, y, h / 2) for x, y in pts] + [(x, y, -h / 2) for x, y in pts]
+        import mathutils.geometry as MG
+        from mathutils import Vector
+        tri = MG.tessellate_polygon([[Vector((x, y, 0)) for x, y in pts]])
+        fa = [tuple(t) for t in tri] + [tuple(m + i for i in reversed(t)) for t in tri] + [(k, (k + 1) % m, m + (k + 1) % m, m + k) for k in range(m)]
+        ob = _maillage(bpy, o["id"], som, fa, False)
+        centres = [(0.42, am * (k + 0.5) / max(1, int(d.get("nombre", 3)))) for k in range(int(d.get("nombre", 3)))]
+    b = ob.modifiers.new("c", "BEVEL")
+    b.width, b.segments, b.limit_method = h * 0.18, 2, "ANGLE"
+    return ob, [("vis" if k % 2 == 0 else "rubis", 0.035, ((r * math.cos(a), r * math.sin(a), h / 2), a, False)) for k, (r, a) in enumerate(centres)]
+
+
+def _vis(bpy, o, d):
+    """Vis : tête fendue, tige filetée. Debout sur z."""
+    obs = [_tourne(bpy, o["id"], _bord_rond(0.5, 0.28, 0.35), None, lambda x, y, z: (x, y, z + 0.86 - (0.1 if abs(y) < 0.07 and z > 0.05 else 0)), 64, False, False)]
+    pro = [(0.0, 0.75)] + [((0.24 if k % 2 else 0.29), 0.74 - 1.6 * k / 24) for k in range(25)] + [(0.0, -0.95)]
+    obs.append(_tourne(bpy, "t", pro, None, None, 32, False, False))
+    ob = _joindre(bpy, obs)
+    return ob
+
+
+def _aiguille(bpy, o, d):
+    """Aiguille de montre, lame : longue sur x, pivot à x = -0,3."""
+    h = d.get("proportion", 0.03)
+    pts = [(-0.5, -0.02), (-0.5, 0.02), (-0.33, 0.03), (-0.1, 0.045), (0.4, 0.028), (0.5, 0), (0.4, -0.028), (-0.1, -0.045), (-0.33, -0.03)]
+    m = len(pts)
+    som = [(x, y, h / 2) for x, y in pts] + [(x, y, -h / 2) for x, y in pts]
+    ob = _maillage(bpy, o["id"], som, [tuple(range(m - 1, -1, -1)), tuple(range(m, 2 * m))] + [(k, (k + 1) % m, m + (k + 1) % m, m + k) for k in range(m)], False)
+    r = _tourne(bpy, "r", [(x, z) for x, z in _bord_rond(0.06, h * 1.6, 0.3, 0.025)], None, lambda x, y, z: (x - 0.3, y, z), 40, True, False)
+    return _joindre(bpy, [ob, r])
+
+
+def _spirale(bpy, o, d):
+    """Ressort spiral plat (balancier) ou ressort."""
+    tours, h = max(2, int(d.get("tours", 9))), d.get("proportion", 0.03)
+    n = tours * 60
+    return _tube(bpy, o["id"], [((0.05 + 0.44 * k / n) * math.cos(k / 60 * 6.28318), (0.05 + 0.44 * k / n) * math.sin(k / 60 * 6.28318), 0) for k in range(n)],
+                 0.006, False, 6, max(1.0, h / 0.012))
+
+
+def _boite(bpy, o, d):
+    """Bloc aux arêtes douces (batterie, puce, boîtier, brique)."""
+    bpy.ops.mesh.primitive_cube_add(size=1.0)
+    ob = bpy.context.active_object
+    dims = o.get("dims") or [1, 1, 1]
+    ob.data.transform(__import__("mathutils").Matrix.Diagonal([max(0.001, float(x)) for x in dims] + [1]))
+    b = ob.modifiers.new("c", "BEVEL")
+    b.width, b.segments = min(float(x) for x in dims) * 0.5 * max(0.03, min(1.0, d.get("arrondi", 0.25))), 5
+    ob["deja"] = 1
+    for p in ob.data.polygons:
+        p.use_smooth = False
+    return ob
+
+
+FORMES_FINES = {"galette": _galette, "dome": _dome, "feuille": _feuille, "tranche_souple": _souple, "filet": _filet, "rondelles": _rondelles,
+                "engrenage": _engrenage, "anneau": _anneau, "plaque": _plaque, "vis": _vis, "aiguille": _aiguille, "spirale": _spirale, "boite": _boite}
+
+# matière : métal, rugosité, grain (force, finesse), lumière dans la matière, transparence, vernis
+MATIERES = {"mat": (0, 0.7, 0.05, 60, 0, 0, 0), "metal": (1, 0.18, 0, 60, 0, 0, 0), "metal_brosse": (1, 0.34, 0.1, 160, 0, 0, 0), "plastique": (0, 0.3, 0, 60, 0, 0, 0.3),
+            "verre": (0, 0.02, 0, 60, 0, 1, 0), "peinture": (0, 0.22, 0, 60, 0, 0, 1), "caoutchouc": (0, 0.85, 0.1, 90, 0, 0, 0), "bois": (0, 0.5, 0.2, 30, 0, 0, 0.2),
+            "cuir": (0, 0.5, 0.35, 110, 0, 0, 0.1), "pain": (0, 0.42, 0.12, 45, 0.12, 0, 0.25), "mie": (0, 0.9, 0.7, 70, 0.1, 0, 0), "viande": (0, 0.42, 0.9, 38, 0.08, 0, 0.35),
+            "vegetal": (0, 0.35, 0.3, 30, 0.25, 0, 0.25), "fromage": (0, 0.38, 0.05, 20, 0.3, 0, 0.1), "sauce": (0, 0.12, 0, 20, 0.2, 0, 0.6), "rubis": (0, 0.05, 0, 20, 0.3, 0.5, 1)}
+
+
+def _lineaire(c):
+    return tuple((x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4) for x in _couleur(c)[:3]) + (1.0,)
+
+
+def _matiere(bpy, couleur, nom):
+    """Une vraie matière (Cycles) : métal, pain, viande, salade… ; la même pour toutes les pièces de même couleur."""
+    cle = f"b_{nom}_{couleur}"
+    if cle in bpy.data.materials:
+        return bpy.data.materials[cle]
+    met, rug, force, fin, sss, trans, vernis = MATIERES.get(nom, MATIERES["mat"])
+    m = _materiau(bpy, cle, couleur)
+    m.use_nodes = True
+    a = m.node_tree
+    n = a.nodes["Principled BSDF"]
+    base = _lineaire(couleur)
+
+    def met_(k, v):
+        if k in n.inputs:
+            n.inputs[k].default_value = v
+    met_("Base Color", base)
+    met_("Metallic", met)
+    met_("Roughness", rug)
+    met_("Subsurface Weight", sss)
+    met_("Subsurface Scale", 0.05)
+    met_("Transmission Weight", trans)
+    met_("Coat Weight", vernis)
+    met_("Coat Roughness", 0.15)
+    if force and not trans:
+        co = a.nodes.new("ShaderNodeTexCoord")
+        t = a.nodes.new("ShaderNodeTexNoise")
+        t.inputs["Scale"].default_value = fin
+        t.inputs["Detail"].default_value = 6
+        a.links.new(co.outputs["Object"], t.inputs["Vector"])
+        b = a.nodes.new("ShaderNodeBump")
+        b.inputs["Strength"].default_value = min(1.0, force)
+        b.inputs["Distance"].default_value = 0.02
+        a.links.new(t.outputs[0], b.inputs["Height"])
+        a.links.new(b.outputs[0], n.inputs["Normal"])
+        if not met:                                          # la couleur varie un peu, comme dans la vraie vie
+            t2 = a.nodes.new("ShaderNodeTexNoise")
+            t2.inputs["Scale"].default_value = 5
+            t2.inputs["Detail"].default_value = 8
+            a.links.new(co.outputs["Object"], t2.inputs["Vector"])
+            r = a.nodes.new("ShaderNodeValToRGB")
+            k = 0.35 + 0.4 * min(1, force)
+            r.color_ramp.elements[0].position, r.color_ramp.elements[1].position = 0.3, 0.68
+            r.color_ramp.elements[0].color = tuple(x * (1 - k) for x in base[:3]) + (1,)
+            r.color_ramp.elements[1].color = tuple(min(1, x * (1 + 0.45 * k)) for x in base[:3]) + (1,)
+            a.links.new(t2.outputs[0], r.inputs["Fac"])
+            a.links.new(r.outputs[0], n.inputs["Base Color"])
+    return m
+
+
+def _fine(bpy, o):
+    """Une pièce fine : la forme, mise à ses dimensions, ses matières, et ses petits détails (grains, repères, vis, rubis) accrochés à elle."""
+    from mathutils import Euler, Matrix, Vector
+    d = dict(o.get("detail") or {})
+    dims = [max(0.001, float(x)) for x in (o.get("dims") or [1, 1, 1])]
+    d["graine"] = sum(ord(c) * (k + 3) for k, c in enumerate(o["id"])) % 97
+    d["couleur2"] = o.get("couleur2")
+    if o["forme"] != "vis":
+        d["proportion"] = max(0.01, min(2.0, dims[2] / max(dims[0], dims[1])))
+    r = FORMES_FINES[o["forme"]](bpy, o, d)
+    ob, petits = r if isinstance(r, tuple) else (r, [])
+    k = [1, 1, 1] if ob.get("deja") else ([dims[0], dims[1], dims[2] / 2] if o["forme"] == "vis" else [dims[0], dims[1], max(dims[0], dims[1])])
+    if o["forme"] == "aiguille":
+        k = [dims[0], dims[1] / 0.09, max(dims[0], dims[1])]
+    M = Matrix.Diagonal(k + [1])
+    ob.data.transform(M)
+    for mod in ob.modifiers:
+        if mod.type == "SOLIDIFY":
+            mod.thickness *= max(dims[:2])
+        if mod.type == "BEVEL" and not ob.get("deja"):
+            mod.width *= max(dims[:2])
+    ob.name = o["id"]
+    mat, mat2 = _matiere(bpy, o.get("couleur"), o.get("matiere")), _matiere(bpy, o.get("couleur2") or o.get("couleur"), "mie" if o.get("matiere") == "pain"
+                                                                            else o.get("matiere"))
+    if len(ob.data.materials):
+        ob.data.materials[0], ob.data.materials[1] = mat, mat2
+    else:
+        ob.data.materials.append(mat)
+    obs, cote = [], max(dims[:2])
+    for p in petits:
+        if isinstance(p[0], str):
+            genre, t, (pos, a, grand) = p
+            pos = M @ Vector(pos)
+            if genre == "repere":
+                x = _bloc(bpy, t * cote * (1.25 if grand else 0.8), cote * (0.022 if grand else 0.009), cote * 0.012, pos + Vector((0, 0, cote * 0.004)), a)
+                x.data.materials.append(_matiere(bpy, o.get("couleur2") or "#e8e2d4", "metal"))
+            else:
+                x = _tourne(bpy, "x", _bord_rond(t * cote, t * cote * 0.7, 0.4, t * cote * 0.3 if genre == "rubis" else 0), None, None, 32, genre == "rubis", False)
+                x.location = pos
+                x.data.materials.append(_matiere(bpy, "#b3123a", "rubis") if genre == "rubis" else _matiere(bpy, "#3a5fa8", "metal"))
+        else:
+            pos, rot = p
+            x = _tourne(bpy, "g", [(0.0, 1)] + [(math.sin(q) * (1 - 0.35 * math.cos(q)), math.cos(q)) for q in (0.5, 1.0, 1.6, 2.2, 2.7)] + [(0.0, -1)], None, None, 10)
+            q = cote * 0.0125
+            n = Vector((pos[0] / 0.5, pos[1] / 0.5, 0.9 + pos[2])).normalized()
+            x.matrix_basis = Matrix.Translation(M @ Vector(pos)) @ n.to_track_quat("Z", "Y").to_matrix().to_4x4() @ Matrix.Rotation(rot[2], 4, "Z") \
+                @ Euler((math.pi / 2, 0, 0)).to_matrix().to_4x4() @ Matrix.Diagonal((q * 0.75, q * 0.5, q * 1.25, 1))
+            x.data.materials.append(_matiere(bpy, "#f0dcae", "pain"))
+        obs.append(x)
+    for x in obs:
+        x.parent = ob
+    return ob
+
+
+def _beau(bpy, scene):
+    """Le rendu d'un éclaté : Cycles sur la carte graphique s'il y en a une, lumière de studio, bruit nettoyé."""
+    sc = bpy.context.scene
+    sc.render.engine = "CYCLES"
+    c = sc.cycles
+    c.device = "CPU"
+    try:
+        pr = bpy.context.preferences.addons["cycles"].preferences
+        for genre in ("OPTIX", "CUDA", "HIP", "ONEAPI"):
+            try:
+                pr.compute_device_type = genre
+                pr.get_devices()
+            except Exception:       # noqa: BLE001
+                continue
+            if any(x.type == genre for x in pr.devices):
+                for x in pr.devices:
+                    x.use = x.type == genre
+                c.device = "GPU"
+                break
+    except Exception as e:      # noqa: BLE001
+        print(f"PHILCUT_CARTE {e}", flush=True)
+    print(f"PHILCUT_CYCLES {c.device}", flush=True)
+    c.samples = int(scene.get("finesse", 24))
+    c.max_bounces, c.transparent_max_bounces, c.caustics_reflective, c.caustics_refractive = 6, 6, False, False
+    try:
+        c.use_denoising = True
+        c.denoiser = "OPENIMAGEDENOISE"
+    except Exception as e:      # noqa: BLE001
+        print(f"PHILCUT_BRUIT {e}", flush=True)
+    sc.render.use_persistent_data = True
+    sc.render.image_settings.file_format = "PNG"
+    sc.view_settings.view_transform = "AgX" if "AgX" in {x.identifier for x in sc.view_settings.bl_rna.properties["view_transform"].enum_items} else "Standard"
+    try:
+        sc.view_settings.look = "AgX - Medium High Contrast"
+    except Exception:       # noqa: BLE001
+        pass
+    # loin et larges : la même lumière en haut et en bas d'une longue file de pièces
+    for nom, pos, taille, force in (("_cle", (-11, -14, 13), 7, 3600), ("_remplit", (12, -15, 2), 12, 2200), ("_contre", (8, 13, 9), 7, 2400),
+                                    ("_bas", (-5, -13, -9), 10, 1100)):
+        la = bpy.data.lights.new(nom, "AREA")
+        la.energy, la.size = force, taille
+        ob = bpy.data.objects.new(nom, la)
+        from mathutils import Vector
+        ob.location = pos
+        ob.rotation_euler = (-Vector(pos)).to_track_quat("-Z", "Y").to_euler()
+        sc.collection.objects.link(ob)
+    s = bpy.data.objects.get("_soleil")
+    if s:
+        bpy.data.objects.remove(s, do_unlink=True)
+    # le fond demandé est vu par la caméra ; les métaux reflètent un studio gris en dégradé
+    mo = sc.world
+    mo.use_nodes = True
+    a = mo.node_tree
+    a.nodes.clear()
+    so, mel, ray = a.nodes.new("ShaderNodeOutputWorld"), a.nodes.new("ShaderNodeMixShader"), a.nodes.new("ShaderNodeLightPath")
+    f1, f2 = a.nodes.new("ShaderNodeBackground"), a.nodes.new("ShaderNodeBackground")
+    co, gr, ra, se = (a.nodes.new("ShaderNode" + x) for x in ("TexCoord", "TexGradient", "ValToRGB", "SeparateXYZ"))
+    f1.inputs[0].default_value = _lineaire(scene.get("fond"))
+    a.nodes.remove(gr)
+    ra.color_ramp.elements[0].color, ra.color_ramp.elements[1].color = (0.05, 0.05, 0.06, 1), (1.3, 1.32, 1.36, 1)
+    ra.color_ramp.elements[0].position, ra.color_ramp.elements[1].position = 0.25, 0.8
+    a.links.new(co.outputs["Generated"], se.inputs[0])
+    a.links.new(se.outputs["Z"], ra.inputs[0])
+    a.links.new(ra.outputs[0], f2.inputs[0])
+    a.links.new(ray.outputs["Is Camera Ray"], mel.inputs[0])
+    a.links.new(f2.outputs[0], mel.inputs[1])
+    a.links.new(f1.outputs[0], mel.inputs[2])
+    a.links.new(mel.outputs[0], so.inputs[0])
+
+
 def _glb(bpy, o):
     """1.4.121 : un objet 3D (bibliothèque, ou OmniPart en vraies pièces) : ses pièces aplaties sous une racine, centré, mis à
     la taille voulue (dims : son plus grand côté), gris comme le reste du brouillon sauf « textures » ; chaque pièce garde sa
@@ -191,6 +722,8 @@ def _forme(bpy, o):
     dims = o.get("dims") or [1, 1, 1]
     if f == "glb" and o.get("fichier") and os.path.exists(o["fichier"]):
         return _glb(bpy, o)
+    if f in FORMES_FINES:
+        return _fine(bpy, o)
     if f in ("pivot", "mannequin"):                     # articulation (1.4.89) : un repère invisible que les pièces suivent
         vide = bpy.data.objects.new(o["id"], None)
         bpy.context.scene.collection.objects.link(vide)
@@ -538,6 +1071,8 @@ def rendre(bpy, scene, dossier, moteur="workbench"):
     habilles = habiller(bpy, scene, objets, cam)
     print(f"PHILCUT_DESSINS {habilles}", flush=True)
     _moteur(bpy, moteur, bool(habilles) or any(o.get("textures") for o in scene["objets"]))   # 1.4.121 : GLB texturé
+    if scene.get("beau"):                             # 1.4.250 : éclaté en vraies matières
+        _beau(bpy, scene)
     if scene.get("fond_transparent"):                 # 1.4.134 : fond transparent, la couleur de la photo est posée ensuite
         bpy.context.scene.render.film_transparent = True
         bpy.context.scene.render.image_settings.color_mode = "RGBA"
@@ -560,7 +1095,7 @@ def rendre(bpy, scene, dossier, moteur="workbench"):
     sc = bpy.context.scene
     n = sc.frame_end
     pos = {"cadence": sc.render.fps, "images": []}
-    for k in range(1, n + 1):
+    for k in scene.get("seulement") or range(1, n + 1):
         sc.frame_set(k)
         sc.render.filepath = os.path.join(dossier, f"img_{k:04d}.png")
         bpy.ops.render.render(write_still=True)
